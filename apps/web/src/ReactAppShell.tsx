@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-router';
 import React, { useEffect } from 'react';
 
+import MemberViewBanner from '@/modules/core/client/components/MemberViewBanner';
 import AppHeader from '@/apps/web/src/components/AppHeader.component';
 import NotFoundPage from '@/modules/core/client/components/NotFoundPage.component';
 import { useAuth } from '@trustroots/core/auth';
@@ -59,6 +60,7 @@ export default function ReactAppShell() {
           <AppHeader currentPath={currentPath} user={user} />
         )}
         <article className="content" id="tr-main" role="main" tabIndex={-1}>
+          <MemberViewBanner />
           <LegacyAndroidUpgradeNotice />
           {redirectToNotFound ? <NotFoundPage /> : <Outlet />}
         </article>

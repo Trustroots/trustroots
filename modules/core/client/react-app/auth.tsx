@@ -72,6 +72,9 @@ async function postSignout(): Promise<boolean> {
       method: 'POST',
       credentials: 'same-origin',
       redirect: 'manual',
+      ...(window.viewContext && {
+        headers: { 'X-Trustroots-View': window.viewContext.generation },
+      }),
     });
     // The server answers 302 /, which fetch reports as an opaque redirect.
     return response.ok || response.type === 'opaqueredirect';

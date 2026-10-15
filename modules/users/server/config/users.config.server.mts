@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url';
+import masquerading from '../services/masquerading.server.service.mjs';
 import passport from 'passport';
 import type { Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
@@ -110,4 +111,5 @@ export default async function (app: UsersApplication): Promise<void> {
   app.use(usersSuspended.invalidateSuspendedSessions);
   app.use(checkMemberSession);
   app.use(requireMfaForAccountAccess);
+  masquerading.register(app);
 }

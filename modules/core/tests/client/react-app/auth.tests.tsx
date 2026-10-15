@@ -94,6 +94,22 @@ describe('React AuthProvider', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     }
 
+    it('binds sign-out to the current member view', async () => {
+      window.viewContext = { generation: 'example-generation' };
+      try {
+        fetchMock.mockResolvedValue({ ok: true });
+        renderSignedIn();
+        await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+        expect(fetchMock).toHaveBeenCalledWith(
+          '/api/auth/signout',
+          expect.objectContaining({
+            headers: { 'X-Trustroots-View': 'example-generation' },
+          }),
+        );
+      } finally {
+        delete window.viewContext;
+      }
+    });
     it('posts to the signout endpoint, clears the member and reloads home', async () => {
       // The server answers 302 /, which fetch exposes as an opaque redirect.
       fetchMock.mockResolvedValue({ ok: false, type: 'opaqueredirect' });

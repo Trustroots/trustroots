@@ -31,6 +31,7 @@ import {
   deleteMember,
 } from '../api/users.api';
 import AdminHeader from './AdminHeader.component';
+import MasqueradeStart from './MasqueradeStart';
 import UnsuspendMember from './UnsuspendMember.component';
 import AdminNotes from './AdminNotes';
 import { NetworkConnectionsPanel } from './NetworkConnections.component';
@@ -947,6 +948,9 @@ export function AdminUserContent({
                   <span className="admin-user-action-label">
                     Account access
                   </span>
+                  {!isSuspended && !hasRole('admin') && (
+                    <MasqueradeStart targetId={userId} />
+                  )}
                   {isSuspended && (
                     <UnsuspendMember
                       member={user.profile}

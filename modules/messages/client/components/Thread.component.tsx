@@ -453,6 +453,7 @@ export default function Thread({
 
   useEffect(() => {
     async function markRead() {
+      if (window.viewContext?.username) return;
       const unreadMessages = messages
         .filter(message => !message.read) // only unread
         .filter(message => message.userFrom?._id !== user._id); // only other persons messages
@@ -553,13 +554,15 @@ export default function Thread({
                 />
               )}
               {(!isExtraSmall || !messages.length) && safetyReminder}
-              {!isBlocked && showQuickReply && (
-                <QuickReply
-                  onSend={content => sendMessage(content, 'quick_reply')}
-                  onFocus={focus}
-                />
-              )}
-              {!isBlocked && showReply && (
+              {!window.viewContext?.username &&
+                !isBlocked &&
+                showQuickReply && (
+                  <QuickReply
+                    onSend={content => sendMessage(content, 'quick_reply')}
+                    onFocus={focus}
+                  />
+                )}
+              {!window.viewContext?.username && !isBlocked && showReply && (
                 <>
                   <ThreadReply
                     key={cacheKey}
