@@ -649,6 +649,41 @@ const features = [
     ],
   },
   {
+    id: 'public.android-preview',
+    area: AREA.publicCore,
+    status: STATUS.active,
+    description:
+      'Android visitors can open the signed preview download from the shared header.',
+    roles: ['visitor', 'member'],
+    references: {
+      clientRoutes: [
+        clientRoute('home', '/?tribe?circle', source.pagesClient),
+        clientRoute('inbox', '/messages', source.messagesClient, {
+          requiresAuth: true,
+        }),
+      ],
+    },
+    requiredScenarios: [
+      'An Android guest can open the preview download in the same tab.',
+      'An Android member sees the link below navigation and above the inbox controls.',
+      'Other platforms do not see the preview link.',
+    ],
+    relatedSpecs: [
+      spec(
+        'features/public-core/android-apk-header.spec.ts',
+        'guest can open the signed preview download from home',
+      ),
+      spec(
+        'features/public-core/android-apk-header.spec.ts',
+        'member sees the download link on a direct visit to Messages',
+      ),
+      spec(
+        'features/public-core/android-apk-header.spec.ts',
+        'header omits the APK link',
+      ),
+    ],
+  },
+  {
     id: 'public.footer',
     area: AREA.publicCore,
     status: STATUS.active,
