@@ -1205,8 +1205,14 @@ test.describe('rendered search map feature coverage', () => {
       if (screen === 'mobile') {
         await page.getByRole('button', { name: 'Search places' }).click();
       }
-      await page.getByRole('textbox', { name: 'Search places' }).fill('Berlin');
-      await page.getByRole('button', { name: 'Berlin, Germany' }).click();
+      const searchInput = page.getByRole('textbox', { name: 'Search places' });
+      await searchInput.fill('Berlin');
+      if (screen === 'desktop') {
+        await searchInput.press('Enter');
+        await expect(searchInput).toHaveValue('Berlin, Germany');
+      } else {
+        await page.getByRole('button', { name: 'Berlin, Germany' }).click();
+      }
       const results = page.getByRole('region', {
         name: 'Search results',
         exact: true,
