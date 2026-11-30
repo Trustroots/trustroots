@@ -1,12 +1,14 @@
 // Mutation testing for the server Vitest suite. See docs/mutation-testing.md.
+import type { PartialStrykerOptions } from '@stryker-mutator/api/core';
 import serverScope from './scripts/mutation/server-scope.cts';
 
-/** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
+const { mutatePatterns } = serverScope as { mutatePatterns: string[] };
+
 export default {
   testRunner: 'vitest',
   plugins: [
     '@stryker-mutator/vitest-runner',
-    './tooling/stryker/ignore-export-names.mjs',
+    './tooling/stryker/ignore-export-names.mts',
   ],
   ignorers: ['export-names'],
   vitest: {
@@ -17,7 +19,7 @@ export default {
   },
   // Mutate exactly what the server coverage report measures; the list and
   // its exclusions live with the CI scope planner so they can't drift.
-  mutate: serverScope.mutatePatterns,
+  mutate: mutatePatterns,
   ignorePatterns: [
     '/.stryker-tmp',
     '/.prune-tmp',
@@ -26,7 +28,7 @@ export default {
     '/coverage',
   ],
   coverageAnalysis: 'perTest',
-  // See stryker.client.config.mjs for why bail stays on.
+  // See stryker.client.config.mts for why bail stays on.
   disableBail: false,
   ignoreStatic: true,
   concurrency: 5,
@@ -40,4 +42,4 @@ export default {
   htmlReporter: { fileName: 'reports/stryker/server.html' },
   clearTextReporter: { reportTests: false, reportMutants: false },
   thresholds: { high: 80, low: 60, break: null },
-};
+} satisfies PartialStrykerOptions;

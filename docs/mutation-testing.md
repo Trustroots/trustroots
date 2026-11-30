@@ -75,7 +75,7 @@ configure the client and Nostranslation Vitest suites. They have no floor yet.
 
 ## Configuration
 
-- `stryker.server.config.mjs` uses the Vitest runner with per-test coverage, so
+- `stryker.server.config.mts` uses the Vitest runner with per-test coverage, so
   each mutant runs only the tests that reach it. Bail stays on: a mutant stops
   at its first failing test.
 - `vitest.stryker.server.config.mts` runs `*.unit.tests.*` files first, so a

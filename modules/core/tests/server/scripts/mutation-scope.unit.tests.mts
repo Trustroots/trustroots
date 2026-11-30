@@ -74,7 +74,7 @@ describe('mutation scope', () => {
 
   it('shares its mutate list with the Stryker server config', async () => {
     const { default: config } =
-      await import('../../../../../stryker.server.config.mjs');
+      await import('../../../../../stryker.server.config.mts');
     assert.strictEqual(config.mutate, mutatePatterns);
   });
 
@@ -251,9 +251,9 @@ describe('mutation scope', () => {
       'testutils/server/vitest.setup.mts',
       'vitest.server.config.mts',
       'vitest.stryker.server.config.mts',
-      'stryker.server.config.mjs',
+      'stryker.server.config.mts',
       'scripts/mutation/server-scope.cts',
-      'tooling/stryker/ignore-export-names.mjs',
+      'tooling/stryker/ignore-export-names.mts',
       'tooling/baselines/mutation.json',
     ]) {
       const shards = plan([{ status: 'M', path: changed }]);

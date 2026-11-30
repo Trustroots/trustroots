@@ -5,6 +5,8 @@
     "../../i18next.config.ts",
     "../../vite.config.mts",
     "../../vitest.server.config.mts",
+    "../../stryker.*.config.mts",
+    "../../tooling/stryker/ignore-export-names.mts",
     "../../config/**/*.cts",
     "../../config/**/*.mts"
   ],
