@@ -36,9 +36,9 @@ export default function Privacy() {
               itemProp="datePublished"
               {...{ dateTime: '2014-12-23' }}
             >
-              <time itemProp="dateModified" dateTime="2026-11-01">
+              <time itemProp="dateModified" dateTime="2026-11-30">
                 {t('Last updated on {{date, LL}}', {
-                  date: new Date(2026, 10, 1),
+                  date: new Date(2026, 10, 30),
                 })}
               </time>
             </p>
@@ -169,6 +169,11 @@ export default function Privacy() {
                       <td>{t('Core infrastructure')}</td>
                     </tr>
                     <tr>
+                      <th scope="row">{t('Cloudflare')}</th>
+                      <td>{t('DNS and protection from unwanted traffic')}</td>
+                      <td>{t('When you visit www.trustroots.org')}</td>
+                    </tr>
+                    <tr>
                       <th scope="row">{t('Sparkpost EU')}</th>
                       <td>{t('Delivering emails')}</td>
                       <td>{t('When Trustroots sends email')}</td>
@@ -176,7 +181,7 @@ export default function Privacy() {
                     <tr>
                       <th scope="row">{t('Gravatar')}</th>
                       <td>{t('Profile images')}</td>
-                      <td>{t('Optional; very limited use')}</td>
+                      <td>{t('When a Gravatar profile image is loaded')}</td>
                     </tr>
                     <tr>
                       <th scope="row">
@@ -201,6 +206,19 @@ export default function Privacy() {
                   </tbody>
                 </table>
               </div>
+              <p>
+                {t(
+                  'Website traffic to www.trustroots.org has passed through Cloudflare since at least April 2023. Cloudflare processes IP addresses and web requests to deliver and protect the site.',
+                )}{' '}
+                <a href="https://www.cloudflare.com/privacypolicy/">
+                  {t('Cloudflare privacy policy')}
+                </a>
+              </p>
+              <p>
+                {t(
+                  'Gravatar is optional. In November 2026, more than 8,000 profiles used Gravatar as their profile image source. Most of those profiles see little activity, and we expect the number using Gravatar to decrease over time.',
+                )}
+              </p>
               <p>{t('Facebook is no longer used for profile images.')}</p>
             </div>
             <hr />

@@ -20,9 +20,10 @@ describe('<Privacy />', () => {
     const services = screen.getByRole('table', {
       name: 'Services and providers',
     });
-    expect(within(services).getAllByRole('row')).toHaveLength(6);
+    expect(within(services).getAllByRole('row')).toHaveLength(7);
     for (const provider of [
       'Hetzner, Germany',
+      'Cloudflare',
       'Sparkpost EU',
       'Gravatar',
       'Umami — self-hosted by Trustroots',
@@ -33,8 +34,13 @@ describe('<Privacy />', () => {
       ).toBeInTheDocument();
     }
     expect(
-      within(services).getByText('Optional; very limited use'),
+      within(services).getByText('When a Gravatar profile image is loaded'),
     ).toBeInTheDocument();
+    expect(screen.getByText(/since at least April 2023/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Cloudflare privacy policy' }),
+    ).toHaveAttribute('href', 'https://www.cloudflare.com/privacypolicy/');
+    expect(screen.getByText(/more than 8,000 profiles/)).toBeInTheDocument();
     expect(
       screen.queryByText(/current operational use still needs confirmation/),
     ).not.toBeInTheDocument();
@@ -51,13 +57,20 @@ describe('<Privacy />', () => {
   it('shows dated policy summaries with GitHub links across the original and current pages', () => {
     render(<Privacy />);
     const history = screen.getByRole('region', { name: 'Revision history' });
-    const latestRevision = within(history).getByRole('row', {
+    const latestRevision = within(history).getAllByRole('row')[1];
+    expect(
+      within(latestRevision).getByRole('link', { name: '2026-11-30' }),
+    ).toBeInTheDocument();
+    expect(latestRevision).toHaveTextContent(
+      'Disclosed Cloudflare’s role in handling website traffic and corrected the description of Gravatar use.',
+    );
+    const previousRevision = within(history).getByRole('row', {
       name: /2026-11-01/,
     });
-    expect(latestRevision).toHaveTextContent(
+    expect(previousRevision).toHaveTextContent(
       'Added the service overview, policy change notices, revision history and evolving-risk statement; confirmed Sparkpost EU and optional, very limited Gravatar use; removed outdated Zendesk and research disclosures.',
     );
-    expect(latestRevision).toHaveTextContent(
+    expect(previousRevision).toHaveTextContent(
       'Changed account IP storage to keyed hashes while preserving administrator matching and temporary map location lookup.',
     );
     expect(

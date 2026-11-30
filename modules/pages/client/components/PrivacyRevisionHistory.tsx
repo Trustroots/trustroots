@@ -9,6 +9,13 @@ export default function PrivacyRevisionHistory() {
   // Keep substantive policy changes here; omit formatting and framework migrations.
   const revisions = [
     {
+      date: '2026-11-30',
+      href: 'https://github.com/Trustroots/trustroots/commits/main/modules/pages/client/components/Privacy.component.tsx?since=2026-11-29&until=2026-12-01',
+      summary: t(
+        'Disclosed Cloudflare’s role in handling website traffic and corrected the description of Gravatar use.',
+      ),
+    },
+    {
       date: '2026-11-01',
       href: 'https://github.com/Trustroots/trustroots/commits/main/modules/pages/client/components/Privacy.component.tsx?since=2026-10-31&until=2026-11-02',
       summary: [
