@@ -726,15 +726,21 @@ describe('Offer search tests', function () {
     offer2.volunteering = true;
     offer2.meetingStatus = 'yes';
     offer3.meetingStatus = 'maybe';
+    // Historic meeting offers can contain a volunteering flag.
+    offerMeet.volunteering = true;
     await Promise.all([offer2.save(), offer3.save(), offerMeet.save()]);
+    await Offer.collection.updateOne(
+      { _id: offer3._id },
+      { $unset: { volunteering: '' } },
+    );
 
-    const searchMap = async (types: string[]) => {
+    const searchMap = async (types: string[], volunteering = true) => {
       const response = await requestResult(
         agent
           .get('/api/offers' + testLocations.Europe.queryBoundingBox)
           .query({
             view: 'map',
-            filters: JSON.stringify({ types, volunteering: true }),
+            filters: JSON.stringify({ types, volunteering }),
           })
           .expect(200),
       );
@@ -758,11 +764,17 @@ describe('Offer search tests', function () {
     });
     should(combined.get(host)).containEql({ type: 'host', meeting: true });
     should(combined.get(meeting)).containEql({ type: 'meet' });
+    should(combined.get(host)).not.have.property('volunteering');
+    should(combined.get(meeting)).not.have.property('volunteering');
 
     const volunteeringAndMeetings = await searchMap(['meet']);
     should(volunteeringAndMeetings.get(volunteer)).containEql({ type: 'host' });
     should(volunteeringAndMeetings.get(host)).containEql({ type: 'meet' });
     Array.from((await searchMap([])).keys()).should.eql([volunteer]);
+
+    const meetingsOnly = await searchMap(['meet'], false);
+    should(meetingsOnly.get(volunteer)).containEql({ type: 'meet' });
+    should(meetingsOnly.get(volunteer)).not.have.property('volunteering');
 
     offer2.status = 'no';
     await offer2.save();
