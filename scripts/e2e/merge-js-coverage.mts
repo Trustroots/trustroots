@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-import { fileURLToPath } from 'node:url';
-
 import fs from 'fs';
 import path from 'path';
 import v8toIstanbul from 'v8-to-istanbul';
@@ -165,10 +163,6 @@ export function main() {
   });
 }
 
-if (
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-)
-  main();
+if (import.meta.main) main();
 
 export { mergeRawCoverage, outputPath, rawDir };

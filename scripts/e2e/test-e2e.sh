@@ -49,7 +49,7 @@ write_status() {
   STATUS="$status" \
   EXIT_CODE="$exit_code" \
   MESSAGE="$message" \
-  node ./scripts/e2e/summarize-results.js
+  node ./scripts/e2e/summarize-results.mts
 }
 
 generate_coverage_report() {
