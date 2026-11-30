@@ -150,7 +150,8 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     tribes: filters.tribes,
     languages: filters.languages,
     seen: filters.seen,
-    volunteering: filters.volunteering,
+    volunteering:
+      filters.volunteering === true && !filters.types.includes('host'),
     connectionsOnly: filters.connectionsOnly,
   });
   const cityHosts = useCityHosts({
@@ -210,7 +211,10 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
   const updateFilters = useCallback(
     (partialFilters: Partial<SearchFilters>) => {
       const nextFilters = { ...filters, ...partialFilters };
-      nextFilters.types = normalizeTypes(nextFilters.types);
+      nextFilters.types = normalizeTypes(
+        nextFilters.types,
+        nextFilters.volunteering,
+      );
       setSearchFilters(user?._id, nextFilters);
       clearSelection({ clearOfferParam: false });
       updateSearchParams(

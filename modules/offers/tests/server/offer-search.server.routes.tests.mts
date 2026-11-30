@@ -719,6 +719,59 @@ describe('Offer search tests', function () {
     );
   });
 
+  it('combines eligible map categories and returns overlapping offers once', async function () {
+    await requestResult(
+      agent.post('/api/auth/signin').send(credentials).expect(200),
+    );
+    offer2.volunteering = true;
+    offer2.meetingStatus = 'yes';
+    offer3.meetingStatus = 'maybe';
+    await Promise.all([offer2.save(), offer3.save(), offerMeet.save()]);
+
+    const searchMap = async (types: string[]) => {
+      const response = await requestResult(
+        agent
+          .get('/api/offers' + testLocations.Europe.queryBoundingBox)
+          .query({
+            view: 'map',
+            filters: JSON.stringify({ types, volunteering: true }),
+          })
+          .expect(200),
+      );
+      const features = response.body.features as OfferFeature[];
+      const byId = new Map(
+        features.map(feature => [feature.properties.id, feature.properties]),
+      );
+      byId.size.should.equal(features.length);
+      return byId;
+    };
+
+    const volunteer = offer2._id.toString();
+    const host = offer3._id.toString();
+    const meeting = offerMeet._id.toString();
+    const combined = await searchMap(['host', 'meet']);
+    combined.size.should.equal(3);
+    should(combined.get(volunteer)).containEql({
+      type: 'host',
+      meeting: true,
+      volunteering: true,
+    });
+    should(combined.get(host)).containEql({ type: 'host', meeting: true });
+    should(combined.get(meeting)).containEql({ type: 'meet' });
+
+    const volunteeringAndMeetings = await searchMap(['meet']);
+    should(volunteeringAndMeetings.get(volunteer)).containEql({ type: 'host' });
+    should(volunteeringAndMeetings.get(host)).containEql({ type: 'meet' });
+    Array.from((await searchMap([])).keys()).should.eql([volunteer]);
+
+    offer2.status = 'no';
+    await offer2.save();
+    should((await searchMap(['meet'])).get(volunteer)).containEql({
+      type: 'meet',
+    });
+    (await searchMap([])).size.should.equal(0);
+  });
+
   it('keeps volunteering hosts subject to circle and member visibility restrictions', async function () {
     await requestResult(
       agent.post('/api/auth/signin').send(credentials).expect(200),

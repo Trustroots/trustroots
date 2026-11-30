@@ -1,3 +1,7 @@
+export const HOST_COLOUR = '#58ba58';
+export const VOLUNTEERING_COLOUR = '#409b64';
+export const MEETING_COLOUR = '#11b4da';
+
 export const SOURCE_OFFERS = 'offers';
 
 // Minimum zoom level when offers are shown

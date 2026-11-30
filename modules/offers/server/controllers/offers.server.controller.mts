@@ -468,6 +468,7 @@ async function list(
   let filters: OfferFilters = addOfferFilterHelpers({});
   const requestQuery = req.query!;
   const isPlaceList = requestQuery.view === 'place-hosts';
+  const isWebMap = requestQuery.view === 'map';
   if (requestQuery.filters) {
     const parsedFilters = parseFiltersString(String(requestQuery.filters));
 
@@ -509,6 +510,9 @@ async function list(
   // per saved location: prefer hosting in combined search, meetings otherwise.
   // Stored type/status are untouched, so offer reads still show both states.
   const requestedTypes = Reflect.get(filters, 'types');
+  const volunteering = Reflect.get(filters, 'volunteering') === true;
+  const matchesVolunteering = { type: 'host', volunteering: true };
+  const hasMeeting = { $in: ['$meetingStatus', ['yes', 'maybe']] };
   const meetingsOnly =
     Array.isArray(requestedTypes) &&
     requestedTypes.includes('meet') &&
@@ -516,8 +520,17 @@ async function list(
   const asMeeting = {
     $and: [
       { $eq: ['$type', 'host'] },
-      { $in: ['$meetingStatus', ['yes', 'maybe']] },
-      meetingsOnly ? true : { $eq: ['$status', 'no'] },
+      hasMeeting,
+      meetingsOnly && !(isWebMap && volunteering)
+        ? true
+        : {
+            $or: [
+              { $eq: ['$status', 'no'] },
+              ...(meetingsOnly
+                ? [{ $ne: [{ $ifNull: ['$volunteering', false] }, true] }]
+                : []),
+            ],
+          },
     ],
   };
   query.push({
@@ -565,24 +578,19 @@ async function list(
   });
 
   // Types filter
-  if (Reflect.get(filters, 'volunteering') === true) {
-    query.push({ $match: { type: 'host', volunteering: true } });
-  }
-  const typesFilter = Reflect.get(filters, 'types');
-  // Stryker disable next-line LogicalOperator: the two checks only disagree for an empty array, which leaves no valid types and adds no stage
-  if (filters.hasArrayFilter('types') && isUnknownArray(typesFilter)) {
-    // Accept only valid values, ignore the rest
-    const filterTypes = typesFilter.filter(isValidOfferType);
-
-    // If we still have types left, apply the filter
+  const filterTypes = isUnknownArray(requestedTypes)
+    ? requestedTypes.filter(isValidOfferType)
+    : [];
+  if (isWebMap && volunteering) {
+    query.push({
+      $match: {
+        $or: [{ type: { $in: filterTypes } }, matchesVolunteering],
+      },
+    });
+  } else {
+    if (volunteering) query.push({ $match: matchesVolunteering });
     if (filterTypes.length) {
-      query.push({
-        $match: {
-          type: {
-            $in: filterTypes,
-          },
-        },
-      });
+      query.push({ $match: { type: { $in: filterTypes } } });
     }
   }
 
@@ -768,6 +776,15 @@ async function list(
           id: '$_id',
           status: '$status',
           type: '$type',
+          ...(isWebMap && {
+            meeting: hasMeeting,
+            volunteering: {
+              $and: [
+                { $eq: ['$type', 'host'] },
+                { $eq: ['$volunteering', true] },
+              ],
+            },
+          }),
           offer: {
             $concat: ['$type', '-', '$status'],
           },

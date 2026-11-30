@@ -313,7 +313,7 @@ const DATELINE_OFFER_FEATURES: OfferSearchFeature[] = [
   {
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [179, 0] },
-    properties: { id: 'east', type: 'host' },
+    properties: { id: 'east', type: 'host', meeting: true, volunteering: true },
   },
   {
     type: 'Feature',
@@ -565,6 +565,7 @@ describe('Search', () => {
     await waitFor(() => expect(mockQueryOffers).toHaveBeenCalledTimes(1));
     expect(mockQueryOffers).toHaveBeenLastCalledWith({
       filters: '{"hosting":"yes"}',
+      view: 'map',
       northEastLat: 90,
       northEastLng: 180,
       southWestLat: -90,
@@ -697,7 +698,8 @@ describe('Search', () => {
     );
     expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({
       host: 1,
-      meet: 1,
+      meet: 2,
+      volunteering: 1,
     });
 
     mockBounds = WORLD_BOUNDS;
@@ -717,7 +719,8 @@ describe('Search', () => {
     );
     expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({
       host: 2,
-      meet: 2,
+      meet: 3,
+      volunteering: 1,
     });
   });
 
@@ -1289,6 +1292,7 @@ describe('Search', () => {
     expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({
       host: 0,
       meet: 0,
+      volunteering: 0,
       communityNotes: 1,
     });
     expect(layer('community-notes').points).toHaveLength(3);

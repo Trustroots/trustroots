@@ -78,6 +78,8 @@ export interface OfferSearchFeatureProperties {
   status?: OfferStatus;
   type?: OfferType;
   offer?: OfferSearchOfferKey | null;
+  meeting?: boolean;
+  volunteering?: boolean;
 }
 
 export interface OfferSearchFeature {

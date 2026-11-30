@@ -3,6 +3,7 @@ import React, { useId, type ReactNode } from 'react';
 interface SearchFilterSwitchProps {
   checked: boolean;
   children: ReactNode;
+  markerColour?: string;
   count?: number;
   disabled?: boolean;
   onChange: (checked: boolean) => void;
@@ -13,6 +14,7 @@ export default function SearchFilterSwitch({
   children,
   count,
   disabled,
+  markerColour,
   onChange,
 }: SearchFilterSwitchProps) {
   const labelId = useId();
@@ -33,6 +35,13 @@ export default function SearchFilterSwitch({
         aria-hidden="true"
         className="tw:pointer-events-none tw:relative tw:h-6 tw:w-10 tw:shrink-0 tw:rounded-full tw:bg-(--tr-control-neutral) tw:after:absolute tw:after:top-0.5 tw:after:left-0.5 tw:after:size-5 tw:after:rounded-full tw:after:bg-white tw:after:content-[''] tw:peer-checked:bg-brand-primary tw:peer-checked:after:translate-x-4 tw:peer-focus-visible:outline-2 tw:peer-focus-visible:outline-offset-2 tw:peer-disabled:opacity-50"
       />
+      {markerColour && (
+        <span
+          aria-hidden="true"
+          className="tw:size-2 tw:shrink-0 tw:rounded-full"
+          style={{ backgroundColor: markerColour }}
+        />
+      )}
       <span id={labelId}>{children}</span>
       {count !== undefined && (
         <>

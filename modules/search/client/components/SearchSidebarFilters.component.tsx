@@ -8,7 +8,8 @@ import SearchMyCirclesToggle from './SearchMyCirclesToggle.component';
 import SearchFilterSwitch from './SearchFilterSwitch.component';
 import SearchTypesToggle from './SearchTypesToggle.component';
 import type { VisibleMapCounts } from './SearchMap.component';
-import { normalizeTypes, type SearchFilters } from '../utils/search-filters';
+import { VOLUNTEERING_COLOUR } from './constants';
+import type { SearchFilters } from '../utils/search-filters';
 
 interface SearchSidebarFiltersProps {
   communityNotesEnabled: boolean;
@@ -49,25 +50,18 @@ export default function SearchSidebarFilters({
         <h4>Map content</h4>
         <SearchTypesToggle
           counts={visibleMapCounts}
-          onChange={types =>
-            changeFilters('types', {
-              types,
-              ...(!types.includes('host') ? { volunteering: false } : {}),
-            })
-          }
+          onChange={types => changeFilters('types', { types })}
           types={filters.types}
+          volunteering={volunteering}
         />
         <div className="form-group">
           <SearchFilterSwitch
             checked={volunteering}
-            count={volunteering ? visibleMapCounts?.host : undefined}
+            count={volunteering ? visibleMapCounts?.volunteering : undefined}
+            disabled={volunteering && filters.types.length === 0}
+            markerColour={VOLUNTEERING_COLOUR}
             onChange={checked =>
-              changeFilters('volunteering', {
-                volunteering: checked,
-                ...(checked
-                  ? { types: normalizeTypes([...filters.types, 'host']) }
-                  : {}),
-              })
+              changeFilters('volunteering', { volunteering: checked })
             }
           >
             Offers volunteering

@@ -45,6 +45,13 @@ describe('SearchTypesToggle', () => {
     expect(screen.getByRole('checkbox', { name: 'Hosts' })).toBeDisabled();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Meetings' }));
     expect(onChange).toHaveBeenLastCalledWith(['host', 'meet']);
+
+    rerender(
+      <SearchTypesToggle onChange={onChange} types={['host']} volunteering />,
+    );
+    expect(screen.getByRole('checkbox', { name: 'Hosts' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hosts' }));
+    expect(onChange).toHaveBeenLastCalledWith([]);
   });
 
   it('shows in-view counts for enabled layers, including zero results', () => {
