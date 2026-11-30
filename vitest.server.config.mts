@@ -86,6 +86,8 @@ export default defineConfig({
         'deploy/docker/data/**',
         'modules/*/server/**/*.model.mts',
         'modules/*/server/models/**',
+        // The separate IPC process is exercised by the worker lifecycle tests.
+        'modules/users/server/services/avatar-processing.server.child.mts',
         'modules/users/server/jobs/user-welcome-sequence-first.server.job.mts',
         'modules/users/server/jobs/user-welcome-sequence-second.server.job.mts',
         'modules/users/server/jobs/user-welcome-sequence-third.server.job.mts',

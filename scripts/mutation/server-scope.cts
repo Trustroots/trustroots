@@ -44,6 +44,7 @@ const mutatePatterns = [
   '!**/node_modules/**',
   '!modules/*/server/**/*.model.mts',
   '!modules/*/server/models/**',
+  '!modules/users/server/services/avatar-processing.server.child.mts',
   '!modules/users/server/jobs/user-welcome-sequence-*.server.job.mts',
   // Its guard stops rm -rf on the working directory. With the guard mutated
   // away, its own test deletes the Stryker sandbox and breaks every worker.
@@ -61,6 +62,7 @@ const excluded = [
   /(^|\/)node_modules\//,
   /^modules\/[^/]+\/server\/.*\.model\.mts$/,
   /^modules\/[^/]+\/server\/models\//,
+  /^modules\/users\/server\/services\/avatar-processing\.server\.child\.mts$/,
   /^modules\/users\/server\/jobs\/user-welcome-sequence-[^/]*\.server\.job\.mts$/,
   /^modules\/core\/server\/services\/file-removal\.server\.service\.mts$/,
 ];

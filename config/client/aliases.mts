@@ -15,7 +15,7 @@ const aliases = {
   modules: resolve(root, 'modules'),
 };
 
-let commonJsAliases;
+let commonJsAliases: ReturnType<typeof loadCommonJsAliases> | undefined;
 
 function loadCommonJsAliases() {
   // Preserve the CommonJS entries expected by the existing client dependencies.
