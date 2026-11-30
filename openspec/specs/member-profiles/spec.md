@@ -297,9 +297,8 @@ embedded link destinations SHALL still apply.
 
 #### Scenario: Long profile description
 
-- **WHEN** a profile description is truncated in the preview
-- **THEN** complete matching hashtags in the preview are links
-- **AND** expanding the description shows links for all matching hashtags
+- **WHEN** a long profile description contains hashtags matching circles visible to the viewer
+- **THEN** all matching hashtags link to their corresponding circle pages without any expansion action
 
 ### Requirement: Missing Gravatar cleanup on profile view
 
@@ -340,3 +339,12 @@ profile photo.
 
 - **WHEN** a member adds the missing description or profile photo
 - **THEN** the reminder for that detail is no longer shown
+
+### Requirement: Full About me description
+
+The web profile SHALL show the complete About me description on initial view, preserving paragraphs and supported rich-text formatting.
+
+#### Scenario: View a long About me description
+
+- **WHEN** a member opens an About me section containing a long, multi-paragraph description
+- **THEN** all paragraphs are displayed in order with their supported formatting without any expansion action

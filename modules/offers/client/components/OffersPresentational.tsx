@@ -12,7 +12,7 @@ import type { MeetingStatus } from '../../shared/offer';
 import OfferStatusButton from './OfferStatusButton';
 import { hasHostingLocation } from './offerEdit.helpers';
 import lazyMap from '@/modules/core/client/components/lazyMap';
-import ReadMorePanel from '@/modules/core/client/components/ReadMorePanel';
+import RichText from '@/modules/core/client/components/RichText';
 
 const OfferLocation = lazyMap(() => import('./OfferLocation.component'));
 
@@ -62,10 +62,7 @@ export default function OffersPresentational({
             </Badge>
           </p>
         )}
-        <ReadMorePanel
-          content={offer.description ?? ''}
-          id="offer-yes-description"
-        />
+        {offer.description && <RichText content={offer.description} />}
         {/* Number of guests */}
         <p className="offer-restrictions">
           {maxGuests > 0
@@ -95,10 +92,7 @@ export default function OffersPresentational({
 
         {/* User has written explanation */}
         {offer.noOfferDescription && (
-          <ReadMorePanel
-            content={offer.noOfferDescription}
-            id="offer-no-description"
-          />
+          <RichText content={offer.noOfferDescription} />
         )}
         {/* Default "sorry nope" */}
         {!offer.noOfferDescription && (

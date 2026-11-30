@@ -9,7 +9,7 @@ import {
   plainText,
   plainTextLength,
 } from '@/modules/core/client/utils/filters';
-import ReadMorePanel from '@/modules/core/client/components/ReadMorePanel';
+import RichText from '@/modules/core/client/components/RichText';
 import type { ProfileCircles } from '../member-circles';
 import type { UserProfile } from '../types';
 
@@ -63,7 +63,7 @@ export default function AboutMe({
         <header className="panel-heading">{t('About me')}</header>
         <div className="panel-body">
           {profile.description && (
-            <ReadMorePanel
+            <RichText
               content={profile.description}
               hashtagLinks={circleLinks}
               id="profile-description"

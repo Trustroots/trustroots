@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 
 import '@/config/client/i18n';
 import { read as readCircles } from '@/modules/tribes/client/api/tribes.api';
@@ -82,7 +82,7 @@ describe('<AboutMe readCircles={readCirclesMock} />', () => {
     expect(screen.getByText(/Existing link/)).toBeInTheDocument();
   });
 
-  it('links complete hashtags in the preview and links the rest on expansion', async () => {
+  it('links matching hashtags throughout a long description on initial view', async () => {
     readCirclesMock.mockResolvedValue(
       ['hackers', 'hackerspace'].map(slug => ({
         _id: slug,
@@ -96,15 +96,13 @@ describe('<AboutMe readCircles={readCirclesMock} />', () => {
         readCircles={readCirclesMock}
         isSelf={false}
         profile={{
-          description: `<p>#hackers ${'a'.repeat(1982)} #hackerspace</p>`,
+          description: `<p>#hackers ${'Fictional filler. '.repeat(120)}</p><p>#hackerspace</p>`,
         }}
         profileMinimumLength={20}
       />,
     );
 
     await screen.findByRole('link', { name: '#hackers' });
-    expect(screen.getAllByRole('link')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Read more…' }));
     expect(screen.getByRole('link', { name: '#hackerspace' })).toHaveAttribute(
       'href',
       '/circles/hackerspace',

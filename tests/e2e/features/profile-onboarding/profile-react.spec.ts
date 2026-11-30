@@ -102,7 +102,7 @@ test('profile shows how long ago the member registered', async ({
   await expect(membership).toHaveAttribute('datetime', created);
 });
 
-test('profile descriptions retain supported formatting in collapsed and expanded views', async ({
+test('long profile descriptions retain supported formatting on initial view', async ({
   page,
   request,
 }, testInfo) => {
@@ -113,8 +113,8 @@ test('profile descriptions retain supported formatting in collapsed and expanded
   await signInViaApi(page, request, member);
   const content =
     '<p onclick="window.fixtureMarkupExecuted=true"><b>Fictional formatted description</b><img src="/missing-fixture-image" onerror="window.fixtureMarkupExecuted=true">' +
-    'a'.repeat(2100) +
-    '</p><a href="javascript:window.fixtureMarkupExecuted=true">Link label</a>';
+    ' Fictional filler.'.repeat(130) +
+    '</p><p>Another profile paragraph.</p><a href="javascript:window.fixtureMarkupExecuted=true">Link label</a>';
   await page.route(`**/api/users/${member.username}`, async route => {
     const response = await route.fetch();
     await route.fulfill({
@@ -123,16 +123,16 @@ test('profile descriptions retain supported formatting in collapsed and expanded
     });
   });
   await page.goto(`/profile/${member.username}`);
-  await expect(page.getByText('Read more…')).toBeVisible();
+  const description = page.locator('#profile-description');
   await expect(
-    page.locator('#tr-react-root img[src="/missing-fixture-image"]'),
-  ).toHaveCount(0);
-  await page.getByText('Read more…').click();
-  await expect(
-    page.locator('#tr-react-root b', {
+    description.locator('p > b', {
       hasText: 'Fictional formatted description',
     }),
   ).toBeVisible();
+  await expect(
+    description.locator('p', { hasText: 'Another profile paragraph.' }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Read more…' })).toHaveCount(0);
   await expect(
     page.locator(
       '#tr-react-root [onclick], #tr-react-root img[src="/missing-fixture-image"], #tr-react-root a[href^="javascript:"]',
@@ -142,6 +142,48 @@ test('profile descriptions retain supported formatting in collapsed and expanded
     false,
   );
 });
+
+for (const status of ['yes', 'no'] as const) {
+  test(`long accommodation descriptions are shown in full for hosting status ${status}`, async ({
+    page,
+    request,
+  }) => {
+    const member = SEEDED_MEMBERS[1];
+    await signInViaApi(page, request, SEEDED_MEMBERS[0]);
+    const description =
+      `<p>${'Fictional accommodation details. '.repeat(80)}</p>` +
+      '<p><strong>Last accommodation paragraph.</strong></p>';
+    await page.route('**/api/offers-by/**', route =>
+      route.fulfill({
+        json: [
+          {
+            type: 'host',
+            status,
+            ...(status === 'yes'
+              ? { description }
+              : { noOfferDescription: description }),
+          },
+        ],
+      }),
+    );
+
+    await page.goto(`/profile/${member.username}/accommodation`);
+    const accommodation = page.locator('.offer-view');
+    await expect(
+      accommodation.locator('p', {
+        hasText: 'Fictional accommodation details.',
+      }),
+    ).toBeVisible();
+    await expect(
+      accommodation.locator('p > strong', {
+        hasText: 'Last accommodation paragraph.',
+      }),
+    ).toBeVisible();
+    await expect(
+      accommodation.getByRole('button', { name: 'Read more…' }),
+    ).toHaveCount(0);
+  });
+}
 
 test('profile viewing tabs load through the React shell', async ({
   page,
