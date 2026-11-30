@@ -1,13 +1,15 @@
-const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { stripTypeScriptTypes } = require('node:module');
-const { setImmediate: nextTurn } = require('node:timers/promises');
-const { runInNewContext } = require('node:vm');
-const test = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const { readFileSync } = require('node:fs') as typeof import('node:fs');
+const { stripTypeScriptTypes } =
+  require('node:module') as typeof import('node:module');
+const { setImmediate: nextTurn } =
+  require('node:timers/promises') as typeof import('node:timers/promises');
+const { runInNewContext } = require('node:vm') as typeof import('node:vm');
+const { test } = require('node:test') as typeof import('node:test');
 
 test('experience seeding keeps at most 100 saves active and drains failures before disconnecting', async () => {
-  const ts = require('typescript');
-  const pending = [];
+  const ts = require('typescript') as typeof import('typescript');
+  const pending: Array<() => void> = [];
   let active = 0;
   let peak = 0;
   let saved = 0;
@@ -20,7 +22,7 @@ test('experience seeding keeps at most 100 saves active and drains failures befo
     static findOne = async () => null;
     save() {
       peak = Math.max(peak, ++active);
-      return new Promise((resolve, reject) =>
+      return new Promise<void>((resolve, reject) =>
         pending.push(() => {
           active--;
           saved++;
@@ -31,8 +33,8 @@ test('experience seeding keeps at most 100 saves active and drains failures befo
     }
   }
   const helper = {
-    connect: done => done(),
-    loadModels: done => done(),
+    connect: (done: () => void) => done(),
+    loadModels: (done: () => void) => done(),
     disconnect: () => {
       disconnected = true;
     },
@@ -51,7 +53,7 @@ test('experience seeding keeps at most 100 saves active and drains failures befo
   runInNewContext(code, {
     exports: {},
     Math: Object.assign(Object.create(Math), { random: () => 0.25 }),
-    require: name => {
+    require: (name: string) => {
       if (name.includes('config/lib/mongoose')) return helper;
       if (name.includes('config/config')) return { db: {} };
       if (name === './seed-args.mts') {
@@ -59,7 +61,7 @@ test('experience seeding keeps at most 100 saves active and drains failures befo
       }
       if (name === 'mongoose')
         return {
-          model: name =>
+          model: (name: string) =>
             name === 'Experience'
               ? Experience
               : { find: () => ({ sort: async () => users }) },
@@ -75,7 +77,9 @@ test('experience seeding keeps at most 100 saves active and drains failures befo
   assert.equal(active, 100);
   assert.equal(disconnected, false);
   while (pending.length) {
-    pending.shift()();
+    const finish = pending.shift();
+    assert.ok(finish);
+    finish();
     await nextTurn();
   }
   assert.equal(peak, 100);
@@ -84,7 +88,8 @@ test('experience seeding keeps at most 100 saves active and drains failures befo
 });
 
 test('seed arguments preserve variadic admin names and boolean flags', () => {
-  const { parseSeedArgs } = require('../bin/fillTestData/seed-args.mts');
+  const { parseSeedArgs } =
+    require('../bin/fillTestData/seed-args.mts') as typeof import('../bin/fillTestData/seed-args.mts');
   const config = {
     description: 'Seed users',
     positionals: ['numberOfUsers'],
@@ -93,7 +98,15 @@ test('seed arguments preserve variadic admin names and boolean flags', () => {
     acceptsUserNames: true,
   };
   const { operands, values, userNames } = parseSeedArgs(
-    ['100', '--userNames', 'admin1', 'admin2', '--user-names=admin3', '--limit', '--debug=false'],
+    [
+      '100',
+      '--userNames',
+      'admin1',
+      'admin2',
+      '--user-names=admin3',
+      '--limit',
+      '--debug=false',
+    ],
     config,
   );
   assert.deepEqual(operands, ['100']);
@@ -101,23 +114,28 @@ test('seed arguments preserve variadic admin names and boolean flags', () => {
   assert.equal(values.limit, true);
   assert.equal(values.debug, false);
   assert.deepEqual(
-    parseSeedArgs(['--userNames', 'admin1', 'admin2', '--', '100'], config).operands,
+    parseSeedArgs(['--userNames', 'admin1', 'admin2', '--', '100'], config)
+      .operands,
     ['100'],
   );
-  assert.throws(() => parseSeedArgs(['100', '--unknown'], config), { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' });
+  assert.throws(() => parseSeedArgs(['100', '--unknown'], config), {
+    code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION',
+  });
   assert.throws(() => parseSeedArgs(['100', '200'], config), /Usage:/);
 });
 
 test('mass mail waits for delivery, records success and delays before fetching the next group', async () => {
-  const events = [];
-  const deliveries = [];
+  const events: string[] = [];
+  const deliveries: Array<(error: Error | null, result?: object) => void> = [];
   let queries = 0;
   class Store {
     find() {
       events.push('find');
       return {
         limit: () => ({
-          exec: done => done(null, queries++ < 2 ? [{ _id: queries }] : []),
+          exec: (
+            done: (error: null, records: Array<{ _id: number }>) => void,
+          ) => done(null, queries++ < 2 ? [{ _id: queries }] : []),
         }),
       };
     }
@@ -127,7 +145,7 @@ test('mass mail waits for delivery, records success and delays before fetching t
   }
   class SparkPost {
     transmissions = {
-      send: (_, done) => {
+      send: (_: unknown, done: (typeof deliveries)[number]) => {
         events.push('send');
         deliveries.push(done);
       },
@@ -138,14 +156,14 @@ test('mass mail waits for delivery, records success and delays before fetching t
       readFileSync('scripts/mass-email/sendMassMail.cts', 'utf8'),
     ),
     {
-      require: name => {
+      require: (name: string) => {
         if (name === 'nedb') return Store;
         if (name === 'sparkpost') return SparkPost;
         if (name === 'shortid') return { generate: () => 'fictional-batch' };
         return require(name);
       },
       console: { log() {} },
-      setTimeout: done => {
+      setTimeout: (done: () => void) => {
         events.push('delay');
         done();
       },
@@ -153,17 +171,21 @@ test('mass mail waits for delivery, records success and delays before fetching t
   );
   await nextTurn();
   assert.deepEqual(events, ['find', 'send']);
-  deliveries.shift()(null, {});
+  const firstDelivery = deliveries.shift();
+  assert.ok(firstDelivery);
+  firstDelivery(null, {});
   await nextTurn();
   assert.deepEqual(events, ['find', 'send', 'update', 'delay', 'find', 'send']);
-  deliveries.shift()(new Error('delivery failed'));
+  const secondDelivery = deliveries.shift();
+  assert.ok(secondDelivery);
+  secondDelivery(new Error('delivery failed'));
   await nextTurn();
   assert.equal(queries, 2);
   assert.equal(events.filter(event => event === 'update').length, 1);
 });
 
 test('duplicate contact cleanup reports a final count failure as a non-zero exit', async () => {
-  const exits = [];
+  const exits: number[] = [];
   let counts = 0;
   const model = {
     countDocuments: async () => {
@@ -181,13 +203,13 @@ test('duplicate contact cleanup reports a final count failure as a non-zero exit
       ),
     ),
     {
-      require: name => {
+      require: (name: string) => {
         if (name === 'mongoose')
           return { model: () => model, set() {}, connect: async () => {} };
         return { default: { db: { uri: 'mongodb://example.invalid/test' } } };
       },
       console: { log() {}, error() {} },
-      process: { exit: code => exits.push(code) },
+      process: { exit: (code: number) => exits.push(code) },
     },
   );
   await nextTurn();

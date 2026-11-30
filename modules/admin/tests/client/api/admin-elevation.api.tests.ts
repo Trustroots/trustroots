@@ -1,5 +1,4 @@
 import { vi } from 'vitest';
-import mockAxios from '@trustroots/core/http-client';
 import {
   cancelAdminPassword,
   isAdminElevationPending,
@@ -8,27 +7,40 @@ import {
   registerAdminElevationInterceptor,
 } from '@/modules/admin/client/api/admin-elevation';
 
-vi.mock('@trustroots/core/http-client', () => {
-  const mockResponseHandlers = [];
-  const mockAxios = vi.fn();
-  mockAxios.post = vi.fn();
-  mockAxios.interceptors = {
-    response: {
-      use: vi.fn((fulfilled, rejected) => {
-        mockResponseHandlers.push({ fulfilled, rejected });
-      }),
-    },
-  };
-  mockAxios.mockResponseHandlers = mockResponseHandlers;
+type RequestConfig = { url: string; __adminElevationRetried?: boolean };
+type Response = { status: number; data: { code: string } };
+type RequestError = { config?: RequestConfig; response: Response };
 
-  return {
-    __esModule: true,
-    default: mockAxios,
-    getErrorResponse: error => error.response,
+const { mockAxios, mockResponseHandlers } = vi.hoisted(() => {
+  type ResponseHandler = {
+    fulfilled: (response: { data: string }) => { data: string };
+    rejected: (error: RequestError) => Promise<unknown>;
   };
+
+  const mockResponseHandlers: ResponseHandler[] = [];
+  const mockAxios = Object.assign(vi.fn(), {
+    post: vi.fn(),
+    interceptors: {
+      response: {
+        use: vi.fn(
+          (
+            fulfilled: ResponseHandler['fulfilled'],
+            rejected: ResponseHandler['rejected'],
+          ) => {
+            mockResponseHandlers.push({ fulfilled, rejected });
+          },
+        ),
+      },
+    },
+  });
+
+  return { mockAxios, mockResponseHandlers };
 });
 
-const mockResponseHandlers = mockAxios.mockResponseHandlers;
+vi.mock('@trustroots/core/http-client', () => ({
+  default: mockAxios,
+  getErrorResponse: (error: RequestError) => error.response,
+}));
 
 describe('admin elevation api helper', () => {
   afterEach(() => {
@@ -64,7 +76,7 @@ describe('admin elevation api helper', () => {
 
   it('elevates and retries a protected admin request', async () => {
     registerAdminElevationInterceptor();
-    const config = { url: '/api/admin/users' };
+    const config: RequestConfig = { url: '/api/admin/users' };
     const retryResult = { data: 'retried' };
     mockAxios.mockResolvedValue(retryResult);
     mockAxios.post.mockResolvedValue({});

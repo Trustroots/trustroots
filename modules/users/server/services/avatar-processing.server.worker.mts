@@ -3,7 +3,7 @@ import { addAbortListener } from 'node:events';
 import { fileURLToPath } from 'node:url';
 
 const workerPath = fileURLToPath(
-  new URL('./avatar-processing.server.child.mjs', import.meta.url),
+  new URL('./avatar-processing.server.child.mts', import.meta.url),
 );
 
 export default async function processAvatarImage(

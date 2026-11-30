@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import mockModule from '../../../../testutils/server/mock-module.mts';
+import { avatarSizes } from '../../server/services/avatar-processing.server.dimensions.mts';
+import processAvatarImage from '../../server/services/avatar-processing.server.worker.mts';
 
 async function makeWorker() {
   const child = new EventEmitter();
@@ -54,7 +60,7 @@ describe('Avatar worker process lifecycle', () => {
     );
     assert.match(
       String(calls[0]?.[0]),
-      /avatar-processing\.server\.child\.mjs$/,
+      /avatar-processing\.server\.child\.mts$/,
     );
     assert.deepEqual(calls[0]?.slice(1), [
       ['input.png', 'stage'],
@@ -99,5 +105,31 @@ describe('Avatar worker process lifecycle', () => {
     const processing = run('input.png', 'stage', new AbortController().signal);
     child.emit('close', null);
     await assert.rejects(processing, /Avatar processing failed/);
+  });
+});
+
+describe('Native avatar worker', () => {
+  it('writes thumbnails over a real fork and propagates a missing input error', async () => {
+    const stageDir = await mkdtemp(join(tmpdir(), 'trustroots-avatar-worker-'));
+    const sourcePath = fileURLToPath(
+      new URL('./img/avatar.png', import.meta.url),
+    );
+    try {
+      await processAvatarImage(sourcePath, stageDir, AbortSignal.timeout(7000));
+      assert.deepEqual(
+        (await readdir(stageDir)).sort(),
+        avatarSizes.map(size => `${size}.jpg`).sort(),
+      );
+      await assert.rejects(
+        processAvatarImage(
+          join(stageDir, 'missing.png'),
+          stageDir,
+          AbortSignal.timeout(7000),
+        ),
+        /missing\.png/,
+      );
+    } finally {
+      await rm(stageDir, { recursive: true, force: true });
+    }
   });
 });

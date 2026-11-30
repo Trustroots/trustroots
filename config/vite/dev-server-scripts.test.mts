@@ -22,11 +22,11 @@ test('the default development server is Vite', () => {
 test('client import resolution stays in the Vite configuration check', () => {
   assert.match(
     scripts['test:client:resolution'],
-    /config\/client\/import-resolution\.test\.mjs/,
+    /config\/client\/import-resolution\.test\.mts/,
   );
   assert.match(
     scripts['test:vite:rtl'],
-    /config\/client\/import-resolution\.test\.mjs/,
+    /config\/client\/import-resolution\.test\.mts/,
   );
 });
 

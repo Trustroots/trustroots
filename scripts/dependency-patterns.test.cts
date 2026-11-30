@@ -1,32 +1,38 @@
-const assert = require('node:assert/strict');
-const { spawnSync } = require('node:child_process');
-const { createRequire } = require('node:module');
-const path = require('node:path');
-const test = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const { spawnSync } =
+  require('node:child_process') as typeof import('node:child_process');
+const { createRequire } =
+  require('node:module') as typeof import('node:module');
+const path = require('node:path') as typeof import('node:path');
+const { test } = require('node:test') as typeof import('node:test');
 
 const fromVite = createRequire(require.resolve('vite/package.json'));
 const fromNodemon = createRequire(require.resolve('nodemon/package.json'));
 const fromChokidar = createRequire(fromNodemon.resolve('chokidar'));
 const fromAnymatch = createRequire(fromChokidar.resolve('anymatch'));
+function installedVersion(directory: string): string {
+  const { version } = require(`${directory}/package.json`) as {
+    version: string;
+  };
+  return version;
+}
+
 const installations = [fromAnymatch, fromVite].map(resolve =>
   path.dirname(resolve.resolve('picomatch')),
 );
 
 assert.deepEqual(
-  [
-    ...new Set(
-      installations.map(
-        directory => require(`${directory}/package.json`).version,
-      ),
-    ),
-  ].sort(),
+  [...new Set(installations.map(installedVersion))].sort(),
   ['2.3.2', '4.0.7'],
   'Exercise both resolved picomatch release lines',
 );
 
 for (const directory of installations) {
-  const picomatch = require(directory);
-  const version = require(`${directory}/package.json`).version;
+  const picomatch = require(directory) as (
+    pattern: string,
+    options?: { noextglob: boolean },
+  ) => (subject: string) => boolean;
+  const version = installedVersion(directory);
 
   test(`picomatch ${version} keeps wildcard repetition bounded`, () => {
     const result = spawnSync(
@@ -34,7 +40,7 @@ for (const directory of installations) {
       [
         '-e',
         `
-        const assert = require('node:assert/strict');
+        const assert = require('node:assert/strict') as typeof import('node:assert/strict');
         const pm = require(process.argv[1]);
         for (const pattern of ['+(*)', '+(*a)', '*(a*)', '+(*?a)', '+(@(*a))', '+(*(?!b)a)', '+(*(?:a)a)', '+([*a)', 'prefix+(*a).txt']) {
           assert(!pm(pattern)('a'.repeat(60) + '!'), pattern);
