@@ -1,14 +1,15 @@
 // Mutation testing for the client Vitest suite. See docs/mutation-testing.md.
+import type { PartialStrykerOptions } from '@stryker-mutator/api/core';
 import vitestConfig from './vitest.client.config.mts';
 
-const { coverage } = vitestConfig.test;
+const { include, exclude }: { include: string[]; exclude: string[] } =
+  vitestConfig.test.coverage;
 
-/** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
   testRunner: 'vitest',
   plugins: [
     '@stryker-mutator/vitest-runner',
-    './tooling/stryker/ignore-export-names.mjs',
+    './tooling/stryker/ignore-export-names.mts',
   ],
   ignorers: ['export-names'],
   vitest: {
@@ -16,7 +17,7 @@ export default {
     related: true,
   },
   // Mutate exactly what the client coverage report measures.
-  mutate: [...coverage.include, ...coverage.exclude.map(glob => `!${glob}`)],
+  mutate: [...include, ...exclude.map(glob => `!${glob}`)],
   ignorePatterns: [
     '/.stryker-tmp',
     '/.prune-tmp',
@@ -43,4 +44,4 @@ export default {
   htmlReporter: { fileName: 'reports/stryker/client.html' },
   clearTextReporter: { reportTests: false, reportMutants: false },
   thresholds: { high: 80, low: 60, break: null },
-};
+} satisfies PartialStrykerOptions;

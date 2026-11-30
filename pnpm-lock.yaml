@@ -430,6 +430,9 @@ importers:
       '@playwright/test':
         specifier: 1.65.1
         version: 1.65.1
+      '@stryker-mutator/api':
+        specifier: 10.1.1
+        version: 10.1.1
       '@stryker-mutator/core':
         specifier: 10.1.1
         version: 10.1.1(@types/node@26.6.6)

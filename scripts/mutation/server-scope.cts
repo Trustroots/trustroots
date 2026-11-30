@@ -34,7 +34,7 @@ const { execFileSync } =
 const path = require('path') as typeof import('node:path');
 
 // Mutate exactly what the server coverage report measures, minus the files
-// stryker.server.config.mjs explains.
+// stryker.server.config.mts explains.
 const mutatePatterns = [
   'modules/*/server/**/*.mts',
   'packages/analytics/server/**/*.mts',
@@ -72,7 +72,7 @@ const sharedInfrastructure = [
   /^testutils\/server\//,
   /^vitest\.server\.config\.mts$/,
   /^vitest\.stryker\.server\.config\.mts$/,
-  /^stryker\.server\.config\.mjs$/,
+  /^stryker\.server\.config\.mts$/,
   /^scripts\/mutation\//,
   /^tooling\/stryker\//,
   /^tooling\/baselines\/mutation\.json$/,
