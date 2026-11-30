@@ -416,7 +416,7 @@ test.describe('public pages and unauthenticated flows', () => {
           name: 'Services and providers',
         });
         await expect(services).toBeVisible();
-        await expect(services.getByRole('row')).toHaveCount(6);
+        await expect(services.getByRole('row')).toHaveCount(7);
         await expect(
           services.getByText('Hetzner, Germany', { exact: true }),
         ).toBeVisible();
@@ -438,8 +438,15 @@ test.describe('public pages and unauthenticated flows', () => {
           services.getByText('External Nostr relays', { exact: true }),
         ).toBeVisible();
         await expect(
-          services.getByText('Optional; very limited use', { exact: true }),
+          services.getByText('When a Gravatar profile image is loaded', {
+            exact: true,
+          }),
         ).toBeVisible();
+        await expect(
+          services.getByRole('rowheader', { name: 'Cloudflare', exact: true }),
+        ).toBeVisible();
+        await expect(page.getByText(/since at least April 2023/)).toBeVisible();
+        await expect(page.getByText(/more than 8,000 profiles/)).toBeVisible();
         await expect(
           page.getByText(
             /When changes materially affect how we use or share your personal information/,
