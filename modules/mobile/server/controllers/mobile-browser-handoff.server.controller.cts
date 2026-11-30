@@ -1,10 +1,13 @@
+import type { NextFunction, Request, Response } from 'express';
+import type { ReactNode } from 'react';
+
 const { createHash, randomBytes, timingSafeEqual } = require('node:crypto');
 const mongoose = require('mongoose');
 const { createElement: h, Fragment } = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const config = require('../../../../config/config.mts').default;
-const mobileMember = require('../presenters/mobile-member.server.presenter.cjs');
-const mobileSession = require('../services/mobile-session.server.service.cjs');
+const mobileMember = require('../presenters/mobile-member.server.presenter.cts');
+const mobileSession = require('../services/mobile-session.server.service.cts');
 
 const Handoff = mongoose.model('MobileBrowserHandoff');
 const User = mongoose.model('User');
@@ -15,7 +18,46 @@ const statePattern = /^[A-Za-z0-9_-]{22,128}$/;
 const requestPattern = /^[a-f0-9]{64}$/;
 const verifierPattern = /^[A-Za-z0-9._~-]{43,128}$/;
 
-function platformCallback(platform) {
+type BrowserUser = {
+  _id?: unknown;
+  username?: string;
+  roles?: string[];
+  mfaEnabled?: boolean;
+  authVersion?: number | null;
+  $locals?: { mfaVerified?: boolean };
+};
+
+type BrowserSession = {
+  browserSigninAt?: number;
+  mobileHandoffCsrf?: unknown;
+};
+
+type HandoffRequest = {
+  user?: BrowserUser;
+  session: BrowserSession;
+  params: { requestId?: string };
+  body?: { csrf?: unknown };
+};
+
+type ExchangeRequest = {
+  body: {
+    code?: unknown;
+    codeVerifier?: unknown;
+    platform?: unknown;
+  };
+};
+
+type MobileHandoff = {
+  platform: 'ios' | 'android';
+  state: string;
+  codeChallenge: string;
+  createdAt: Date;
+  authVersion?: number;
+  mfaVerified?: boolean;
+  user: unknown;
+};
+
+function platformCallback(platform: unknown): string | null {
   if (platform === 'ios') return 'org.trustroots.mobile://auth/complete';
   if (platform === 'android' && config.domain === 'www.trustroots.org') {
     return 'https://www.trustroots.org/mobile-auth/complete';
@@ -23,17 +65,22 @@ function platformCallback(platform) {
   return null;
 }
 
-function matches(value, pattern) {
+function matches(value: unknown, pattern: RegExp): value is string {
   return typeof value === 'string' && pattern.test(value);
 }
 
-function setPrivateHeaders(res) {
+function setPrivateHeaders(res: Response): Response {
   return res
     .set('Cache-Control', 'no-store')
     .set('Referrer-Policy', 'no-referrer');
 }
 
-function page(res, status, title, ...content) {
+function page(
+  res: Response,
+  status: number,
+  title: string,
+  ...content: ReactNode[]
+) {
   const html = renderToStaticMarkup(
     h(
       'html',
@@ -57,7 +104,7 @@ function page(res, status, title, ...content) {
     .send('<!DOCTYPE html>' + html);
 }
 
-function unavailable(res) {
+function unavailable(res: Response) {
   return page(
     res,
     400,
@@ -66,7 +113,7 @@ function unavailable(res) {
   );
 }
 
-function signinPath(id) {
+function signinPath(id: string): string {
   const params = new URLSearchParams({
     continue: 'true',
     returnTo: confirmationPath + id,
@@ -74,17 +121,21 @@ function signinPath(id) {
   return `/signin?${params}`;
 }
 
-function latestBrowserUser(req, handoff) {
+function latestBrowserUser(
+  req: Pick<HandoffRequest, 'user' | 'session'>,
+  handoff: Pick<MobileHandoff, 'createdAt'>,
+): BrowserUser | null {
   const user = req.user;
   return user &&
+    user.roles &&
     !user.roles.includes('suspended') &&
-    req.session.browserSigninAt > handoff.createdAt.getTime() &&
-    (user.mfaEnabled !== true || user.$locals.mfaVerified === true)
+    req.session.browserSigninAt! > handoff.createdAt.getTime() &&
+    (user.mfaEnabled !== true || user.$locals?.mfaVerified === true)
     ? user
     : null;
 }
 
-function pendingRequest(id) {
+function pendingRequest(id: string) {
   return {
     _id: id,
     expiresAt: { $gt: new Date() },
@@ -92,11 +143,11 @@ function pendingRequest(id) {
   };
 }
 
-function digest(value, encoding) {
+function digest(value: string, encoding: 'hex' | 'base64url'): string {
   return createHash('sha256').update(value).digest(encoding);
 }
 
-exports.start = async function (req, res) {
+const start = async function (req: Request, res: Response) {
   setPrivateHeaders(res);
   const { platform, code_challenge: codeChallenge, state } = req.query;
   if (
@@ -119,12 +170,14 @@ exports.start = async function (req, res) {
   return res.redirect(303, signinPath(id));
 };
 
-exports.confirmation = async function (req, res) {
+const confirmation = async function (req: HandoffRequest, res: Response) {
   setPrivateHeaders(res);
   const { requestId } = req.params;
   if (!matches(requestId, requestPattern)) return unavailable(res);
   const id = String(requestId);
-  const handoff = await Handoff.findOne(pendingRequest(id));
+  const handoff = (await Handoff.findOne(
+    pendingRequest(id),
+  )) as MobileHandoff | null;
   if (!handoff || !platformCallback(handoff.platform)) return unavailable(res);
   const user = latestBrowserUser(req, handoff);
   if (!user) return res.redirect(303, signinPath(id));
@@ -134,7 +187,7 @@ exports.confirmation = async function (req, res) {
   const csrf = req.session.mobileHandoffCsrf;
   const platformName = handoff.platform === 'ios' ? 'iOS' : 'Android';
   // Trustroots usernames are alphanumeric, but validate legacy records too.
-  const identity = /^[a-z0-9]+$/i.test(user.username)
+  const identity = /^[a-z0-9]+$/i.test(user.username!)
     ? h(Fragment, null, ' ', h('strong', null, user.username))
     : null;
   // A same-origin POST needs its Origin header. The approval page has no code.
@@ -160,7 +213,7 @@ exports.confirmation = async function (req, res) {
   );
 };
 
-exports.androidFallback = function (_req, res) {
+const androidFallback = function (_req: Request, res: Response) {
   setPrivateHeaders(res);
   return page(
     res,
@@ -174,7 +227,10 @@ exports.androidFallback = function (_req, res) {
   );
 };
 
-exports.issue = async function (req, res) {
+const issue = async function (
+  req: HandoffRequest & { body: { csrf?: unknown } },
+  res: Response,
+) {
   setPrivateHeaders(res);
   const { requestId } = req.params;
   const csrf = req.body?.csrf;
@@ -190,7 +246,9 @@ exports.issue = async function (req, res) {
   }
   if (!matches(requestId, requestPattern)) return unavailable(res);
   const id = String(requestId);
-  const handoff = await Handoff.findOne(pendingRequest(id));
+  const handoff = (await Handoff.findOne(
+    pendingRequest(id),
+  )) as MobileHandoff | null;
   if (!handoff) return unavailable(res);
   const callback = platformCallback(handoff.platform);
   const user = latestBrowserUser(req, handoff);
@@ -208,7 +266,10 @@ exports.issue = async function (req, res) {
   if (!claimed) return unavailable(res);
 
   const destination = new URL(callback);
-  destination.search = new URLSearchParams({ code, state: handoff.state });
+  destination.search = new URLSearchParams({
+    code,
+    state: handoff.state,
+  }).toString();
   return page(
     res,
     200,
@@ -217,14 +278,18 @@ exports.issue = async function (req, res) {
   );
 };
 
-function invalidExchange(res) {
+function invalidExchange(res: Response) {
   return res.status(401).json({
     code: 'authentication_required',
     message: 'Start sign-in again from the Trustroots app.',
   });
 }
 
-exports.exchange = async function (req, res, next) {
+const exchange = async function (
+  req: ExchangeRequest,
+  res: Response,
+  next: NextFunction,
+) {
   setPrivateHeaders(res);
   const { code, codeVerifier, platform } = req.body || {};
   if (
@@ -242,10 +307,10 @@ exports.exchange = async function (req, res, next) {
   });
   if (!handoff) return invalidExchange(res);
 
-  const user = await User.findById(handoff.user);
+  const user = (await User.findById(handoff.user)) as BrowserUser | null;
   if (
     !user ||
-    user.roles.includes('suspended') ||
+    user.roles!.includes('suspended') ||
     (user.authVersion ?? 0) !== handoff.authVersion ||
     (user.mfaEnabled === true && handoff.mfaVerified !== true)
   ) {
@@ -254,9 +319,11 @@ exports.exchange = async function (req, res, next) {
   return mobileSession.createBrowserVerified(
     user,
     handoff.mfaVerified === true,
-    (error, tokens) => {
+    (error: Error | null, tokens: Record<string, unknown> | null) => {
       if (error) return next(error);
       return res.json({ ...tokens, member: mobileMember.currentMember(user) });
     },
   );
 };
+
+module.exports = { start, confirmation, androidFallback, issue, exchange };

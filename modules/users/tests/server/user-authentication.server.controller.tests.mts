@@ -8,7 +8,7 @@ import './../../server/models/user.server.model.mts';
 import './../../server/models/member-passkey.server.model.mts';
 import authController from './../../server/controllers/users.authentication.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import mfaService from '../../server/services/mfa.server.service.mjs';
+import mfaService from '../../server/services/mfa.server.service.mts';
 import statService from '../../../stats/server/services/stats.server.service.mts';
 /** Unit tests for the OAuth helpers of the authentication controller. */
 

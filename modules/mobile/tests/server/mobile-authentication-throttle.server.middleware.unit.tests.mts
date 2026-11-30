@@ -1,9 +1,11 @@
+import { createRequire } from 'node:module';
 import EventEmitter from 'events';
 import mongoose from 'mongoose';
 import should from 'should';
 import sinon from 'sinon';
 
-import mobileAuthenticationThrottle from '../../server/middleware/mobile-authentication-throttle.server.middleware.cjs';
+const require = createRequire(import.meta.url);
+const mobileAuthenticationThrottle = require('../../server/middleware/mobile-authentication-throttle.server.middleware.cts');
 
 const MobileAuthenticationAttempt = mongoose.model(
   'MobileAuthenticationAttempt',

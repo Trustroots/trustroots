@@ -8,11 +8,13 @@ import {
 } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import MfaSettings from '@/modules/users/client/components/MfaSettings.component';
-import * as mfaApi from '@/modules/users/client/api/mfa.api';
+import * as api from '@/modules/users/client/api/mfa.api';
+import { deferred } from '@/testutils/client/deferred.testutil';
 
 const mockSetUser = vi.fn();
 
 vi.mock('@/modules/users/client/api/mfa.api');
+const mfaApi = vi.mocked(api);
 vi.mock('@trustroots/core/auth', () => ({
   useAuth: () => ({ setUser: mockSetUser }),
 }));
@@ -88,29 +90,21 @@ describe('MfaSettings', () => {
   });
 
   it('ignores settings results after the component unmounts', async () => {
-    let resolveStatus;
-    mfaApi.getMfaStatus.mockReturnValue(
-      new Promise(resolve => {
-        resolveStatus = resolve;
-      }),
-    );
+    const status = deferred<api.MfaStatus>();
+    mfaApi.getMfaStatus.mockReturnValue(status.promise);
     const { unmount } = render(<MfaSettings />);
     unmount();
-    resolveStatus({ enabled: false, recoveryCodesRemaining: 0 });
+    status.resolve({ enabled: false, recoveryCodesRemaining: 0 });
     await Promise.resolve();
   });
 
   it('ignores a settings failure after the component unmounts', async () => {
-    let rejectStatus;
-    mfaApi.getMfaStatus.mockReturnValue(
-      new Promise((_resolve, reject) => {
-        rejectStatus = reject;
-      }),
-    );
+    const status = deferred<api.MfaStatus>();
+    mfaApi.getMfaStatus.mockReturnValue(status.promise);
     const { unmount } = render(<MfaSettings />);
     unmount();
     await act(async () => {
-      rejectStatus(new Error('offline'));
+      status.reject(new Error('offline'));
     });
     expect(
       screen.queryByText('Could not load authenticator settings.'),

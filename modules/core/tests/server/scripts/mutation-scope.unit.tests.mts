@@ -34,7 +34,7 @@ const files = [
   'modules/users/server/jobs/user-welcome-sequence-first.server.job.mts',
   'modules/users/server/services/user-mini.server.service.mts',
   'modules/users/tests/server/user-mini.server.service.unit.tests.mts',
-  'modules/mobile/server/mobile.server.routes.cjs',
+  'modules/mobile/server/mobile.server.routes.cts',
   'packages/logger/logger.mts',
   'packages/logger/node_modules/dep/index.mts',
   'packages/analytics/server/umami.server.service.mts',
@@ -107,7 +107,11 @@ describe('mutation scope', () => {
           path: 'modules/offers/server/controllers/offers.server.controller.mts',
         },
         { status: 'M', path: 'modules/offers/server/offer.server.model.mts' },
-        { status: 'M', path: 'modules/mobile/server/mobile.server.routes.cjs' },
+        { status: 'M', path: 'modules/mobile/server/mobile.server.routes.cts' },
+        {
+          status: 'M',
+          path: 'modules/users/server/services/mfa.server.service.mts',
+        },
       ]),
       [],
     );

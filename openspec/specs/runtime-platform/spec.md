@@ -192,7 +192,7 @@ Server implementations in admin, statistics, support, pages SHALL use native ESM
 
 ### Requirement: Server production implementations use native ESM
 
-Production implementations under `modules/*/server` SHALL use native ES modules. The mobile module's `.cjs` sources remain CommonJS until they are migrated.
+Production implementations under `modules/*/server` SHALL use native ES modules. The mobile module's `.cts` sources retain CommonJS until their ESM migration.
 
 #### Scenario: Offer expiry is imported
 
@@ -330,7 +330,7 @@ The text sanitisation service SHALL expose its named functions and shared defaul
 
 ### Requirement: No CommonJS compatibility exports
 
-Modules SHALL NOT export a binding named `module.exports`. Server tests SHALL load application modules and test utilities through ESM imports or the ESM `mockModule` helper, and SHALL NOT test CommonJS interoperability. CommonJS files that remain, such as the mobile module's `.cjs` sources and tool scripts or configuration files, SHALL read an ES module's `default` export. Lint SHALL reject a `module.exports` export in any file.
+Modules SHALL NOT export a binding named `module.exports`. Server tests SHALL load application modules and test utilities through ESM imports or the ESM `mockModule` helper, and SHALL NOT test CommonJS interoperability. CommonJS files that remain, such as the mobile module's `.cts` sources and tool scripts or configuration files, SHALL read an ES module's `default` export. Lint SHALL reject a `module.exports` export in any file.
 
 #### Scenario: A compatibility export returns
 
@@ -344,5 +344,5 @@ Modules SHALL NOT export a binding named `module.exports`. Server tests SHALL lo
 
 #### Scenario: A remaining CommonJS file loads an ES module
 
-- **WHEN** a mobile `.cjs` source, script or configuration file requires an ES module
+- **WHEN** a mobile `.cts` source, script or configuration file requires an ES module
 - **THEN** it uses the module's `default` export, which is the same object ESM consumers import

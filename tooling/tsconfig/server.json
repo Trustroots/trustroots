@@ -6,6 +6,7 @@
   },
   "include": [
     "../../modules/*/server/**/*.mts",
+    "../../modules/*/server/**/*.cts",
     "../../config/untyped-modules.d.mts",
     "../../config/lib/**/*.mts",
     "../../layers/server/**/*.mts",

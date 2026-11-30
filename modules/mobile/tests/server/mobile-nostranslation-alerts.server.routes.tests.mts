@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import mongoose from 'mongoose';
 import { finalizeEvent, generateSecretKey, getPublicKey } from 'nostr-tools';
 import request from 'supertest';
@@ -14,7 +15,6 @@ import {
 import config from '../../../../config/config.mts';
 import express from '../../../../config/lib/express.mts';
 import { clearDatabase } from '../../../../testutils/server/data.server.testutil.mts';
-import translationAlerts from '../../server/controllers/mobile-nostranslation-alerts.server.controller.cjs';
 import { alertRegistrations } from '../../server/services/nostranslation-alert-registration.server.service.mts';
 
 const path = '/api/mobile/v0/nostranslation/alerts';
@@ -29,6 +29,18 @@ const User = mongoose.model('User');
 let app: Awaited<ReturnType<typeof express.init>>;
 const initialFlag = config.featureFlags.nostranslationAlerts;
 const initialHttps = config.https;
+const require = createRequire(import.meta.url);
+const translationAlerts =
+  require('../../server/controllers/mobile-nostranslation-alerts.server.controller.cts') as {
+    unregister: (
+      req: {
+        mobileUser: { _id: unknown };
+        mobileSession: { _id: unknown; refreshExpiresAt: Date };
+        body?: unknown;
+      },
+      res: { status: (code: number) => { json: (body: unknown) => unknown } },
+    ) => Promise<unknown>;
+  };
 
 async function signIn() {
   const response = await request(app)

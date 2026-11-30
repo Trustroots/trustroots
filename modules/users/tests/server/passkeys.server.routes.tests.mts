@@ -1,22 +1,41 @@
-import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import mongoose from 'mongoose';
+import request from 'supertest';
+import sinon from 'sinon';
+import express from '../../../../config/lib/express.mts';
+import config from '../../../../config/config.mts';
+import * as utils from '../../../../testutils/server/data.server.testutil.mts';
+import type { UserRecord } from '../../../../testutils/server/model-contracts.mts';
+import service, {
+  webauthn,
+} from '../../server/services/passkey.server.service.mts';
 
-const require = createRequire(import.meta.url);
-const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
-const sinon = require('sinon');
-const mongoose = require('mongoose');
-const request = require('supertest');
-const express = require('../../../../config/lib/express.mts').default;
-const config = require('../../../../config/config.mts').default;
-const utils = require('../../../../testutils/server/data.server.testutil.mts');
-const service = require('../../server/services/passkey.server.service.mjs');
-const User = mongoose.model('User');
-const Ceremony = mongoose.model('PasskeyCeremony');
-const Key = mongoose.model('MemberPasskey');
+const User = mongoose.model<
+  UserRecord & { mfaEnabled: boolean; authVersion?: number }
+>('User');
+const Ceremony = mongoose.model<{
+  _id: string;
+  user: mongoose.Types.ObjectId;
+  session: string;
+  authVersion: number;
+  type: string;
+  challenge: string;
+  userHandle: string;
+  label: string;
+  expiresAt: Date;
+}>('PasskeyCeremony');
+const Key = mongoose.model<{ user: mongoose.Types.ObjectId }>('MemberPasskey');
 
 describe('Passkey database and route integration', function () {
-  let app;
-  let user;
+  let app: Awaited<ReturnType<typeof express.init>>;
+  let verifyRegistrationResponse: sinon.SinonStub;
+  let user: mongoose.HydratedDocument<
+    UserRecord & {
+      mfaEnabled: boolean;
+      authVersion?: number;
+    }
+  >;
   before(async () => {
     app = await express.init(mongoose.connection);
   });
@@ -34,17 +53,18 @@ describe('Passkey database and route integration', function () {
   });
   afterEach(() => sinon.restore());
   afterEach(utils.clearDatabase);
-  function req(sessionID = 'fictional-session') {
+  function req(sessionID: string = 'fictional-session') {
     return {
       user,
       sessionID,
+      params: {},
       body: {
         ceremonyId: 'fictional-ceremony',
         response: { id: 'fictional-key' },
       },
     };
   }
-  async function ceremony() {
+  async function ceremony(): Promise<void> {
     await Ceremony.create({
       _id: 'fictional-ceremony',
       user: user._id,
@@ -59,18 +79,20 @@ describe('Passkey database and route integration', function () {
       label: 'Laptop',
       expiresAt: new Date(Date.now() + 300000),
     });
-    sinon.stub(service.webauthn, 'verifyRegistrationResponse').resolves({
-      verified: true,
-      registrationInfo: {
-        credential: {
-          id: 'fictional-key',
-          publicKey: new Uint8Array([1, 2]),
-          counter: 0,
+    verifyRegistrationResponse = sinon
+      .stub(webauthn, 'verifyRegistrationResponse')
+      .resolves({
+        verified: true,
+        registrationInfo: {
+          credential: {
+            id: 'fictional-key',
+            publicKey: new Uint8Array([1, 2]),
+            counter: 0,
+          },
+          credentialDeviceType: 'singleDevice',
+          credentialBackedUp: false,
         },
-        credentialDeviceType: 'singleDevice',
-        credentialBackedUp: false,
-      },
-    });
+      } as never);
   }
   it('consumes one registration ceremony once under concurrent submissions', async () => {
     await ceremony();
@@ -92,13 +114,13 @@ describe('Passkey database and route integration', function () {
     assert.equal(await Ceremony.countDocuments(), 1);
     await User.updateOne({ _id: user._id }, { $inc: { authVersion: 1 } });
     await assert.rejects(service.register(req()), /Sign in again/);
-    assert.equal(service.webauthn.verifyRegistrationResponse.callCount, 0);
+    assert.equal(verifyRegistrationResponse.callCount, 0);
   });
   it('rejects an expired ceremony without invoking the verifier', async () => {
     await ceremony();
     await Ceremony.updateOne({}, { $set: { expiresAt: new Date(0) } });
     await assert.rejects(service.register(req()), /expired/);
-    assert.equal(service.webauthn.verifyRegistrationResponse.callCount, 0);
+    assert.equal(verifyRegistrationResponse.callCount, 0);
   });
   it('cleans credentials and outstanding ceremonies when an account is removed', async () => {
     await ceremony();

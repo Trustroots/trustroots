@@ -5,7 +5,7 @@ import mongoose from 'mongoose';
 import path from 'path';
 import config from './../../../../config/config.mts';
 import usersSuspended from './../controllers/users.suspended.server.controller.mts';
-import requireMfaForAccountAccess from './../middleware/mfa-session.server.middleware.mjs';
+import requireMfaForAccountAccess from './../middleware/mfa-session.server.middleware.mts';
 import type {
   UserServerDocument,
   UserServerModel,

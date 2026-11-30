@@ -1,64 +1,84 @@
+import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import type { Types } from 'mongoose';
+import sinon, { type SinonStub } from 'sinon';
+import config from '../../../../config/config.mts';
 
 const require = createRequire(import.meta.url);
-const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
-const sinon = require('sinon');
-const config = require('../../../../config/config.mts').default;
-require('../../server/models/user.server.model.mts');
-require('../../server/models/account-activity.server.model.mts');
+await import('../../server/models/user.server.model.mts');
+await import('../../server/models/account-activity.server.model.mts');
 const User = mongoose.model('User');
 const AccountActivity = mongoose.model('AccountActivity');
 
-let controller;
-let mfaService;
-let profileHandler;
+let controller: typeof import('../../server/controllers/users.mfa.server.controller.mts').default;
+let mfaService: typeof import('../../server/services/mfa.server.service.mts').default;
+let profileHandler: { sanitizeOwnProfile(member: MemberFixture): unknown };
+
+type MemberFixture = {
+  _id: string | Types.ObjectId;
+  username: string;
+  roles: string[];
+  mfaEnabled: boolean;
+  authenticate: SinonStub<[string], Promise<boolean>>;
+  $locals: { mfaVerified?: boolean };
+};
+
+type SessionCallback = (error: Error | null) => void;
+type RequestFixture = {
+  user: MemberFixture | null;
+  body: { currentPassword: string | null; code: string };
+  login: (authenticatedUser: MemberFixture, callback: SessionCallback) => void;
+  logout: (callback: SessionCallback) => void;
+};
+
+type ResponseBody = { message?: string; [key: string]: unknown };
 
 function response() {
   return {
     statusCode: 200,
-    body: undefined,
-    status(code) {
+    body: undefined as ResponseBody | undefined,
+    status(code: number) {
       this.statusCode = code;
       return this;
     },
-    send(body) {
+    send(body: ResponseBody) {
       this.body = body;
       return this;
     },
-    json(body) {
+    json(body: ResponseBody) {
       this.body = body;
       return this;
     },
-    sendStatus(code) {
+    sendStatus(code: number) {
       this.statusCode = code;
       return this;
     },
   };
 }
 
-function query(result) {
+function query<T>(result: T) {
   return { exec: sinon.stub().resolves(result) };
 }
 
-function member(overrides = {}) {
-  const user = {
+function member(overrides: Partial<MemberFixture> = {}) {
+  const user: MemberFixture = {
     _id: 'fictional-user-id',
     username: 'fictional-member',
     roles: ['user', 'admin'],
     mfaEnabled: false,
-    authenticate: sinon.stub().resolves(true),
+    authenticate: sinon.stub<[string], Promise<boolean>>().resolves(true),
     $locals: {},
     ...overrides,
   };
   return { _id: user._id, user };
 }
 
-function request(user = member().user) {
+function request(user: MemberFixture | null = member().user): RequestFixture {
   return {
     user,
     body: { currentPassword: 'CorrectPassword123!', code: '123456' },
-    login: (authenticatedUser, callback) => callback(null),
+    login: (_authenticatedUser, callback) => callback(null),
     logout: callback => callback(null),
   };
 }
@@ -66,13 +86,13 @@ function request(user = member().user) {
 describe('Authenticator MFA controller', () => {
   before(async () => {
     controller = (
-      await import('../../server/controllers/users.mfa.server.controller.mjs')
+      await import('../../server/controllers/users.mfa.server.controller.mts')
     ).default;
-    mfaService = (await import('../../server/services/mfa.server.service.mjs'))
+    mfaService = (await import('../../server/services/mfa.server.service.mts'))
       .default;
     profileHandler = (
       await import('../../server/controllers/users.profile.server.controller.mts')
-    ).default;
+    ).default as unknown as typeof profileHandler;
   });
 
   afterEach(() => sinon.restore());
@@ -99,7 +119,7 @@ describe('Authenticator MFA controller', () => {
       const res = response();
       await controller.beginEnrollment(request(user), res);
       assert.equal(res.statusCode, 400);
-      assert.equal(res.body.message, 'Password confirmation failed.');
+      assert.equal(res.body?.message, 'Password confirmation failed.');
     });
 
     it('rejects a non-string current password', async () => {
@@ -110,7 +130,7 @@ describe('Authenticator MFA controller', () => {
       const res = response();
       await controller.beginEnrollment(req, res);
       assert.equal(res.statusCode, 400);
-      assert.equal(res.body.message, 'Password confirmation failed.');
+      assert.equal(res.body?.message, 'Password confirmation failed.');
       assert.equal(user.authenticate.called, false);
     });
 
@@ -132,10 +152,14 @@ describe('Authenticator MFA controller', () => {
     it('returns the staged authenticator setup', async () => {
       const { user } = member();
       sinon.stub(User, 'findById').returns(query(user));
-      sinon.stub(mfaService, 'stageEnrollment').resolves({ secret: 'staged' });
+      const setup = {
+        provisioningUri: 'otpauth://totp/Trustroots:fictional-member',
+        expires: new Date('2026-01-01T12:00:00Z'),
+      };
+      sinon.stub(mfaService, 'stageEnrollment').resolves(setup);
       const res = response();
       await controller.beginEnrollment(request(user), res);
-      assert.deepEqual(res.body, { secret: 'staged' });
+      assert.deepEqual(res.body, setup);
     });
 
     it('returns unavailable when setup fails', async () => {
@@ -165,13 +189,13 @@ describe('Authenticator MFA controller', () => {
 
     it('activates MFA and refreshes the verified session', async () => {
       const { user } = member();
-      const activatedUser = { ...user, $locals: {} };
+      const activatedUser: MemberFixture = { ...user, $locals: {} };
       sinon.stub(mfaService, 'activateEnrollment').resolves({
         user: activatedUser,
         codes: ['RECOVERYCODE1234'],
       });
       sinon.stub(profileHandler, 'sanitizeOwnProfile').returns({ id: 'safe' });
-      let loggedIn;
+      let loggedIn: MemberFixture | undefined;
       const req = request(user);
       req.login = (value, callback) => {
         loggedIn = value;
@@ -195,11 +219,11 @@ describe('Authenticator MFA controller', () => {
         codes: [],
       });
       const req = request(user);
-      req.login = (value, callback) => callback(new Error('session failed'));
+      req.login = (_value, callback) => callback(new Error('session failed'));
       const res = response();
       await controller.verifyEnrollment(req, res);
       assert.equal(res.statusCode, 503);
-      assert.equal(res.body.message, 'Could not update the sign-in session.');
+      assert.equal(res.body?.message, 'Could not update the sign-in session.');
     });
 
     it('returns unavailable when activation fails', async () => {
@@ -223,7 +247,10 @@ describe('Authenticator MFA controller', () => {
       const res = response();
       await controller.settings(request(), res);
       assert.equal(res.statusCode, 503);
-      assert.match(res.body.message, /site has no valid MFA encryption key/);
+      assert.match(
+        res.body?.message ?? '',
+        /site has no valid MFA encryption key/,
+      );
     });
 
     it('returns enabled state and remaining recovery codes', async () => {
@@ -297,7 +324,7 @@ describe('Authenticator MFA controller', () => {
       sinon.stub(User, 'findById').returns(query(user));
       sinon
         .stub(mfaService, 'verifyAndConsume')
-        .resolves({ secret: 'ciphertext' });
+        .resolves({ user, recovery: false, secret: 'ciphertext' });
       sinon
         .stub(mfaService, 'createRecoveryCodes')
         .returns(['ABCDEF0123456789']);
@@ -323,7 +350,7 @@ describe('Authenticator MFA controller', () => {
       sinon.stub(User, 'findById').returns(query(user));
       sinon
         .stub(mfaService, 'verifyAndConsume')
-        .resolves({ secret: 'ciphertext', recovery: true });
+        .resolves({ user, recovery: true, secret: 'ciphertext' });
       sinon.stub(mfaService, 'createRecoveryCodes').returns([]);
       sinon
         .stub(User, 'findOneAndUpdate')
@@ -345,7 +372,7 @@ describe('Authenticator MFA controller', () => {
       sinon.stub(User, 'findById').returns(query(user));
       sinon
         .stub(mfaService, 'verifyAndConsume')
-        .resolves({ secret: 'ciphertext' });
+        .resolves({ user, recovery: false, secret: 'ciphertext' });
       sinon.stub(mfaService, 'createRecoveryCodes').returns([]);
       sinon.stub(User, 'findOneAndUpdate').returns(query(null));
       const res = response();
@@ -358,13 +385,13 @@ describe('Authenticator MFA controller', () => {
       sinon.stub(User, 'findById').returns(query(user));
       sinon
         .stub(mfaService, 'verifyAndConsume')
-        .resolves({ secret: 'ciphertext' });
+        .resolves({ user, recovery: false, secret: 'ciphertext' });
       sinon.stub(mfaService, 'createRecoveryCodes').returns([]);
       sinon
         .stub(User, 'findOneAndUpdate')
         .returns(query({ ...user, $locals: {} }));
       const req = request(user);
-      req.login = (value, callback) => callback(new Error('session failed'));
+      req.login = (_value, callback) => callback(new Error('session failed'));
       const res = response();
       await controller.regenerateRecoveryCodes(req, res);
       assert.equal(res.statusCode, 503);
@@ -408,7 +435,7 @@ describe('Authenticator MFA controller', () => {
       sinon.stub(User, 'findById').returns(query(user));
       sinon
         .stub(mfaService, 'verifyAndConsume')
-        .resolves({ secret: 'ciphertext' });
+        .resolves({ user, recovery: false, secret: 'ciphertext' });
       sinon.stub(mfaService, 'removeMfa').resolves(null);
       const res = response();
       await controller.disable(request(user), res);
@@ -420,7 +447,7 @@ describe('Authenticator MFA controller', () => {
       sinon.stub(User, 'findById').returns(query(user));
       sinon
         .stub(mfaService, 'verifyAndConsume')
-        .resolves({ secret: 'ciphertext' });
+        .resolves({ user, recovery: false, secret: 'ciphertext' });
       sinon.stub(mfaService, 'removeMfa').resolves(user);
       let loggedOut = false;
       const req = request(user);
@@ -442,7 +469,7 @@ describe('Authenticator MFA controller', () => {
       sinon.stub(User, 'findById').returns(query(user));
       sinon
         .stub(mfaService, 'verifyAndConsume')
-        .resolves({ secret: 'ciphertext', recovery: true });
+        .resolves({ user, recovery: true, secret: 'ciphertext' });
       sinon.stub(mfaService, 'removeMfa').resolves(user);
       const res = response();
       await controller.disable(request(user), res);
@@ -461,7 +488,7 @@ describe('Authenticator MFA controller', () => {
       sinon.stub(User, 'findById').returns(query(user));
       sinon
         .stub(mfaService, 'verifyAndConsume')
-        .resolves({ secret: 'ciphertext' });
+        .resolves({ user, recovery: false, secret: 'ciphertext' });
       sinon.stub(mfaService, 'removeMfa').resolves(user);
       const req = request(user);
       req.logout = callback => callback(new Error('logout failed'));

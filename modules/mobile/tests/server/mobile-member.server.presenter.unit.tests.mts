@@ -1,6 +1,8 @@
+import { createRequire } from 'node:module';
 import should from 'should';
 
-import mobileMember from '../../server/presenters/mobile-member.server.presenter.cjs';
+const require = createRequire(import.meta.url);
+const mobileMember = require('../../server/presenters/mobile-member.server.presenter.cts');
 
 describe('Mobile member presenter', function () {
   it('returns only the stable current-member fields', function () {

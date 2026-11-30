@@ -1,12 +1,14 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
+import should from 'should';
+import sinon from 'sinon';
+import config from '../../../../../config/config.mts';
 
 const require = createRequire(import.meta.url);
-const should = require('should');
-const sinon = require('sinon');
-const crypto = require('node:crypto');
-const config = require('../../../../../config/config.mts').default;
-require('./../../../server/models/user.server.model.mts');
-const mfaService = require('./../../../server/services/mfa.server.service.mjs');
+await import('../../../server/models/user.server.model.mts');
+const mfaService =
+  await import('../../../server/services/mfa.server.service.mts');
 const User = require('mongoose').model('User');
 
 describe('Service: authenticator MFA', function () {
@@ -77,9 +79,9 @@ describe('Service: authenticator MFA', function () {
 
   it('encodes staged secrets with non-byte-aligned base32 values', async function () {
     sinon.stub(User, 'updateOne').returns({ exec: async () => ({}) });
-    sinon
-      .stub(crypto, 'randomBytes')
-      .callsFake(size => Buffer.alloc(size === 20 ? 1 : size, 1));
+    sinon.replace(crypto, 'randomBytes', (size: number) =>
+      Buffer.alloc(size === 20 ? 1 : size, 1),
+    );
 
     const setup = await mfaService.stageEnrollment('fictional-user', 'member');
 
@@ -88,9 +90,14 @@ describe('Service: authenticator MFA', function () {
 
   it('matches a six-digit TOTP within the allowed time window', function () {
     // RFC 6238 test secret with the six-digit truncation at timestamp 59.
-    mfaService
-      .matchingCounter('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ', '287082', 59000)
-      .should.equal(1);
+    assert.equal(
+      mfaService.matchingCounter(
+        'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+        '287082',
+        59000,
+      ),
+      1,
+    );
   });
 
   it('rejects malformed and incorrect TOTP values', function () {
@@ -170,11 +177,11 @@ describe('Service: authenticator MFA', function () {
     codes.should.have.length(10);
     codes.forEach(code => {
       code.should.match(/^[A-F0-9]{16}$/u);
+      const groups = code.match(/.{1,4}/gu);
+      assert.ok(groups);
       mfaService
         .hashRecoveryCode(code)
-        .should.equal(
-          mfaService.hashRecoveryCode(code.match(/.{1,4}/gu).join('-')),
-        );
+        .should.equal(mfaService.hashRecoveryCode(groups.join('-')));
     });
   });
 });

@@ -1,11 +1,12 @@
-const mobileAuthentication = require('../controllers/mobile-authentication.server.controller.cjs');
-const browserHandoff = require('../controllers/mobile-browser-handoff.server.controller.cjs');
-const mobileAuthenticationThrottle = require('../middleware/mobile-authentication-throttle.server.middleware.cjs');
+import type { Express } from 'express';
+const mobileAuthentication = require('../controllers/mobile-authentication.server.controller.cts');
+const browserHandoff = require('../controllers/mobile-browser-handoff.server.controller.cts');
+const mobileAuthenticationThrottle = require('../middleware/mobile-authentication-throttle.server.middleware.cts');
 const signinChallenge =
   require('../../../users/server/services/signin-challenge.server.service.mts').default;
 const targetedRequestLimit =
   require('../../../core/server/middleware/targeted-request-limit.server.middleware.mts').default;
-const translationAlerts = require('../controllers/mobile-nostranslation-alerts.server.controller.cjs');
+const translationAlerts = require('../controllers/mobile-nostranslation-alerts.server.controller.cts');
 const offers =
   require('../../../offers/server/controllers/offers.server.controller.mts').default;
 const {
@@ -28,7 +29,7 @@ const support =
   require('../../../support/server/controllers/support.server.controller.mts').default;
 const userPassword =
   require('../../../users/server/controllers/users.password.server.controller.mts').default;
-const resourcePolicy = require('../middleware/mobile-resource-policy.server.middleware.cjs');
+const resourcePolicy = require('../middleware/mobile-resource-policy.server.middleware.cts');
 const offersPolicy =
   require('../../../offers/server/policies/offers.server.policy.mts').default;
 const tribesPolicy =
@@ -48,15 +49,23 @@ const userAvatar =
 const unifiedPush =
   require('../../../users/server/controllers/users.unified-push.server.controller.mts').default;
 
+interface MobileRouteDependencies {
+  findOfferConnections: (...args: unknown[]) => unknown;
+  readReplyStats: (...args: unknown[]) => unknown;
+  readDiscoveryOfferLocations: (...args: unknown[]) => unknown;
+  findSearchConnectionIds: (...args: unknown[]) => unknown;
+  removePendingContacts: (...args: unknown[]) => unknown;
+}
+
 module.exports = function (
-  app,
+  app: Express,
   {
     findOfferConnections,
     readReplyStats,
     readDiscoveryOfferLocations,
     findSearchConnectionIds,
     removePendingContacts,
-  },
+  }: MobileRouteDependencies,
 ) {
   app.post(
     '/api/mobile/v0/nostranslation/alerts/challenge',
@@ -282,7 +291,7 @@ module.exports = function (
     mobileAuthentication.authenticate,
     mobileAuthentication.prepareResource,
     function (req, res, next) {
-      req.params.tribe = req.params.slug;
+      Object.assign(req.params, { tribe: req.params.slug });
       return resourcePolicy(tribesPolicy.isAllowed, '/api/tribes/:tribe')(
         req,
         res,
@@ -290,7 +299,12 @@ module.exports = function (
       );
     },
     function (req, res, next) {
-      return tribes.tribeBySlug(req, res, next, req.params.tribe);
+      return tribes.tribeBySlug(
+        req,
+        res,
+        next,
+        (req.params as typeof req.params & { tribe: string }).tribe,
+      );
     },
     tribes.getTribe,
   );
@@ -298,14 +312,19 @@ module.exports = function (
     mobileAuthentication.authenticate,
     mobileAuthentication.prepareResource,
     function (req, res, next) {
-      req.params.tribe = req.params.slug;
+      Object.assign(req.params, { tribe: req.params.slug });
       return resourcePolicy(
         tribesPolicy.isAllowed,
         '/api/tribes/:tribe/members',
       )(req, res, next);
     },
     function (req, res, next) {
-      return tribes.tribeBySlug(req, res, next, req.params.tribe);
+      return tribes.tribeBySlug(
+        req,
+        res,
+        next,
+        (req.params as typeof req.params & { tribe: string }).tribe,
+      );
     },
     tribes.listMembers.bind(null, readDiscoveryOfferLocations),
   );

@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createRequire } from 'node:module';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import sinon from 'sinon';
 import config from '../../../../config/config.mts';
 import express from '../../../../config/lib/express.mts';
 import { clearDatabase } from '../../../../testutils/server/data.server.testutil.mts';
-import handoffController from '../../server/controllers/mobile-browser-handoff.server.controller.cjs';
 import {
   encryptSecret,
   hashRecoveryCode,
-} from '../../../users/server/services/mfa.server.service.mjs';
+} from '../../../users/server/services/mfa.server.service.mts';
 
 const Handoff = mongoose.model('MobileBrowserHandoff');
 const Session = mongoose.model('MobileSession');
@@ -26,6 +26,28 @@ const unavailableExchange = {
   code: 'authentication_required',
   message: 'Start sign-in again from the Trustroots app.',
 };
+const require = createRequire(import.meta.url);
+const handoffController =
+  require('../../server/controllers/mobile-browser-handoff.server.controller.cts') as {
+    confirmation: (
+      req: {
+        user?: unknown;
+        session: { browserSigninAt?: number; mobileHandoffCsrf?: unknown };
+        params: { requestId?: string };
+        body?: { csrf?: unknown };
+      },
+      res: unknown,
+    ) => Promise<unknown>;
+    issue: (
+      req: {
+        user?: unknown;
+        session: { browserSigninAt?: number; mobileHandoffCsrf?: unknown };
+        params: { requestId?: string };
+        body?: { csrf?: unknown };
+      },
+      res: unknown,
+    ) => Promise<unknown>;
+  };
 
 function fixtureTotp() {
   const counter = Buffer.alloc(8);

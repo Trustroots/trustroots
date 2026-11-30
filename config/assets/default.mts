@@ -16,7 +16,7 @@ const service = {
       'server.js',
       'config/**/*.{js,mts}',
       'layers/server/**/*.mts',
-      'modules/*/server/**/*.{cjs,mts}',
+      'modules/*/server/**/*.{cjs,cts,mts}',
     ],
     config: 'modules/*/server/config/*.mts',
     views: 'modules/*/server/views/*.html',
