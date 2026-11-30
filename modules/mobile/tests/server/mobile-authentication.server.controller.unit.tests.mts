@@ -2,10 +2,16 @@ import mongoose from 'mongoose';
 import should from 'should';
 import sinon from 'sinon';
 
-import mobileAuthentication from '../../server/controllers/mobile-authentication.server.controller.cjs';
-import mobileSession from '../../server/services/mobile-session.server.service.cjs';
+import type { MobileAuthenticationController } from '../../server/controllers/mobile-authentication.server.controller.cts';
+import type { MobileSessionService } from '../../server/services/mobile-session.server.service.cts';
 import passwordHashing from '../../../users/server/services/password-hashing.server.service.mts';
 
+const mobileAuthentication = (
+  await import('../../server/controllers/mobile-authentication.server.controller.cts')
+).default as unknown as MobileAuthenticationController;
+const mobileSession = (
+  await import('../../server/services/mobile-session.server.service.cts')
+).default as unknown as MobileSessionService;
 const User = mongoose.model('User');
 const MobileSession = mongoose.model('MobileSession');
 const validToken = 'a'.repeat(64);
@@ -367,7 +373,7 @@ describe('Mobile authentication controller error branches', function () {
   it('passes sign-out errors to the error handler', function () {
     const error = new Error('Sign-out failed');
     const next = sinon.stub();
-    const req = { mobileSession: {} };
+    const req = { mobileSession: { save: sinon.stub() } };
     sinon.stub(mobileSession, 'revoke').callsArgWith(1, error);
 
     mobileAuthentication.signout(req, response(), next);

@@ -603,10 +603,12 @@ test('discovers TypeScript and CommonJS models but not type modules', () => {
   mkdirSync(modelDirectory, { recursive: true });
   writeFileSync(join(modelDirectory, 'source.mts'), '');
   writeFileSync(join(modelDirectory, 'commonjs.cjs'), '');
+  writeFileSync(join(modelDirectory, 'commonjs.cts'), '');
   writeFileSync(join(modelDirectory, 'types.types.mts'), '');
   try {
     assert.deepEqual(discoverModelPaths(root), [
       'modules/example/server/models/commonjs.cjs',
+      'modules/example/server/models/commonjs.cts',
       'modules/example/server/models/source.mts',
     ]);
   } finally {

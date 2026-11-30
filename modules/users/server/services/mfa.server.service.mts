@@ -9,7 +9,14 @@ const PENDING_MINUTES = 10;
 const CHALLENGE_MINUTES = 5;
 const PRIVILEGED_ROLES = ['admin'];
 
-function base32Encode(buffer) {
+type ChallengeMember = { _id: unknown; authVersion?: number };
+interface MfaChallenge {
+  userId: string;
+  authVersion: number;
+  expiresAt: number;
+}
+
+function base32Encode(buffer: Uint8Array): string {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   let bits = 0;
   let value = 0;
@@ -26,7 +33,7 @@ function base32Encode(buffer) {
   return output;
 }
 
-function base32Decode(input) {
+function base32Decode(input: string): Buffer {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   let bits = 0;
   let value = 0;
@@ -66,7 +73,7 @@ export function assertMfaConfigured() {
   encryptionKey();
 }
 
-function encryptSecret(secret) {
+function encryptSecret(secret: string): string {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', encryptionKey(), iv);
   const ciphertext = Buffer.concat([
@@ -78,7 +85,7 @@ function encryptSecret(secret) {
     .join('.');
 }
 
-function decryptSecret(value) {
+function decryptSecret(value: unknown): string {
   const [ivValue, tagValue, ciphertextValue] = String(value || '').split('.');
   if (!ivValue || !tagValue || !ciphertextValue) {
     throw new Error('Invalid encrypted authenticator secret.');
@@ -95,13 +102,13 @@ function decryptSecret(value) {
   ]).toString('utf8');
 }
 
-function normaliseCode(code) {
+function normaliseCode(code: unknown): string {
   return String(code || '')
     .replace(/[\s-]/gu, '')
     .toUpperCase();
 }
 
-function recoveryHash(code) {
+function recoveryHash(code: unknown): string {
   // Bind recovery digests to the MFA deployment key so a database dump alone
   // is not enough to offline-search the 64-bit codes.
   return crypto
@@ -110,7 +117,7 @@ function recoveryHash(code) {
     .digest('hex');
 }
 
-function totpCounter(secret, counter) {
+function totpCounter(secret: string, counter: number): string {
   const counterBuffer = Buffer.alloc(8);
   counterBuffer.writeUInt32BE(Math.floor(counter / 0x100000000), 0);
   counterBuffer.writeUInt32BE(counter % 0x100000000, 4);
@@ -123,7 +130,11 @@ function totpCounter(secret, counter) {
   return String(binary % 1000000).padStart(6, '0');
 }
 
-function matchingCounter(secret, code, now = Date.now()) {
+function matchingCounter(
+  secret: string,
+  code: string,
+  now = Date.now(),
+): number | null {
   if (!/^\d{6}$/u.test(code)) return null;
   const current = Math.floor(now / 1000 / TOTP_PERIOD_SECONDS);
   for (
@@ -145,16 +156,20 @@ function createRecoveryCodes() {
   );
 }
 
-function isPrivileged(user) {
-  return (user?.roles || []).some(role => PRIVILEGED_ROLES.includes(role));
+function isPrivileged(
+  user: { roles?: readonly string[] } | null | undefined,
+): boolean {
+  return (user?.roles || []).some((role: string) =>
+    PRIVILEGED_ROLES.includes(role),
+  );
 }
 
-function provisioningUri(secret, username) {
+function provisioningUri(secret: string, username: string): string {
   const label = encodeURIComponent(`Trustroots:${username}`);
   return `otpauth://totp/${label}?secret=${secret}&issuer=Trustroots&algorithm=SHA1&digits=6&period=${TOTP_PERIOD_SECONDS}`;
 }
 
-async function stageEnrollment(userId, username) {
+async function stageEnrollment(userId: unknown, username: string) {
   const secret = base32Encode(crypto.randomBytes(20));
   const encrypted = encryptSecret(secret);
   const expires = new Date(Date.now() + PENDING_MINUTES * 60 * 1000);
@@ -171,7 +186,11 @@ async function stageEnrollment(userId, username) {
   return { provisioningUri: provisioningUri(secret, username), expires };
 }
 
-async function activateEnrollment(userId, code, now = Date.now()) {
+async function activateEnrollment(
+  userId: unknown,
+  code: unknown,
+  now = Date.now(),
+) {
   const user = await User.findById(userId)
     .select('+mfaPendingSecretEncrypted +mfaPendingSecretExpires')
     .exec();
@@ -216,10 +235,10 @@ async function activateEnrollment(userId, code, now = Date.now()) {
 }
 
 async function verifyAndConsume(
-  userId,
-  code,
+  userId: unknown,
+  code: unknown,
   now = Date.now(),
-  expectedAuthVersion,
+  expectedAuthVersion?: number,
 ) {
   const user = await User.findById(userId)
     .select('+mfaSecretEncrypted +mfaRecoveryCodeHashes')
@@ -275,7 +294,7 @@ async function verifyAndConsume(
     : null;
 }
 
-async function removeMfa(userId, expectedSecret) {
+async function removeMfa(userId: unknown, expectedSecret?: string) {
   if (!expectedSecret) return null;
   const updated = await User.findOneAndUpdate(
     {
@@ -304,7 +323,7 @@ async function removeMfa(userId, expectedSecret) {
   return updated;
 }
 
-function createChallenge(user) {
+function createChallenge(user: ChallengeMember): MfaChallenge {
   return {
     userId: String(user._id),
     authVersion: user.authVersion || 0,
@@ -312,17 +331,18 @@ function createChallenge(user) {
   };
 }
 
-function challengeIsValid(challenge) {
+function challengeIsValid(challenge: unknown): challenge is MfaChallenge {
+  const candidate = challenge as MfaChallenge | null | undefined;
   return Boolean(
-    challenge &&
-    typeof challenge.userId === 'string' &&
-    Number.isInteger(challenge.authVersion) &&
-    Number.isFinite(challenge.expiresAt) &&
-    challenge.expiresAt > Date.now(),
+    candidate &&
+    typeof candidate.userId === 'string' &&
+    Number.isInteger(candidate.authVersion) &&
+    Number.isFinite(candidate.expiresAt) &&
+    candidate.expiresAt > Date.now(),
   );
 }
 
-function recordBrowserSignin(req) {
+function recordBrowserSignin(req: { session?: { browserSigninAt?: number } }) {
   if (req.session) req.session.browserSigninAt = Date.now();
 }
 

@@ -1,23 +1,73 @@
+import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import type { Types } from 'mongoose';
+import sinon, { type SinonStub } from 'sinon';
+import '../../../server/models/member-passkey.server.model.mts';
+import '../../../server/models/passkey-ceremony.server.model.mts';
+import '../../../server/models/user.server.model.mts';
 
 const require = createRequire(import.meta.url);
-const assert = require('node:assert/strict');
-const sinon = require('sinon');
 const mongoose = require('mongoose');
 const config = require('../../../../../config/config.mts').default;
-const mfa = require('../../../server/services/mfa.server.service.mjs').default;
-const service = require('../../../server/services/passkey.server.service.mjs');
-const { webauthn } = service;
+const { default: mfa } =
+  await import('../../../server/services/mfa.server.service.mts');
+const service =
+  await import('../../../server/services/passkey.server.service.mts');
+const webauthn = service.webauthn as unknown as {
+  [Operation in keyof typeof service.webauthn]: SinonStub;
+};
 const User = mongoose.model('User');
 const Key = mongoose.model('MemberPasskey');
 const Ceremony = mongoose.model('PasskeyCeremony');
 
+type MemberFixture = {
+  _id: Types.ObjectId;
+  id: string;
+  username: string;
+  roles: string[];
+  mfaEnabled: boolean;
+  authVersion: number;
+  $locals: { mfaVerified: boolean };
+  authenticate: SinonStub<[string], Promise<boolean>>;
+};
+
+type Challenge = ReturnType<
+  typeof import('../../../server/services/mfa.server.service.mts').createChallenge
+>;
+
+type RequestFixture = {
+  user: MemberFixture | null;
+  sessionID: string;
+  session: { mfaChallenge?: Challenge } | undefined;
+  body: {
+    currentPassword: string | null;
+    code: string;
+    label: string | null;
+    ceremonyId: unknown;
+    response?: { id?: string };
+  };
+  params: { id: string };
+};
+
+type KeyFixture = {
+  id: string;
+  label: string;
+  user: Types.ObjectId;
+  publicKey: Buffer;
+  counter: number;
+  transports: string[];
+  createdAt: Date;
+};
+
 describe('Staff passkey ceremonies', function () {
-  let user;
-  let req;
-  let keys;
-  let ceremony;
-  let key;
+  let user: MemberFixture;
+  let req: RequestFixture;
+  let keys: KeyFixture[];
+  let key: KeyFixture;
+  let verifyAndConsume: SinonStub<
+    Parameters<typeof mfa.verifyAndConsume>,
+    ReturnType<typeof mfa.verifyAndConsume>
+  >;
   beforeEach(function () {
     user = {
       _id: new mongoose.Types.ObjectId(),
@@ -27,7 +77,7 @@ describe('Staff passkey ceremonies', function () {
       mfaEnabled: true,
       authVersion: 0,
       $locals: { mfaVerified: true },
-      authenticate: sinon.stub().resolves(true),
+      authenticate: sinon.stub<[string], Promise<boolean>>().resolves(true),
     };
     req = {
       user,
@@ -43,7 +93,7 @@ describe('Staff passkey ceremonies', function () {
       params: { id: 'fictional-key' },
     };
     keys = [];
-    ceremony = {
+    const ceremony = {
       challenge: 'expected-challenge',
       userHandle: 'opaque',
       label: 'Laptop',
@@ -62,9 +112,14 @@ describe('Staff passkey ceremonies', function () {
       .value({ rpId: 'localhost', origins: ['http://localhost:4300'] });
     sinon.stub(User, 'findById').resolves(user);
     sinon.stub(User, 'findOne').resolves(user);
-    sinon.stub(mfa, 'verifyAndConsume').resolves({ user });
+    verifyAndConsume = sinon.stub(mfa, 'verifyAndConsume').resolves({
+      user,
+      recovery: false,
+      secret: 'fictional-secret',
+    });
     sinon.stub(Key, 'find').callsFake(() => ({
-      then: resolve => Promise.resolve(keys).then(resolve),
+      then: (resolve: (results: KeyFixture[]) => unknown) =>
+        Promise.resolve(keys).then(resolve),
       sort: async () => keys,
     }));
     sinon.stub(Key, 'findOne').returns({ select: async () => key });
@@ -169,6 +224,7 @@ describe('Staff passkey ceremonies', function () {
     );
     assert.equal(await service.authenticate(req), user);
     assert.equal(user.$locals.mfaVerified, true);
+    assert.ok(req.session);
     assert.equal(req.session.mfaChallenge, undefined);
     assert.deepEqual(Key.findOneAndUpdate.firstCall.args[0], {
       _id: key.id,
@@ -251,9 +307,13 @@ describe('Staff passkey ceremonies', function () {
       /Password confirmation/,
     );
     user.authenticate.resolves(true);
-    mfa.verifyAndConsume.resolves(null);
+    verifyAndConsume.resolves(null);
     await assert.rejects(service.registrationOptions(req), /code is invalid/);
-    mfa.verifyAndConsume.resolves({ user });
+    verifyAndConsume.resolves({
+      user,
+      recovery: false,
+      secret: 'fictional-secret',
+    });
     for (const label of [null, '', 'x'.repeat(65)]) {
       req.body.label = label;
       await assert.rejects(service.registrationOptions(req), /passkey name/);

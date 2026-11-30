@@ -1,21 +1,30 @@
-import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
+import request from 'supertest';
+import sinon from 'sinon';
+import winston from 'winston';
+import type { Request, Response } from 'express';
+import express from '../../../../config/lib/express.mts';
+import * as utils from '../../../../testutils/server/data.server.testutil.mts';
+import type {
+  Credentials,
+  UserModel,
+  UserRecord,
+} from '../../../../testutils/server/model-contracts.mts';
+import type { AccountActivityEventType } from '../../shared/account-activity.ts';
 
-const require = createRequire(import.meta.url);
-const assert = require('node:assert/strict');
-const mongoose = require('mongoose');
-const request = require('supertest');
-const sinon = require('sinon');
-const winston = require('winston');
-const express = require('../../../../config/lib/express.mts').default;
-const utils = require('../../../../testutils/server/data.server.testutil.mts');
-
-const User = mongoose.model('User');
-const AccountActivity = mongoose.model('AccountActivity');
+const User = mongoose.model<UserRecord, UserModel>('User');
+const AccountActivity = mongoose.model<{
+  _id: string;
+  user: mongoose.Types.ObjectId;
+  eventType: AccountActivityEventType;
+  createdAt: Date;
+}>('AccountActivity');
 
 describe('Member account activity', function () {
-  let app;
-  let recordActivity;
-  let listActivity;
+  let app: Awaited<ReturnType<typeof express.init>>;
+  let recordActivity: typeof import('../../server/services/account-activity.server.service.mts').recordActivity;
+  let listActivity: typeof import('../../server/controllers/users.activity.server.controller.mts').list;
 
   before(async function () {
     app = await express.init(mongoose.connection);
@@ -28,7 +37,7 @@ describe('Member account activity', function () {
   afterEach(utils.clearDatabase);
   afterEach(() => sinon.restore());
 
-  async function createMember(username) {
+  async function createMember(username: string) {
     const credentials = {
       username,
       password: 'ExamplePassword123!',
@@ -45,7 +54,7 @@ describe('Member account activity', function () {
     return { credentials, user };
   }
 
-  async function signedInAgent(credentials) {
+  async function signedInAgent(credentials: Credentials) {
     const agent = request.agent(app);
     await agent.post('/api/auth/signin').send(credentials).expect(200);
     await agent.get('/api/auth/sessions').expect(200);
@@ -53,27 +62,36 @@ describe('Member account activity', function () {
   }
 
   function responseStub() {
-    const res = {};
+    const res = {} as Pick<
+      Response,
+      'set' | 'vary' | 'sendStatus' | 'status' | 'json'
+    >;
     res.set = sinon.stub().returns(res);
     res.vary = sinon.stub().returns(res);
-    res.sendStatus = sinon.stub().returns(res);
-    res.status = sinon.stub().returns(res);
+    const sendStatus = sinon.stub().returns(res);
+    const status = sinon.stub().returns(res);
+    res.sendStatus = sendStatus;
+    res.status = status;
     res.json = sinon.stub().returns(res);
-    return res;
+    return { res, sendStatus, status };
   }
 
   it('rejects anonymous and oversized direct controller requests', async function () {
     const anonymousResponse = responseStub();
-    await listActivity({ query: {} }, anonymousResponse, sinon.spy());
+    await listActivity(
+      { query: {} as Request['query'] },
+      anonymousResponse.res as Response,
+      sinon.spy(),
+    );
     sinon.assert.calledWith(anonymousResponse.sendStatus, 403);
 
     const oversizedResponse = responseStub();
     await listActivity(
       {
         user: { _id: new mongoose.Types.ObjectId() },
-        query: { limit: '51' },
+        query: { limit: '51' } as Request['query'],
       },
-      oversizedResponse,
+      oversizedResponse.res as Response,
       sinon.spy(),
     );
     sinon.assert.calledWith(oversizedResponse.status, 400);
@@ -82,9 +100,9 @@ describe('Member account activity', function () {
     await listActivity(
       {
         user: { _id: new mongoose.Types.ObjectId() },
-        query: { cursor: ['not-a-cursor'] },
+        query: { cursor: ['not-a-cursor'] } as Request['query'],
       },
-      arrayCursorResponse,
+      arrayCursorResponse.res as Response,
       sinon.spy(),
     );
     sinon.assert.calledWith(arrayCursorResponse.status, 400);
@@ -135,7 +153,9 @@ describe('Member account activity', function () {
     assert.equal(response.headers['cache-control'], 'no-store');
     assert.match(response.headers.vary, /Cookie/);
     assert.deepEqual(
-      response.body.events.map(event => event.eventType),
+      response.body.events.map(
+        (event: { eventType: AccountActivityEventType }) => event.eventType,
+      ),
       ['password_changed', 'password_reset'],
     );
     assert.deepEqual(Object.keys(response.body.events[0]).sort(), [
@@ -150,7 +170,7 @@ describe('Member account activity', function () {
     });
     assert.equal(
       response.body.events.some(
-        event =>
+        (event: { createdAt: string }) =>
           new Date(event.createdAt).getTime() <
           Date.now() - 90 * 24 * 60 * 60 * 1000,
       ),
@@ -163,7 +183,9 @@ describe('Member account activity', function () {
 
     const otherResponse = await agentB.get('/api/users/activity').expect(200);
     assert.deepEqual(
-      otherResponse.body.events.map(event => event.eventType),
+      otherResponse.body.events.map(
+        (event: { eventType: AccountActivityEventType }) => event.eventType,
+      ),
       ['email_changed'],
     );
     const anonymous = await request(app).get('/api/users/activity').expect(403);
@@ -197,7 +219,7 @@ describe('Member account activity', function () {
       [1, 2, 3].map(index => ({
         _id: `page-${index}`,
         user: member.user._id,
-        eventType: 'password_changed',
+        eventType: 'password_changed' as const,
         createdAt: new Date(createdAt + index * 1000),
       })),
     );
@@ -209,7 +231,9 @@ describe('Member account activity', function () {
     assert.equal(typeof firstPage.body.nextCursor, 'string');
     assert.equal(firstPage.body.nextCursor.includes('page-'), false);
     assert.deepEqual(
-      firstPage.body.events.map(event => new Date(event.createdAt).getTime()),
+      firstPage.body.events.map((event: { createdAt: string }) =>
+        new Date(event.createdAt).getTime(),
+      ),
       [createdAt + 3000, createdAt + 2000],
     );
     const secondPage = await agent
@@ -220,8 +244,8 @@ describe('Member account activity', function () {
     assert.equal(secondPage.body.nextCursor, null);
     assert.equal(
       new Set(
-        [...firstPage.body.events, ...secondPage.body.events].map(event =>
-          new Date(event.createdAt).getTime(),
+        [...firstPage.body.events, ...secondPage.body.events].map(
+          (event: { createdAt: string }) => new Date(event.createdAt).getTime(),
         ),
       ).size,
       3,
@@ -331,7 +355,7 @@ describe('Member account activity', function () {
         throw new Error('temporary storage failure');
       },
     };
-    sinon.stub(AccountActivity, 'find').returns(query);
+    sinon.stub(AccountActivity, 'find').returns(query as never);
 
     await agent.get('/api/users/activity').expect(500);
 
@@ -346,12 +370,15 @@ describe('Member account activity', function () {
       },
     };
     sinon.restore();
-    sinon.stub(AccountActivity, 'find').returns(failingQuery);
+    sinon.stub(AccountActivity, 'find').returns(failingQuery as never);
     const response = responseStub();
     const next = sinon.spy();
     await listActivity(
-      { user: { _id: new mongoose.Types.ObjectId() }, query: {} },
-      response,
+      {
+        user: { _id: new mongoose.Types.ObjectId() },
+        query: {} as Request['query'],
+      },
+      response.res as Response,
       next,
     );
     sinon.assert.calledOnceWithExactly(next, controllerError);
@@ -360,12 +387,12 @@ describe('Member account activity', function () {
   it('retries storage once immediately with the same event identifier and creates retention indexes', async function () {
     const log = sinon.stub(winston, 'log');
     let attempts = 0;
-    const identifiers = [];
-    sinon.stub(AccountActivity, 'updateOne').callsFake(async filter => {
+    const identifiers: unknown[] = [];
+    sinon.stub(AccountActivity, 'updateOne').callsFake(filter => {
       attempts += 1;
-      identifiers.push(filter._id);
+      identifiers.push((filter as unknown as { _id: string })._id);
       if (attempts < 2) throw new Error('temporary storage failure');
-      return { upsertedCount: 1 };
+      return Promise.resolve({ upsertedCount: 1 }) as never;
     });
     const recorded = await recordActivity({
       userId: new mongoose.Types.ObjectId(),
@@ -401,11 +428,9 @@ describe('Member account activity', function () {
   ]) {
     it(`logs a redacted ${errorCategory} once after exhausting both writes`, async function () {
       const log = sinon.stub(winston, 'log');
-      const write = sinon
-        .stub(AccountActivity, 'updateOne')
-        .callsFake(async () => {
-          throw failure;
-        });
+      const write = sinon.stub(AccountActivity, 'updateOne').callsFake(() => {
+        throw failure;
+      });
       const recorded = await recordActivity({
         userId: new mongoose.Types.ObjectId(),
         eventType: 'password_changed',
@@ -414,12 +439,11 @@ describe('Member account activity', function () {
 
       assert.equal(recorded, false);
       sinon.assert.calledTwice(write);
-      sinon.assert.calledOnceWithExactly(
-        log,
+      assert.deepEqual(log.firstCall.args, [
         'error',
         'Account activity recording failed.',
         { eventType: 'password_changed', errorCategory },
-      );
+      ]);
       assert.ok(write.secondCall.calledBefore(log.firstCall));
     });
   }

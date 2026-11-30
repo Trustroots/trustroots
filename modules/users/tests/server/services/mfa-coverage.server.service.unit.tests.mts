@@ -1,14 +1,16 @@
+import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import should from 'should';
+import sinon from 'sinon';
 
 const require = createRequire(import.meta.url);
 const mongoose = require('mongoose');
-const should = require('should');
-const sinon = require('sinon');
 
-require('./../../../server/models/user.server.model.mts');
-require('./../../../server/models/member-passkey.server.model.mts');
-require('./../../../server/models/passkey-ceremony.server.model.mts');
-const mfaService = require('./../../../server/services/mfa.server.service.mjs');
+await import('../../../server/models/user.server.model.mts');
+await import('../../../server/models/member-passkey.server.model.mts');
+await import('../../../server/models/passkey-ceremony.server.model.mts');
+const mfaService =
+  await import('../../../server/services/mfa.server.service.mts');
 const User = mongoose.model('User');
 const MemberPasskey = mongoose.model('MemberPasskey');
 const PasskeyCeremony = mongoose.model('PasskeyCeremony');
@@ -17,7 +19,7 @@ const RFC_TOTP_SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 const RFC_TOTP_CODE = '287082';
 const TEST_TIME = 59000;
 
-function queryReturning(result) {
+function queryReturning<T>(result: T) {
   return {
     select() {
       return this;
@@ -44,8 +46,11 @@ describe('Service: authenticator MFA security branches', function () {
       const [selector, changes] = update.firstCall.args;
       selector.should.deepEqual({ _id: 'fictional-user-id' });
       changes.$set.mfaPendingLastTotpCounter.should.equal(-1);
+      const secret = result.provisioningUri.match(/secret=([^&]+)/u);
+      assert.ok(secret);
+      const provisioningSecret = decodeURIComponent(secret[1]);
       changes.$set.mfaPendingSecretEncrypted.should.not.equal(
-        decodeURIComponent(result.provisioningUri.match(/secret=([^&]+)/u)[1]),
+        provisioningSecret,
       );
       result.expires
         .getTime()
@@ -58,11 +63,7 @@ describe('Service: authenticator MFA security branches', function () {
       );
       mfaService
         .decryptSecret(changes.$set.mfaPendingSecretEncrypted)
-        .should.equal(
-          decodeURIComponent(
-            result.provisioningUri.match(/secret=([^&]+)/u)[1],
-          ),
-        );
+        .should.equal(provisioningSecret);
     });
   });
 
@@ -125,6 +126,7 @@ describe('Service: authenticator MFA security branches', function () {
       changes.$unset.mfaPendingSecretEncrypted.should.equal(1);
       changes.$inc.authVersion.should.equal(1);
       options.new.should.be.true();
+      assert.ok(result);
       result.user.should.equal(activated);
       result.codes.should.have.length(10);
       result.codes.forEach(code => code.should.match(/^[A-F0-9]{16}$/u));
@@ -227,7 +229,7 @@ describe('Service: authenticator MFA security branches', function () {
       selector.authVersion.should.equal(8);
       selector.mfaLastTotpCounter.$lt.should.equal(1);
       changes.$set.mfaLastTotpCounter.should.equal(1);
-      result.should.deepEqual({
+      assert.deepEqual(result, {
         user: updated,
         recovery: false,
         secret: encrypted,
@@ -255,7 +257,7 @@ describe('Service: authenticator MFA security branches', function () {
       );
 
       update.firstCall.args[0].authVersion.should.equal(0);
-      result.should.deepEqual({
+      assert.deepEqual(result, {
         user: updated,
         recovery: false,
         secret: encrypted,
@@ -340,7 +342,7 @@ describe('Service: authenticator MFA security branches', function () {
       changes.$pull.mfaRecoveryCodeHashes.should.equal(
         mfaService.hashRecoveryCode(recoveryCode),
       );
-      result.should.deepEqual({
+      assert.deepEqual(result, {
         user: updated,
         recovery: true,
         secret: encrypted,
@@ -396,7 +398,9 @@ describe('Service: authenticator MFA security branches', function () {
         .stub(PasskeyCeremony, 'deleteMany')
         .resolves({ deletedCount: 0 });
 
-      should(await mfaService.removeMfa('fictional-user-id')).equal(null);
+      should(await mfaService.removeMfa('fictional-user-id', undefined)).equal(
+        null,
+      );
       update.called.should.be.false();
 
       const encrypted = mfaService.encryptSecret(RFC_TOTP_SECRET);
@@ -411,7 +415,7 @@ describe('Service: authenticator MFA security branches', function () {
       changes.$set.mfaRecoveryCodeHashes.should.deepEqual([]);
       changes.$unset.mfaSecretEncrypted.should.equal(1);
       changes.$inc.authVersion.should.equal(1);
-      result.mfaEnabled.should.be.false();
+      assert.equal(result?.mfaEnabled, false);
       deletePasskeys
         .calledOnceWithExactly({
           user: 'fictional-user-id',

@@ -1,24 +1,30 @@
-import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import mongoose from 'mongoose';
+import request from 'supertest';
+import sinon from 'sinon';
+import express from '../../../../config/lib/express.mts';
+import config from '../../../../config/config.mts';
+import * as utils from '../../../../testutils/server/data.server.testutil.mts';
+import type { UserRecord } from '../../../../testutils/server/model-contracts.mts';
+import mfa from '../../server/services/mfa.server.service.mts';
+import { hashToken } from '../../../core/server/services/action-token.server.service.mts';
 
-const require = createRequire(import.meta.url);
-const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
-const sinon = require('sinon');
-const request = require('supertest');
-const mongoose = require('mongoose');
-const express = require('../../../../config/lib/express.mts').default;
-const config = require('../../../../config/config.mts').default;
-const utils = require('../../../../testutils/server/data.server.testutil.mts');
-const mfa = require('../../server/services/mfa.server.service.mjs').default;
-const {
-  hashToken,
-} = require('../../../core/server/services/action-token.server.service.mts');
-const User = mongoose.model('User');
-const MemberSession = mongoose.model('MemberSession');
+type AccountUserRecord = UserRecord & {
+  mfaEnabled: boolean;
+  mfaSecretEncrypted: string;
+  mfaRecoveryCodeHashes: string[];
+  authVersion?: number;
+};
+const User = mongoose.model<AccountUserRecord>('User');
+const MemberSession = mongoose.model<{
+  user: mongoose.Types.ObjectId;
+  revoked: boolean;
+}>('MemberSession');
 
 describe('Combined account access flows', function () {
-  let app;
-  let user;
+  let app: Awaited<ReturnType<typeof express.init>>;
+  let user: mongoose.HydratedDocument<AccountUserRecord>;
   const password = 'FictionalPassword123!';
   const recovery = 'A1B2C3D4E5F60718';
   before(async () => {
@@ -40,11 +46,11 @@ describe('Combined account access flows', function () {
   });
   afterEach(() => sinon.restore());
   afterEach(utils.clearDatabase);
-  const signin = agent =>
+  const signin = (agent: ReturnType<typeof request.agent>) =>
     agent
       .post('/api/auth/signin')
       .send({ username: 'combinedmember', password });
-  async function authenticate(agent) {
+  async function authenticate(agent: ReturnType<typeof request.agent>) {
     await signin(agent).expect(202);
     await agent
       .post('/api/auth/mfa/verify')
@@ -52,7 +58,7 @@ describe('Combined account access flows', function () {
       .expect(200);
     await agent.get('/api/auth/session').expect(200);
   }
-  function solve(challenge) {
+  function solve(challenge: { token: string }) {
     for (let solution = 0; solution <= 4194304; solution++) {
       const hash = crypto
         .createHash('sha256')
@@ -134,7 +140,7 @@ describe('Combined account access flows', function () {
         }),
       ),
     );
-    const [success, rejected] = attempts.toSorted(
+    const [success, rejected] = [...attempts].sort(
       (a, b) => a.status - b.status,
     );
     assert.deepEqual([success.status, rejected.status], [200, 400]);
@@ -143,6 +149,7 @@ describe('Combined account access flows', function () {
     const updated = await User.findById(user._id)
       .select('+resetPasswordToken')
       .lean();
+    assert.ok(updated);
     assert.equal(updated.authVersion, 1);
     assert.equal(updated.resetPasswordToken, undefined);
     assert.equal(updated.mfaEnabled, true);
@@ -198,7 +205,7 @@ describe('Combined account access flows', function () {
       .get('/api/auth/confirm-email/' + token)
       .expect(302)
       .expect('Location', '/confirm-email/' + token);
-    assert.equal((await User.findById(user._id)).email, user.email);
+    assert.equal((await User.findById(user._id))?.email, user.email);
     const result = await agent
       .post('/api/auth/confirm-email/' + token)
       .send({})
@@ -207,7 +214,7 @@ describe('Combined account access flows', function () {
     assert.equal((await agent.get('/api/auth/session')).body.userId, null);
     await agent.get('/api/auth/sessions').expect(403);
     assert.equal(
-      (await User.findById(user._id)).email,
+      (await User.findById(user._id))?.email,
       'combined-new@example.test',
     );
   });

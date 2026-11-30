@@ -1,9 +1,44 @@
-const crypto = require('crypto');
+const crypto = require('node:crypto') as typeof import('node:crypto');
 const mongoose = require('mongoose');
 
 const MobileSession = mongoose.model('MobileSession');
 
-function isActiveMember(user) {
+export type MobileSessionMember = {
+  _id: unknown;
+  roles?: string[];
+  authVersion?: number;
+  mfaEnabled?: boolean;
+};
+export type MobileSession = RevocableSession & {
+  _id: unknown;
+  user: MobileSessionMember | null;
+  authVersion?: number;
+  mfaVerified?: boolean;
+};
+type RevocableSession = {
+  revokedAt?: Date | null;
+  save: () => Promise<unknown>;
+};
+type Tokens = {
+  accessToken: string;
+  refreshToken: string;
+  accessExpiresAt: Date;
+  refreshExpiresAt: Date;
+};
+type PublicTokens = {
+  accessToken: string;
+  refreshToken: string;
+  accessTokenExpiresAt: string;
+};
+type Callback<T, U = null> = (
+  error: Error | null,
+  value: T | null,
+  extra?: U | null,
+) => void;
+
+function isActiveMember(
+  user: MobileSessionMember | null | undefined,
+): user is MobileSessionMember {
   return Boolean(user && user.roles && !user.roles.includes('suspended'));
 }
 
@@ -14,11 +49,11 @@ function token() {
   return crypto.randomBytes(32).toString('hex');
 }
 
-function tokenHash(value) {
+function tokenHash(value: string): string {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
 
-function tokenPair(now = new Date()) {
+function tokenPair(now = new Date()): Tokens {
   return {
     accessToken: token(),
     refreshToken: token(),
@@ -27,7 +62,7 @@ function tokenPair(now = new Date()) {
   };
 }
 
-function serialiseTokens(tokens) {
+function serialiseTokens(tokens: Tokens): PublicTokens {
   return {
     accessToken: tokens.accessToken,
     refreshToken: tokens.refreshToken,
@@ -35,7 +70,11 @@ function serialiseTokens(tokens) {
   };
 }
 
-function createSession(user, mfaVerified, callback) {
+function createSession(
+  user: MobileSessionMember,
+  mfaVerified: boolean,
+  callback: Callback<PublicTokens>,
+): void {
   const tokens = tokenPair();
   const session = new MobileSession({
     user: user._id,
@@ -49,19 +88,26 @@ function createSession(user, mfaVerified, callback) {
 
   session.save().then(
     () => callback(null, serialiseTokens(tokens)),
-    error => callback(error, null),
+    (error: Error) => callback(error, null),
   );
 }
 
-exports.create = function (user, callback) {
+function create(user: MobileSessionMember, callback: Callback<PublicTokens>) {
   return createSession(user, false, callback);
-};
+}
 
-exports.createBrowserVerified = function (user, mfaVerified, callback) {
+function createBrowserVerified(
+  user: MobileSessionMember,
+  mfaVerified: boolean,
+  callback: Callback<PublicTokens>,
+) {
   return createSession(user, mfaVerified, callback);
-};
+}
 
-exports.findByAccessToken = function (accessToken, callback) {
+function findByAccessToken(
+  accessToken: string,
+  callback: Callback<MobileSession | null>,
+) {
   MobileSession.findOne({
     accessTokenHash: tokenHash(accessToken),
     accessExpiresAt: { $gt: new Date() },
@@ -69,12 +115,15 @@ exports.findByAccessToken = function (accessToken, callback) {
   })
     .populate('user')
     .then(
-      session => callback(null, session),
-      error => callback(error, null),
+      (session: MobileSession | null) => callback(null, session),
+      (error: Error) => callback(error, null),
     );
-};
+}
 
-exports.rotateRefreshToken = function (refreshToken, callback) {
+function rotateRefreshToken(
+  refreshToken: string,
+  callback: Callback<MobileSession | null, PublicTokens | null>,
+) {
   const now = new Date();
   const tokens = tokenPair(now);
   const refreshTokenHash = tokenHash(refreshToken);
@@ -87,9 +136,11 @@ exports.rotateRefreshToken = function (refreshToken, callback) {
   MobileSession.findOne(validSession)
     .populate('user')
     .then(
-      function (session) {
+      function (session: MobileSession | null) {
         if (!session) {
-          return exports.revokeForRefreshTokenReuse(refreshTokenHash, callback);
+          return (
+            module.exports as MobileSessionService
+          ).revokeForRefreshTokenReuse(refreshTokenHash, callback);
         }
         if (
           !isActiveMember(session.user) ||
@@ -112,23 +163,25 @@ exports.rotateRefreshToken = function (refreshToken, callback) {
           },
           { new: true },
         ).then(
-          updatedSession => {
+          (updatedSession: MobileSession | null) => {
             if (!updatedSession) {
-              return exports.revokeForRefreshTokenReuse(
-                refreshTokenHash,
-                callback,
-              );
+              return (
+                module.exports as MobileSessionService
+              ).revokeForRefreshTokenReuse(refreshTokenHash, callback);
             }
             return callback(null, session, serialiseTokens(tokens));
           },
-          error => callback(error, null, null),
+          (error: Error) => callback(error, null, null),
         );
       },
-      error => callback(error, null, null),
+      (error: Error) => callback(error, null, null),
     );
-};
+}
 
-exports.revokeForRefreshTokenReuse = function (refreshTokenHash, callback) {
+function revokeForRefreshTokenReuse(
+  refreshTokenHash: string,
+  callback: Callback<null, null>,
+) {
   MobileSession.findOneAndUpdate(
     {
       rotatedRefreshTokenHashes: refreshTokenHash,
@@ -139,17 +192,32 @@ exports.revokeForRefreshTokenReuse = function (refreshTokenHash, callback) {
     { new: true },
   ).then(
     () => callback(null, null, null),
-    error => callback(error, null, null),
+    (error: Error) => callback(error, null, null),
   );
-};
+}
 
-exports.revoke = function (session, callback) {
+function revoke(
+  session: RevocableSession,
+  callback: (error: Error | null) => void,
+) {
   session.revokedAt = new Date();
   session.save().then(
     () => callback(null),
-    error => callback(error),
+    (error: Error) => callback(error),
   );
+}
+
+const mobileSession = {
+  create,
+  createBrowserVerified,
+  findByAccessToken,
+  rotateRefreshToken,
+  revokeForRefreshTokenReuse,
+  revoke,
+  accessTokenLifetimeMs,
+  refreshTokenLifetimeMs,
 };
 
-exports.accessTokenLifetimeMs = accessTokenLifetimeMs;
-exports.refreshTokenLifetimeMs = refreshTokenLifetimeMs;
+module.exports = mobileSession;
+
+export type MobileSessionService = typeof mobileSession;

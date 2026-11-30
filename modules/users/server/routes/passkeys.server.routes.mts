@@ -1,7 +1,13 @@
-import type { Express } from 'express';
-import controller from '../controllers/users.passkeys.server.controller.mjs';
+import type { Express, RequestHandler } from 'express';
+import passkeyController from '../controllers/users.passkeys.server.controller.mts';
 import usersPolicy from '../policies/users.server.policy.mts';
 import limits from '../../../core/server/middleware/targeted-request-limit.server.middleware.mts';
+
+// The session and Passport middleware enrich the Express request at runtime.
+const controller = passkeyController as unknown as Record<
+  keyof typeof passkeyController,
+  RequestHandler<unknown, unknown, unknown>
+>;
 
 export default function routes(app: Express) {
   app

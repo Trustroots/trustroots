@@ -1,3 +1,18 @@
+interface AccountAccessRequest {
+  path: string;
+  user?: {
+    mfaEnabled?: boolean;
+    $locals?: { mfaVerified?: boolean };
+  } | null;
+}
+
+interface AccountAccessResponse {
+  status(code: number): {
+    json(body: { message: string; mfaRequired: boolean }): unknown;
+  };
+  redirect(path: string): unknown;
+}
+
 const allowedMfaPaths = new Set([
   '/api/auth/signin',
   '/api/auth/session',
@@ -13,7 +28,11 @@ const allowedMfaPaths = new Set([
 ]);
 
 function createMfaSessionMiddleware() {
-  return function requireMfaForAccountAccess(req, res, next) {
+  return function requireMfaForAccountAccess(
+    req: AccountAccessRequest,
+    res: AccountAccessResponse,
+    next: () => void,
+  ) {
     if (
       req.user?.mfaEnabled !== true ||
       req.user.$locals?.mfaVerified === true

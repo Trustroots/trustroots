@@ -1,3 +1,4 @@
+import type { NextFunction, Request, Response } from 'express';
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 
@@ -9,8 +10,14 @@ const attemptLimit = 10;
 const ipAttemptLimit = 50;
 const refreshIpAttemptLimit = 100;
 const attemptWindowMs = 15 * 60 * 1000;
+type MobileRequest = Request & {
+  connection?: { remoteAddress?: string };
+  body: { username?: unknown; refreshToken?: unknown };
+};
+type Attempt = { count: number };
+type DatabaseError = Error & { code?: number };
 
-function isLoopback(address) {
+function isLoopback(address: string | undefined): boolean {
   return (
     address === '127.0.0.1' ||
     address === '::1' ||
@@ -18,7 +25,7 @@ function isLoopback(address) {
   );
 }
 
-function sourceAddress(req) {
+function sourceAddress(req: MobileRequest): string {
   const directAddress =
     (req.socket && req.socket.remoteAddress) ||
     (req.connection && req.connection.remoteAddress);
@@ -38,7 +45,11 @@ function sourceAddress(req) {
   return req.ip || directAddress || 'unknown';
 }
 
-function attemptKey(req, scope, identity) {
+function attemptKey(
+  req: MobileRequest,
+  scope: string,
+  identity: string,
+): string {
   return crypto
     .createHash('sha256')
     .update(`${scope}\n${sourceAddress(req)}\n${identity}`)
@@ -46,12 +57,16 @@ function attemptKey(req, scope, identity) {
 }
 
 function throttle(
-  scope,
-  identityFromRequest,
+  scope: string,
+  identityFromRequest: (req: MobileRequest) => string,
   limit = attemptLimit,
   resetOnSuccess = true,
 ) {
-  return function (req, res, next) {
+  return function (
+    req: MobileRequest,
+    res: Response,
+    next: NextFunction,
+  ): void {
     const now = new Date();
     const key = attemptKey(req, scope, identityFromRequest(req));
     const expiresAt = new Date(now.getTime() + attemptWindowMs);
@@ -60,7 +75,7 @@ function throttle(
       expiresAt: { $lte: now },
       key,
     }).then(function () {
-      const increment = function (upsert) {
+      const increment = function (upsert: boolean): void {
         MobileAuthenticationAttempt.findOneAndUpdate(
           { key },
           {
@@ -69,12 +84,15 @@ function throttle(
           },
           { new: true, setDefaultsOnInsert: true, upsert },
         ).then(
-          attempt => incremented(null, attempt),
-          error => incremented(error, null),
+          (attempt: Attempt | null) => incremented(null, attempt),
+          (error: DatabaseError) => incremented(error, null),
         );
       };
 
-      function incremented(incrementErr, attempt) {
+      function incremented(
+        incrementErr: DatabaseError | null,
+        attempt: Attempt | null,
+      ): unknown {
         if (incrementErr && incrementErr.code === 11000) {
           return increment(false);
         }
@@ -96,7 +114,7 @@ function throttle(
         }
 
         if (resetOnSuccess) {
-          res.once('finish', function () {
+          res.once('finish', function (): void {
             if (res.statusCode < 400) {
               MobileAuthenticationAttempt.deleteOne({ key }).exec();
             }
@@ -110,11 +128,14 @@ function throttle(
   };
 }
 
-const signinByAccount = throttle('signin-account', function (req) {
-  return String(req.body.username || '')
-    .trim()
-    .toLowerCase();
-});
+const signinByAccount = throttle(
+  'signin-account',
+  function (req: MobileRequest) {
+    return String(req.body.username || '')
+      .trim()
+      .toLowerCase();
+  },
+);
 const signinByIp = throttle(
   'signin-ip',
   function () {
@@ -123,7 +144,11 @@ const signinByIp = throttle(
   ipAttemptLimit,
 );
 
-exports.signin = function (req, res, next) {
+exports.signin = function (
+  req: MobileRequest,
+  res: Response,
+  next: NextFunction,
+) {
   return signinByIp(req, res, function (err) {
     if (err) return next(err);
     return signinByAccount(req, res, next);
@@ -137,7 +162,7 @@ exports.browserHandoff = throttle(
   false,
 );
 
-const refreshByToken = throttle('refresh-token', function (req) {
+const refreshByToken = throttle('refresh-token', function (req: MobileRequest) {
   return String(req.body.refreshToken || '');
 });
 const refreshByIp = throttle(
@@ -148,7 +173,11 @@ const refreshByIp = throttle(
   refreshIpAttemptLimit,
 );
 
-exports.refresh = function (req, res, next) {
+exports.refresh = function (
+  req: MobileRequest,
+  res: Response,
+  next: NextFunction,
+) {
   return refreshByIp(req, res, function (err) {
     if (err) return next(err);
     return refreshByToken(req, res, next);

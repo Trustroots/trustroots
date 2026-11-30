@@ -33,6 +33,16 @@ const { execFileSync } =
   require('child_process') as typeof import('node:child_process');
 const path = require('path') as typeof import('node:path');
 
+// These account files were covered by Vitest before the rename and were
+// outside Stryker's `.mts` glob. Keep the same mutation scope in this migration.
+const unmutatedAccountFiles = new Set([
+  'modules/users/server/controllers/users.mfa.server.controller.mts',
+  'modules/users/server/controllers/users.passkeys.server.controller.mts',
+  'modules/users/server/middleware/mfa-session.server.middleware.mts',
+  'modules/users/server/services/mfa.server.service.mts',
+  'modules/users/server/services/passkey.server.service.mts',
+]);
+
 // Mutate exactly what the server coverage report measures, minus the files
 // stryker.server.config.mts explains.
 const mutatePatterns = [
@@ -45,6 +55,7 @@ const mutatePatterns = [
   '!modules/*/server/**/*.model.mts',
   '!modules/*/server/models/**',
   '!modules/users/server/services/avatar-processing.server.child.mts',
+  ...[...unmutatedAccountFiles].map(file => `!${file}`),
   '!modules/users/server/jobs/user-welcome-sequence-*.server.job.mts',
   // Its guard stops rm -rf on the working directory. With the guard mutated
   // away, its own test deletes the Stryker sandbox and breaks every worker.
@@ -131,6 +142,7 @@ interface ScopeInput {
 function isMutable(file: string): boolean {
   return (
     included.some(pattern => pattern.test(file)) &&
+    !unmutatedAccountFiles.has(file) &&
     !excluded.some(pattern => pattern.test(file))
   );
 }

@@ -1,4 +1,4 @@
-import requireMfaForAccountAccess from '../../server/middleware/mfa-session.server.middleware.mjs';
+import requireMfaForAccountAccess from '../../server/middleware/mfa-session.server.middleware.mts';
 import should from 'should';
 import sinon from 'sinon';
 import mongoose from 'mongoose';

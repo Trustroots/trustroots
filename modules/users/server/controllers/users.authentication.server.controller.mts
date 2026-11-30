@@ -28,7 +28,7 @@ import {
 import mfaService, {
   MfaConfigurationError,
   mfaConfigurationMessage,
-} from '../services/mfa.server.service.mjs';
+} from '../services/mfa.server.service.mts';
 type UserDocument = UserServerDocument;
 type AuthenticatedUser = UserDocument;
 
@@ -39,6 +39,7 @@ interface AuthRequest {
   user?: AuthenticatedUser;
   session?: {
     mfaChallenge?: ReturnType<typeof mfaService.createChallenge>;
+    browserSigninAt?: number;
     regenerate?(callback: (error?: Error | null) => void): void;
     save?(callback: (error?: Error | null) => void): void;
   };

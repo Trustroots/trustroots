@@ -7,7 +7,7 @@ import {
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
 import config from '../../../../config/config.mts';
-import mfa from './mfa.server.service.mjs';
+import mfa from './mfa.server.service.mts';
 
 export const webauthn = {
   generateRegistrationOptions,
@@ -16,9 +16,31 @@ export const webauthn = {
   verifyAuthenticationResponse,
 };
 
-function fail(message, status = 400) {
+type CeremonyMember = { _id: unknown; authVersion?: number };
+type PasskeySession = { mfaChallenge?: unknown; browserSigninAt?: number };
+export interface PasskeyRequest {
+  body: {
+    currentPassword?: unknown;
+    code?: unknown;
+    label?: unknown;
+    ceremonyId?: unknown;
+    response?: unknown;
+  };
+  params: { id?: string };
+  sessionID: string;
+  session?: PasskeySession;
+  user?:
+    | (CeremonyMember & {
+        roles?: readonly string[];
+        mfaEnabled?: boolean;
+        $locals?: { mfaVerified?: boolean };
+      })
+    | null;
+}
+
+function fail(message: string, status = 400): never {
   const error = new Error(message);
-  error.status = status;
+  Object.assign(error, { status });
   throw error;
 }
 
@@ -33,14 +55,14 @@ function deployment() {
   return { rpId, origins };
 }
 
-function sessionBinding(req) {
+function sessionBinding(req: PasskeyRequest): string {
   return crypto
     .createHmac('sha256', config.sessionSecret)
     .update('passkey-session:' + req.sessionID)
     .digest('hex');
 }
 
-async function confirmedStaff(req) {
+async function confirmedStaff(req: PasskeyRequest) {
   if (
     !req.user ||
     !mfa.isPrivileged(req.user) ||
@@ -80,7 +102,7 @@ async function confirmedStaff(req) {
   return user;
 }
 
-async function challengedStaff(req) {
+async function challengedStaff(req: PasskeyRequest) {
   const challenge = req.session?.mfaChallenge;
   if (!mfa.challengeIsValid(challenge)) fail('Sign in again.', 401);
   const user = await mongoose.model('User').findOne({
@@ -93,7 +115,13 @@ async function challengedStaff(req) {
   return user;
 }
 
-async function saveCeremony(req, user, type, options, extra = {}) {
+async function saveCeremony<Options extends { challenge: string }>(
+  req: PasskeyRequest,
+  user: CeremonyMember,
+  type: 'registration' | 'authentication',
+  options: Options,
+  extra: Record<string, unknown> = {},
+) {
   const ceremonyId = crypto.randomBytes(32).toString('hex');
   await mongoose.model('PasskeyCeremony').create({
     _id: ceremonyId,
@@ -108,7 +136,11 @@ async function saveCeremony(req, user, type, options, extra = {}) {
   return { ceremonyId, options };
 }
 
-async function consumeCeremony(req, user, type) {
+async function consumeCeremony(
+  req: PasskeyRequest,
+  user: CeremonyMember,
+  type: 'registration' | 'authentication',
+) {
   const ceremony = await mongoose.model('PasskeyCeremony').findOneAndDelete({
     _id: String(
       typeof req.body.ceremonyId === 'string' ? req.body.ceremonyId : '',
@@ -123,7 +155,7 @@ async function consumeCeremony(req, user, type) {
   return ceremony;
 }
 
-export async function list(req) {
+export async function list(req: PasskeyRequest) {
   if (!req.user || !mfa.isPrivileged(req.user))
     fail('Staff account required.', 403);
   deployment();
@@ -139,7 +171,7 @@ export async function list(req) {
   }));
 }
 
-export async function registrationOptions(req) {
+export async function registrationOptions(req: PasskeyRequest) {
   const { rpId } = deployment();
   const user = await confirmedStaff(req);
   const keys = await mongoose.model('MemberPasskey').find({ user: user._id });
@@ -174,7 +206,7 @@ export async function registrationOptions(req) {
   });
 }
 
-export async function register(req) {
+export async function register(req: PasskeyRequest) {
   const { rpId, origins } = deployment();
   // Fresh credential confirmation took place when options were issued; the
   // consumed ceremony binds that confirmation to this session and authVersion.
@@ -195,7 +227,9 @@ export async function register(req) {
   if (!user || !mfa.isPrivileged(user)) fail('Sign in again.', 403);
   const ceremony = await consumeCeremony(req, user, 'registration');
   const result = await webauthn.verifyRegistrationResponse({
-    response: req.body.response,
+    response: req.body.response as Parameters<
+      typeof webauthn.verifyRegistrationResponse
+    >[0]['response'],
     expectedChallenge: ceremony.challenge,
     expectedOrigin: origins,
     expectedRPID: rpId,
@@ -203,7 +237,7 @@ export async function register(req) {
   });
   if (!result.verified) fail('Passkey registration was not accepted.');
   const { credential, credentialDeviceType, credentialBackedUp } =
-    result.registrationInfo;
+    result.registrationInfo!;
   await mongoose.model('MemberPasskey').create({
     _id: credential.id,
     user: user._id,
@@ -218,7 +252,7 @@ export async function register(req) {
   return { registered: true };
 }
 
-export async function authenticationOptions(req) {
+export async function authenticationOptions(req: PasskeyRequest) {
   const { rpId } = deployment();
   const user = await challengedStaff(req);
   const keys = await mongoose.model('MemberPasskey').find({ user: user._id });
@@ -235,22 +269,23 @@ export async function authenticationOptions(req) {
   return saveCeremony(req, user, 'authentication', options);
 }
 
-export async function authenticate(req) {
+export async function authenticate(req: PasskeyRequest) {
   const { rpId, origins } = deployment();
   const user = await challengedStaff(req);
   const ceremony = await consumeCeremony(req, user, 'authentication');
+  const response = req.body.response as { id?: unknown } | null | undefined;
   const key = await mongoose
     .model('MemberPasskey')
     .findOne({
-      _id: String(
-        typeof req.body.response?.id === 'string' ? req.body.response.id : '',
-      ),
+      _id: String(typeof response?.id === 'string' ? response.id : ''),
       user: user._id,
     })
     .select('+publicKey');
   if (!key) fail('Passkey verification was not accepted.');
   const result = await webauthn.verifyAuthenticationResponse({
-    response: req.body.response,
+    response: req.body.response as Parameters<
+      typeof webauthn.verifyAuthenticationResponse
+    >[0]['response'],
     expectedChallenge: ceremony.challenge,
     expectedOrigin: origins,
     expectedRPID: rpId,
@@ -285,12 +320,12 @@ export async function authenticate(req) {
     roles: { $nin: ['suspended'] },
   });
   if (!current || !mfa.isPrivileged(current)) fail('Sign in again.', 401);
-  delete req.session.mfaChallenge;
+  delete req.session!.mfaChallenge;
   current.$locals.mfaVerified = true;
   return current;
 }
 
-export async function remove(req) {
+export async function remove(req: PasskeyRequest) {
   const user = await confirmedStaff(req);
   const key = await mongoose.model('MemberPasskey').findOneAndDelete({
     _id: String(req.params.id),

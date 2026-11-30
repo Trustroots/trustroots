@@ -1,5 +1,8 @@
+import { createRequire } from 'node:module';
 import should from 'should';
-import resourcePolicy from '../../server/middleware/mobile-resource-policy.server.middleware.cjs';
+
+const require = createRequire(import.meta.url);
+const resourcePolicy = require('../../server/middleware/mobile-resource-policy.server.middleware.cts');
 
 describe('Mobile resource policy adapter', function () {
   it('preserves request context without mutating the shared Express route', function (done) {

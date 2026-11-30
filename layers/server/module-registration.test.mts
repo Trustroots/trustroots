@@ -15,7 +15,7 @@ function discover(pattern: string) {
 test('server entries include every model and configuration file in startup order', () => {
   assert.deepEqual(
     getModuleFiles('models'),
-    discover('modules/*/server/models/**/*.{cjs,mts}'),
+    discover('modules/*/server/models/**/*.{cjs,cts,mts}'),
   );
   assert.deepEqual(
     getModuleFiles('config'),
@@ -25,7 +25,7 @@ test('server entries include every model and configuration file in startup order
 
 test('server entries include every route registrar and put the core catch-all last', () => {
   assert.deepEqual(getModuleFiles('routes'), [
-    ...discover('modules/!(core)/server/routes/**/*.{cjs,mts}'),
-    ...discover('modules/core/server/routes/**/*.{cjs,mts}'),
+    ...discover('modules/!(core)/server/routes/**/*.{cjs,cts,mts}'),
+    ...discover('modules/core/server/routes/**/*.{cjs,cts,mts}'),
   ]);
 });

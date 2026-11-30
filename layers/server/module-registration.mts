@@ -51,9 +51,9 @@ const routeModules: readonly ServerModule[] = [
 ];
 
 const patterns = {
-  models: 'models/**/*.{cjs,mts}',
+  models: 'models/**/*.{cjs,cts,mts}',
   config: 'config/*.mts',
-  routes: 'routes/**/*.{cjs,mts}',
+  routes: 'routes/**/*.{cjs,cts,mts}',
 };
 
 export function getModuleFiles(kind: keyof typeof patterns): string[] {
@@ -101,7 +101,7 @@ export async function initModulesServerRoutes(app: Express) {
   );
   const mobileRouteFile = resolve(
     mobile.directory,
-    'routes/mobile-authentication.server.routes.cjs',
+    'routes/mobile-authentication.server.routes.cts',
   );
   const usersRouteFile = resolve(
     users.directory,

@@ -14,7 +14,7 @@ import unifiedPush from './../controllers/users.unified-push.server.controller.m
 import { challenge } from '../controllers/users.nostr.server.controller.mts';
 import targetedRequestLimit from '../../../core/server/middleware/targeted-request-limit.server.middleware.mts';
 import type { UserAccountServices } from '../services/user-account.server.contract.mts';
-import userMfa from './../controllers/users.mfa.server.controller.mjs';
+import userMfa from './../controllers/users.mfa.server.controller.mts';
 import userActivity from './../controllers/users.activity.server.controller.mts';
 
 function setActivityResponseHeaders(

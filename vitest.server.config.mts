@@ -73,8 +73,7 @@ export default defineConfig({
       provider: 'v8',
       include: [
         'modules/*/server/**/*.mts',
-        'modules/users/server/**/*{mfa,passkey,passkeys,mfa-session}.server.*.mjs',
-        'modules/mobile/server/**/*.cjs',
+        'modules/mobile/server/**/*.cts',
         'packages/analytics/server/**/*.mts',
         // Coverage re-parses sources from disk and cannot read the JSX that
         // the package's loader compiles; the snapshots and Stryker check them.

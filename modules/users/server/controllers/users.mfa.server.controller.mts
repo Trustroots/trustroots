@@ -5,12 +5,36 @@ import mfaService, {
   assertMfaConfigured,
   MfaConfigurationError,
   mfaConfigurationMessage,
-} from '../services/mfa.server.service.mjs';
+} from '../services/mfa.server.service.mts';
 import { recordActivity } from '../services/account-activity.server.service.mts';
 
 const User = mongoose.model('User');
 
-function sendUnavailable(res, error) {
+type MfaMember = {
+  _id: unknown;
+  username: string;
+  roles?: string[];
+  mfaEnabled?: boolean;
+  mfaRecoveryCodeHashes?: string[];
+  authenticate(password: string): Promise<boolean>;
+  $locals: { mfaVerified?: boolean };
+};
+
+type MfaRequest = {
+  user?: MfaMember | null;
+  body: { currentPassword?: unknown; code?: unknown };
+  login(user: MfaMember, callback: (error: Error | null) => void): void;
+  logout(callback: (error: Error | null) => void): void;
+};
+
+type ControllerResponse = {
+  status(code: number): ControllerResponse;
+  send(body: unknown): ControllerResponse;
+  json(body: unknown): ControllerResponse;
+  sendStatus(code: number): ControllerResponse;
+};
+
+function sendUnavailable(res: ControllerResponse, error: unknown) {
   return res.status(503).send({
     message:
       error instanceof MfaConfigurationError
@@ -19,21 +43,23 @@ function sendUnavailable(res, error) {
   });
 }
 
-function sendInvalidCredentials(res) {
+function sendInvalidCredentials(res: ControllerResponse) {
   return res.status(400).send({ message: 'Password confirmation failed.' });
 }
 
-async function findUserWithPassword(userId) {
+async function findUserWithPassword(
+  userId: unknown,
+): Promise<MfaMember | null> {
   return User.findById(userId).exec();
 }
 
-async function confirmPassword(user, password) {
+async function confirmPassword(user: MfaMember, password: unknown) {
   if (typeof password !== 'string' || !password) return false;
   const valid = await user.authenticate(password);
   return valid === true;
 }
 
-function currentMember(req, res) {
+function currentMember(req: MfaRequest, res: ControllerResponse) {
   if (req.user) return req.user;
   res.status(403).send({
     message: errorService.getErrorMessageByKey('forbidden'),
@@ -41,7 +67,7 @@ function currentMember(req, res) {
   return null;
 }
 
-function forbidUnlessAdmin(user, res) {
+function forbidUnlessAdmin(user: MfaMember, res: ControllerResponse) {
   if (mfaService.isPrivileged(user)) return true;
   res.status(403).send({
     message: errorService.getErrorMessageByKey('forbidden'),
@@ -49,7 +75,10 @@ function forbidUnlessAdmin(user, res) {
   return false;
 }
 
-async function validatePasswordConfirmation(req, res) {
+async function validatePasswordConfirmation(
+  req: MfaRequest,
+  res: ControllerResponse,
+) {
   const member = currentMember(req, res);
   if (!member) return null;
   const user = await findUserWithPassword(member._id);
@@ -60,7 +89,7 @@ async function validatePasswordConfirmation(req, res) {
   return user;
 }
 
-async function beginEnrollment(req, res) {
+async function beginEnrollment(req: MfaRequest, res: ControllerResponse) {
   try {
     const user = await validatePasswordConfirmation(req, res);
     if (!user || !forbidUnlessAdmin(user, res)) return;
@@ -76,11 +105,12 @@ async function beginEnrollment(req, res) {
   }
 }
 
-async function verifyEnrollment(req, res) {
-  if (!currentMember(req, res) || !forbidUnlessAdmin(req.user, res)) return;
+async function verifyEnrollment(req: MfaRequest, res: ControllerResponse) {
+  const member = currentMember(req, res);
+  if (!member || !forbidUnlessAdmin(member, res)) return;
   try {
     const result = await mfaService.activateEnrollment(
-      req.user._id,
+      member._id,
       req.body.code,
     );
     if (!result) {
@@ -89,11 +119,11 @@ async function verifyEnrollment(req, res) {
         .send({ message: 'Authenticator code is invalid or has expired.' });
     }
     await recordActivity({
-      userId: result.user._id,
+      userId: result.user._id as mongoose.Types.ObjectId,
       eventType: 'mfa_enabled',
     });
     result.user.$locals.mfaVerified = true;
-    return req.login(result.user, error => {
+    return req.login(result.user, (error: Error | null) => {
       if (error) {
         return res
           .status(503)
@@ -110,11 +140,12 @@ async function verifyEnrollment(req, res) {
   }
 }
 
-async function settings(req, res) {
-  if (!currentMember(req, res) || !forbidUnlessAdmin(req.user, res)) return;
+async function settings(req: MfaRequest, res: ControllerResponse) {
+  const member = currentMember(req, res);
+  if (!member || !forbidUnlessAdmin(member, res)) return;
   try {
     assertMfaConfigured();
-    const user = await User.findById(req.user._id)
+    const user = await User.findById(member._id)
       .select('+mfaRecoveryCodeHashes')
       .exec();
     if (!user) return res.sendStatus(404);
@@ -127,7 +158,10 @@ async function settings(req, res) {
   }
 }
 
-async function regenerateRecoveryCodes(req, res) {
+async function regenerateRecoveryCodes(
+  req: MfaRequest,
+  res: ControllerResponse,
+) {
   try {
     const user = await validatePasswordConfirmation(req, res);
     if (!user || !forbidUnlessAdmin(user, res)) return;
@@ -147,7 +181,7 @@ async function regenerateRecoveryCodes(req, res) {
     }
     if (verification.recovery) {
       await recordActivity({
-        userId: user._id,
+        userId: user._id as mongoose.Types.ObjectId,
         eventType: 'recovery_code_used',
       });
     }
@@ -170,11 +204,11 @@ async function regenerateRecoveryCodes(req, res) {
         .status(409)
         .send({ message: 'Authenticator MFA changed. Try again.' });
     await recordActivity({
-      userId: updated._id,
+      userId: updated._id as mongoose.Types.ObjectId,
       eventType: 'recovery_codes_replaced',
     });
     updated.$locals.mfaVerified = true;
-    return req.login(updated, error => {
+    return req.login(updated, (error: Error | null) => {
       if (error)
         return res
           .status(503)
@@ -186,7 +220,7 @@ async function regenerateRecoveryCodes(req, res) {
   }
 }
 
-async function disable(req, res) {
+async function disable(req: MfaRequest, res: ControllerResponse) {
   try {
     const user = await validatePasswordConfirmation(req, res);
     if (!user || !forbidUnlessAdmin(user, res)) return;
@@ -206,7 +240,7 @@ async function disable(req, res) {
     }
     if (verification.recovery) {
       await recordActivity({
-        userId: user._id,
+        userId: user._id as mongoose.Types.ObjectId,
         eventType: 'recovery_code_used',
       });
     }
@@ -220,7 +254,7 @@ async function disable(req, res) {
       userId: removed._id,
       eventType: 'mfa_disabled',
     });
-    return req.logout(error => {
+    return req.logout((error: Error | null) => {
       if (error)
         return res
           .status(503)

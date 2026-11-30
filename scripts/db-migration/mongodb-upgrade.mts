@@ -311,7 +311,9 @@ function parseOptions(args: string[]): Map<string, string> {
 }
 
 export function discoverModelPaths(repoRoot: string): string[] {
-  return globSync('modules/*/server/models/**/*.{cjs,mts}', { cwd: repoRoot })
+  return globSync('modules/*/server/models/**/*.{cjs,cts,mts}', {
+    cwd: repoRoot,
+  })
     .filter(modelPath => !modelPath.endsWith('.types.mts'))
     .sort();
 }
