@@ -6,6 +6,7 @@ import {
   waitFor,
   waitForElementToBeRemoved,
   screen,
+  within,
 } from '@testing-library/react';
 import { AppProviders } from '@/layers/shell/client/AppProviders';
 
@@ -69,6 +70,20 @@ afterEach(() => {
 
 async function waitForLoader(): Promise<void> {
   await waitForElementToBeRemoved(() => screen.getByText('Wait a moment…'));
+}
+
+function meetingAnswer(name: 'Yes' | 'No') {
+  return within(
+    screen.getByRole('radiogroup', { name: 'Did you meet in person?' }),
+  ).getByRole('radio', { name });
+}
+
+function recommendationAnswer(name: 'Yes' | 'No') {
+  return within(
+    screen.getByRole('radiogroup', {
+      name: /besides your personal experience/i,
+    }),
+  ).getByRole('radio', { name });
 }
 
 describe('<CreateExperience />', () => {
@@ -152,13 +167,10 @@ describe('<CreateExperience />', () => {
 
   it('can leave an experience (experience form is available)', async () => {
     mockReadMineOnce(null);
-    const { queryByLabelText } = render(
-      <CreateExperience userFrom={userFrom} userTo={userTo} />,
-    );
+    render(<CreateExperience userFrom={userFrom} userTo={userTo} />);
     await waitForLoader();
-    for (const label of ['Met in person', 'I hosted them', 'They hosted me']) {
-      expect(queryByLabelText(label)).toBeInTheDocument();
-    }
+    expect(meetingAnswer('Yes')).not.toBeChecked();
+    expect(meetingAnswer('No')).not.toBeChecked();
   });
 
   it('submit an experience', async () => {
@@ -170,7 +182,8 @@ describe('<CreateExperience />', () => {
 
     await waitForLoader();
 
-    expect(getAllByText('How do you know them?')[1]).toBeInTheDocument();
+    expect(getByText('Did you meet in person?')).toBeInTheDocument();
+    fireEvent.click(meetingAnswer('Yes'));
     fireEvent.click(getByLabelText('They hosted me'));
 
     fireEvent.click(getAllByText('Next')[0]);
@@ -180,7 +193,7 @@ describe('<CreateExperience />', () => {
         'Besides your personal experience, would you recommend others to stay with them?',
       ),
     ).toBeInTheDocument();
-    fireEvent.click(getByText('Yes'));
+    fireEvent.click(recommendationAnswer('Yes'));
 
     fireEvent.click(getAllByText('Next')[0]);
 
@@ -197,7 +210,7 @@ describe('<CreateExperience />', () => {
 
     expect(mockedExperiencesApi.create).toHaveBeenCalledWith({
       interactions: {
-        met: false,
+        met: true,
         guest: true,
         host: false,
       },
@@ -221,20 +234,21 @@ describe('<CreateExperience />', () => {
     mockReadMineOnce(null);
     mockCreateOnce(null);
 
-    const { getByText, getAllByText, getByLabelText } = render(
+    const { getAllByText, getByLabelText } = render(
       <CreateExperience userFrom={userFrom} userTo={userTo} />,
     );
 
     await waitForLoader();
+    fireEvent.click(meetingAnswer('Yes'));
     fireEvent.click(getByLabelText('They hosted me'));
     fireEvent.click(getAllByText('Next')[0]);
-    fireEvent.click(getByText('Yes'));
+    fireEvent.click(recommendationAnswer('Yes'));
     fireEvent.click(getAllByText('Next')[0]);
     fireEvent.click(getAllByText('Save experience')[0]);
 
     expect(
       await waitFor(() =>
-        getByText(
+        screen.getByText(
           'We could not save your experience. Your text is still here. Please try again.',
         ),
       ),
@@ -250,7 +264,8 @@ describe('<CreateExperience />', () => {
 
     await waitForLoader();
 
-    expect(getAllByText('How do you know them?')[1]).toBeInTheDocument();
+    expect(getByText('Did you meet in person?')).toBeInTheDocument();
+    fireEvent.click(meetingAnswer('Yes'));
     fireEvent.click(getByLabelText('They hosted me'));
 
     fireEvent.click(getAllByText('Next')[0]);
@@ -260,7 +275,7 @@ describe('<CreateExperience />', () => {
         'Besides your personal experience, would you recommend others to stay with them?',
       ),
     ).toBeInTheDocument();
-    fireEvent.click(getByText('No'));
+    fireEvent.click(recommendationAnswer('No'));
 
     fireEvent.click(
       getByText('Privately report this person to the moderators'),
@@ -275,7 +290,7 @@ describe('<CreateExperience />', () => {
 
     expect(mockedExperiencesApi.create).toHaveBeenCalledWith({
       interactions: {
-        met: false,
+        met: true,
         guest: true,
         host: false,
       },
@@ -303,13 +318,13 @@ describe('<CreateExperience />', () => {
   it('can navigate back after choosing that members met in person', async () => {
     mockReadMineOnce(null);
 
-    const { getAllByText, getByLabelText, queryByLabelText } = render(
+    const { getAllByText, queryByLabelText } = render(
       <CreateExperience userFrom={userFrom} userTo={userTo} />,
     );
 
     await waitForLoader();
 
-    fireEvent.click(getByLabelText('Met in person'));
+    fireEvent.click(meetingAnswer('Yes'));
     fireEvent.click(getAllByText('Next')[0]);
 
     expect(
@@ -320,7 +335,7 @@ describe('<CreateExperience />', () => {
 
     fireEvent.click(getAllByText('Back')[0]);
 
-    expect(getByLabelText('Met in person')).toBeInTheDocument();
+    expect(meetingAnswer('Yes')).toBeInTheDocument();
   });
 
   it('uses hosting as the primary recommendation prompt', async () => {
@@ -332,6 +347,7 @@ describe('<CreateExperience />', () => {
 
     await waitForLoader();
 
+    fireEvent.click(meetingAnswer('Yes'));
     fireEvent.click(getByLabelText('I hosted them'));
     fireEvent.click(getAllByText('Next')[0]);
 
@@ -350,12 +366,13 @@ describe('<CreateExperience />', () => {
     });
     mockCreateOnce(true);
 
-    const { getAllByText, getByLabelText, queryByLabelText, findByText } =
-      render(<CreateExperience userFrom={userFrom} userTo={userTo} />);
+    const { getAllByText, queryByLabelText, findByText } = render(
+      <CreateExperience userFrom={userFrom} userTo={userTo} />,
+    );
 
     await waitForLoader();
 
-    fireEvent.click(getByLabelText('Met in person'));
+    fireEvent.click(meetingAnswer('Yes'));
     fireEvent.click(getAllByText('Next')[0]);
 
     expect(
@@ -393,7 +410,11 @@ describe('<CreateExperience />', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByLabelText('Met in person')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('radiogroup', {
+        name: 'Did you meet in person?',
+      }),
+    ).toBeInTheDocument();
     expect(mockedExperiencesApi.readMine).toHaveBeenCalledTimes(2);
   });
 
@@ -403,9 +424,9 @@ describe('<CreateExperience />', () => {
     mockReadMineOnce(null);
     render(<CreateExperience userFrom={userFrom} userTo={userTo} />);
     await waitForLoader();
-    fireEvent.click(screen.getByLabelText('Met in person'));
+    fireEvent.click(meetingAnswer('Yes'));
     fireEvent.click(screen.getAllByText('Next')[0]);
-    fireEvent.click(screen.getByText(report ? 'No' : 'Yes'));
+    fireEvent.click(recommendationAnswer(report ? 'No' : 'Yes'));
     if (report) {
       fireEvent.click(
         screen.getByText('Privately report this person to the moderators'),
@@ -605,9 +626,9 @@ describe('<CreateExperience />', () => {
     mockReadMineOnce(null);
     render(<CreateExperience userFrom={userFrom} userTo={userTo} />);
     fireEvent.click(await screen.findByText('Restore draft'));
-    expect(screen.getByLabelText('Met in person')).toBeChecked();
+    expect(meetingAnswer('Yes')).toBeChecked();
     fireEvent.click(screen.getAllByText('Next')[0]);
-    expect(screen.getByRole('radio', { name: 'No' })).toBeChecked();
+    expect(recommendationAnswer('No')).toBeChecked();
     fireEvent.click(screen.getAllByText('Next')[0]);
     expect(
       screen.getByLabelText(/Leave your public feedback here/),
@@ -619,6 +640,51 @@ describe('<CreateExperience />', () => {
       localStorage.getItem('trustroots:experience-draft:v1:111111:222222'),
     ).toBeNull();
     expect(mockedSupportApi.reportMember).not.toHaveBeenCalled();
+  });
+
+  it('restores No and submits an online Experience', async () => {
+    mockReadMineOnce(null);
+    render(<CreateExperience userFrom={userFrom} userTo={userTo} />);
+    await waitForLoader();
+    fireEvent.click(meetingAnswer('No'));
+    cleanup();
+
+    mockReadMineOnce(null);
+    mockCreateOnce(false);
+    render(<CreateExperience userFrom={userFrom} userTo={userTo} />);
+    fireEvent.click(await screen.findByText('Restore draft'));
+    expect(meetingAnswer('No')).toBeChecked();
+    fireEvent.click(screen.getAllByText('Next')[0]);
+    fireEvent.click(recommendationAnswer('Yes'));
+    fireEvent.click(screen.getAllByText('Next')[0]);
+    fireEvent.click(screen.getAllByText('Save experience')[0]);
+    expect(mockedExperiencesApi.create).toHaveBeenCalledWith({
+      userTo: userTo._id,
+      interactions: { met: false, host: false, guest: false },
+      recommend: 'yes',
+      feedbackPublic: '',
+    });
+    await screen.findByText('Your experience has been saved.');
+  });
+
+  it('asks again when a legacy draft has no recorded interaction', async () => {
+    localStorage.setItem(
+      'trustroots:experience-draft:v1:111111:222222',
+      JSON.stringify({
+        met: false,
+        host: false,
+        guest: false,
+        recommend: null,
+        feedbackPublic: 'A fictional draft.',
+        updatedAt: Date.now(),
+      }),
+    );
+    mockReadMineOnce(null);
+    render(<CreateExperience userFrom={userFrom} userTo={userTo} />);
+    fireEvent.click(await screen.findByText('Restore draft'));
+    expect(meetingAnswer('Yes')).not.toBeChecked();
+    expect(meetingAnswer('No')).not.toBeChecked();
+    expect(screen.getAllByText('Next')[0]).toBeDisabled();
   });
 
   function storeDraft() {
@@ -640,7 +706,7 @@ describe('<CreateExperience />', () => {
     mockReadMineOnce(null);
     render(<CreateExperience userFrom={userFrom} userTo={userTo} />);
     fireEvent.click(await screen.findByText('Discard draft'));
-    expect(screen.getByLabelText('Met in person')).not.toBeChecked();
+    expect(meetingAnswer('Yes')).not.toBeChecked();
     expect(
       localStorage.getItem('trustroots:experience-draft:v1:111111:222222'),
     ).toBeNull();

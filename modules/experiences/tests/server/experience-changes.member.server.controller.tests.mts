@@ -485,7 +485,6 @@ describe('Experience member change controller', () => {
           { met: 1, host: false, guest: false },
           { met: false, host: 'no', guest: false },
           { met: false, host: false, guest: 1 },
-          { met: false, host: false, guest: false },
         ].map(interactions => ({
           ...base,
           proposed: { ...VALID_EDIT, interactions },
@@ -503,12 +502,12 @@ describe('Experience member change controller', () => {
       (await ExperienceChangeRequest.countDocuments()).should.equal(0);
     });
 
-    it('accepts every recommendation and a single interaction flag', async () => {
+    it('accepts every recommendation with an in-person or online interaction', async () => {
       for (const recommend of ['yes', 'no', 'unknown']) {
-        for (const only of ['met', 'guest', 'host']) {
+        for (const only of ['met', 'guest', 'host', 'online']) {
           await link(author);
           const interactions = { met: false, guest: false, host: false };
-          Object.assign(interactions, { [only]: true });
+          if (only !== 'online') Object.assign(interactions, { [only]: true });
           const out = await call(memberChanges.submit, author, {
             body: {
               kind: 'edit',

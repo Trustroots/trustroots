@@ -67,7 +67,7 @@ test.describe.serial('experience and reference feature coverage', () => {
         page.getByRole('link', { name: /Report member .* to support/ }),
       ).toBeVisible();
       await page.getByRole('link', { name: 'Share your experience' }).click();
-      await page.getByRole('checkbox', { name: 'Met in person' }).check();
+      await page.getByRole('radio', { name: 'Yes', exact: true }).check();
       await page
         .getByRole('button', { name: 'Next section', exact: true })
         .click();
@@ -134,7 +134,7 @@ test.describe.serial('experience and reference feature coverage', () => {
         (await context.request.get(`/api/users/${author.username}`)).status(),
       ).toBe(404);
       await page.goto(`/profile/${author.username}/experiences/new`);
-      await page.getByRole('checkbox', { name: 'Met in person' }).check();
+      await page.getByRole('radio', { name: 'Yes', exact: true }).check();
       await page
         .getByRole('button', { name: 'Next section', exact: true })
         .click();

@@ -114,7 +114,10 @@ type ThreadCurrentUser = MessageUser & {
 type ThreadProps = {
   user: ThreadCurrentUser;
   profileMinimumLength: number;
-  ReferencePanel: React.ComponentType<{ userToId: string }>;
+  ConnectionPanel: React.ComponentType<{
+    viewer: ThreadCurrentUser;
+    member: MessageUser;
+  }>;
 };
 
 /** Counts, once per showing, that the reply form is hidden from the member. */
@@ -129,7 +132,7 @@ function MessageGateShown({ reason }: { reason: MessageGateReason }) {
 export default function Thread({
   user,
   profileMinimumLength,
-  ReferencePanel,
+  ConnectionPanel,
 }: ThreadProps) {
   const { t } = useTranslation('messages');
   const { track } = useAnalytics();
@@ -400,6 +403,14 @@ export default function Thread({
           {!isFetching && (
             <div className="thread-container tw:fixed tw:inset-s-0 tw:top-[var(--tr-header-height,44px)] tw:bottom-[var(--trustroots-keyboard-inset,0px)] tw:flex tw:min-h-0 tw:w-full tw:flex-col tw:overflow-hidden tw:sm:inset-s-auto tw:sm:bottom-3 tw:sm:w-[505px] tw:md:w-[667px] tw:lg:w-[800px]">
               {isFetchingMore && <Loading />}
+              {otherUser && !removed && (
+                <details className="tw:shrink-0">
+                  <summary>{t('Your connection')}</summary>
+                  <div className="tw:max-h-[35vh] tw:overflow-y-auto">
+                    <ConnectionPanel viewer={user} member={otherUser} />
+                  </div>
+                </details>
+              )}
               {messages.length === 0 ? (
                 <>
                   <div className="tw:grow" />
@@ -473,7 +484,6 @@ export default function Thread({
                 }
               />
             </QueryClientProvider>
-            {messages.length > 0 && <ReferencePanel userToId={otherUser._id} />}
             <ReportMember username={otherUser.username as string} />
             <br />
             <br />

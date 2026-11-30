@@ -12,14 +12,14 @@ import type {
   ExperienceChangeRequestSummary,
   ExperienceChangeSubmissionResult,
 } from '../../shared/experience-change';
-import type {
-  ExperienceInteractions,
-  ExperienceRecommendation,
-} from '../../shared/experience';
+import type { ExperienceRecommendation } from '../../shared/experience';
 import { Alert } from '@trustroots/ui/Alert';
+import Interaction, {
+  type InteractionAnswer,
+} from './create-experience/Interaction';
 
-const emptyInteractions = (): ExperienceInteractions => ({
-  met: false,
+const emptyInteractions = (): InteractionAnswer => ({
+  met: null,
   guest: false,
   host: false,
 });
@@ -59,7 +59,7 @@ export default function ExperienceChangePage({
   const [recommend, setRecommend] =
     useState<ExperienceRecommendation>('unknown');
   const [interactions, setInteractions] =
-    useState<ExperienceInteractions>(emptyInteractions);
+    useState<InteractionAnswer>(emptyInteractions);
 
   useEffect(() => {
     let mounted = true;
@@ -70,7 +70,12 @@ export default function ExperienceChangePage({
           setExperience(access.value);
           setFeedbackPublic(access.value.feedbackPublic || '');
           setRecommend(access.value.recommend || 'unknown');
-          setInteractions(access.value.interactions || emptyInteractions());
+          const saved = access.value.interactions;
+          setInteractions(
+            saved
+              ? { ...saved, met: saved.met || saved.host || saved.guest }
+              : emptyInteractions(),
+          );
         } else {
           setAccessError(
             'This link is invalid or has expired. Ask support for a new link.',
@@ -86,12 +91,23 @@ export default function ExperienceChangePage({
   }, [id, secret]);
 
   const submit = async (kind: 'edit' | 'remove'): Promise<void> => {
+    if (kind === 'edit' && interactions.met === null) return;
     setSubmitError('');
     setSubmitting(true);
     try {
       const payload =
         kind === 'edit'
-          ? { kind, proposed: { feedbackPublic, recommend, interactions } }
+          ? {
+              kind,
+              proposed: {
+                feedbackPublic,
+                recommend,
+                interactions: {
+                  ...interactions,
+                  met: interactions.met === true,
+                },
+              },
+            }
           : { kind };
       setRequest(await api.submit(id, secret, payload));
     } catch (error: unknown) {
@@ -173,38 +189,14 @@ export default function ExperienceChangePage({
                     <option value="unknown">Unsure</option>
                   </Select>
                 </div>
-                <fieldset>
-                  <legend>How do you know them?</legend>
-                  {(
-                    [
-                      ['met', 'Met in person'],
-                      ['host', 'I hosted them'],
-                      ['guest', 'They hosted me'],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <div className="checkbox" key={key}>
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={interactions[key]}
-                          onChange={() =>
-                            setInteractions(current => ({
-                              ...current,
-                              [key]: !current[key],
-                            }))
-                          }
-                        />{' '}
-                        {label}
-                      </label>
-                    </div>
-                  ))}
-                </fieldset>
+                <Interaction
+                  interactions={interactions}
+                  onChange={setInteractions}
+                />
                 <Button
                   intent="primary"
                   type="submit"
-                  disabled={
-                    submitting || !Object.values(interactions).some(Boolean)
-                  }
+                  disabled={submitting || interactions.met === null}
                 >
                   Request edit
                 </Button>

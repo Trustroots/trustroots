@@ -50,7 +50,11 @@ beforeEach(() => {
 
 afterEach(() => vi.clearAllMocks());
 
-it('lets the author propose an edit while retaining the current values initially', async () => {
+it('lets the author propose an edit while retaining a legacy hosting answer', async () => {
+  apiMock.readAccess.mockResolvedValueOnce({
+    ...experience,
+    interactions: { met: false, host: false, guest: true },
+  });
   apiMock.submit.mockResolvedValue(request('edit', 'pending'));
   render(<ExperienceChangePage id="experience-1" />);
 
@@ -78,13 +82,39 @@ it('lets the author propose an edit while retaining the current values initially
       proposed: {
         feedbackPublic: 'Revised feedback',
         recommend: 'no',
-        interactions: { met: true, host: true, guest: false },
+        interactions: { met: true, host: true, guest: true },
       },
     }),
   );
   expect(await screen.findByRole('status')).toHaveTextContent(
     'awaiting admin review',
   );
+});
+
+it('requires a missing answer before proposing an online Experience', async () => {
+  apiMock.readAccess.mockResolvedValueOnce({
+    ...experience,
+    interactions: undefined,
+  });
+  apiMock.submit.mockResolvedValue(request('edit', 'pending'));
+  render(<ExperienceChangePage id="experience-1" />);
+  const edit = await screen.findByRole('button', { name: 'Request edit' });
+
+  expect(edit).toBeDisabled();
+  fireEvent.submit(edit.closest('form')!);
+  expect(apiMock.submit).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('radio', { name: 'No' }));
+  fireEvent.click(edit);
+  await screen.findByRole('status');
+  expect(apiMock.submit).toHaveBeenCalledWith('experience-1', 'example', {
+    kind: 'edit',
+    proposed: {
+      feedbackPublic: 'Original feedback',
+      recommend: 'yes',
+      interactions: { met: false, host: false, guest: false },
+    },
+  });
 });
 
 it('shows removal without edit controls to the recipient', async () => {

@@ -285,6 +285,7 @@ export interface ProfilePageProps {
 }
 
 export default function ProfilePage<AuthoredExperience>({
+  ConnectionPanel,
   ProfileOffers,
   circles,
   contactFeatures,
@@ -293,6 +294,12 @@ export default function ProfilePage<AuthoredExperience>({
   profileUsername,
   user: authUser,
 }: ProfilePageProps & {
+  ConnectionPanel: React.ComponentType<{
+    viewer: UserProfile;
+    member: UserProfile;
+    contactRefreshKey?: string;
+    onContactRemoved: (contact: ProfileContact) => void;
+  }>;
   ProfileOffers: ProfileOffersComponent;
   circles: ProfileCircles;
   contactFeatures: ProfileContacts;
@@ -656,7 +663,7 @@ export default function ProfilePage<AuthoredExperience>({
         className={
           embedded
             ? 'container-spacer profile-view profile-view-embedded'
-            : 'tw:page-container container-spacer profile-view'
+            : 'tw:page-container container-spacer profile-view tw:max-sm:pb-15'
         }
       >
         {profile && (authUser.blocked || []).includes(profile._id) && (
@@ -687,6 +694,14 @@ export default function ProfilePage<AuthoredExperience>({
         {!isLoading && profile?.username && profile.$resolved && (
           <>
             {isSelf && <ProfileCompletionReminders profile={profile} />}
+            {tab !== 'experiences' && tab !== 'experiences-new' && (
+              <ConnectionPanel
+                viewer={authUser}
+                member={profile}
+                contactRefreshKey={contact._id}
+                onContactRemoved={removeContact}
+              />
+            )}
             {pendingIncomingContact && (
               <div
                 className="tw:grid-row"

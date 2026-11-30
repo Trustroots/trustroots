@@ -808,7 +808,7 @@ describe('Experience change requests', () => {
       {
         feedbackPublic: 'Changed',
         recommend: 'no',
-        interactions: { met: false, host: false, guest: false },
+        interactions: { host: false, guest: false },
       },
       {
         feedbackPublic: 'x'.repeat(3000),

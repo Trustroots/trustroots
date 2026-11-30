@@ -17,6 +17,7 @@ export interface CreateExperienceRequest {
 /** Locally stored, unsent experience form values. */
 export interface ExperienceDraft {
   met: boolean;
+  metAnswered?: boolean;
   host: boolean;
   guest: boolean;
   recommend: ExperienceRecommendation | null;

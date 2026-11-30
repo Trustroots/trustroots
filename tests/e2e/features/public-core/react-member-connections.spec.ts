@@ -29,11 +29,14 @@ for (const viewport of [
       await signInViaApi(page, request, sender);
       const path = `/profile/${recipient.username}/experiences/new`;
       await page.goto(path);
-      await page.getByLabel('Met in person', { exact: true }).check();
+      await page.getByRole('radio', { name: 'Yes', exact: true }).check();
       await page
         .getByRole('button', { name: 'Next section', exact: true })
         .click();
-      await page.locator('label').filter({ hasText: /^Yes$/ }).click();
+      await page
+        .locator('label')
+        .filter({ has: page.locator('input[name="recommend"][value="yes"]') })
+        .click();
       await page
         .getByRole('button', { name: 'Next section', exact: true })
         .click();
@@ -46,7 +49,7 @@ for (const viewport of [
       ).toBeVisible();
       await page.goto(`/profile/${anotherRecipient.username}/experiences/new`);
       await expect(
-        page.getByLabel('Met in person', { exact: true }),
+        page.getByRole('radio', { name: 'Yes', exact: true }),
       ).toBeVisible();
       await expect(
         page.getByRole('button', { name: 'Restore draft' }),
@@ -54,7 +57,7 @@ for (const viewport of [
       await page.goto(path);
       await page.getByRole('button', { name: 'Restore draft' }).click();
       await expect(
-        page.getByLabel('Met in person', { exact: true }),
+        page.getByRole('radio', { name: 'Yes', exact: true }),
       ).toBeChecked();
       await page
         .getByRole('button', { name: 'Next section', exact: true })
@@ -172,7 +175,7 @@ test('member edits and submits a contact request and sees its pending state', as
   await expect(page.locator('#tr-react-root')).toBeVisible();
   await expect(
     page.getByText(
-      "You don't need to add someone as a contact to message them. Only add someone as a contact if you have met them or plan to meet them.",
+      'You can message this member without adding them as a contact. Only send contact requests to people you know, and only accept requests from people you know.',
     ),
   ).toBeVisible();
   const editor = page.locator('.contact-message [contenteditable="true"]');
@@ -215,11 +218,14 @@ test('member shares an experience through React and returns to their profile his
     await expect(
       page.getByRole('button', { name: 'Next section', exact: true }),
     ).toBeDisabled();
-    await page.getByLabel('Met in person', { exact: true }).check();
+    await page.getByRole('radio', { name: 'Yes', exact: true }).check();
     await page
       .getByRole('button', { name: 'Next section', exact: true })
       .click();
-    await page.locator('label').filter({ hasText: /^Yes$/ }).click();
+    await page
+      .locator('label')
+      .filter({ has: page.locator('input[name="recommend"][value="yes"]') })
+      .click();
     await page
       .getByRole('button', { name: 'Next section', exact: true })
       .click();
@@ -261,11 +267,14 @@ test('member recovers when an experience saves but its response is lost', async 
   try {
     await signInViaApi(page, request, sender);
     await page.goto(`/profile/${recipient.username}/experiences/new`);
-    await page.getByLabel('Met in person', { exact: true }).check();
+    await page.getByRole('radio', { name: 'Yes', exact: true }).check();
     await page
       .getByRole('button', { name: 'Next section', exact: true })
       .click();
-    await page.locator('label').filter({ hasText: /^Yes$/ }).click();
+    await page
+      .locator('label')
+      .filter({ has: page.locator('input[name="recommend"][value="yes"]') })
+      .click();
     await page
       .getByRole('button', { name: 'Next section', exact: true })
       .click();
@@ -325,11 +334,14 @@ test('member retries failed experience requests without losing their feedback', 
       /We could not load the experience form. Please try again./,
     );
     await page.getByRole('button', { name: 'Try again', exact: true }).click();
-    await page.getByLabel('Met in person', { exact: true }).check();
+    await page.getByRole('radio', { name: 'Yes', exact: true }).check();
     await page
       .getByRole('button', { name: 'Next section', exact: true })
       .click();
-    await page.locator('label').filter({ hasText: /^Yes$/ }).click();
+    await page
+      .locator('label')
+      .filter({ has: page.locator('input[name="recommend"][value="yes"]') })
+      .click();
     await page
       .getByRole('button', { name: 'Next section', exact: true })
       .click();

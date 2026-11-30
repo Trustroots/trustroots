@@ -193,8 +193,7 @@ function validateEdit(body: unknown): ExperienceChangeProposal | null {
     ) ||
     typeof met !== 'boolean' ||
     typeof guest !== 'boolean' ||
-    typeof host !== 'boolean' ||
-    !(met || guest || host)
+    typeof host !== 'boolean'
   ) {
     return null;
   }

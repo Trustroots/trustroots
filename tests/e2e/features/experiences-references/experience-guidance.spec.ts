@@ -28,7 +28,7 @@ test('members can describe an experience they would not recommend without report
   });
   await signInViaApi(page, request, SEEDED_MEMBERS[0]);
   await page.goto(`/profile/${recipient.username}/experiences/new`);
-  await page.getByRole('checkbox', { name: 'Met in person' }).check();
+  await page.getByRole('radio', { name: 'Yes', exact: true }).check();
   const next = page.getByRole('button', { name: 'Next section', exact: true });
   await next.click();
 

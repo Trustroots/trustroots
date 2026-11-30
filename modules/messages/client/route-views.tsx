@@ -4,8 +4,8 @@ import { useSettings } from '@trustroots/core/app-context';
 import { useAuth } from '@trustroots/core/auth';
 
 export function ThreadRoute({
-  ReferencePanel,
-}: Pick<React.ComponentProps<typeof Thread>, 'ReferencePanel'>) {
+  ConnectionPanel,
+}: Pick<React.ComponentProps<typeof Thread>, 'ConnectionPanel'>) {
   const { user } = useAuth();
   /* istanbul ignore next -- app settings always provide this default in production. */
   const { profileMinimumLength = 140 } = useSettings();
@@ -14,7 +14,7 @@ export function ThreadRoute({
 
   return (
     <Thread
-      ReferencePanel={ReferencePanel}
+      ConnectionPanel={ConnectionPanel}
       profileMinimumLength={profileMinimumLength as number}
       user={user as React.ComponentProps<typeof Thread>['user']}
     />
