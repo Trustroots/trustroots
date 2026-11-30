@@ -432,7 +432,7 @@ describe('E2E coverage reporter unit tests', () => {
 
       const result = spawnSync(
         process.execPath,
-        ['scripts/e2e/summarize-results.js'],
+        ['scripts/e2e/summarize-results.mts'],
         {
           cwd: path.resolve(import.meta.dirname, '../../../../../'),
           env: {
@@ -491,7 +491,7 @@ describe('E2E coverage reporter unit tests', () => {
 
       const result = spawnSync(
         process.execPath,
-        ['scripts/e2e/summarize-results.js'],
+        ['scripts/e2e/summarize-results.mts'],
         {
           cwd: path.resolve(import.meta.dirname, '../../../../../'),
           env: {
@@ -551,7 +551,7 @@ describe('E2E coverage reporter unit tests', () => {
           );
           const result = spawnSync(
             process.execPath,
-            ['scripts/e2e/summarize-results.js'],
+            ['scripts/e2e/summarize-results.mts'],
             {
               cwd: path.resolve(import.meta.dirname, '../../../../../'),
               env: {

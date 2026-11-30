@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-import { fileURLToPath } from 'node:url';
-
 import fs from 'fs';
 import type { Report, ReportSuite } from './report-types.mts';
 
@@ -185,9 +183,5 @@ export function run() {
   process.exitCode = result.status.exitCode;
 }
 
-if (
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-)
-  run();
+if (import.meta.main) run();
 export { aggregateReports };
