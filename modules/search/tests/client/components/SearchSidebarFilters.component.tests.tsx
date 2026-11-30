@@ -117,7 +117,12 @@ describe('<SearchSidebarFilters />', () => {
       <SearchSidebarFilters
         {...defaultProps}
         filters={{ ...defaultProps.filters, volunteering: true }}
-        visibleMapCounts={{ host: 3, meet: 0, communityNotes: 2 }}
+        visibleMapCounts={{
+          host: 5,
+          meet: 0,
+          volunteering: 3,
+          communityNotes: 2,
+        }}
       />,
     );
 
@@ -151,7 +156,6 @@ describe('<SearchSidebarFilters />', () => {
 
     expect(onFiltersChange).toHaveBeenCalledWith({
       types: ['meet'],
-      volunteering: false,
     });
     expect(onFiltersChange).toHaveBeenCalledWith({ tribes: ['cyclists'] });
     expect(onFiltersChange).toHaveBeenCalledWith({ tribes: ['hikers'] });
@@ -191,7 +195,7 @@ describe('<SearchSidebarFilters />', () => {
     });
   });
 
-  it('enables volunteering with hosts included and can clear it without changing types', () => {
+  it('toggles volunteering independently of hosts and meetings', () => {
     const { rerender } = render(
       <SearchSidebarFilters
         {...defaultProps}
@@ -205,7 +209,6 @@ describe('<SearchSidebarFilters />', () => {
     fireEvent.click(toggle);
     expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({
       volunteering: true,
-      types: ['host', 'meet'],
     });
     expect(analytics.track).toHaveBeenLastCalledWith('search_filter_changed', {
       filter: 'volunteering',
@@ -225,6 +228,15 @@ describe('<SearchSidebarFilters />', () => {
     expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({
       types: ['host'],
     });
+
+    rerender(
+      <SearchSidebarFilters
+        {...defaultProps}
+        filters={{ ...defaultProps.filters, types: [], volunteering: true }}
+      />,
+    );
+    expect(toggle).toBeChecked();
+    expect(toggle).toBeDisabled();
   });
 
   it('clears selected circles and toggles sidebar switches', () => {

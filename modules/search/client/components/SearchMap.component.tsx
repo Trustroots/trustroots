@@ -19,6 +19,9 @@ import type {
 } from '@/modules/core/client/components/Map/types';
 import {
   CLUSTER_MAX_ZOOM,
+  HOST_COLOUR,
+  MEETING_COLOUR,
+  VOLUNTEERING_COLOUR,
   MIN_ZOOM,
   SOURCE_COMMUNITY_NOTES,
   SOURCE_OFFERS,
@@ -54,6 +57,7 @@ interface MapLocation {
 export interface VisibleMapCounts {
   host?: number;
   meet?: number;
+  volunteering?: number;
   communityNotes?: number;
 }
 
@@ -115,8 +119,8 @@ interface FeatureCollection {
 
 const COMMUNITY_NOTES_RECONNECT_DELAY_MS = 1000;
 const OFFER_COLOURS: Record<string, string> = {
-  'meet-yes': '#11b4da',
-  'host-yes': '#58ba58',
+  'meet-yes': MEETING_COLOUR,
+  'host-yes': HOST_COLOUR,
   'host-maybe': '#f2ae43',
 };
 const COMMUNITY_NOTE_COLOUR = '#1565C0';
@@ -510,6 +514,7 @@ export default function SearchMap({
     try {
       // @TODO: cancellation when need to re-fetch
       const data = await queryOffers({
+        view: 'map',
         filters,
         ...boundingBox,
       });
@@ -560,9 +565,12 @@ export default function SearchMap({
       );
     });
     onVisibleOffersChange(visibleOffers.map(feature => feature.properties.id));
-    const offerCounts = { host: 0, meet: 0 };
+    const offerCounts = { host: 0, meet: 0, volunteering: 0 };
     for (const { properties } of visibleOffers) {
-      if (properties.type) offerCounts[properties.type] += 1;
+      if (properties.type === 'host') offerCounts.host += 1;
+      if (properties.type === 'meet' || properties.meeting)
+        offerCounts.meet += 1;
+      if (properties.volunteering) offerCounts.volunteering += 1;
     }
 
     if (!communityNotesEnabled) {
@@ -753,7 +761,9 @@ export default function SearchMap({
           id: featureId(properties.id),
           longitude: geometry.coordinates[0],
           latitude: geometry.coordinates[1],
-          colour: OFFER_COLOURS[String(properties.offer)] ?? '#ccc',
+          colour: properties.volunteering
+            ? VOLUNTEERING_COLOUR
+            : (OFFER_COLOURS[String(properties.offer)] ?? '#ccc'),
           properties: { ...properties },
         })),
       },

@@ -22,26 +22,28 @@ const DEFAULT_FILTERS: SearchFilters = {
   volunteering: false,
 };
 
-function normalizeTypes(types: SearchType[] = []): string[] {
+function normalizeTypes(
+  types: SearchType[] = [],
+  volunteering = false,
+): string[] {
   const values = (types || []).map(type =>
     typeof type === 'object' ? type.id : type,
   );
   const selected = ['host', 'meet'].filter(type => values.includes(type));
-  return selected.length ? selected : ['meet'];
+  return selected.length || volunteering ? selected : ['meet'];
 }
 
 /**
  * How many filters narrow the search beyond the defaults: circles, languages,
- * connections, volunteering, and limiting the offer types. Used for analytics, which may count filters but not
- * know which circles or languages.
+ * connections, and limiting the offer types. Analytics only receives the count.
  */
 export function countNarrowingFilters(filters: Partial<SearchFilters>): number {
   return [
     Boolean(filters.tribes?.length),
     Boolean(filters.languages?.length),
     filters.connectionsOnly === true,
-    filters.volunteering === true,
-    Boolean(filters.types) && normalizeTypes(filters.types).length === 1,
+    Boolean(filters.types) &&
+      normalizeTypes(filters.types, filters.volunteering).length < 2,
   ].filter(Boolean).length;
 }
 
@@ -66,7 +68,7 @@ function readCachedFilters(userId?: string | null): SearchFilters {
       ...DEFAULT_FILTERS,
       ...parsed,
     };
-    filters.types = normalizeTypes(filters.types);
+    filters.types = normalizeTypes(filters.types, filters.volunteering);
 
     return filters;
   } catch {
@@ -103,8 +105,12 @@ export function readSearchFiltersParam(value?: string): SearchFilters | null {
   }
 
   const filters = parsed as Partial<SearchFilters>;
+  const volunteering = filters.volunteering === true;
   const types = Array.isArray(filters.types)
-    ? normalizeTypes(filters.types.filter(type => typeof type === 'string'))
+    ? normalizeTypes(
+        filters.types.filter(type => typeof type === 'string'),
+        volunteering,
+      )
     : DEFAULT_FILTERS.types;
   return {
     types,
@@ -122,7 +128,7 @@ export function readSearchFiltersParam(value?: string): SearchFilters | null {
         ? filters.communityNotes
         : DEFAULT_FILTERS.communityNotes,
     connectionsOnly: filters.connectionsOnly === true,
-    volunteering: types.includes('host') && filters.volunteering === true,
+    volunteering,
   };
 }
 
@@ -134,7 +140,9 @@ export function setSearchFilter(
   const filters = readCachedFilters(userId);
   /* istanbul ignore next -- type filters are normalised by the search form integration. */
   filters[filter] =
-    filter === 'types' ? normalizeTypes(content as SearchType[]) : content;
+    filter === 'types'
+      ? normalizeTypes(content as SearchType[], filters.volunteering)
+      : content;
   writeCachedFilters(userId, filters);
   return filters;
 }
@@ -147,7 +155,7 @@ export function setSearchFilters(
     ...readCachedFilters(userId),
     ...nextFilters,
   };
-  filters.types = normalizeTypes(filters.types);
+  filters.types = normalizeTypes(filters.types, filters.volunteering);
   writeCachedFilters(userId, filters);
   return filters;
 }

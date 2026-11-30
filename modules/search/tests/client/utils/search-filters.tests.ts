@@ -22,7 +22,8 @@ describe('search-filters utils', () => {
       }),
     ).toBe(4);
     expect(countNarrowingFilters({ types: [{ id: 'host' }] })).toBe(1);
-    expect(countNarrowingFilters({ volunteering: true })).toBe(1);
+    expect(countNarrowingFilters({ volunteering: true })).toBe(0);
+    expect(countNarrowingFilters({ types: [], volunteering: true })).toBe(1);
     expect(countNarrowingFilters({ volunteering: false })).toBe(0);
   });
 
@@ -55,6 +56,11 @@ describe('search-filters utils', () => {
     expect(getSearchFilters('user-1').volunteering).toBe(false);
     setSearchFilters('user-1', { volunteering: true });
     expect(getSearchFilters('user-1').volunteering).toBe(true);
+    setSearchFilters('user-1', { types: [] });
+    expect(getSearchFilters('user-1')).toMatchObject({
+      types: [],
+      volunteering: true,
+    });
     setSearchFilter('user-1', 'volunteering', false);
     expect(getSearchFilters('user-1').volunteering).toBe(false);
   });
@@ -134,7 +140,10 @@ describe('search-filters utils', () => {
     });
     expect(
       readSearchFiltersParam('{"types":["meet"],"volunteering":true}'),
-    ).toMatchObject({ types: ['meet'], volunteering: false });
+    ).toMatchObject({ types: ['meet'], volunteering: true });
+    expect(
+      readSearchFiltersParam('{"types":[],"volunteering":true}'),
+    ).toMatchObject({ types: [], volunteering: true });
   });
 
   it('uses defaults when local storage is unavailable', () => {

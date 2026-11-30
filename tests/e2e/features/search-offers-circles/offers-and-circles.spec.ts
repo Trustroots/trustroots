@@ -996,7 +996,7 @@ test.describe.serial('search offers and circles feature coverage', () => {
       'A host can save and remove the volunteering option without changing their description.',
     ]);
     annotateFeature(testInfo, 'search.map', [
-      'The volunteering filter persists and finds only eligible volunteering hosts.',
+      'Hosts, meetings and volunteering can be combined, and volunteering-only search persists.',
     ]);
     const host = createUser({ firstName: 'Rowan', lastName: 'Meadow' });
     const hostContext = await createIsolatedContext(browser, baseURL);
@@ -1058,19 +1058,67 @@ test.describe.serial('search offers and circles feature coverage', () => {
               true
           );
         });
-      const filtered = volunteeringSearch();
+      const volunteerId = offer._id.toString();
+      const meetingId = await withE2eDb(async db => {
+        await db
+          .collection('offers')
+          .updateOne({ _id: offer._id }, { $set: { meetingStatus: 'yes' } });
+        const result = await db.collection('offers').insertOne({
+          user: objectId(hostId),
+          type: 'meet',
+          status: 'yes',
+          location: [52.53, 13.41],
+          locationFuzzy: [52.53, 13.41],
+          showOnlyInMyCircles: false,
+        });
+        return result.insertedId.toString();
+      });
+      const combined = volunteeringSearch();
       await filter.check();
-      const filteredResponse = await filtered;
-      expect(filteredResponse.ok()).toBeTruthy();
-      const filteredIds = (await filteredResponse.json()).features.map(
+      const combinedResponse = await combined;
+      expect(combinedResponse.ok()).toBeTruthy();
+      const combinedIds = (await combinedResponse.json()).features.map(
         (feature: { properties: { id: string } }) => feature.properties.id,
       );
       const [ordinaryHostOffer] = await findOffersByUser(berlin.id, {
         type: 'host',
       });
       expectPresent(ordinaryHostOffer);
-      expect(filteredIds).toContain(offer._id.toString());
-      expect(filteredIds).not.toContain(ordinaryHostOffer._id.toString());
+      const ordinaryHostId = ordinaryHostOffer._id.toString();
+      expect(combinedIds).toContain(ordinaryHostId);
+      expect(combinedIds).toContain(meetingId);
+      expect(
+        combinedIds.filter((id: string) => id === volunteerId),
+      ).toHaveLength(1);
+      await expect(filter).toHaveAccessibleDescription('Map results 1');
+
+      const hosts = page.getByRole('checkbox', { name: 'Hosts', exact: true });
+      const meetings = page.getByRole('checkbox', {
+        name: 'Meetings',
+        exact: true,
+      });
+      await hosts.uncheck();
+      await expect(filter).toBeChecked();
+      await expect(meetings).toBeChecked();
+      const volunteeringOnly = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        const filters = JSON.parse(url.searchParams.get('filters') || '{}');
+        return (
+          url.pathname === '/api/offers' &&
+          filters.volunteering === true &&
+          filters.types?.length === 0
+        );
+      });
+      await meetings.uncheck();
+      const filteredResponse = await volunteeringOnly;
+      expect(filteredResponse.ok()).toBeTruthy();
+      const filteredIds = (await filteredResponse.json()).features.map(
+        (feature: { properties: { id: string } }) => feature.properties.id,
+      );
+      expect(filteredIds).toContain(volunteerId);
+      expect(filteredIds).not.toContain(ordinaryHostId);
+      expect(filteredIds).not.toContain(meetingId);
+      await expect(filter).toBeDisabled();
       await page.getByRole('tab', { name: 'Results' }).click();
       const hostResult = page
         .getByRole('list', { name: 'Visible search results' })
@@ -1085,6 +1133,8 @@ test.describe.serial('search offers and circles feature coverage', () => {
 
       await page.goto('/search');
       await expect(filter).toBeChecked();
+      await expect(hosts).not.toBeChecked();
+      await expect(meetings).not.toBeChecked();
       await volunteering.uncheck();
       await saveOffer();
       const afterRemoval = volunteeringSearch();
@@ -1097,6 +1147,7 @@ test.describe.serial('search offers and circles feature coverage', () => {
         ),
       ).not.toContain(offer._id.toString());
 
+      await hosts.check();
       await filter.uncheck();
       await page.getByRole('tab', { name: 'Results' }).click();
       await expect(hostResult).toBeVisible();
