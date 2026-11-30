@@ -33,7 +33,7 @@ test('after sharing, desktop and mobile profile actions open the author’s pend
   await desktopActions
     .getByRole('link', { name: 'Share your experience' })
     .click();
-  await page.getByRole('radio', { name: 'Yes', exact: true }).check();
+  await page.getByRole('checkbox', { name: 'Met in person' }).check();
   const next = page.getByRole('button', { name: 'Next section', exact: true });
   await next.click();
   await page.getByText('Yes', { exact: true }).click();

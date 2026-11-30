@@ -1,53 +1,44 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
+
+import '@/config/client/i18n';
 import Interaction from '@/modules/experiences/client/components/create-experience/Interaction';
 
+type InteractionKind = Parameters<
+  React.ComponentProps<typeof Interaction>['onChange']
+>[0];
+const interactionCases: Array<[string, InteractionKind]> = [
+  ['Met in person', 'met'],
+  ['I hosted them', 'host'],
+  ['They hosted me', 'guest'],
+];
+
 describe('<Interaction />', () => {
-  it('asks for an explicit answer before showing the hosting options', () => {
-    const onChange = vi.fn();
-    render(
-      <Interaction
-        interactions={{ met: null, host: false, guest: false }}
-        onChange={onChange}
-      />,
-    );
-
-    expect(screen.getByRole('radio', { name: 'Yes' })).not.toBeChecked();
-    expect(screen.getByRole('radio', { name: 'No' })).not.toBeChecked();
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('radio', { name: 'Yes' }));
-    expect(onChange).toHaveBeenLastCalledWith({
-      met: true,
-      host: false,
-      guest: false,
-    });
-  });
-
-  it('records a No answer and clears the hosting answers', () => {
-    const onChange = vi.fn();
+  it('renders checked state for each interaction option', () => {
     render(
       <Interaction
         interactions={{ met: true, host: false, guest: true }}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText('Met in person')).toBeChecked();
+    expect(screen.getByLabelText('I hosted them')).not.toBeChecked();
+    expect(screen.getByLabelText('They hosted me')).toBeChecked();
+  });
+
+  it.each(interactionCases)('calls onChange with %s option', (label, value) => {
+    const onChange = vi.fn((interaction: InteractionKind) => interaction);
+    render(
+      <Interaction
+        interactions={{ met: false, host: false, guest: false }}
         onChange={onChange}
       />,
     );
 
-    expect(screen.getByRole('radio', { name: 'Yes' })).toBeChecked();
-    expect(
-      screen.getByRole('checkbox', { name: 'They hosted me' }),
-    ).toBeChecked();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'I hosted them' }));
-    expect(onChange).toHaveBeenLastCalledWith({
-      met: true,
-      host: true,
-      guest: true,
-    });
-    fireEvent.click(screen.getByRole('radio', { name: 'No' }));
-    expect(onChange).toHaveBeenLastCalledWith({
-      met: false,
-      host: false,
-      guest: false,
-    });
+    fireEvent.click(screen.getByLabelText(label));
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(value);
   });
 });

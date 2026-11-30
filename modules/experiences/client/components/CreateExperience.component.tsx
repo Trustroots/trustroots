@@ -3,6 +3,7 @@ import { Button } from '@trustroots/ui/Button';
 import { Tab, Tabs, TabsList, TabsPanel } from '@trustroots/ui/Tabs';
 import { useTranslation } from 'react-i18next';
 import React, { useState, useEffect } from 'react';
+import { match } from 'ts-pattern';
 
 // Internal dependencies
 import '@/config/client/i18n';
@@ -13,9 +14,7 @@ import * as experiencesApi from '../api/experiences.api';
 import DuplicateInfo from './create-experience/DuplicateInfo';
 import ExperienceWithSelfInfo from './create-experience/ExperienceWithSelfInfo';
 import Feedback from './create-experience/Feedback';
-import Interaction, {
-  type InteractionAnswer,
-} from './create-experience/Interaction';
+import Interaction from './create-experience/Interaction';
 import LoadingIndicator from '@/modules/core/client/components/LoadingIndicator';
 import Recommend from './create-experience/Recommend';
 import StepNavigation from '@/modules/core/client/components/StepNavigation';
@@ -23,6 +22,7 @@ import SubmittedInfo from './create-experience/SubmittedInfo';
 import { draftKey, readDraft, saveDraft, removeDraft } from '../utils/draft';
 import type {
   Experience,
+  ExperienceInteractions,
   ExperienceMine,
   ExperienceRecommendation,
   ExperienceUser,
@@ -62,12 +62,9 @@ function ExperienceForm({
   const maximumLength =
     window.settings?.limits?.maximumExperienceFeedbackPublicLength ?? 2000;
 
-  const [interactions, setInteractions] = useState<InteractionAnswer>({
-    met: null,
-    host: false,
-    guest: false,
-  });
-  const { met, host, guest } = interactions;
+  const [met, setMet] = useState(false);
+  const [host, setHostedThem] = useState(false);
+  const [guest, setHostedMe] = useState(false);
   const [recommend, setRecommend] = useState<ExperienceRecommendation | null>(
     null,
   );
@@ -99,17 +96,10 @@ function ExperienceForm({
     )
       return;
     const hasDraft =
-      met !== null || feedbackPublic || (sharedOnTime && recommend);
+      met || host || guest || feedbackPublic || (sharedOnTime && recommend);
     setStorageAvailable(
       hasDraft
-        ? saveDraft(key, {
-            met: met === true,
-            metAnswered: met !== null,
-            host,
-            guest,
-            recommend,
-            feedbackPublic,
-          })
+        ? saveDraft(key, { met, host, guest, recommend, feedbackPublic })
         : removeDraft(key),
     );
   }, [
@@ -132,13 +122,9 @@ function ExperienceForm({
   const restoreDraft = () => {
     // This handler is only rendered while a draft is pending.
     const draft = pendingDraft as NonNullable<typeof pendingDraft>;
-    const { host, guest } = draft;
-    const met = draft.met || host || guest;
-    setInteractions({
-      met: met || draft.metAnswered === true ? met : null,
-      host,
-      guest,
-    });
+    setMet(draft.met);
+    setHostedThem(draft.host);
+    setHostedMe(draft.guest);
     if (sharedOnTime) setRecommend(draft.recommend);
     setFeedbackPublic(draft.feedbackPublic);
     setPendingDraft(null);
@@ -174,6 +160,15 @@ function ExperienceForm({
     })();
   }, [userFrom, userTo, loadAttempt, key]);
 
+  const handleChangeInteraction = (
+    interactionType: keyof ExperienceInteractions,
+  ) =>
+    match(interactionType)
+      .with('met', () => setMet(met => !met))
+      .with('host', () => setHostedThem(host => !host))
+      .with('guest', () => setHostedMe(guest => !guest))
+      .exhaustive();
+
   const submitReport = async () => {
     setIsReporting(true);
     setReportError(false);
@@ -196,7 +191,7 @@ function ExperienceForm({
     setSubmitError('');
 
     const experience = {
-      interactions: { met: met === true, host, guest },
+      interactions: { met, host, guest },
       recommend,
       feedbackPublic,
     };
@@ -258,8 +253,8 @@ function ExperienceForm({
   const interactionsTab = (
     <Interaction
       key="interaction"
-      interactions={interactions}
-      onChange={setInteractions}
+      interactions={{ guest, host, met }}
+      onChange={handleChangeInteraction}
     />
   );
 
@@ -293,7 +288,7 @@ function ExperienceForm({
   let tabs = [
     {
       id: 'interactions',
-      title: t('In-person meeting'),
+      title: t('How do you know them?'),
       component: interactionsTab,
     },
     {
@@ -314,17 +309,20 @@ function ExperienceForm({
   const validate = createValidator({
     interaction: [
       [
-        (value: unknown) => typeof value === 'boolean',
-        t('Choose Yes or No to continue.'),
+        (value: unknown) => {
+          const { guest, host, met } = value as ExperienceInteractions;
+          return guest || host || met;
+        },
+        t('Choose your interaction'),
       ],
     ],
     recommend: [[(value: unknown) => !!value, t('Choose your recommendation')]],
   }) as unknown as (values: {
-    interaction: boolean | null;
+    interaction: ExperienceInteractions;
     recommend: ExperienceRecommendation | null;
   }) => { interaction: string[]; recommend: string[] };
   const errorDict = validate({
-    interaction: met,
+    interaction: { guest, host, met },
     recommend,
   });
   // map errors to tabs and find errors relevant for current tab

@@ -247,7 +247,7 @@ it('keeps authored accounts separate and does not invent reciprocal publication 
   expect(theirs.queryByText('Awaiting publication')).not.toBeInTheDocument();
 });
 
-it('shows an explicit No for an Experience based on an online interaction', async () => {
+it('treats a legacy unchecked meeting answer without hosting as not recorded', async () => {
   readMine.mockResolvedValue({
     ...experience,
     interactions: { met: false, host: false, guest: false },
@@ -255,7 +255,7 @@ it('shows an explicit No for an Experience based on an online interaction', asyn
   mount();
   await loaded();
   expect(fact(section('Your Experience'), 'Met in person')).toHaveTextContent(
-    'No',
+    'Not recorded',
   );
 });
 

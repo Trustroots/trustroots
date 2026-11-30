@@ -221,7 +221,7 @@ function ConnectionPair({
     if (!account)
       return <p className="tw:text-muted">{t('No Experience shared yet.')}</p>;
     const { met, host, guest } = account.interactions ?? {};
-    const metInPerson = host === true || guest === true ? true : met;
+    const metInPerson = met === true || host === true || guest === true;
     return (
       <>
         <div className="tw:mb-3 tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1 tw:text-sm tw:text-muted">
@@ -256,13 +256,7 @@ function ConnectionPair({
           <tbody>
             <tr>
               <th scope="row">{t('Met in person')}</th>
-              <td>
-                {metInPerson === undefined
-                  ? t('Not recorded')
-                  : metInPerson
-                    ? t('Yes')
-                    : t('No')}
-              </td>
+              <td>{metInPerson ? t('Yes') : t('Not recorded')}</td>
             </tr>
             {account.interactions?.host === true && (
               <tr>

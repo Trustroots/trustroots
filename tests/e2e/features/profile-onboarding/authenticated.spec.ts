@@ -837,7 +837,7 @@ test.describe('authenticated member flows', () => {
         new RegExp(`/profile/${contact.username}/experiences/new`),
       );
       await expect(
-        page.getByRole('heading', { name: 'Did you meet in person?' }),
+        page.getByRole('heading', { name: 'How do you know them?' }),
       ).toBeVisible();
     } finally {
       await context.close();

@@ -235,10 +235,10 @@ function validateCreate(req: ExperienceRequest) {
     details.userTo = 'self';
   }
 
-  // An in-person answer or legacy hosting interaction is required.
+  // Some interaction must have happened
   const isInteraction =
     req.body.interactions &&
-    (typeof req.body.interactions.met === 'boolean' ||
+    (req.body.interactions.met ||
       req.body.interactions.guest ||
       req.body.interactions.host);
   if (!isInteraction) {

@@ -149,7 +149,7 @@ for (const state of ['absent', 'incoming', 'outgoing', 'confirmed'] as const) {
     const saved = await page.request.post('/api/experiences', {
       data: {
         userTo: second.id,
-        interactions: { met: true, host: true, guest: false },
+        interactions: { met: false, host: true, guest: false },
         recommend: 'yes',
         feedbackPublic: 'A fictional shared meal.',
       },
@@ -173,6 +173,9 @@ for (const state of ['absent', 'incoming', 'outgoing', 'confirmed'] as const) {
       view(page).getByText('A fictional shared meal.'),
     ).toBeVisible();
     await expect(view(page).getByText('You hosted this member')).toBeVisible();
+    await expect(fact(page, 'Your Experience', 'Met in person')).toHaveText(
+      'Yes',
+    );
     expect(await readExperience(page, second.id)).toEqual(original);
 
     if (state === 'confirmed') {
@@ -201,7 +204,7 @@ for (const state of ['absent', 'incoming', 'outgoing', 'confirmed'] as const) {
     const reply = await page.request.post('/api/experiences', {
       data: {
         userTo: first.id,
-        interactions: { met: false, host: false, guest: false },
+        interactions: { met: true, host: false, guest: false },
         recommend: 'no',
         feedbackPublic: 'A differing fictional account.',
       },
@@ -209,7 +212,7 @@ for (const state of ['absent', 'incoming', 'outgoing', 'confirmed'] as const) {
     expect(reply.status()).toBe(201);
     await page.reload();
     await expect(fact(page, 'Your Experience', 'Met in person')).toHaveText(
-      'No',
+      'Yes',
     );
     await expect(fact(page, 'Their Experience', 'Met in person')).toHaveText(
       'Yes',
@@ -301,7 +304,7 @@ test('private feedback changes from both surfaces, preserves history and is invi
   await expect(feedback().getByRole('button')).toHaveCount(0);
 });
 
-test('records that members did not meet from the connection panel', async ({
+test('opening the connection panel preserves the existing Experience interaction requirement', async ({
   page,
 }) => {
   const author = await publicMember(page);
@@ -309,27 +312,23 @@ test('records that members did not meet from the connection panel', async ({
   await signInViaApi(page, page.request, author);
   await page.goto(`/profile/${recipient.username}`);
   await view(page).getByRole('link', { name: 'Share your experience' }).click();
-
-  const question = page.getByRole('radiogroup', {
-    name: 'Did you meet in person?',
-  });
-  const next = page.getByRole('button', { name: 'Next section', exact: true });
-  await expect(next).toBeDisabled();
-  await question.getByRole('radio', { name: 'No', exact: true }).check();
   await expect(
-    page.getByRole('checkbox', { name: 'I hosted them' }),
-  ).toHaveCount(0);
-  await next.click();
-  await page
-    .locator('label')
-    .filter({ has: page.locator('input[name="recommend"][value="yes"]') })
-    .click();
-  await next.click();
-  await page
-    .getByRole('button', { name: 'Save experience', exact: true })
-    .click();
-  await expect(page.getByText('Your experience has been saved.')).toBeVisible();
+    page.getByRole('checkbox', { name: 'Met in person' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Next section', exact: true }),
+  ).toBeDisabled();
 
+  const response = await page.request.post('/api/experiences', {
+    data: {
+      userTo: recipient.id,
+      interactions: { met: false, host: false, guest: false },
+      recommend: 'yes',
+    },
+  });
+  expect(response.status()).toBe(400);
   await page.goto(`/profile/${recipient.username}`);
-  await expect(fact(page, 'Your Experience', 'Met in person')).toHaveText('No');
+  await expect(
+    section(page, 'Your Experience').getByText('No Experience shared yet.'),
+  ).toBeVisible();
 });

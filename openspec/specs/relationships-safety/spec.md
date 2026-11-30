@@ -289,9 +289,10 @@ the member knows. Contact acceptance SHALL NOT imply a meeting or endorsement.
 
 The view SHALL label whose Experience is shown and present differing accounts
 separately. It SHALL expose only fields allowed by existing visibility rules and
-label the viewer's publication state from existing data. Missing meeting answers
-SHALL mean **Not recorded**, rather than never met. Hosting wording SHALL state
-the relevant author's role explicitly. The view SHALL NOT infer omitted details
+label the viewer's publication state from existing data. The meeting row SHALL
+show **Yes** when the account records a meeting or hosting, and **Not recorded**
+otherwise. An unchecked legacy meeting flag does not establish that members
+never met. Hosting wording SHALL state the relevant author's role explicitly. The view SHALL NOT infer omitted details
 or publication states, create duplicate Experiences, or change publication timers.
 Published Experience changes SHALL continue to require staff approval.
 
