@@ -182,7 +182,7 @@ it('reports rejected contact changes and refreshes the section', async () => {
 });
 
 it.each([403, 404])(
-  'does not offer new contact actions after a %s mutation rejection, even when the refreshed contact is absent',
+  'keeps feedback available after a %s contact rejection',
   async status => {
     getContact.mockResolvedValueOnce({
       _id: 'contact',
@@ -204,12 +204,15 @@ it.each([403, 404])(
     );
     expect(section('Contact').getByRole('alert')).toBeVisible();
     expect(section('Contact').queryByRole('link')).not.toBeInTheDocument();
-    expect(feedbackSection().queryByRole('button')).not.toBeInTheDocument();
+    clickFeedbackButton('Yes');
+    await waitFor(() =>
+      expect(sendFeedback).toHaveBeenCalledWith('yes', member._id),
+    );
   },
 );
 
 it.each([403, 404])(
-  'preserves answered feedback without re-enabling mutations after a %s rejection',
+  'preserves the last answer and keeps contact actions after a %s feedback rejection',
   async status => {
     getFeedback.mockResolvedValue({ reference: 'yes', created: '2026-01-01' });
     sendFeedback.mockRejectedValue({ response: { status } });
@@ -218,10 +221,11 @@ it.each([403, 404])(
     clickFeedbackButton('Change');
     clickFeedbackButton('No');
     expect(await feedbackSection().findByRole('alert')).toBeVisible();
-    await waitFor(() => expect(getFeedback).toHaveBeenCalledTimes(2));
     expect(feedbackSection().getByText('Yes')).toBeVisible();
     expect(feedbackSection().queryByRole('button')).not.toBeInTheDocument();
-    expect(section('Contact').queryByRole('link')).not.toBeInTheDocument();
+    expect(
+      section('Contact').getByRole('link', { name: 'Add contact' }),
+    ).toBeVisible();
   },
 );
 

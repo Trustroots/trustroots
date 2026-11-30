@@ -142,10 +142,10 @@ function ConnectionPair({
   const [removeError, setRemoveError] = useState(false);
   const [changing, setChanging] = useState(false);
   const [feedbackAllowed, setFeedbackAllowed] = useState(true);
-  const [mutationsAllowed, setMutationsAllowed] = useState(true);
-  const canConnect = mutationsAllowed && !viewer.blocked?.includes(member._id);
+  const [contactChangesAllowed, setContactChangesAllowed] = useState(true);
+  const canConnect =
+    contactChangesAllowed && !viewer.blocked?.includes(member._id);
   const canAnswer =
-    mutationsAllowed &&
     reference.state.status === 'ready' &&
     reference.state.data.eligible &&
     feedbackAllowed;
@@ -171,15 +171,16 @@ function ConnectionPair({
       setChanging(false);
       setPendingAnswer(null);
     } catch (error) {
-      if ([403, 404].includes(readApiError(error).status || 0)) {
-        setMutationsAllowed(false);
-      }
       setMutationError(true);
-      // Recheck server eligibility while retaining the last confirmed answer.
-      try {
-        setFeedbackAllowed((await loadFeedback(member._id)).eligible);
-      } catch {
-        /* The previous answer remains authoritative until refreshed. */
+      if ([403, 404].includes(readApiError(error).status || 0)) {
+        setFeedbackAllowed(false);
+      } else {
+        // Recheck server eligibility while retaining the last confirmed answer.
+        try {
+          setFeedbackAllowed((await loadFeedback(member._id)).eligible);
+        } catch {
+          /* The previous answer remains authoritative until refreshed. */
+        }
       }
     } finally {
       setSaving(false);
@@ -193,7 +194,7 @@ function ConnectionPair({
       onContactRemoved?.(record!);
     } catch (error) {
       if ([403, 404].includes(readApiError(error).status || 0)) {
-        setMutationsAllowed(false);
+        setContactChangesAllowed(false);
       }
       setRemoveError(true);
     } finally {

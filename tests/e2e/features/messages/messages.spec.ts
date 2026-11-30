@@ -50,11 +50,19 @@ test.describe('seeded message flows', () => {
     await expect(
       page.getByText(SEEDED_CONVERSATIONS.berlinPortland.latestReply),
     ).toBeVisible();
+    await page
+      .locator('summary')
+      .filter({ hasText: 'Your connection' })
+      .click();
+    const feedback = page.getByRole('region', {
+      name: 'Private message feedback',
+    });
     await expect(
-      page.getByText(
+      feedback.getByText(
         'Do you find messages from this person to be polite, respectful and in the spirit of Trustroots?',
       ),
     ).toBeVisible();
+    await expect(page.locator('#message-reply-content')).toBeVisible();
   });
 
   test('inbox lists the seeded conversation with Portland Host', async ({
