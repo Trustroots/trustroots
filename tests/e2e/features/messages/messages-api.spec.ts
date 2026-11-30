@@ -341,7 +341,7 @@ test.describe('seeded message API flows', () => {
     }
   });
 
-  test('inbox and collapsed profile previews display literal markup characters', async ({
+  test('inbox previews and profile descriptions display literal markup characters', async ({
     page,
     request,
   }, testInfo) => {
@@ -349,7 +349,7 @@ test.describe('seeded message API flows', () => {
       'Inbox previews display literal text.',
     ]);
     annotateFeature(testInfo, 'profile.view-about', [
-      'Collapsed profile previews display literal text.',
+      'Profile descriptions display literal text.',
     ]);
     const member = SEEDED_MEMBERS[0];
     const original = await findUserByUsername(member.username);
@@ -366,11 +366,9 @@ test.describe('seeded message API flows', () => {
         ).ok(),
       ).toBeTruthy();
       await page.goto(`/profile/${member.username}/about`);
-      const preview = page.locator('#profile-description');
-      await expect(preview).toContainText(literal);
-      await expect(preview.locator('img')).toHaveCount(0);
-      await page.getByText('Read more…', { exact: true }).click();
-      await expect(page.locator('.profile-view img[src="x"]')).toHaveCount(0);
+      const description = page.locator('#profile-description');
+      await expect(description).toContainText(literal);
+      await expect(description.locator('img')).toHaveCount(0);
       expect(
         (
           await page.request.post('/api/messages', {

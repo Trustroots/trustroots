@@ -614,3 +614,12 @@ meeting availability and whether the offer includes volunteering.
 
 - **WHEN** a member reviews an offer with hosting, meeting and volunteering availability
 - **THEN** the result and detail cards show the applicable availability indicators
+
+### Requirement: Full accommodation description
+
+The web profile SHALL show the complete description for a visible accommodation offer on initial view, preserving paragraphs and supported rich-text formatting.
+
+#### Scenario: View a long accommodation description
+
+- **WHEN** a member opens the accommodation section for a visible offer with a long hosting description or a long explanation for being unavailable
+- **THEN** all paragraphs are displayed in order with their supported formatting without any expansion action
