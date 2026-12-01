@@ -200,20 +200,6 @@ The system SHALL display external links in message bodies and draft previews as 
 - **WHEN** an unread message contains a Trustroots link and an external URL
 - **THEN** the email provides the Trustroots destination and displays the external URL as non-clickable text
 
-### Requirement: Hosting replies require an incoming conversation
-
-Hosting quick replies SHALL appear only when the thread contains a received message and the current member has not yet replied. Empty conversations and conversations containing only the current member's messages SHALL offer the normal message editor without hosting quick replies.
-
-#### Scenario: Member starts a conversation or waits for a response
-
-- **WHEN** a member opens an empty conversation or a conversation containing only their own messages
-- **THEN** hosting quick reply buttons are hidden
-
-#### Scenario: Member receives their first message
-
-- **WHEN** a member opens a conversation containing messages from the other member and has not replied yet
-- **THEN** hosting quick replies are available as reply options
-
 ### Requirement: Representative reply statistics
 
 Reply statistics SHALL exclude deleted senders and conversations started by current `welcome-team` members before the existing statistics window selection. Fewer than three selected eligible conversations SHALL yield null reply rate and time, formatted as empty strings. Three or more eligible conversations SHALL retain the existing calculation, including a legitimate zero reply rate. Current roles SHALL apply to historical conversations without migration.
@@ -418,3 +404,82 @@ drafts, with a separate Send action.
 
 - **WHEN** a native client reads a direct message
 - **THEN** the response supplies line-preserving plain text alongside the formatted HTML
+
+### Requirement: Hosting details in ordinary conversations
+
+Members SHALL be able to opt into hosting mode in the existing message composer.
+Hosting messages SHALL remain messages in the same conversation and SHALL include
+a guest count defaulting to one. Arrival and departure SHALL either both be absent
+or be real calendar dates with departure after arrival. The guest count SHALL be
+an integer from one to one hundred. Ordinary messages SHALL remain available.
+
+#### Scenario: Dates unknown
+
+- **WHEN** a member sends a hosting message without dates
+- **THEN** its guest count and text appear in the conversation
+- **AND** no dates are invented
+
+#### Scenario: Invalid visit details
+
+- **WHEN** hosting details have a partial or invalid date range or invalid guest count
+- **THEN** sending is rejected without saving a message
+
+### Requirement: Hosting description reminder and acknowledgement
+
+Hosting mode SHALL show the recipient's active hosting description and a gentle
+reading reminder. The optional host preference SHALL require an initially
+unchecked acknowledgement only for the first hosting message visible in the
+conversation. Ordinary message history SHALL not count as a hosting message.
+The server SHALL determine this using all visible history, not a page of results.
+Expired offers and incoming shadow-hidden history SHALL be ignored.
+
+#### Scenario: Ordinary contact
+
+- **WHEN** a member sends an ordinary message to an opted-in host
+- **THEN** no hosting acknowledgement is required
+
+#### Scenario: First hosting message after ordinary messages
+
+- **GIVEN** a host opted in and no visible hosting message exists between the members
+- **WHEN** either member sends hosting details to that host
+- **THEN** literal boolean acknowledgement is required
+- **AND** an unchecked send is rejected without saving a message
+
+#### Scenario: Later hosting message
+
+- **GIVEN** a visible hosting message already exists in the conversation
+- **WHEN** another hosting message is sent
+- **THEN** no repeated acknowledgement is required
+
+#### Scenario: Preference changes while composing
+
+- **WHEN** the server rejects a hosting send because acknowledgement became required
+- **THEN** the client refreshes hosting context and keeps the text and visit details
+
+#### Scenario: Hosting context cannot be loaded
+
+- **WHEN** hosting context loading fails
+- **THEN** hosting mode offers a retry and does not send until context is loaded
+- **AND** the member can switch back to an ordinary message
+
+### Requirement: Contextual hosting replies
+
+Hosting reply shortcuts SHALL appear only when an incoming hosting message exists
+after the member's latest outgoing message. Shortcuts SHALL send ordinary messages
+using the existing yes/no hosting reply format, without creating booking status.
+
+#### Scenario: Member starts a conversation or waits for a response
+
+- **WHEN** a member opens an empty conversation or a conversation containing only their own messages
+- **THEN** hosting quick reply buttons are hidden
+
+#### Scenario: Ordinary incoming message
+
+- **WHEN** the latest unanswered incoming messages have no hosting details
+- **THEN** hosting reply shortcuts are absent
+
+#### Scenario: Hosting question and response
+
+- **WHEN** an incoming hosting message has not been answered
+- **THEN** hosting reply shortcuts are available
+- **AND** sending a reply hides them until a later incoming hosting message
