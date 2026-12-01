@@ -12,8 +12,11 @@ interface PushRequest extends Request {
   user: { _id: Types.ObjectId };
 }
 
-function configuration(_req: Request, res: Response): void {
-  res.json(pushConfiguration());
+async function configuration(req: PushRequest, res: Response): Promise<void> {
+  res.json({
+    ...pushConfiguration(),
+    hasRegistration: await pushService.hasRegistrations(req.user._id),
+  });
 }
 async function add(req: PushRequest, res: Response): Promise<Response | void> {
   if (!pushConfiguration().enabled)

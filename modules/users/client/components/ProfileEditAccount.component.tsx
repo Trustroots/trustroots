@@ -451,7 +451,11 @@ export default function ProfileEditAccount({ user }: ProfileEditAccountProps) {
       <div className="panel panel-default">
         <div className="panel-heading">{t('Email preferences')}</div>
         <div className="panel-body tw:flex tw:flex-col tw:gap-5">
-          <fieldset disabled={isSavingSubscriptions}>
+          <fieldset
+            id="message-notifications"
+            className="tw:scroll-mt-24"
+            disabled={isSavingSubscriptions}
+          >
             <legend className="tw:mb-2 tw:border-0 tw:font-semibold">
               {t('Emails when other members message you')}
             </legend>

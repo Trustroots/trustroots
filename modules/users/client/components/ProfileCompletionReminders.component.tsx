@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from '@trustroots/ui/Alert';
 import { plainTextLength } from '@/modules/core/client/utils/filters';
+import { hasProfilePhoto } from '../utils/profile-photo';
 import type { PublicProfile } from '../../shared/profile';
 
 type ProfileDetails = Pick<
@@ -16,9 +17,7 @@ export default function ProfileCompletionReminders({
 }) {
   const { t } = useTranslation('users');
   const hasDescription = plainTextLength(profile.description) > 0;
-  const hasPhoto =
-    (profile.avatarSource === 'local' && profile.avatarUploaded) ||
-    (profile.avatarSource === 'gravatar' && Boolean(profile.emailHash));
+  const hasPhoto = hasProfilePhoto(profile);
 
   if (hasDescription && hasPhoto) return null;
 
