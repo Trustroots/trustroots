@@ -20,9 +20,10 @@ and an inclusive date range and withdraw their own trip.
 The system SHALL let signed-in members find published trips at a destination
 whose dates overlap their search, through the trip's departure date in the
 destination's local time zone. Search and direct trip links SHALL withhold a
-traveller's trip from a viewer whenever either member has blocked the other.
-Contact SHALL use existing private messaging
-and follow its contact restrictions.
+traveller's trip from a viewer whenever either member has blocked the other,
+the traveller's profile is private, or the traveller is suspended or
+shadowbanned. Contact SHALL use existing private messaging and follow its
+contact restrictions.
 
 #### Scenario: Host offers a place to stay
 
@@ -38,6 +39,12 @@ and follow its contact restrictions.
 #### Scenario: Traveller has blocked the viewer
 
 - **WHEN** the traveller has blocked the viewer
+- **THEN** the trip is absent from the viewer's search results
+- **AND** opening a previously obtained trip link returns no trip details
+
+#### Scenario: Traveller is not visible under existing profile rules
+
+- **WHEN** the traveller has a private profile or is suspended or shadowbanned
 - **THEN** the trip is absent from the viewer's search results
 - **AND** opening a previously obtained trip link returns no trip details
 
