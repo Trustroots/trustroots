@@ -302,6 +302,9 @@ describe('<OffersPresentational />', () => {
     expect(
       screen.getByText('Sorry, user is not hosting currently.'),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Modify hosting offer' }),
+    ).not.toBeInTheDocument();
   });
 
   it('renders a custom not-hosting explanation when one exists', () => {
@@ -354,6 +357,9 @@ describe('<OffersPresentational />', () => {
       expect(
         screen.getByRole('link', { name: 'Start hosting travellers' }),
       ).toHaveAttribute('href', '/offer/host?status=yes');
+      expect(
+        screen.getByRole('link', { name: 'Modify hosting offer' }),
+      ).toHaveAttribute('href', '/offer/host');
       expect(screen.getByRole('link', { name: 'Meet people' })).toHaveAttribute(
         'href',
         meetUrl,

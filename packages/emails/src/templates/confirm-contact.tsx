@@ -1,7 +1,6 @@
 import {
   A,
-  Button,
-  CopyPasteUrl,
+  ButtonWithCopyPasteUrl,
   EmailLayout,
   MemberHtml,
   P,
@@ -28,8 +27,11 @@ export default function ConfirmContact(p: Props) {
       </P>
       {p.messageHTML && <MemberHtml html={p.messageHTML} />}
       <P>To confirm or discard this connection, please click the link below.</P>
-      <Button href={p.urlConfirm} label="See connection" />
-      <CopyPasteUrl url={p.urlConfirmPlainText} />
+      <ButtonWithCopyPasteUrl
+        href={p.urlConfirm}
+        label="See connection"
+        plainTextUrl={p.urlConfirmPlainText}
+      />
     </EmailLayout>
   );
 }

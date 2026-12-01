@@ -7,8 +7,7 @@ import React, { useState, useEffect } from 'react';
 
 // Internal dependencies
 import { getVolunteers, type Volunteer } from '../api/volunteers.api';
-import Board from './PageBoard';
-import ManifestoText from './ManifestoText.component';
+import ManifestoBoard from './ManifestoBoard.component';
 import LoadingIndicator from '@/modules/core/client/components/LoadingIndicator';
 
 export default function Team({ user }: { user?: PageUser | null }) {
@@ -141,33 +140,7 @@ export default function Team({ user }: { user?: PageUser | null }) {
         </div>
       </section>
 
-      <Board
-        className="board-primary board-inset"
-        names="jungleroad"
-        id="manifesto"
-      >
-        <div className="tw:page-container">
-          <div className="tw:grid-row">
-            <div className="tw:md:grid-offset-3 tw:md:grid-col-6 text-center lead font-brand-light">
-              <ManifestoText></ManifestoText>
-              {!user && (
-                <p>
-                  <br />
-                  <br />
-                  <Button
-                    variant="outline"
-                    intent="inverse"
-                    size="xl"
-                    render={<a href="/signup" />}
-                  >
-                    {t('Join Trustroots')}
-                  </Button>
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      </Board>
+      <ManifestoBoard user={user} />
 
       <section className="tw:page-container container-spacer">
         <div className="tw:grid-row">
