@@ -57,29 +57,8 @@ internal fun NostrKeyEntry(
     api: MobileApiClient,
     session: MemberSession,
     enabled: Boolean,
+    sockets: WebSocket.Factory = NostrootsNotesClient.sharedWebSocketFactory,
     credentialPrompt: (Context, String, String) -> Intent? = ::deviceCredentialPrompt,
-) {
-    NostrKeyEntryWithSockets(api, session, enabled, NostrootsNotesClient.sharedWebSocketFactory, credentialPrompt)
-}
-
-@Composable
-internal fun NostrKeyEntry(
-    api: MobileApiClient,
-    session: MemberSession,
-    enabled: Boolean,
-    sockets: WebSocket.Factory,
-    credentialPrompt: (Context, String, String) -> Intent? = ::deviceCredentialPrompt,
-) {
-    NostrKeyEntryWithSockets(api, session, enabled, sockets, credentialPrompt)
-}
-
-@Composable
-private fun NostrKeyEntryWithSockets(
-    api: MobileApiClient,
-    session: MemberSession,
-    enabled: Boolean,
-    sockets: WebSocket.Factory,
-    credentialPrompt: (Context, String, String) -> Intent?,
 ) {
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }, enabled = enabled) { Text(stringResource(R.string.nostr_key)) }
