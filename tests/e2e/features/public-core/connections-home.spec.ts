@@ -165,6 +165,21 @@ test('signed-in homepage puts updates first and shows connections happy to meet'
     'Connections on the map',
     'People you know who were active recently',
   ]);
+  const updates = page.getByRole('region', { name: 'Trustroots updates' });
+  const heading = updates.getByRole('heading');
+  const post = updates.getByRole('article');
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const titleBox = (await heading.boundingBox())!;
+    const postBox = (await post.boundingBox())!;
+    if (width === 1280) {
+      expect(postBox.x).toBeGreaterThanOrEqual(titleBox.x + titleBox.width);
+    } else {
+      expect(postBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+      expect(postBox.x + postBox.width).toBeLessThanOrEqual(width);
+    }
+  }
+  await page.setViewportSize({ width: 1280, height: 844 });
   const map = page.getByRole('region', { name: 'Connections on the map' });
   await expect(map.getByRole('listitem')).toHaveText('Happy to meet');
   await map.getByRole('button', { name: 'Meeting Member' }).click();

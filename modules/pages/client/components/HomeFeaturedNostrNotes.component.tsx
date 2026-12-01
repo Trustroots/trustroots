@@ -6,10 +6,8 @@ import type { FeaturedNostrNote } from '@/modules/core/shared/featured-nostr-not
 import type { PageTranslator } from '../types';
 
 export default function HomeFeaturedNostrNotes({
-  memberView = false,
   initialNotes,
 }: {
-  memberView?: boolean;
   initialNotes?: FeaturedNostrNote[];
 }) {
   const { t: rawT } = useTranslation('pages');
@@ -26,33 +24,19 @@ export default function HomeFeaturedNostrNotes({
 
   if (!notes.length) return null;
 
-  const content = (
-    <>
-      <h2 id="home-featured-nostr-notes">{t('Trustroots updates')}</h2>
-      {notes.map(note => (
-        <article key={note.id}>
-          <FeaturedNostrNoteContent note={note} />
-        </article>
-      ))}
-    </>
-  );
-
   return (
     <section
-      className={
-        memberView
-          ? 'home-member-updates home-member-panel'
-          : 'home-public-updates'
-      }
+      className="home-updates"
       aria-labelledby="home-featured-nostr-notes"
     >
-      {memberView ? (
-        content
-      ) : (
-        <div className="tw:page-container home-public-updates-layout">
-          {content}
-        </div>
-      )}
+      <div className="tw:page-container home-updates-layout">
+        <h2 id="home-featured-nostr-notes">{t('Trustroots updates')}</h2>
+        {notes.map(note => (
+          <article key={note.id}>
+            <FeaturedNostrNoteContent note={note} />
+          </article>
+        ))}
+      </div>
     </section>
   );
 }
