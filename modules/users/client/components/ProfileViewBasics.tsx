@@ -146,7 +146,7 @@ export default function ProfileViewBasics({
         {profile.nostrNpub && (
           <li className="tw:break-all">
             <strong>{getNetworkName('nostr')}</strong>
-            {profile.username && <div>{profile.username}@trustroots.org</div>}
+            {profile.nostrAddress && <div>{profile.nostrAddress}</div>}
             <div>{profile.nostrNpub}</div>
           </li>
         )}

@@ -153,7 +153,7 @@ describe('<Privacy />', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /if your account is confirmed and your profile is public/i,
+        /if your Nostr address is available for public lookup, it also appears on your profile/i,
       ),
     ).toBeVisible();
     for (const link of screen.getAllByRole('link', {

@@ -121,6 +121,7 @@ describe('<ProfileViewBasics />', () => {
             locationFrom: 'Northport',
             locationLiving: 'Seaview',
             nostrNpub: 'npub1trustroots',
+            nostrAddress: 'member-one@trustroots.org',
             seen: '2020-01-03T00:00:00.000Z',
           }),
           { replyRate: '80%', replyTime: '3 hours' },
@@ -235,13 +236,11 @@ describe('<ProfileViewBasics />', () => {
       nostrNpub: 'npub1onlynetwork',
       seen: undefined,
     });
-    // This case exercises the fallback when the profile has no username.
-    Reflect.deleteProperty(sparseProfile, 'username');
-
     render(<ProfileViewBasics profile={sparseProfile} />);
 
     expect(screen.getByText('Elsewhere')).toBeInTheDocument();
     expect(screen.getByText('npub1onlynetwork')).toBeVisible();
+    expect(screen.queryByText('member-one@trustroots.org')).toBeNull();
   });
 
   it('renders Warmshowers profile UUIDs and volunteer alumni labels', () => {

@@ -8,7 +8,12 @@ import {
   type EventTemplate,
 } from 'nostr-tools';
 
-import { annotateFeature, test, expect } from '../../support/fixtures.mts';
+import {
+  annotateFeature,
+  captureSection,
+  test,
+  expect,
+} from '../../support/fixtures.mts';
 
 import {
   createUser,
@@ -18,7 +23,7 @@ import {
   signInViaApi,
 } from '../../support/helpers.mts';
 import { createNostrProof } from '../../support/nostr.mts';
-import { updateUserByUsername } from '../../support/db.mts';
+import { findUserByUsername, updateUserByUsername } from '../../support/db.mts';
 
 declare global {
   interface Window {
@@ -345,15 +350,31 @@ test.describe.serial('nostr npub on the profile networks form', () => {
       'Valid npub is saved and shown on profile view.',
     ]);
 
-    await page.goto(`/profile/${user.username}`);
-
+    const original = await findUserByUsername(user.username);
     const nostrAddress = `${user.username}@trustroots.org`;
     const networks = page.locator('.elsewhere-profiles');
-    await expect(
-      networks.getByText(nostrAddress, { exact: true }),
-    ).toBeVisible();
-    await expect(networks.getByText(FORM_NPUB, { exact: true })).toBeVisible();
-    await expect(networks.getByRole('link', { name: /nostr/i })).toHaveCount(0);
+    const address = networks.getByText(nostrAddress, { exact: true });
+    const npub = networks.getByText(FORM_NPUB, { exact: true });
+    try {
+      await updateUserByUsername(user.username, { $set: { public: true } });
+      await page.goto(`/profile/${user.username}`);
+      await expect(address).toBeVisible();
+      await expect(npub).toBeVisible();
+      await expect(networks.getByRole('link', { name: /nostr/i })).toHaveCount(
+        0,
+      );
+      await captureSection(networks, 'profile-nostr-public');
+
+      await updateUserByUsername(user.username, { $set: { public: false } });
+      await page.reload();
+      await expect(npub).toBeVisible();
+      await expect(address).toHaveCount(0);
+      await captureSection(networks, 'profile-nostr-private');
+    } finally {
+      await updateUserByUsername(user.username, {
+        $set: { public: original?.public ?? false },
+      });
+    }
   });
 });
 

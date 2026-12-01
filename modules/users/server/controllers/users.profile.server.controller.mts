@@ -16,6 +16,7 @@ import {
   publicTribeFields,
 } from '../../../core/server/services/public-tribe-projection.mts';
 import authenticationService from '../services/authentication.server.service.mts';
+import { getPublicNip05Address } from '../services/nostr-identity.server.service.mts';
 import emailServiceModule from './../../../core/server/services/email.server.service.mts';
 import statService from './../../../stats/server/services/stats.server.service.mts';
 import log from '@trustroots/logger';
@@ -813,7 +814,7 @@ service.userByUsername = function (readReplyStats, req, res, next, username) {
         // Stryker disable next-line MethodExpression: Mongoose lowercases username filters itself (lowercase: true)
         username: username.toLowerCase(),
       },
-      service.userProfileFields + ' roles public blocked',
+      service.userProfileFields + ' roles public blocked email',
     );
     const populatedProfile =
       profileLookup && typeof profileLookup.populate === 'function'
@@ -845,12 +846,25 @@ service.userByUsername = function (readReplyStats, req, res, next, username) {
         .send({ message: errorService.getErrorMessageByKey('not-found') });
       return;
     }
-    req.profile = service.sanitizeProfile(profile, authenticatedUser);
+    const sanitizedProfile = service.sanitizeProfile(
+      profile,
+      authenticatedUser,
+    )!;
+    sanitizedProfile.nostrAddress = getPublicNip05Address(
+      profile,
+      sanitizedProfile.nostrNpub,
+    );
+    // The email selection is only used to check NIP-05 eligibility.
+    Reflect.deleteProperty(sanitizedProfile, 'email');
+    req.profile = sanitizedProfile;
     await new Promise<void>(resolve => {
       readReplyStats(profile._id, Date.now(), (err, stats) => {
         // Stryker disable next-line ConditionalExpression: the stats service passes no stats with an error, and picking from undefined assigns nothing
         if (!err)
-          Object.assign(req.profile!, pick(stats!, ['replyRate', 'replyTime']));
+          Object.assign(
+            sanitizedProfile,
+            pick(stats!, ['replyRate', 'replyTime']),
+          );
         resolve();
       });
     });

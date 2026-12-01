@@ -136,7 +136,7 @@ export default function Privacy() {
               <h3>{t('Nostr identity')}</h3>
               <p>
                 {t(
-                  'You can link a Nostr public key to your profile. People who can view your profile can see your Nostr address and public key. If your account is confirmed and your profile is public, Nostr apps can look up your public key using your Trustroots username. Information published to Nostr can be stored and shared by other relays.',
+                  'You can link a Nostr public key to your profile. People who can view your profile can see your Nostr public key. If your Nostr address is available for public lookup, it also appears on your profile and Nostr apps can use it to find your public key. Information published to Nostr can be stored and shared by other relays.',
                 )}
               </p>
               <h3>{t('External services')}</h3>

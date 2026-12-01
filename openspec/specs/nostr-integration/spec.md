@@ -74,7 +74,8 @@ Nostr connections in public connection statistics.
 #### Scenario: Visitor views a profile with a saved public key
 
 - **WHEN** a visitor views a member profile with a saved Nostr public key
-- **THEN** the profile shows the Nostr address and full npub as selectable text labelled Nostr
+- **THEN** the profile shows the full npub as selectable text labelled Nostr
+- **AND** shows the Nostr address when it is eligible for public NIP-05 lookup
 
 #### Scenario: Visitor views connection statistics
 

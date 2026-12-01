@@ -731,7 +731,9 @@ test.describe('rendered search map feature coverage', () => {
     ).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Nostroots' })).toHaveCount(0);
     expect(
-      relayConnections.filter(url => url.includes('relay.trustroots.org')),
+      relayConnections.filter(
+        url => new URL(url).hostname === 'relay.trustroots.org',
+      ),
     ).toEqual([]);
   });
   test('turning Hosts off keeps meetup offers in the map request', async ({
