@@ -80,6 +80,7 @@ describe('React AuthProvider', () => {
       mockNavigate.mockReset().mockResolvedValue(undefined);
       fetchMock.mockReset();
       alertMock.mockReset();
+      localStorage.clear();
       global.fetch = fetchMock;
       window.alert = alertMock;
     });
@@ -96,6 +97,7 @@ describe('React AuthProvider', () => {
     it('posts to the signout endpoint, clears the member and reloads home', async () => {
       // The server answers 302 /, which fetch exposes as an opaque redirect.
       fetchMock.mockResolvedValue({ ok: false, type: 'opaqueredirect' });
+      localStorage.setItem('trustroots.nostr.pending', 'pending request');
 
       renderSignedIn();
 
@@ -106,6 +108,7 @@ describe('React AuthProvider', () => {
         redirect: 'manual',
       });
       expect(screen.getByText('Authenticated: no')).toBeInTheDocument();
+      expect(localStorage.getItem('trustroots.nostr.pending')).toBeNull();
       expect(mockNavigate).toHaveBeenCalledWith({
         to: '/',
         reloadDocument: true,

@@ -100,6 +100,11 @@ export function useAuth(): AuthContextValue {
       );
       return;
     }
+    try {
+      window.localStorage.removeItem('trustroots.nostr.pending');
+    } catch {
+      // Signing out must continue when browser storage is unavailable.
+    }
     setUser(null);
     // A full reload drops every other piece of in-memory member state.
     await router.navigate({ to: '/', reloadDocument: true });

@@ -52,7 +52,7 @@ vi.mock('nostr-tools', async () => ({
   nip19: {
     ...(await vi.importActual<typeof import('nostr-tools')>('nostr-tools'))
       .nip19,
-    npubEncode: vi.fn(() => 'npub1suggestedkey'),
+    npubEncode: vi.fn(() => 'npub1qqqqqqqq'),
   },
 }));
 vi.mock('react-i18next', () => ({
@@ -410,7 +410,7 @@ describe('ProfileEditNetworks', () => {
 
   it('reports save failures when linking with a browser signer', async () => {
     window.nostr = {
-      getPublicKey: vi.fn().mockResolvedValue('public-key'),
+      getPublicKey: vi.fn().mockResolvedValue('a'.repeat(64)),
       signEvent: vi.fn().mockResolvedValue({ id: 'browser-proof' }),
     };
     mockedUsersApi.update.mockRejectedValue({
@@ -423,6 +423,10 @@ describe('ProfileEditNetworks', () => {
       screen.getByRole('button', { name: 'Link with browser signer' }),
     );
 
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use this npub' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Unable to save networks.')).toBeVisible();
     expect(analytics.track).toHaveBeenCalledWith('profile_save_failed', {
       section: 'networks',
@@ -455,14 +459,36 @@ describe('ProfileEditNetworks', () => {
     ).toBeVisible();
   });
 
-  it('replaces the linked key with one click using the browser signer', async () => {
+  it.each([
+    [new Error('Signer request declined.'), 'Signer request declined.'],
+    [undefined, 'Could not connect to the Nostr signer.'],
+  ])(
+    'preserves the form when browser import fails (%s)',
+    async (reason, message) => {
+      window.nostr = {
+        getPublicKey: vi.fn().mockRejectedValue(reason),
+        signEvent: vi.fn(),
+      };
+      renderPage({ extSitesBW: 'example-member' });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Link with browser signer' }),
+      );
+      expect(await screen.findByText(String(message))).toBeVisible();
+      expect(screen.getByLabelText('bewelcome.org/members/')).toHaveValue(
+        'example-member',
+      );
+      expect(mockedUsersApi.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('suggests the browser signer key for explicit acceptance before saving', async () => {
     window.nostr = {
       getPublicKey: vi.fn().mockResolvedValue('public-key'),
       signEvent: vi.fn().mockResolvedValue({ id: 'browser-proof' }),
     };
     mockedUsersApi.update.mockResolvedValue({
       ...user,
-      nostrNpub: 'npub1suggestedkey',
+      nostrNpub: 'npub1qqqqqqqq',
     });
     renderPage({ nostrNpub: 'npub1existingkey' });
 
@@ -470,22 +496,30 @@ describe('ProfileEditNetworks', () => {
       screen.getByRole('button', { name: 'Link with browser signer' }),
     );
 
+    expect(
+      await screen.findByRole('button', { name: 'Use this npub' }),
+    ).toBeVisible();
+    expect(mockedUsersApi.update).not.toHaveBeenCalled();
+    expect(mockedUsersApi.nostrChallenge).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('app.warmshowers.org/profiles/'), {
+      target: { value: 'edited-network-value' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Use this npub' }));
+    expect(screen.getByLabelText('nostr npub')).toHaveValue('npub1qqqqqqqq');
+    expect(mockedUsersApi.update).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
     await screen.findByText('Hospitality networks updated.');
-    expect(mockedUsersApi.nostrChallenge).toHaveBeenCalledWith(
-      'npub1suggestedkey',
-    );
-    expect(window.nostr.signEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 27235 }),
-    );
+    expect(mockedUsersApi.nostrChallenge).toHaveBeenCalledWith('npub1qqqqqqqq');
     expect(mockedUsersApi.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        nostrNpub: 'npub1suggestedkey',
-        nostrProof: { id: 'browser-proof' },
+        extSitesWS: 'edited-network-value',
+        nostrNpub: 'npub1qqqqqqqq',
+        nostrProof: { id: 'signed-proof' },
       }),
     );
-    expect(screen.getByLabelText('nostr npub')).toHaveValue(
-      'npub1suggestedkey',
-    );
+    expect(screen.getByLabelText('nostr npub')).toHaveValue('npub1qqqqqqqq');
   });
 
   it('offers a QR code and an app link for pairing when the browser signer is incomplete', async () => {
@@ -538,20 +572,22 @@ describe('ProfileEditNetworks', () => {
     };
     mockedUsersApi.update.mockResolvedValue({
       ...user,
-      nostrNpub: 'npub1suggestedkey',
+      nostrNpub: 'npub1qqqqqqqq',
     });
     vi.mocked(publishNostrProfile).mockRejectedValueOnce(new Error('offline'));
     renderPage();
     fireEvent.click(
       screen.getByRole('button', { name: 'Link with browser signer' }),
     );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use this npub' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText('Hospitality networks updated.');
     await screen.findByText(
       'Could not publish your Nostr address. You can try again.',
     );
-    expect(screen.getByLabelText('nostr npub')).toHaveValue(
-      'npub1suggestedkey',
-    );
+    expect(screen.getByLabelText('nostr npub')).toHaveValue('npub1qqqqqqqq');
     fireEvent.click(
       screen.getByRole('button', { name: 'Publish Nostr address' }),
     );
@@ -566,7 +602,7 @@ describe('ProfileEditNetworks', () => {
       signEvent: vi.fn(),
     };
     vi.mocked(publishNostrProfile).mockResolvedValueOnce('unavailable');
-    renderPage({ nostrNpub: 'npub1suggestedkey' });
+    renderPage({ nostrNpub: 'npub1qqqqqqqq' });
     fireEvent.click(
       screen.getByRole('button', { name: 'Publish Nostr address' }),
     );
@@ -581,7 +617,7 @@ describe('ProfileEditNetworks', () => {
       (_method, _onPairing, _onAuth, _signal, work) =>
         work('npub1different', vi.fn()),
     );
-    renderPage({ nostrNpub: 'npub1suggestedkey' });
+    renderPage({ nostrNpub: 'npub1qqqqqqqq' });
     fireEvent.click(
       screen.getByRole('button', { name: 'Publish Nostr address' }),
     );

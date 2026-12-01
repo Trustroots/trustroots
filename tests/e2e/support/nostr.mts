@@ -455,7 +455,10 @@ export async function installNostrBunkerStub(
       url: string | URL,
       protocols?: string | string[],
     ): WebSocket {
-      if (String(url).startsWith('wss://relay.trustroots.org'))
+      if (
+        new URL(url, window.location.href).href ===
+        'wss://relay.trustroots.org/'
+      )
         return new MockRelayWebSocket(url);
       return new NativeWebSocket(url, protocols);
     } as unknown as typeof WebSocket;

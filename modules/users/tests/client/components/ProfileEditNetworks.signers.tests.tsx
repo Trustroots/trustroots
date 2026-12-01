@@ -14,7 +14,8 @@ const analytics = fakeAnalytics();
 vi.mock('@/modules/users/client/api/users.api');
 vi.mock('@/modules/users/client/services/nostr-signers.client', () => ({
   buildNip55Uri: vi.fn(
-    (method: string, id: string) => `nostrsigner:?type=${method}&id=${id}`,
+    (method: string, id: string) =>
+      `nostrsigner:?type=${method}&id=${id}&callbackUrl=https%3A%2F%2Fexample.test%2Fcallback`,
   ),
   buildNostrConnectUri: vi.fn(),
   connectBunkerSigner: vi.fn(),
@@ -98,7 +99,7 @@ function setAndroidCallback(
   result: unknown,
   purpose: 'import' | 'sign' = 'sign',
 ) {
-  sessionStorage.setItem(
+  localStorage.setItem(
     pendingKey,
     JSON.stringify({
       operationId: 'operation-1',
@@ -119,7 +120,7 @@ function setAndroidCallback(
 
 beforeEach(() => {
   vi.clearAllMocks();
-  sessionStorage.clear();
+  localStorage.clear();
   window.history.replaceState({}, '', '/profile/edit/networks');
   api.nostrChallenge.mockResolvedValue(unsignedEvent);
   api.update.mockResolvedValue({ ...user, nostrNpub: npub });
@@ -180,7 +181,7 @@ describe('profile signer proof on save', () => {
       unsignedEvent,
       publicKey,
     );
-    expect(JSON.parse(sessionStorage.getItem(pendingKey)!)).toMatchObject({
+    expect(JSON.parse(localStorage.getItem(pendingKey)!)).toMatchObject({
       purpose: 'sign',
       draft: { nostrNpub: npub },
     });
@@ -194,7 +195,127 @@ describe('profile signer proof on save', () => {
         expect.objectContaining({ nostrNpub: npub, nostrProof: signedEvent }),
       ),
     );
-    expect(sessionStorage.getItem(pendingKey)).toBeNull();
+    expect(localStorage.getItem(pendingKey)).toBeNull();
+  });
+
+  it('saves network edits made while an Android signing request is pending', async () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText('nostr npub'), {
+      target: { value: npub },
+    });
+    fireEvent.change(screen.getByLabelText('Signing method'), {
+      target: { value: 'nip55' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(adapters.buildNip55Uri).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByLabelText('app.warmshowers.org/profiles/'), {
+      target: { value: 'edited-while-pending' },
+    });
+    vi.mocked(navigator.clipboard.readText).mockResolvedValueOnce(
+      JSON.stringify(signedEvent),
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Import NIP-55 result from clipboard',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(api.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          extSitesWS: 'edited-while-pending',
+          nostrNpub: npub,
+          nostrProof: signedEvent,
+        }),
+      ),
+    );
+  });
+
+  it('discards a pending signature when the member changes the key', async () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText('nostr npub'), {
+      target: { value: npub },
+    });
+    fireEvent.change(screen.getByLabelText('Signing method'), {
+      target: { value: 'nip55' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('button', {
+      name: 'Cancel Android signer request',
+    });
+    fireEvent.change(screen.getByLabelText('nostr npub'), {
+      target: { value: '' },
+    });
+    expect(localStorage.getItem(pendingKey)).toBeNull();
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps a newer tab’s request when the original tab edits, pastes or cancels', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Use Android signer' }));
+    const cancel = await screen.findByRole('button', {
+      name: 'Cancel Android signer request',
+    });
+    const newer = JSON.stringify({
+      ...JSON.parse(localStorage.getItem(pendingKey)!),
+      operationId: 'newer-operation',
+    });
+    localStorage.setItem(pendingKey, newer);
+    fireEvent.change(screen.getByLabelText('app.warmshowers.org/profiles/'), {
+      target: { value: 'another-edit' },
+    });
+    vi.mocked(navigator.clipboard.readText).mockResolvedValueOnce(publicKey);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Import NIP-55 result from clipboard',
+      }),
+    );
+    await screen.findByText(
+      'The Android signer response expired or belongs to another request.',
+    );
+    fireEvent.click(cancel);
+    expect(localStorage.getItem(pendingKey)).toBe(newer);
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it('offers callback and clipboard handoff links for key import', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Use Android signer' }));
+    const clipboardLink = await screen.findByRole('link', {
+      name: 'Open in Android signer (clipboard handoff)',
+    });
+    const callbackLink = screen.getByRole('link', {
+      name: 'Open in Android signer (return here automatically)',
+    });
+
+    expect(clipboardLink.getAttribute('href')).not.toContain('callbackUrl');
+    expect(clipboardLink.getAttribute('href')).toContain('type=get_public_key');
+    expect(callbackLink.getAttribute('href')).toContain('callbackUrl=');
+    expect(
+      screen.getByText(
+        'After approving, return here and import the result from the clipboard.',
+      ),
+    ).toBeVisible();
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
+  });
+
+  it('offers callback and clipboard handoff links for signing', async () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText('nostr npub'), {
+      target: { value: npub },
+    });
+    fireEvent.change(screen.getByLabelText('Signing method'), {
+      target: { value: 'nip55' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const clipboardLink = await screen.findByRole('link', {
+      name: 'Open in Android signer (clipboard handoff)',
+    });
+
+    expect(clipboardLink.getAttribute('href')).not.toContain('callbackUrl');
+    expect(clipboardLink.getAttribute('href')).toContain('type=sign_event');
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
   });
 
   it('rejects a connected signer whose public key does not match the draft npub', async () => {
@@ -333,7 +454,7 @@ describe('profile signer proof on save', () => {
     expect(api.update).not.toHaveBeenCalled();
     view.unmount();
 
-    sessionStorage.clear();
+    localStorage.clear();
     window.history.replaceState({}, '', '/profile/edit/networks');
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Use Android signer' }));
