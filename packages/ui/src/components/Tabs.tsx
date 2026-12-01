@@ -152,16 +152,18 @@ export function TabsList({
 
 type TabProps = {
   value: TabValue;
+  onClick?: React.MouseEventHandler<HTMLButtonElement>;
   disabled?: boolean;
   children: ReactNode;
 };
 
-export function Tab({ value, disabled = false, children }: TabProps) {
+export function Tab({ value, onClick, disabled = false, children }: TabProps) {
   const { variant, justified } = useContext(TabsListContext);
   return (
     <TabsPrimitive.Tab
       data-slot="tab"
       value={value}
+      onClick={onClick}
       disabled={disabled}
       // Disabled tabs are not tab stops, even when selected.
       {...(disabled && { tabIndex: -1 })}

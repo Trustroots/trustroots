@@ -111,24 +111,6 @@ body.is-site-announcement-visible {
   }
 }
 
-.search-result.member-card-surface {
-  transition:
-    border-color 150ms ease,
-    box-shadow 150ms ease;
-
-  &.active,
-  &:hover {
-    border-color: @brand-primary;
-    box-shadow: 0 3px 12px rgb(26 68 47 / 10%);
-  }
-  /* Notice . and : */
-  &.active,
-  &:active {
-    background: #fafafa;
-    border-color: @brand-secondary;
-  }
-}
-
 .message-recipient {
   .panel-body {
     display: block;
@@ -151,18 +133,6 @@ body.is-site-announcement-visible {
     .panel-body {
       border-color: @brand-secondary;
     }
-  }
-}
-
-.search-result-card {
-  display: block;
-  color: @text-color;
-  text-decoration: none;
-
-  &:hover,
-  &:focus-visible {
-    color: @text-color;
-    text-decoration: none;
   }
 }
 
