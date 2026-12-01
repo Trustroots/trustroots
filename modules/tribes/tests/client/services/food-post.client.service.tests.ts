@@ -139,3 +139,26 @@ it('refreshes draft time and expiry when publishing an old local draft', async (
   expect(event.created_at).toBe(now);
   expect(event.tags).toContainEqual(['expiration', String(now + 14400)]);
 });
+it('preserves drafts without an expiry when publication needs a signer', async () => {
+  const draft = createFoodDraft({ ...input, hours: 0 });
+  expect(draft.tags.some(([key]) => key === 'expiration')).toBe(false);
+  await expect(publishFoodDraft(draft)).rejects.toThrow('signer');
+});
+it('rejects saved drafts with invalid expiry durations', async () => {
+  const draft = createFoodDraft(input);
+  const withExpiration = (value: string) => ({
+    ...draft,
+    tags: draft.tags.map(([key, current, ...rest]) =>
+      key === 'expiration' ? [key, value, ...rest] : [key, current, ...rest],
+    ),
+  });
+  await expect(
+    publishFoodDraft({ ...draft, created_at: Number.NaN }),
+  ).rejects.toThrow('duration is invalid');
+  await expect(publishFoodDraft(withExpiration('invalid'))).rejects.toThrow(
+    'duration is invalid',
+  );
+  await expect(
+    publishFoodDraft(withExpiration(String(draft.created_at - 1))),
+  ).rejects.toThrow('duration is invalid');
+});

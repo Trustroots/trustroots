@@ -15,7 +15,7 @@ vi.mock('@/modules/core/client/react-app/app-context', () => ({
 }));
 vi.mock('@/modules/tribes/client/components/CircleLocationMap', () => ({
   default: (props: React.ComponentProps<typeof CircleLocationMap>) => (
-    <section>
+    <section data-map-state={props.state}>
       {props.locations.map(item => (
         <article key={item.id}>{JSON.stringify(item)}</article>
       ))}
@@ -38,6 +38,16 @@ function note(id: string, tags: string[][], content = id, overrides = {}) {
     ...overrides,
   } as Event;
 }
+
+it('keeps the map loading until food author visibility is known', () => {
+  vi.mocked(useCircleMapEvents).mockReturnValue({
+    state: 'ready',
+    events: [note('listing', [circleTag, areaTag])],
+  });
+  vi.mocked(useVisibleFoodAuthors).mockReturnValue(undefined);
+  renderWithQueries(<FoodsharingMap />);
+  expect(document.querySelector('[data-map-state="loading"]')).not.toBeNull();
+});
 
 it('maps public areas, honours visibility and expiration, and omits chat and invalid listings', async () => {
   const expiry = Math.floor(Date.now() / 1000) + 60;
