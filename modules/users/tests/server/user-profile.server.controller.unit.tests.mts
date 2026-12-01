@@ -883,11 +883,14 @@ describe('Profile controller unit tests', () => {
           },
         },
       );
+      const userWithReminderAttempts = await User.findById(userDoc._id)
+        .select('+publicReminderAttempts +publicReminderAttemptedAt')
+        .orFail();
 
       const { res } = await runHandler(res =>
         profileController.update(
           {
-            user: userDoc,
+            user: userWithReminderAttempts,
             body: { email: 'pending-change@example.com' },
             login: (_user: unknown, cb: () => void) => cb(),
           },
