@@ -218,15 +218,6 @@ export default function NavigationLoggedIn({ currentPath, user }: Props) {
         >
           {t('Host')}
         </MenuItem>
-        <MenuItem
-          currentPath={currentPath}
-          path="https://nos.trustroots.org/"
-          onLinkClick={trackNav('nostroots')}
-          target="_blank"
-          className="tw:max-sm:hidden"
-        >
-          Nostroots
-        </MenuItem>
         <NavigationDropdown
           className="header-profile tw:max-sm:hidden cursor-pointer"
           id="profile-dropdown"

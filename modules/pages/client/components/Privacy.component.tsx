@@ -36,9 +36,9 @@ export default function Privacy() {
               itemProp="datePublished"
               {...{ dateTime: '2014-12-23' }}
             >
-              <time itemProp="dateModified" dateTime="2026-11-30">
+              <time itemProp="dateModified" dateTime="2026-12-01">
                 {t('Last updated on {{date, LL}}', {
-                  date: new Date(2026, 10, 30),
+                  date: new Date(2026, 11, 1),
                 })}
               </time>
             </p>
@@ -133,18 +133,11 @@ export default function Privacy() {
                   'Page addresses are sent to Umami as templates, such as /profile/:username, without usernames, links from emails, search terms or other query strings. If your browser sends a Global Privacy Control or Do Not Track signal, no analytics data is sent.',
                 )}
               </p>
-              <h3>{t('Nostroots and Nostr')}</h3>
+              <h3>{t('Nostr identity')}</h3>
               <p>
-                <Trans t={rawT} ns="pages">
-                  Trustroots offers an optional Nostr integration through
-                  Nostroots. Information you publish to Nostr may be stored and
-                  redistributed by relays outside Trustroots&apos; control. Your
-                  private signing key remains on your device. See the{' '}
-                  <a href="https://nos.trustroots.org/privacy/">
-                    Nostroots privacy policy
-                  </a>{' '}
-                  for details.
-                </Trans>
+                {t(
+                  'You can link a Nostr public key to your profile. People who can view your profile can see your Nostr address and public key. If your account is confirmed and your profile is public, Nostr apps can look up your public key using your Trustroots username. Information published to Nostr can be stored and shared by other relays.',
+                )}
               </p>
               <h3>{t('External services')}</h3>
               <p>

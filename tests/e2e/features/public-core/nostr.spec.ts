@@ -17,10 +17,7 @@ import {
   SEEDED_MEMBERS,
   signInViaApi,
 } from '../../support/helpers.mts';
-import {
-  createNostrProof,
-  installNostrRelayStub,
-} from '../../support/nostr.mts';
+import { createNostrProof } from '../../support/nostr.mts';
 import { updateUserByUsername } from '../../support/db.mts';
 
 declare global {
@@ -201,6 +198,21 @@ test.describe.serial('nostr npub on the profile networks form', () => {
     await signInViaApi(page, request, user);
   });
 
+  test('omits the Nostr identity on a profile without a saved key', async ({
+    page,
+  }) => {
+    await page.goto(`/profile/${user.username}`);
+    await expect(
+      page.locator('.profile-sidebar-section').first(),
+    ).toBeVisible();
+    await expect(
+      page.getByText(user.username + '@trustroots.org', { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('.elsewhere-profiles').getByText('Nostr', { exact: true }),
+    ).toHaveCount(0);
+  });
+
   test('shows a validation error when a secret key is entered', async ({
     page,
   }, testInfo) => {
@@ -324,7 +336,7 @@ test.describe.serial('nostr npub on the profile networks form', () => {
     ).toBeVisible();
   });
 
-  test('links the saved npub to nos.trustroots.org on the profile view', async ({
+  test('shows the saved Nostr address and public key on the profile', async ({
     page,
   }, testInfo) => {
     annotateFeature(testInfo, 'profile.edit-networks', [
@@ -336,84 +348,12 @@ test.describe.serial('nostr npub on the profile networks form', () => {
     await page.goto(`/profile/${user.username}`);
 
     const nostrAddress = `${user.username}@trustroots.org`;
+    const networks = page.locator('.elsewhere-profiles');
     await expect(
-      page
-        .locator('.elsewhere-profiles')
-        .getByRole('link', { name: 'Nostroots' }),
-    ).toHaveAttribute(
-      'href',
-      `https://nos.trustroots.org/v0/#profile/${encodeURIComponent(
-        nostrAddress,
-      )}`,
-    );
-  });
-});
-
-test.describe('nostr community notes badge on the profile view', () => {
-  test('shows the Nostroots badge and recent notes for a member with map notes', async ({
-    page,
-    request,
-  }, testInfo) => {
-    annotateFeature(testInfo, 'profile.edit-networks', [
-      'Profile view surfaces the Nostroots badge for members with map notes.',
-      'Recent community notes are listed on the profile from the relay.',
-    ]);
-
-    // Generate a keypair so we can return validly-signed events the client will
-    // accept (nostr-tools verifies signatures before delivering events).
-    const secretKey = generateSecretKey();
-    const pubkey = getPublicKey(secretKey);
-    const npub = nip19.npubEncode(pubkey);
-    const now = Math.floor(Date.now() / 1000);
-
-    const notes = [
-      finalizeEvent(
-        {
-          kind: 30397,
-          created_at: now - 3600,
-          tags: [['d', 'e2e-note-1']],
-          content: 'E2E profile note: sunny rooftop with great coffee.',
-        },
-        secretKey,
-      ),
-      finalizeEvent(
-        {
-          kind: 30397,
-          created_at: now - 7200,
-          tags: [['d', 'e2e-note-2']],
-          content: 'E2E profile note: quiet park, perfect for reading.',
-        },
-        secretKey,
-      ),
-    ];
-
-    const user = SEEDED_MEMBERS[0];
-    await signInViaApi(page, request, user);
-
-    const update = await page.request.put('/api/users', {
-      data: {
-        nostrNpub: npub,
-        nostrProof: await createNostrProof(page.request, secretKey),
-      },
-    });
-    expect(update.ok()).toBeTruthy();
-
-    await installNostrRelayStub(page, { events: notes });
-
-    await page.goto(`/profile/${user.username}`);
-
-    await expect(
-      page.locator('[data-slot="badge"]', { hasText: 'Nostroots' }),
+      networks.getByText(nostrAddress, { exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Recent community notes' }),
-    ).toBeVisible();
-    await expect(
-      page.getByText('E2E profile note: sunny rooftop with great coffee.'),
-    ).toBeVisible();
-    await expect(
-      page.getByText('E2E profile note: quiet park, perfect for reading.'),
-    ).toBeVisible();
+    await expect(networks.getByText(FORM_NPUB, { exact: true })).toBeVisible();
+    await expect(networks.getByRole('link', { name: /nostr/i })).toHaveCount(0);
   });
 });
 

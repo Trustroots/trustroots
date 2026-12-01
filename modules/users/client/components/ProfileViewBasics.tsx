@@ -1,7 +1,6 @@
 // External dependencies
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { nip19 } from 'nostr-tools';
 
 // Internal dependencies
 import {
@@ -14,7 +13,6 @@ import {
 } from '../utils/networks';
 import { getGender } from '@/modules/core/client/utils/user_info';
 import LanguageList from './LanguageList';
-import ProfileNostrBadge from './ProfileNostrBadge.component';
 import CouchsurfingProfileAction from './CouchsurfingProfileAction';
 import type { UserProfile } from '../types';
 
@@ -28,14 +26,6 @@ const HITCHWIKI_NETWORKS = [
     href: hitchwikiMapsProfileLink,
   },
 ] as const;
-function npubToHex(npub: string): string | null {
-  try {
-    const { type, data } = nip19.decode(npub);
-    return type === 'npub' && typeof data === 'string' ? data : null;
-  } catch {
-    return null;
-  }
-}
 
 export default function ProfileViewBasics({
   profile,
@@ -47,14 +37,6 @@ export default function ProfileViewBasics({
   const { t } = useTranslation('users') as {
     t: (key: string, options?: Record<string, unknown>) => string;
   };
-  const nostrIdentifier =
-    profile.username && profile.nostrNpub
-      ? `${profile.username}@trustroots.org`
-      : profile.nostrNpub || '';
-  const nostrDescriptionId = profile.username
-    ? `nostr-address-note-${profile.username}`
-    : undefined;
-
   const getBirthdate = (birthdate: string) =>
     t('{{birthdate, age}} years.', { birthdate: new Date(birthdate) });
 
@@ -162,28 +144,10 @@ export default function ProfileViewBasics({
         aria-describedby="profile-networks"
       >
         {profile.nostrNpub && (
-          <li className="social-profile" title={getNetworkName('nostr')}>
-            <img
-              className="social-profile-icon nostroots-logo"
-              src="/img/external/nostroots-logo.png"
-              alt=""
-            />
-            <a
-              target="_blank"
-              rel="noopener noreferrer"
-              className="social-profile-handle"
-              href={`https://nos.trustroots.org/v0/#profile/${encodeURIComponent(
-                nostrIdentifier,
-              )}`}
-              aria-describedby={nostrDescriptionId}
-            >
-              {getNetworkName('nostr')}
-            </a>
-            {profile.username && (
-              <span id={nostrDescriptionId} className="sr-only">
-                {t('Nostr address, not an email address')}
-              </span>
-            )}
+          <li className="tw:break-all">
+            <strong>{getNetworkName('nostr')}</strong>
+            {profile.username && <div>{profile.username}@trustroots.org</div>}
+            <div>{profile.nostrNpub}</div>
           </li>
         )}
         {profile.additionalProvidersData &&
@@ -367,13 +331,6 @@ export default function ProfileViewBasics({
         profile.extSitesHitchwiki ||
         profile.extSitesHitchwikiMaps) &&
         renderSocialNetworks(profile)}
-
-      {profile.nostrNpub && (
-        <ProfileNostrBadge
-          key={profile.nostrNpub}
-          npubHex={npubToHex(profile.nostrNpub)}
-        />
-      )}
     </div>
   );
 }

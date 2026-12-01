@@ -63,13 +63,15 @@ describe('network connections shared helpers', function () {
   });
 
   it('builds profile links for every network', function () {
-    const examples: Array<[(typeof NETWORKS)[number]['id'], string, string]> = [
+    const examples: Array<
+      [(typeof NETWORKS)[number]['id'], string, string | null]
+    > = [
       ['couchers', 'Member Name', 'https://couchers.org/user/member%20name'],
       ['bewelcome', 'Member', 'https://www.bewelcome.org/members/member'],
       ['couchsurfing', 'Member', 'https://www.couchsurfing.com/people/member'],
       ['warmshowers', 'Member', 'https://www.warmshowers.org/users/member'],
       ['servas', 'household/Family', 'https://servas.org/household/Family'],
-      ['nostr', 'NPUB-KEY', 'https://nos.trustroots.org/v0/#profile/npub-key'],
+      ['nostr', 'NPUB-KEY', null],
       ['facebook', 'OpaqueID', 'https://www.facebook.com/OpaqueID'],
       ['twitter', 'Member', 'https://x.com/member'],
       ['github', 'Member', 'https://github.com/member'],

@@ -59,10 +59,10 @@ describe('<Privacy />', () => {
     const history = screen.getByRole('region', { name: 'Revision history' });
     const latestRevision = within(history).getAllByRole('row')[1];
     expect(
-      within(latestRevision).getByRole('link', { name: '2026-11-30' }),
+      within(latestRevision).getByRole('link', { name: '2026-12-01' }),
     ).toBeInTheDocument();
     expect(latestRevision).toHaveTextContent(
-      'Disclosed Cloudflare’s role in handling website traffic and corrected the description of Gravatar use.',
+      'Clarified how members can share their Nostr identity and when apps can look up their public key.',
     );
     const previousRevision = within(history).getByRole('row', {
       name: /2026-11-01/,
@@ -146,14 +146,16 @@ describe('<Privacy />', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Nostroots and Nostr' }),
+      screen.getByRole('heading', { name: 'Nostr identity' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'External services' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Nostroots privacy policy' }),
-    ).toHaveAttribute('href', 'https://nos.trustroots.org/privacy/');
+      screen.getByText(
+        /if your account is confirmed and your profile is public/i,
+      ),
+    ).toBeVisible();
     for (const link of screen.getAllByRole('link', {
       name: 'Account settings',
     })) {

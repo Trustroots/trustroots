@@ -12,10 +12,8 @@ import { VOLUNTEERING_COLOUR } from './constants';
 import type { SearchFilters } from '../utils/search-filters';
 
 interface SearchSidebarFiltersProps {
-  communityNotesEnabled: boolean;
   filters: SearchFilters;
   onCloseSidebar: () => void;
-  onCommunityNotesToggle: () => void;
   onFiltersChange: (filters: Partial<SearchFilters>) => void;
   onlineInPast6Months: boolean;
   onOnlineInPast6MonthsChange: () => void;
@@ -23,10 +21,8 @@ interface SearchSidebarFiltersProps {
 }
 
 export default function SearchSidebarFilters({
-  communityNotesEnabled,
   filters,
   onCloseSidebar,
-  onCommunityNotesToggle,
   onFiltersChange,
   onlineInPast6Months,
   onOnlineInPast6MonthsChange,
@@ -65,23 +61,6 @@ export default function SearchSidebarFilters({
             }
           >
             Offers volunteering
-          </SearchFilterSwitch>
-        </div>
-        <div className="form-group">
-          <SearchFilterSwitch
-            checked={communityNotesEnabled && !connectionsOnly}
-            count={
-              communityNotesEnabled && !connectionsOnly
-                ? visibleMapCounts?.communityNotes
-                : undefined
-            }
-            disabled={connectionsOnly}
-            onChange={() => {
-              track('search_filter_changed', { filter: 'community_notes' });
-              onCommunityNotesToggle();
-            }}
-          >
-            Community Notes <small className="text-muted">via Nostroots</small>
           </SearchFilterSwitch>
         </div>
       </div>

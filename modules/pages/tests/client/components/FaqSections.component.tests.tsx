@@ -51,13 +51,8 @@ describe('FAQ page sections', () => {
       screen.queryByRole('link', { name: 'Read more' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Nostroots mobile app' }),
-    ).toHaveAttribute('href', 'https://nos.trustroots.org/');
-    expect(screen.getByRole('link', { name: 'Nostroots' })).toHaveAttribute(
-      'href',
-      'https://nos.trustroots.org/',
-    );
-    expect(screen.getByText(/not a traditional forum/i)).toBeInTheDocument();
+      screen.queryByRole('link', { name: /Nostroots/i }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'account page' })).toHaveAttribute(
       'href',
       '/profile/edit/account#remove',
@@ -127,20 +122,16 @@ describe('FAQ page sections', () => {
     expect(
       screen.getByRole('heading', { name: 'Is Trustroots open source?' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/active development again/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'issue tracker' })).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'React Native app issue' }),
     ).toHaveAttribute(
       'href',
       'https://github.com/Trustroots/Trustroots-React-Native/issues/17',
     );
-    expect(screen.getByRole('link', { name: 'Nostroots' })).toHaveAttribute(
-      'href',
-      'https://nos.trustroots.org/',
-    );
     expect(
-      screen.getByRole('link', { name: 'Nostroots repository' }),
-    ).toHaveAttribute('href', 'https://github.com/Trustroots/nostroots');
+      screen.getByRole('link', { name: 'Trustroots repository' }),
+    ).toHaveAttribute('href', 'https://github.com/Trustroots/trustroots');
   });
 
   it('renders bugs-and-features FAQ text', () => {
@@ -161,9 +152,5 @@ describe('FAQ page sections', () => {
     expect(screen.queryByText(/search bar/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/sign up at Github/i)).not.toBeInTheDocument();
     expect(screen.getByText(/active development again/i)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Nostroots' })).toHaveAttribute(
-      'href',
-      'https://nos.trustroots.org/',
-    );
   });
 });

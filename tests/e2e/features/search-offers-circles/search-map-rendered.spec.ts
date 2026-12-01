@@ -6,17 +6,13 @@ import {
   test as base,
   useElementScreenshot,
 } from '../../support/fixtures.mts';
-import { finalizeEvent, type VerifiedEvent } from 'nostr-tools';
-import { OpenLocationCode } from 'open-location-code';
 import type { Page } from '@playwright/test';
-import { installNostrRelayStub } from '../../support/nostr.mts';
 
 import { SEEDED_MEMBERS, signInViaApi } from '../../support/helpers.mts';
 import {
   blockUnexpectedMapNetwork,
   prepareRasterMap,
   seedMapState,
-  stubNostrAuthorVisibility,
   useMapProviderHar,
   useMapRouteFixtures,
   waitForSearchMap,
@@ -52,8 +48,6 @@ declare global {
 
 const berlin = SEEDED_MEMBERS[0];
 const mapCanvas = '.search-map-container .maplibregl-canvas';
-const communityNotePlusCode = '9F4MG82G+7Q';
-const communityNoteText = 'E2E community note: quiet courtyard with good tea.';
 
 async function mockDeviceLocation(
   page: Page,
@@ -270,64 +264,6 @@ async function expectWheelZoomAfterNavigation(
 }
 
 /** Click the rendered map at a coordinate, using MapLibre's 512px world. */
-async function clickMapAt(
-  page: Page,
-  latitude: number,
-  longitude: number,
-  offsetX = 0,
-): Promise<void> {
-  const surface = page.locator(mapCanvas);
-  const box = await surface.boundingBox();
-  expectPresent(box, 'map canvas should have a layout box');
-  const map = page.locator('.search-map');
-  const [centreLatitude, centreLongitude, zoom] = await Promise.all(
-    ['data-map-latitude', 'data-map-longitude', 'data-map-zoom'].map(
-      async name => Number(await map.getAttribute(name)),
-    ),
-  );
-  const worldSize = 512 * 2 ** zoom;
-  const project = (lat: number, lng: number) => [
-    ((lng + 180) / 360) * worldSize,
-    ((1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) /
-      2) *
-      worldSize,
-  ];
-  const [centreX, centreY] = project(centreLatitude, centreLongitude);
-  const [x, y] = project(latitude, longitude);
-  await surface.click({
-    position: {
-      x: box.width / 2 + x - centreX + offsetX,
-      y: box.height / 2 + y - centreY,
-    },
-  });
-}
-
-async function showCommunityNotesSidebar(
-  page: Page,
-  events: VerifiedEvent[],
-): Promise<void> {
-  await stubNostrAuthorVisibility(
-    page,
-    events.map(event => event.pubkey),
-  );
-  await installNostrRelayStub(page, { events });
-
-  await page.goto('/search');
-  await waitForSearchMap(page);
-  const plusCode = events[0].tags.find(tag => tag[0] === 'l')![1];
-  const area = new OpenLocationCode().decode(plusCode);
-  // A note cluster covers the seeded Berlin host pin, which wins clicks on
-  // overlapping points, so click the cluster's far side from the host.
-  const offsetX = events.length > 1 ? -15 : 0;
-  // Notes arrive from the relay after the map loads; retry until one opens.
-  await expect(async () => {
-    await clickMapAt(page, area.latitudeCenter, area.longitudeCenter, offsetX);
-    await expect(page.locator('.community-notes-sidebar')).toBeVisible({
-      timeout: 1000,
-    });
-  }).toPass({ timeout: 30000 });
-}
-
 test.describe('rendered search map feature coverage', () => {
   test.beforeEach(
     async ({ context, page, request, mapZoom, browser }, testInfo) => {
@@ -598,39 +534,6 @@ test.describe('rendered search map feature coverage', () => {
     });
   });
 
-  test('selecting a host beneath an overlapping community-note cluster preserves zoom', async ({
-    page,
-  }, testInfo) => {
-    annotateFeature(testInfo, 'search.map', [
-      'An individual host pin remains selectable beneath an overlapping note cluster.',
-      'Selecting the host does not expand the overlapping cluster.',
-    ]);
-    const plusCodes = [52.519, 52.52, 52.521].map(latitude =>
-      new OpenLocationCode().encode(latitude, 13.405, 10),
-    );
-    const events = plusCodes.map((plusCode, index) =>
-      finalizeEvent(
-        {
-          content: `Synthetic map note ${index + 1}`,
-          created_at: 1700000000 + index,
-          kind: 30397,
-          tags: [['l', plusCode, 'open-location-code']],
-        },
-        new Uint8Array(32).fill(1),
-      ),
-    );
-    const authors = [...new Set(events.map(event => event.pubkey))];
-    await stubNostrAuthorVisibility(page, authors);
-    await installNostrRelayStub(page, { events });
-    const visibilityResponse = page.waitForResponse(response =>
-      response.url().includes('/api/nostr/author-visibility?'),
-    );
-
-    await page.goto('/search');
-    await visibilityResponse;
-    await expectCentreHostPinPreservesZoom(page);
-  });
-
   // Seed each starting zoom once. Persisted viewport updates are debounced,
   // so driving a long wheel sequence towards a boundary can read stale zoom.
   for (const zoom of [6, 2]) {
@@ -802,40 +705,35 @@ test.describe('rendered search map feature coverage', () => {
     }).toPass({ timeout: 20000 });
   });
 
-  test('Community Notes search filter is enabled by default and persists changes', async ({
+  test('ignores a saved Community Notes preference on the web map', async ({
     page,
   }, testInfo) => {
     annotateFeature(testInfo, 'search.map', [
-      'Community Notes filter is enabled by default and persists changes.',
-      'Nostroots community note relay requests are isolated from external network.',
+      'Legacy note preferences leave the offers map usable.',
     ]);
-
-    await installNostrRelayStub(page);
-    await page.goto('/search');
-
-    const mapContent = page.getByRole('group', { name: 'Map content' });
-    const filterLabel = mapContent
-      .locator('label')
-      .filter({ hasText: 'Community Notes' });
-    const checkbox = filterLabel.locator('input[type="checkbox"]');
-
-    await expect(mapContent.getByText('Meetups', { exact: true })).toHaveCount(
-      0,
+    await page.addInitScript(
+      id =>
+        localStorage.setItem(
+          'search.filters.' + id,
+          JSON.stringify({ communityNotes: true }),
+        ),
+      berlin.id,
     );
-    await expect(filterLabel).toBeVisible();
-    await expect(checkbox).toBeChecked();
-
-    await filterLabel.click();
-    await expect(checkbox).not.toBeChecked();
-
-    await page.reload();
-    await expect(filterLabel).toBeVisible();
-    await expect(checkbox).not.toBeChecked();
-
-    await filterLabel.click();
-    await expect(checkbox).toBeChecked();
+    const relayConnections: string[] = [];
+    page.on('websocket', socket => relayConnections.push(socket.url()));
+    await page.goto('/search');
+    await waitForSearchMap(page);
+    await expect(
+      page.getByRole('group', { name: 'Map content' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('checkbox', { name: /community notes/i }),
+    ).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Nostroots' })).toHaveCount(0);
+    expect(
+      relayConnections.filter(url => url.includes('relay.trustroots.org')),
+    ).toEqual([]);
   });
-
   test('turning Hosts off keeps meetup offers in the map request', async ({
     context,
     page,
@@ -872,165 +770,6 @@ test.describe('rendered search map feature coverage', () => {
     expect(response.headers()['ratelimit-policy']).toContain('q=60; w=60;');
   });
 
-  test('clicking a Community Note marker opens its thread', async ({
-    page,
-  }, testInfo) => {
-    annotateFeature(testInfo, 'search.map', [
-      'A Community Note marker opens its thread in the results sidebar.',
-    ]);
-
-    const signedNote = finalizeEvent(
-      {
-        content: communityNoteText,
-        created_at: 1700000000,
-        kind: 30397,
-        tags: [['l', '9F4MGCC4+22', 'open-location-code']],
-      },
-      new Uint8Array(32).fill(1),
-    );
-    await showCommunityNotesSidebar(page, [signedNote]);
-
-    const sidebar = page.locator('.community-notes-sidebar');
-    await expect(sidebar).toBeVisible();
-    await expect(sidebar.getByText(communityNoteText)).toBeVisible();
-  });
-
-  test('visible Community Note threads can be reopened from the Results list', async ({
-    page,
-  }, testInfo) => {
-    annotateFeature(testInfo, 'search.map', [
-      'Visible Community Note threads appear in the Results list.',
-      'Selecting a listed thread opens its notes in the sidebar.',
-    ]);
-    const signedNote = finalizeEvent(
-      {
-        content: communityNoteText,
-        created_at: 1700000000,
-        kind: 30397,
-        tags: [['l', communityNotePlusCode, 'open-location-code']],
-      },
-      new Uint8Array(32).fill(1),
-    );
-    await showCommunityNotesSidebar(page, [signedNote]);
-
-    await page.getByRole('button', { name: 'Back to results' }).click();
-    const threadButton = page.getByRole('button', {
-      name: `Open community note thread at ${communityNotePlusCode}`,
-    });
-    await expect(threadButton).toBeVisible();
-    await threadButton.click();
-    await expect(page.locator('.community-notes-sidebar')).toBeVisible();
-    await expect(
-      page.locator('.community-notes-sidebar').getByText(communityNoteText),
-    ).toBeVisible();
-  });
-
-  test('Community Notes are visible and controllable on mobile maps', async ({
-    page,
-  }, testInfo) => {
-    annotateFeature(testInfo, 'search.map', [
-      'Mobile maps expose Community Notes in the Filters panel.',
-      'The filter reflects the default-enabled Community Notes setting.',
-    ]);
-
-    await page.setViewportSize({ width: 375, height: 667 });
-    await installNostrRelayStub(page);
-    await page.goto('/search');
-
-    const placeButton = page.getByRole('button', { name: 'Search places' });
-    const filtersButton = page
-      .locator('.search-map-meta button')
-      .filter({ hasText: 'Filters' });
-    await expect(placeButton).toBeVisible();
-    await expect(filtersButton).toBeVisible();
-    const placeBounds = await placeButton.boundingBox();
-    const filtersBounds = await filtersButton.boundingBox();
-    expectPresent(placeBounds);
-    expectPresent(filtersBounds);
-    expect(placeBounds.y).toBe(filtersBounds.y);
-    expect(placeBounds.height).toBeLessThanOrEqual(46);
-    expect(filtersBounds.height).toBeLessThanOrEqual(46);
-    await expect(page.locator('.search-map-container')).toBeVisible();
-
-    await filtersButton.click();
-
-    const filterLabel = page
-      .locator('.search-sidebar-filters label')
-      .filter({ hasText: 'Community Notes' });
-    const checkbox = filterLabel.locator('input[type="checkbox"]');
-
-    await expect(filterLabel).toHaveCount(1);
-    await expect(filterLabel).toBeVisible();
-    await expect(checkbox).toBeChecked();
-
-    await filterLabel.click();
-    await expect(checkbox).not.toBeChecked();
-  });
-
-  test('Community Notes sidebar opens the Nostroots action modal', async ({
-    page,
-  }, testInfo) => {
-    annotateFeature(testInfo, 'search.map', [
-      'Community Notes sidebar displays a plus-code thread.',
-      'Reply action opens the Nostroots action-gate modal.',
-    ]);
-    useElementScreenshot(testInfo, '.search-sidebar-container');
-
-    const noteEvents = [
-      communityNoteText,
-      'E2E community note: late trains but friendly locals.',
-    ].map((content, index) =>
-      finalizeEvent(
-        {
-          content,
-          created_at: 1700000000 - index * 3600,
-          kind: 30397,
-          tags: [
-            ['l', communityNotePlusCode, 'open-location-code'],
-            [
-              'p',
-              '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
-            ],
-          ],
-        },
-        new Uint8Array(32).fill(1),
-      ),
-    );
-    await showCommunityNotesSidebar(page, noteEvents);
-
-    const sidebar = page.locator('.community-notes-sidebar');
-    await expect(sidebar).toBeVisible();
-    await expect(
-      sidebar.getByRole('heading', { name: /Community Notes/ }),
-    ).toBeVisible();
-    await expect(sidebar.getByText(communityNotePlusCode)).toBeVisible();
-    await expect(sidebar.getByText(communityNoteText)).toBeVisible();
-    await expect(sidebar.getByText('via Nostroots')).toBeVisible();
-    await expect(
-      sidebar.locator('.community-notes-sidebar-note').first(),
-    ).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await expect(
-      page.locator('.search-sidebar-tabs').getByRole('tab').first(),
-    ).toHaveCSS('color', 'rgb(51, 51, 51)');
-
-    await sidebar.getByRole('button', { name: 'Reply' }).click();
-
-    const dialog = page.getByRole('dialog', { name: 'Get Nostroots' });
-    await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByRole('link', { name: 'Download for iOS' }),
-    ).toBeVisible();
-    await expect(
-      dialog.getByRole('link', { name: 'Download for Android' }),
-    ).toBeVisible();
-    await expect(
-      dialog.getByRole('link', { name: 'Open web app' }),
-    ).toBeVisible();
-
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-  });
-
   test('search map stays usable when offers fixture is empty', async ({
     context,
     page,
@@ -1040,8 +779,6 @@ test.describe('rendered search map feature coverage', () => {
     ]);
 
     await useMapRouteFixtures(context, { offers: 'empty-offers.json' });
-    await stubNostrAuthorVisibility(page, []);
-    await installNostrRelayStub(page, { events: [] });
     await page.goto('/search');
     await waitForSearchMap(page);
 
@@ -1335,20 +1072,17 @@ test.describe('rendered search map feature coverage', () => {
       .poll(() => page.evaluate(() => window.__deviceLocationRequests))
       .toBe(0);
 
-    const mapContent = page.getByRole('group', { name: 'Map content' });
-    const communityNotes = mapContent
-      .locator('label')
-      .filter({ hasText: 'Community Notes' })
-      .locator('input[type="checkbox"]');
-    await expect(communityNotes).toBeChecked();
-    await communityNotes.locator('..').click();
-    await expect(communityNotes).not.toBeChecked();
+    const volunteering = page.getByRole('checkbox', {
+      name: 'Offers volunteering',
+    });
+    await volunteering.check();
+    await expect(volunteering).toBeChecked();
 
     await page.goto('/search?offer=665100000000000000000001');
     await waitForSearchMap(page);
     await expect(page).toHaveURL(/offer=665100000000000000000001/);
     await page.getByRole('tab', { name: /Filters/ }).click();
-    await expect(communityNotes).not.toBeChecked();
+    await expect(volunteering).toBeChecked();
     await expect
       .poll(() => page.evaluate(() => window.__deviceLocationRequests))
       .toBe(0);
@@ -1369,7 +1103,7 @@ test.describe('rendered search map feature coverage', () => {
       )
       .toMatchObject({ latitude: 0, longitude: 0, zoom: 13 });
     await expect(page).not.toHaveURL(/offer=/);
-    await expect(communityNotes).not.toBeChecked();
+    await expect(volunteering).toBeChecked();
     expect(
       await page.evaluate(() => window.__deviceLocationRequestOptions),
     ).toMatchObject({

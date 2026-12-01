@@ -5,7 +5,6 @@ import { readOutreachSource } from '@trustroots/analytics/client';
 import SearchSidebarResults, {
   OfferDescription,
   formatAge,
-  type CommunityNoteSummary,
   type SearchResultOffer,
 } from '@/modules/search/client/components/SearchSidebarResults.component';
 
@@ -22,23 +21,6 @@ vi.mock('@/modules/users/client/components/Avatar.component', () => ({
   __esModule: true,
   default: () => <span data-testid="avatar" />,
 }));
-
-vi.mock(
-  '@/modules/search/client/components/CommunityNotesSidebar.component',
-  () => ({
-    __esModule: true,
-    default: ({ plusCode }: { plusCode?: string | null }) => (
-      <div data-testid="community-notes-sidebar">{plusCode}</div>
-    ),
-  }),
-);
-
-function noteEvent(partial: {
-  id: string;
-  content?: string;
-}): CommunityNoteSummary['notes'][number] {
-  return partial as CommunityNoteSummary['notes'][number];
-}
 
 describe('<SearchSidebarResults />', () => {
   it.each([undefined, false, true])(
@@ -110,7 +92,7 @@ describe('<SearchSidebarResults />', () => {
       screen.getByRole('region', { name: 'Search results' }),
     ).toHaveAttribute('aria-busy', 'false');
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Offers in this map area: 0. Community note threads: 0.',
+      'Offers in this map area: 0.',
     );
   });
 
@@ -204,36 +186,11 @@ describe('<SearchSidebarResults />', () => {
     );
 
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Offers in this map area: 1. Community note threads: 0.',
+      'Offers in this map area: 1.',
     );
     expect(screen.getByText('Can host')).toBeInTheDocument();
 
     expect(onOfferSelect).toHaveBeenCalledWith(visibleOffer);
-  });
-
-  it('lists visible community note threads and opens the selected thread', () => {
-    const onCommunityNoteSelect = vi.fn();
-    const thread: CommunityNoteSummary = {
-      plusCode: '9F2X+XX',
-      notes: [noteEvent({ id: 'note-1', content: 'A useful local note' })],
-    };
-
-    render(
-      <SearchSidebarResults
-        communityNoteThreads={[thread]}
-        onCommunityNoteSelect={onCommunityNoteSelect}
-        onCloseSidebar={vi.fn()}
-      />,
-    );
-
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: /community note thread at 9f2x\+xx/i,
-      }),
-    );
-
-    expect(onCommunityNoteSelect).toHaveBeenCalledWith(thread);
-    expect(screen.getByText(/a useful local note/i)).toBeInTheDocument();
   });
 
   it('labels a meet result by username when the profile has no display name', () => {
@@ -261,64 +218,12 @@ describe('<SearchSidebarResults />', () => {
     );
   });
 
-  it('keeps a community note result usable when its location or text is missing', () => {
-    const onCommunityNoteSelect = vi.fn();
-    const thread: CommunityNoteSummary = {
-      plusCode: null,
-      notes: [noteEvent({ id: 'unlocated-note' })],
-    };
-
-    render(
-      <SearchSidebarResults
-        communityNoteThreads={[thread]}
-        onCommunityNoteSelect={onCommunityNoteSelect}
-        onCloseSidebar={vi.fn()}
-      />,
-    );
-
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Open community note thread at map location',
-      }),
-    );
-    expect(screen.getByText('Open note thread')).toBeInTheDocument();
-    expect(onCommunityNoteSelect).toHaveBeenCalledWith(thread);
-  });
-
-  it('still lists a community note thread when it has no plus code or note id', () => {
-    const onCommunityNoteSelect = vi.fn();
-    const thread = {
-      plusCode: null,
-      notes: [{}],
-    } as CommunityNoteSummary;
-
-    render(
-      <SearchSidebarResults
-        communityNoteThreads={[thread]}
-        onCommunityNoteSelect={onCommunityNoteSelect}
-        onCloseSidebar={vi.fn()}
-      />,
-    );
-
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Open community note thread at map location',
-      }),
-    );
-    expect(onCommunityNoteSelect).toHaveBeenCalledWith(thread);
-  });
-
   it('allows optional result callbacks to be omitted', () => {
     const result: SearchResultOffer = {
       _id: 'offer-optional-callback',
       type: 'host',
       user: { username: 'anonymous-host' },
     };
-    const noteThread: CommunityNoteSummary = {
-      plusCode: '9F2X+XX',
-      notes: [noteEvent({ id: 'note-optional-callback' })],
-    };
-
     const offerList = render(
       <SearchSidebarResults offers={[result]} onCloseSidebar={vi.fn()} />,
     );
@@ -326,17 +231,6 @@ describe('<SearchSidebarResults />', () => {
       screen.getByRole('button', { name: /open hosting offer from/i }),
     );
     offerList.unmount();
-
-    const noteList = render(
-      <SearchSidebarResults
-        communityNoteThreads={[noteThread]}
-        onCloseSidebar={vi.fn()}
-      />,
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: /community note thread/i }),
-    );
-    noteList.unmount();
 
     render(
       <SearchSidebarResults
@@ -412,22 +306,10 @@ describe('<SearchSidebarResults />', () => {
     expect(screen.getByText(/updated/i)).toBeInTheDocument();
   });
 
-  it('renders community notes and closes from the mobile button', () => {
+  it('closes from the mobile button', () => {
     const onCloseSidebar = vi.fn();
 
-    render(
-      <SearchSidebarResults
-        communityNote={{
-          notes: [noteEvent({ id: 'note-1' })],
-          plusCode: '9F2X+XX',
-        }}
-        onCloseSidebar={onCloseSidebar}
-      />,
-    );
-
-    expect(screen.getByTestId('community-notes-sidebar')).toHaveTextContent(
-      '9F2X+XX',
-    );
+    render(<SearchSidebarResults onCloseSidebar={onCloseSidebar} />);
 
     fireEvent.click(screen.getByRole('button', { name: /back to map/i }));
 

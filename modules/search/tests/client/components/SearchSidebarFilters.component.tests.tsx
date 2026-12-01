@@ -75,16 +75,13 @@ const render = (...[ui, options]: Parameters<typeof rtlRender>) =>
   rtlRender(ui, { wrapper: analytics.wrapper, ...options });
 
 const defaultProps: SidebarProps = {
-  communityNotesEnabled: true,
   filters: {
     tribes: ['cyclists'],
     types: ['host', 'meet'],
     languages: [],
     seen: { months: 6 },
-    communityNotes: true,
   },
   onCloseSidebar: vi.fn(),
-  onCommunityNotesToggle: vi.fn(),
   onFiltersChange: vi.fn(),
   onlineInPast6Months: true,
   onOnlineInPast6MonthsChange: vi.fn(),
@@ -105,14 +102,14 @@ describe('<SearchSidebarFilters />', () => {
       screen.getByRole('heading', { name: 'Circles' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('checkbox', { name: /community notes/i }),
-    ).toBeChecked();
+      screen.queryByRole('checkbox', { name: /community notes/i }),
+    ).toBeNull();
     expect(
       screen.getByRole('checkbox', { name: /online in the past 6 months/i }),
     ).toBeChecked();
   });
 
-  it('describes the displayed volunteering offers and note locations', () => {
+  it('describes the displayed volunteering offers', () => {
     render(
       <SearchSidebarFilters
         {...defaultProps}
@@ -121,7 +118,6 @@ describe('<SearchSidebarFilters />', () => {
           host: 5,
           meet: 0,
           volunteering: 3,
-          communityNotes: 2,
         }}
       />,
     );
@@ -129,9 +125,6 @@ describe('<SearchSidebarFilters />', () => {
     expect(
       screen.getByRole('checkbox', { name: 'Offers volunteering' }),
     ).toHaveAccessibleDescription('Map results 3');
-    expect(
-      screen.getByRole('checkbox', { name: /community notes/i }),
-    ).toHaveAccessibleDescription('Map results 2');
   });
 
   it('forwards filter changes from child controls', () => {
@@ -168,7 +161,7 @@ describe('<SearchSidebarFilters />', () => {
     ]);
   });
 
-  it('toggles confirmed contacts and temporarily hides community notes', () => {
+  it('toggles confirmed contacts', () => {
     const { rerender } = render(<SearchSidebarFilters {...defaultProps} />);
     const connectionsOnly = screen.getByRole('checkbox', {
       name: 'My connections only',
@@ -186,9 +179,6 @@ describe('<SearchSidebarFilters />', () => {
       />,
     );
     expect(connectionsOnly).toBeChecked();
-    const notes = screen.getByRole('checkbox', { name: /community notes/i });
-    expect(notes).not.toBeChecked();
-    expect(notes).toBeDisabled();
     fireEvent.click(connectionsOnly);
     expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({
       connectionsOnly: false,
@@ -246,12 +236,6 @@ describe('<SearchSidebarFilters />', () => {
           ...args: Parameters<SidebarProps['onFiltersChange']>
         ) => ReturnType<SidebarProps['onFiltersChange']>
       >();
-    const onCommunityNotesToggle =
-      vi.fn<
-        (
-          ...args: Parameters<SidebarProps['onCommunityNotesToggle']>
-        ) => ReturnType<SidebarProps['onCommunityNotesToggle']>
-      >();
     const onOnlineInPast6MonthsChange =
       vi.fn<
         (
@@ -269,25 +253,21 @@ describe('<SearchSidebarFilters />', () => {
       <SearchSidebarFilters
         {...defaultProps}
         onCloseSidebar={onCloseSidebar}
-        onCommunityNotesToggle={onCommunityNotesToggle}
         onFiltersChange={onFiltersChange}
         onOnlineInPast6MonthsChange={onOnlineInPast6MonthsChange}
       />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: /clear circles/i }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /community notes/i }));
     fireEvent.click(
       screen.getByRole('checkbox', { name: /online in the past 6 months/i }),
     );
     fireEvent.click(screen.getByRole('button', { name: /back to map/i }));
 
     expect(onFiltersChange).toHaveBeenCalledWith({ tribes: [] });
-    expect(onCommunityNotesToggle).toHaveBeenCalled();
     expect(onOnlineInPast6MonthsChange).toHaveBeenCalled();
     expect(onCloseSidebar).toHaveBeenCalled();
     expect(analytics.track.mock.calls).toEqual([
-      ['search_filter_changed', { filter: 'community_notes' }],
       ['search_filter_changed', { filter: 'online_recently' }],
     ]);
   });

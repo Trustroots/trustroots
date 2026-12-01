@@ -17,7 +17,6 @@ import * as locationApiModule from '@/modules/core/client/api/location.api';
 import * as tribesApiModule from '@/modules/tribes/client/api/tribes.api';
 import * as offersApiModule from '@/modules/offers/client/api/offers.api';
 import type { SearchResultOffer } from '@/modules/search/client/components/SearchSidebarResults.component';
-import type { Event as NostrEvent } from 'nostr-tools';
 import type { TribeSummary } from '@/modules/tribes/client/api/tribes.api';
 import type { MapPoint } from '@/modules/core/client/utils/location';
 import type { OfferReadPayload } from '@/modules/offers/shared/offer';
@@ -35,10 +34,6 @@ type SearchMapHarnessProps = Pick<
   | 'onDeviceLocationRequest'
 > & {
   onOfferOpen: (offer: Partial<SearchResultOffer>, recenter?: boolean) => void;
-  onCommunityNoteOpen: (note: {
-    notes: Partial<NostrEvent>[];
-    plusCode: string | null;
-  }) => void;
   onVisibleOffersChange: NonNullable<SearchMapProps['onVisibleOffersChange']>;
   onOfferClose: () => void;
 };
@@ -169,21 +164,10 @@ vi.mock('@/modules/users/client/components/Avatar.component', () => ({
   default: () => <span data-testid="avatar" />,
 }));
 
-vi.mock(
-  '@/modules/search/client/components/CommunityNotesSidebar.component',
-  () => ({
-    __esModule: true,
-    default: ({ plusCode }: { plusCode: string | null }) => (
-      <div data-testid="community-notes-sidebar">{plusCode}</div>
-    ),
-  }),
-);
-
 let searchMapProps: SearchMapHarnessProps = {
   filters: '{}',
   isUserPublic: false,
   onOfferOpen: () => {},
-  onCommunityNoteOpen: () => {},
   onVisibleOffersChange: () => {},
   onOfferClose: () => {},
 };
@@ -243,17 +227,6 @@ vi.mock('@/modules/search/client/components/SearchMap.component', () => ({
           type="button"
         >
           Preview invalid offer
-        </button>
-        <button
-          onClick={() =>
-            props.onCommunityNoteOpen({
-              notes: [{ id: 'note-1' }],
-              plusCode: '9F2X+XX',
-            })
-          }
-          type="button"
-        >
-          Preview community note
         </button>
         <button
           onClick={() =>
@@ -322,7 +295,6 @@ describe('<SearchPage />', () => {
       filters: '{}',
       isUserPublic: false,
       onOfferOpen: () => {},
-      onCommunityNoteOpen: () => {},
       onVisibleOffersChange: () => {},
       onOfferClose: () => {},
     };
@@ -959,7 +931,7 @@ describe('<SearchPage />', () => {
     });
   });
 
-  it('previews offers and community notes from map callbacks', async () => {
+  it('previews offers from map callbacks', async () => {
     renderSearchPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview offer' }));
@@ -970,17 +942,6 @@ describe('<SearchPage />', () => {
     expect(
       document.querySelector('.search-sidebar-container.is-offer-open'),
     ).toBeTruthy();
-
-    fireEvent.click(
-      screen.getByRole('button', { name: /preview community note/i }),
-    );
-
-    expect(screen.getByTestId('community-notes-sidebar')).toHaveTextContent(
-      '9F2X+XX',
-    );
-    expect(analytics.track).toHaveBeenCalledWith(
-      'search_community_note_opened',
-    );
 
     fireEvent.click(screen.getByRole('button', { name: /close offer/i }));
   });
@@ -1111,9 +1072,6 @@ describe('<SearchPage />', () => {
     fireEvent.click(screen.getByRole('button', { name: /types toggle/i }));
     expect(searchMapProps.filters).toContain('"types":["meet"]');
 
-    fireEvent.click(screen.getByRole('checkbox', { name: /community notes/i }));
-    expect(searchMapProps.filters).toContain('"communityNotes":false');
-
     fireEvent.click(
       screen.getByRole('checkbox', { name: /online in the past 6 months/i }),
     );
@@ -1126,7 +1084,6 @@ describe('<SearchPage />', () => {
     expect(searchParams.get('other')).toBe('1');
     expect(JSON.parse(searchParams.get('filters')!)).toMatchObject({
       types: ['meet'],
-      communityNotes: false,
       seen: { months: 24 },
       languages: ['fi'],
     });
@@ -1156,7 +1113,6 @@ describe('<SearchPage />', () => {
     expect(connections).toBeChecked();
     expect(JSON.parse(searchMapProps.filters)).toMatchObject({
       types: ['host'],
-      communityNotes: false,
       volunteering: true,
     });
 
@@ -1167,8 +1123,10 @@ describe('<SearchPage />', () => {
     expect(connections).not.toBeChecked();
     expect(JSON.parse(searchMapProps.filters)).toMatchObject({
       types: ['meet'],
-      communityNotes: true,
     });
+    expect(JSON.parse(searchMapProps.filters)).not.toHaveProperty(
+      'communityNotes',
+    );
   });
 
   it.each([
