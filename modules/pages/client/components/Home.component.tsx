@@ -131,7 +131,7 @@ function HomeMemberFeed() {
       <div className="home-member-feed" aria-busy={!feed}>
         {feed ? (
           <>
-            <HomeFeaturedNostrNotes memberView initialNotes={feed.notes} />
+            <HomeFeaturedNostrNotes initialNotes={feed.notes} />
             <HomeConnections connections={feed.connections} />
           </>
         ) : (
