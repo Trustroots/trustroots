@@ -527,6 +527,14 @@ const UserSchema = new Schema<
   publicReminderSent: {
     type: Date,
   },
+  publicReminderAttempts: {
+    type: Number,
+    select: false,
+  },
+  publicReminderAttemptedAt: {
+    type: Date,
+    select: false,
+  },
   welcomeSequenceSent: {
     type: Date,
   },

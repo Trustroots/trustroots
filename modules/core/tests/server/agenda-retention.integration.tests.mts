@@ -26,6 +26,7 @@ describe('Agenda delivery retention', function () {
       { ...terminal, name: 'send push message' },
       { ...terminal, failedAt: old, lockedAt: null, nextRunAt: null },
       { name: 'send email', failedAt: old },
+      { ...terminal, name: 'deliver signup reminder', failedAt: old },
     ];
     const protectedJobs = [
       { ...terminal, lastFinishedAt: cutoff },
@@ -38,6 +39,13 @@ describe('Agenda delivery retention', function () {
       { ...terminal, repeatAt: '3am' },
       { ...terminal, type: 'single' },
       { ...terminal, name: 'send experience reply reminder' },
+      {
+        ...terminal,
+        name: 'deliver signup reminder',
+        failedAt: old,
+        nextRunAt: now,
+      },
+      { ...terminal, name: 'deliver signup reminder', failedAt: now },
       { name: 'send email' },
     ];
     const { insertedIds } = await jobs.insertMany([
