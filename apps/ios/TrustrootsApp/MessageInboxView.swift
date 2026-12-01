@@ -258,6 +258,15 @@ struct ConversationView: View {
     @State private var conversationExperience: ConversationExperience?
     @State private var hasCheckedExperience = false
     @State private var showingExperienceForm = false
+    @State private var hostingMode = false
+    @State private var editingHosting = false
+    @State private var hostingGuests = 1
+    @State private var hostingArrival = ""
+    @State private var hostingDeparture = ""
+    @State private var hostingContext: HostingContext?
+    @State private var hostingContextError: String?
+    @State private var acknowledged = false
+    @State private var contextRequest = UUID()
 
     private let api = TrustrootsAPI()
     private let drafts = PilotMessageDraftStore()
@@ -269,7 +278,7 @@ struct ConversationView: View {
                 PilotMessage(
                     id: message.id,
                     author: MemberIdentityText(member: message.userFrom).primary,
-                    content: message.displayText,
+                    content: [message.displayText, message.hostingDetails?.summary].compactMap { $0 }.joined(separator: "\n"),
                     outgoing: message.isFrom(username: key?.username)
                 )
             },
@@ -280,6 +289,20 @@ struct ConversationView: View {
             sendError: sendError ?? draftError,
             experience: experienceAction?.title,
             canShareExperience: experienceAction?.canShare == true,
+            hostingLabel: hostingMode ? "Edit hosting details" : "Add hosting details",
+            hostingReady: !hostingMode || hostingReady,
+            showHostingReplies: HostingReplyPolicy.shouldShow(messages: messages, username: key?.username),
+            onEditHosting: {
+                hostingMode = true
+                editingHosting = true
+            },
+            onQuickReply: { accepted in
+                guard let key else { return }
+                let reply = accepted
+                    ? #"<p data-hosting="yes"><b><i>Yes, I can host!</i></b></p>"#
+                    : #"<p data-hosting="no"><b><i>Sorry I can't host</i></b></p>"#
+                Task { await sendMessage(for: key, quickReply: reply) }
+            },
             onDraft: { value in
                 guard let key, draftKey == key else { return }
                 draft = value
@@ -314,8 +337,51 @@ struct ConversationView: View {
         }
         .task(id: key) {
             guard let key else { return }
+            resetHosting()
+            editingHosting = false
             draft = drafts.load(key)
             await loadConversation(for: key)
+        }
+        .sheet(isPresented: $editingHosting) {
+            NavigationStack {
+                Form {
+                    if let hostingContext {
+                        Section {
+                            Text(hostingContext.description.plainText)
+                            Text("Please read the host’s description before sharing your visit details.")
+                            if hostingContext.acknowledgementRequired {
+                                Toggle("I have read this host’s hosting description and requirements.", isOn: $acknowledged)
+                            }
+                        }
+                    } else if let hostingContextError {
+                        Text(hostingContextError)
+                        Button("Retry") { contextRequest = UUID() }
+                    } else {
+                        ProgressView("Checking hosting details…")
+                    }
+                    Section {
+                        Stepper("Guests: \(hostingGuests)", value: $hostingGuests, in: 1...100)
+                        TextField("Arrival (YYYY-MM-DD, optional)", text: $hostingArrival)
+                        TextField("Departure (YYYY-MM-DD, optional)", text: $hostingDeparture)
+                        if let validation = HostingDetailsValidation.error(guests: hostingGuests, arrival: hostingArrival, departure: hostingDeparture) {
+                            Text(validation).foregroundStyle(.red)
+                        }
+                    }
+                    Button("Remove hosting details") {
+                        resetHosting()
+                        editingHosting = false
+                    }
+                }
+                .navigationTitle("Hosting details")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { editingHosting = false }.disabled(!hostingReady)
+                    }
+                }
+                .task(id: contextRequest) {
+                    if let key { await loadHostingContext(for: key) }
+                }
+            }
         }
         .sheet(isPresented: $showingExperienceForm) {
             if let key {
@@ -396,8 +462,43 @@ struct ConversationView: View {
         }
     }
 
-    private func sendMessage(for key: PilotMessageDraftStore.Key) async {
-        let content = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    private var hostingDetails: HostingMessageDetails? {
+        HostingDetailsValidation.details(guests: hostingGuests, arrival: hostingArrival, departure: hostingDeparture)
+    }
+
+    private var hostingReady: Bool {
+        guard let hostingContext, hostingDetails != nil else { return false }
+        return !hostingContext.acknowledgementRequired || acknowledged
+    }
+
+    private func resetHosting() {
+        hostingMode = false
+        hostingGuests = 1
+        hostingArrival = ""
+        hostingDeparture = ""
+        hostingContext = nil
+        hostingContextError = nil
+        acknowledged = false
+    }
+
+    private func loadHostingContext(for key: PilotMessageDraftStore.Key) async {
+        hostingContextError = nil
+        do {
+            let context = try await api.hostingContext(serverURLString: key.server, userID: key.recipientID)
+            guard !Task.isCancelled, draftKey == key, hostingMode else { return }
+            if context != hostingContext { acknowledged = false }
+            hostingContext = context
+        } catch {
+            guard !Task.isCancelled, draftKey == key, hostingMode else { return }
+            hostingContext = nil
+            hostingContextError = error.localizedDescription
+        }
+    }
+
+    private func sendMessage(for key: PilotMessageDraftStore.Key, quickReply: String? = nil) async {
+        let withHosting = quickReply == nil && hostingMode
+        guard !withHosting || hostingReady else { return }
+        let content = quickReply ?? draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard draftKey == key, !content.isEmpty, !isSending, !isLoading else { return }
         isSending = true
         sendError = nil
@@ -407,16 +508,26 @@ struct ConversationView: View {
             let sent = try await api.sendMessage(
                 serverURLString: key.server,
                 memberID: key.recipientID,
-                content: content
+                content: content,
+                hostingDescriptionAcknowledged: withHosting && hostingContext?.acknowledgementRequired == true ? acknowledged : nil,
+                hostingDetails: withHosting ? hostingDetails : nil
             )
             guard draftKey == key else { return }
             messages.removeAll { $0.id == sent.id }
             messages.insert(sent, at: 0)
-            draft = ""
-            storeDraft("", for: key)
+            if quickReply == nil {
+                draft = ""
+                storeDraft("", for: key)
+                resetHosting()
+            }
         } catch {
             guard draftKey == key else { return }
             sendError = error.localizedDescription
+            if withHosting, error as? TrustrootsAPIError == .hostingDescriptionAcknowledgementRequired {
+                acknowledged = false
+                hostingContext = nil
+                editingHosting = true
+            }
         }
     }
 }
@@ -431,6 +542,11 @@ private struct ComposeConversation: UIViewControllerRepresentable {
     let sendError: String?
     let experience: String?
     let canShareExperience: Bool
+    let hostingLabel: String
+    let hostingReady: Bool
+    let showHostingReplies: Bool
+    let onEditHosting: () -> Void
+    let onQuickReply: (Bool) -> Void
     let onDraft: (String) -> Void
     let onSend: () -> Void
     let onRetry: () -> Void
@@ -453,7 +569,10 @@ private struct ComposeConversation: UIViewControllerRepresentable {
             onDraft: { [weak coordinator] in coordinator?.view?.onDraft($0) },
             onSend: { [weak coordinator] in coordinator?.view?.onSend() },
             onRetry: { [weak coordinator] in coordinator?.view?.onRetry() },
-            onShareExperience: { [weak coordinator] in coordinator?.view?.onShareExperience() }
+            onShareExperience: { [weak coordinator] in coordinator?.view?.onShareExperience() },
+            onEditHosting: { [weak coordinator] in coordinator?.view?.onEditHosting() },
+            onAcceptHosting: { [weak coordinator] in coordinator?.view?.onQuickReply(true) },
+            onDeclineHosting: { [weak coordinator] in coordinator?.view?.onQuickReply(false) }
         )
     }
 
@@ -471,7 +590,10 @@ private struct ComposeConversation: UIViewControllerRepresentable {
             loadError: loadError,
             sendError: sendError,
             experience: experience,
-            canShareExperience: canShareExperience
+            canShareExperience: canShareExperience,
+            hostingLabel: hostingLabel,
+            hostingReady: hostingReady,
+            showHostingReplies: showHostingReplies
         )
     }
 }
