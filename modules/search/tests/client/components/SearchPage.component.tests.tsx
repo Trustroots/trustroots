@@ -1404,6 +1404,25 @@ describe('<SearchPage />', () => {
     expect(resultsTab).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('returns from offer details when arrow keys select Results', async () => {
+    renderSearchPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview offer' }));
+    expect(
+      await screen.findByRole('link', { name: /host person/i }),
+    ).toBeVisible();
+
+    const filters = screen.getByRole('tab', { name: /filters/i });
+    const results = screen.getByRole('tab', { name: /^results$/i });
+    fireEvent.click(filters);
+    act(() => filters.focus());
+    fireEvent.keyDown(filters, { key: 'ArrowRight' });
+
+    expect(results).toHaveAttribute('aria-selected', 'true');
+    expect(
+      screen.queryByRole('link', { name: /host person/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it('switches between the filters and results tabs directly', () => {
     renderSearchPage();
 
