@@ -111,13 +111,10 @@ export async function captureAgendaStorage(db: Db, now = new Date()) {
   for (const collection of collections) {
     if (collection.status !== 'available') continue;
     if (collection.name === 'agendaJobs' && inventory.status === 'fulfilled') {
-      collection.oldestCompletedAt = inventory.value.reduce<string | null>(
-        (oldest, { oldestCompletedAt }) =>
-          oldestCompletedAt && (!oldest || oldestCompletedAt < oldest)
-            ? oldestCompletedAt
-            : oldest,
-        null,
-      );
+      collection.oldestCompletedAt =
+        inventory.value
+          .map(({ oldestCompletedAt }) => oldestCompletedAt)
+          .sort()[0] ?? null;
     }
     if (
       collection.name === 'agendaJobsArchived' &&

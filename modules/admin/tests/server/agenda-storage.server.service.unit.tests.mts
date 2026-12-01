@@ -25,9 +25,10 @@ describe('Agenda storage service', () => {
     const jobs = {
       aggregate: sinon.stub().returns({
         toArray: async () => [
+          { oldestCompletedAt: '2024-01-02T00:00:00.000Z' },
+          { oldestCompletedAt: '2024-01-01T00:00:00.000Z' },
           { oldestCompletedAt: '2024-01-03T00:00:00.000Z' },
           { oldestCompletedAt: null },
-          { oldestCompletedAt: '2024-01-01T00:00:00.000Z' },
         ],
       }),
     };
@@ -77,6 +78,20 @@ describe('Agenda storage service', () => {
         ['agendaJobsArchived', '2023-01-01T00:00:00.000Z'],
       ],
     );
+    assert.deepEqual(archived.findOne.firstCall.args, [
+      {
+        disabled: { $ne: true },
+        lockedAt: null,
+        nextRunAt: null,
+        lastFinishedAt: { $type: 'date' },
+        $expr: { $lt: [{ $ifNull: ['$failedAt', null] }, '$lastFinishedAt'] },
+      },
+      {
+        projection: { _id: 0, lastFinishedAt: 1 },
+        sort: { lastFinishedAt: 1 },
+        maxTimeMS: 120_000,
+      },
+    ]);
   });
 
   it('queries only the retained UTC date range in newest first order', async () => {
@@ -222,5 +237,8 @@ describe('Agenda storage service', () => {
 
     await assert.rejects(captureAgendaStorage(db as never, now), error);
     assert.ok(history.updateOne.calledOnce);
+    const rows = history.updateOne.firstCall.args[1].$setOnInsert.collections;
+    assert.ok(!Object.hasOwn(rows[1], 'oldestCompletedAt'));
+    assert.equal(rows[0].oldestCompletedAt, null);
   });
 });
