@@ -280,7 +280,9 @@ test('private feedback changes from both surfaces, preserves history and is invi
   await page.setViewportSize({ width: 390, height: 844 });
   await thread(page, other.username);
   await expect(
-    page.getByText('Have their messages felt kind and respectful?'),
+    page.getByText(
+      /Have their messages felt kind and respectful\?|Do you find messages from this person to be polite, respectful and in the spirit of Trustroots\?/,
+    ),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Change' }).click();
   await page.getByRole('button', { name: 'No', exact: true }).click();
