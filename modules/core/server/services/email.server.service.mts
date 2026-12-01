@@ -504,7 +504,7 @@ function sendSignupEmailReminder(
   });
 
   // This will be the last reminder, mention that at the email subject line
-  if (user.publicReminderCount! + 1 === config.limits.maxSignupReminders) {
+  if (reminderCount === config.limits.maxSignupReminders) {
     params.subject = 'Last chance to complete your signup to Trustroots!';
   }
   service.renderEmailAndSend('signup-reminder', params, callback);

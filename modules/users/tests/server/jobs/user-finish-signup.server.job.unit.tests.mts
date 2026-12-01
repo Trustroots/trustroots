@@ -184,6 +184,10 @@ describe('Job: user finish signup unit tests', () => {
       },
     );
     await run();
+    assert.equal(
+      jobs[0].data.subject,
+      'Last chance to complete your signup to Trustroots!',
+    );
     assert.match(jobs[0].data.text, /This is our last reminder/);
   });
 
