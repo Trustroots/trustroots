@@ -140,6 +140,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
       (isUserPublic && matchesMediaQuery('(min-width: 768px)')),
   );
   const [isPlaceSearchVisible, setIsPlaceSearchVisible] = useState(false);
+  const selectedQueryRef = useRef<string | undefined>(undefined);
   const [searchQuery, setSearchQuery] = useState(
     parseLocationQuery(routeParams.location),
   );
@@ -650,6 +651,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
           <SearchPlaceInput
             onPlaceQueryChange={updatePlaceQuery}
             onPlaceSearch={onPlaceSearch}
+            selectedQueryRef={selectedQueryRef}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
           />
@@ -730,6 +732,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
             onPlaceSearch={onPlaceSearch}
             onTabSelect={setSidebarTab}
             onlineInPast6Months={onlineInPast6Months}
+            selectedQueryRef={selectedQueryRef}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             visibleMapCounts={visibleMapCounts}
