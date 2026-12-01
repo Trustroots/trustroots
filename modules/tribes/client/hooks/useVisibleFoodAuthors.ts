@@ -17,14 +17,12 @@ export function useVisibleFoodAuthors(items: { pubkey: string }[]) {
       ].sort(),
     [items],
   );
-  const { data, dataUpdatedAt } = useQuery({
+  const { data, isStale } = useQuery({
     queryKey: ['food-circle-visible-authors', authors],
     queryFn: ({ signal }) => fetchVisibleFoodAuthors(authors, signal),
     enabled: authors.length > 0,
     staleTime: FOOD_AUTHOR_VISIBILITY_TTL_MS,
     refetchInterval: FOOD_AUTHOR_VISIBILITY_TTL_MS,
   });
-  return dataUpdatedAt > Date.now() - FOOD_AUTHOR_VISIBILITY_TTL_MS
-    ? data
-    : undefined;
+  return isStale ? undefined : data;
 }

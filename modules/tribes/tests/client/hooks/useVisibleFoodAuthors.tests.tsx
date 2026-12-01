@@ -1,6 +1,6 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import {
   fetchVisibleFoodAuthors,
   FOOD_AUTHOR_VISIBILITY_TTL_MS,
@@ -67,6 +67,36 @@ it('hides expired cached visibility data when its refresh fails', async () => {
     ),
   );
   queryClient.clear();
+});
+
+it('hides mounted cached visibility data when its timed refresh fails', async () => {
+  vi.useFakeTimers();
+  try {
+    const key = 'ef'.repeat(32);
+    vi.mocked(fetchVisibleFoodAuthors)
+      .mockResolvedValueOnce([key])
+      .mockRejectedValue(new Error('offline'));
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { result, unmount } = renderVisibilityHook(queryClient, [
+      { pubkey: key },
+    ]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current).toEqual([key]);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FOOD_AUTHOR_VISIBILITY_TTL_MS + 1);
+    });
+    await waitFor(() => expect(result.current).toBeUndefined());
+    expect(fetchVisibleFoodAuthors).toHaveBeenCalledTimes(2);
+    unmount();
+    queryClient.clear();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 it('skips visibility requests when there are no valid authors', () => {
   const queryClient = new QueryClient({
