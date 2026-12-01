@@ -136,9 +136,9 @@ test.describe('seeded message flows', () => {
     await expect(
       page.getByText('Have their messages felt kind and respectful?'),
     ).toBeVisible();
-    await expect(
-      page.getByRole('region', { name: 'Meeting status' }),
-    ).toHaveText('Met in real life');
+    const meetingStatus = page.getByRole('region', { name: 'Meeting status' });
+    await expect(meetingStatus).toHaveText('Met in real life');
+    await captureSection(meetingStatus, 'conversation-meeting-badge-mobile');
     await expect(page.getByRole('textbox').last()).toBeVisible();
     await expect(page.locator('#messageReplySubmit')).toBeVisible();
   });
@@ -200,6 +200,12 @@ test.describe('seeded message flows', () => {
       await page.goto(`/messages/${member.username}`);
       await expect(indicator).toBeVisible();
       await expect(question).toHaveCount(0);
+      if (source === 'confirmation') {
+        await captureSection(
+          page.getByRole('region', { name: 'Meeting status' }),
+          'conversation-meeting-badge-desktop',
+        );
+      }
       await page.goto(`/profile/${viewer.username}/contacts`);
       const contact = page.locator('.member-card-surface').filter({
         has: page.getByText(`@${member.username}`, { exact: true }),
@@ -212,6 +218,9 @@ test.describe('seeded message flows', () => {
       await expect(
         contact.getByText('Met in real life', { exact: true }),
       ).toBeVisible();
+      if (source === 'confirmation') {
+        await captureSection(contact, 'contacts-meeting-badge');
+      }
       await expect(
         page.getByText(/Older contacts may have no badge/),
       ).toBeVisible();
