@@ -652,7 +652,7 @@ describe('<SearchPage />', () => {
     expect(
       await screen.findByRole('link', { name: /Host Person/ }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to results' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Results' }));
     expect(
       await screen.findByRole('table', { name: 'City hosts' }),
     ).toBeInTheDocument();

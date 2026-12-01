@@ -5,6 +5,7 @@ import React, { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { match, P } from 'ts-pattern';
 import { Badge } from '@trustroots/ui/Badge';
+import { CardLink } from '@trustroots/ui/CardLink';
 import { Button } from '@trustroots/ui/Button';
 import { rememberOutreachSource } from '@trustroots/analytics/client';
 
@@ -486,10 +487,9 @@ export default function SearchSidebarResults({
         <div
           aria-live="polite"
           aria-relevant="additions removals"
-          className="search-result member-card-surface"
+          className="search-result"
         >
-          <a
-            className="search-result-card"
+          <CardLink
             href={`/profile/${offer.user.username}`}
             onClick={() =>
               rememberOutreachSource(offer.user.username, 'search')
@@ -583,7 +583,7 @@ export default function SearchSidebarResults({
                 </ul>
               </div>
             )}
-          </a>
+          </CardLink>
         </div>
       )}
 
