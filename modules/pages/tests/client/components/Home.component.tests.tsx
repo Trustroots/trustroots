@@ -307,6 +307,9 @@ describe('<Home />', () => {
     expect(
       await screen.findByRole('link', { name: 'Join Trustroots now' }),
     ).toHaveAttribute('href', '/signup?tribe=hitchhikers');
+    expect(
+      screen.getByRole('link', { name: 'Join Trustroots' }),
+    ).toHaveAttribute('href', '/signup?tribe=hitchhikers');
   });
 
   it('uses legacy tribe route params for circle-specific signup links', async () => {
@@ -440,7 +443,7 @@ describe('<Home />', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('does not show the top join link for logged-in users', async () => {
+  it('hides both signup links for logged-in users', async () => {
     mockReadCircles.mockResolvedValueOnce([]);
     window.history.pushState({}, '', '/');
 
@@ -456,7 +459,7 @@ describe('<Home />', () => {
 
     expect(await screen.findByText('How does it work?')).toBeInTheDocument();
     expect(
-      screen.queryByRole('link', { name: 'Join Trustroots now' }),
+      screen.queryByRole('link', { name: /^Join Trustroots( now)?$/ }),
     ).not.toBeInTheDocument();
   });
 });

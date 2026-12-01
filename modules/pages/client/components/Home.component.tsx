@@ -20,7 +20,7 @@ import SiteFooter, {
 import type { PhotoCredit } from '@/modules/core/client/components/BoardCredits';
 import HomeConnections from './HomeConnections.component';
 import HomeFeaturedNostrNotes from './HomeFeaturedNostrNotes.component';
-import ManifestoText from './ManifestoText.component';
+import ManifestoBoard from './ManifestoBoard.component';
 import Screenshot from '@/modules/core/client/components/Screenshot';
 import screenshotProfilePng from '../img/screenshot-profile.png';
 import screenshotProfilePng2x from '../img/screenshot-profile-2x.png';
@@ -217,6 +217,7 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
     strict: false,
   });
   const circleRoute = circleRouteParam || tribeRouteParam;
+  const signupUrl = getSignupUrl(circleRoute);
 
   // @TODO change this to be based on UI language rather than browser locale
   const memberCount = new Intl.NumberFormat().format(140000);
@@ -305,7 +306,7 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
                     <Button
                       size="xl"
                       className="home-join tw:max-sm:hidden"
-                      render={<a href={getSignupUrl(circleRoute)} />}
+                      render={<a href={signupUrl} />}
                     >
                       {t('Join Trustroots now')}
                     </Button>
@@ -478,32 +479,12 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
         </div>
       </section>
 
-      {/* Manifesto */}
-      <Board
-        className="board-primary board-inset"
-        names="mountainforest"
-        id="manifesto"
-      >
-        <div className="tw:page-container">
-          <div className="tw:grid-row">
-            <div className="tw:md:grid-offset-3 tw:md:grid-col-6 text-center lead font-brand-light">
-              <ManifestoText></ManifestoText>
-              {!user && (
-                <p>
-                  <br />
-                  <br />
-                  <Button
-                    size="xl"
-                    render={<a href={getSignupUrl(circleRoute)} />}
-                  >
-                    {t('Join Trustroots')}
-                  </Button>
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      </Board>
+      <ManifestoBoard
+        user={user}
+        background="mountainforest"
+        signupUrl={signupUrl}
+        signupVariant="solid"
+      />
 
       {/* Footer */}
       <Board
