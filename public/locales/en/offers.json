@@ -24,5 +24,13 @@
   "Travelling? Organising an event?": "Travelling? Organising an event?",
   "Travelling? Organising an event? Just making a dinner and would like to invite people over?": "Travelling? Organising an event? Just making a dinner and would like to invite people over?",
   "Happy to meet": "Happy to meet",
-  "No meetups to show.": "No meetups to show."
+  "No meetups to show.": "No meetups to show.",
+  "{{count}} total_one": "{{count}} total",
+  "{{count}} total_other": "{{count}} total",
+  "{{count}} positive_one": "{{count}} positive",
+  "{{count}} positive_other": "{{count}} positive",
+  "{{count}} negative_one": "{{count}} negative",
+  "{{count}} negative_other": "{{count}} negative",
+  "{{count}} neutral_one": "{{count}} neutral",
+  "{{count}} neutral_other": "{{count}} neutral"
 }

@@ -147,6 +147,7 @@ function CityHostRow({
   translateStatus: (key: string) => string;
   onSelect: () => void;
 }) {
+  const { t } = useTranslation('offers');
   const { hosting } = getAvailability(host, translateStatus);
   const name = host.user.displayName || host.user.username;
   const kilometres = Math.round(
@@ -200,12 +201,24 @@ function CityHostRow({
       </td>
       <td className="tw:px-1.5 tw:text-xs">{activityLabels[host.activity]}</td>
       <td className="tw:px-2 tw:text-center tw:font-semibold tw:tabular-nums">
-        {host.experienceCount} total
+        {t('{{count}} total', { count: host.experienceCount })}
         {host.experienceCount > 0 && (
           <div className="tw:text-xs tw:font-normal tw:text-(--tr-secondary-text)">
-            <div>{host.recommendations.positive} positive</div>
-            <div>{host.recommendations.negative} negative</div>
-            <div>{host.recommendations.neutral} neutral</div>
+            <div>
+              {t('{{count}} positive', {
+                count: host.recommendations.positive,
+              })}
+            </div>
+            <div>
+              {t('{{count}} negative', {
+                count: host.recommendations.negative,
+              })}
+            </div>
+            <div>
+              {t('{{count}} neutral', {
+                count: host.recommendations.neutral,
+              })}
+            </div>
           </div>
         )}
       </td>
