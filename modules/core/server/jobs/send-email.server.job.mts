@@ -94,6 +94,7 @@ async function sendRenderedEmail(
         outcome = 'Queued email accepted by SMTP';
       } else if (mailMode === 'live') {
         throw Object.assign(
+          // Stryker disable next-line StringLiteral: Agenda receives only the sanitised ECONFIG classification.
           new Error('Live SMTP transport returned no accepted recipients'),
           {
             code: 'ECONFIG',

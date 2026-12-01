@@ -1,4 +1,5 @@
 import assert from 'assert';
+import sinon from 'sinon';
 import proxyquire from './../../../../testutils/server/mock-module.mts';
 import logRedaction from '@trustroots/logger/log-redaction';
 
@@ -157,6 +158,66 @@ describe('diagnostic log redaction', () => {
     assert.strictEqual(Object.keys(redactedObject).length, 1001);
   });
 
+  it('respects the prototype search limit and defaults to Error', () => {
+    let candidate = Object.create(null);
+    assert.deepStrictEqual(safeError(candidate), { name: 'Error' });
+    candidate.name = 'RangeError';
+    for (let depth = 1; depth <= 8; depth++) {
+      candidate = Object.create(candidate);
+      assert.deepStrictEqual(safeError(candidate), {
+        name: depth < 8 ? 'RangeError' : 'Error',
+      });
+    }
+  });
+
+  it('accepts only safe error codes and finite numeric statuses', () => {
+    for (const code of ['!EFAIL', 'EFAIL!', 'API_TOKEN', 'x', 42, ['EFAIL']]) {
+      assert.deepStrictEqual(safeError({ code, status: '503' }), {
+        name: 'Error',
+      });
+    }
+    assert.deepStrictEqual(safeError({ status: Infinity }), { name: 'Error' });
+  });
+
+  it('shares the entry budget across nested arrays', () => {
+    const wide = Array.from({ length: 1000 }, (_, index) => index);
+    assert.deepStrictEqual(redactMetadata({ items: wide }), {
+      items: [...wide.slice(0, 999), '[Omitted: metadata entry limit]'],
+    });
+    assert.deepStrictEqual(redactMetadata([wide, { last: true }]), [
+      [...wide.slice(0, 999), '[Omitted: metadata entry limit]'],
+      { '[omitted]': '[Omitted: metadata entry limit]' },
+    ]);
+  });
+
+  it('omits nested array contents at precisely eight levels', () => {
+    let input: unknown = { leaf: true };
+    let expected: unknown = '[Omitted: metadata depth limit]';
+    for (let depth = 0; depth < 8; depth++) {
+      input = [input];
+      expected = [expected];
+    }
+    assert.deepStrictEqual(redactMetadata(input), expected);
+  });
+
+  it('normalises punctuation in sensitive field names', () => {
+    assert.deepStrictEqual(redactMetadata({ 'Pass.Word': 'example' }), {
+      'Pass.Word': '[REDACTED]',
+    });
+  });
+
+  it('retains the descriptors of redacted metadata fields', () => {
+    assert.deepStrictEqual(
+      Object.getOwnPropertyDescriptor(redactMetadata({ id: 1 }), 'id'),
+      {
+        value: 1,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      },
+    );
+  });
+
   it('omits Error messages and stacks while retaining safe classification', () => {
     const error = Object.assign(new Error('recovery token: private-token'), {
       code: 'ETIMEDOUT',
@@ -283,6 +344,7 @@ describe('diagnostic log redaction', () => {
     assert.strictEqual(redacted.validDate, '2025-01-01T00:00:00.000Z');
     assert.strictEqual(redacted.invalidDate, '[Invalid Date]');
     const redactedSparse = safeArray(redacted.sparse);
+    assert.strictEqual(redactedSparse.length, 3);
     assert.strictEqual(redactedSparse[0], '[Accessor omitted]');
     assert.strictEqual(redactedSparse[1], '[Function]');
     assert.strictEqual(redactedSparse[2], undefined);
@@ -323,11 +385,23 @@ describe('diagnostic log redaction', () => {
         return returnValue;
       },
     };
-    const { default: logger } = await proxyquire<
-      typeof import('@trustroots/logger')
-    >(new URL(import.meta.resolve('@trustroots/logger')), {
-      winston,
-    });
+    const consoleLog = sinon.stub(console, 'log');
+    let logger: typeof import('@trustroots/logger').default;
+    try {
+      ({ default: logger } = await proxyquire<
+        typeof import('@trustroots/logger')
+      >(new URL(import.meta.resolve('@trustroots/logger')), { winston }));
+      assert.deepStrictEqual(consoleLog.args, [
+        ['Logger just started #SQrUgw'],
+      ]);
+    } finally {
+      consoleLog.restore();
+    }
+    assert.deepStrictEqual(
+      calls.map(call => call.args),
+      [['info', 'Logger started #a5fKSK']],
+    );
+    assert.strictEqual((configurations[0] as { level?: string }).level, 'info');
     calls.length = 0;
     assert.strictEqual(configurations.length, 1);
     assert.strictEqual(configurations[0].transports.length, 1);
@@ -361,5 +435,9 @@ describe('diagnostic log redaction', () => {
       error: { name: 'Error', code: 'EFAIL' },
     });
     assert.strictEqual(loggedArgs[3], callback);
+
+    const entry = { level: 'info', event: 'example' };
+    logger(entry);
+    assert.strictEqual(calls[1].args[0], entry);
   });
 });

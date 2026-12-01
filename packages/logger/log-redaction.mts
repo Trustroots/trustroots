@@ -82,20 +82,10 @@ function safeError(error: object): Record<string, unknown> {
       prototype = Object.getPrototypeOf(prototype);
       prototypeDepth += 1;
     }
-    for (const key of ['name', 'code', 'status']) {
-      const descriptor = Object.getOwnPropertyDescriptor(error, key);
-      if (
-        descriptor &&
-        Object.prototype.hasOwnProperty.call(descriptor, 'value') &&
-        ((key === 'name' && SAFE_ERROR_NAMES.has(descriptor.value)) ||
-          (key === 'code' && isSafeErrorCode(descriptor.value)) ||
-          (key === 'status' &&
-            typeof descriptor.value === 'number' &&
-            Number.isFinite(descriptor.value)))
-      ) {
-        result[key] = descriptor.value;
-      }
-    }
+    const code = Object.getOwnPropertyDescriptor(error, 'code')?.value;
+    if (isSafeErrorCode(code)) result.code = code;
+    const status = Object.getOwnPropertyDescriptor(error, 'status')?.value;
+    if (Number.isFinite(status)) result.status = status;
   } catch {
     return {
       name: 'Error',
@@ -117,7 +107,7 @@ function redactMetadata(value: unknown): unknown {
   const seen = new WeakSet();
   let visitedEntries = 0;
   function visit(item: unknown, depth: number): unknown {
-    if (item === null || item === undefined) return item;
+    if (item === null) return item;
     const itemType = typeof item;
     if (itemType !== 'object') {
       return itemType === 'function' ? '[Function]' : item;
@@ -125,10 +115,6 @@ function redactMetadata(value: unknown): unknown {
     let isArray;
     try {
       isArray = Array.isArray(item);
-    } catch {
-      return UNINSPECTABLE;
-    }
-    try {
       if (Buffer.isBuffer(item)) return BINARY;
     } catch {
       return UNINSPECTABLE;

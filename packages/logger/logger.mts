@@ -29,15 +29,13 @@ console.log('Logger just started #SQrUgw');
 // Keep Winston's existing arguments and return value, while sanitising any
 // object arguments before they reach a configured transport.
 function log(...args: unknown[]): winston.Logger {
-  for (let index = 1; index < args.length; index += 1) {
-    if (args[index] && typeof args[index] === 'object') {
-      args[index] = redactMetadata(args[index]);
-    }
-  }
+  const sanitised = args.map((value, index) =>
+    index && value && typeof value === 'object' ? redactMetadata(value) : value,
+  );
   const forwardLog = winston.log as (
     ...arguments_: unknown[]
   ) => winston.Logger;
-  return forwardLog.apply(winston, args);
+  return forwardLog.apply(winston, sanitised);
 }
 const service = log;
 export default service;
