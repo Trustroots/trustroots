@@ -1,0 +1,2 @@
+- [x] Show the photo editor link for signed-in members missing a photo.
+- [x] Cover visibility and navigation with client and browser tests.

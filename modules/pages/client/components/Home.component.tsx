@@ -1,6 +1,8 @@
 // External dependencies
 import { Trans, useTranslation } from 'react-i18next';
 import { useSearch } from '@tanstack/react-router';
+import { Alert } from '@trustroots/ui/Alert';
+import { hasProfilePhoto } from '@/modules/users/client/utils/profile-photo';
 import { Button } from '@trustroots/ui/Button';
 import { cn } from '@trustroots/ui/cn';
 import React, { useState, useEffect } from 'react';
@@ -102,7 +104,8 @@ interface HomeProps {
   user?: PageUser | null;
 }
 
-function HomeMemberFeed() {
+function HomeMemberFeed({ user }: { user: PageUser }) {
+  const { t } = useTranslation('users');
   const [feed, setFeed] = useState<{
     notes: FeaturedNostrNote[];
     connections: ConnectionsDiscovery;
@@ -129,6 +132,16 @@ function HomeMemberFeed() {
   return (
     <div className="tw:page-container">
       <div className="home-member-feed" aria-busy={!feed}>
+        {!hasProfilePhoto(user) && (
+          <Alert intent="info" role="note">
+            <a
+              className="tw:text-inherit tw:underline"
+              href="/profile/edit/photo"
+            >
+              {t('Add a profile photo')}
+            </a>
+          </Alert>
+        )}
         {feed ? (
           <>
             <HomeFeaturedNostrNotes initialNotes={feed.notes} />
@@ -206,7 +219,7 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
 
   return (
     <>
-      {user && <HomeMemberFeed key={user._id || user.username} />}
+      {user && <HomeMemberFeed key={user._id || user.username} user={user} />}
       {!user && (
         // TODO apply tr-boards-ignore-small attribute here and implement functionality in the Board.js controller
         <Board

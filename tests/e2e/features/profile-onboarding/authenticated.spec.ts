@@ -888,12 +888,21 @@ test.describe('authenticated member flows', () => {
     await expect(page).toHaveURL(/\/volunteering/);
   });
 
-  test('profile edit photo page is reachable', async ({ page }, testInfo) => {
+  test('a member without a photo can open the photo editor from home', async ({
+    page,
+  }, testInfo) => {
     annotateFeature(testInfo, 'profile.edit-photo', [
-      'Photo edit page is reachable.',
+      'Members without a photo can reach the photo editor from home.',
     ]);
 
-    await page.goto('/profile/edit/photo');
+    await page.goto('/');
+    const link = page.getByRole('link', { name: 'Add a profile photo' });
+    await expect(link).toBeInViewport();
+    await captureSection(
+      page.getByRole('note').filter({ has: link }),
+      'home-profile-photo-link',
+    );
+    await link.click();
 
     await expect(page).toHaveURL(/\/profile\/edit\/photo/);
     await expect(page).toHaveTitle(/Edit profile photo - Trustroots/);

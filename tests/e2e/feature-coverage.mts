@@ -1742,7 +1742,7 @@ const features = [
       ],
     },
     requiredScenarios: [
-      'Photo edit page is reachable.',
+      'Members without a photo can reach the photo editor from home.',
       'Members cannot select Gravatar through photo settings or the profile API.',
       'Existing Gravatar members retain their images until switching away permanently.',
       'Photo upload guidance shows the configured limit before selection.',
@@ -1755,7 +1755,10 @@ const features = [
       'Avatar endpoint returns uploaded or fallback image.',
     ],
     relatedSpecs: [
-      spec('authenticated.spec.js', 'profile edit photo page is reachable'),
+      spec(
+        'authenticated.spec.js',
+        'a member without a photo can open the photo editor from home',
+      ),
       spec('authenticated.spec.js', 'members cannot start using Gravatar'),
       spec(
         'authenticated.spec.js',

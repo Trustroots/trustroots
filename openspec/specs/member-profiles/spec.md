@@ -348,3 +348,17 @@ The web profile SHALL show the complete About me description on initial view, pr
 
 - **WHEN** a member opens an About me section containing a long, multi-paragraph description
 - **THEN** all paragraphs are displayed in order with their supported formatting without any expansion action
+
+### Requirement: Home page profile photo link
+
+The web home page SHALL show a link to the profile photo editor above the member feed for signed-in members who have no configured photo.
+
+#### Scenario: Member without a photo opens the home page
+
+- **WHEN** a signed-in member without a photo follows the link
+- **THEN** the profile photo editor opens
+
+#### Scenario: Photo link is unnecessary
+
+- **WHEN** a visitor is signed out or a member has a configured photo
+- **THEN** the home page omits the photo editor link
