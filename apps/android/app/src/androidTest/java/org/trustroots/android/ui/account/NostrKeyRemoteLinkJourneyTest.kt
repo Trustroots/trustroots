@@ -55,7 +55,8 @@ class NostrKeyRemoteLinkJourneyTest {
 
         LocalTransportFixture { request ->
             when (request.method to request.path) {
-                "GET" to "/api/users/$username" -> LocalTransportFixture.Response(profile.toString())
+                "GET" to "/api/mobile/v0/profiles/$username" ->
+                    LocalTransportFixture.Response(JSONObject().put("profile", profile).toString())
                 "POST" to "/api/mobile/v0/profile/nostr/challenge" -> {
                     challenges.incrementAndGet()
                     val challenge = JSONObject().put("kind", 27235)
