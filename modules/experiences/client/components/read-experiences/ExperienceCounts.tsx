@@ -52,37 +52,6 @@ export default function ExperienceCounts({
 
   // Details about recommendations.
   const renderRecommendationStats = () => {
-    const summaries: string[] = [];
-    const unanswered = totalCount - recommendCount - nonRecommendCount;
-
-    if (nonRecommendCount > 0) {
-      summaries.push(
-        t('{{count}} did not recommend.', {
-          count: nonRecommendCount,
-        }) as string,
-      );
-    }
-
-    if (recommendCount > 0) {
-      summaries.push(
-        t('{{count}} recommended them.', {
-          count: recommendCount,
-        }) as string,
-      );
-    }
-
-    if (unanswered > 0) {
-      summaries.push(
-        t(
-          'No recommendation recorded in {{count}} of {{total}} public experiences.',
-          {
-            count: unanswered,
-            total: totalCount,
-          },
-        ),
-      );
-    }
-
     return (
       <p>
         <Icon
@@ -91,7 +60,19 @@ export default function ExperienceCounts({
           icon="users"
           size={undefined}
         />
-        {summaries.join(' ')}
+        <span className="text-success">
+          {t('{{count}} recommend', { count: recommendCount })}
+        </span>
+        {', '}
+        <span className="text-muted">
+          {t('{{count}} unanswered', {
+            count: totalCount - recommendCount - nonRecommendCount,
+          })}
+        </span>
+        {', '}
+        <span className="text-danger">
+          {t('{{count}} don’t recommend', { count: nonRecommendCount })}
+        </span>
       </p>
     );
   };
