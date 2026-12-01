@@ -64,17 +64,6 @@ export function Button({ href, label }: { href?: string; label: string }) {
   ) : null;
 }
 
-export function CopyPasteUrl({ url }: { url?: string }) {
-  return url ? (
-    <>
-      <P>You may copy/paste this link into your browser:</P>
-      <P>
-        <small>{url}</small>
-      </P>
-    </>
-  ) : null;
-}
-
 /** A call-to-action button with its plain-text fallback link. */
 export function ButtonWithCopyPasteUrl({
   href,
@@ -88,7 +77,14 @@ export function ButtonWithCopyPasteUrl({
   return (
     <>
       <Button href={href} label={label} />
-      <CopyPasteUrl url={plainTextUrl} />
+      {plainTextUrl ? (
+        <>
+          <P>You may copy/paste this link into your browser:</P>
+          <P>
+            <small>{plainTextUrl}</small>
+          </P>
+        </>
+      ) : null}
     </>
   );
 }

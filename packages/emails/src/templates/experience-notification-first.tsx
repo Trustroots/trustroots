@@ -1,7 +1,6 @@
 import {
   A,
-  Button,
-  CopyPasteUrl,
+  ButtonWithCopyPasteUrl,
   EmailLayout,
   P,
   type EmailParams,
@@ -40,8 +39,11 @@ export default function ExperienceNotificationFirst(p: Props) {
         <A href={p.supportUrl}>let us know</A> so our Trust &amp; Safety team
         can look into it.
       </P>
-      <Button href={p.giveExperienceUrl} label="Share your experience now" />
-      <CopyPasteUrl url={p.giveExperienceUrlPlainText} />
+      <ButtonWithCopyPasteUrl
+        href={p.giveExperienceUrl}
+        label="Share your experience now"
+        plainTextUrl={p.giveExperienceUrlPlainText}
+      />
     </EmailLayout>
   );
 }
