@@ -28,7 +28,7 @@ vi.mock('@/modules/core/client/hooks/use-debounced-callback', async () => {
         [],
       );
 
-      return stable;
+      return Object.assign(stable, { cancel: vi.fn() });
     },
   };
 });
@@ -170,7 +170,7 @@ describe('SearchPlaceInput', () => {
       type: 'center',
     });
 
-    renderInput('Par');
+    const rendered = renderInput('Par');
 
     fireEvent.click(
       await screen.findByRole('button', { name: 'Paris, France' }),
@@ -185,6 +185,18 @@ describe('SearchPlaceInput', () => {
     expect(analytics.track).toHaveBeenCalledWith('search_place_selected', {
       source: 'suggestion',
     });
+
+    rendered.rerender(
+      <SearchPlaceInput
+        onPlaceSearch={onPlaceSearch}
+        searchQuery="Paris, France"
+        setSearchQuery={setSearchQuery}
+      />,
+    );
+    expect(locationApiMock.fetchLocationSuggestions).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByRole('list', { name: 'Place suggestions' }),
+    ).not.toBeInTheDocument();
   });
 
   it('keeps the query when a suggestion cannot be located', async () => {

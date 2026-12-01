@@ -515,9 +515,14 @@ The system SHALL open a scrollable host list when a member selects a city. The l
 
 #### Scenario: Select a city on any screen size
 
-- **WHEN** a member selects a city on desktop or mobile
+- **WHEN** a member chooses a city suggestion or submits a place search that resolves to a city on desktop or mobile
 - **THEN** the member sees eligible hosting offers inside that city's search area
 - **AND** the member can switch to results for the current map area
+
+#### Scenario: City has a centre only
+
+- **WHEN** the geocoder returns a city centre without bounds
+- **THEN** results use a fixed area around that centre
 
 #### Scenario: Compare and sort eligible hosts
 

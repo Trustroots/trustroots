@@ -25,7 +25,7 @@ vi.mock('@/modules/core/client/hooks/use-debounced-callback', async () => {
         [],
       );
 
-      return stable as Callback;
+      return Object.assign(stable as Callback, { cancel: vi.fn() });
     },
   };
 });
