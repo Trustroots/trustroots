@@ -193,6 +193,18 @@ export default function TribeDetailPage({
                     }
                   </p>
                 )}
+                {tribe.slug === 'foodsharing' && (
+                  <div className="tw:mb-4">
+                    <p className="lead">
+                      {t(
+                        'Offer surplus food, request a meal or find a community fridge.',
+                      )}
+                    </p>
+                    <Button intent="primary" render={<a href="/food/" />}>
+                      {t('Open Food Circle')}
+                    </Button>
+                  </div>
+                )}
                 {user ? (
                   <div className="tribe-actions-group">
                     {isAdmin && (

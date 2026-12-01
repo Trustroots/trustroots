@@ -364,6 +364,16 @@ describe('<TribeDetailPage circle="hitchhikers" />', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('opens the Trustroots food map from the Foodsharing circle', async () => {
+    getMock.mockResolvedValue({ ...tribe, slug: 'foodsharing' });
+    render(
+      <TribeDetailPage circle="foodsharing" onMembershipUpdated={vi.fn()} />,
+    );
+    expect(
+      await screen.findByRole('link', { name: 'Open Food Circle' }),
+    ).toHaveAttribute('href', '/food/');
+  });
+
   it.each([
     ['hitchhikers', 'Recent Hitchwiki locations'],
     ['hackers', 'Reported hackerspaces'],
