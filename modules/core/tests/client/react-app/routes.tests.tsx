@@ -243,6 +243,15 @@ vi.mock('@/modules/messages/client/components/Inbox.component', () => ({
   __esModule: true,
   default: ({ user }: UserRouteProps) => <main>Inbox {user?.username}</main>,
 }));
+vi.mock(
+  '@/modules/references-thread/client/components/ReferenceThread',
+  () => ({
+    __esModule: true,
+    default: ({ userToId }: { userToId: string }) => (
+      <p>Reference for {userToId}</p>
+    ),
+  }),
+);
 vi.mock('@/layers/shell/client/connection/YourConnection', () => ({
   default: ({ member }: { member: { _id: string } }) => (
     <p>Connection for {member._id}</p>
@@ -252,16 +261,13 @@ vi.mock('@/modules/messages/client/components/Thread.component', () => ({
   __esModule: true,
   default: ({
     user,
-    ConnectionPanel,
+    ReferencePanel,
   }: UserRouteProps & {
-    ConnectionPanel: React.ComponentType<{
-      viewer: UserRouteProps['user'];
-      member: { _id: string };
-    }>;
+    ReferencePanel: React.ComponentType<{ userToId: string }>;
   }) => (
     <main>
       Thread {user?.username}
-      <ConnectionPanel viewer={user} member={{ _id: 'thread-member' }} />
+      <ReferencePanel userToId="thread-member" />
     </main>
   ),
 }));
@@ -797,7 +803,7 @@ describe('React route ownership', () => {
 
   it('composes the reference panel into the message thread route', () => {
     const { container } = renderRoute(findRoute('/messages/bob'));
-    expect(container).toHaveTextContent('Connection for thread-member');
+    expect(container).toHaveTextContent('Reference for thread-member');
   });
 
   it('renders circle list and detail routes for guests and members', () => {

@@ -111,15 +111,10 @@ type ThreadCurrentUser = MessageUser & {
   description?: string;
   blocked?: string[];
 };
-type ThreadMember = MessageUser & { connectionAvailable?: boolean };
-
 type ThreadProps = {
   user: ThreadCurrentUser;
   profileMinimumLength: number;
-  ConnectionPanel: React.ComponentType<{
-    viewer: ThreadCurrentUser;
-    member: MessageUser;
-  }>;
+  ReferencePanel: React.ComponentType<{ userToId: string }>;
 };
 
 /** Counts, once per showing, that the reply form is hidden from the member. */
@@ -134,7 +129,7 @@ function MessageGateShown({ reason }: { reason: MessageGateReason }) {
 export default function Thread({
   user,
   profileMinimumLength,
-  ConnectionPanel,
+  ReferencePanel,
 }: ThreadProps) {
   const { t } = useTranslation('messages');
   const { track } = useAnalytics();
@@ -157,7 +152,7 @@ export default function Thread({
   const [nextParams, setNextParams] = useState<PageParams | null>(null);
   const [isFetching, setIsFetching] = useState(false);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
-  const [otherUser, setOtherUser] = useState<ThreadMember | null>(null);
+  const [otherUser, setOtherUser] = useState<MessageUser | null>(null);
   const [doesNotExist, setDoesNotExist] = useState(false);
   const [failedToLoad, setFailedToLoad] = useState(false);
   const [removed, setRemoved] = useState(false);
@@ -406,11 +401,8 @@ export default function Thread({
             <div className="thread-container tw:fixed tw:inset-s-0 tw:top-[var(--tr-header-height,44px)] tw:bottom-[var(--trustroots-keyboard-inset,0px)] tw:flex tw:min-h-0 tw:w-full tw:flex-col tw:overflow-hidden tw:sm:inset-s-auto tw:sm:bottom-3 tw:sm:w-[505px] tw:md:w-[667px] tw:lg:w-[800px]">
               {isFetchingMore && <Loading />}
               <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:overflow-y-auto">
-                {otherUser?.connectionAvailable && (
-                  <details className="tw:max-h-[35%] tw:min-h-lh tw:shrink-0 tw:overflow-y-auto">
-                    <summary>{t('Your connection')}</summary>
-                    <ConnectionPanel viewer={user} member={otherUser} />
-                  </details>
+                {messages.length > 0 && isExtraSmall && (
+                  <ReferencePanel userToId={otherUser!._id} />
                 )}
                 {messages.length === 0 ? (
                   <>
@@ -488,6 +480,7 @@ export default function Thread({
                 }
               />
             </QueryClientProvider>
+            {messages.length > 0 && <ReferencePanel userToId={otherUser._id} />}
             <ReportMember username={otherUser.username as string} />
             <br />
             <br />

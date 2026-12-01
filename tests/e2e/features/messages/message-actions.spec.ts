@@ -100,10 +100,6 @@ test.describe.serial('message action feature coverage', () => {
       expect(await editor.innerHTML()).toBe(originalMarkup);
       await dragComposer(page, layout, 100);
 
-      await page
-        .locator('summary')
-        .filter({ hasText: 'Your connection' })
-        .click();
       await page.setViewportSize({ width: viewport.width, height: 300 });
       await page.evaluate(() => {
         document.documentElement.style.setProperty(

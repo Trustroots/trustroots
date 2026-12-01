@@ -2,10 +2,10 @@ import { createFileRoute } from '@tanstack/react-router';
 import React from 'react';
 import { requireAuth } from '../route-options';
 import { ThreadRoute } from '@trustroots/messages/route-views';
-import YourConnection from '@/layers/shell/client/connection/YourConnection';
+import ReferenceThread from '@/modules/references-thread/client/components/ReferenceThread';
 
 export const Route = createFileRoute('/messages/$username')({
   staticData: { title: 'Messages', footerHidden: true },
   beforeLoad: requireAuth,
-  component: () => <ThreadRoute ConnectionPanel={YourConnection} />,
+  component: () => <ThreadRoute ReferencePanel={ReferenceThread} />,
 });

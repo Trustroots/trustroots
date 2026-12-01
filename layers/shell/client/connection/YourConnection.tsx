@@ -90,6 +90,7 @@ export default function YourConnection({
   contactRefreshKey,
   onContactRemoved,
 }: Props) {
+  const { t } = useTranslation('contacts');
   const { referencesEnabled = false } = useSettings();
   const permitted =
     available &&
@@ -102,14 +103,19 @@ export default function YourConnection({
     );
   if (!permitted) return null;
   return (
-    <ConnectionPair
-      key={`${viewer._id}:${member._id}:${referencesEnabled}:${viewer.blocked?.includes(member._id)}`}
-      viewer={viewer}
-      member={member}
-      referencesEnabled={referencesEnabled}
-      contactRefreshKey={contactRefreshKey}
-      onContactRemoved={onContactRemoved}
-    />
+    <details className="tw:my-2">
+      <summary className="tw:cursor-pointer tw:py-1 tw:font-semibold">
+        {t('Your connection')}
+      </summary>
+      <ConnectionPair
+        key={`${viewer._id}:${member._id}:${referencesEnabled}:${viewer.blocked?.includes(member._id)}`}
+        viewer={viewer}
+        member={member}
+        referencesEnabled={referencesEnabled}
+        contactRefreshKey={contactRefreshKey}
+        onContactRemoved={onContactRemoved}
+      />
+    </details>
   );
 }
 
@@ -309,23 +315,18 @@ function ConnectionPair({
   return (
     <section
       aria-label={t('Your connection')}
-      className="tw:mb-6 tw:rounded-lg tw:border tw:border-solid tw:border-black/10 tw:bg-white tw:p-4 tw:wrap-anywhere tw:sm:p-5"
+      className="tw:space-y-2 tw:py-2 tw:wrap-anywhere"
     >
-      <header className="tw:mb-3">
-        <h2 className="tw:mb-1.5 tw:text-xl">{t('Your connection')}</h2>
+      <header>
         <p className="tw:mb-2 tw:text-sm tw:text-muted">
-          {t(
-            'Only you can see this panel. Published Experiences remain public.',
-          )}
+          {t('Private to you. Published Experiences are public.')}
         </p>
       </header>
       <section
         aria-label={t('Contact')}
-        className="tw:border-t tw:border-solid tw:border-black/10 tw:py-4"
+        className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3"
       >
-        <h3 className="tw:mb-2.5 tw:text-base tw:font-semibold">
-          {t('Contact')}
-        </h3>
+        <h3 className="tw:m-0 tw:text-sm tw:font-semibold">{t('Contact')}</h3>
         {sourceStatus(contact.state, contact.retry)}
         {contact.state.status === 'ready' && (
           <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1">
@@ -372,12 +373,9 @@ function ConnectionPair({
           </p>
         )}
       </section>
-      <div className="tw:grid tw:gap-3 tw:sm:grid-cols-2">
-        <section
-          aria-label={t('Your Experience')}
-          className="tw:min-w-0 tw:rounded-md tw:border tw:border-solid tw:border-black/10 tw:p-4"
-        >
-          <h3 className="tw:mb-2.5 tw:text-base tw:font-semibold">
+      <div className="tw:grid tw:gap-2 tw:sm:grid-cols-2">
+        <section aria-label={t('Your Experience')} className="tw:min-w-0">
+          <h3 className="tw:m-0 tw:text-sm tw:font-semibold">
             {t('Your Experience')}
           </h3>
           {sourceStatus(experience.state, experience.retry)}
@@ -398,23 +396,20 @@ function ConnectionPair({
             </>
           )}
         </section>
-        <section
-          aria-label={t('Their Experience')}
-          className="tw:min-w-0 tw:rounded-md tw:border tw:border-solid tw:border-black/10 tw:p-4"
-        >
-          <h3 className="tw:mb-2.5 tw:text-base tw:font-semibold">
-            {t('Their Experience')}
-          </h3>
-          {sourceStatus(experience.state, experience.retry)}
-          {experience.state.status === 'ready' &&
-            accountDetails(accounts.theirs, false)}
-        </section>
+        {accounts.theirs && (
+          <section aria-label={t('Their Experience')} className="tw:min-w-0">
+            <h3 className="tw:m-0 tw:text-sm tw:font-semibold">
+              {t('Their Experience')}
+            </h3>
+            {accountDetails(accounts.theirs, false)}
+          </section>
+        )}
       </div>
       <section
         aria-label={t('Private message feedback')}
-        className="tw:mt-4 tw:border-t tw:border-solid tw:border-black/10 tw:pt-4"
+        className="tw:space-y-1"
       >
-        <h3 className="tw:mb-2.5 tw:text-base tw:font-semibold">
+        <h3 className="tw:m-0 tw:text-sm tw:font-semibold">
           {t('Private message feedback')}
         </h3>
         {sourceStatus(reference.state, reference.retry)}

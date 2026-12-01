@@ -606,6 +606,15 @@ export default function ProfilePage<AuthoredExperience>({
     tab,
   ]);
 
+  const connectionDetails = profile && (
+    <ConnectionPanel
+      viewer={authUser}
+      member={profile}
+      contactRefreshKey={contact._id}
+      onContactRemoved={removeContact}
+    />
+  );
+
   const pendingIncomingContact =
     contact.$resolved &&
     contact._id &&
@@ -694,14 +703,6 @@ export default function ProfilePage<AuthoredExperience>({
         {!isLoading && profile?.username && profile.$resolved && (
           <>
             {isSelf && <ProfileCompletionReminders profile={profile} />}
-            {tab !== 'experiences' && tab !== 'experiences-new' && (
-              <ConnectionPanel
-                viewer={authUser}
-                member={profile}
-                contactRefreshKey={contact._id}
-                onContactRemoved={removeContact}
-              />
-            )}
             {pendingIncomingContact && (
               <div
                 className="tw:grid-row"
@@ -741,7 +742,10 @@ export default function ProfilePage<AuthoredExperience>({
 
             <div className="tw:grid-row">
               {tab === 'overview' ? (
-                <div className="tw:sm:grid-col-12">{tabContent}</div>
+                <div className="tw:sm:grid-col-12">
+                  {tabContent}
+                  {connectionDetails}
+                </div>
               ) : (
                 <>
                   <div className="tw:sm:grid-col-3 tw:max-sm:hidden">
@@ -809,6 +813,9 @@ export default function ProfilePage<AuthoredExperience>({
 
                     <div className="tw:grid-row">
                       <div className="tw:grid-col-12">
+                        {tab !== 'experiences' &&
+                          tab !== 'experiences-new' &&
+                          connectionDetails}
                         <ProfileTabs
                           activePathName={activePathName}
                           contactsCount={contacts.length || 0}

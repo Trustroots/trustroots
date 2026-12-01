@@ -74,7 +74,15 @@ const experience: ExperienceMine = {
 function mount(
   props: Partial<React.ComponentProps<typeof YourConnection>> = {},
 ) {
-  return render(<YourConnection viewer={viewer} member={member} {...props} />);
+  const view = render(
+    <YourConnection viewer={viewer} member={member} {...props} />,
+  );
+  const summary = view.container.querySelector('summary');
+  if (summary) {
+    expect(summary.parentElement).not.toHaveAttribute('open');
+    fireEvent.click(summary);
+  }
+  return view;
 }
 async function loaded() {
   await waitFor(() =>

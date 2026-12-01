@@ -50,15 +50,8 @@ test.describe('seeded message flows', () => {
     await expect(
       page.getByText(SEEDED_CONVERSATIONS.berlinPortland.latestReply),
     ).toBeVisible();
-    await page
-      .locator('summary')
-      .filter({ hasText: 'Your connection' })
-      .click();
-    const feedback = page.getByRole('region', {
-      name: 'Private message feedback',
-    });
     await expect(
-      feedback.getByText(
+      page.getByText(
         'Do you find messages from this person to be polite, respectful and in the spirit of Trustroots?',
       ),
     ).toBeVisible();

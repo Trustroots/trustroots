@@ -1622,6 +1622,104 @@ describe('Profile controller unit tests', () => {
       nextCalled.should.be.true();
     });
 
+    it('sets connection availability only for another public, unblocked profile', async () => {
+      const [viewer, target] = await utils.saveUsers(
+        utils.generateUsers(2, { public: true }),
+      );
+      const targetDoc = await findUser(target._id);
+      const req = { user: { _id: viewer._id, roles: ['user'] } } as {
+        user: { _id: unknown; roles: string[] };
+        profile?: { connectionAvailable?: boolean };
+      };
+
+      const { nextCalled } = await runHandler((res, next) =>
+        profileController.userByUsername(
+          userMessaging.readReplyStats,
+          req,
+          res,
+          next,
+          targetDoc.username,
+        ),
+      );
+
+      nextCalled.should.be.true();
+      should(req.profile?.connectionAvailable).be.true();
+    });
+
+    it('does not set connection availability on an own profile', async () => {
+      const [viewer] = await utils.saveUsers(
+        utils.generateUsers(1, { public: true }),
+      );
+      const viewerDoc = await findUser(viewer._id);
+      const req = { user: { _id: viewer._id, roles: ['user'] } } as {
+        user: { _id: unknown; roles: string[] };
+        profile?: { connectionAvailable?: boolean };
+      };
+
+      const { nextCalled } = await runHandler((res, next) =>
+        profileController.userByUsername(
+          userMessaging.readReplyStats,
+          req,
+          res,
+          next,
+          viewerDoc.username,
+        ),
+      );
+
+      nextCalled.should.be.true();
+      should(req.profile?.connectionAvailable).be.undefined();
+    });
+
+    it('does not make a private profile connection-available for an admin', async () => {
+      const [admin, target] = await utils.saveUsers(
+        utils.generateUsers(2, { public: false }),
+      );
+      const targetDoc = await findUser(target._id);
+      const req = { user: { _id: admin._id, roles: ['admin'] } } as {
+        user: { _id: unknown; roles: string[] };
+        profile?: { connectionAvailable?: boolean };
+      };
+
+      const { nextCalled } = await runHandler((res, next) =>
+        profileController.userByUsername(
+          userMessaging.readReplyStats,
+          req,
+          res,
+          next,
+          targetDoc.username,
+        ),
+      );
+
+      nextCalled.should.be.true();
+      should(req.profile?.connectionAvailable).be.false();
+    });
+
+    it('does not make a blocked profile connection-available for an admin', async () => {
+      const [admin, target] = await utils.saveUsers(
+        utils.generateUsers(2, { public: true }),
+      );
+      const targetDoc = await findUser(target._id);
+      targetDoc.blocked = [new mongoose.Types.ObjectId(admin._id.toString())];
+      await targetDoc.save();
+      const req = { user: { _id: admin._id, roles: ['admin'] } } as {
+        user: { _id: unknown; roles: string[] };
+        profile?: { connectionAvailable?: boolean };
+      };
+
+      const { nextCalled } = await runHandler((res, next) =>
+        profileController.userByUsername(
+          userMessaging.readReplyStats,
+          req,
+          res,
+          next,
+          targetDoc.username,
+        ),
+      );
+
+      nextCalled.should.be.true();
+      should(req.profile?.connectionAvailable).be.false();
+    });
+
     it('responds with 404 when the profile owner has blocked the viewer', async () => {
       const [viewer, target] = await utils.saveUsers(
         utils.generateUsers(2, { public: true }),

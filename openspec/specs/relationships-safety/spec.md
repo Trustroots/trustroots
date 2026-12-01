@@ -230,23 +230,23 @@ The server SHALL remove pending contact requests sent or received by a deleted m
 ### Requirement: Private unified relationship view
 
 The system SHALL show an eligible signed-in member a private **Your connection**
-view on another member's profile and message thread on desktop and mobile. Both
-surfaces SHALL use the same component and typed view model over existing APIs,
-showing contact state, the viewer's account, the other member's permitted account
-information and only the viewer's private message feedback. Existing records,
-identifiers, counts, publication rules, feature flags and restrictions SHALL
-remain authoritative.
+view on another member's profile. The profile view SHALL use the typed view model
+over existing APIs, showing contact state, the viewer's account, the other
+member's permitted account information and only the viewer's private message
+feedback. Existing records, identifiers, counts, publication rules, feature
+flags and restrictions SHALL remain authoritative.
 
 #### Scenario: Member compares a profile and thread
 
-- **WHEN** the member opens a profile and the corresponding message thread
-- **THEN** both show the same relationship information and eligible actions
-- **AND** mobile users can open every section without losing access to the message composer
+- **WHEN** the member opens another member's profile
+- **THEN** the profile shows the relationship information and eligible actions
+- **AND** the message thread remains available with its existing message and reference controls
 
 #### Scenario: Visitor or self-profile
 
 - **WHEN** a visitor opens a profile or a member opens their own profile
 - **THEN** the system does not show another pair's private relationship view
+- **AND** opening a message thread does not show the profile relationship view
 
 #### Scenario: A source fails or a member becomes unavailable
 
@@ -321,10 +321,12 @@ without horizontal scrolling and appear side by side when space permits.
 
 ### Requirement: Viewer-owned private message feedback
 
-The view SHALL show only the viewer's latest private yes/no message feedback and
-allow changes only under existing reference-thread eligibility. Changes SHALL
-use the existing history-preserving API. A missing answer SHALL NOT be displayed
-as a negative answer, and a failed save SHALL NOT be displayed as confirmed.
+The profile view SHALL show only the viewer's latest private yes/no message
+feedback and allow changes only under existing reference-thread eligibility.
+The conversation thread SHALL retain the existing compact reference prompt and
+controls, using the same history-preserving API. A missing answer SHALL NOT be
+displayed as a negative answer, and a failed save SHALL NOT be displayed as
+confirmed.
 
 #### Scenario: Eligible member changes feedback
 
