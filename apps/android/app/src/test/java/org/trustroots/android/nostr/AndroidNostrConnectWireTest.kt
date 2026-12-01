@@ -33,6 +33,7 @@ class AndroidNostrConnectWireTest {
             "$linkText&name=${"x".repeat(2048)}",
             "nostrconnect:invalid",
             linkText.substringBefore('?'),
+            linkText.substringBefore("&url="),
             "$linkText&name",
             "$linkText&unknown=value",
             linkText.replace("&secret=example-4412", ""),
@@ -212,6 +213,10 @@ class AndroidNostrConnectWireTest {
             assertThrows(IllegalStateException::class.java) { wire.error("fixture-1", "denied", now) }
             wire.handshake(now)
             val original = fixture.getJSONObject("getPublicKey")
+            val invalidJson = JSONObject(original.toString()).put(
+                "content", NostrConnectEncryption.encrypt("not-json", conversation),
+            )
+            assertNull(wire.decodeMessage(NostrEventSigner.sign(invalidJson, clientKey), now))
             assertEquals(NostrConnectCommand.PublicKey, wire.decodeRequest(JSONObject(original.toString()).put("created_at", now), now)?.command)
             for (time in listOf(0L, 9_007_199_254_740_992L, now - 31)) {
                 assertNull(wire.decodeRequest(original, time))

@@ -27,6 +27,7 @@ class BunkerProfileProofTest {
             "bunker://?relay=wss://relay.example.test",
             "bunker://${NostrEventSigner.publicKey(transport)}/path?relay=wss://relay.example.test",
             "bunker://${NostrEventSigner.publicKey(transport)}?relay=wss://relay.example.test#fragment",
+            "bunker://${NostrEventSigner.publicKey(transport)}?relay=wss%3A%2F%2Frelay.example.test%23fragment",
             "bunker://${NostrEventSigner.publicKey(transport)}",
             "bunker://${NostrEventSigner.publicKey(transport)}?secret=only-secret",
             "bunker://${NostrEventSigner.publicKey(transport)}?relay=ws://relay.example.test",
@@ -136,6 +137,7 @@ class BunkerProfileProofTest {
                     listener.onMessage(this, JSONArray().put("NOTICE").put("ignored").toString())
                     listener.onMessage(this, JSONArray().put("EVENT").put("wrong-subscription").put(reply).toString())
                     listener.onMessage(this, JSONArray().put("EVENT").put(subscription).put("not-an-event").toString())
+                    listener.onMessage(this, JSONArray().put("EVENT").put(subscription).put(JSONObject()).toString())
                     if (rpc.getString("method") == "connect") {
                         val wrongID = wire.response("wrong-id", result, now)
                         listener.onMessage(this, JSONArray().put("EVENT").put(subscription).put(wrongID).toString())
