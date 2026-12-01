@@ -998,8 +998,8 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         let account = app.scrollViews["account-scroll-view"]
         let heading = account.descendants(matching: .any)["account-overview-heading"]
         XCTAssertTrue(heading.waitForExistence(timeout: 10), app.debugDescription)
-        tapAccountButton(app.buttons["Nostranslation signing"], in: app)
-        let signing = app.navigationBars["Nostranslation signing"]
+        tapAccountButton(app.buttons["Nostr signing"], in: app)
+        let signing = app.navigationBars["Nostr signing"]
         XCTAssertTrue(signing.waitForExistence(timeout: 10), app.debugDescription)
         signing.buttons["Done"].tap()
         XCTAssertTrue(account.waitForExistence(timeout: 10), app.debugDescription)
@@ -1146,8 +1146,8 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         XCTAssertFalse(noLocalKey.exists)
         XCTAssertTrue(noLinkedKey.exists)
 
-        tapAccountButton(app.buttons["Nostranslation signing"], in: app)
-        let signing = app.navigationBars["Nostranslation signing"]
+        tapAccountButton(app.buttons["Nostr signing"], in: app)
+        let signing = app.navigationBars["Nostr signing"]
         XCTAssertTrue(signing.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.buttons["Review connection"].exists, app.debugDescription)
         XCTAssertFalse(app.staticTexts["Authorise a translation review"].exists)

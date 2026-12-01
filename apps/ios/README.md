@@ -99,9 +99,17 @@ simulator instead.
 
 Account can link the local npub by signing the server's ownership challenge.
 Replacing or unlinking the profile key requires confirmation. The profile link
-and the local key can be removed independently. Android browser signing,
-NIP-46 pairing and push alerts remain follow-up work in
-[#3633](https://github.com/Trustroots/trustroots/issues/3633).
+and the local key can be removed independently.
+
+To link a key held by an external signer, paste its `bunker://` connection into
+**Signer connection** in Account, select **Link profile with an external signer**,
+then confirm the public key returned by the signer. The app uses the first secure
+relay in the connection and closes the session after receiving the proof.
+
+To use the phone as the signer, open **Account → Nostr signing** with a local
+key, then scan or paste the Trustroots profile editor’s Nostr Connect link.
+Review the client and approve the profile-link request on the phone.
+
 The secret-free scope and session revision rules live in `apps/shared`; Keychain,
 device authentication and WebKit remain native adapters, following
 [#3232](https://github.com/Trustroots/trustroots/issues/3232).

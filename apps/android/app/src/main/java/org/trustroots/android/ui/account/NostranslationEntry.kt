@@ -109,7 +109,7 @@ internal fun NostranslationDialog(
     val scanPrompt = stringResource(R.string.nostranslation_scan_qr)
 
     fun reviewLink(link: String) {
-        pairing = NostranslationConnectionLink.parse(link)
+        pairing = NostranslationConnectionLink.parse(link, nostrAccountScope(api.backendURL, session.member.username).serverOrigin)
         error = if (pairing == null) invalid else null
     }
 
@@ -175,7 +175,7 @@ internal fun NostranslationDialog(
             val expired = now > review.approval.expiresAt
             AlertDialog(
                 onDismissRequest = { runCatching { signer.decide(review, false) }.onFailure { error = failed } },
-                title = { Text(stringResource(R.string.nostranslation_authorise)) },
+                title = { Text(stringResource(if (review.approval.destination.endsWith("/api/users")) R.string.nostr_profile_approval else R.string.nostranslation_authorise)) },
                 text = { Text(if (expired) stringResource(R.string.nostranslation_expired) else review.approval.destination) },
                 confirmButton = {
                     TextButton(onClick = {

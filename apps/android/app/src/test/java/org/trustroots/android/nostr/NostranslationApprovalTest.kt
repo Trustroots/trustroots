@@ -60,6 +60,22 @@ class NostranslationApprovalTest {
         assertEquals(approved.signingPublicKey, signed.getString("pubkey"))
     }
 
+    @Test fun profileAndTranslationPairingsCannotSignForEachOthersDestinations() {
+        val profile = NostranslationPairing(account, client, identity, profileProofs = true)
+        val profileTags = listOf(listOf("u", "https://example.test/api/users"), listOf("method", "PUT"),
+            listOf("challenge", "a".repeat(64)))
+        fun request(tags: List<List<String>>) =
+            profile.prepareReview(session, client, identity, 27235, now, "", tags, now)
+        assertNull(prepare(tags = profileTags))
+        assertNull(request(tags))
+        assertNull(request(listOf(listOf("u", "https://other.example/api/users")) + profileTags.drop(1)))
+        assertNull(request(profileTags.dropLast(1) + listOf(listOf("challenge", "invalid"))))
+        val review = requireNotNull(request(profileTags))
+        assertEquals("https://example.test/api/users", review.destination)
+        assertEquals(profileTags, review.approve(now, identity)?.tags)
+        assertNull(review.approve(now, identity))
+    }
+
     @Test fun rejectsAChangedEndpointIncludingQueryOrLookalikeHost() {
         for (url in listOf(
             "http://nostranslation-api.trustroots.org/api/reviews",

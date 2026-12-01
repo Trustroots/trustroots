@@ -1,0 +1,3 @@
+- [x] Add external signer linking on Android and iOS.
+- [x] Add client pairing and explicit profile-proof approval.
+- [x] Exercise the new profile signing paths.

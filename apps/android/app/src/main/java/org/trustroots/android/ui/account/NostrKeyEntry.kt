@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import org.trustroots.android.api.NostrootsNotesClient
+import org.trustroots.android.nostr.RemoteProfileProof
+import org.trustroots.android.nostr.bunkerProfileProof
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,7 +60,9 @@ internal fun NostrKeyEntry(
 ) {
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }, enabled = enabled) { Text(stringResource(R.string.nostr_key)) }
-    if (open && enabled) NostrKeyDialog(api, session, credentialPrompt, onClose = { open = false })
+    if (open && enabled) key(api.backendURL, session.member.username) {
+        NostrKeyDialog(api, session, credentialPrompt, onClose = { open = false })
+    }
 }
 
 private sealed interface KeyConfirmation {
@@ -83,6 +89,8 @@ private fun NostrKeyDialog(
     val scope = rememberCoroutineScope()
     var publicKey by remember { mutableStateOf<String?>(null) }
     var linkedKey by remember { mutableStateOf<Result<String?>?>(null) }
+    var bunker by remember(store) { mutableStateOf("") }
+    var remoteProof by remember(store) { mutableStateOf<RemoteProfileProof?>(null) }
     var input by remember { mutableStateOf("") }
     var secret by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<Int?>(null) }
@@ -145,14 +153,14 @@ private fun NostrKeyDialog(
         }
     }
 
-    fun updateProfile(npub: String?) {
+    fun updateProfile(npub: String?, remote: RemoteProfileProof? = null) {
         if (busy || awaitingCredential) return
         secret = null
         error = null
         busy = true
         scope.launch {
             val result = runCatching {
-                val proof = npub?.let { key ->
+                val proof = remote?.signed ?: npub?.let { key ->
                     val event = api.nostrProfileChallenge(session, key)
                     withContext(Dispatchers.IO) { store.signProfileChallenge(event, api.backendURL, key) }
                 }
@@ -173,6 +181,19 @@ private fun NostrKeyDialog(
     }
 
     val secure = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)
+    val remote = remoteProof
+    if (remote != null) {
+        AlertDialog(onDismissRequest = { remoteProof = null },
+            title = { Text(stringResource(R.string.nostr_remote_link)) },
+            text = { Text(remote.npub) },
+            confirmButton = { TextButton(onClick = {
+                remoteProof = null
+                updateProfile(remote.npub, remote)
+            }) { Text(stringResource(if (linkedKey?.getOrNull() == null) R.string.nostr_save_external_profile else R.string.nostr_replace_profile)) } },
+            dismissButton = { TextButton(onClick = { remoteProof = null }) { Text(stringResource(R.string.cancel)) } },
+            properties = secure)
+        return
+    }
     val decision = confirmation
     if (decision != null) {
         val (action, explanation) = when (decision) {
@@ -220,6 +241,25 @@ private fun NostrKeyDialog(
                 val npub = publicKey
                 if (linked?.isSuccess == true && session.accessToken != null) {
                     val current = linked.getOrThrow()
+                    TextField(value = bunker, onValueChange = { if (it.length <= 4096) bunker = it },
+                        label = { Text(stringResource(R.string.nostr_bunker_uri)) }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(), enabled = controlsEnabled)
+                    TextButton(enabled = controlsEnabled && bunker.isNotBlank(), onClick = {
+                        val uri = bunker
+                        bunker = ""
+                        busy = true
+                        error = null
+                        scope.launch {
+                            val result = runCatching {
+                                bunkerProfileProof(uri, NostrootsNotesClient.sharedWebSocketFactory) {
+                                    api.nostrProfileChallenge(session, it)
+                                }
+                            }
+                            coroutineContext.ensureActive()
+                            result.fold({ remoteProof = it }, { error = R.string.nostr_profile_update_error })
+                            busy = false
+                        }
+                    }) { Text(stringResource(R.string.nostr_remote_link)) }
                     if (npub != null && npub != current) {
                         TextButton(enabled = controlsEnabled, onClick = {
                             if (current == null) updateProfile(npub)

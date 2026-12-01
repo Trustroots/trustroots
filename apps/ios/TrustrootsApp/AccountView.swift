@@ -42,6 +42,7 @@ struct AccountView: View {
                     NostrKeySection(
                         linkedNpub: profile?.nostrNpub,
                         profileLoaded: profile != nil,
+                        server: session.serverURLString,
                         updateProfileLink: updateNostrProfile
                     )
                     ComposeAccountOverviewSection(section: .signing) {
@@ -158,7 +159,7 @@ struct AccountView: View {
     }
 
     @MainActor
-    private func updateNostrProfile(_ npub: String?) async throws {
+    private func updateNostrProfile(_ npub: String?, remote: RemoteProfileProof?) async throws {
         let identity = NostrIdentityManager.shared
         let revision = identity.revision
         let server = session.serverURLString
@@ -166,7 +167,9 @@ struct AccountView: View {
             throw NostrIdentityError.inactiveSession
         }
         let proof: [String: Any]?
-        if let npub {
+        if let remote, remote.npub == npub {
+            proof = remote.signed
+        } else if let npub {
             let challenge = try await api.nostrProfileChallenge(serverURLString: server, npub: npub)
             try Task.checkCancellation()
             guard identity.isCurrent(revision), identity.npub == npub, let secret = identity.secret() else {
