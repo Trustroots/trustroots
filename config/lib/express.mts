@@ -162,12 +162,23 @@ function initMiddleware(app: Express) {
   const faviconPath = new URL('../../public/favicon.ico', import.meta.url);
   const favicon = readFileSync(faviconPath);
   const faviconLastModified = statSync(faviconPath).mtime.toUTCString();
-  app.get('/favicon.ico', (_req, res) => {
-    res
-      .type('ico')
-      .set('Cache-Control', 'public, max-age=31536000')
-      .set('Last-Modified', faviconLastModified)
-      .send(favicon);
+  app.use((req, res, next) => {
+    if (req.path !== '/favicon.ico') {
+      return next();
+    }
+
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      return res
+        .type('image/x-icon')
+        .set('Cache-Control', 'public, max-age=31536000')
+        .set('Last-Modified', faviconLastModified)
+        .send(favicon);
+    }
+
+    return res
+      .status(req.method === 'OPTIONS' ? 200 : 405)
+      .set({ Allow: 'GET, HEAD, OPTIONS', 'Content-Length': '0' })
+      .end();
   });
 
   // Environment dependent middleware

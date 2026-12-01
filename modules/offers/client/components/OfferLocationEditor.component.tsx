@@ -10,6 +10,7 @@ import MapDefaultAttribution from '@/modules/core/client/components/Map/MapDefau
 import DeviceLocationButton from '@/modules/core/client/components/DeviceLocationButton';
 import type { DeviceLocation } from '@/modules/core/client/utils/use-device-location';
 import { getOfferHexColor } from '../utils/markers';
+import { isDefaultOfferLocation } from './offerEdit.helpers';
 import SearchPlaceInput from '@/modules/core/client/components/SearchPlaceInput.component';
 import type { MapBounds, MapPoint } from '@/modules/core/client/utils/location';
 
@@ -129,11 +130,7 @@ export default function OfferLocationEditor({
 
   function handleMapLocationChange(nextLocation: [number, number]) {
     // The unchosen map centre is not an offer location.
-    if (
-      !location &&
-      nextLocation[0] === DEFAULT_LOCATION.lat &&
-      nextLocation[1] === DEFAULT_LOCATION.lng
-    ) {
+    if (!location && isDefaultOfferLocation(nextLocation)) {
       handleMapInteraction();
       return;
     }

@@ -19,7 +19,7 @@
         "worker.mjs",
         // Command-line tools run by path from package scripts, shell scripts,
         // Docker, CI and by hand.
-        "bin/**/*.mts",
+        "bin/**/*.{mjs,mts}",
         "scripts/**/*.{js,cts,mts,cjs}",
         "tooling/guards/*.mts",
         "config/languages/generate.cts",
