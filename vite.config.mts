@@ -207,6 +207,8 @@ export default defineConfig({
         assetFileNames: (assetInfo: { name?: string }) => {
           const extension = extname(assetInfo.name || '').toLowerCase();
           if (extension === '.css') return 'react-main.css';
+          // Production serves .js with the JavaScript MIME type required by workers.
+          if (extension === '.mjs') return '[name]-[hash].js';
           if (/\.(woff2?|eot|ttf|otf)$/.test(extension)) {
             return 'fonts/[name]-[hash][extname]';
           }
