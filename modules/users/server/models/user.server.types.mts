@@ -96,6 +96,8 @@ export interface UserServerRecord {
   public?: boolean;
   publicReminderCount?: number;
   publicReminderSent?: Date;
+  publicReminderAttempts?: number;
+  publicReminderAttemptedAt?: Date;
   welcomeSequenceSent?: Date;
   welcomeSequenceStep?: number;
   resetPasswordToken?: string;

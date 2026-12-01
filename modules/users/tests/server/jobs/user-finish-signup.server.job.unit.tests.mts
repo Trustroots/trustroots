@@ -67,7 +67,7 @@ describe('Job: user finish signup unit tests', () => {
   });
   it('passes lookup errors to agenda', function (done) {
     const fakeQuery = {
-      and() {
+      select() {
         return this;
       },
       limit() {
@@ -120,10 +120,89 @@ describe('Job: user finish signup unit tests', () => {
     assert.equal(member.publicReminderSent, unConfirmedUser.publicReminderSent);
   });
 
+  it('lets other signups use the next batch after a failed reminder', async () => {
+    sinon.stub(config.limits, 'maxProcessSignupReminders').value(1);
+    const secondUser = await User.create({
+      ...unConfirmedUser.toObject(),
+      _id: undefined,
+      email: 'second-signup@example.test',
+      emailTemporary: 'second-signup@example.test',
+      username: 'secondsignup',
+      password: 'M3@n.jsI$Aw3$0m3',
+    });
+
+    await run();
+    const first = jobs[0]?.data.signupReminder?.userId;
+    assert.ok(first);
+    await assert.rejects(
+      deliverSignupReminder(
+        jobs[0].data.signupReminder!,
+        jobs[0].data.to.address,
+        async () => {
+          throw new Error('recipient rejected');
+        },
+      ),
+      /recipient rejected/,
+    );
+
+    await run();
+    assert.equal(jobs.length, 2);
+    const second = jobs[1].data.signupReminder?.userId;
+    assert.deepEqual(
+      new Set([first, second]),
+      new Set([String(unConfirmedUser._id), String(secondUser._id)]),
+    );
+  });
+
+  it('stops queueing after the attempt limit even without a successful delivery', async () => {
+    await User.updateOne(
+      { _id: unConfirmedUser._id },
+      {
+        publicReminderAttempts: config.limits.maxSignupReminders,
+        publicReminderAttemptedAt: sub(new Date(), { days: 3 }),
+      },
+    );
+    await run();
+    assert.equal(jobs.length, 0);
+  });
+
+  it('reserves one queue slot across overlapping scans', async () => {
+    await Promise.all([run(), run()]);
+    assert.equal(jobs.length, 1);
+    const user = await User.findById(unConfirmedUser._id)
+      .select('+publicReminderAttempts')
+      .orFail();
+    assert.equal(user.publicReminderAttempts, 1);
+  });
+
+  it('describes the final attempt as the last reminder after earlier delivery failures', async () => {
+    await User.updateOne(
+      { _id: unConfirmedUser._id },
+      {
+        publicReminderAttempts: 2,
+        publicReminderAttemptedAt: sub(new Date(), { days: 3 }),
+      },
+    );
+    await run();
+    assert.equal(
+      jobs[0].data.subject,
+      'Last chance to complete your signup to Trustroots!',
+    );
+    assert.match(jobs[0].data.text, /This is our last reminder/);
+  });
+
+  it('can deliver jobs queued before attempt reservations were introduced', async () => {
+    await run();
+    delete jobs[0].data.signupReminder!.attemptedAt;
+    await deliver();
+    assert.equal(emails.length, 1);
+  });
+
   for (const [state, change] of Object.entries({
     'public visibility': { public: true },
     'confirmation token': { emailToken: 'newer-confirmation-token' },
     'pending email': { emailTemporary: 'newer-pending-address@example.test' },
+    'reminder reservation': { publicReminderAttemptedAt: new Date(0) },
     'token issue date': { emailTokenIssuedAt: new Date(0) },
     'token expiry': { emailTokenExpires: new Date(0) },
     'suspended role': { roles: ['suspended'] },

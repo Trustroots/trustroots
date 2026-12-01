@@ -873,11 +873,24 @@ describe('Profile controller unit tests', () => {
     it('allows resubmitting a pending email change address', async () => {
       userDoc.emailTemporary = 'pending-change@example.com';
       await userDoc.save();
+      const attemptedAt = new Date();
+      await User.collection.updateOne(
+        { _id: userDoc._id },
+        {
+          $set: {
+            publicReminderAttempts: 2,
+            publicReminderAttemptedAt: attemptedAt,
+          },
+        },
+      );
+      const userWithReminderAttempts = await User.findById(userDoc._id)
+        .select('+publicReminderAttempts +publicReminderAttemptedAt')
+        .orFail();
 
       const { res } = await runHandler(res =>
         profileController.update(
           {
-            user: userDoc,
+            user: userWithReminderAttempts,
             body: { email: 'pending-change@example.com' },
             login: (_user: unknown, cb: () => void) => cb(),
           },
@@ -885,6 +898,9 @@ describe('Profile controller unit tests', () => {
         ),
       );
       res.statusCode.should.equal(200);
+      const stored = await User.collection.findOne({ _id: userDoc._id });
+      should(stored?.publicReminderAttempts).equal(2);
+      should(stored?.publicReminderAttemptedAt).eql(attemptedAt);
     });
 
     it('preserves the authenticated session when saving a profile', async () => {
@@ -981,6 +997,15 @@ describe('Profile controller unit tests', () => {
     });
 
     it('changes the email and triggers a confirmation token', async () => {
+      await User.collection.updateOne(
+        { _id: userDoc._id },
+        {
+          $set: {
+            publicReminderAttempts: 2,
+            publicReminderAttemptedAt: new Date(),
+          },
+        },
+      );
       const { res } = await runHandler(res =>
         profileController.update(
           {
@@ -995,6 +1020,9 @@ describe('Profile controller unit tests', () => {
 
       const reloaded = await findUser(userDoc._id);
       reloaded.emailTemporary!.should.equal('brand-new-email@example.com');
+      const stored = await User.collection.findOne({ _id: userDoc._id });
+      should.not.exist(stored?.publicReminderAttempts);
+      should.not.exist(stored?.publicReminderAttemptedAt);
       reloaded.emailToken!.should.match(/^sha256:[a-f0-9]{64}$/);
       reloaded.emailTokenIssuedAt!.should.be.a.Date();
       reloaded

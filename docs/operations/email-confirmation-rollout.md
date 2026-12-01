@@ -3,9 +3,10 @@
 New signup, manual resend and email-change links expire after 24 hours.
 Automatic signup reminder links expire after 72 hours. Reminders are eligible
 again after 48 hours, giving the worker a day to send the next email before the
-previous link expires. A reminder replaces the previous link and counts towards
-the reminder limit after the mail server accepts it. If delivery fails, the
-previous link keeps its original expiry and the reminder remains eligible.
+previous link expires. The worker reserves each automatic attempt before
+queueing, up to three attempts by default. A failed attempt uses a slot and
+starts the 48-hour cooldown. The previous link keeps its original expiry until
+the mail server accepts a replacement.
 
 Links issued before expiry metadata existed were accepted until 1 November 2026
 at 00:00 UTC. The cut-off is fixed in the application. During rollout, verify
