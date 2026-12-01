@@ -4,7 +4,7 @@ import emailService from './../../../core/server/services/email.server.service.m
 import config from './../../../../config/config.mts';
 import log from '@trustroots/logger';
 import { subDays, subHours } from 'date-fns';
-import mongoose from 'mongoose';
+import mongoose, { type QueryFilter } from 'mongoose';
 import type {
   UserServerModel,
   UserServerRecord,
@@ -39,50 +39,56 @@ const run = function (
 
     // Ignore very recently reminded users
     const remindedTimeAgo = subDays(new Date(), 2);
-    const users = await User.find({
+    const maxReminders = config.limits.maxSignupReminders || 3;
+    const eligible: QueryFilter<UserServerRecord> = {
       public: false,
       emailTemporary: { $type: 'string', $ne: '' },
-      created: {
-        $lt: createdTimeAgo,
-      },
-      // Exclude users with restricted roles.
-      roles: {
-        $nin: ['suspended', 'shadowban'],
-      },
-    })
-      .and([
+      created: { $lt: createdTimeAgo },
+      roles: { $nin: ['suspended', 'shadowban'] },
+      $and: [
         {
           $or: [
-            {
-              publicReminderCount: {
-                $lt: config.limits.maxSignupReminders || 3,
-              },
-            },
-            {
-              publicReminderCount: {
-                $exists: false,
-              },
-            },
+            { publicReminderCount: { $lt: maxReminders } },
+            { publicReminderCount: { $exists: false } },
           ],
         },
         {
           $or: [
-            {
-              publicReminderSent: {
-                $lt: remindedTimeAgo,
-              },
-            },
-            {
-              publicReminderSent: {
-                $exists: false,
-              },
-            },
+            { publicReminderSent: { $lt: remindedTimeAgo } },
+            { publicReminderSent: { $exists: false } },
           ],
         },
-      ])
+        {
+          $or: [
+            { publicReminderAttempts: { $lt: maxReminders } },
+            { publicReminderAttempts: { $exists: false } },
+          ],
+        },
+        {
+          $or: [
+            { publicReminderAttemptedAt: { $lt: remindedTimeAgo } },
+            { publicReminderAttemptedAt: { $exists: false } },
+          ],
+        },
+      ],
+    };
+    const users = await User.find(eligible)
+      .select('+publicReminderAttempts')
       .limit(config.limits.maxProcessSignupReminders || 50)
       .exec();
     for (const user of users) {
+      // Reserve an attempt before queueing. A failed delivery still uses the
+      // cooldown and budget, while the active confirmation link stays valid.
+      const attemptedAt = new Date();
+      const claim = await User.updateOne(
+        { ...eligible, _id: user._id, emailTemporary: user.emailTemporary },
+        {
+          $set: { publicReminderAttemptedAt: attemptedAt },
+          $inc: { publicReminderAttempts: 1 },
+        },
+      );
+      if (!claim.matchedCount) continue;
+
       const reminder = {
         displayName: user.displayName,
         emailTemporary: user.emailTemporary,
@@ -100,6 +106,12 @@ const run = function (
           },
           {
             userId: String(user._id),
+            attemptedAt,
+            reminderNumber:
+              Math.max(
+                user.publicReminderCount ?? 0,
+                user.publicReminderAttempts ?? 0,
+              ) + 1,
             emailToken: reminder.emailToken,
             previousToken: user.emailToken,
             previousIssuedAt: user.emailTokenIssuedAt,

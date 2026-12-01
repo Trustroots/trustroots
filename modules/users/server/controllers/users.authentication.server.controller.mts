@@ -837,6 +837,8 @@ service.confirmEmail = function (req, res) {
               // to the new email. That old email before the change might've been wrong anyway...
               publicReminderCount: 1,
               publicReminderSent: 1,
+              publicReminderAttempts: 1,
+              publicReminderAttemptedAt: 1,
             },
             $set: {
               public: true,

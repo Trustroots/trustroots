@@ -486,7 +486,8 @@ server accepts it.
 #### Scenario: The reminder email fails
 
 - **WHEN** the reminder cannot be queued or the mail server rejects it
-- **THEN** the current link retains its original expiry and the reminder count is unchanged
+- **THEN** the current link retains its original expiry and the delivered reminder count is unchanged
+- **AND** the reserved attempt counts towards the automatic attempt limit and starts the 48-hour cooldown
 
 ### Requirement: Service usernames remain reserved
 

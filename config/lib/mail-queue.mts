@@ -1,15 +1,14 @@
 import type { Collection } from 'mongodb';
+import { sendSignupReminderJob } from '../../modules/core/server/services/signup-reminder-mail.server.contract.mts';
 import { mailFailure, mailRetriesExhausted } from './mail-delivery-error.mts';
 import { agendaLockLifetime } from './agenda-lock.mts';
 import { deploymentNotificationJob } from './deployment-notifications.mts';
 
 export const sendEmailJobName = 'send email';
-// Keep in sync with sendSignupReminderJob in the users module.
-const sendSignupReminderJobName = 'deliver signup reminder';
 const mailDeliveryJobs = [
   sendEmailJobName,
   deploymentNotificationJob,
-  sendSignupReminderJobName,
+  sendSignupReminderJob,
 ];
 
 export function isMailDeliveryJob(name: string): boolean {

@@ -480,12 +480,8 @@ function sendSignupEmailReminder(
     url + '/confirm-email/' + emailToken(user, 'emailToken') + '?signup=true';
   const campaign = 'signup-reminder';
 
-  // This email is a reminder number `n` to this user
-  // Set to `1` (first) if the field doesn't exist yet
-  // `publicReminderCount` contains number of reminders already sent to user
-  const reminderCount = user.publicReminderCount
-    ? user.publicReminderCount + 1
-    : 1;
+  const reminderCount =
+    signupReminder?.reminderNumber ?? (user.publicReminderCount ?? 0) + 1;
   const params = service.addEmailBaseTemplateParams({
     subject: 'Complete your signup to Trustroots',
     deliveryDeadline: user.emailTokenExpires,

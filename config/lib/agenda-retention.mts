@@ -1,4 +1,5 @@
 import type { Collection, Document, Filter } from 'mongodb';
+import { sendSignupReminderJob } from '../../modules/core/server/services/signup-reminder-mail.server.contract.mts';
 
 const retentionMs = 90 * 24 * 60 * 60 * 1000;
 const batchSize = 5000;
@@ -10,7 +11,7 @@ export async function pruneAgendaDeliveryJobs(
 ): Promise<number> {
   const cutoff = new Date(now.getTime() - retentionMs);
   const eligible: Filter<Document> = {
-    name: { $in: ['send email', 'send push message'] },
+    name: { $in: ['send email', sendSignupReminderJob, 'send push message'] },
     nextRunAt: null,
     lockedAt: null,
     disabled: { $ne: true },

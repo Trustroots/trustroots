@@ -382,6 +382,10 @@ service.update = function (req, res) {
     // Stryker disable next-line LogicalOperator: token is set exactly when email is truthy, so either operand decides alike
     if (token && email) {
       setEmailConfirmationToken(user, token);
+      if (user.emailTemporary !== email) {
+        user.publicReminderAttempts = undefined;
+        user.publicReminderAttemptedAt = undefined;
+      }
       user.emailTemporary = email;
     }
     try {

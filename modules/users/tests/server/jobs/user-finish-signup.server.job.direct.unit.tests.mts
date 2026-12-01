@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import should from 'should';
 import config from './../../../../../config/config.mts';
 import mongoose from 'mongoose';
@@ -22,6 +23,16 @@ function record(value: unknown): Record<string, unknown> {
   return Object.fromEntries(Object.entries(value));
 }
 
+function claimResult(matchedCount: number) {
+  return {
+    acknowledged: true,
+    matchedCount,
+    modifiedCount: matchedCount,
+    upsertedCount: 0,
+    upsertedId: null,
+  };
+}
+
 describe('Job: user finish signup direct unit tests', function () {
   afterEach(function () {
     sinon.restore();
@@ -29,15 +40,16 @@ describe('Job: user finish signup direct unit tests', function () {
 
   function loadJob(overrides: { limits: Record<string, number> }) {
     const query = {
-      and: sinon.stub(),
+      select: sinon.stub(),
       limit: sinon.stub(),
       exec: sinon.stub(),
     };
-    query.and.returns(query);
+    query.select.returns(query);
     query.limit.returns(query);
 
     const User = mongoose.model('User');
     const findUsers = sinon.stub(User, 'find');
+    const claimUser = sinon.stub(User, 'updateOne').resolves(claimResult(1));
     // The production query is replaced by this intentionally partial fake chain.
     findUsers.returns(query as unknown as ReturnType<typeof User.find>);
     const sendSignupEmailReminder = sinon.stub(
@@ -49,6 +61,7 @@ describe('Job: user finish signup direct unit tests', function () {
 
     return {
       findUsers,
+      claimUser,
       job,
       log,
       query,
@@ -71,8 +84,34 @@ describe('Job: user finish signup direct unit tests', function () {
           record(record(callArgument(findUsers, 0)).roles).should.eql({
             $nin: ['suspended', 'shadowban'],
           });
-          query.and.firstCall.args[0][0].$or[0].publicReminderCount.$lt.should.equal(
-            3,
+          sinon.assert.match(
+            record(callArgument(findUsers, 0)).$and,
+            sinon.match([
+              {
+                $or: [
+                  { publicReminderCount: { $lt: 3 } },
+                  { publicReminderCount: { $exists: false } },
+                ],
+              },
+              {
+                $or: [
+                  { publicReminderSent: { $lt: sinon.match.date } },
+                  { publicReminderSent: { $exists: false } },
+                ],
+              },
+              {
+                $or: [
+                  { publicReminderAttempts: { $lt: 3 } },
+                  { publicReminderAttempts: { $exists: false } },
+                ],
+              },
+              {
+                $or: [
+                  { publicReminderAttemptedAt: { $lt: sinon.match.date } },
+                  { publicReminderAttemptedAt: { $exists: false } },
+                ],
+              },
+            ]),
           );
           sinon.assert.calledOnceWithExactly(query.limit, 50);
           sinon.assert.notCalled(sendSignupEmailReminder);
@@ -105,18 +144,36 @@ describe('Job: user finish signup direct unit tests', function () {
     });
   });
 
+  it('skips queueing when the selected account can no longer be claimed', async function () {
+    const { claimUser, job, query, sendSignupEmailReminder } = loadJob({
+      limits: {},
+    });
+    query.exec.resolves([
+      { _id: 'user-id', emailTemporary: 'pending@example.test' },
+    ]);
+    claimUser.resolves(claimResult(0));
+
+    await new Promise<void>((resolve, reject) =>
+      job({ attrs: {} }, err => (err ? reject(err) : resolve())),
+    );
+
+    sinon.assert.calledOnce(claimUser);
+    sinon.assert.notCalled(sendSignupEmailReminder);
+  });
+
   it('queues a candidate token and leaves the current token on the member', async function () {
     const user = {
       _id: 'user-id',
       emailTemporary: 'pending@example.test',
       emailToken: 'previous-token',
     };
-    const { job, log, query, sendSignupEmailReminder } = loadJob({
-      limits: {
-        maxProcessSignupReminders: 2,
-        maxSignupReminders: 1,
-      },
-    });
+    const { claimUser, findUsers, job, log, query, sendSignupEmailReminder } =
+      loadJob({
+        limits: {
+          maxProcessSignupReminders: 2,
+          maxSignupReminders: 1,
+        },
+      });
     query.exec.resolves([user]);
     sendSignupEmailReminder.callsArgWith(1, null);
 
@@ -124,9 +181,6 @@ describe('Job: user finish signup direct unit tests', function () {
       job({ attrs: {} }, err => (err ? reject(err) : resolve())),
     );
 
-    query.and.firstCall.args[0][0].$or[0].publicReminderCount.$lt.should.equal(
-      1,
-    );
     sinon.assert.calledOnceWithExactly(query.limit, 2);
     sinon.assert.calledOnce(sendSignupEmailReminder);
     const mailUser = record(callArgument(sendSignupEmailReminder, 0));
@@ -135,6 +189,17 @@ describe('Job: user finish signup direct unit tests', function () {
     should(signupReminder.emailToken).equal(mailUser.emailToken);
     should(signupReminder.previousToken).equal('previous-token');
     should(signupReminder.userId).equal('user-id');
+    should(signupReminder.reminderNumber).equal(1);
+    sinon.assert.calledOnce(claimUser);
+    assert.deepEqual(callArgument(claimUser, 0), {
+      ...record(callArgument(findUsers, 0)),
+      _id: user._id,
+      emailTemporary: user.emailTemporary,
+    });
+    assert.deepEqual(callArgument(claimUser, 1), {
+      $inc: { publicReminderAttempts: 1 },
+      $set: { publicReminderAttemptedAt: signupReminder.attemptedAt },
+    });
     user.emailToken.should.equal('previous-token');
     sinon.assert.notCalled(log);
   });

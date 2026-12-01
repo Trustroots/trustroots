@@ -21,6 +21,9 @@ export async function deliverSignupReminder(
     public: false,
     roles: { $nin: ['suspended', 'shadowban'] },
     emailTemporary: email,
+    ...(reminder.attemptedAt && {
+      publicReminderAttemptedAt: reminder.attemptedAt,
+    }),
     emailToken:
       reminder.previousToken === undefined ? missing : reminder.previousToken,
     emailTokenIssuedAt:
