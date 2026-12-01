@@ -15,7 +15,10 @@ interface ActivityRequest extends Pick<Request, 'query'> {
 
 const MAX_PAGE_SIZE = 50;
 const DEFAULT_PAGE_SIZE = 20;
-const RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
+
+function getRetentionWindowMs() {
+  return 90 * 24 * 60 * 60 * 1000;
+}
 
 function encodeCursor(event: Pick<ActivityRecord, '_id' | 'createdAt'>) {
   return Buffer.from(
@@ -61,19 +64,17 @@ export async function list(
   }
   const cursorValue = req.query.cursor;
   const cursor =
-    cursorValue === undefined
-      ? null
-      : typeof cursorValue === 'string' && cursorValue.length <= 512
-        ? decodeCursor(cursorValue)
-        : null;
-  if (cursorValue !== undefined && !cursor) {
+    typeof cursorValue === 'string' && cursorValue.length <= 512
+      ? decodeCursor(cursorValue)
+      : null;
+  if (cursorValue !== undefined && cursor === null) {
     return res.status(400).json({ message: 'Invalid activity cursor.' });
   }
 
   try {
     const filter: QueryFilter<ActivityRecord> = {
       user: req.user._id,
-      createdAt: { $gte: new Date(Date.now() - RETENTION_MS) },
+      createdAt: { $gte: new Date(Date.now() - getRetentionWindowMs()) },
     };
     if (cursor) {
       const cursorDate = new Date(Number(cursor.createdAt));
@@ -108,6 +109,3 @@ export async function list(
     return next(error);
   }
 }
-
-const service = { list };
-export default service;
