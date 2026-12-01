@@ -1,4 +1,5 @@
 import React from 'react';
+import YourConnection from '@/layers/shell/client/connection/YourConnection';
 import { profileContacts } from '@/modules/contacts/client/profile-contacts';
 import { profileExperiences } from '@/modules/experiences/client/profile-experiences';
 import Offers from '@/modules/offers/client/components/Offers.component';
@@ -19,6 +20,7 @@ export default function MemberProfile(props: ProfilePageProps) {
   return (
     <ProfilePage
       {...props}
+      ConnectionPanel={YourConnection}
       ProfileOffers={Offers}
       circles={memberCircles}
       contactFeatures={profileContacts}

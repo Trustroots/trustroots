@@ -285,6 +285,7 @@ export interface ProfilePageProps {
 }
 
 export default function ProfilePage<AuthoredExperience>({
+  ConnectionPanel,
   ProfileOffers,
   circles,
   contactFeatures,
@@ -293,6 +294,12 @@ export default function ProfilePage<AuthoredExperience>({
   profileUsername,
   user: authUser,
 }: ProfilePageProps & {
+  ConnectionPanel: React.ComponentType<{
+    viewer: UserProfile;
+    member: UserProfile;
+    contactRefreshKey?: string;
+    onContactRemoved: (contact: ProfileContact) => void;
+  }>;
   ProfileOffers: ProfileOffersComponent;
   circles: ProfileCircles;
   contactFeatures: ProfileContacts;
@@ -599,6 +606,15 @@ export default function ProfilePage<AuthoredExperience>({
     tab,
   ]);
 
+  const connectionDetails = profile && (
+    <ConnectionPanel
+      viewer={authUser}
+      member={profile}
+      contactRefreshKey={contact._id}
+      onContactRemoved={removeContact}
+    />
+  );
+
   const pendingIncomingContact =
     contact.$resolved &&
     contact._id &&
@@ -656,7 +672,7 @@ export default function ProfilePage<AuthoredExperience>({
         className={
           embedded
             ? 'container-spacer profile-view profile-view-embedded'
-            : 'tw:page-container container-spacer profile-view'
+            : 'tw:page-container container-spacer profile-view tw:max-sm:pb-15'
         }
       >
         {profile && (authUser.blocked || []).includes(profile._id) && (
@@ -726,7 +742,10 @@ export default function ProfilePage<AuthoredExperience>({
 
             <div className="tw:grid-row">
               {tab === 'overview' ? (
-                <div className="tw:sm:grid-col-12">{tabContent}</div>
+                <div className="tw:sm:grid-col-12">
+                  {tabContent}
+                  {connectionDetails}
+                </div>
               ) : (
                 <>
                   <div className="tw:sm:grid-col-3 tw:max-sm:hidden">
@@ -794,6 +813,9 @@ export default function ProfilePage<AuthoredExperience>({
 
                     <div className="tw:grid-row">
                       <div className="tw:grid-col-12">
+                        {tab !== 'experiences' &&
+                          tab !== 'experiences-new' &&
+                          connectionDetails}
                         <ProfileTabs
                           activePathName={activePathName}
                           contactsCount={contacts.length || 0}

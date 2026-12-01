@@ -1,5 +1,6 @@
 import { profileExperiences } from '@/modules/experiences/client/profile-experiences';
 import { memberCircles } from '@/modules/tribes/client/member-circles';
+import YourConnection from '@/layers/shell/client/connection/YourConnection';
 import React from 'react';
 import { profileContacts } from '@/modules/contacts/client/profile-contacts';
 import { readOutreachSource } from '@trustroots/analytics/client';
@@ -30,6 +31,22 @@ vi.mock('@tanstack/react-router', async () =>
     await import('@/testutils/client/router-location.testutil')
   ).mockRouterModule(),
 );
+vi.mock('@/layers/shell/client/connection/YourConnection', () => ({
+  __esModule: true,
+  default: ({
+    viewer,
+    member,
+    contactRefreshKey,
+  }: {
+    viewer: { _id: string };
+    member: { _id: string };
+    contactRefreshKey?: string;
+  }) => (
+    <div data-testid="your-connection" data-contact-key={contactRefreshKey}>
+      Connection for {viewer._id} and {member._id}
+    </div>
+  ),
+}));
 vi.mock('@/modules/users/client/api/users.api');
 vi.mock('@/modules/contacts/client/api/contacts.api');
 vi.mock('@/modules/experiences/client/api/experiences.api');
@@ -73,12 +90,13 @@ function ProfileOffers() {
 function ProfilePage(
   props: Omit<
     React.ComponentProps<typeof MemberProfilePage>,
-    'ProfileOffers' | 'contactFeatures' | 'experiences'
+    'ConnectionPanel' | 'ProfileOffers' | 'contactFeatures' | 'experiences'
   >,
 ) {
   return (
     <MemberProfilePage
       {...props}
+      ConnectionPanel={YourConnection}
       ProfileOffers={ProfileOffers}
       contactFeatures={profileContacts}
       experiences={profileExperiences}
@@ -423,12 +441,25 @@ describe('ProfilePage', () => {
     expect(await screen.findByText('About Bob Example')).toBeVisible();
     expect(screen.getByText('Offers panel')).toBeVisible();
     expect(screen.getByTestId('profile-tabs')).toBeInTheDocument();
+    expect(screen.getByTestId('your-connection')).toHaveTextContent(
+      `Connection for ${authUser._id} and ${profile._id}`,
+    );
     expect(usersApi.fetch).toHaveBeenCalledWith('bob');
     expect(analytics.track).toHaveBeenCalledTimes(1);
     expect(analytics.track).toHaveBeenCalledWith('profile_viewed', {
       own: 'no',
     });
   });
+
+  it.each(['experiences', 'experiences/new'])(
+    'keeps the dedicated %s flow free of duplicate private account panels',
+    async tab => {
+      renderPage(authUser, `/profile/bob/${tab}`, { referencesEnabled: true });
+      await waitFor(() => expect(usersApi.fetch).toHaveBeenCalledWith('bob'));
+      expect(await screen.findByTestId('profile-tabs')).toBeVisible();
+      expect(screen.queryByTestId('your-connection')).not.toBeInTheDocument();
+    },
+  );
 
   it('renders an embedded profile for its explicit subject without page navigation', async () => {
     fetchProfile.mockResolvedValue({ ...profile, username: 'alice' });
@@ -683,6 +714,9 @@ describe('ProfilePage', () => {
         screen.queryByRole('button', { name: 'Remove contact' }),
       ).not.toBeInTheDocument();
     });
+    expect(screen.getByTestId('your-connection')).not.toHaveAttribute(
+      'data-contact-key',
+    );
   });
 
   it('shows user does not exist for missing profiles', async () => {
@@ -850,6 +884,16 @@ describe('ProfilePage', () => {
     expect(
       screen.getByRole('button', { name: 'Confirm removal' }),
     ).toBeInTheDocument();
+    expect(screen.getByTestId('your-connection')).toHaveAttribute(
+      'data-contact-key',
+      'contact-1',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm removal' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('your-connection')).not.toHaveAttribute(
+        'data-contact-key',
+      ),
+    );
   });
 
   it('handles profile fetch failures gracefully', async () => {

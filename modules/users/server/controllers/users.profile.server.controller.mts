@@ -845,7 +845,11 @@ service.userByUsername = function (readReplyStats, req, res, next, username) {
         .send({ message: errorService.getErrorMessageByKey('not-found') });
       return;
     }
-    req.profile = service.sanitizeProfile(profile, authenticatedUser);
+    req.profile = service.sanitizeProfile(profile, authenticatedUser)!;
+    if (!isOwnProfile) {
+      req.profile.connectionAvailable =
+        profile.public === true && !isBannedProfile && !isBlocked;
+    }
     await new Promise<void>(resolve => {
       readReplyStats(profile._id, Date.now(), (err, stats) => {
         // Stryker disable next-line ConditionalExpression: the stats service passes no stats with an error, and picking from undefined assigns nothing
