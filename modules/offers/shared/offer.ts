@@ -121,6 +121,7 @@ export type PlaceHostActivity =
   | 'older';
 
 export interface PlaceHostResult<Id = string, Timestamp = string> {
+  contactsInCommon?: OfferSearchFeatureProperties['contactsInCommon'];
   _id: Id;
   type: 'host';
   user: Omit<OfferMember<Id, Timestamp>, 'birthdate'>;

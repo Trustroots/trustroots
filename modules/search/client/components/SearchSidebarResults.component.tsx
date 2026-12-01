@@ -288,7 +288,7 @@ export default function SearchSidebarResults({
                   translateStatus={translateStatus}
                   onSelect={() => {
                     selectedResultId.current = host._id;
-                    cityList.onSelectHost(host._id);
+                    cityList.onSelectHost(host);
                   }}
                 />
               ))}

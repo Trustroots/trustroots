@@ -115,6 +115,7 @@ export async function listPlaceHosts(
         volunteering: 1,
         location: '$locationFuzzy',
         user: userMiniProjection('$user', { birthdate: '$user.birthdate' }),
+        contactsInCommon: 1,
         experienceCount: 1,
         activity: {
           $switch: {
