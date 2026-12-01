@@ -27,6 +27,7 @@ class BoundedUmami extends Umami {
         signal: controller.signal,
       });
       // No response data is needed; release the connection even if the body stalls.
+      // Stryker disable next-line OptionalChaining: track also resolves if an empty response throws during cleanup.
       await response.body?.cancel();
       return response;
     } finally {
@@ -61,9 +62,12 @@ export type ServerAnalytics = {
   ): Promise<void>;
 };
 
-function headerValue(headers: RequestHeaders, name: string): string {
+function headerValue(
+  headers: RequestHeaders,
+  name: string,
+): string | undefined {
   const value = headers[name];
-  return (Array.isArray(value) ? value[0] : value)?.trim() ?? '';
+  return (Array.isArray(value) ? value[0] : value)?.trim();
 }
 
 /** Whether the request sends Do-Not-Track or Global Privacy Control. */
@@ -93,7 +97,7 @@ export function createServerAnalytics(
           website: options.websiteId,
           hostname: options.hostname,
           name,
-          ...(data === undefined ? {} : { data }),
+          data,
         });
       } catch {
         // Analytics delivery must never break the request that reports it.

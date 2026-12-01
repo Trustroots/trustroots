@@ -78,6 +78,10 @@ describe('@trustroots/analytics/server', function () {
     assert.equal(sent.length, 2);
     assert.equal(sent[0].url, 'https://analytics.example.org/api/send');
     assert.equal(sent[0].init.method, 'POST');
+    assert.deepEqual(sent[0].init.headers, {
+      'Content-Type': 'application/json',
+      'User-Agent': `Mozilla/5.0 Umami/${process.version}`,
+    });
     assert.deepEqual(JSON.parse(String(sent[0].init.body)), {
       type: 'event',
       payload: {
@@ -100,6 +104,13 @@ describe('@trustroots/analytics/server', function () {
     await analytics.track({}, 'signin_succeeded');
 
     assert.equal(sent.length, 0);
+  });
+
+  it('cancels the response body after delivery', async function () {
+    const cancel = sinon.spy();
+    global.fetch = async () => new Response(new ReadableStream({ cancel }));
+    await createServerAnalytics(options).track({}, 'signin_succeeded');
+    assert.equal(cancel.callCount, 1);
   });
 
   it('clears the deadline after an empty response', async function () {

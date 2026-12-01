@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import sinon from 'sinon';
 import config from '../../../../config/config.mts';
 import {
   issueChallenge,
@@ -44,6 +45,8 @@ function res() {
   };
 }
 describe('Account-wide sign-in challenge', function () {
+  afterEach(() => sinon.restore());
+
   it('validates the proof input before checking its signature and hash', function () {
     const token = 'x'.repeat(2048);
     assert.equal(isSigninProof({ token, solution: 0 }), true);
@@ -263,6 +266,8 @@ describe('Account-wide sign-in challenge', function () {
   });
 
   it('issues a challenge on elevated activity and consumes a proof exactly once', async function () {
+    // Keep issuance and consumption inside the same five-minute window.
+    sinon.stub(Date, 'now').returns(600_000);
     let used = false;
     const operations: Parameters<NonNullable<Dependencies['consume']>>[0][] =
       [];
