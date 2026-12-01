@@ -30,7 +30,7 @@ export default function HomeFeaturedNostrNotes({
     <>
       <h2 id="home-featured-nostr-notes">{t('Trustroots updates')}</h2>
       {notes.map(note => (
-        <article key={note.id} className={memberView ? undefined : 'well'}>
+        <article key={note.id}>
           <FeaturedNostrNoteContent note={note} />
         </article>
       ))}
@@ -40,14 +40,18 @@ export default function HomeFeaturedNostrNotes({
   return (
     <section
       className={
-        memberView ? 'home-member-updates home-member-panel' : 'home-how'
+        memberView
+          ? 'home-member-updates home-member-panel'
+          : 'home-public-updates'
       }
       aria-labelledby="home-featured-nostr-notes"
     >
       {memberView ? (
         content
       ) : (
-        <div className="tw:page-container">{content}</div>
+        <div className="tw:page-container home-public-updates-layout">
+          {content}
+        </div>
       )}
     </section>
   );
