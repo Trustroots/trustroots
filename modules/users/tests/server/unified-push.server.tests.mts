@@ -113,6 +113,22 @@ describe('UnifiedPush registration and unread-message delivery', function () {
       setVapidDetails,
     });
   });
+  it('reports active Android message alerts only for the signed-in member', async function () {
+    config.webPush = {
+      ...originalConfiguration,
+      publicKey: key,
+      privateKey: 'key',
+      subject: 'mailto:member@example.test',
+      allowedHosts: ['ntfy.sh'],
+    };
+    await push.register(other._id, registration);
+    const status = () => agent.get('/api/users/unified-push').expect(200);
+    (await status()).body.hasRegistration.should.equal(false);
+    await push.register(user._id, registration);
+    (await status()).body.hasRegistration.should.equal(true);
+    config.webPush.privateKey = '';
+    (await status()).body.hasRegistration.should.equal(false);
+  });
   it('reports configuration and rejects registration when disabled', async function () {
     config.webPush.privateKey = '';
     const settings = await agent.get('/api/users/unified-push').expect(200);

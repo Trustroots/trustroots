@@ -1,9 +1,10 @@
 // External dependencies
 import { Trans, useTranslation } from 'react-i18next';
 import { useSearch } from '@tanstack/react-router';
-import { Alert } from '@trustroots/ui/Alert';
 import { hasProfilePhoto } from '@/modules/users/client/utils/profile-photo';
 import { Button } from '@trustroots/ui/Button';
+import { Alert } from '@trustroots/ui/Alert';
+import http from '@trustroots/core/http-client';
 import { cn } from '@trustroots/ui/cn';
 import React, { useState, useEffect } from 'react';
 import type { PageTranslator, PageUser } from '../types';
@@ -104,6 +105,54 @@ interface HomeProps {
   user?: PageUser | null;
 }
 
+function HomeReminder({
+  href,
+  children,
+}: {
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Alert intent="info" role="note">
+      <a
+        className="tw:font-semibold tw:text-inherit! tw:underline!"
+        href={href}
+      >
+        {children}
+      </a>
+    </Alert>
+  );
+}
+
+function MessageNotificationPrompt() {
+  const { t } = useTranslation('pages');
+  const [showPrompt, setShowPrompt] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    http
+      .get<{ hasRegistration: boolean }>('/api/users/unified-push', {
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        if (!controller.signal.aborted)
+          setShowPrompt(data.hasRegistration === false);
+      })
+      .catch(() => {
+        // Only prompt when both notification channels are known to be off.
+      });
+    return () => controller.abort();
+  }, []);
+
+  return (
+    showPrompt && (
+      <HomeReminder href="/profile/edit/account#message-notifications">
+        {t('Turn on message notifications')}
+      </HomeReminder>
+    )
+  );
+}
+
 function HomeMemberFeed({ user }: { user: PageUser }) {
   const { t } = useTranslation('users');
   const [feed, setFeed] = useState<{
@@ -133,15 +182,11 @@ function HomeMemberFeed({ user }: { user: PageUser }) {
     <div className="tw:page-container">
       <div className="home-member-feed" aria-busy={!feed}>
         {!hasProfilePhoto(user) && (
-          <Alert intent="info" role="note">
-            <a
-              className="tw:text-inherit tw:underline"
-              href="/profile/edit/photo"
-            >
-              {t('Add a profile photo')}
-            </a>
-          </Alert>
+          <HomeReminder href="/profile/edit/photo">
+            {t('Add a profile photo')}
+          </HomeReminder>
         )}
+        {user.messageEmailFrequency === 'off' && <MessageNotificationPrompt />}
         {feed ? (
           <>
             <HomeFeaturedNostrNotes initialNotes={feed.notes} />
