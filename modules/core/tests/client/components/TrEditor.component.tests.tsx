@@ -337,6 +337,27 @@ describe('<TrEditor />', () => {
     );
   });
 
+  it('preserves explicit newlines in preformatted HTML clipboard content', () => {
+    render(
+      <TrEditor
+        id="message"
+        text=""
+        onChange={onChangeMock()}
+        messageFormatting
+      />,
+    );
+    pasteInto(screen.getByRole('textbox'), {
+      'text/html':
+        '<p>Wrapped\n sentence</p><pre><b>First line</b>\n\nSecond line</pre>',
+      'text/plain': 'Wrapped sentence\nFirst line\n\nSecond line',
+    });
+    expect(execCommand).toHaveBeenCalledExactlyOnceWith(
+      'insertHTML',
+      false,
+      '<p>Wrapped sentence</p><div><b>First line</b><br><br>Second line</div>',
+    );
+  });
+
   it('preserves message line breaks from editor input and plain-text paste', () => {
     const onChange = onChangeMock();
     render(
