@@ -15,6 +15,7 @@ import { Route as ConfirmEmailInvalidRouteImport } from './routes/confirm-email-
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ContributeRouteImport } from './routes/contribute'
 import { Route as CreditsRouteImport } from './routes/credits'
+import { Route as FoodRouteImport } from './routes/food'
 import { Route as FoundationRouteImport } from './routes/foundation'
 import { Route as GuideRouteImport } from './routes/guide'
 import { Route as MediaRouteImport } from './routes/media'
@@ -136,6 +137,11 @@ const ContributeRoute = ContributeRouteImport.update({
 const CreditsRoute = CreditsRouteImport.update({
   id: '/credits',
   path: '/credits',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FoodRoute = FoodRouteImport.update({
+  id: '/food',
+  path: '/food',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FoundationRoute = FoundationRouteImport.update({
@@ -613,6 +619,7 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/contribute': typeof ContributeRoute
   '/credits': typeof CreditsRoute
+  '/food': typeof FoodRoute
   '/foundation': typeof FoundationRoute
   '/guide': typeof GuideRoute
   '/media': typeof MediaRoute
@@ -713,6 +720,7 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/contribute': typeof ContributeRoute
   '/credits': typeof CreditsRoute
+  '/food': typeof FoodRoute
   '/foundation': typeof FoundationRoute
   '/guide': typeof GuideRoute
   '/media': typeof MediaRoute
@@ -813,6 +821,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/contribute': typeof ContributeRoute
   '/credits': typeof CreditsRoute
+  '/food': typeof FoodRoute
   '/foundation': typeof FoundationRoute
   '/guide': typeof GuideRoute
   '/media': typeof MediaRoute
@@ -915,6 +924,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/contribute'
     | '/credits'
+    | '/food'
     | '/foundation'
     | '/guide'
     | '/media'
@@ -1015,6 +1025,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/contribute'
     | '/credits'
+    | '/food'
     | '/foundation'
     | '/guide'
     | '/media'
@@ -1114,6 +1125,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/contribute'
     | '/credits'
+    | '/food'
     | '/foundation'
     | '/guide'
     | '/media'
@@ -1215,6 +1227,7 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   ContributeRoute: typeof ContributeRoute
   CreditsRoute: typeof CreditsRoute
+  FoodRoute: typeof FoodRoute
   FoundationRoute: typeof FoundationRoute
   GuideRoute: typeof GuideRoute
   MediaRoute: typeof MediaRoute
@@ -1339,6 +1352,13 @@ declare module '@tanstack/react-router' {
       path: '/credits'
       fullPath: '/credits'
       preLoaderRoute: typeof CreditsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/food': {
+      id: '/food'
+      path: '/food'
+      fullPath: '/food'
+      preLoaderRoute: typeof FoodRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/foundation': {
@@ -2037,6 +2057,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   ContributeRoute: ContributeRoute,
   CreditsRoute: CreditsRoute,
+  FoodRoute: FoodRoute,
   FoundationRoute: FoundationRoute,
   GuideRoute: GuideRoute,
   MediaRoute: MediaRoute,
