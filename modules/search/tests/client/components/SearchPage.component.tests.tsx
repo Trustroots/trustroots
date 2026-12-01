@@ -634,6 +634,13 @@ describe('<SearchPage />', () => {
           ...mockOffer,
           type: 'host',
           age: 35,
+          contactsInCommon: [
+            {
+              _id: 'bridge',
+              username: 'bridge-member',
+              displayName: 'Bridge Member',
+            },
+          ],
           activity: 'past-month',
           experienceCount: 1,
           location: [44, 22],
@@ -641,6 +648,9 @@ describe('<SearchPage />', () => {
       ],
     });
     renderSearchPage();
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Contacts of contacts' }),
+    );
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Search places' }), {
       target: { value: 'Sample Harbour' },
@@ -656,6 +666,7 @@ describe('<SearchPage />', () => {
     expect(within(list).getByRole('cell', { name: '1' })).toBeInTheDocument();
     expect(offersApi.queryPlaceHosts).toHaveBeenLastCalledWith(
       expect.objectContaining({
+        filters: expect.stringContaining('"contactsOfContactsOnly":true'),
         northEastLat: 45,
         northEastLng: 23,
         southWestLat: 43,
@@ -706,6 +717,9 @@ describe('<SearchPage />', () => {
       name: /open hosting offer from Host Person/i,
     });
     fireEvent.click(host);
+    expect(
+      await screen.findByRole('link', { name: /Bridge Member/ }),
+    ).toHaveAttribute('href', '/profile/bridge-member');
     expect(
       await screen.findByRole('link', { name: /Host Person/ }),
     ).toBeInTheDocument();

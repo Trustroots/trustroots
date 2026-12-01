@@ -15,6 +15,7 @@ import type { MapDefaultLocation } from '@/modules/core/client/utils/use-map-def
 import { getOffer } from '@/modules/offers/client/api/offers.api';
 import type {
   OfferSearchFeatureProperties,
+  PlaceHostResult,
   PlaceHostSort,
 } from '@/modules/offers/shared/offer';
 import {
@@ -294,14 +295,16 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     [openSidebar, track, updateSearchParams],
   );
 
-  async function previewCityHost(id: string) {
+  async function previewCityHost(host: PlaceHostResult) {
     const request = ++placeOfferRequest.current;
     setPlaceOfferError(false);
     setIsLoadingOffer(true);
 
     try {
-      const loaded = await getOffer(id);
-      if (placeOfferRequest.current === request) previewOffer(loaded);
+      const loaded = await getOffer(host._id);
+      if (placeOfferRequest.current === request) {
+        previewOffer({ ...loaded, contactsInCommon: host.contactsInCommon });
+      }
     } catch {
       if (placeOfferRequest.current === request) {
         setIsLoadingOffer(false);

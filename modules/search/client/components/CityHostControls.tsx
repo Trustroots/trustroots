@@ -2,7 +2,10 @@ import React, { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@trustroots/ui/Button';
 import { Select } from '@trustroots/ui/Select';
-import type { PlaceHostSort } from '@/modules/offers/shared/offer';
+import type {
+  PlaceHostResult,
+  PlaceHostSort,
+} from '@/modules/offers/shared/offer';
 import { profileGenders } from '@/modules/users/shared/profile-genders';
 import type useCityHosts from '../hooks/use-city-hosts';
 import type { CitySearch } from '@/modules/core/client/utils/location';
@@ -27,7 +30,7 @@ export interface CityResults {
   onlyRecent: boolean;
   onToggleRecent: () => void;
   query: ReturnType<typeof useCityHosts>;
-  onSelectHost: (id: string) => void;
+  onSelectHost: (host: PlaceHostResult) => void;
   offerError: boolean;
 }
 

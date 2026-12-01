@@ -7,7 +7,7 @@ import type {
   UserModel,
   UserRecord,
 } from '../../../../testutils/server/model-contracts.mts';
-import type { OfferPayload } from '../../shared/offer.js';
+import type { OfferPayload, PlaceHostResult } from '../../shared/offer.js';
 /**
  * Unit tests for the offers controller guard, validation, middleware and error
  * branches that the route tests do not exercise. Handlers are invoked directly
@@ -1009,6 +1009,27 @@ describe('Offers controller unit tests', () => {
               }))
               .sort((a, b) => a._id.localeCompare(b._id)),
           );
+        const { res: city } = await runHandler(res =>
+          list(
+            {
+              user: owner,
+              query: {
+                ...validCoords,
+                view: 'place-hosts',
+                filters: JSON.stringify(filters),
+              },
+            },
+            res,
+          ),
+        );
+        city.statusCode.should.equal(200);
+        const cityOffers = city.body.offers as PlaceHostResult<
+          typeof host._id
+        >[];
+        cityOffers.map(offer => offer._id).should.eql([host._id]);
+        required(cityOffers[0].contactsInCommon)
+          .sort((a, b) => a._id.localeCompare(b._id))
+          .should.eql(features[0].properties.contactsInCommon);
         features[0].geometry.coordinates.should.eql(
           [...required(host.locationFuzzy)].reverse(),
         );
