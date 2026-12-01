@@ -178,7 +178,7 @@ test.describe('seeded message flows', () => {
       }
       await page.goto(`/messages/${member.username}`);
       const question = page.getByRole('checkbox', {
-        name: 'Have you met in real life?',
+        name: 'Met in real life?',
       });
       const indicator = page.getByText('Met in real life', { exact: true });
       if (source === 'confirmation') {

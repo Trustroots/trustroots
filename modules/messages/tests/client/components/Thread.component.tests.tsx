@@ -197,7 +197,7 @@ describe('<Thread>', () => {
     });
     render(<Thread user={me} profileMinimumLength={0} />);
     const checkbox = await screen.findByRole('checkbox', {
-      name: 'Have you met in real life?',
+      name: 'Met in real life?',
     });
     await waitFor(() => expect(checkbox).toBeEnabled());
     fireEvent.click(checkbox);
@@ -213,7 +213,7 @@ describe('<Thread>', () => {
 
     await waitFor(() => expect(api.messages.fetchMessages).toHaveBeenCalled());
     expect(
-      screen.queryByRole('checkbox', { name: 'Have you met in real life?' }),
+      screen.queryByRole('checkbox', { name: 'Met in real life?' }),
     ).toBeNull();
     expect(api.messages.fetchMetInRealLife).not.toHaveBeenCalled();
   });
@@ -254,7 +254,7 @@ describe('<Thread>', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Met in real life')).toBeVisible();
     expect(
-      screen.queryByRole('checkbox', { name: 'Have you met in real life?' }),
+      screen.queryByRole('checkbox', { name: 'Met in real life?' }),
     ).toBeNull();
   });
 
@@ -268,7 +268,7 @@ describe('<Thread>', () => {
 
     render(<Thread user={me} profileMinimumLength={0} />);
     const checkbox = await screen.findByRole('checkbox', {
-      name: 'Have you met in real life?',
+      name: 'Met in real life?',
     });
     await waitFor(() => expect(checkbox).toBeEnabled());
     fireEvent.click(checkbox);

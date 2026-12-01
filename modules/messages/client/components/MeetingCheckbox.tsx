@@ -66,9 +66,7 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
         <span className="tw:grid tw:size-8 tw:shrink-0 tw:place-items-center tw:rounded-full tw:bg-brand-primary/10 tw:text-brand-primary">
           <Icon icon="users" />
         </span>
-        <span className="tw:grow tw:font-medium">
-          {t('Have you met in real life?')}
-        </span>
+        <span className="tw:grow tw:font-medium">{t('Met in real life?')}</span>
         <input
           type="checkbox"
           className="tw:m-0 tw:size-5 tw:shrink-0 tw:accent-brand-primary"
