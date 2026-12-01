@@ -7,7 +7,7 @@ import FoodComposer from './FoodComposer';
 import {
   readFoodDrafts,
   removeFoodDraft,
-  publishFoodEvent,
+  publishFoodDraft,
   type FoodDraft,
 } from '../services/food-post.client.service';
 import { Select } from '@trustroots/ui/Select';
@@ -52,7 +52,7 @@ export default function FoodsharingMap() {
   async function publish(draft: FoodDraft) {
     setPublishing(draft.id);
     try {
-      const signed = await publishFoodEvent(draft);
+      const signed = await publishFoodDraft(draft);
       setPublished(current => [...current, signed]);
       removeFoodDraft(draft.id);
       setDrafts(readFoodDrafts());
@@ -86,7 +86,8 @@ export default function FoodsharingMap() {
     () =>
       listings.filter(
         item =>
-          item.expiresAt > now &&
+          (item.expiresAt > now ||
+            drafts.some(draft => draft.id === item.location.id)) &&
           (!item.pubkey || visible?.includes(item.pubkey)) &&
           (!type || type === item.type) &&
           (!freeOnly || item.cost === 'free'),

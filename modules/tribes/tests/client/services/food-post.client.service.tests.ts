@@ -9,6 +9,7 @@ import {
   saveFoodDraft,
   removeFoodDraft,
   publishFoodEvent,
+  publishFoodDraft,
 } from '@/modules/tribes/client/services/food-post.client.service';
 import { nostrService } from '@/modules/core/client/services/nostr.client.service';
 const input = {
@@ -112,4 +113,29 @@ it('publishes the approved signed template, retaining the draft on rejection', a
   });
   await expect(publishFoodEvent(draft)).rejects.toThrow('approve');
   expect(publish).toHaveBeenCalledTimes(1);
+});
+it('refreshes draft time and expiry when publishing an old local draft', async () => {
+  const draft = createFoodDraft(input);
+  draft.created_at -= 24 * 3600;
+  draft.tags = draft.tags.map(([key, value, ...rest]) =>
+    key === 'expiration'
+      ? [key, String(Number(value) - 24 * 3600), ...rest]
+      : [key, value, ...rest],
+  );
+  const key = generateSecretKey();
+  const signEvent = vi.fn(
+    async (
+      template: Record<string, unknown>,
+    ): Promise<Record<string, unknown>> => ({
+      ...finalizeEvent(template as EventTemplate, key),
+    }),
+  );
+  window.nostr = { signEvent };
+  vi.spyOn(nostrService, 'connect').mockResolvedValue({
+    publish: vi.fn().mockResolvedValue('ok'),
+  } as unknown as Awaited<ReturnType<typeof nostrService.connect>>);
+  const now = Math.floor(Date.now() / 1000);
+  const event = await publishFoodDraft(draft);
+  expect(event.created_at).toBe(now);
+  expect(event.tags).toContainEqual(['expiration', String(now + 14400)]);
 });

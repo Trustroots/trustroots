@@ -33,11 +33,15 @@ test('a visitor finds, shares and discusses food inside Trustroots', async ({
     },
     generateSecretKey(),
   );
+  const signedTemplates: EventTemplate[] = [];
+  const draftSavedAt = Date.parse('2026-01-01T12:00:00Z') / 1000;
+  await page.clock.install({ time: new Date(draftSavedAt * 1000) });
   await installNostrRelayStub(page, { events: [event], acceptPublishes: true });
   const signingKey = generateSecretKey();
-  await page.exposeFunction('signFoodEvent', (template: EventTemplate) =>
-    finalizeEvent(template, signingKey),
-  );
+  await page.exposeFunction('signFoodEvent', (template: EventTemplate) => {
+    signedTemplates.push(template);
+    return finalizeEvent(template, signingKey);
+  });
   await page.addInitScript((pubkey: string) => {
     window.nostr = {
       getPublicKey: async () => pubkey,
@@ -84,12 +88,20 @@ test('a visitor finds, shares and discusses food inside Trustroots', async ({
   await form.getByLabel('Public Plus Code').fill('8FVC9G8F+');
   await captureSection(form, 'foodsharing-mobile-composer');
   await form.getByRole('button', { name: 'Save on this device' }).click();
+  await page.clock.fastForward('05:00:00');
   await page.reload();
   const draft = section
     .getByRole('listitem')
     .filter({ hasText: 'Looking for spare vegetables' });
   await expect(draft).toContainText('Only on this device');
   await draft.getByRole('button', { name: 'Publish to Food Circle' }).click();
+  expect(signedTemplates[0]?.created_at).toBeGreaterThanOrEqual(
+    draftSavedAt + 5 * 3600,
+  );
+  expect(signedTemplates[0]?.tags).toContainEqual([
+    'expiration',
+    String(signedTemplates[0]!.created_at + 4 * 3600),
+  ]);
   await expect(page.getByText('Published to Food Circle.')).toBeVisible();
   await expect(draft).toContainText('Food wanted');
   await expect(draft.getByText('Only on this device')).toHaveCount(0);

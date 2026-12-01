@@ -138,6 +138,12 @@ it('manages device-local listings, publication and conversations on the food pag
     area: '8FVC9G8F+',
     hours: 4,
   });
+  draft.created_at -= 24 * 3600;
+  draft.tags = draft.tags.map(([key, value, ...rest]) =>
+    key === 'expiration'
+      ? [key, String(Number(value) - 24 * 3600), ...rest]
+      : [key, value, ...rest],
+  );
   localStorage.clear();
   service.saveFoodDraft(draft);
   vi.mocked(useCircleMapEvents).mockReturnValue({ state: 'ready', events: [] });
@@ -146,15 +152,22 @@ it('manages device-local listings, publication and conversations on the food pag
     'filterCommunityNotesByAuthorVisibility',
   ).mockResolvedValue([{ pubkey: 'visible' }]);
   const publish = vi
-    .spyOn(service, 'publishFoodEvent')
+    .spyOn(service, 'publishFoodDraft')
     .mockRejectedValueOnce(Error('declined'));
   const { rerender } = renderWithQueries(<FoodsharingMap />);
   fireEvent.click(await screen.findByText('Publish to Food Circle'));
   expect(await screen.findByText(/Publication was unsuccessful/)).toBeVisible();
+  const publishedAt = Math.floor(Date.now() / 1000);
   const remote = {
     ...draft,
     id: 'published',
     pubkey: 'visible',
+    created_at: publishedAt,
+    tags: draft.tags.map(([key, value, ...rest]) =>
+      key === 'expiration'
+        ? [key, String(publishedAt + 4 * 3600), ...rest]
+        : [key, value, ...rest],
+    ),
   } as unknown as Event;
   publish.mockResolvedValueOnce(remote);
   fireEvent.click(screen.getByText('Publish to Food Circle'));

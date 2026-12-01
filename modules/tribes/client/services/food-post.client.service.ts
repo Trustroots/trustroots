@@ -105,6 +105,25 @@ export function removeFoodDraft(id: string) {
   localStorage.removeItem(storagePrefix + id);
 }
 
+export async function publishFoodDraft(draft: FoodDraft): Promise<Event> {
+  const created_at = Math.floor(Date.now() / 1000);
+  const tags = draft.tags.filter(([key]) => key !== 'expiration');
+  const expiration = draft.tags.find(([key]) => key === 'expiration');
+  if (expiration) {
+    const savedAt = Number(draft.created_at);
+    const duration = Number(expiration[1]) - savedAt;
+    if (
+      !Number.isSafeInteger(savedAt) ||
+      !Number.isSafeInteger(duration) ||
+      duration <= 0
+    ) {
+      throw new Error('The saved listing duration is invalid.');
+    }
+    tags.push(['expiration', String(created_at + duration)]);
+  }
+  return publishFoodEvent({ ...draft, created_at, tags });
+}
+
 export async function publishFoodEvent({
   kind,
   created_at,
