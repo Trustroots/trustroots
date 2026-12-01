@@ -21,8 +21,11 @@ export function sanitiseRichText(
   messageFormatting = false,
   source: 'stored' | 'paste' = 'stored',
 ): string {
+  const isMessagePaste = messageFormatting && source === 'paste';
   const fragment = DOMPurify.sanitize(content, {
-    ALLOWED_TAGS: messageFormatting ? messageRichTextTags : richTextTags,
+    ALLOWED_TAGS: messageFormatting
+      ? [...messageRichTextTags, ...(isMessagePaste ? ['pre'] : [])]
+      : richTextTags,
     ALLOWED_ATTR: [],
     ADD_ATTR: (attribute, tag) =>
       richTextAttributes[tag]?.includes(attribute) === true,
@@ -41,14 +44,17 @@ export function sanitiseRichText(
       if (node.data.includes('\n')) lines.push(node);
     }
     for (const node of lines) {
-      const content = normaliseMessageSourceNewlines(
-        node.data,
-        node.previousSibling?.nodeName.toLowerCase(),
-        node.nextSibling?.nodeName.toLowerCase(),
-      );
+      const preformatted = isMessagePaste && node.parentElement?.closest('pre');
+      const content = preformatted
+        ? node.data
+        : normaliseMessageSourceNewlines(
+            node.data,
+            node.previousSibling?.nodeName.toLowerCase(),
+            node.nextSibling?.nodeName.toLowerCase(),
+          );
       // HTML clipboard source can wrap a sentence across lines (e.g. Word).
       // Its paragraph and br elements already mark the intended breaks.
-      if (source === 'paste') {
+      if (isMessagePaste && !preformatted) {
         node.data = content.replace(/[ \t]*\n[ \t\n]*/g, ' ');
         continue;
       }
@@ -59,6 +65,11 @@ export function sanitiseRichText(
             index ? [document.createElement('br'), line] : [line],
           ),
       );
+    }
+    for (const pre of fragment.querySelectorAll('pre')) {
+      const block = document.createElement('div');
+      block.append(...pre.childNodes);
+      pre.replaceWith(block);
     }
     const lineBoundarySelector = ['br', ...messageLineBlockTags].join(',');
     for (const block of fragment.querySelectorAll('p, div')) {
