@@ -51,6 +51,26 @@ class AndroidNostrConnectWireTest {
         }
     }
 
+    @Test fun acceptsProfileLinksOnlyForTheConfiguredSecureOriginAndPermissions() {
+        val profileOrigin = "https://example.test"
+        fun profileLink(origin: String, permissions: String) =
+            "nostrconnect://${link.clientPublicKey}?relay=wss%3A%2F%2Frelay.trustroots.org" +
+                "&url=${java.net.URLEncoder.encode(origin, Charsets.UTF_8.name())}" +
+                "&perms=${java.net.URLEncoder.encode(permissions, Charsets.UTF_8.name())}&secret=profile-secret"
+
+        val basic = requireNotNull(NostranslationConnectionLink.parse(
+            profileLink(profileOrigin, "sign_event:27235"), profileOrigin,
+        ))
+        assertEquals(profileOrigin, basic.clientURL)
+        val expanded = requireNotNull(NostranslationConnectionLink.parse(
+            profileLink(profileOrigin, "sign_event:27235,sign_event:22242,sign_event:0"), profileOrigin,
+        ))
+        assertEquals(profileOrigin, expanded.clientURL)
+        assertNull(NostranslationConnectionLink.parse(profileLink("http://example.test", "sign_event:27235"), "http://example.test"))
+        assertNull(NostranslationConnectionLink.parse(profileLink(profileOrigin, "sign_event:1"), profileOrigin))
+        assertNull(NostranslationConnectionLink.parse(profileLink("https://other.example.test", "sign_event:27235"), profileOrigin))
+    }
+
     @Test fun matchesBrowserNip44VectorsForUtf8AndPadding() {
         val expectedKey = NostrEventSigner.decodeHex(fixture.getString("conversationKey"), 32)
         assertArrayEquals(expectedKey, conversation)
