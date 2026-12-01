@@ -2,17 +2,17 @@
 
 ### Requirement: Tiered workspace layout
 
-The repository SHALL be organised as a pnpm workspace with the tiers `apps/*`, `layers/*`, `modules/*` and `packages/*`, plus `tooling/*` outside the tiers. Imports SHALL only go down: an app may import layers, modules and packages; a layer may import modules and packages; a module may import packages and declared module dependencies; a package may import only packages.
+The repository SHALL use pnpm workspaces for feature modules and shared packages. Production imports across the `apps/*`, `layers/*`, `modules/*` and `packages/*` tiers SHALL follow the existing boundary rules. The server and shell layers SHALL compose feature modules. Shared packages SHALL declare dependencies on other shared workspace packages. The web deployment entry points may stay at the repository root.
 
 #### Scenario: Package imports a higher tier
 
 - **WHEN** a change makes a package import a module, layer or app
-- **THEN** the tier guard fails in CI
+- **THEN** the shared package boundary guard fails in CI
 
 #### Scenario: Module imports another module without declaring it
 
 - **WHEN** a module imports another module that is not listed as a `workspace:*` dependency in its `package.json`
-- **THEN** the tier guard fails in CI
+- **THEN** the module graph or manifest check fails in CI
 
 ### Requirement: Module dependencies are declared and ratcheted
 

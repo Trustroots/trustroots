@@ -145,6 +145,13 @@ describe('Combined account access flows', function () {
     );
     assert.deepEqual([success.status, rejected.status], [200, 400]);
     assert.equal(success.body.mfaRequired, true);
+    assert.equal(
+      await mongoose.model('AccountActivity').countDocuments({
+        user: user._id,
+        eventType: 'password_reset',
+      }),
+      1,
+    );
     assert.equal((await signedIn.get('/api/auth/session')).body.userId, null);
     const updated = await User.findById(user._id)
       .select('+resetPasswordToken')
