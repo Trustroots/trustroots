@@ -1438,16 +1438,14 @@ describe('Message CRUD tests', function () {
       .sort();
     const pair = { firstMember, secondMember };
 
-    // Match production at first use, where automatic indexing is disabled.
-    await Relationship.collection.dropIndex('firstMember_1_secondMember_1');
-    const createIndexes = sinon
-      .stub(Relationship, 'createIndexes')
-      .rejects(new Error('Index unavailable'));
+    const update = sinon
+      .stub(Relationship, 'updateOne')
+      .throws(new Error('Write unavailable'));
     try {
       await confirmMeeting().expect(500);
       should(await Relationship.countDocuments(pair)).equal(0);
     } finally {
-      createIndexes.restore();
+      update.restore();
     }
 
     const confirmSuccessfully = () =>

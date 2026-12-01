@@ -8,29 +8,33 @@ type Id = Types.ObjectId | string;
 const Relationship = mongoose.model<RelationshipRecord>('Relationship');
 const Experience = mongoose.model<ExperienceRecord>('Experience');
 
-let pairIndexReady: Promise<void> | undefined;
+export function createMeetingWriter() {
+  let pairIndexReady: Promise<void> | undefined;
 
-export async function setMetInRealLife(
-  user: Types.ObjectId,
-  otherUser: Types.ObjectId,
-  metInRealLife: boolean,
-) {
-  // Production disables automatic indexing. Gate upserts on the unique index.
-  pairIndexReady ??= Relationship.createIndexes().catch((error: unknown) => {
-    pairIndexReady = undefined;
-    throw error;
-  });
-  await pairIndexReady;
-  const first = user.toHexString() < otherUser.toHexString();
-  await Relationship.updateOne(
-    {
-      firstMember: first ? user : otherUser,
-      secondMember: first ? otherUser : user,
-    },
-    { $set: { [first ? 'firstMet' : 'secondMet']: metInRealLife } },
-    { upsert: true },
-  );
+  return async function setMetInRealLife(
+    user: Types.ObjectId,
+    otherUser: Types.ObjectId,
+    metInRealLife: boolean,
+  ) {
+    // Production disables automatic indexing. Gate upserts on the unique index.
+    pairIndexReady ??= Relationship.createIndexes().catch((error: unknown) => {
+      pairIndexReady = undefined;
+      throw error;
+    });
+    await pairIndexReady;
+    const first = user.toHexString() < otherUser.toHexString();
+    await Relationship.updateOne(
+      {
+        firstMember: first ? user : otherUser,
+        secondMember: first ? otherUser : user,
+      },
+      { $set: { [first ? 'firstMet' : 'secondMet']: metInRealLife } },
+      { upsert: true },
+    );
+  };
 }
+
+export const setMetInRealLife = createMeetingWriter();
 
 // An absent answer inherits Experience evidence. A withdrawal overrides it.
 function applyAnswer(confirmed: Set<string>, peerId: string, answer?: boolean) {

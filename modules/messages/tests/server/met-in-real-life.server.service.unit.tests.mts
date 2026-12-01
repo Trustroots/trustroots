@@ -5,7 +5,7 @@ import { clearDatabase } from '../../../../testutils/server/data.server.testutil
 import type { ExperienceRecord } from '../../../experiences/server/models/experiences.server.model.mts';
 import type { RelationshipRecord } from '../../../core/server/models/relationship.server.model.mts';
 import {
-  setMetInRealLife,
+  createMeetingWriter,
   effectiveMetInRealLife,
   effectiveMetInRealLifeForPairs,
 } from '../../server/services/met-in-real-life.server.service.mts';
@@ -30,10 +30,22 @@ describe('Effective meeting status', () => {
   it('preserves both answers when the members create the relationship concurrently', async () => {
     const first = id();
     const second = id();
+    const setMetInRealLife = createMeetingWriter();
+    // Simulate first use with automatic indexing disabled in production.
+    await Marker.collection.dropIndex('firstMember_1_secondMember_1');
+    const createIndexes = sinon.stub(Marker, 'createIndexes');
+    createIndexes.onFirstCall().rejects(new Error('Index unavailable'));
+    createIndexes.callThrough();
+    await assert.rejects(
+      setMetInRealLife(first, second, true),
+      /Index unavailable/,
+    );
+    assert.equal(await Marker.countDocuments(), 0);
     await Promise.all([
       setMetInRealLife(first, second, true),
       setMetInRealLife(second, first, true),
     ]);
+    sinon.assert.calledTwice(createIndexes);
     assert.equal(await Marker.countDocuments(), 1);
     assert.deepEqual(await effectiveMetInRealLife(second, first), {
       confirmedByMe: true,
