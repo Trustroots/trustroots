@@ -141,4 +141,86 @@ describe('Agenda storage service', () => {
     assert.ok(!Object.hasOwn(rows[0], 'oldestCompletedAt'));
     assert.equal(rows[1].oldestCompletedAt, null);
   });
+
+  it('records missing archived jobs without looking up their completion date', async () => {
+    const history = {
+      deleteMany: sinon.stub().resolves(),
+      updateOne: sinon.stub().resolves(),
+    };
+    const stats = {
+      toArray: async () => [
+        { storageStats: { count: 1, storageSize: 10, totalIndexSize: 2 } },
+      ],
+    };
+    const jobs = {
+      toArray: async () => [{ oldestCompletedAt: null }],
+    };
+    const aggregate = sinon
+      .stub()
+      .callsFake((pipeline: Record<string, unknown>[]) =>
+        '$collStats' in pipeline[0]! ? stats : jobs,
+      );
+    const db = {
+      collection: sinon.stub(),
+      listCollections: () => ({
+        toArray: async () => [{ name: 'agendaJobs' }],
+      }),
+    };
+    db.collection.withArgs('agendaJobs').returns({ aggregate });
+    db.collection.withArgs('agendaInventory').returns({
+      updateOne: sinon.stub().resolves(),
+    });
+    db.collection.withArgs('agendaStorageSnapshots').returns(history);
+
+    await captureAgendaStorage(
+      db as never,
+      new Date('2025-03-30T12:00:00.000Z'),
+    );
+
+    const rows = history.updateOne.firstCall.args[1].$setOnInsert.collections;
+    assert.equal(rows[1].status, 'missing');
+    assert.ok(!Object.hasOwn(rows[1], 'oldestCompletedAt'));
+  });
+
+  it('saves the snapshot and reports a failed archived completion lookup', async () => {
+    const now = new Date('2025-03-30T12:00:00.000Z');
+    const error = new Error('archive completion lookup failed');
+    const history = {
+      deleteMany: sinon.stub().resolves(),
+      updateOne: sinon.stub().resolves(),
+    };
+    const stats = {
+      toArray: async () => [
+        { storageStats: { count: 1, storageSize: 10, totalIndexSize: 2 } },
+      ],
+    };
+    const jobs = { toArray: async () => [] };
+    const db = {
+      collection: sinon.stub(),
+      listCollections: () => ({
+        toArray: async () => [
+          { name: 'agendaJobs' },
+          { name: 'agendaJobsArchived' },
+        ],
+      }),
+    };
+    db.collection.withArgs('agendaJobs').returns({
+      aggregate: sinon
+        .stub()
+        .callsFake((pipeline: Record<string, unknown>[]) =>
+          '$collStats' in pipeline[0]! ? stats : jobs,
+        ),
+    });
+    db.collection.withArgs('agendaInventory').returns({
+      updateOne: sinon.stub().resolves(),
+    });
+    db.collection.withArgs('agendaJobsArchived').returns({
+      aggregate: sinon.stub().returns(stats),
+      findOne: sinon.stub().rejects(error),
+    });
+    db.collection.withArgs('agendaStorageSnapshots').returns(history);
+
+    await assert.rejects(captureAgendaStorage(db as never, now), error);
+    assert.ok(history.updateOne.calledOnce);
+  });
 });
