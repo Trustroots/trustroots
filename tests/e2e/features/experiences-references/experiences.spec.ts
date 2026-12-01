@@ -115,9 +115,7 @@ test.describe('seeded experience flows', () => {
       'experience-summary-unknown-meetings',
     );
     await expect(
-      page.getByText(
-        'No recommendation recorded in 2 of 2 public experiences.',
-      ),
+      page.getByText('0 recommend, 2 unanswered, 0 don’t recommend'),
     ).toBeVisible();
     await expect(
       page.getByText('No interaction recorded in 2 of 2 public experiences.'),

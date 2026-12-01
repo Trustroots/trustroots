@@ -143,7 +143,9 @@ for (const reviewerRole of ['admin', 'support-team']) {
       await memberPage
         .getByLabel('Written feedback')
         .fill('An anonymous revised Experience.');
-      await memberPage.getByLabel('Recommendation').selectOption('no');
+      await memberPage
+        .getByLabel('Recommendation', { exact: true })
+        .selectOption('no');
       await memberPage.getByRole('button', { name: 'Request edit' }).click();
       await expect(memberPage.getByRole('status')).toContainText(
         'awaiting admin review',
@@ -413,7 +415,9 @@ test('support member cannot change an Experience on their own profile', async ({
     await memberPage
       .getByLabel('Written feedback')
       .fill('An anonymous own-profile revision.');
-    await memberPage.getByLabel('Recommendation').selectOption('no');
+    await memberPage
+      .getByLabel('Recommendation', { exact: true })
+      .selectOption('no');
     await memberPage.getByRole('button', { name: 'Request edit' }).click();
     await expect(memberPage.getByRole('status')).toContainText(
       'awaiting admin review',

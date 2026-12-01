@@ -1,7 +1,8 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 
-import '@/config/client/i18n';
+import i18n from '@/config/client/i18n';
+import englishExperiences from '@/public/locales/en/experiences.json';
 import ExperienceCounts from '@/modules/experiences/client/components/read-experiences/ExperienceCounts';
 import type {
   Experience,
@@ -57,6 +58,14 @@ function experience(overrides: ExperienceFixtureOverrides = {}): Experience {
 }
 
 describe('<ExperienceCounts />', () => {
+  beforeAll(() => {
+    i18n.addResourceBundle('en', 'experiences', englishExperiences);
+  });
+
+  afterAll(() => {
+    i18n.removeResourceBundle('en', 'experiences');
+  });
+
   it('handles omitted private interaction fields', () => {
     render(
       <ExperienceCounts
@@ -81,7 +90,7 @@ describe('<ExperienceCounts />', () => {
         'One member shared their experience and they recommended them.',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByText('1 recommended them.')).not.toBeInTheDocument();
+    expect(screen.queryByText('1 recommends')).not.toBeInTheDocument();
   });
 
   it('summarizes a single negative experience', () => {
@@ -125,7 +134,9 @@ describe('<ExperienceCounts />', () => {
     expect(
       screen.getByText('3 members shared their experiences.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('3 recommended them.')).toBeInTheDocument();
+    expect(screen.getByText('3 recommend').parentElement).toHaveTextContent(
+      '3 recommend, 0 unanswered, 0 don’t recommend',
+    );
     expect(screen.getByText('3 from female members.')).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -157,7 +168,7 @@ describe('<ExperienceCounts />', () => {
       />,
     );
 
-    expect(screen.getByText('3 did not recommend.')).toBeInTheDocument();
+    expect(screen.getByText('3 don’t recommend')).toBeInTheDocument();
     expect(screen.getByText('3 from male members.')).toBeInTheDocument();
     expect(
       screen.queryByText('Did not meet with anyone.'),
@@ -196,11 +207,9 @@ describe('<ExperienceCounts />', () => {
       />,
     );
 
-    expect(
-      screen.getByText(
-        '1 did not recommend. 2 recommended them. No recommendation recorded in 1 of 4 public experiences.',
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText('2 recommend').parentElement).toHaveTextContent(
+      '2 recommend, 1 unanswered, 1 doesn’t recommend',
+    );
     expect(
       screen.getByText(
         '2 from female members. 1 from male members. 1 from members with another or unlisted gender.',
