@@ -45,6 +45,7 @@ export type SearchFilter =
   | 'languages'
   | 'online_recently'
   | 'connections_only'
+  | 'contacts_of_contacts_only'
   | 'volunteering';
 
 /**

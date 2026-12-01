@@ -6,7 +6,10 @@ import {
   type SearchFilters,
 } from '../utils/search-filters';
 import type { SearchResultOffer } from './SearchSidebarResults.component';
-import type { OfferSearchFeatureCollection } from '@/modules/offers/shared/offer';
+import type {
+  OfferSearchFeatureCollection,
+  OfferSearchFeatureProperties,
+} from '@/modules/offers/shared/offer';
 
 // Internal dependencies
 import Map from '@/modules/core/client/components/Map/index';
@@ -60,7 +63,7 @@ interface SearchMapProps {
   locationBounds?: Partial<MapBounds> | null;
   onOfferClose: () => void;
   onOfferOpen: (offer: SearchResultOffer) => void;
-  onVisibleOffersChange?: (offerIds: string[]) => void;
+  onVisibleOffersChange?: (offers: OfferSearchFeatureProperties[]) => void;
   onVisibleMapCountsChange?: (counts: VisibleMapCounts) => void;
   onDeviceLocationRequest?: () => void;
   onDeviceLocation?: (location: DeviceLocation) => void;
@@ -286,9 +289,10 @@ export default function SearchMap({
     const offer = await getOffer(offerId);
 
     if (offer && generation === offerSelectionGeneration.current) {
-      // Delegated to the search shell.
-      // The offer endpoint returns the sidebar profile fields at runtime.
-      onOfferOpen(offer);
+      const contactsInCommon = offers.features.find(
+        feature => feature.properties.id === offerId,
+      )?.properties.contactsInCommon;
+      onOfferOpen(contactsInCommon ? { ...offer, contactsInCommon } : offer);
     }
   }
 
@@ -355,7 +359,7 @@ export default function SearchMap({
         northEast!,
       );
     });
-    onVisibleOffersChange(visibleOffers.map(feature => feature.properties.id));
+    onVisibleOffersChange(visibleOffers.map(feature => feature.properties));
     const offerCounts = { host: 0, meet: 0, volunteering: 0 };
     for (const { properties } of visibleOffers) {
       if (properties.type === 'host') offerCounts.host += 1;
@@ -393,6 +397,7 @@ export default function SearchMap({
     clearPreviouslySelectedState();
 
     // Update map offers
+    offersRequestRef.current += 1;
     setOffers({ features: [], type: 'FeatureCollection' });
     updateOffers();
   }, [filters]);

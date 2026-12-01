@@ -1,0 +1,141 @@
+import type { PipelineStage, Types } from 'mongoose';
+import { findConfirmedContactIds } from '../../../contacts/server/services/confirmed-contacts.server.service.mts';
+import { restrictedMessagingRoles } from '../../../core/server/services/user-roles.server.service.mts';
+
+export async function offerSharedContactsStages(
+  viewerId: Types.ObjectId,
+  blocked: Types.ObjectId[],
+): Promise<PipelineStage[]> {
+  const directContacts = await findConfirmedContactIds(viewerId);
+  const blockedIds = new Set(blocked.map(String));
+  const eligibleContacts = directContacts.filter(
+    id => !blockedIds.has(String(id)),
+  );
+
+  if (eligibleContacts.length === 0) {
+    return [{ $match: { 'user._id': { $in: [] } } }];
+  }
+
+  return [
+    {
+      $match: {
+        'user._id': { $nin: [viewerId, ...directContacts, ...blocked] },
+        'user.blocked': { $ne: viewerId },
+      },
+    },
+    // Both endpoints are indexed and confirmation does not depend on direction.
+    {
+      $lookup: {
+        from: 'contacts',
+        localField: 'user._id',
+        foreignField: 'userFrom',
+        as: 'contactsFromOwner',
+      },
+    },
+    {
+      $lookup: {
+        from: 'contacts',
+        localField: 'user._id',
+        foreignField: 'userTo',
+        as: 'contactsToOwner',
+      },
+    },
+    {
+      $set: {
+        sharedContactIds: {
+          $setIntersection: [
+            eligibleContacts,
+            {
+              $concatArrays: [
+                confirmedEndpoints('$contactsFromOwner', 'userTo'),
+                confirmedEndpoints('$contactsToOwner', 'userFrom'),
+              ],
+            },
+          ],
+        },
+      },
+    },
+    {
+      $lookup: {
+        from: 'users',
+        localField: 'sharedContactIds',
+        foreignField: '_id',
+        as: 'sharedContactUsers',
+      },
+    },
+    {
+      $set: {
+        contactsInCommon: {
+          $map: {
+            input: {
+              $filter: {
+                input: '$sharedContactUsers',
+                as: 'contact',
+                cond: {
+                  $and: [
+                    { $eq: ['$$contact.public', true] },
+                    {
+                      $eq: [
+                        {
+                          $setIntersection: [
+                            { $ifNull: ['$$contact.roles', []] },
+                            restrictedMessagingRoles,
+                          ],
+                        },
+                        [],
+                      ],
+                    },
+                    {
+                      $not: [
+                        {
+                          $in: [
+                            '$$contact._id',
+                            { $ifNull: ['$user.blocked', []] },
+                          ],
+                        },
+                      ],
+                    },
+                    {
+                      $eq: [
+                        {
+                          $setIntersection: [
+                            { $ifNull: ['$$contact.blocked', []] },
+                            [viewerId, '$user._id'],
+                          ],
+                        },
+                        [],
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+            as: 'contact',
+            in: {
+              _id: { $toString: '$$contact._id' },
+              displayName: '$$contact.displayName',
+              username: '$$contact.username',
+            },
+          },
+        },
+      },
+    },
+    { $match: { 'contactsInCommon.0': { $exists: true } } },
+  ];
+}
+
+function confirmedEndpoints(input: string, endpoint: 'userTo' | 'userFrom') {
+  return {
+    $map: {
+      input: {
+        $filter: {
+          input,
+          as: 'contact',
+          cond: { $eq: ['$$contact.confirmed', true] },
+        },
+      },
+      as: 'contact',
+      in: `$$contact.${endpoint}`,
+    },
+  };
+}

@@ -918,11 +918,16 @@ describe('Offers controller unit tests', () => {
         status?: string;
         type?: string;
         offer?: string | null;
+        contactsInCommon?: Array<{
+          _id: string;
+          username: string;
+          displayName: string;
+        }>;
       };
       geometry: { type: string; coordinates: number[] };
     }
     async function search(
-      viewer: UserDocument,
+      viewer: Parameters<typeof list>[0]['user'],
       filters?: unknown,
       coordinates: Record<string, string> = validCoords,
     ) {
@@ -948,6 +953,118 @@ describe('Offers controller unit tests', () => {
       await User.updateOne({ _id: member._id }, update);
       return member;
     }
+
+    describe('contacts of contacts', () => {
+      const filters = { contactsOfContactsOnly: true };
+
+      it('finds two confirmed links regardless of direction and returns each eligible contact once', async () => {
+        const shared = await memberWith();
+        const secondShared = await memberWith();
+        const pending = await memberWith();
+        const pendingBridge = await memberWith();
+        const host = await createOffer(stranger._id, { location: [15, 25] });
+        const directOffer = await createOffer(shared._id, {
+          location: [16, 26],
+        });
+        const ownOffer = await createOffer(owner._id, { location: [17, 27] });
+        const pendingOffer = await createOffer(pending._id, {
+          location: [18, 28],
+        });
+        const addLink = (
+          from: UserDocument,
+          to: UserDocument,
+          confirmed = true,
+        ) =>
+          mongoose.model('Contact').create({
+            userFrom: from._id,
+            userTo: to._id,
+            confirmed,
+          });
+
+        (await search({ _id: owner._id }, filters)).features.should.eql([]);
+        await addLink(shared, owner);
+        await addLink(owner, secondShared);
+        await addLink(shared, stranger);
+        await addLink(stranger, shared);
+        await addLink(stranger, secondShared);
+        await addLink(shared, secondShared);
+        await addLink(shared, pending, false);
+        await addLink(owner, pendingBridge, false);
+        await addLink(pendingBridge, pending);
+        await addLink(secondShared, owner);
+
+        const { features } = await search(owner, {
+          ...filters,
+          connectionsOnly: true,
+        });
+        ids(features).should.eql([host._id.toString()]);
+        required(features[0].properties.contactsInCommon)
+          .sort((a, b) => a._id.localeCompare(b._id))
+          .should.eql(
+            [shared, secondShared]
+              .map(({ _id, displayName, username }) => ({
+                _id: _id.toString(),
+                displayName,
+                username,
+              }))
+              .sort((a, b) => a._id.localeCompare(b._id)),
+          );
+        features[0].geometry.coordinates.should.eql(
+          [...required(host.locationFuzzy)].reverse(),
+        );
+        const unfiltered = (await search(owner)).features;
+        ids(unfiltered).should.eql(
+          idsOf(host, directOffer, ownOffer, pendingOffer),
+        );
+        unfiltered
+          .every(
+            feature => !Object.hasOwn(feature.properties, 'contactsInCommon'),
+          )
+          .should.equal(true);
+      });
+
+      it('discards paths through hidden members and in either direction of each block', async () => {
+        const shared = await memberWith();
+        const host = await createOffer(stranger._id, { location: [15, 25] });
+        await mongoose.model('Contact').insertMany([
+          { userFrom: owner._id, userTo: shared._id, confirmed: true },
+          { userFrom: shared._id, userTo: stranger._id, confirmed: true },
+        ]);
+
+        for (const [blocker, blocked] of [
+          [owner, shared],
+          [shared, owner],
+          [owner, stranger],
+          [stranger, owner],
+          [shared, stranger],
+          [stranger, shared],
+        ]) {
+          blocker.blocked = [blocked._id];
+          await blocker.save();
+          (await search(owner, filters)).features.should.eql([]);
+          blocker.blocked = [];
+          await blocker.save();
+        }
+
+        for (const member of [shared, stranger]) {
+          for (const change of [
+            { public: false },
+            { roles: ['suspended'] },
+            { roles: ['shadowban'] },
+          ]) {
+            await User.updateOne({ _id: member._id }, { $set: change });
+            (await search(owner, filters)).features.should.eql([]);
+            await User.updateOne(
+              { _id: member._id },
+              { $set: { public: true, roles: ['user'] } },
+            );
+          }
+        }
+        ids((await search(owner, filters)).features).should.eql([
+          host._id.toString(),
+        ]);
+      });
+    });
 
     it('names the required coordinates when one is invalid', async () => {
       const { statusCode, message } = await search(owner, undefined, {});

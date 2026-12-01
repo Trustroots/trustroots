@@ -30,6 +30,7 @@ export default function SearchSidebarFilters({
 }: SearchSidebarFiltersProps) {
   const { track } = useAnalytics();
   const connectionsOnly = filters.connectionsOnly === true;
+  const contactsOfContactsOnly = filters.contactsOfContactsOnly === true;
   const volunteering = filters.volunteering === true;
 
   function changeFilters(
@@ -67,14 +68,32 @@ export default function SearchSidebarFilters({
 
       <hr className="hr-gray hr-tight" />
 
-      <div className="form-group">
+      <div
+        aria-label="Filter by relationship"
+        className="tw:flex tw:flex-col tw:gap-2"
+        role="group"
+      >
         <SearchFilterSwitch
           checked={connectionsOnly}
           onChange={checked =>
-            changeFilters('connections_only', { connectionsOnly: checked })
+            changeFilters('connections_only', {
+              connectionsOnly: checked,
+              contactsOfContactsOnly: false,
+            })
           }
         >
           My connections only
+        </SearchFilterSwitch>
+        <SearchFilterSwitch
+          checked={contactsOfContactsOnly}
+          onChange={checked =>
+            changeFilters('contacts_of_contacts_only', {
+              contactsOfContactsOnly: checked,
+              connectionsOnly: false,
+            })
+          }
+        >
+          Contacts of contacts
         </SearchFilterSwitch>
       </div>
 

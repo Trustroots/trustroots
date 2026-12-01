@@ -42,6 +42,7 @@ import {
   listPlaceHosts,
   type PlaceHostSearchDocument,
 } from '../services/place-host-search.server.service.mts';
+import { offerSharedContactsStages } from '../services/offer-shared-contacts.server.service.mts';
 
 function getUserProfile() {
   return userProfile;
@@ -740,7 +741,16 @@ async function list(
   });
 
   try {
-    if (Reflect.get(filters, 'connectionsOnly') === true) {
+    const contactsOfContactsOnly =
+      Reflect.get(filters, 'contactsOfContactsOnly') === true;
+    if (contactsOfContactsOnly) {
+      query.push(
+        ...(await offerSharedContactsStages(
+          req.user._id,
+          req.user.blocked || [],
+        )),
+      );
+    } else if (Reflect.get(filters, 'connectionsOnly') === true) {
       const connectionIds = await findConnections(req.user._id);
       query.push({
         $match: {
@@ -784,6 +794,9 @@ async function list(
                 { $eq: ['$volunteering', true] },
               ],
             },
+          }),
+          ...(contactsOfContactsOnly && {
+            contactsInCommon: '$contactsInCommon',
           }),
           offer: {
             $concat: ['$type', '-', '$status'],

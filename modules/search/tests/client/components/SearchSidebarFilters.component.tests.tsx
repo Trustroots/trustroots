@@ -170,6 +170,7 @@ describe('<SearchSidebarFilters />', () => {
     fireEvent.click(connectionsOnly);
     expect(defaultProps.onFiltersChange).toHaveBeenCalledWith({
       connectionsOnly: true,
+      contactsOfContactsOnly: false,
     });
 
     rerender(
@@ -181,6 +182,41 @@ describe('<SearchSidebarFilters />', () => {
     expect(connectionsOnly).toBeChecked();
     fireEvent.click(connectionsOnly);
     expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({
+      connectionsOnly: false,
+      contactsOfContactsOnly: false,
+    });
+  });
+
+  it('switches from direct connections to contacts of contacts', () => {
+    const { rerender } = render(
+      <SearchSidebarFilters
+        {...defaultProps}
+        filters={{ ...defaultProps.filters, connectionsOnly: true }}
+      />,
+    );
+    const toggle = screen.getByRole('checkbox', {
+      name: 'Contacts of contacts',
+    });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({
+      contactsOfContactsOnly: true,
+      connectionsOnly: false,
+    });
+    expect(analytics.track).toHaveBeenLastCalledWith('search_filter_changed', {
+      filter: 'contacts_of_contacts_only',
+    });
+
+    rerender(
+      <SearchSidebarFilters
+        {...defaultProps}
+        filters={{ ...defaultProps.filters, contactsOfContactsOnly: true }}
+      />,
+    );
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({
+      contactsOfContactsOnly: false,
       connectionsOnly: false,
     });
   });

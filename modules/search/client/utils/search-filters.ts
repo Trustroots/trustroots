@@ -6,6 +6,7 @@ export interface SearchFilters {
   languages: string[];
   seen: { months: number };
   connectionsOnly?: boolean;
+  contactsOfContactsOnly?: boolean;
   volunteering?: boolean;
   [key: string]: unknown;
 }
@@ -39,7 +40,7 @@ export function countNarrowingFilters(filters: Partial<SearchFilters>): number {
   return [
     Boolean(filters.tribes?.length),
     Boolean(filters.languages?.length),
-    filters.connectionsOnly === true,
+    filters.connectionsOnly === true || filters.contactsOfContactsOnly === true,
     Boolean(filters.types) &&
       normalizeTypes(filters.types, filters.volunteering).length < 2,
   ].filter(Boolean).length;
@@ -127,7 +128,12 @@ export function readSearchFiltersParam(value?: string): SearchFilters | null {
       ? filters.languages.filter(language => typeof language === 'string')
       : [],
     seen: filters.seen?.months === 24 ? { months: 24 } : DEFAULT_FILTERS.seen,
-    connectionsOnly: filters.connectionsOnly === true,
+    connectionsOnly:
+      filters.connectionsOnly === true &&
+      filters.contactsOfContactsOnly !== true,
+    ...(filters.contactsOfContactsOnly === true && {
+      contactsOfContactsOnly: true,
+    }),
     volunteering,
   };
 }

@@ -667,6 +667,9 @@ importers:
 
   modules/offers:
     dependencies:
+      '@trustroots/contacts':
+        specifier: workspace:*
+        version: link:../contacts
       '@trustroots/core':
         specifier: workspace:*
         version: link:../core
