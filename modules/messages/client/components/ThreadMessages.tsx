@@ -25,6 +25,7 @@ type ThreadMessagesProps = {
   messages: Message[];
   onFetchMore: () => void;
   profileMinimumLength?: number;
+  footer?: React.ReactNode;
 };
 
 export default function ThreadMessages({
@@ -33,6 +34,7 @@ export default function ThreadMessages({
   otherUser,
   messages,
   onFetchMore,
+  footer,
 }: ThreadMessagesProps) {
   const { t, i18n } = useTranslation('messages');
   return (
@@ -72,6 +74,7 @@ export default function ThreadMessages({
       {messages.map(message => (
         <ThreadMessage key={message._id} message={message} user={user} />
       ))}
+      {footer}
     </InfiniteMessages>
   );
 }

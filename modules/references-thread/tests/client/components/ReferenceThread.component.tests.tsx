@@ -39,6 +39,19 @@ describe('<ReferenceThread />', () => {
     expect(mockedGet).toHaveBeenCalledWith('user-1');
   });
 
+  it('uses compact spacing when embedded in a conversation', async () => {
+    mockedGet.mockResolvedValueOnce({
+      reference: 'yes',
+      created: new Date('2020-01-01T00:00:00.000Z'),
+    });
+
+    const { container } = render(<ReferenceThread userToId="user-1" compact />);
+
+    expect(await screen.findByText('Change')).toBeInTheDocument();
+    expect(container.querySelector('.tw\\:p-0')).toBeInTheDocument();
+    expect(container.querySelector('.panel-body')).not.toBeInTheDocument();
+  });
+
   it('renders an existing answer without a creation timestamp', async () => {
     mockedGet.mockResolvedValueOnce(answerWithoutTimestamp());
 

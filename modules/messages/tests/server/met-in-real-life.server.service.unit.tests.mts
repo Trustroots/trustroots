@@ -41,7 +41,8 @@ describe('Effective meeting status', () => {
       outside,
       suspended,
       shadowbanned,
-    ] = Array.from({ length: 12 }, id);
+      falseInteraction,
+    ] = Array.from({ length: 13 }, id);
     const peers = [
       manual,
       outgoing,
@@ -54,6 +55,7 @@ describe('Effective meeting status', () => {
       unconfirmed,
       suspended,
       shadowbanned,
+      falseInteraction,
     ];
     await User.collection.insertMany(
       [
@@ -81,6 +83,7 @@ describe('Effective meeting status', () => {
       { user: viewer, otherUser: outside, metInRealLife: true },
       { user: viewer, otherUser: unconfirmed, metInRealLife: false },
       { user: stranger, otherUser: hidden, metInRealLife: true },
+      { user: falseInteraction, otherUser: viewer, metInRealLife: true },
     ]);
     const met = { met: true, host: false, guest: false };
     await Experience.collection.insertMany([
@@ -122,7 +125,14 @@ describe('Effective meeting status', () => {
       { userFrom: hidden, userTo: stranger, interactions: met, public: true },
       { userFrom: viewer, userTo: outside, interactions: met, public: true },
       { userFrom: outside, userTo: viewer, interactions: met, public: true },
+      {
+        userFrom: viewer,
+        userTo: falseInteraction,
+        interactions: { met: false, guest: false, host: false },
+        public: true,
+      },
     ]);
+    const markerFind = sinon.spy(Marker, 'find');
     const find = sinon.spy(Experience, 'find');
     assert.deepEqual(
       await effectiveMetInRealLifeForPairs(viewer, peers),
@@ -132,6 +142,25 @@ describe('Effective meeting status', () => {
       userFrom: 1,
       userTo: 1,
     });
+    assert.deepEqual(markerFind.firstCall.returnValue.projection(), {
+      user: 1,
+      otherUser: 1,
+    });
+    const populateOptions = find.firstCall.returnValue.mongooseOptions()
+      .populate as
+      | Record<
+          string,
+          {
+            path?: string;
+            select?: string;
+            match?: { roles?: { $nin?: unknown[] } };
+          }
+        >
+      | undefined;
+    const authorPopulation = populateOptions?.userFrom;
+    assert.equal(authorPopulation?.path, 'userFrom');
+    assert.equal(authorPopulation?.select, '_id');
+    assert.ok((authorPopulation?.match?.roles?.$nin?.length ?? 0) > 0);
     assert.deepEqual(await effectiveMetInRealLife(viewer, String(manual)), {
       confirmedByMe: true,
       metInRealLife: true,

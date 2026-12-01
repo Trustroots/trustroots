@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readApiError } from '@/modules/users/client/utils/api-error';
-import Icon from '@/modules/core/client/components/Icon';
+import MeetingHandshakeIcon from '@/modules/core/client/components/MeetingHandshakeIcon';
 import MetInRealLife from '@/modules/core/client/components/MetInRealLife';
 import { Button } from '@trustroots/ui/Button';
 import {
@@ -55,7 +55,7 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
         role="status"
         className="tw:inline-flex tw:items-center tw:gap-2 tw:text-muted"
       >
-        <Icon icon="users" />
+        <MeetingHandshakeIcon />
         {t('Waiting for confirmation')}
       </span>
     );
@@ -63,8 +63,8 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
   return (
     <div>
       <label className="tw:m-0 tw:flex tw:min-h-11 tw:cursor-pointer tw:items-center tw:gap-2 tw:rounded-md tw:px-2 tw:hover:bg-brand-primary/10 tw:focus-within:outline-2 tw:focus-within:outline-brand-primary">
-        <span className="tw:grid tw:size-8 tw:shrink-0 tw:place-items-center tw:rounded-full tw:bg-brand-primary/10 tw:text-brand-primary">
-          <Icon icon="users" />
+        <span className="tw:grid tw:size-8 tw:shrink-0 tw:place-items-center tw:rounded-full tw:bg-[#dff8ef]">
+          <MeetingHandshakeIcon />
         </span>
         <span className="tw:grow tw:font-medium">{t('Met in real life?')}</span>
         <input

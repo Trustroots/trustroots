@@ -141,6 +141,10 @@ test.describe('seeded message flows', () => {
     await captureSection(meetingStatus, 'conversation-meeting-badge-mobile');
     await expect(page.getByRole('textbox').last()).toBeVisible();
     await expect(page.locator('#messageReplySubmit')).toBeVisible();
+    await captureSection(
+      page.locator('.thread-container'),
+      'conversation-feedback-and-composer-mobile',
+    );
   });
 
   for (const source of ['confirmation', 'Experience'] as const) {
@@ -183,13 +187,30 @@ test.describe('seeded message flows', () => {
       const indicator = page.getByText('Met in real life', { exact: true });
       if (source === 'confirmation') {
         await expect(question).toBeEnabled();
+        await expect(question.locator('..').locator('img')).toHaveAttribute(
+          'src',
+          '/img/icons/meeting-handshake.svg',
+        );
         await captureSection(
           page.getByRole('region', { name: 'Meeting status' }),
           'conversation-meeting-question',
         );
         await question.click();
       }
-      await expect(page.getByText('Waiting for confirmation')).toBeVisible();
+      const waiting = page.getByRole('status').filter({
+        hasText: 'Waiting for confirmation',
+      });
+      await expect(waiting).toBeVisible();
+      if (source === 'confirmation') {
+        await expect(waiting.locator('img')).toHaveAttribute(
+          'src',
+          '/img/icons/meeting-handshake.svg',
+        );
+        await captureSection(
+          page.getByRole('region', { name: 'Meeting status' }),
+          'conversation-meeting-waiting',
+        );
+      }
       await expect(question).toHaveCount(0);
       await signInViaApi(page, page.request, member);
       await page.goto(`/messages/${viewer.username}`);

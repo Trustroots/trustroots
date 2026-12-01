@@ -15,7 +15,11 @@ describe('<Meta />', () => {
 
     expect(screen.getByText('Recommend')).toBeInTheDocument();
     expect(screen.getByText('Guest')).toBeInTheDocument();
-    expect(screen.getByText('Met in person')).toBeInTheDocument();
+    const meeting = screen.getByText('Met in person');
+    expect(meeting.querySelector('img')).toHaveAttribute(
+      'src',
+      '/img/icons/meeting-handshake.svg',
+    );
     expect(screen.queryByText('Host')).not.toBeInTheDocument();
     expect(screen.queryByText('Not recommend')).not.toBeInTheDocument();
   });

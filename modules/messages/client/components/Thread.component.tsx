@@ -398,6 +398,7 @@ export default function Thread({
     );
   }
 
+  const safetyReminder = !userHasReplied && showReply && <SafetyReminder />;
   const conversationSections = otherUser && messages.length > 0 && (
     <>
       <section
@@ -454,14 +455,19 @@ export default function Thread({
                   messages={messages}
                   profileMinimumLength={profileMinimumLength}
                   onFetchMore={fetchMoreData}
+                  footer={
+                    isExtraSmall && (
+                      <>
+                        {safetyReminder}
+                        <div className="tw:my-1 tw:grid tw:gap-1.5 tw:empty:hidden">
+                          {conversationSections}
+                        </div>
+                      </>
+                    )
+                  }
                 />
               )}
-              {!userHasReplied && showReply && <SafetyReminder />}
-              {isExtraSmall && conversationSections && (
-                <div className="tw:mx-3 tw:my-1 tw:grid tw:gap-1.5">
-                  {conversationSections}
-                </div>
-              )}
+              {(!isExtraSmall || !messages.length) && safetyReminder}
               {!isBlocked && showQuickReply && (
                 <QuickReply
                   onSend={content => sendMessage(content, 'quick_reply')}

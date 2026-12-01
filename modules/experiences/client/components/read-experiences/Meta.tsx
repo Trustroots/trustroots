@@ -3,6 +3,7 @@ import React from 'react';
 import { Badge } from '@trustroots/ui/Badge';
 import { Button } from '@trustroots/ui/Button';
 import { cn } from '@trustroots/ui/cn';
+import MeetingHandshakeIcon from '@/modules/core/client/components/MeetingHandshakeIcon';
 
 import type {
   ExperienceInteractions,
@@ -51,10 +52,19 @@ export default function Meta({
       )
         .filter(([, visible]) => visible)
         .map(([tag, , label]) => {
+          const content =
+            tag === 'met' ? (
+              <span className="tw:inline-flex tw:items-center tw:gap-1">
+                <MeetingHandshakeIcon />
+                {label}
+              </span>
+            ) : (
+              label
+            );
           if (!tagFilters) {
             return (
               <Badge key={tag} variant="solid" intent="neutral">
-                {label}
+                {content}
               </Badge>
             );
           }
@@ -72,7 +82,7 @@ export default function Meta({
               aria-pressed={selected}
               onClick={() => tagFilters.toggle(tag)}
             >
-              {label}
+              {content}
             </Button>
           );
         })}
