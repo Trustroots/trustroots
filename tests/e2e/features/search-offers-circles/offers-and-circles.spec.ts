@@ -2,6 +2,7 @@ import path from 'node:path';
 import {
   expectPresent,
   annotateFeature,
+  captureSection,
   expect,
   test,
 } from '../../support/fixtures.mts';
@@ -1783,6 +1784,155 @@ test('connections search includes positive Experiences and respects negative one
       await db.collection('users').deleteMany({
         _id: { $in: memberIds },
       });
+    });
+  }
+});
+
+test('map discovers visible offers through confirmed shared contacts', async ({
+  browser,
+  baseURL,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'search.map', [
+    'The map filters offers to contacts of contacts and names the shared contact in the selected offer.',
+    'Pending contacts, private profiles, circle restrictions and blocked paths do not appear in discovery.',
+  ]);
+
+  const viewer = createUser({ firstName: 'Morgan', lastName: 'Alder' });
+  const sharedContact = createUser({ firstName: 'Avery', lastName: 'Rowan' });
+  const discoveredHost = createUser({ firstName: 'Ellis', lastName: 'Hazel' });
+  const pendingHost = createUser({ firstName: 'Riley', lastName: 'Birch' });
+  const privateHost = createUser({ firstName: 'Finley', lastName: 'Ash' });
+  const restrictedHost = createUser({ firstName: 'Sage', lastName: 'Willow' });
+  const blockedHost = createUser({ firstName: 'Remy', lastName: 'Elm' });
+  const memberIds = await Promise.all(
+    [
+      viewer,
+      sharedContact,
+      discoveredHost,
+      pendingHost,
+      privateHost,
+      restrictedHost,
+      blockedHost,
+    ].map(async member =>
+      objectId((await registerViaApi(request, member))._id),
+    ),
+  );
+  const [
+    viewerId,
+    sharedId,
+    discoveredId,
+    pendingId,
+    privateId,
+    restrictedId,
+    blockedId,
+  ] = memberIds;
+  const latitude = 45.3;
+  const longitude = 11.5;
+  const context = await createIsolatedContext(browser, baseURL);
+
+  try {
+    await withE2eDb(async db => {
+      const created = new Date();
+      await db
+        .collection('users')
+        .updateMany(
+          { _id: { $in: memberIds } },
+          { $set: { public: true, seen: created } },
+        );
+      await db
+        .collection('users')
+        .updateOne({ _id: privateId }, { $set: { public: false } });
+      await db
+        .collection('users')
+        .updateOne({ _id: blockedId }, { $set: { blocked: [sharedId] } });
+      await db.collection('contacts').insertMany([
+        { userFrom: sharedId, userTo: viewerId, confirmed: true, created },
+        { userFrom: discoveredId, userTo: sharedId, confirmed: true, created },
+        { userFrom: sharedId, userTo: pendingId, confirmed: false, created },
+        { userFrom: sharedId, userTo: privateId, confirmed: true, created },
+        { userFrom: sharedId, userTo: restrictedId, confirmed: true, created },
+        { userFrom: sharedId, userTo: blockedId, confirmed: true, created },
+      ]);
+      await db.collection('offers').insertMany(
+        memberIds.map((user, index) => ({
+          user,
+          type: 'host',
+          status: 'yes',
+          location: [latitude + 0.03, longitude + index * 0.025],
+          locationFuzzy: [latitude, longitude + index * 0.025],
+          showOnlyInMyCircles: user.equals(restrictedId),
+        })),
+      );
+    });
+
+    const page = await context.newPage();
+    await prepareRasterMap(page);
+    await seedMapState(page, { latitude, longitude, zoom: 9 });
+    await signInViaApi(page, request, viewer);
+    await page.goto('/search');
+
+    const map = page.locator('.search-map .leaflet-container');
+    await expect(map).toBeVisible();
+    const filtersTab = page.getByRole('tab', { name: 'Filters' });
+    const resultsTab = page.getByRole('tab', { name: 'Results' });
+    const results = page.getByRole('list', { name: 'Visible search results' });
+    await resultsTab.click();
+    await expect(
+      results.getByRole('button', { name: /Avery Rowan/ }),
+    ).toBeVisible();
+    await expect(
+      results.getByRole('button', { name: /Riley Birch/ }),
+    ).toBeVisible();
+    await expect(
+      results.getByRole('button', { name: /Remy Elm/ }),
+    ).toBeVisible();
+
+    await filtersTab.click();
+    const discovery = page.getByRole('checkbox', {
+      name: 'Contacts of contacts',
+    });
+    const myConnections = page.getByRole('checkbox', {
+      name: 'My connections only',
+    });
+    await myConnections.check();
+    await discovery.check();
+    await expect(myConnections).not.toBeChecked();
+    await captureSection(
+      page.getByRole('group', { name: 'Filter by relationship' }),
+      'map-contacts-of-contacts-filter',
+    );
+
+    await resultsTab.click();
+    await expect(results.getByRole('button')).toHaveCount(1);
+    await expect(
+      results.getByRole('button', { name: /Ellis Hazel/ }),
+    ).toBeVisible();
+
+    const marker = map.locator(
+      '.leaflet-overlay-pane path.leaflet-interactive',
+    );
+    await expect(marker).toHaveCount(1);
+    await marker.click();
+    const offer = page.getByRole('region', { name: 'Search results' });
+    await expect(
+      offer.getByRole('link', { name: /Ellis Hazel/ }),
+    ).toBeVisible();
+    await expect(
+      offer.getByRole('heading', { name: 'One contact in common' }),
+    ).toBeVisible();
+    await expect(
+      offer.getByRole('link', { name: /Avery Rowan/ }),
+    ).toHaveAttribute('href', `/profile/${sharedContact.username}`);
+    await captureSection(offer, 'map-offer-shared-contact');
+  } finally {
+    await context.close();
+    await withE2eDb(async db => {
+      await db
+        .collection('contacts')
+        .deleteMany({ userFrom: { $in: memberIds } });
+      await db.collection('offers').deleteMany({ user: { $in: memberIds } });
+      await db.collection('users').deleteMany({ _id: { $in: memberIds } });
     });
   }
 });

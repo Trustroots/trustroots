@@ -96,6 +96,10 @@ export function prepareOfferSearchResults<Id extends { toString(): string }>(
           : { offer: feature.properties.offer }),
         ...(feature.properties.meeting ? { meeting: true } : {}),
         ...(feature.properties.volunteering ? { volunteering: true } : {}),
+
+        ...(feature.properties.contactsInCommon === undefined
+          ? {}
+          : { contactsInCommon: feature.properties.contactsInCommon }),
       },
       geometry: {
         type: 'Point',

@@ -16,6 +16,7 @@ import type {
   MeetingStatus,
   PlaceHostActivity,
   PlaceHostResult,
+  OfferSearchFeatureProperties,
   OfferStatus,
   OfferType,
 } from '@/modules/offers/shared/offer';
@@ -43,6 +44,7 @@ export interface SearchResultOffer {
   description?: string;
   volunteering?: boolean;
   updated?: string;
+  contactsInCommon?: OfferSearchFeatureProperties['contactsInCommon'];
 }
 
 function getAvailability(
@@ -215,6 +217,7 @@ export default function SearchSidebarResults({
   onCloseSidebar,
 }: SearchSidebarResultsProps) {
   const { t } = useTranslation('offers');
+  const { t: tContacts } = useTranslation('contacts');
   /* istanbul ignore next -- the language query always returns its cache object. */
   const languageQuery = useLanguagesQuery() as {
     data?: Record<string, string>;
@@ -222,6 +225,7 @@ export default function SearchSidebarResults({
   const languageNames = languageQuery.data || {};
   const translateStatus = (key: string) => String(t(key));
   const selectedAvailability = offer && getAvailability(offer, translateStatus);
+  const contactsInCommon = offer?.contactsInCommon ?? [];
   const selectedResultId = useRef<string | undefined>(undefined);
   const showList = !offer && !isLoadingOffer;
   const cityList = cityResults?.active ? cityResults : undefined;
@@ -516,6 +520,24 @@ export default function SearchSidebarResults({
               </div>
             )}
           </CardLink>
+          {contactsInCommon.length > 0 && (
+            <div className="tw:px-4 tw:pb-4">
+              <h4 className="tw:mb-2">
+                {String(
+                  tContacts('{{count}} contacts in common', {
+                    count: contactsInCommon.length,
+                  }),
+                )}
+              </h4>
+              <ul className="tw:m-0 tw:list-none tw:space-y-2 tw:p-0">
+                {contactsInCommon.map(contact => (
+                  <li key={contact._id}>
+                    <MemberIdentity profileLink size={32} user={contact} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       )}
 

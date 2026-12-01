@@ -80,6 +80,12 @@ export interface OfferSearchFeatureProperties {
   offer?: OfferSearchOfferKey | null;
   meeting?: boolean;
   volunteering?: boolean;
+
+  contactsInCommon?: Array<{
+    _id: string;
+    username: string;
+    displayName: string;
+  }>;
 }
 
 export interface OfferSearchFeature {

@@ -550,7 +550,7 @@ describe('Search', () => {
       await Promise.resolve();
     });
     await waitFor(() =>
-      expect(onVisibleOffersChange).toHaveBeenLastCalledWith(['new']),
+      expect(onVisibleOffersChange).toHaveBeenLastCalledWith([{ id: 'new' }]),
     );
 
     await act(async () => {
@@ -576,7 +576,7 @@ describe('Search', () => {
         properties: { id: 'new' },
       },
     ]);
-    expect(onVisibleOffersChange).toHaveBeenLastCalledWith(['new']);
+    expect(onVisibleOffersChange).toHaveBeenLastCalledWith([{ id: 'new' }]);
   });
 
   it('reports only offer pins inside a viewport crossing the dateline', async () => {
@@ -592,7 +592,10 @@ describe('Search', () => {
     flushMapViewport({ latitude: 0, longitude: 180, zoom: 8 });
 
     await waitFor(() =>
-      expect(onVisibleOffersChange).toHaveBeenLastCalledWith(['east', 'west']),
+      expect(onVisibleOffersChange).toHaveBeenLastCalledWith([
+        DATELINE_OFFER_FEATURES[0]!.properties,
+        DATELINE_OFFER_FEATURES[1]!.properties,
+      ]),
     );
     expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({
       host: 1,
@@ -609,10 +612,10 @@ describe('Search', () => {
 
     await waitFor(() =>
       expect(onVisibleOffersChange).toHaveBeenLastCalledWith([
-        'east',
-        'west',
-        'middle',
-        'north',
+        DATELINE_OFFER_FEATURES[0]!.properties,
+        DATELINE_OFFER_FEATURES[1]!.properties,
+        DATELINE_OFFER_FEATURES[2]!.properties,
+        DATELINE_OFFER_FEATURES[3]!.properties,
       ]),
     );
     expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({
@@ -716,6 +719,40 @@ describe('Search', () => {
     await waitFor(() => expect(mockGetOffer).toHaveBeenCalledWith('offer-1'));
     expect(mockGetOffer).not.toHaveBeenCalledWith(String(featureId('offer-1')));
   });
+
+  it('opens the clicked offer with the shared contacts from the fetched feature', async () => {
+    const onOfferOpen = vi.fn();
+    const offer = readOffer();
+    const contactsInCommon = [
+      {
+        _id: 'shared',
+        username: 'shared-member',
+        displayName: 'Shared Member',
+      },
+    ];
+    mockGetOffer.mockResolvedValueOnce(offer);
+    mockQueryOffers.mockResolvedValue({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [13, 52] },
+          properties: { id: 'offer-1', contactsInCommon },
+        },
+      ],
+    });
+    renderSearchMap({
+      filters: JSON.stringify({ contactsOfContactsOnly: true }),
+      onOfferOpen,
+    });
+    flushMapViewport({ latitude: 0, longitude: 0, zoom: 8 });
+    await waitFor(() => expect(layer('offers').points).toHaveLength(1));
+    clickOfferPin('offer-1');
+    await waitFor(() =>
+      expect(onOfferOpen).toHaveBeenCalledWith({ ...offer, contactsInCommon }),
+    );
+  });
+
   it('clears the selected pin and ignores its pending details after device navigation', async () => {
     let resolveOffer!: (offer: Awaited<ReturnType<MockGetOffer>>) => void;
     mockGetOffer.mockReturnValueOnce(

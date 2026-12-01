@@ -232,9 +232,7 @@ vi.mock('@/modules/search/client/components/SearchMap.component', () => ({
           Preview invalid offer
         </button>
         <button
-          onClick={() =>
-            props.onVisibleOffersChange?.(['665100000000000000000001'])
-          }
+          onClick={() => props.onVisibleOffersChange?.([{ id: mockOffer._id }])}
           type="button"
         >
           Report visible offer
@@ -288,7 +286,7 @@ function renderSearchPage(
 
 function openResultsWithVisibleOfferIds(offerIds: string[]) {
   fireEvent.click(screen.getByRole('tab', { name: /^results$/i }));
-  act(() => searchMapProps.onVisibleOffersChange(offerIds));
+  act(() => searchMapProps.onVisibleOffersChange(offerIds.map(id => ({ id }))));
 }
 
 describe('<SearchPage />', () => {
@@ -354,6 +352,58 @@ describe('<SearchPage />', () => {
     expect(offersApi.getOffer).toHaveBeenCalledTimes(1);
   });
 
+  it('shows only the shared contacts from the current map results when opening a cached result', async () => {
+    renderSearchPage();
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Contacts of contacts' }),
+    );
+    expect(JSON.parse(searchMapProps.filters)).toMatchObject({
+      contactsOfContactsOnly: true,
+      connectionsOnly: false,
+    });
+    openResultsWithVisibleOfferIds([mockOffer._id]);
+
+    const result = await screen.findByRole('button', {
+      name: /open hosting offer from host person/i,
+    });
+    act(() =>
+      searchMapProps.onVisibleOffersChange([
+        {
+          id: mockOffer._id,
+          contactsInCommon: [
+            {
+              _id: 'shared',
+              username: 'shared-member',
+              displayName: 'Shared Member',
+            },
+          ],
+        },
+      ]),
+    );
+    fireEvent.click(result);
+    expect(
+      screen.getByRole('heading', { name: '1 contacts in common' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /shared member/i }),
+    ).toHaveAttribute('href', '/profile/shared-member');
+
+    fireEvent.click(screen.getByRole('tab', { name: /filters/i }));
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Contacts of contacts' }),
+    );
+    openResultsWithVisibleOfferIds([mockOffer._id]);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: /open hosting offer from host person/i,
+      }),
+    );
+    expect(
+      screen.queryByRole('link', { name: /shared member/i }),
+    ).not.toBeInTheDocument();
+    expect(offersApi.getOffer).toHaveBeenCalledTimes(1);
+  });
+
   it('evicts the oldest offer from its cache after 250 entries', async () => {
     const offerIds = Array.from({ length: 251 }, (_, index) =>
       String(index + 1).padStart(24, '0'),
@@ -373,7 +423,7 @@ describe('<SearchPage />', () => {
     await screen.findByText(`Host ${offerIds[offerIds.length - 1]}`);
     expect(offersApi.getOffer).toHaveBeenCalledTimes(offerIds.length);
 
-    act(() => searchMapProps.onVisibleOffersChange([offerIds[0]]));
+    act(() => searchMapProps.onVisibleOffersChange([{ id: offerIds[0] }]));
     await waitFor(() =>
       expect(offersApi.getOffer).toHaveBeenCalledTimes(offerIds.length + 1),
     );
@@ -406,7 +456,12 @@ describe('<SearchPage />', () => {
     openResultsWithVisibleOfferIds(['offer-a', 'offer-b']);
     await waitFor(() => expect(offersApi.getOffer).toHaveBeenCalledTimes(2));
 
-    act(() => searchMapProps.onVisibleOffersChange(['offer-b', 'offer-c']));
+    act(() =>
+      searchMapProps.onVisibleOffersChange([
+        { id: 'offer-b' },
+        { id: 'offer-c' },
+      ]),
+    );
     await waitFor(() => expect(offersApi.getOffer).toHaveBeenCalledTimes(3));
     expect(offersApi.getOffer).toHaveBeenCalledWith('offer-b');
     expect(

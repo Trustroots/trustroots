@@ -13,7 +13,10 @@ import { useAnalytics } from '@trustroots/analytics/client';
 import { matchesMediaQuery } from '@/modules/core/client/hooks/use-media-query';
 import type { MapDefaultLocation } from '@/modules/core/client/utils/use-map-default-location';
 import { getOffer } from '@/modules/offers/client/api/offers.api';
-import type { PlaceHostSort } from '@/modules/offers/shared/offer';
+import type {
+  OfferSearchFeatureProperties,
+  PlaceHostSort,
+} from '@/modules/offers/shared/offer';
 import {
   getCitySearch,
   type CitySearch,
@@ -116,6 +119,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
   const locallyPreviewedOfferIdRef = React.useRef<string | null>(null);
   const [visibleOfferIds, setVisibleOfferIds] = useState<string[]>([]);
   const [visibleMapCounts, setVisibleMapCounts] = useState<VisibleMapCounts>();
+  const visibleOfferProperties = useRef<OfferSearchFeatureProperties[]>([]);
   const [visibleOffers, setVisibleOffers] = useState<SearchResultOffer[]>([]);
   const [isLoadingVisibleOffers, setIsLoadingVisibleOffers] = useState(false);
   const offerCache = useRef(new Map<string, SearchResultOffer>());
@@ -144,6 +148,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     volunteering:
       filters.volunteering === true && !filters.types.includes('host'),
     connectionsOnly: filters.connectionsOnly,
+    contactsOfContactsOnly: filters.contactsOfContactsOnly,
   });
   const cityHosts = useCityHosts({
     viewer: user?._id,
@@ -206,6 +211,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
         nextFilters.types,
         nextFilters.volunteering,
       );
+      visibleOfferProperties.current = [];
       setSearchFilters(user?._id, nextFilters);
       clearSelection({ clearOfferParam: false });
       updateSearchParams(
@@ -228,14 +234,19 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     }
   }, []);
 
-  const updateVisibleOfferIds = useCallback((offerIds: string[]) => {
-    setVisibleOfferIds(previous =>
-      previous.length === offerIds.length &&
-      previous.every((id, index) => id === offerIds[index])
-        ? previous
-        : offerIds,
-    );
-  }, []);
+  const updateVisibleOfferIds = useCallback(
+    (properties: OfferSearchFeatureProperties[]) => {
+      visibleOfferProperties.current = properties;
+      const offerIds = properties.map(({ id }) => id);
+      setVisibleOfferIds(previous =>
+        previous.length === offerIds.length &&
+        previous.every((id, index) => id === offerIds[index])
+          ? previous
+          : offerIds,
+      );
+    },
+    [],
+  );
 
   const closeSidebar = useCallback(() => {
     setIsSidebarOpen(false);
@@ -687,7 +698,15 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
             isLoadingOffer={isLoadingOffer}
             offer={offer}
             offers={visibleOffers}
-            onOfferSelect={previewOffer}
+            onOfferSelect={selectedOffer => {
+              const properties = visibleOfferProperties.current.find(
+                ({ id }) => id === selectedOffer._id,
+              );
+              previewOffer({
+                ...selectedOffer,
+                contactsInCommon: properties?.contactsInCommon,
+              });
+            }}
             onBackToOffers={closeOffer}
             isLoadingOffers={isLoadingVisibleOffers}
             onCloseSidebar={() => toggleSidebar()}

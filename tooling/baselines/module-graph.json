@@ -33,6 +33,7 @@
       "users"
     ],
     "offers": [
+      "contacts",
       "core",
       "users"
     ],

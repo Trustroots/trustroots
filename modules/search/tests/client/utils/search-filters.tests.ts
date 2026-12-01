@@ -25,6 +25,7 @@ describe('search-filters utils', () => {
     expect(countNarrowingFilters({ volunteering: true })).toBe(0);
     expect(countNarrowingFilters({ types: [], volunteering: true })).toBe(1);
     expect(countNarrowingFilters({ volunteering: false })).toBe(0);
+    expect(countNarrowingFilters({ contactsOfContactsOnly: true })).toBe(1);
   });
 
   beforeEach(() => {
@@ -138,6 +139,14 @@ describe('search-filters utils', () => {
       connectionsOnly: true,
       volunteering: true,
     });
+  });
+
+  it('restores contacts of contacts from a shared URL and gives it precedence over direct connections', () => {
+    expect(
+      readSearchFiltersParam(
+        JSON.stringify({ contactsOfContactsOnly: true, connectionsOnly: true }),
+      ),
+    ).toMatchObject({ contactsOfContactsOnly: true, connectionsOnly: false });
   });
 
   it('rejects malformed filter URLs and defaults missing fields', () => {
