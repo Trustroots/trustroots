@@ -54,9 +54,13 @@ class MemberConversationState {
         sendError: String?,
         experience: String?,
         canShareExperience: Boolean,
+        hostingLabel: String,
+        hostingReady: Boolean,
+        showHostingReplies: Boolean,
     ) {
         content = MemberConversationContent(
             messages, draft, isLoading, isSending, loadError, sendError, experience, canShareExperience,
+            hostingLabel, hostingReady, showHostingReplies,
         )
     }
 
@@ -74,6 +78,9 @@ internal data class MemberConversationContent(
     val sendError: String? = null,
     val experience: String? = null,
     val canShareExperience: Boolean = false,
+    val hostingLabel: String = "Add hosting details",
+    val hostingReady: Boolean = true,
+    val showHostingReplies: Boolean = false,
 )
 
 @Composable
@@ -83,11 +90,14 @@ internal fun MemberConversation(
     onSend: () -> Unit,
     onRetry: () -> Unit,
     onShareExperience: () -> Unit,
+    onEditHosting: () -> Unit,
+    onAcceptHosting: () -> Unit,
+    onDeclineHosting: () -> Unit,
 ) {
     val content = state.content
     val list = rememberLazyListState()
     var focusScrollRequest by remember { mutableIntStateOf(0) }
-    val canSend = !content.isLoading && !content.isSending && content.draft.isNotBlank()
+    val canSend = !content.isLoading && !content.isSending && content.draft.isNotBlank() && content.hostingReady
     LaunchedEffect(content.messages.firstOrNull()?.id, focusScrollRequest) {
         if (content.messages.isNotEmpty()) list.scrollToItem(0)
     }
@@ -129,6 +139,13 @@ internal fun MemberConversation(
                     PilotText(it, colour = pilotPalette.accent)
                 }
             }
+            if (content.showHostingReplies) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PilotButton("Yes, I can host!", enabled = !content.isSending, modifier = Modifier.weight(1f), onClick = onAcceptHosting)
+                    PilotButton("Sorry I can’t host", enabled = !content.isSending, modifier = Modifier.weight(1f), onClick = onDeclineHosting)
+                }
+            }
+            PilotButton(content.hostingLabel, enabled = !content.isSending, onClick = onEditHosting)
             content.sendError?.let { PilotError(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 Box(Modifier.weight(1f)) {

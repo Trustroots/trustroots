@@ -19,6 +19,7 @@
     ],
     "messages": [
       "core",
+      "offers",
       "stats",
       "users"
     ],
@@ -97,6 +98,7 @@
       "users"
     ],
     "messages": [
+      "offers",
       "users"
     ],
     "mobile": [
