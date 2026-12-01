@@ -213,15 +213,3 @@ export async function prepareRasterMap(
     route.fulfill({ body: RASTER_TILE_PNG, contentType: 'image/png' }),
   );
 }
-
-export async function stubNostrAuthorVisibility(
-  page: Page,
-  pubkeys: string[],
-): Promise<void> {
-  const authors = [...new Set(pubkeys)];
-  await page.route('**/api/nostr/author-visibility?*', route =>
-    route.fulfill({
-      json: { linkedPubkeys: authors, pubkeys: authors },
-    }),
-  );
-}

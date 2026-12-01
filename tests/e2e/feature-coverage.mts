@@ -1813,7 +1813,7 @@ const features = [
       ),
       spec(
         'nostr.spec.js',
-        'links the saved npub to nos.trustroots.org on the profile view',
+        'shows the saved Nostr address and public key on the profile',
       ),
       spec(
         'nostr.spec.js',

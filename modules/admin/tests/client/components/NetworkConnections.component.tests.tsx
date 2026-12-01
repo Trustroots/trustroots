@@ -105,14 +105,8 @@ test('shows current connections and history with paging', async () => {
   expect(screen.getAllByRole('row')[1]).toHaveTextContent('unknown-network');
   expect(screen.getByText('Unknown (initial snapshot)')).toBeInTheDocument();
   expect(
-    screen
-      .getAllByRole('link', { name: 'npub-old' })
-      .every(
-        link =>
-          link.getAttribute('href') ===
-          'https://nos.trustroots.org/v0/#profile/npub-old',
-      ),
-  ).toBe(true);
+    screen.queryByRole('link', { name: 'npub-old' }),
+  ).not.toBeInTheDocument();
   expect(screen.getAllByRole('cell', { name: 'Removed' })).toHaveLength(2);
   expect(screen.getByText('household/../bad')).toBeInTheDocument();
   expect(
@@ -226,10 +220,9 @@ test('searches identifiers, links matching members and pages results', async () 
   fireEvent.change(screen.getByLabelText('Network'), {
     target: { value: 'github' },
   });
-  expect(screen.getByRole('link', { name: 'sample-id' })).toHaveAttribute(
-    'href',
-    'https://nos.trustroots.org/v0/#profile/sample-id',
-  );
+  expect(
+    screen.queryByRole('link', { name: 'sample-id' }),
+  ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   expect(
     await screen.findByRole('link', { name: 'past-member (Past Member)' }),

@@ -24,23 +24,22 @@ export default function FaqTechnologyQuestions() {
       <div className="faq-question" id="im-a-developer">
         <h3>{t("I'm a developer and I want to help!")}</h3>
         <Trans t={rawT} ns="pages">
-          Great! We&apos;re actively developing Trustroots again. For larger
-          product changes, we&apos;re focusing on Nostroots, our Nostr-based
-          project. Check the{' '}
-          <a href="https://github.com/Trustroots/nostroots">
-            Nostroots repository
+          Visit the{' '}
+          <a href="https://github.com/Trustroots/trustroots">
+            Trustroots repository
           </a>{' '}
-          to get involved.
+          to contribute.
         </Trans>
       </div>
 
       <div className="faq-question" id="are-you-planning-to-do-x-feature">
         <h3>{t('Are you planning to do X feature?')}</h3>
         <Trans t={rawT} ns="pages">
-          Trustroots is under active development again, and smaller improvements
-          and fixes are welcome here. Larger product changes are focused on{' '}
-          <a href="https://nos.trustroots.org/">Nostroots</a>, our Nostr-based
-          project.
+          You can suggest a feature in the{' '}
+          <a href="https://github.com/Trustroots/trustroots/issues">
+            issue tracker
+          </a>
+          .
         </Trans>
       </div>
 

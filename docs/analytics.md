@@ -33,7 +33,6 @@ The script tag sets `data-performance="true"`, so the tracker reports LCP, INP, 
 | Do members answer each other, or only chase their own messages?          | `message_sent` `kind: reply` against `kind: followup`. The reply rate itself comes from the database (`MessageStat`), not here. |
 | How often does the message rate limit stop members?                      | `message_send_failed` (`reason: rate_limited`) against `message_sent`                                                           |
 | Is hosting supply growing, and do offer saves fail?                      | `offer_saved` by `status`, `offer_deleted`, `offer_save_failed` by `reason`                                                     |
-| Does anyone use community notes on the map?                              | `search_community_note_opened`, `search_filter_changed` (`community_notes`)                                                     |
 | How many map views need the raster fallback?                             | `map_raster_fallback`                                                                                                           |
 | Which circle surfaces bring members?                                     | `circle_joined` and `circle_left` by `source`                                                                                   |
 | What do members need support for?                                        | `support_request_sent` by `category`                                                                                            |
@@ -83,15 +82,14 @@ The script tag sets `data-performance="true"`, so the tracker reports LCP, INP, 
 
 ### Search and map
 
-| Event                          | Data                                                                                            | When                                                                                                                          |
-| ------------------------------ | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `search_place_selected`        | `source`: `suggestion` or `query`                                                               | A place is located from the search box, by picking a suggestion or pressing Enter.                                            |
-| `search_filter_changed`        | `filter`: `types`, `circles`, `my_circles`, `languages`, `online_recently` or `community_notes` | A search filter is changed.                                                                                                   |
-| `search_no_results`            | `zoom`: rounded map zoom; `filters`: number of narrowing filters (circles, languages, no hosts) | The map moves into an area without offers. Counted once per move from an area with offers into one without; never says where. |
-| `search_offer_previewed`       | none                                                                                            | An offer is opened from the search map or list.                                                                               |
-| `search_offer_not_found`       | none                                                                                            | An offer link on the search map points nowhere.                                                                               |
-| `search_community_note_opened` | none                                                                                            | A community note is opened, from the map or the search sidebar.                                                               |
-| `map_raster_fallback`          | none                                                                                            | A map is drawn with Leaflet raster tiles because the browser has no WebGL2.                                                   |
+| Event                    | Data                                                                                                             | When                                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `search_place_selected`  | `source`: `suggestion` or `query`                                                                                | A place is located from the search box, by picking a suggestion or pressing Enter.                                            |
+| `search_filter_changed`  | `filter`: `types`, `circles`, `my_circles`, `languages`, `online_recently`, `connections_only` or `volunteering` | A search filter is changed.                                                                                                   |
+| `search_no_results`      | `zoom`: rounded map zoom; `filters`: number of narrowing filters (circles, languages, no hosts)                  | The map moves into an area without offers. Counted once per move from an area with offers into one without; never says where. |
+| `search_offer_previewed` | none                                                                                                             | An offer is opened from the search map or list.                                                                               |
+| `search_offer_not_found` | none                                                                                                             | An offer link on the search map points nowhere.                                                                               |
+| `map_raster_fallback`    | none                                                                                                             | A map is drawn with Leaflet raster tiles because the browser has no WebGL2.                                                   |
 
 ### Reaching out
 

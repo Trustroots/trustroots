@@ -76,34 +76,20 @@ vi.mock('@/modules/users/client/components/Avatar.component', () => ({
   default: () => <span data-testid="avatar" />,
 }));
 
-vi.mock(
-  '@/modules/search/client/components/CommunityNotesSidebar.component',
-  () => ({
-    __esModule: true,
-    default: () => <div data-testid="community-notes-sidebar" />,
-  }),
-);
-
 const defaultProps: React.ComponentProps<typeof SearchSidebar> = {
   activeTab: 'filters',
-  communityNote: null,
-  communityNotesEnabled: true,
   filters: {
     tribes: [],
     types: ['host', 'meet'],
     languages: [],
     seen: { months: 6 },
-    communityNotes: true,
   },
   isLoadingOffer: false,
   offer: null,
   offers: [],
-  communityNoteThreads: [],
   onOfferSelect: vi.fn(),
-  onCommunityNoteSelect: vi.fn(),
   onBackToOffers: vi.fn(),
   onCloseSidebar: vi.fn(),
-  onCommunityNotesToggle: vi.fn(),
   onFiltersChange: vi.fn(),
   onPlaceSearch: vi.fn(),
   onTabSelect: vi.fn(),

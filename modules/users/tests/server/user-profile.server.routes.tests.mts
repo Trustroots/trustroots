@@ -703,6 +703,19 @@ describe('User profile CRUD tests', function () {
       .expect(200);
     lookup.body.names[user.username].should.equal(getPublicKey(secretKey));
     await agent.post('/api/auth/signin').send(credentials).expect(200);
+    const publicProfile = await agent
+      .get(`/api/users/${user.username}`)
+      .expect(200);
+    publicProfile.body.nostrAddress.should.equal(
+      `${user.username}@trustroots.org`,
+    );
+    should.not.exist(publicProfile.body.email);
+    await User.updateOne({ _id: user._id }, { $set: { public: false } });
+    const privateProfile = await agent
+      .get(`/api/users/${user.username}`)
+      .expect(200);
+    privateProfile.body.nostrNpub.should.equal(validNpub);
+    should.not.exist(privateProfile.body.nostrAddress);
     const saved = await agent
       .put('/api/users')
       .send({ nostrNpub: validNpub, extSitesBW: 'fictional-member' })

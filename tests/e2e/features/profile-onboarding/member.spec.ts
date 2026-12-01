@@ -596,7 +596,7 @@ test.describe('confirmed member flows', () => {
       page.getByRole('heading', { name: /your meetups/i }),
     ).toBeVisible();
     await expect(
-      page.getByText(/meetups stay visible on map at most one month/i),
+      page.getByText('No meetups to show.', { exact: true }),
     ).toBeVisible();
   });
 

@@ -5,17 +5,9 @@ import '@/config/client/i18n';
 import NoMeets from '@/modules/offers/client/components/NoMeets.component';
 
 describe('<NoMeets />', () => {
-  it('shows invitation CTA and visibility note', () => {
+  it('explains that there are no meetups', () => {
     render(<NoMeets />);
 
-    expect(
-      screen.getByText(/Travelling\?\s*Organising an event\?/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Add it to map!' }),
-    ).toHaveAttribute('href', 'https://nos.trustroots.org/');
-    expect(
-      screen.getByText('Meetups stay visible on map at most one month.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('No meetups to show.')).toBeVisible();
   });
 });

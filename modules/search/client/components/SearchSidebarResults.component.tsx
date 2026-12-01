@@ -12,7 +12,6 @@ import { rememberOutreachSource } from '@trustroots/analytics/client';
 import { useLanguagesQuery } from '@/modules/core/client/api/languages.api';
 import MemberIdentity from '@/modules/users/client/components/MemberIdentity';
 import CityHostControls, { type CityResults } from './CityHostControls';
-import CommunityNotesSidebar from './CommunityNotesSidebar.component';
 import type {
   MeetingStatus,
   PlaceHostActivity,
@@ -64,20 +63,12 @@ function getAvailability(
   return { hosting, meetingLabel, showHosting };
 }
 
-export interface CommunityNoteSummary {
-  notes: import('nostr-tools').Event[];
-  plusCode: string | null;
-}
-
 interface SearchSidebarResultsProps {
   cityResults?: CityResults;
-  communityNote?: CommunityNoteSummary | null;
   isLoadingOffer?: boolean;
   offer?: SearchResultOffer | null;
   offers?: SearchResultOffer[];
-  communityNoteThreads?: CommunityNoteSummary[];
   onOfferSelect?: (offer: SearchResultOffer) => void;
-  onCommunityNoteSelect?: (note: CommunityNoteSummary) => void;
   onBackToOffers?: () => void;
   isLoadingOffers?: boolean;
   onCloseSidebar: () => void;
@@ -215,13 +206,10 @@ function CityHostRow({
 
 export default function SearchSidebarResults({
   cityResults,
-  communityNote,
   isLoadingOffer,
   offer,
   offers = [],
-  communityNoteThreads = [],
   onOfferSelect = () => {},
-  onCommunityNoteSelect = () => {},
   onBackToOffers = () => {},
   isLoadingOffers,
   onCloseSidebar,
@@ -235,37 +223,12 @@ export default function SearchSidebarResults({
   const translateStatus = (key: string) => String(t(key));
   const selectedAvailability = offer && getAvailability(offer, translateStatus);
   const selectedResultId = useRef<string | undefined>(undefined);
-  const showList = !offer && !isLoadingOffer && !communityNote;
+  const showList = !offer && !isLoadingOffer;
   const cityList = cityResults?.active ? cityResults : undefined;
   const cityQuery = cityList?.query;
   const cityOffers = cityQuery?.data?.pages.flatMap(page => page.offers) ?? [];
   const cityRows = Array.from(
     new Map(cityOffers.map(host => [host._id, host])).values(),
-  );
-
-  const renderResultButton = (
-    resultId: string,
-    ariaLabel: string,
-    onSelect: () => void,
-    children: React.ReactNode,
-    memberSurface = false,
-  ) => (
-    <li key={resultId}>
-      <button
-        aria-label={ariaLabel}
-        className={`search-result-list-item ${
-          memberSurface ? 'member-card-surface' : 'panel panel-default'
-        }`}
-        data-result-id={resultId}
-        onClick={() => {
-          selectedResultId.current = resultId;
-          onSelect();
-        }}
-        type="button"
-      >
-        {children}
-      </button>
-    </li>
   );
 
   return (
@@ -284,19 +247,9 @@ export default function SearchSidebarResults({
       )}
       {showList && !cityList && (
         <p role="status" className="sr-only">
-          Offers in this map area: {offers.length}. Community note threads:{' '}
-          {communityNoteThreads.length}.
+          Offers in this map area: {offers.length}.
         </p>
       )}
-      {communityNote && (
-        <div aria-live="polite">
-          <CommunityNotesSidebar
-            notes={communityNote.notes}
-            plusCode={communityNote.plusCode}
-          />
-        </div>
-      )}
-
       {showList && cityList && cityRows.length > 0 && (
         <div className="member-card-surface tw:mx-2.5 tw:mb-3 tw:overflow-hidden tw:p-0!">
           <table
@@ -360,33 +313,42 @@ export default function SearchSidebarResults({
               .filter(Boolean)
               .join(' · ');
 
-            return renderResultButton(
-              item._id!,
-              resultName,
-              () => onOfferSelect(item),
-              <span>
-                <MemberIdentity size={32} user={item.user} />
-                <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-1">
-                  {showHosting && !hosting && 'Hosting'}
-                  {item.type === 'meet' && 'Meet'}
-                  {hosting && (
-                    <Badge variant="solid" intent={hosting.intent}>
-                      {hosting.label}
-                    </Badge>
-                  )}
-                  {item.type === 'host' && item.volunteering === true && (
-                    <Badge variant="outline" intent="info">
-                      Offers volunteering
-                    </Badge>
-                  )}
-                  {meetingLabel && (
-                    <Badge variant="solid" intent="info">
-                      {meetingLabel}
-                    </Badge>
-                  )}
-                </span>
-              </span>,
-              true,
+            return (
+              <li key={item._id}>
+                <button
+                  aria-label={resultName}
+                  className="search-result-list-item member-card-surface"
+                  data-result-id={item._id}
+                  onClick={() => {
+                    selectedResultId.current = item._id;
+                    onOfferSelect(item);
+                  }}
+                  type="button"
+                >
+                  <span>
+                    <MemberIdentity size={32} user={item.user} />
+                    <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-1">
+                      {showHosting && !hosting && 'Hosting'}
+                      {item.type === 'meet' && 'Meet'}
+                      {hosting && (
+                        <Badge variant="solid" intent={hosting.intent}>
+                          {hosting.label}
+                        </Badge>
+                      )}
+                      {item.type === 'host' && item.volunteering === true && (
+                        <Badge variant="outline" intent="info">
+                          Offers volunteering
+                        </Badge>
+                      )}
+                      {meetingLabel && (
+                        <Badge variant="solid" intent="info">
+                          {meetingLabel}
+                        </Badge>
+                      )}
+                    </span>
+                  </span>
+                </button>
+              </li>
             );
           })}
         </ul>
@@ -423,51 +385,21 @@ export default function SearchSidebarResults({
         </Button>
       )}
 
-      {showList && !cityList && communityNoteThreads.length > 0 && (
-        <ul
-          aria-label="Visible community note results"
-          className="search-result-list"
+      {showList && !cityList && offers.length === 0 && (
+        <section
+          aria-label="Search results: no results are visible in this map area."
+          aria-live="polite"
+          className="content-empty text-muted text-center"
         >
-          {communityNoteThreads.map(thread => {
-            const firstNote = thread.notes[0];
-            const resultId = thread.plusCode || firstNote?.id || '';
-            return renderResultButton(
-              resultId,
-              `Open community note thread at ${
-                thread.plusCode || 'map location'
-              }`,
-              () => onCommunityNoteSelect(thread),
-              <span>
-                <strong>Community note</strong>
-                <span className="text-muted">
-                  {thread.plusCode ? ` · ${thread.plusCode}` : ''}
-                </span>
-                <br />
-                {firstNote?.content?.slice(0, 140) || 'Open note thread'}
-              </span>,
-            );
-          })}
-        </ul>
+          <br />
+          <br />
+          <em>
+            {isLoadingOffers
+              ? 'Loading visible offers…'
+              : 'No results are visible in this map area.'}
+          </em>
+        </section>
       )}
-
-      {showList &&
-        !cityList &&
-        offers.length === 0 &&
-        communityNoteThreads.length === 0 && (
-          <section
-            aria-label="Search results: no results are visible in this map area."
-            aria-live="polite"
-            className="content-empty text-muted text-center"
-          >
-            <br />
-            <br />
-            <em>
-              {isLoadingOffers
-                ? 'Loading visible offers…'
-                : 'No results are visible in this map area.'}
-            </em>
-          </section>
-        )}
 
       {!offer && isLoadingOffer && (
         <div
@@ -587,7 +519,7 @@ export default function SearchSidebarResults({
         </div>
       )}
 
-      {(offer || communityNote) && (
+      {offer && (
         <Button
           className="search-results-back"
           onClick={() => {

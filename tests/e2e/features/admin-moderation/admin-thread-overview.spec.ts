@@ -1,16 +1,41 @@
-import { annotateFeature, expect, test } from '../../support/fixtures.mts';
+import type { Page } from '@playwright/test';
 import {
-  SEEDED_ADMIN,
+  annotateFeature,
+  expect,
+  test as base,
+} from '../../support/fixtures.mts';
+import {
   SEEDED_MEMBERS,
   createUser,
   registerViaApi,
   signInViaApi,
 } from '../../support/helpers.mts';
-import { findUserByUsername, withE2eDb } from '../../support/db.mts';
+import {
+  findUserByUsername,
+  removeUserByUsername,
+  updateUserByUsername,
+  withE2eDb,
+} from '../../support/db.mts';
+
+const test = base.extend<{ adminPage: Page }>({
+  adminPage: async ({ page }, use) => {
+    const administrator = createUser();
+    await registerViaApi(page.request, administrator);
+    try {
+      await updateUserByUsername(administrator.username, {
+        $addToSet: { roles: 'admin' },
+        $set: { public: true },
+      });
+      await signInViaApi(page, undefined, administrator);
+      await use(page);
+    } finally {
+      await removeUserByUsername(administrator.username);
+    }
+  },
+});
 
 test('thread overview uses usernames, actual message dates and attributed votes', async ({
-  page,
-  request,
+  adminPage: page,
 }, testInfo) => {
   annotateFeature(testInfo, 'admin.threads', [
     'Username navigation, readable thread table, votes and exact first and last message times.',
@@ -24,7 +49,7 @@ test('thread overview uses usernames, actual message dates and attributed votes'
       .collection('users')
       .findOne({ username: to.username });
     const pair = { userFrom: first!._id, userTo: second!._id };
-    await db.collection('messages').insertMany([
+    for (const message of [
       {
         ...pair,
         created: new Date('2026-01-01T08:09:10Z'),
@@ -36,7 +61,11 @@ test('thread overview uses usernames, actual message dates and attributed votes'
         created: new Date('2027-01-01T18:30:45Z'),
         content: 'Fictional latest reply',
       },
-    ]);
+    ]) {
+      await db
+        .collection('messages')
+        .updateOne(message, { $setOnInsert: message }, { upsert: true });
+    }
     const thread = await db.collection('threads').findOneAndUpdate(
       { $or: [pair, { userFrom: second!._id, userTo: first!._id }] },
       {
@@ -48,16 +77,18 @@ test('thread overview uses usernames, actual message dates and attributed votes'
       },
       { upsert: true, returnDocument: 'after' },
     );
-    await db.collection('referencethreads').insertOne({
+    const vote = {
       thread: thread!._id,
       userFrom: second!._id,
       userTo: first!._id,
       reference: 'no',
       created: new Date('2027-01-02T03:04:05Z'),
-    });
+    };
+    await db
+      .collection('referencethreads')
+      .updateOne(vote, { $setOnInsert: vote }, { upsert: true });
     return { id: first!._id.toString() };
   });
-  await signInViaApi(page, request, SEEDED_ADMIN);
   await page.goto(`/admin/threads?userId=${fixture.id}`);
   await expect(page).toHaveURL(
     new RegExp(`/admin/threads\\?username=${from.username}$`),
@@ -98,7 +129,7 @@ test('thread overview uses usernames, actual message dates and attributed votes'
 });
 
 test('admin thread sort toggles by keyboard and preserves the active filters', async ({
-  page,
+  adminPage: page,
   request,
 }, testInfo) => {
   annotateFeature(testInfo, 'admin.threads', [
@@ -135,7 +166,6 @@ test('admin thread sort toggles by keyboard and preserves the active filters', a
       }
     });
 
-    await signInViaApi(page, request, SEEDED_ADMIN);
     const path = `/admin/threads?username=${member.username}&vote=given-positive`;
     await page.goto(path);
     const table = page.getByRole('table', { name: 'Threads' });

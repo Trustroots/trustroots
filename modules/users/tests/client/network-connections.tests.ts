@@ -30,9 +30,7 @@ describe('external connection URLs', () => {
         'https://nos.trustroots.org/v0/#profile/npub1ABC',
       ),
     ).toBe('npub1abc');
-    expect(connectionUrl('nostr', 'npub1ABC')).toBe(
-      'https://nos.trustroots.org/v0/#profile/npub1abc',
-    );
+    expect(connectionUrl('nostr', 'npub1ABC')).toBeNull();
   });
 
   it('normalises raw Nostr hex keys to the same canonical npub key', () => {

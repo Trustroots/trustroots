@@ -45,13 +45,12 @@ export type SearchFilter =
   | 'languages'
   | 'online_recently'
   | 'connections_only'
-  | 'volunteering'
-  | 'community_notes';
+  | 'volunteering';
 
 /**
  * Where reaching out to another member started: a search result, the
  * message button on their hosting offer, their profile, or anywhere else
- * (a direct link, the inbox, a community note).
+ * (a direct link, the inbox).
  */
 export type OutreachSource = 'search' | 'offer' | 'profile' | 'other';
 
@@ -102,7 +101,6 @@ export const NAVIGATION_ITEMS = [
   'search',
   'messages',
   'host',
-  'nostroots',
   'profile',
   'profile_edit',
   'contacts',
@@ -212,7 +210,6 @@ export type AnalyticsEvents = {
   search_no_results: { zoom: number; filters: number };
   search_offer_previewed: undefined;
   search_offer_not_found: undefined;
-  search_community_note_opened: undefined;
   map_raster_fallback: undefined;
 
   // Reaching out
@@ -301,8 +298,6 @@ export const ANALYTICS_EVENTS: {
     'The map area stops having any offers; carries the rounded zoom and the number of narrowing filters, never the place.',
   search_offer_previewed: 'An offer is opened from the search map.',
   search_offer_not_found: 'An offer link on the search map points nowhere.',
-  search_community_note_opened:
-    'A community note is opened, from the map or the search sidebar.',
   map_raster_fallback:
     'A map is drawn with Leaflet raster tiles because the browser has no WebGL2.',
   contact_request_sent:

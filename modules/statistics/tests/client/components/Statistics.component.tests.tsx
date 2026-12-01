@@ -131,7 +131,7 @@ describe('<Statistics />', () => {
     expect(
       screen.getByRole('link', { name: 'Subscribe to newsletter' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Nostroots')).toBeInTheDocument();
+    expect(screen.getByText('Nostr')).toBeInTheDocument();
     expect(screen.getByText('Facebook')).toBeInTheDocument();
     expect(screen.getByText('GitHub')).toBeInTheDocument();
     expect(screen.getByText('4.5%')).toBeInTheDocument();

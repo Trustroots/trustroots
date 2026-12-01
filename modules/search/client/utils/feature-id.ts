@@ -1,5 +1,5 @@
 /**
- * A stable numeric map feature id for an offer or note id. MapLibre encodes
+ * A stable numeric map feature id for an offer id. MapLibre encodes
  * GeoJSON feature ids as integers, so string ids cannot be promoted directly.
  */
 export function featureId(id: string): number {

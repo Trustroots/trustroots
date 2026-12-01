@@ -1,7 +1,6 @@
 // External dependencies
 import useDebouncedCallback from '@/modules/core/client/hooks/use-debounced-callback';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { Event as NostrEvent } from 'nostr-tools';
 import {
   countNarrowingFilters,
   type SearchFilters,
@@ -23,7 +22,6 @@ import {
   MEETING_COLOUR,
   VOLUNTEERING_COLOUR,
   MIN_ZOOM,
-  SOURCE_COMMUNITY_NOTES,
   SOURCE_OFFERS,
 } from './constants';
 import { DEFAULT_LOCATION } from '@/modules/core/client/utils/constants';
@@ -39,11 +37,6 @@ import { ensureValidLat, ensureValidLng } from '../utils';
 import { featureId } from '../utils/feature-id';
 import { getOffer, queryOffers } from '@/modules/offers/client/api/offers.api';
 import usePersistentMapLocation from '../hooks/use-persistent-map-location';
-import {
-  getNostrEventAuthorPubkey,
-  nostrService,
-} from '@/modules/core/client/services/nostr.client.service';
-import { OpenLocationCode } from 'open-location-code';
 
 declare const process: { env: { NODE_ENV?: string } };
 
@@ -58,7 +51,6 @@ export interface VisibleMapCounts {
   host?: number;
   meet?: number;
   volunteering?: number;
-  communityNotes?: number;
 }
 
 interface SearchMapProps {
@@ -70,13 +62,6 @@ interface SearchMapProps {
   onOfferOpen: (offer: SearchResultOffer) => void;
   onVisibleOffersChange?: (offerIds: string[]) => void;
   onVisibleMapCountsChange?: (counts: VisibleMapCounts) => void;
-  onVisibleCommunityNoteThreadsChange?: (
-    threads: { notes: NostrEvent[]; plusCode: string | null }[],
-  ) => void;
-  onCommunityNoteOpen: (note: {
-    notes: NostrEvent[];
-    plusCode: string | null;
-  }) => void;
   onDeviceLocationRequest?: () => void;
   onDeviceLocation?: (location: DeviceLocation) => void;
   onApproximateLocation?: (location: MapDefaultLocation) => void;
@@ -88,42 +73,11 @@ interface MapViewport {
   zoom: number;
 }
 
-interface OfferFeatureProperties {
-  id: string;
-  content: string;
-  pubkey: string;
-  authorPubkey?: string;
-  created_at: number;
-  kind: number;
-  sig: string;
-  tags: string | string[][];
-  [key: string]: unknown;
-}
-
-type CommunityNoteFeature = NostrEvent & {
-  authorPubkey?: string;
-  [key: string]: unknown;
-};
-
-interface GeoJSONPointFeature {
-  type: 'Feature';
-  id: number;
-  geometry: { type: 'Point'; coordinates: [number, number] };
-  properties: OfferFeatureProperties;
-}
-
-interface FeatureCollection {
-  type: 'FeatureCollection';
-  features: GeoJSONPointFeature[];
-}
-
-const COMMUNITY_NOTES_RECONNECT_DELAY_MS = 1000;
 const OFFER_COLOURS: Record<string, string> = {
   'meet-yes': MEETING_COLOUR,
   'host-yes': HOST_COLOUR,
   'host-maybe': '#f2ae43',
 };
-const COMMUNITY_NOTE_COLOUR = '#1565C0';
 
 type MapCorner = { lat: number; lng: number };
 
@@ -149,90 +103,7 @@ function isCoordinateInViewport(
   );
 }
 
-const olc = new OpenLocationCode();
 const ignoreVisibleCallback = () => {};
-function getPlusCodeFromRawEvent(event: NostrEvent): string | null {
-  const tag = event.tags.find(
-    t => t[0] === 'l' && t.length >= 3 && t[2] === 'open-location-code',
-  );
-  return tag ? tag[1] : null;
-}
-
-function getPlusCodeFromEvent(
-  properties: OfferFeatureProperties,
-): string | null {
-  const tags: string[][] =
-    typeof properties.tags === 'string'
-      ? JSON.parse(properties.tags)
-      : properties.tags;
-  const tag = tags.find(
-    t => t[0] === 'l' && t.length >= 3 && t[2] === 'open-location-code',
-  );
-  return tag ? tag[1] : null;
-}
-
-function reconstructEvent(
-  properties: OfferFeatureProperties,
-): CommunityNoteFeature {
-  return {
-    id: properties.id,
-    content: properties.content,
-    pubkey: properties.pubkey,
-    authorPubkey: properties.authorPubkey,
-    created_at: properties.created_at,
-    kind: properties.kind,
-    sig: properties.sig,
-    tags:
-      typeof properties.tags === 'string'
-        ? JSON.parse(properties.tags)
-        : properties.tags,
-  };
-}
-
-function nostrEventsToGeoJSON(
-  events: CommunityNoteFeature[],
-): FeatureCollection {
-  const features: GeoJSONPointFeature[] = events.flatMap(event => {
-    const plusCodeTag = event.tags.find(
-      t => t[0] === 'l' && t.length >= 3 && t[2] === 'open-location-code',
-    );
-    if (!plusCodeTag) {
-      return [];
-    }
-    const code = plusCodeTag[1];
-    let area;
-    try {
-      area = olc.decode(code);
-    } catch {
-      return [];
-    }
-    return [
-      {
-        type: 'Feature' as const,
-        id: featureId(event.id),
-        geometry: {
-          type: 'Point' as const,
-          coordinates: [area.longitudeCenter, area.latitudeCenter] as [
-            number,
-            number,
-          ],
-        },
-        properties: {
-          id: event.id,
-          content: event.content,
-          pubkey: event.pubkey,
-          authorPubkey: getNostrEventAuthorPubkey(event),
-          created_at: event.created_at,
-          kind: event.kind,
-          sig: event.sig,
-          tags: JSON.stringify(event.tags),
-        },
-      },
-    ];
-  });
-  return { type: 'FeatureCollection', features };
-}
-
 export default function SearchMap({
   filters,
   isUserPublic,
@@ -242,8 +113,6 @@ export default function SearchMap({
   onOfferOpen,
   onVisibleOffersChange = ignoreVisibleCallback,
   onVisibleMapCountsChange = ignoreVisibleCallback,
-  onVisibleCommunityNoteThreadsChange = ignoreVisibleCallback,
-  onCommunityNoteOpen,
   onDeviceLocationRequest,
   onDeviceLocation,
   onApproximateLocation,
@@ -315,21 +184,9 @@ export default function SearchMap({
   const offersRequestRef = useRef(0);
   const lastAreaWasEmptyRef = useRef(false);
   const { track } = useAnalytics();
-  const [communityNotes, setCommunityNotes] = useState<FeatureCollection>({
-    type: 'FeatureCollection',
-    features: [],
-  });
-  const communityNotesTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
-  const communityNotesEventsRef = useRef<CommunityNoteFeature[]>([]);
-
   const parsedFilters: Partial<SearchFilters> = filters
     ? JSON.parse(filters)
     : {};
-  const communityNotesEnabled =
-    Boolean(parsedFilters.communityNotes) &&
-    parsedFilters.connectionsOnly !== true;
 
   /**
    * Hook on map interactions to update features
@@ -399,87 +256,23 @@ export default function SearchMap({
     setSelectedOffer(offer);
   };
 
-  function openCommunityNote(feature: Pick<MapPoint, 'properties'>) {
-    const clickedPlusCode = getPlusCodeFromEvent(
-      feature.properties as unknown as OfferFeatureProperties,
-    );
-
-    // Find all notes sharing the same plus code (the "thread")
-    const threadNotes = communityNotesEventsRef.current.filter(event => {
-      const eventPlusCode = getPlusCodeFromRawEvent(event);
-      return eventPlusCode && eventPlusCode === clickedPlusCode;
-    });
-
-    if (onCommunityNoteOpen) {
-      onCommunityNoteOpen({
-        notes:
-          threadNotes.length > 0
-            ? threadNotes
-            : [
-                reconstructEvent(
-                  feature.properties as unknown as OfferFeatureProperties,
-                ),
-              ],
-        plusCode: clickedPlusCode,
-      });
-    }
-  }
-
-  const zoomToCommunityNotesCluster = ({ latitude, longitude }: MapCluster) =>
-    mapRef.current?.flyTo({
-      latitude,
-      longitude,
-      zoom: Math.min((viewport.zoom || 2) + 3, CLUSTER_MAX_ZOOM),
-    });
-
-  const onClusterClick = (layerId: string, cluster: MapCluster) => {
+  const onClusterClick = (_layerId: string, cluster: MapCluster) => {
     clearPreviouslySelectedState();
-    if (layerId === SOURCE_OFFERS) {
-      // Transition map to show offers in the cluster
-      cluster.expansionZoom().then(
-        zoom =>
-          mapRef.current?.flyTo({
-            latitude: cluster.latitude,
-            longitude: cluster.longitude,
-            zoom: Math.min(zoom + 1, CLUSTER_MAX_ZOOM),
-          }),
-        () => {},
-      );
-      return;
-    }
-    // Notes sharing one plus code open as a thread; others zoom in.
-    cluster.leaves().then(
-      leaves => {
-        const plusCode = getPlusCodeFromEvent(
-          leaves[0].properties as OfferFeatureProperties,
-        );
-        if (
-          !leaves.every(
-            leaf =>
-              getPlusCodeFromEvent(
-                leaf.properties as OfferFeatureProperties,
-              ) === plusCode,
-          )
-        ) {
-          zoomToCommunityNotesCluster(cluster);
-          return;
-        }
-        onCommunityNoteOpen?.({
-          notes: leaves.map(leaf =>
-            reconstructEvent(leaf.properties as OfferFeatureProperties),
-          ),
-          plusCode,
-        });
-      },
-      () => zoomToCommunityNotesCluster(cluster),
+    // Transition map to show offers in the cluster
+    cluster.expansionZoom().then(
+      zoom =>
+        mapRef.current?.flyTo({
+          latitude: cluster.latitude,
+          longitude: cluster.longitude,
+          zoom: Math.min(zoom + 1, CLUSTER_MAX_ZOOM),
+        }),
+      () => {},
     );
   };
 
-  const onPointClick = (layerId: string, point: MapPoint) => {
+  const onPointClick = (_layerId: string, point: MapPoint) => {
     clearPreviouslySelectedState();
-    if (layerId === SOURCE_COMMUNITY_NOTES) {
-      openCommunityNote(point);
-    } else if (point.properties.id) {
+    if (point.properties.id) {
       setSelectedState(point);
       openOfferById(String(point.properties.id));
     }
@@ -541,8 +334,7 @@ export default function SearchMap({
   }
 
   // The search request has a small buffer so offers near the edge remain
-  // available while panning. The Results pane lists only pins and
-  // author-visible community notes inside the actual map viewport.
+  // available while panning. Results include only offers within the viewport.
   useEffect(() => {
     const { northEast, southWest } = boundsRef.current ?? {};
     const hasViewport =
@@ -550,7 +342,6 @@ export default function SearchMap({
 
     if (!hasViewport) {
       onVisibleOffersChange([]);
-      onVisibleCommunityNoteThreadsChange([]);
       onVisibleMapCountsChange({});
       return;
     }
@@ -573,40 +364,10 @@ export default function SearchMap({
       if (properties.volunteering) offerCounts.volunteering += 1;
     }
 
-    if (!communityNotesEnabled) {
-      onVisibleCommunityNoteThreadsChange([]);
-      onVisibleMapCountsChange(offerCounts);
-      return;
-    }
-
-    const threads = new globalThis.Map<
-      string,
-      { notes: NostrEvent[]; plusCode: string }
-    >();
-
-    communityNotes.features.forEach(feature => {
-      const [longitude, latitude] = feature.geometry.coordinates;
-      if (
-        !isCoordinateInViewport(longitude, latitude, southWest!, northEast!)
-      ) {
-        return;
-      }
-
-      const properties = feature.properties as OfferFeatureProperties;
-      const plusCode = getPlusCodeFromEvent(properties)!;
-      const thread = threads.get(plusCode) || { notes: [], plusCode };
-      thread.notes.push(reconstructEvent(properties));
-      threads.set(plusCode, thread);
-    });
-
-    onVisibleCommunityNoteThreadsChange([...threads.values()]);
-    onVisibleMapCountsChange({ ...offerCounts, communityNotes: threads.size });
+    onVisibleMapCountsChange(offerCounts);
   }, [
-    communityNotes,
-    communityNotesEnabled,
     loaded,
     offers,
-    onVisibleCommunityNoteThreadsChange,
     onVisibleMapCountsChange,
     onVisibleOffersChange,
     viewport,
@@ -635,94 +396,6 @@ export default function SearchMap({
     setOffers({ features: [], type: 'FeatureCollection' });
     updateOffers();
   }, [filters]);
-
-  // Subscribe/unsubscribe to community notes based on toggle
-  useEffect(() => {
-    if (!communityNotesEnabled) {
-      setCommunityNotes({ type: 'FeatureCollection', features: [] });
-      return;
-    }
-
-    communityNotesEventsRef.current = [];
-    let cancelled = false;
-    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const updateCommunityNotes = async () => {
-      const events = [...communityNotesEventsRef.current];
-      const visibleNotes =
-        (await nostrService.filterCommunityNotesByAuthorVisibility(
-          events,
-        )) as CommunityNoteFeature[];
-
-      if (
-        cancelled ||
-        events.length !== communityNotesEventsRef.current.length
-      ) {
-        return;
-      }
-      setCommunityNotes(nostrEventsToGeoJSON(visibleNotes));
-    };
-
-    const receiveCommunityNote = (event: NostrEvent) => {
-      const note = {
-        ...event,
-        authorPubkey: getNostrEventAuthorPubkey(event),
-      };
-      const existingIndex = communityNotesEventsRef.current.findIndex(
-        existing => existing.id === event.id,
-      );
-      if (existingIndex === -1) {
-        communityNotesEventsRef.current.push(note);
-      } else {
-        communityNotesEventsRef.current[existingIndex] = note;
-      }
-      if (communityNotesTimerRef.current !== null) {
-        clearTimeout(communityNotesTimerRef.current);
-      }
-      communityNotesTimerRef.current = setTimeout(() => {
-        void updateCommunityNotes();
-      }, 200);
-    };
-
-    const handleEose = () => {
-      if (communityNotesTimerRef.current !== null) {
-        clearTimeout(communityNotesTimerRef.current);
-      }
-      void updateCommunityNotes();
-    };
-
-    const scheduleReconnect = () => {
-      if (cancelled || reconnectTimer) return;
-      reconnectTimer = setTimeout(() => {
-        reconnectTimer = null;
-        // Defined below before any reconnect timer can run.
-        // eslint-disable-next-line no-use-before-define
-        void subscribeToCommunityNotes();
-      }, COMMUNITY_NOTES_RECONNECT_DELAY_MS);
-    };
-
-    const subscribeToCommunityNotes = async () => {
-      try {
-        await nostrService.subscribeMapNotes(receiveCommunityNote, undefined, {
-          onClose: scheduleReconnect,
-          onEose: handleEose,
-        });
-      } catch {
-        scheduleReconnect();
-      }
-    };
-
-    void subscribeToCommunityNotes();
-
-    return () => {
-      cancelled = true;
-      if (reconnectTimer !== null) clearTimeout(reconnectTimer);
-      nostrService.unsubscribeMapNotes();
-      if (communityNotesTimerRef.current !== null) {
-        clearTimeout(communityNotesTimerRef.current);
-      }
-    };
-  }, [communityNotesEnabled]);
 
   // Apply externally changed location object
   // Changed by the search shell when loading an offer via the URL
@@ -767,28 +440,8 @@ export default function SearchMap({
           properties: { ...properties },
         })),
       },
-      ...(communityNotesEnabled
-        ? [
-            {
-              id: SOURCE_COMMUNITY_NOTES,
-              minZoom: MIN_ZOOM,
-              clusterMaxZoom: 14,
-              clusterColour: 'rgba(25, 118, 210, 0.7)',
-              clusterTextColour: '#fff',
-              points: communityNotes.features.map(
-                ({ id, geometry, properties }) => ({
-                  id,
-                  longitude: geometry.coordinates[0],
-                  latitude: geometry.coordinates[1],
-                  colour: COMMUNITY_NOTE_COLOUR,
-                  properties,
-                }),
-              ),
-            },
-          ]
-        : []),
     ],
-    [communityNotes, communityNotesEnabled, offers],
+    [offers],
   );
 
   return (

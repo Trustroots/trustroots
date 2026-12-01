@@ -177,7 +177,7 @@ Authenticated members SHALL be able to reach member search from map search and s
 
 ### Requirement: Visible map results list
 
-The system SHALL show a list of available offers and enabled community Nostr note threads whose pins are within the current map viewport when a member opens the Results pane. The list SHALL honour the map's content filters and author visibility rules.
+The system SHALL show a list of available offers whose pins are within the current map viewport when a member opens the Results pane. The list SHALL honour the map's content filters.
 
 #### Scenario: Open Results with visible offers
 
@@ -191,26 +191,9 @@ The system SHALL show a list of available offers and enabled community Nostr not
 - **THEN** the pane displays that offer's details
 - **AND** the map retains its current viewport
 
-#### Scenario: List visible community notes
-
-- **WHEN** a member opens Results with community notes enabled and visible on the map
-- **THEN** the pane lists the visible note threads grouped by their map location
-- **AND** notes excluded by author visibility rules or outside the viewport are omitted
-
-#### Scenario: Select a listed community note
-
-- **WHEN** a member selects a community note thread from Results
-- **THEN** the pane displays the existing thread view
-- **AND** the map retains its current viewport
-
-#### Scenario: Disable community notes
-
-- **WHEN** a member disables community notes in the map content filters
-- **THEN** community note threads are removed from Results
-
 #### Scenario: Return to results
 
-- **WHEN** a member returns from selected offer or community note details to Results
+- **WHEN** a member returns from selected offer details to Results
 - **THEN** the pane shows the results for the current map viewport
 - **AND** the map retains its current viewport
 
@@ -357,7 +340,7 @@ The web client SHALL offer an accessible “Use my location” action on map sea
 
 - **WHEN** a member activates the action and the browser returns valid coordinates
 - **THEN** search centres on those coordinates at zoom 13 in either map renderer
-- **AND** clears the previous place query, bounds and offer/community-note selection while preserving search filters
+- **AND** clears the previous place query, bounds and offer selection while preserving search filters
 - **AND** uses existing search viewport persistence without publishing a member location
 
 #### Scenario: Member selects an offer location using their device
@@ -432,7 +415,6 @@ Web map search and member search SHALL let a signed-in member limit results to t
 
 - **WHEN** a member enables the connections map filter
 - **THEN** the map and Results pane show matching visible offers from eligible connections, including eligible meetings from members who cannot host
-- **AND** community notes are hidden while the filter is active
 
 #### Scenario: Find connections without map offers
 
