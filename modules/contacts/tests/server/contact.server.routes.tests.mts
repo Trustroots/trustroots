@@ -19,6 +19,7 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 
 const Contact = mongoose.model<ContactRecord, ContactModel>('Contact');
+const Experience = mongoose.model('Experience');
 
 /**
  * Globals
@@ -297,55 +298,65 @@ describe('Contact CRUD tests', function () {
         });
     });
     it('should be able to read own contact list and see unconfirmed contacts', function (done) {
-      // Get contacts from the other user
-      agent
-        .get('/api/contacts/' + user1Id)
-        .expect(200)
-        .end(function (contactsGetErr, contactsGetRes) {
-          // Handle contact get error
-          if (contactsGetErr) return done(contactsGetErr);
+      Experience.create({
+        userFrom: user1Id,
+        userTo: user3Id,
+        public: false,
+        interactions: { met: true, guest: false, host: false },
+        recommend: 'unknown',
+      }).then(() => {
+        // Get contacts from the other user
+        agent
+          .get('/api/contacts/' + user1Id)
+          .expect(200)
+          .end(function (contactsGetErr, contactsGetRes) {
+            // Handle contact get error
+            if (contactsGetErr) return done(contactsGetErr);
 
-          // Set assertions
-          contactsGetRes.body.length.should.equal(2);
+            // Set assertions
+            contactsGetRes.body.length.should.equal(2);
 
-          // MongoDb returns these in random order as the query isn't sorted
-          // figure out order here
-          let connectionA = 1;
-          let connectionB = 0;
-          if (contactsGetRes.body[0].user.username === user2.username) {
-            connectionA = 0;
-            connectionB = 1;
-          }
+            // MongoDb returns these in random order as the query isn't sorted
+            // figure out order here
+            let connectionA = 1;
+            let connectionB = 0;
+            if (contactsGetRes.body[0].user.username === user2.username) {
+              connectionA = 0;
+              connectionB = 1;
+            }
 
-          // Connection A: Users 1+2, un-confirmed
-          contactsGetRes.body[connectionA].confirmed.should.equal(false);
-          contactsGetRes.body[connectionA].created.should.not.be.empty();
-          contactsGetRes.body[connectionA].user.username.should.equal(
-            user2.username,
-          );
-          contactsGetRes.body[connectionA].userFrom.should.equal(
-            user2Id.toString(),
-          );
-          contactsGetRes.body[connectionA].userTo.should.equal(
-            user1Id.toString(),
-          );
+            // Connection A: Users 1+2, un-confirmed
+            contactsGetRes.body[connectionA].confirmed.should.equal(false);
+            contactsGetRes.body[connectionA].created.should.not.be.empty();
+            contactsGetRes.body[connectionA].user.username.should.equal(
+              user2.username,
+            );
+            contactsGetRes.body[connectionA].userFrom.should.equal(
+              user2Id.toString(),
+            );
+            contactsGetRes.body[connectionA].userTo.should.equal(
+              user1Id.toString(),
+            );
 
-          // Connection C: Users 1+3, confirmed
-          contactsGetRes.body[connectionB].confirmed.should.equal(true);
-          contactsGetRes.body[connectionB].created.should.not.be.empty();
-          contactsGetRes.body[connectionB].user.username.should.equal(
-            user3.username,
-          );
-          contactsGetRes.body[connectionB].userFrom.should.equal(
-            user1Id.toString(),
-          );
-          contactsGetRes.body[connectionB].userTo.should.equal(
-            user3Id.toString(),
-          );
+            // Connection C: Users 1+3, confirmed
+            contactsGetRes.body[connectionB].confirmed.should.equal(true);
+            contactsGetRes.body[connectionB].created.should.not.be.empty();
+            contactsGetRes.body[connectionB].user.username.should.equal(
+              user3.username,
+            );
+            contactsGetRes.body[connectionB].userFrom.should.equal(
+              user1Id.toString(),
+            );
+            contactsGetRes.body[connectionB].userTo.should.equal(
+              user3Id.toString(),
+            );
+            contactsGetRes.body[connectionB].metInRealLife.should.equal(true);
+            contactsGetRes.body[connectionA].metInRealLife.should.equal(false);
 
-          // Call the assertion callback
-          return done();
-        });
+            // Call the assertion callback
+            return done();
+          });
+      }, done);
     });
     it('should be able to read my own common contacts list', function (done) {
       // Get contacts from the authenticated user

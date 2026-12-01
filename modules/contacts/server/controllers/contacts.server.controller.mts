@@ -7,6 +7,11 @@ import sanitizeHtml from 'sanitize-html';
 import mongoose, { type HydratedDocument, type Types } from 'mongoose';
 import type { ContactRecord } from '../models/contacts.server.model.mts';
 
+export type EffectiveMetInRealLifeForPairs = (
+  viewerId: Types.ObjectId,
+  otherUserIds: Types.ObjectId[],
+) => Promise<Set<string>>;
+
 interface ContactUser {
   _id: Types.ObjectId;
   public?: boolean;
@@ -56,6 +61,7 @@ type ContactResponseBody =
   | Record<string, never>;
 interface ContactListItem extends Partial<ContactRecord> {
   _id?: Types.ObjectId;
+  metInRealLife?: boolean;
   user: ContactPerson & { locationFrom?: string; locationLiving?: string };
 }
 type ContactMiddleware = (
@@ -63,6 +69,7 @@ type ContactMiddleware = (
   res: ContactResponse,
   next: ContactNext,
   id?: string | Types.ObjectId,
+  metReader?: EffectiveMetInRealLifeForPairs,
 ) => unknown;
 
 interface ContactController {
@@ -452,7 +459,13 @@ function contactPartyId(party: ContactParty): Types.ObjectId {
 /**
  * Contact list middleware
  */
-service.contactListByUser = async function (req, res, next, listUserId) {
+service.contactListByUser = async function (
+  req,
+  res,
+  next,
+  listUserId,
+  metReader,
+) {
   // Not a valid ObjectId
   if (!isValidObjectId(listUserId)) return errorService.sendInvalidId(res);
 
@@ -536,7 +549,16 @@ service.contactListByUser = async function (req, res, next, listUserId) {
       },
     ]).exec();
     if (!contacts) return next(new Error('Failed to load contacts.'));
-    req.contacts = contacts;
+    if (req.user?._id.equals(userObjectId) && metReader) {
+      const ids = contacts.map(contact => contact.user._id);
+      const metInRealLife = await metReader(req.user._id, ids);
+      req.contacts = contacts.map(contact => ({
+        ...contact,
+        metInRealLife: metInRealLife.has(contact.user._id.toString()),
+      }));
+    } else {
+      req.contacts = contacts;
+    }
     return next();
   } catch (error: unknown) {
     return next(error);

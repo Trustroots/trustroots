@@ -9,7 +9,7 @@ import {
   previewMessage,
   sendMessage,
   unreadCount,
-  updateMetInRealLife,
+  confirmMetInRealLife,
   type MessageThreadSummary,
 } from '@/modules/messages/client/api/messages.api';
 import {
@@ -37,11 +37,10 @@ describe('messages api', () => {
       '/api/messages/user-1/met-in-real-life',
     );
 
-    mockedAxios.put.mockResolvedValueOnce({ data: { metInRealLife: false } });
-    await expect(updateMetInRealLife('user-1', false)).resolves.toBe(false);
+    await confirmMetInRealLife('user-1');
     expect(mockedAxios.put).toHaveBeenCalledWith(
       '/api/messages/user-1/met-in-real-life',
-      { metInRealLife: false },
+      { metInRealLife: true },
     );
   });
 

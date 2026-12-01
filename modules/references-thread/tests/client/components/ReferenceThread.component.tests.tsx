@@ -56,13 +56,15 @@ describe('<ReferenceThread />', () => {
 
     render(<ReferenceThread userToId="user-1" />);
 
-    expect((await screen.findByText('No')).closest('p')).toHaveClass(
+    expect((await screen.findByText('No')).closest('span')).toHaveClass(
       'text-danger',
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
 
-    expect(screen.getByText(/in the spirit of Trustroots/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Have their messages felt kind and respectful?'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Yes' })).toBeInTheDocument();
   });
 
@@ -72,7 +74,7 @@ describe('<ReferenceThread />', () => {
     render(<ReferenceThread userToId="user-1" />);
 
     expect(
-      await screen.findByText(/in the spirit of Trustroots/),
+      await screen.findByText('Have their messages felt kind and respectful?'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'No' })).toBeInTheDocument();
   });
@@ -85,7 +87,7 @@ describe('<ReferenceThread />', () => {
     render(<ReferenceThread userToId="user-1" />);
 
     expect(
-      await screen.findByText(/in the spirit of Trustroots/),
+      await screen.findByText('Have their messages felt kind and respectful?'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Yes' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'No' })).toBeInTheDocument();
@@ -133,7 +135,7 @@ describe('<ReferenceThread />', () => {
       expect(mockedSend).toHaveBeenCalledWith('no', 'user-1'),
     );
     expect(await screen.findByText('Change')).toBeInTheDocument();
-    expect(screen.getByText('No').closest('p')).toHaveClass('text-danger');
+    expect(screen.getByText('No').closest('span')).toHaveClass('text-danger');
   });
 
   it('uses the fallback deny state for a 404 without response details', async () => {

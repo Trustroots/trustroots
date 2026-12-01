@@ -18,6 +18,7 @@ import userRolesService from '../../../core/server/services/user-roles.server.se
 import statService from '../../../stats/server/services/stats.server.service.mts';
 import paginationService from '../../../core/server/services/pagination.server.service.mts';
 import userMiniService from '../../../users/server/services/user-mini.server.service.mts';
+import { effectiveMetInRealLife } from '../services/met-in-real-life.server.service.mts';
 import type {
   MessageMember,
   MessagePayload,
@@ -754,11 +755,16 @@ service.metInRealLife = async function (req, res) {
   ) {
     return errorService.sendInvalidId(res);
   }
+  const otherUserObjectId = new mongoose.Types.ObjectId(otherUserId);
 
   const hasConversation = await Message.exists({
     $or: [
-      { userFrom: user._id, userTo: otherUserId },
-      { userFrom: otherUserId, userTo: user._id, shadowHidden: { $ne: true } },
+      { userFrom: user._id, userTo: otherUserObjectId },
+      {
+        userFrom: otherUserObjectId,
+        userTo: user._id,
+        shadowHidden: { $ne: true },
+      },
     ],
   });
   if (!hasConversation) {
@@ -767,24 +773,20 @@ service.metInRealLife = async function (req, res) {
 
   if (req.method === 'PUT') {
     const value = req.body?.metInRealLife;
-    if (typeof value !== 'boolean') {
-      return res
-        .status(400)
-        .send({ message: 'metInRealLife must be a boolean.' });
+    if (value !== true) {
+      return res.status(400).send({ message: 'metInRealLife must be true.' });
     }
     const record = (await ConversationMet.findOneAndUpdate(
-      { user: user._id, otherUser: otherUserId },
-      { $set: { metInRealLife: value } },
+      { user: user._id, otherUser: otherUserObjectId },
+      { $set: { metInRealLife: true } },
       { upsert: true, new: true, setDefaultsOnInsert: true },
     ).lean()) as { metInRealLife?: boolean } | null;
     return res.json({ metInRealLife: Boolean(record?.metInRealLife) });
   }
 
-  const record = (await ConversationMet.findOne({
-    user: user._id,
-    otherUser: otherUserId,
-  }).lean()) as { metInRealLife?: boolean } | null;
-  return res.json({ metInRealLife: Boolean(record?.metInRealLife) });
+  return res.json({
+    metInRealLife: await effectiveMetInRealLife(user._id, otherUserObjectId),
+  });
 };
 
 /**

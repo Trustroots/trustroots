@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import useMediaQuery from '@/modules/core/client/hooks/use-media-query';
 import { useTranslation } from 'react-i18next';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -19,6 +19,7 @@ import BlockedMemberBanner from '@/modules/users/client/components/BlockedMember
 import ThreadReply from '@/modules/messages/client/components/ThreadReply';
 import ActivateProfileNotice from '@/modules/users/client/components/ActivateProfileNotice.component';
 import ThreadMessages from '@/modules/messages/client/components/ThreadMessages';
+import MeetingCheckbox from './MeetingCheckbox';
 import QuickReply from '@/modules/messages/client/components/QuickReply';
 import Flashcard from '@/modules/messages/client/components/Flashcard';
 import LoadingIndicator from '@/modules/core/client/components/LoadingIndicator';
@@ -114,7 +115,10 @@ type ThreadCurrentUser = MessageUser & {
 type ThreadProps = {
   user: ThreadCurrentUser;
   profileMinimumLength: number;
-  ReferencePanel: React.ComponentType<{ userToId: string }>;
+  ReferencePanel: React.ComponentType<{
+    userToId: string;
+    compact?: boolean;
+  }>;
   MemberMap?: React.ComponentType<{ memberId: string }>;
 };
 
@@ -159,10 +163,6 @@ export default function Thread({
   const [failedToLoad, setFailedToLoad] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [metInRealLife, setMetInRealLife] = useState<boolean | null>(null);
-  const [metInRealLifeError, setMetInRealLifeError] = useState(false);
-  const [isSavingMetInRealLife, setIsSavingMetInRealLife] = useState(false);
-  const fetchVersion = useRef(0);
   const cacheKey = `messages.thread.${user._id}-${username}`;
   const isBlocked = user.blocked?.includes(otherUser?._id || '');
 
@@ -246,8 +246,7 @@ export default function Thread({
     };
   }
 
-  async function fetchData(version: number) {
-    const isCurrent = () => fetchVersion.current === version;
+  async function fetchData() {
     try {
       setIsFetching(true);
       let otherUser: MessageUser;
@@ -261,35 +260,20 @@ export default function Thread({
             otherUser = createFakeUserObject(userId);
             userRemoved = true;
           } else {
-            if (isCurrent()) setDoesNotExist(true);
+            setDoesNotExist(true);
             return;
           }
         } else {
-          if (isCurrent()) setFailedToLoad(true);
+          setFailedToLoad(true);
           return;
         }
       }
-      if (!isCurrent()) return;
       setRemoved(userRemoved);
 
       const { messages, nextParams } = await api.messages.fetchMessages(
         otherUser._id,
       );
-      if (!isCurrent()) return;
       setOtherUser(otherUser);
-      setMetInRealLife(null);
-      setMetInRealLifeError(false);
-      if (!userRemoved && messages.length > 0) {
-        try {
-          const value = await api.messages.fetchMetInRealLife(otherUser._id);
-          if (!isCurrent()) return;
-          setMetInRealLife(value);
-        } catch {
-          if (!isCurrent()) return;
-          setMetInRealLifeError(true);
-        }
-      }
-      if (!isCurrent()) return;
       const sortedMessages = messages.sort((a, b) =>
         a.created.localeCompare(b.created),
       );
@@ -317,7 +301,7 @@ export default function Thread({
           : 'no',
       });
     } finally {
-      if (isCurrent()) setIsFetching(false);
+      setIsFetching(false);
     }
   }
 
@@ -379,9 +363,8 @@ export default function Thread({
   }
 
   useEffect(() => {
-    const version = ++fetchVersion.current;
-    fetchData(version);
-  }, [username, userId]);
+    fetchData();
+  }, []);
 
   useEffect(() => {
     async function markRead() {
@@ -455,59 +438,14 @@ export default function Thread({
                 />
               )}
               {!userHasReplied && showReply && <SafetyReminder />}
-              {!removed && otherUser && messages.length > 0 && (
-                <div className="tw:flex tw:items-center tw:justify-center tw:gap-2 tw:px-3 tw:py-2">
-                  {metInRealLifeError ? (
-                    <>
-                      <span>{t('Failed to load meeting status.')}</span>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          setMetInRealLifeError(false);
-                          try {
-                            setMetInRealLife(
-                              await api.messages.fetchMetInRealLife(
-                                otherUser._id,
-                              ),
-                            );
-                          } catch {
-                            setMetInRealLifeError(true);
-                          }
-                        }}
-                      >
-                        {t('Retry')}
-                      </button>
-                    </>
-                  ) : (
-                    <label className="tw:flex tw:items-center tw:gap-2">
-                      <input
-                        type="checkbox"
-                        checked={metInRealLife ?? false}
-                        disabled={
-                          metInRealLife === null || isSavingMetInRealLife
-                        }
-                        onChange={async event => {
-                          const value = event.target.checked;
-                          setMetInRealLife(value);
-                          setIsSavingMetInRealLife(true);
-                          try {
-                            const saved =
-                              await api.messages.updateMetInRealLife(
-                                otherUser._id,
-                                value,
-                              );
-                            setMetInRealLife(saved);
-                          } catch {
-                            setMetInRealLife(!value);
-                          } finally {
-                            setIsSavingMetInRealLife(false);
-                          }
-                        }}
-                      />
-                      {t('Met in real life')}
-                    </label>
-                  )}
-                </div>
+              {otherUser && !removed && messages.length > 0 && isExtraSmall && (
+                <MeetingCheckbox
+                  key={`meeting-${cacheKey}`}
+                  memberId={otherUser._id}
+                />
+              )}
+              {messages.length > 0 && isExtraSmall && (
+                <ReferencePanel userToId={otherUser!._id} />
               )}
               {!isBlocked && showQuickReply && (
                 <QuickReply
@@ -539,7 +477,7 @@ export default function Thread({
           )}
         </div>
         {otherUser && !isExtraSmall && !removed && (
-          <div className="tw:sm:grid-col-3 text-center">
+          <div className="tw:sm:grid-col-3 tw:flex tw:flex-col tw:items-stretch tw:gap-3 text-center">
             <QueryClientProvider client={queryClient}>
               <Monkeybox
                 user={
@@ -554,14 +492,24 @@ export default function Thread({
                 )}
               </Monkeybox>
             </QueryClientProvider>
-            {messages.length > 0 && <ReferencePanel userToId={otherUser._id} />}
-            <ReportMember username={otherUser.username as string} />
-            <br />
-            <br />
-            <BlockMember
-              username={otherUser.username as string}
-              isBlocked={isBlocked}
-            />
+            {messages.length > 0 && (
+              <div className="panel panel-default tw:m-0 tw:p-3 tw:text-start">
+                <MeetingCheckbox
+                  key={`meeting-${cacheKey}`}
+                  memberId={otherUser._id}
+                />
+                <div className="tw:mt-3 tw:border-t tw:border-base-300 tw:pt-3">
+                  <ReferencePanel userToId={otherUser._id} compact />
+                </div>
+              </div>
+            )}
+            <div className="tw:flex tw:flex-col tw:gap-3">
+              <ReportMember username={otherUser.username as string} />
+              <BlockMember
+                username={otherUser.username as string}
+                isBlocked={isBlocked}
+              />
+            </div>
           </div>
         )}
       </div>

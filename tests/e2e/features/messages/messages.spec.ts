@@ -2,6 +2,7 @@ import {
   expectPresent,
   captureSection,
   annotateFeature,
+  useViewportScreenshot,
   test,
   expect,
 } from '../../support/fixtures.mts';
@@ -22,6 +23,7 @@ import {
 } from '../../support/helpers.mts';
 import {
   findUserByUsername,
+  insertContact,
   removeUserByUsername,
   updateUserByUsername,
   withE2eDb,
@@ -53,11 +55,33 @@ test.describe('seeded message flows', () => {
     await expect(
       page.getByText(SEEDED_CONVERSATIONS.berlinPortland.latestReply),
     ).toBeVisible();
-    await expect(
-      page.getByText(
-        'Do you find messages from this person to be polite, respectful and in the spirit of Trustroots?',
-      ),
-    ).toBeVisible();
+    const feedbackQuestion = page.getByText(
+      'Have their messages felt kind and respectful?',
+    );
+    await expect(feedbackQuestion).toBeVisible();
+    await captureSection(
+      feedbackQuestion.locator('..'),
+      'conversation-feedback-desktop',
+    );
+    await captureSection(
+      page.locator('#tr-react-root'),
+      'conversation-feedback-desktop-full',
+    );
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    const mobileFeedbackQuestion = page.getByText(
+      'Have their messages felt kind and respectful?',
+    );
+    await expect(mobileFeedbackQuestion).toBeVisible();
+    await captureSection(
+      mobileFeedbackQuestion.locator('..'),
+      'conversation-feedback-mobile',
+    );
+    await captureSection(
+      page.locator('#tr-react-root'),
+      'conversation-feedback-mobile-full',
+    );
   });
 
   test('shows the other member’s living location and offer map in the conversation summary', async ({
@@ -92,37 +116,82 @@ test.describe('seeded message flows', () => {
     await expect(summary).toHaveCount(0);
   });
 
-  test('conversation members can privately record meeting in real life', async ({
+  test('mobile conversation keeps feedback and composer visible', async ({
     page,
   }, testInfo) => {
-    annotateFeature(testInfo, 'messages.thread-open', [
-      'Conversation shows a private Met in real life checkbox.',
-      'The checkbox persists for the signed-in member after reload.',
-    ]);
-
+    useViewportScreenshot(testInfo);
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/messages/${SEEDED_MEMBERS[1].username}`);
-    const checkbox = page.getByRole('checkbox', {
-      name: 'Met in real life',
-    });
-    await expect(checkbox).toBeVisible();
-    await expect(checkbox).not.toBeChecked();
-    await captureSection(checkbox, 'conversation-met-in-real-life');
-
-    const save = page.waitForResponse(
-      response =>
-        response.url().includes('/api/messages/') &&
-        response.url().endsWith('/met-in-real-life') &&
-        response.request().method() === 'PUT' &&
-        response.ok(),
-    );
-    await checkbox.check();
-    await save;
-    await expect(checkbox).toBeChecked();
-    await page.reload();
     await expect(
-      page.getByRole('checkbox', { name: 'Met in real life' }),
-    ).toBeChecked();
+      page.getByText('Have their messages felt kind and respectful?'),
+    ).toBeVisible();
+    await expect(page.getByRole('textbox').last()).toBeVisible();
+    await expect(page.locator('#messageReplySubmit')).toBeVisible();
   });
+
+  for (const source of ['confirmation', 'Experience'] as const) {
+    test(`an in-person meeting recorded by ${source} appears in the conversation and contacts`, async ({
+      page,
+      request,
+    }, testInfo) => {
+      annotateFeature(testInfo, 'messages.thread-open', [
+        'An established meeting appears as a read-only indicator.',
+      ]);
+      const member = createUser();
+      const { _id } = await registerViaApi(request, member);
+      await updateUserByUsername(member.username, {
+        $set: { public: true },
+        $unset: { emailTemporary: 1, emailToken: 1 },
+      });
+      const viewer = SEEDED_MEMBERS[0];
+      await insertContact(viewer.id, _id, true);
+      expect(
+        (
+          await page.request.post('/api/messages', {
+            data: { userTo: _id, content: 'Thanks for the walk!' },
+          })
+        ).ok(),
+      ).toBe(true);
+      if (source === 'Experience') {
+        expect(
+          (
+            await page.request.post('/api/experiences', {
+              data: {
+                userTo: _id,
+                interactions: { met: false, host: true, guest: false },
+                recommend: 'yes',
+                feedbackPublic: 'We enjoyed hosting.',
+              },
+            })
+          ).status(),
+        ).toBe(201);
+      }
+      await page.goto(`/messages/${member.username}`);
+      const question = page.getByRole('checkbox', {
+        name: 'Have you met in real life?',
+      });
+      const indicator = page.getByText('Met in real life', { exact: true });
+      if (source === 'confirmation') {
+        await expect(question).toBeEnabled();
+        await captureSection(
+          question.locator('..'),
+          'conversation-meeting-question',
+        );
+        await question.click();
+        await expect(indicator).toBeVisible();
+        await page.reload();
+      }
+      await expect(indicator).toBeVisible();
+      await expect(question).toHaveCount(0);
+      await page.goto(`/profile/${viewer.username}/contacts`);
+      const contact = page.locator('.member-card-surface').filter({
+        has: page.getByText(`@${member.username}`, { exact: true }),
+      });
+      await expect(
+        contact.getByText('Met in real life', { exact: true }),
+      ).toBeVisible();
+    });
+  }
 
   test('inbox lists the seeded conversation with Portland Host', async ({
     page,

@@ -23,6 +23,7 @@ import type {
 const User = mongoose.model('User') as unknown as UserModel;
 const Message = mongoose.model('Message') as MessageModel;
 const Thread = mongoose.model('Thread') as ThreadModel;
+const Experience = mongoose.model('Experience');
 
 /**
  * Globals
@@ -1420,10 +1421,18 @@ describe('Message CRUD tests', function () {
       .expect(404);
     await agent.post('/api/messages').send(message).expect(200);
 
+    await Experience.create({
+      userFrom: userFromId,
+      userTo: userToId,
+      public: false,
+      interactions: { met: true, guest: false, host: false },
+      recommend: 'unknown',
+    });
+
     await agent
       .get('/api/messages/' + userToId + '/met-in-real-life')
       .expect(200)
-      .expect({ metInRealLife: false });
+      .expect({ metInRealLife: true });
     await agent
       .put('/api/messages/' + userToId + '/met-in-real-life')
       .send({ metInRealLife: true })
@@ -1432,6 +1441,10 @@ describe('Message CRUD tests', function () {
     await agent
       .put('/api/messages/' + userToId + '/met-in-real-life')
       .send({ metInRealLife: 'yes' })
+      .expect(400);
+    await agent
+      .put('/api/messages/' + userToId + '/met-in-real-life')
+      .send({ metInRealLife: false })
       .expect(400);
 
     const recipientAgent: TestAgent = request.agent(app);

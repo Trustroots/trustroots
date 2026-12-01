@@ -77,15 +77,10 @@ export async function fetchMetInRealLife(userId: string): Promise<boolean> {
   return data.metInRealLife;
 }
 
-export async function updateMetInRealLife(
-  userId: string,
-  metInRealLife: boolean,
-): Promise<boolean> {
-  const { data } = await axios.put<ConversationMetInRealLife>(
-    `/api/messages/${userId}/met-in-real-life`,
-    { metInRealLife },
-  );
-  return data.metInRealLife;
+export async function confirmMetInRealLife(userId: string): Promise<void> {
+  await axios.put(`/api/messages/${userId}/met-in-real-life`, {
+    metInRealLife: true,
+  });
 }
 
 export async function unreadCount(): Promise<number> {

@@ -49,7 +49,7 @@ const api = {
   messages: {
     fetchMessages: vi.mocked(messagesAPI.fetchMessages),
     fetchMetInRealLife: vi.mocked(messagesAPI.fetchMetInRealLife),
-    updateMetInRealLife: vi.mocked(messagesAPI.updateMetInRealLife),
+    confirmMetInRealLife: vi.mocked(messagesAPI.confirmMetInRealLife),
     sendMessage: vi.mocked(messagesAPI.sendMessage),
     markRead: vi.mocked(messagesAPI.markRead),
   },
@@ -151,16 +151,14 @@ beforeEach(() => {
   api.users.fetch.mockReset();
   api.messages.fetchMessages.mockReset();
   api.messages.fetchMetInRealLife.mockReset();
-  api.messages.updateMetInRealLife.mockReset();
+  api.messages.confirmMetInRealLife.mockReset();
   api.messages.sendMessage.mockReset();
   api.messages.markRead.mockReset();
 
   api.users.fetch.mockResolvedValue(otherUser);
   api.messages.fetchMessages.mockResolvedValue({ messages: [] });
   api.messages.fetchMetInRealLife.mockResolvedValue(false);
-  api.messages.updateMetInRealLife.mockImplementation(
-    async (_id, value) => value,
-  );
+  api.messages.confirmMetInRealLife.mockResolvedValue();
   api.messages.markRead.mockResolvedValue();
 });
 
@@ -187,28 +185,21 @@ describe('<Thread>', () => {
     showThread(routeParams);
   });
 
-  it('loads and independently persists the private met-in-real-life setting', async () => {
-    api.messages.fetchMetInRealLife.mockResolvedValueOnce(true);
+  it('replaces the one-tap question with the saved meeting indicator', async () => {
     api.messages.fetchMessages.mockResolvedValueOnce({
       messages: [createMessage(otherUser)],
     });
-
     render(<Thread user={me} profileMinimumLength={0} />);
-
     const checkbox = await screen.findByRole('checkbox', {
-      name: 'Met in real life',
+      name: 'Have you met in real life?',
     });
-    expect(checkbox).toBeChecked();
-
+    await waitFor(() => expect(checkbox).toBeEnabled());
     fireEvent.click(checkbox);
-
-    await waitFor(() =>
-      expect(api.messages.updateMetInRealLife).toHaveBeenCalledWith(
-        otherUser._id,
-        false,
-      ),
+    expect(await screen.findByText('Met in real life')).toBeVisible();
+    expect(api.messages.confirmMetInRealLife).toHaveBeenCalledWith(
+      otherUser._id,
     );
-    expect(checkbox).not.toBeChecked();
+    expect(checkbox).not.toBeInTheDocument();
   });
 
   it('does not show the checkbox for a conversation with no messages', async () => {
@@ -216,7 +207,7 @@ describe('<Thread>', () => {
 
     await waitFor(() => expect(api.messages.fetchMessages).toHaveBeenCalled());
     expect(
-      screen.queryByRole('checkbox', { name: 'Met in real life' }),
+      screen.queryByRole('checkbox', { name: 'Have you met in real life?' }),
     ).toBeNull();
     expect(api.messages.fetchMetInRealLife).not.toHaveBeenCalled();
   });
@@ -234,25 +225,30 @@ describe('<Thread>', () => {
     ).toBeVisible();
     api.messages.fetchMetInRealLife.mockResolvedValueOnce(true);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Met in real life')).toBeVisible();
     expect(
-      await screen.findByRole('checkbox', { name: 'Met in real life' }),
-    ).toBeChecked();
+      screen.queryByRole('checkbox', { name: 'Have you met in real life?' }),
+    ).toBeNull();
   });
 
   it('restores the checkbox when saving the private status fails', async () => {
     api.messages.fetchMessages.mockResolvedValueOnce({
       messages: [createMessage(otherUser)],
     });
-    api.messages.updateMetInRealLife.mockRejectedValueOnce(
+    api.messages.confirmMetInRealLife.mockRejectedValueOnce(
       new Error('offline'),
     );
 
     render(<Thread user={me} profileMinimumLength={0} />);
     const checkbox = await screen.findByRole('checkbox', {
-      name: 'Met in real life',
+      name: 'Have you met in real life?',
     });
+    await waitFor(() => expect(checkbox).toBeEnabled());
     fireEvent.click(checkbox);
-    await waitFor(() => expect(checkbox).not.toBeChecked());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not save your change',
+    );
+    expect(checkbox).not.toBeChecked();
   });
 
   afterEach(() => {

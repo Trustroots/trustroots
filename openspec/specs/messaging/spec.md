@@ -461,28 +461,37 @@ The desktop conversation summary SHALL show the same approximate hosting or meet
 - **WHEN** the other member's offer provides no visible hosting or meeting area
 - **THEN** the summary omits the map and continues to display any living-location text
 
-### Requirement: Private real-life meeting checkbox
+### Requirement: One-time meeting confirmation
 
-An authenticated participant in a conversation can read and set a boolean
-`metInRealLife` value for that conversation. The value is stored for the
-requesting member and partner pair independently of the partner's value.
+The conversation SHALL offer a one-tap private meeting confirmation. Once a member confirms, the system SHALL reject attempts to clear that confirmation. A visible Experience recording a meeting, hosting or being hosted SHALL also qualify the pair for the read-only indicator.
 
-The API returns only the requesting member's value. The value is stored outside
-and is not derived from experiences, references, or feedback data.
+#### Scenario: Member recognises a contact
 
-#### Scenario: Unset checkbox
+- **WHEN** a member confirms a meeting in an existing conversation
+- **THEN** the conversation and their own contact list show a labelled meeting icon
+- **AND** opening either surface again preserves the confirmation
 
-- **WHEN** a participant requests the checkbox for an existing conversation
-- **THEN** the API returns `{ "metInRealLife": false }`
+#### Scenario: Experience already records a meeting
 
-#### Scenario: Independent values
+- **WHEN** the viewer can see an Experience recording a meeting or hosting with that member
+- **THEN** the conversation shows the indicator instead of asking the question
 
-- **WHEN** a participant sets `metInRealLife` to `true`
-- **THEN** subsequent reads by that participant return `true`
-- **AND** the other participant's read remains independent
+#### Scenario: Another member views the relationship
+
+- **WHEN** someone else opens the contact list or conversation
+- **THEN** the original viewer’s private confirmation is not disclosed
+
+#### Scenario: Member gives private message feedback
+
+- **WHEN** a conversation is eligible for feedback on message tone
+- **THEN** the member can answer or change their answer independently of any meeting confirmation on desktop and mobile
+
+#### Scenario: Another member's Experience is private or removed
+
+- **WHEN** the only supporting Experience belongs to the other member and is unpublished, or has been removed
+- **THEN** it does not qualify as evidence of meeting
 
 #### Scenario: Non-participant access
 
-- **WHEN** a member without a conversation with the target requests or updates
-  the checkbox
+- **WHEN** a member without a conversation requests or updates the confirmation for that pair
 - **THEN** the API rejects the request

@@ -103,6 +103,10 @@ export async function initModulesServerRoutes(app: Express) {
     mobile.directory,
     'routes/mobile-authentication.server.routes.cts',
   );
+  const contactsRouteFile = resolve(
+    contacts.directory,
+    'routes/contacts.server.routes.mts',
+  );
   const usersRouteFile = resolve(
     users.directory,
     'routes/users.server.routes.mts',
@@ -123,7 +127,11 @@ export async function initModulesServerRoutes(app: Express) {
 
   for (const file of getModuleFiles('routes')) {
     const { default: register } = await import(pathToFileURL(file).href);
-    if (file === offersRouteFile || file === mobileRouteFile) {
+    if (file === contactsRouteFile) {
+      const { effectiveMetInRealLifeForPairs } =
+        await import('../../modules/messages/server/services/met-in-real-life.server.service.mts');
+      register(app, effectiveMetInRealLifeForPairs);
+    } else if (file === offersRouteFile || file === mobileRouteFile) {
       const { findSearchConnectionIds } =
         await import('../../modules/experiences/server/services/search-connections.server.service.mts');
       if (file === mobileRouteFile) {

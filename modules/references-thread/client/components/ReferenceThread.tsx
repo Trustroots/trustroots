@@ -16,9 +16,13 @@ import { readApiError } from '@/modules/users/client/utils/api-error';
 
 interface ReferenceThreadProps {
   userToId: string;
+  compact?: boolean;
 }
 
-export default function ReferenceThread({ userToId }: ReferenceThreadProps) {
+export default function ReferenceThread({
+  userToId,
+  compact = false,
+}: ReferenceThreadProps) {
   const { t } = useTranslation('messages') as {
     t: (key: string, options?: Record<string, unknown>) => string;
   };
@@ -28,9 +32,7 @@ export default function ReferenceThread({ userToId }: ReferenceThreadProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [allowCreatingReference, setAllowCreatingReference] = useState(true);
 
-  const question = t(
-    'Do you find messages from this person to be polite, respectful and in the spirit of Trustroots?',
-  ) as string;
+  const question = t('Have their messages felt kind and respectful?') as string;
 
   const answer = async (value: 'yes' | 'no') => {
     setReferenceThread({
@@ -80,58 +82,67 @@ export default function ReferenceThread({ userToId }: ReferenceThreadProps) {
 
   return (
     <div
-      className={cn('panel', 'text-center', {
-        'panel-default': isAsking,
-        'panel-transparent': !isAsking,
+      className={cn('text-start', {
+        panel: !compact,
+        'text-center': !compact,
+        'tw:my-2': !compact,
+        'panel-default': !compact && isAsking,
+        'panel-transparent': !compact && !isAsking,
       })}
     >
-      <div className="panel-body">
+      <div className={compact ? 'tw:p-0' : 'panel-body'}>
         {isAsking && (
           <>
-            <p>{question}</p>
-            <ButtonGroup size="lg" role="group">
-              <Button onClick={() => answer('yes')}>
+            <p className="tw:mb-2">{question}</p>
+            <ButtonGroup
+              size="sm"
+              role="group"
+              aria-label={question}
+              className="tw:justify-start"
+            >
+              <Button type="button" onClick={() => answer('yes')}>
                 {t('Yes') as string}
               </Button>
-              <Button onClick={() => answer('no')}>{t('No') as string}</Button>
+              <Button type="button" onClick={() => answer('no')}>
+                {t('No') as string}
+              </Button>
             </ButtonGroup>
           </>
         )}
         {!isAsking && (
           <>
-            <p className="text-muted">{question}</p>
-            <p
-              className={cn({
-                'text-danger': referenceThread?.reference === 'no',
-                'text-muted': referenceThread?.reference === 'yes',
-              })}
-            >
-              <em>
+            <p className="text-muted tw:mb-2">{question}</p>
+            <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1">
+              <span
+                className={cn({
+                  'text-danger': referenceThread?.reference === 'no',
+                  'text-muted': referenceThread?.reference === 'yes',
+                })}
+              >
                 {referenceThread?.reference === 'yes' && (t('Yes') as string)}
                 {referenceThread?.reference === 'no' && (t('No') as string)}
-              </em>
-            </p>
-            <p className="text-muted">
-              <TimeAgo date={new Date(referenceThread?.created || '')} />
-              {' · '}
+              </span>
+              <span>
+                <TimeAgo date={new Date(referenceThread?.created || '')} />
+              </span>
+              <span aria-hidden="true">·</span>
               <Button
-                className="tw:m-0 tw:inline tw:p-0 tw:text-[#999]"
+                type="button"
+                className="tw:m-0 tw:inline tw:p-0"
                 variant="link"
                 onClick={() => setIsAsking(true)}
               >
                 {t('Change') as string}
               </Button>
-            </p>
+            </div>
           </>
         )}
-      </div>
-      {isAsking && (
-        <div className="panel-footer">
+        {isAsking && (
           <small className="text-muted">
-            {t("Your response won't be visible to them.") as string}
+            {t("Your answer is private and won't be shown to them.") as string}
           </small>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
