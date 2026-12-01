@@ -59,6 +59,63 @@
     .font-brand-semibold();
   }
 }
+.home-public-updates {
+  padding-block: clamp(32px, 5vw, 72px);
+  background: #fff;
+
+  h2 {
+    margin: 0;
+    font-size: clamp(26px, 3vw, 36px);
+    line-height: 1.15;
+    .font-brand-semibold();
+  }
+
+  h2::before {
+    display: block;
+    width: 40px;
+    height: 3px;
+    margin-bottom: 14px;
+    background: @brand-primary;
+    content: '';
+  }
+
+  article {
+    min-width: 0;
+    font-size: 16px;
+    line-height: 1.65;
+  }
+
+  article + article {
+    padding-top: 24px;
+    border-top: 1px solid fade(@brand-primary, 22%);
+  }
+
+  .text-muted {
+    margin: 12px 0 0;
+    font-size: 14px;
+  }
+
+  a {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+}
+
+.home-public-updates-layout {
+  display: grid;
+  gap: 24px;
+
+  @media (min-width: @screen-md-min) {
+    grid-template-columns: minmax(180px, 260px) minmax(0, 66ch);
+    justify-content: center;
+    column-gap: clamp(32px, 5vw, 80px);
+
+    article {
+      grid-column: 2;
+    }
+  }
+}
+
 .home-member-updates {
   display: grid;
   gap: 12px;
