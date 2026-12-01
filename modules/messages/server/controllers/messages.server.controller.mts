@@ -18,7 +18,10 @@ import userRolesService from '../../../core/server/services/user-roles.server.se
 import statService from '../../../stats/server/services/stats.server.service.mts';
 import paginationService from '../../../core/server/services/pagination.server.service.mts';
 import userMiniService from '../../../users/server/services/user-mini.server.service.mts';
-import { effectiveMetInRealLife } from '../services/met-in-real-life.server.service.mts';
+import {
+  confirmMetInRealLife,
+  effectiveMetInRealLife,
+} from '../services/met-in-real-life.server.service.mts';
 import type {
   MessageMember,
   MessagePayload,
@@ -26,7 +29,6 @@ import type {
 } from '../../shared/messages.js';
 import type { MessageRecord } from '../models/message.server.model.mts';
 import type { ThreadRecord } from '../models/thread.server.model.mts';
-import type { ConversationMetRecord } from '../models/conversation-met.server.model.mts';
 import {
   prepareMarkReadSelector,
   prepareMarkReadResponse,
@@ -254,8 +256,6 @@ const Message = mongoose.model<MessageEndpointRecord>(
 const Thread = mongoose.model<ThreadEndpointRecord>(
   'Thread',
 ) as unknown as ThreadEndpointModel;
-const ConversationMet =
-  mongoose.model<ConversationMetRecord>('ConversationMet');
 const User = mongoose.model<MessageUser>(
   'User',
 ) as unknown as UserEndpointModel;
@@ -788,11 +788,7 @@ service.metInRealLife = async function (req, res) {
     if (value !== true) {
       return res.status(400).send({ message: 'metInRealLife must be true.' });
     }
-    await ConversationMet.updateOne(
-      { user: user._id, otherUser: otherUserObjectId },
-      { $set: { metInRealLife: true } },
-      { upsert: true },
-    );
+    await confirmMetInRealLife(user._id, otherUserObjectId);
   }
 
   return res.json(await effectiveMetInRealLife(user._id, otherUserObjectId));

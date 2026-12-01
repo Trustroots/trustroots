@@ -24,6 +24,7 @@ const User = mongoose.model('User') as unknown as UserModel;
 const Message = mongoose.model('Message') as MessageModel;
 const Thread = mongoose.model('Thread') as ThreadModel;
 const Experience = mongoose.model('Experience');
+const ConversationMet = mongoose.model('ConversationMet');
 
 /**
  * Globals
@@ -1430,18 +1431,34 @@ describe('Message CRUD tests', function () {
       .get(markerUrl)
       .expect(200)
       .expect({ confirmedByMe: false, metInRealLife: false });
-    await agent
-      .put(markerUrl)
-      .send({ metInRealLife: true })
-      .expect(200)
-      .expect({ confirmedByMe: true, metInRealLife: false });
+    const confirmMeeting = () =>
+      agent.put(markerUrl).send({ metInRealLife: true });
+    const pair = { user: userFromId, otherUser: userToId };
+
+    // Match production at first use, where automatic indexing is disabled.
+    await ConversationMet.collection.dropIndex('user_1_otherUser_1');
+    const createIndexes = sinon
+      .stub(ConversationMet, 'createIndexes')
+      .rejects(new Error('Index unavailable'));
+    try {
+      await confirmMeeting().expect(500);
+      should(await ConversationMet.countDocuments(pair)).equal(0);
+    } finally {
+      createIndexes.restore();
+    }
+
+    const confirmSuccessfully = () =>
+      confirmMeeting()
+        .expect(200)
+        .expect({ confirmedByMe: true, metInRealLife: false });
+    await Promise.all([confirmSuccessfully(), confirmSuccessfully()]);
+    const indexes = await ConversationMet.collection.indexes();
+    should(
+      indexes.find(index => index.name === 'user_1_otherUser_1')?.unique,
+    ).equal(true);
+    should(await ConversationMet.countDocuments(pair)).equal(1);
     await agent
       .get(markerUrl)
-      .expect(200)
-      .expect({ confirmedByMe: true, metInRealLife: false });
-    await agent
-      .put('/api/messages/' + userToId + '/met-in-real-life')
-      .send({ metInRealLife: true })
       .expect(200)
       .expect({ confirmedByMe: true, metInRealLife: false });
     await agent

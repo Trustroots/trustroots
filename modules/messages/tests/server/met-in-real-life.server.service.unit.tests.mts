@@ -11,6 +11,7 @@ import {
 
 const Experience = mongoose.model<ExperienceRecord>('Experience');
 const Marker = mongoose.model<ConversationMetRecord>('ConversationMet');
+const User = mongoose.model('User');
 const id = () => new mongoose.Types.ObjectId();
 
 describe('Effective meeting status', () => {
@@ -38,7 +39,9 @@ describe('Effective meeting status', () => {
       stranger,
       unconfirmed,
       outside,
-    ] = Array.from({ length: 10 }, id);
+      suspended,
+      shadowbanned,
+    ] = Array.from({ length: 12 }, id);
     const peers = [
       manual,
       outgoing,
@@ -49,12 +52,32 @@ describe('Effective meeting status', () => {
       empty,
       stranger,
       unconfirmed,
+      suspended,
+      shadowbanned,
     ];
+    await User.collection.insertMany(
+      [
+        { _id: viewer, roles: ['user'] },
+        { _id: hosted, roles: ['user'] },
+        { _id: guest, roles: ['user'] },
+        { _id: hidden, roles: ['user'] },
+        { _id: outside, roles: ['user'] },
+        { _id: suspended, roles: ['user', 'suspended'] },
+        { _id: shadowbanned, roles: ['user', 'shadowban'] },
+      ].map(({ _id, roles }) => ({
+        _id,
+        roles,
+        username: `meeting-${_id}`,
+        email: `${_id}@example.invalid`,
+      })),
+    );
     await Marker.create([
       { user: viewer, otherUser: manual, metInRealLife: true },
       { user: manual, otherUser: viewer, metInRealLife: true },
       { user: viewer, otherUser: hosted, metInRealLife: true },
       { user: viewer, otherUser: hidden, metInRealLife: true },
+      { user: viewer, otherUser: suspended, metInRealLife: true },
+      { user: viewer, otherUser: shadowbanned, metInRealLife: true },
       { user: viewer, otherUser: outside, metInRealLife: true },
       { user: viewer, otherUser: unconfirmed, metInRealLife: false },
       { user: stranger, otherUser: hidden, metInRealLife: true },
@@ -76,6 +99,13 @@ describe('Effective meeting status', () => {
       },
       { userFrom: viewer, userTo: guest, interactions: met, public: true },
       { userFrom: hidden, userTo: viewer, interactions: met, public: false },
+      { userFrom: suspended, userTo: viewer, interactions: met, public: true },
+      {
+        userFrom: shadowbanned,
+        userTo: viewer,
+        interactions: met,
+        public: true,
+      },
       {
         userFrom: viewer,
         userTo: removed,

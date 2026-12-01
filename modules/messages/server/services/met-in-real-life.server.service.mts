@@ -1,4 +1,5 @@
 import mongoose, { type Types } from 'mongoose';
+import { restrictedMessagingRoles } from '../../../core/server/services/user-roles.server.service.mts';
 import type { ExperienceRecord } from '../../../experiences/server/models/experiences.server.model.mts';
 import type { ConversationMetRecord } from '../models/conversation-met.server.model.mts';
 
@@ -7,6 +8,25 @@ type Id = Types.ObjectId | string;
 const ConversationMet =
   mongoose.model<ConversationMetRecord>('ConversationMet');
 const Experience = mongoose.model<ExperienceRecord>('Experience');
+
+let pairIndexReady: Promise<void> | undefined;
+
+export async function confirmMetInRealLife(
+  user: Types.ObjectId,
+  otherUser: Types.ObjectId,
+) {
+  // Production disables automatic indexing. Gate upserts on the unique index.
+  pairIndexReady ??= ConversationMet.createIndexes().catch((error: unknown) => {
+    pairIndexReady = undefined;
+    throw error;
+  });
+  await pairIndexReady;
+  await ConversationMet.updateOne(
+    { user, otherUser },
+    { $set: { metInRealLife: true } },
+    { upsert: true },
+  );
+}
 
 async function confirmations(viewerId: Id, peerIds: Id[]) {
   const own = new Set<string>();
@@ -42,15 +62,22 @@ async function confirmations(viewerId: Id, peerIds: Id[]) {
           ],
         },
         'userFrom userTo',
-      ).lean(),
+      )
+        .lean()
+        .populate<{ userFrom: { _id: Types.ObjectId } | null }>({
+          path: 'userFrom',
+          select: '_id',
+          match: { roles: { $nin: restrictedMessagingRoles } },
+        }),
     ]);
     function record(author: Id, recipient: Id) {
       if (String(author) === String(viewerId)) own.add(String(recipient));
       else peer.add(String(author));
     }
     for (const marker of markers) record(marker.user, marker.otherUser);
-    for (const experience of experiences)
-      record(experience.userFrom, experience.userTo);
+    for (const { userFrom, userTo } of experiences) {
+      if (userFrom) record(userFrom._id, userTo);
+    }
   }
   return { own, peer };
 }
