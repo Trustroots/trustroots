@@ -19,7 +19,7 @@ internal class BunkerLink private constructor(val peer: String, val relay: Strin
             val uri = URI(input.trim())
             val peer = requireNotNull(uri.rawAuthority)
             require(uri.scheme == "bunker" && peer.matches(Regex("[a-f0-9]{64}")) &&
-                uri.rawPath.isNullOrEmpty() && uri.rawFragment == null)
+                uri.rawPath.isEmpty() && uri.rawFragment == null)
             val query = requireNotNull(uri.rawQuery).split('&').groupBy(
                 { it.substringBefore('=') }, { URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") },
             )
