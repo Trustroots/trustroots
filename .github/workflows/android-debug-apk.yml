@@ -65,9 +65,30 @@ jobs:
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - &cache-robolectric
+        name: Cache Robolectric test runtimes
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-runtimes-${{ runner.os }}-${{ hashFiles('apps/android/app/build.gradle.kts', 'apps/android/app/src/test/**/*.kt') }}
+          restore-keys: robolectric-runtimes-${{ runner.os }}-
       - name: Test, lint and build APKs
         working-directory: apps/android
-        run: ./gradlew --build-cache :shared:testAndroidHostTest testDebugUnitTest lintDebug assembleDebug assembleRelease
+        shell: bash
+        env:
+          GRADLE_ARGS: :shared:testAndroidHostTest testDebugUnitTest lintDebug assembleDebug assembleRelease
+        run: &gradle-with-robolectric-retry |
+          read -r -a args <<< "$GRADLE_ARGS"
+          log="$RUNNER_TEMP/android-gradle.log"
+          for attempt in 1 2 3; do
+            if ./gradlew --build-cache "${args[@]}" 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if [ "$attempt" = 3 ] || ! grep -Eq 'HTTP response code: 429.*org/robolectric/android-all-instrumented' "$log"; then
+              exit 1
+            fi
+            sleep "$((attempt * 15))"
+          done
       - name: Check out main for the APK size comparison
         if: github.event_name == 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -129,27 +150,15 @@ jobs:
         run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
       - name: Test coverage reporting scripts
         run: python3 -m unittest discover -s apps/android/scripts
-      - name: Cache Robolectric test runtimes
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.m2/repository/org/robolectric/android-all-instrumented
-          key: robolectric-runtimes-${{ runner.os }}-${{ hashFiles('apps/android/app/build.gradle.kts', 'apps/android/app/src/test/**/*.kt') }}
-          restore-keys: robolectric-runtimes-${{ runner.os }}-
+      - *cache-robolectric
       - name: Build coverage APKs and run unit tests before starting the emulator
+        working-directory: apps/android
         shell: bash
-        run: |
-          log="$RUNNER_TEMP/android-coverage-build.log"
-          for attempt in 1 2 3; do
-            if bash apps/android/gradlew -p apps/android --build-cache \
-              -PtrustrootsCoverage=true -PtrustrootsApiUrl=http://127.0.0.1:38081 \
-              testDebugUnitTest assembleDebug assembleDebugAndroidTest 2>&1 | tee "$log"; then
-              exit 0
-            fi
-            if [ "$attempt" = 3 ] || ! grep -Eq 'HTTP response code: 429.*org/robolectric/android-all-instrumented' "$log"; then
-              exit 1
-            fi
-            sleep "$((attempt * 15))"
-          done
+        env:
+          GRADLE_ARGS: >-
+            -PtrustrootsCoverage=true -PtrustrootsApiUrl=http://127.0.0.1:38081
+            testDebugUnitTest assembleDebug assembleDebugAndroidTest
+        run: *gradle-with-robolectric-retry
       - name: Package coverage inputs
         run: |
           tar -czf android-coverage-inputs.tar.gz -C apps/android/app/build \
