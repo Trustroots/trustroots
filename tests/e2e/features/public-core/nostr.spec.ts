@@ -356,7 +356,9 @@ test.describe.serial('nostr npub on the profile networks form', () => {
     const address = networks.getByText(nostrAddress, { exact: true });
     const npub = networks.getByText(FORM_NPUB, { exact: true });
     try {
-      await updateUserByUsername(user.username, { $set: { public: true } });
+      await updateUserByUsername(user.username, {
+        $set: { public: true, nostrNpub: FORM_NPUB },
+      });
       await page.goto(`/profile/${user.username}`);
       await expect(address).toBeVisible();
       await expect(npub).toBeVisible();
@@ -371,8 +373,13 @@ test.describe.serial('nostr npub on the profile networks form', () => {
       await expect(address).toHaveCount(0);
       await captureSection(networks, 'profile-nostr-private');
     } finally {
+      const previousNpub = original?.nostrNpub;
       await updateUserByUsername(user.username, {
-        $set: { public: original?.public ?? false },
+        $set: {
+          public: original?.public ?? false,
+          ...(previousNpub !== undefined && { nostrNpub: previousNpub }),
+        },
+        ...(previousNpub === undefined && { $unset: { nostrNpub: '' } }),
       });
     }
   });
