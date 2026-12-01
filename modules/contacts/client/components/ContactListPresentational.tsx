@@ -125,6 +125,13 @@ export default function ContactListPresentational({
             ),
         )
       }
+      <p className="tw:mt-4 tw:text-sm tw:text-muted">
+        {
+          t(
+            '“Met in real life” started in December 2026. Older contacts may have no badge.',
+          ) as string
+        }
+      </p>
     </div>
   );
 }

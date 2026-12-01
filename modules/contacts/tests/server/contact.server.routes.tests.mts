@@ -181,6 +181,45 @@ describe('Contact CRUD tests', function () {
           done(signinErr);
         });
     });
+    it('shows mutual meetings to eligible viewers of either contact list', async function () {
+      const marker = mongoose.model('ConversationMet');
+      await marker.create({
+        user: user2Id,
+        otherUser: user3Id,
+        metInRealLife: true,
+      });
+      async function badge(owner: UserDocument, peer: UserDocument) {
+        const { body } = await agent
+          .get('/api/contacts/' + owner._id)
+          .expect(200);
+        return body.find(
+          (row: { user: { _id: string } }) => row.user._id === String(peer._id),
+        )?.metInRealLife;
+      }
+      should(await badge(user2, user3)).equal(false);
+      await marker.create({
+        user: user3Id,
+        otherUser: user2Id,
+        metInRealLife: true,
+      });
+      should(await badge(user2, user3)).equal(true);
+      should(await badge(user3, user2)).equal(true);
+      for (const [blocker, blocked] of [
+        [user1, user2],
+        [user2, user1],
+      ]) {
+        await blocker.updateOne({ $addToSet: { blocked: blocked._id } });
+        should(await badge(user2, user3)).equal(false);
+        should(await badge(user3, user2)).equal(false);
+        await blocker.updateOne({ $pull: { blocked: blocked._id } });
+      }
+      await user2.updateOne({ $addToSet: { roles: 'shadowban' } });
+      should(await badge(user2, user3)).equal(false);
+      should(await badge(user3, user2)).equal(undefined);
+      await user2.updateOne({ $pull: { roles: 'shadowban' } });
+      await user1.updateOne({ $addToSet: { roles: 'shadowban' } });
+      should(await badge(user2, user3)).equal(false);
+    });
     it('should be able to get a contact by user id', function (done) {
       // Get the contact for User1 -> User2 : Contact1
       agent

@@ -17,7 +17,9 @@ import {
 import userRolesService from '../../../core/server/services/user-roles.server.service.mts';
 import statService from '../../../stats/server/services/stats.server.service.mts';
 import paginationService from '../../../core/server/services/pagination.server.service.mts';
-import userMiniService from '../../../users/server/services/user-mini.server.service.mts';
+import userMiniService, {
+  visibleMeetingMemberIds,
+} from '../../../users/server/services/user-mini.server.service.mts';
 import {
   confirmMetInRealLife,
   effectiveMetInRealLife,
@@ -779,7 +781,12 @@ service.metInRealLife = async function (req, res) {
   const hasConversation = await Message.exists(
     conversationQuery(user, otherUserObjectId),
   );
-  if (!hasConversation) {
+  if (
+    !hasConversation ||
+    !(await visibleMeetingMemberIds(user, [otherUserObjectId])).has(
+      String(otherUserObjectId),
+    )
+  ) {
     return res.status(404).send({ message: 'Conversation not found.' });
   }
 

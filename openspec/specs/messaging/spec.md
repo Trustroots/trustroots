@@ -463,7 +463,7 @@ The desktop conversation summary SHALL show the same approximate hosting or meet
 
 ### Requirement: One-time meeting confirmation
 
-The conversation SHALL accept a permanent confirmation from each participant independently. A published, non-removed Experience recording meeting, hosting or being hosted SHALL count for its author. The conversation and each participant's own contact list SHALL show the meeting badge only once both have confirmed.
+The conversation SHALL accept a permanent confirmation from each participant independently. A published, non-removed Experience recording meeting, hosting or being hosted SHALL count for its author. The conversation and both participants’ contact lists SHALL show the meeting badge only once both have confirmed.
 
 #### Scenario: Experience already records a meeting
 
@@ -478,7 +478,7 @@ The conversation SHALL accept a permanent confirmation from each participant ind
 #### Scenario: Member gives private message feedback
 
 - **WHEN** either member gives feedback on message tone
-- **THEN** their answer remains private and independent of meeting confirmation
+- **THEN** the interface explains that only the author, admins and support can see that answer
 
 #### Scenario: Non-participant access
 
@@ -488,7 +488,7 @@ The conversation SHALL accept a permanent confirmation from each participant ind
 #### Scenario: Another member views the relationship
 
 - **WHEN** a third party opens a participant’s contact list
-- **THEN** the meeting status is hidden
+- **THEN** the mutual meeting badge is visible if the viewer and both participants are unrestricted and neither participant has a block in either direction with the viewer. Pending confirmations remain private.
 
 #### Scenario: Another member's Experience is private or removed
 

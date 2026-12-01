@@ -137,11 +137,11 @@ export default function ReferenceThread({
             </div>
           </>
         )}
-        {isAsking && (
-          <small className="text-muted">
-            {t("Your answer is private and won't be shown to them.") as string}
-          </small>
-        )}
+        <small className="tw:mt-1 tw:block tw:text-muted">
+          {t(
+            'Only you, Trustroots admins and the support team can see your answer.',
+          )}
+        </small>
       </div>
     </div>
   );

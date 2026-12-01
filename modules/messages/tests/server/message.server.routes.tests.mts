@@ -1481,6 +1481,14 @@ describe('Message CRUD tests', function () {
       .expect(200)
       .expect({ confirmedByMe: false, metInRealLife: false });
   });
+  it('withholds the meeting status when the other participant blocks the viewer', async () => {
+    await agent.post('/api/auth/signin').send(credentials).expect(200);
+    await agent.post('/api/messages').send(message).expect(200);
+    await User.updateOne({ _id: userToId }, { blocked: [userFromId] });
+    const url = '/api/messages/' + userToId + '/met-in-real-life';
+    await agent.get(url).expect(404);
+    await agent.put(url).send({ metInRealLife: true }).expect(404);
+  });
   it('recognises a meeting from an existing Experience', async () => {
     await agent.post('/api/auth/signin').send(credentials).expect(200);
     await agent.post('/api/messages').send(message).expect(200);

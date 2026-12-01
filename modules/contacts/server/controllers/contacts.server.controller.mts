@@ -2,13 +2,15 @@ import errorService from '../../../core/server/services/error.server.service.mts
 import textService from '../../../core/server/services/text.server.service.mts';
 import emailService from '../../../core/server/services/email.server.service.mts';
 import userRolesService from '../../../core/server/services/user-roles.server.service.mts';
-import userMiniService from '../../../users/server/services/user-mini.server.service.mts';
+import userMiniService, {
+  visibleMeetingMemberIds,
+} from '../../../users/server/services/user-mini.server.service.mts';
 import sanitizeHtml from 'sanitize-html';
 import mongoose, { type HydratedDocument, type Types } from 'mongoose';
 import type { ContactRecord } from '../models/contacts.server.model.mts';
 
 export type EffectiveMetInRealLifeForPairs = (
-  viewerId: Types.ObjectId,
+  listOwnerId: Types.ObjectId,
   otherUserIds: Types.ObjectId[],
 ) => Promise<Set<string>>;
 
@@ -549,9 +551,18 @@ service.contactListByUser = async function (
       },
     ]).exec();
     if (!contacts) return next(new Error('Failed to load contacts.'));
-    if (req.user?._id.equals(userObjectId) && metReader) {
+    if (req.user && metReader) {
       const ids = contacts.map(contact => contact.user._id);
-      const metInRealLife = await metReader(req.user._id, ids);
+      const visible = await visibleMeetingMemberIds(req.user, [
+        userObjectId,
+        ...ids,
+      ]);
+      const metInRealLife = visible.has(String(userObjectId))
+        ? await metReader(
+            userObjectId,
+            ids.filter(id => visible.has(String(id))),
+          )
+        : new Set<string>();
       req.contacts = contacts.map(contact => ({
         ...contact,
         metInRealLife: metInRealLife.has(contact.user._id.toString()),

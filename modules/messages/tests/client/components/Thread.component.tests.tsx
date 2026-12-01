@@ -218,6 +218,24 @@ describe('<Thread>', () => {
     expect(api.messages.fetchMetInRealLife).not.toHaveBeenCalled();
   });
 
+  it.each([403, 404])(
+    'hides an unavailable meeting control (%i)',
+    async status => {
+      api.messages.fetchMessages.mockResolvedValue({
+        messages: [createMessage(otherUser)],
+      });
+      api.messages.fetchMetInRealLife.mockRejectedValueOnce({
+        response: { status },
+      });
+      render(<Thread user={me} profileMinimumLength={0} />);
+      const section = await screen.findByRole('region', {
+        name: 'Meeting status',
+      });
+      await waitFor(() => expect(section).toBeEmptyDOMElement());
+      expect(screen.queryByText('Failed to load meeting status.')).toBeNull();
+    },
+  );
+
   it('offers retry when the private meeting status cannot be loaded', async () => {
     api.messages.fetchMessages.mockResolvedValueOnce({
       messages: [createMessage(otherUser)],

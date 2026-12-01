@@ -65,6 +65,7 @@ test.describe('seeded message flows', () => {
     await expect(sections).toHaveCount(2);
     await expect(sections.first()).toHaveAccessibleName('Message feedback');
     await expect(sections.last()).toHaveAccessibleName('Meeting status');
+    await expect(sections.last()).toHaveText('Met in real life');
     await captureSection(
       feedbackQuestion.locator('..'),
       'conversation-feedback-desktop',
@@ -83,6 +84,7 @@ test.describe('seeded message flows', () => {
     await expect(sections).toHaveCount(2);
     await expect(sections.first()).toHaveAccessibleName('Message feedback');
     await expect(sections.last()).toHaveAccessibleName('Meeting status');
+    await expect(sections.last()).toHaveText('Met in real life');
     await captureSection(
       mobileFeedbackQuestion.locator('..'),
       'conversation-feedback-mobile',
@@ -134,6 +136,9 @@ test.describe('seeded message flows', () => {
     await expect(
       page.getByText('Have their messages felt kind and respectful?'),
     ).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Meeting status' }),
+    ).toHaveText('Met in real life');
     await expect(page.getByRole('textbox').last()).toBeVisible();
     await expect(page.locator('#messageReplySubmit')).toBeVisible();
   });
@@ -179,7 +184,7 @@ test.describe('seeded message flows', () => {
       if (source === 'confirmation') {
         await expect(question).toBeEnabled();
         await captureSection(
-          question.locator('..'),
+          page.getByRole('region', { name: 'Meeting status' }),
           'conversation-meeting-question',
         );
         await question.click();
@@ -201,6 +206,14 @@ test.describe('seeded message flows', () => {
       });
       await expect(
         contact.getByText('Met in real life', { exact: true }),
+      ).toBeVisible();
+      await signInViaApi(page, page.request, SEEDED_MEMBERS[1]);
+      await page.goto(`/profile/${viewer.username}/contacts`);
+      await expect(
+        contact.getByText('Met in real life', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByText(/Older contacts may have no badge/),
       ).toBeVisible();
     });
   }

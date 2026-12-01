@@ -409,7 +409,7 @@ export default function Thread({
       {!removed && (
         <section
           aria-label={t('Meeting status')}
-          className="panel panel-default tw:m-0 tw:p-3 tw:text-start"
+          className="panel panel-default tw:m-0 tw:p-3 tw:text-start tw:empty:hidden"
         >
           <MeetingCheckbox key={cacheKey} memberId={otherUser._id} />
         </section>
