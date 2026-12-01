@@ -709,6 +709,7 @@ test.describe('rendered search map feature coverage', () => {
   }, testInfo) => {
     annotateFeature(testInfo, 'search.map', [
       'A browser without WebGL shows offer pins on a Leaflet map.',
+      'The content security policy lets the raster tiles load.',
       'Clicking a pin opens the offer.',
     ]);
     await prepareRasterMap(page);
@@ -717,6 +718,9 @@ test.describe('rendered search map feature coverage', () => {
     const container = page.locator('.search-map-container');
     const surface = container.locator('.leaflet-container');
     await expect(surface).toBeVisible();
+    await expect(
+      surface.locator('img.leaflet-tile-loaded').first(),
+    ).toBeVisible();
     await expect(
       surface.locator('path.leaflet-interactive').first(),
     ).toBeVisible();
