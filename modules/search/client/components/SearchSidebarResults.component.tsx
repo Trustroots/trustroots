@@ -11,6 +11,7 @@ import { rememberOutreachSource } from '@trustroots/analytics/client';
 
 import { useLanguagesQuery } from '@/modules/core/client/api/languages.api';
 import MemberIdentity from '@/modules/users/client/components/MemberIdentity';
+import UpcomingVisits from './UpcomingVisits';
 import CityHostControls, { type CityResults } from './CityHostControls';
 import type {
   MeetingStatus,
@@ -240,6 +241,12 @@ export default function SearchSidebarResults({
       className="search-sidebar-results"
     >
       {showList && cityResults && <CityHostControls {...cityResults} />}
+      {showList && cityResults?.city.placeId && (
+        <UpcomingVisits
+          key={cityResults.city.placeId}
+          city={cityResults.city}
+        />
+      )}
       {showList && cityResults?.offerError && (
         <p role="alert">
           This offer could not be opened. Try again or choose another host.
