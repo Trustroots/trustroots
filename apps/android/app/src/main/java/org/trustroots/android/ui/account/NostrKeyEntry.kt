@@ -36,6 +36,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import okhttp3.WebSocket
 import org.trustroots.android.api.NostrootsNotesClient
 import org.trustroots.android.nostr.RemoteProfileProof
 import org.trustroots.android.nostr.bunkerProfileProof
@@ -58,10 +59,32 @@ internal fun NostrKeyEntry(
     enabled: Boolean,
     credentialPrompt: (Context, String, String) -> Intent? = ::deviceCredentialPrompt,
 ) {
+    NostrKeyEntryWithSockets(api, session, enabled, NostrootsNotesClient.sharedWebSocketFactory, credentialPrompt)
+}
+
+@Composable
+internal fun NostrKeyEntry(
+    api: MobileApiClient,
+    session: MemberSession,
+    enabled: Boolean,
+    sockets: WebSocket.Factory,
+    credentialPrompt: (Context, String, String) -> Intent? = ::deviceCredentialPrompt,
+) {
+    NostrKeyEntryWithSockets(api, session, enabled, sockets, credentialPrompt)
+}
+
+@Composable
+private fun NostrKeyEntryWithSockets(
+    api: MobileApiClient,
+    session: MemberSession,
+    enabled: Boolean,
+    sockets: WebSocket.Factory,
+    credentialPrompt: (Context, String, String) -> Intent?,
+) {
     var open by remember { mutableStateOf(false) }
     TextButton(onClick = { open = true }, enabled = enabled) { Text(stringResource(R.string.nostr_key)) }
     if (open && enabled) key(api.backendURL, session.member.username) {
-        NostrKeyDialog(api, session, credentialPrompt, onClose = { open = false })
+        NostrKeyDialog(api, session, credentialPrompt, sockets, onClose = { open = false })
     }
 }
 
@@ -80,6 +103,7 @@ private fun NostrKeyDialog(
     api: MobileApiClient,
     session: MemberSession,
     credentialPrompt: (Context, String, String) -> Intent?,
+    sockets: WebSocket.Factory,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -251,7 +275,7 @@ private fun NostrKeyDialog(
                         error = null
                         scope.launch {
                             val result = runCatching {
-                                bunkerProfileProof(uri, NostrootsNotesClient.sharedWebSocketFactory) {
+                                bunkerProfileProof(uri, sockets) {
                                     api.nostrProfileChallenge(session, it)
                                 }
                             }
