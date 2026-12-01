@@ -1,13 +1,41 @@
-import { annotateFeature, expect, test } from '../../support/fixtures.mts';
+import type { Page } from '@playwright/test';
+import {
+  annotateFeature,
+  expect,
+  test as base,
+} from '../../support/fixtures.mts';
 import {
   SEEDED_MEMBERS,
   createUser,
   registerViaApi,
+  signInViaApi,
 } from '../../support/helpers.mts';
-import { findUserByUsername, withE2eDb } from '../../support/db.mts';
+import {
+  findUserByUsername,
+  removeUserByUsername,
+  updateUserByUsername,
+  withE2eDb,
+} from '../../support/db.mts';
+
+const test = base.extend<{ adminPage: Page }>({
+  adminPage: async ({ page }, use) => {
+    const administrator = createUser();
+    await registerViaApi(page.request, administrator);
+    try {
+      await updateUserByUsername(administrator.username, {
+        $addToSet: { roles: 'admin' },
+        $set: { public: true },
+      });
+      await signInViaApi(page, undefined, administrator);
+      await use(page);
+    } finally {
+      await removeUserByUsername(administrator.username);
+    }
+  },
+});
 
 test('thread overview uses usernames, actual message dates and attributed votes', async ({
-  page,
+  adminPage: page,
 }, testInfo) => {
   annotateFeature(testInfo, 'admin.threads', [
     'Username navigation, readable thread table, votes and exact first and last message times.',
@@ -101,7 +129,7 @@ test('thread overview uses usernames, actual message dates and attributed votes'
 });
 
 test('admin thread sort toggles by keyboard and preserves the active filters', async ({
-  page,
+  adminPage: page,
   request,
 }, testInfo) => {
   annotateFeature(testInfo, 'admin.threads', [
