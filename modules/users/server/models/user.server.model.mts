@@ -1,3 +1,4 @@
+import { profileGenders } from '../../shared/profile-genders.ts';
 import { validLanguageLevels } from '../../shared/language-levels.ts';
 import { signupExperienceLevels } from '../../shared/signup-experience.ts';
 import textService from '../../../core/server/services/text.server.service.mts';
@@ -258,7 +259,7 @@ const UserSchema = new Schema<
   },
   gender: {
     type: String,
-    enum: ['', 'female', 'male', 'non-binary', 'other'],
+    enum: ['', ...profileGenders],
     default: '',
   },
   languages: {

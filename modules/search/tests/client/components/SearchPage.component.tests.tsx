@@ -607,13 +607,20 @@ describe('<SearchPage />', () => {
       expect.any(AbortSignal),
     );
 
+    const gender = screen.getByLabelText('Self-described gender');
+    expect(gender).toHaveValue('');
+    fireEvent.change(gender, { target: { value: 'non-binary' } });
     fireEvent.change(screen.getByLabelText('Sort hosts'), {
       target: { value: 'activity' },
     });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Can host only' }));
     await waitFor(() =>
       expect(offersApi.queryPlaceHosts).toHaveBeenLastCalledWith(
-        expect.objectContaining({ sort: 'activity', canHost: true }),
+        expect.objectContaining({
+          sort: 'activity',
+          canHost: true,
+          gender: 'non-binary',
+        }),
         expect.any(AbortSignal),
       ),
     );
@@ -628,6 +635,9 @@ describe('<SearchPage />', () => {
     expect(
       await screen.findByRole('table', { name: 'City hosts' }),
     ).toBeInTheDocument();
+    expect(screen.getByLabelText('Self-described gender')).toHaveValue(
+      'non-binary',
+    );
     expect(screen.getByLabelText('Sort hosts')).toHaveValue('activity');
     expect(
       screen.getByRole('checkbox', { name: 'Can host only' }),

@@ -12,6 +12,7 @@ export default function useCityHosts({
   filters,
   sort,
   canHost,
+  gender,
   enabled,
 }: {
   viewer?: string;
@@ -19,6 +20,7 @@ export default function useCityHosts({
   filters: string;
   sort: PlaceHostSort;
   canHost: boolean;
+  gender: string;
   enabled: boolean;
 }) {
   return useInfiniteQuery<
@@ -28,7 +30,7 @@ export default function useCityHosts({
     readonly unknown[],
     number
   >({
-    queryKey: ['city-hosts', viewer, bounds, filters, sort, canHost],
+    queryKey: ['city-hosts', viewer, bounds, filters, sort, canHost, gender],
     enabled: Boolean(bounds) && enabled,
     staleTime: 60_000,
     initialPageParam: 0,
@@ -43,6 +45,7 @@ export default function useCityHosts({
           filters,
           sort,
           canHost,
+          gender: gender || undefined,
           offset: pageParam,
         },
         signal,
