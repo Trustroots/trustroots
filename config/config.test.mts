@@ -13,8 +13,18 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import './lib/mail-safety.test.mts';
+import { securityHeaders } from './lib/security-headers.mts';
+import { RASTER_TILES } from '../modules/core/client/components/Map/constants.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+
+test('production allows Leaflet to load its raster tile images', () => {
+  const policy = securityHeaders('test', 'production')[
+    'Content-Security-Policy'
+  ];
+  const images = policy.split('; ').find(rule => rule.startsWith('img-src '));
+  assert.ok(images?.split(' ').includes(new URL(RASTER_TILES.url).origin));
+});
 
 function load(
   environment: string,

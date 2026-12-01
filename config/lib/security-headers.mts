@@ -28,6 +28,7 @@ export function securityHeaders(
       'https://*.tiles.mapbox.com',
       'https://api.mapbox.com',
       'https://events.mapbox.com',
+      'https://tile.openstreetmap.org',
       '*.tile.openstreetmap.org',
       '*.earthdata.nasa.gov',
       '*.twitter.com',
