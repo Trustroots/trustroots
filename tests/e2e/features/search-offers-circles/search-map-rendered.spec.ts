@@ -902,13 +902,15 @@ test.describe('rendered search map feature coverage', () => {
           user: { displayName: 'Aster Host', username: 'aster-host' },
           status: 'yes',
           experienceCount: 1,
+          recommendations: { positive: 1, negative: 0, neutral: 0 },
           age: 35,
         },
         {
           _id: '665100000000000000000002',
           user: { displayName: 'Briar Host', username: 'briar-host' },
           status: 'maybe',
-          experienceCount: 3,
+          experienceCount: 4,
+          recommendations: { positive: 1, negative: 1, neutral: 1 },
         },
       ];
       await page.route('**/api/offers?**', route => {
@@ -988,7 +990,15 @@ test.describe('rendered search map feature coverage', () => {
       ).toBeVisible();
       const firstHost = list.getByRole('row').nth(1);
       await expect(
-        firstHost.getByRole('cell', { name: '1', exact: true }),
+        firstHost.getByRole('cell', {
+          name: '1 total 1 positive 0 negative 0 neutral',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        list.getByRole('cell', {
+          name: '4 total 1 positive 1 negative 1 neutral',
+        }),
       ).toBeVisible();
       await expect(firstHost).toContainText('Age 35');
       await expect(

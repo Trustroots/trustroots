@@ -47,6 +47,7 @@ describe('City host search age', () => {
         location: [0, 0],
         activity: 'older',
         experienceCount: 0,
+        recommendations: { positive: 0, negative: 0, neutral: 0 },
       };
       const aggregate = async () => [host];
       const anniversaryTime = new Date(anniversary).getTime();

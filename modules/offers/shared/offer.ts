@@ -131,6 +131,7 @@ export interface PlaceHostResult<Id = string, Timestamp = string> {
   age?: number;
   activity: PlaceHostActivity;
   experienceCount: number;
+  recommendations: { positive: number; negative: number; neutral: number };
 }
 
 export interface PlaceHostPage<Id = string, Timestamp = string> {

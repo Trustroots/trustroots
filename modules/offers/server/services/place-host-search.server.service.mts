@@ -55,7 +55,21 @@ const countPublicExperiences: PipelineStage[] = [
           },
         },
         ...visibleUserLookupStages({ localField: 'userFrom', as: 'author' }),
-        { $count: 'total' },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: 1 },
+            positive: {
+              $sum: { $cond: [{ $eq: ['$recommend', 'yes'] }, 1, 0] },
+            },
+            negative: {
+              $sum: { $cond: [{ $eq: ['$recommend', 'no'] }, 1, 0] },
+            },
+            neutral: {
+              $sum: { $cond: [{ $eq: ['$recommend', 'unknown'] }, 1, 0] },
+            },
+          },
+        },
       ],
       as: 'experienceCounts',
     },
@@ -117,6 +131,17 @@ export async function listPlaceHosts(
         user: userMiniProjection('$user', { birthdate: '$user.birthdate' }),
         contactsInCommon: 1,
         experienceCount: 1,
+        recommendations: {
+          positive: {
+            $ifNull: [{ $arrayElemAt: ['$experienceCounts.positive', 0] }, 0],
+          },
+          negative: {
+            $ifNull: [{ $arrayElemAt: ['$experienceCounts.negative', 0] }, 0],
+          },
+          neutral: {
+            $ifNull: [{ $arrayElemAt: ['$experienceCounts.neutral', 0] }, 0],
+          },
+        },
         activity: {
           $switch: {
             branches: [
