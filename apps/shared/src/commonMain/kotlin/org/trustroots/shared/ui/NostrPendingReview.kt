@@ -31,7 +31,7 @@ internal fun NostrPendingReview(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PilotText(destination)
         if (expired) {
-            PilotError("This request expired. Retry in Nostranslation.")
+            PilotError("This request expired. Retry in the requesting client.")
         }
         PilotButton(
             label = "Approve signature",

@@ -163,7 +163,7 @@ class AndroidNostranslationSessionTest {
                 val expiry = relay.frames.last().getJSONObject(1)
                 val expiredResult = JSONObject(NostrConnectEncryption.decrypt(expiry.getString("content"), secret))
                 assertEquals("expired-review", expiredResult.getString("id"))
-                assertEquals("Authorisation expired. Retry in Nostranslation.", expiredResult.getString("error"))
+                assertEquals("Authorisation expired. Retry in the requesting client.", expiredResult.getString("error"))
 
                 relay.receive(JSONArray().put("EVENT").put("another-subscription").put(input.getJSONObject(2)))
                 relay.receive(JSONArray().put("EVENT").put(subscription))
@@ -199,7 +199,7 @@ class AndroidNostranslationSessionTest {
                     val invalidReply = relay.frames.last().getJSONObject(1)
                     val invalidResult = JSONObject(NostrConnectEncryption.decrypt(invalidReply.getString("content"), secret))
                     assertEquals(id, invalidResult.getString("id"))
-                    assertEquals("Authorisation unavailable. Retry in Nostranslation.", invalidResult.getString("error"))
+                    assertEquals("Authorisation unavailable. Retry in the requesting client.", invalidResult.getString("error"))
                     assertTrue(restored.reviews.isEmpty())
                 }
 
@@ -407,7 +407,7 @@ class AndroidNostranslationSessionTest {
                 val reply = relay.frames.last().getJSONObject(1)
                 val result = JSONObject(NostrConnectEncryption.decrypt(reply.getString("content"), secret))
                 assertEquals("queued-9", result.getString("id"))
-                assertEquals("Authorisation unavailable. Retry in Nostranslation.", result.getString("error"))
+                assertEquals("Authorisation unavailable. Retry in the requesting client.", result.getString("error"))
 
                 val queued = signer.reviews
                 signer.revoke(peer)

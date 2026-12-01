@@ -22,7 +22,9 @@ class NostranslationPairing(
     private val account: NostrAccountScope,
     private val clientPublicKey: String,
     private val signingPublicKey: String,
+    private val profileProofs: Boolean = false,
 ) {
+
     init {
         require(hex32.matches(clientPublicKey) && hex32.matches(signingPublicKey))
     }
@@ -51,8 +53,11 @@ class NostranslationPairing(
         if (tags.size != 3 || tags.any { it.size != 2 }) return null
         val orderedTags = tags.map { it.toList() }
         val values = orderedTags.associate { it[0] to it[1] }
-        if (values["u"] != REVIEW_DESTINATION || values["method"] != "POST") return null
-        val payload = values["payload"]?.takeIf(hex32::matches) ?: return null
+        val destination = if (profileProofs) "${account.serverOrigin}/api/users" else REVIEW_DESTINATION
+        val method = if (profileProofs) "PUT" else "POST"
+        val binding = if (profileProofs) "challenge" else "payload"
+        if (values["u"] != destination || values["method"] != method) return null
+        val payload = values[binding]?.takeIf(hex32::matches) ?: return null
 
         return NostranslationApproval(
             pairing = this,
@@ -95,7 +100,7 @@ class NostranslationReviewEvent internal constructor(
 ) {
     val kind: Int get() = AUTHORISATION_KIND
     val content: String get() = ""
-    val destination: String get() = REVIEW_DESTINATION
+    val destination: String get() = orderedTags.first { it[0] == "u" }[1]
     private val orderedTags = tags.map { it.toList() }
     val tags: List<List<String>> get() = orderedTags.map { it.toList() }
 }

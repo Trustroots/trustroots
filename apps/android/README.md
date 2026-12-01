@@ -308,6 +308,16 @@ Removing the local key requires confirmation and keeps the profile link.
 The profile key is shown when the server includes it in the mobile profile
 response. Choose **Link local key to profile** to sign the server's ownership
 challenge. Replacing or unlinking the profile key requires confirmation.
+
+To link a key held by an external signer, paste its `bunker://` connection into
+**Signer connection** in Account, select **Link profile with an external signer**,
+then confirm the public key returned by the signer. The app uses the first secure
+relay in the connection and closes the session after receiving the proof.
+
+To use the phone as the signer, open **Account → Nostr signing** with a local
+key, then scan or paste the Trustroots profile editor’s Nostr Connect link.
+Review the client and approve the profile-link request on the phone.
+
 Open **Profile → Radio** to use the local key in the embedded browser. Link
 the same public key to your Trustroots profile and sign in on the Radio page
 if the website asks. NIP-07 public-key lookup and event signing are available

@@ -11,7 +11,9 @@ struct NostranslationLink {
     let peer: String
     let secret: String
 
-    init?(_ input: String) {
+    let origin: String
+
+    init?(_ input: String, profileOrigin: String? = nil) {
         let input = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard input.utf8.count <= 2_048, let url = URLComponents(string: input),
               url.scheme?.lowercased() == "nostrconnect",
@@ -24,9 +26,13 @@ struct NostranslationLink {
                   values[item.name] == nil, let value = item.value else { return nil }
             values[item.name] = value
         }
-        guard values["relay"] == Self.relay, values["url"] == Self.clientURL,
-              values["perms"] == "sign_event:27235", let secret = values["secret"],
+        guard let origin = values["url"], values["relay"] == Self.relay,
+              (origin == Self.clientURL && values["perms"] == "sign_event:27235") ||
+                (origin == profileOrigin && origin.hasPrefix("https://") &&
+                 ["sign_event:27235", "sign_event:27235,sign_event:22242,sign_event:0"].contains(values["perms"] ?? "")),
+              let secret = values["secret"],
               secret.wholeMatch(of: #/[a-zA-Z0-9_-]{1,128}/#) != nil else { return nil }
+        self.origin = origin
         self.peer = peer
         self.secret = secret
     }
@@ -39,6 +45,7 @@ final class NostranslationSigner: ObservableObject {
         let peer: String
         let transportSecret: String
         let signingKey: String
+        var profile: Bool? = nil
     }
 
     struct Review: Identifiable {
@@ -79,7 +86,7 @@ final class NostranslationSigner: ObservableObject {
             self.client = client
             self.socket = socket
             transportPublicKey = try NostrCrypto.publicKey(secret: client.transportSecret)
-            policy = NostranslationPairing(account: scope, clientPublicKey: client.peer, signingPublicKey: client.signingKey)
+            policy = NostranslationPairing(account: scope, clientPublicKey: client.peer, signingPublicKey: client.signingKey, profileProofs: client.profile == true)
         }
     }
 
@@ -111,7 +118,7 @@ final class NostranslationSigner: ObservableObject {
 
     func recoverPending(server: String) async {
         let api = TrustrootsAPI()
-        for client in clients {
+        for client in clients where client.profile != true {
             guard !Task.isCancelled else { return }
             guard let connection = connections[client.peer],
                   let events = try? await api.pendingTranslationAlerts(
@@ -129,7 +136,7 @@ final class NostranslationSigner: ObservableObject {
         guard let publicKey, knownPeers.count < 8, !knownPeers.contains(link.peer) else {
             throw NostrIdentityError.inactiveSession
         }
-        let client = Client(peer: link.peer, transportSecret: try NostrKeyCodec.generateSecret(), signingKey: publicKey)
+        let client = Client(peer: link.peer, transportSecret: try NostrKeyCodec.generateSecret(), signingKey: publicKey, profile: link.origin == identity.accountScope?.serverOrigin)
         try connect(client, pairingSecret: link.secret)
     }
 
@@ -151,7 +158,7 @@ final class NostranslationSigner: ObservableObject {
             try await reply(connection, id: review.request, field: "result", value: Self.json(signed))
         } else {
             review.approval.deny()
-            let reason = approved ? "Authorisation expired. Retry in Nostranslation." : "Authorisation denied."
+            let reason = approved ? "Authorisation expired. Retry in the requesting client." : "Authorisation denied."
             try await reply(connection, id: review.request, field: "error", value: reason)
         }
     }
@@ -214,7 +221,7 @@ final class NostranslationSigner: ObservableObject {
             if connection.handshake != nil, connection.earlyEvents.count < 8 { connection.earlyEvents.append(frame) }
             return
         }
-        guard let key = publicKey, let request = try? decode(frame[2], connection: connection),
+        guard let key = publicKey, let request = try? Self.decode(frame[2], peer: peer, recipient: connection.transportPublicKey, secret: connection.client.transportSecret, now: now),
               let rpcID = request["id"] as? String, rpcID.wholeMatch(of: #/[a-zA-Z0-9_.:-]{1,128}/#) != nil,
               let method = request["method"] as? String, let params = request["params"] as? [Any] else { return }
         seen = seen.filter { $0.value >= now - 120 }
@@ -237,23 +244,23 @@ final class NostranslationSigner: ObservableObject {
                 reviews.append(Review(peer: peer, request: rpcID, approval: approval))
                 return
             }
-            try await reply(connection, id: rpcID, field: "error", value: "Authorisation unavailable. Retry in Nostranslation.")
+            try await reply(connection, id: rpcID, field: "error", value: "Authorisation unavailable. Retry in the requesting client.")
         default:
             try await reply(connection, id: rpcID, field: "error", value: "Unsupported method.")
         }
     }
 
-    private func decode(_ object: Any, connection: Connection) throws -> [String: Any] {
+    private static func decode(_ object: Any, peer: String, recipient: String, secret: String, now: Int) throws -> [String: Any] {
         let event = try JSONDecoder().decode(Event.self, from: JSONSerialization.data(withJSONObject: object, options: [.fragmentsAllowed]))
-        guard event.kind == 24133, event.pubkey == connection.client.peer,
-              event.tags == [["p", connection.transportPublicKey]], (now - 300...now + 30).contains(event.created_at),
+        guard event.kind == 24133, event.pubkey == peer,
+              event.tags == [["p", recipient]], (now - 300...now + 30).contains(event.created_at),
               (132...22_000).contains(event.content.utf8.count),
               try NIP07Bridge.eventID(publicKey: event.pubkey, createdAt: event.created_at,
                                       kind: event.kind, tags: event.tags, content: event.content) == event.id else {
             throw NostrIdentityError.invalidKey
         }
         try NostrCrypto.verifyEventID(event.id, signature: event.sig, publicKey: event.pubkey)
-        let plaintext = try NostrCrypto.nip44Decrypt(event.content, secret: connection.client.transportSecret, peer: event.pubkey)
+        let plaintext = try NostrCrypto.nip44Decrypt(event.content, secret: secret, peer: event.pubkey)
         guard let rpc = try JSONSerialization.jsonObject(with: Data(plaintext.utf8)) as? [String: Any] else {
             throw NostrIdentityError.invalidKey
         }
@@ -266,11 +273,14 @@ final class NostranslationSigner: ObservableObject {
     }
 
     private func envelope(_ connection: Connection, rpc: [String: String]) throws -> [String: Any] {
-        let client = connection.client
-        let ciphertext = try NostrCrypto.nip44Encrypt(Self.json(rpc), secret: client.transportSecret, peer: client.peer)
+        return try Self.envelope(rpc, peer: connection.client.peer, secret: connection.client.transportSecret, now: now)
+    }
+
+    private static func envelope(_ rpc: [String: Any], peer: String, secret: String, now: Int) throws -> [String: Any] {
+        let ciphertext = try NostrCrypto.nip44Encrypt(Self.json(rpc), secret: secret, peer: peer)
         return try NIP07Bridge.sign(event: [
-            "kind": 24133, "created_at": now, "tags": [["p", client.peer]], "content": ciphertext
-        ], secret: client.transportSecret)
+            "kind": 24133, "created_at": now, "tags": [["p", peer]], "content": ciphertext
+        ], secret: secret)
     }
 
     private func send(_ connection: Connection, frame: [Any]) async throws {
@@ -325,7 +335,7 @@ struct NostranslationSigningSheet: View {
         NavigationStack {
             Form {
                 if let review = signer.reviews.first {
-                    Section("Authorise a translation review") {
+                    Section(review.approval.destination.hasSuffix("/api/users") ? "Approve linking your key to a Trustroots profile" : "Authorise a translation review") {
                         TimelineView(.periodic(from: .now, by: 1)) { context in
                             NostrPendingReviewRow(
                                 destination: review.approval.destination,
@@ -338,7 +348,7 @@ struct NostranslationSigningSheet: View {
                     }
                 }
                 Section("Connect a client") {
-                    TextField("Nostranslation connection link", text: $input)
+                    TextField("Nostr Connect link", text: $input)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .privacySensitive()
@@ -347,9 +357,9 @@ struct NostranslationSigningSheet: View {
                         Button("Scan QR code") { showScanner = true }
                     }
                     if let link {
-                        Text(NostranslationLink.clientURL)
+                        Text(link.origin)
                         Text(NostranslationLink.relay)
-                        Button("Pair with Nostranslation") {
+                        Button("Pair with client") {
                             perform { try signer.pair(link) }
                             self.link = nil
                             input = ""
@@ -377,7 +387,7 @@ struct NostranslationSigningSheet: View {
                 }
                 if let error = signer.error { Text(error).foregroundStyle(.secondary) }
             }
-            .navigationTitle("Nostranslation signing")
+            .navigationTitle("Nostr signing")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .task {
@@ -397,7 +407,7 @@ struct NostranslationSigningSheet: View {
                     showScanner = false
                     signer.error = "The camera is unavailable. Paste the connection link instead."
                 }
-                .navigationTitle("Scan Nostranslation QR code")
+                .navigationTitle("Scan Nostr Connect QR code")
                 .toolbar { Button("Cancel") { showScanner = false } }
             }
         }
@@ -408,15 +418,15 @@ struct NostranslationSigningSheet: View {
     }
 
     private func reviewLink(_ input: String) {
-        link = NostranslationLink(input)
-        signer.error = link == nil ? "Enter a valid Nostranslation connection link." : nil
+        link = NostranslationLink(input, profileOrigin: identity.accountScope?.serverOrigin)
+        signer.error = link == nil ? "Enter a valid Nostr Connect link." : nil
     }
 
     private func decide(_ review: NostranslationSigner.Review, approved: Bool) {
         Task {
             guard signer.reviews.first?.approval === review.approval else { return }
             do { try await signer.decide(review, approved: approved) }
-            catch { signer.error = "The response could not be sent. Retry in Nostranslation." }
+            catch { signer.error = "The response could not be sent. Retry in the requesting client." }
         }
     }
 
@@ -695,7 +705,7 @@ final class NostranslationDeviceAlerts: ObservableObject {
         if let token,
            let data = try store.read(account: NostrIdentityManager.pairingAccount(account)) {
             let clients = try JSONDecoder().decode([NostranslationSigner.Client].self, from: Data(data.utf8))
-            for client in clients {
+            for client in clients where client.profile != true {
                 try ensureCurrent(revision)
                 guard identity.publicKey == client.signingKey else { continue }
                 let transport = try NostrCrypto.publicKey(secret: client.transportSecret)
@@ -805,5 +815,92 @@ private struct NostranslationQRScanner: UIViewControllerRepresentable {
             scanner.stopScanning()
             onScan(value)
         }
+    }
+}
+
+struct ProfileBunkerLink {
+    let peer: String
+    let relay: URL
+    let secret: String
+
+    init?(_ input: String) {
+        guard input.utf8.count <= 4096,
+              let url = URLComponents(string: input.trimmingCharacters(in: .whitespacesAndNewlines)),
+              url.scheme == "bunker", url.user == nil, url.password == nil, url.port == nil,
+              url.path.isEmpty, url.fragment == nil, let peer = url.host,
+              peer.wholeMatch(of: #/[a-f0-9]{64}/#) != nil else { return nil }
+        let items = url.queryItems ?? []
+        let relays = items.filter { $0.name == "relay" }
+        let secrets = items.filter { $0.name == "secret" }
+        guard secrets.count <= 1, relays.allSatisfy({
+            guard let raw = $0.value, let relay = URLComponents(string: raw) else { return false }
+            return relay.scheme == "wss" && relay.host?.isEmpty == false &&
+                relay.user == nil && relay.password == nil && relay.fragment == nil
+        }), let first = relays.first?.value, let relay = URL(string: first) else { return nil }
+        self.peer = peer
+        self.relay = relay
+        secret = secrets.first?.value ?? ""
+    }
+}
+
+struct RemoteProfileProof {
+    let npub: String
+    let signed: [String: Any]
+}
+
+extension NostranslationSigner {
+    static func profileProof(uri: String, challenge: @MainActor (String) async throws -> [String: Any]) async throws -> RemoteProfileProof {
+        guard let link = ProfileBunkerLink(uri) else { throw NostrIdentityError.invalidKey }
+        let secret = try NostrKeyCodec.generateSecret()
+        let recipient = try NostrCrypto.publicKey(secret: secret)
+        let subscription = UUID().uuidString
+        let socket = URLSession.shared.webSocketTask(with: link.relay)
+        socket.maximumMessageSize = 32_768
+        let timeout = Task {
+            try await Task.sleep(nanoseconds: 120_000_000_000)
+            socket.cancel()
+        }
+        defer { timeout.cancel(); socket.cancel() }
+        func call(_ method: String, _ params: [String]) async throws -> String {
+            let id = UUID().uuidString
+            let event = try envelope(["id": id, "method": method, "params": params], peer: link.peer,
+                                     secret: secret, now: Int(Date().timeIntervalSince1970))
+            try await socket.send(.string(json(["EVENT", event])))
+            while true {
+                try Task.checkCancellation()
+                guard case .string(let text) = try await socket.receive(),
+                      let frame = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [Any],
+                      frame.count == 3, frame[0] as? String == "EVENT", frame[1] as? String == subscription,
+                      let rpc = try? decode(frame[2], peer: link.peer, recipient: recipient, secret: secret,
+                                            now: Int(Date().timeIntervalSince1970)), rpc["id"] as? String == id else { continue }
+                guard (rpc["error"] as? String ?? "").isEmpty, let value = rpc["result"] as? String else {
+                    throw NostrIdentityError.invalidKey
+                }
+                return value
+            }
+        }
+        return try await withTaskCancellationHandler {
+            socket.resume()
+            let filter: [String: Any] = ["kinds": [24133], "authors": [link.peer], "#p": [recipient],
+                                         "since": Int(Date().timeIntervalSince1970) - 60]
+            try await socket.send(.string(json(["REQ", subscription, filter])))
+            guard try await call("connect", [link.peer, link.secret]) == "ack" else { throw NostrIdentityError.invalidKey }
+            let key = try await call("get_public_key", [])
+            guard let npub = NostrCrypto.npub(publicKey: key) else { throw NostrIdentityError.invalidKey }
+            let unsigned = try await challenge(npub)
+            let result = try await call("sign_event", [json(unsigned)])
+            let data = Data(result.utf8)
+            let event = try JSONDecoder().decode(Event.self, from: data)
+            guard event.pubkey == key, event.created_at == unsigned["created_at"] as? Int,
+                  event.kind == unsigned["kind"] as? Int, event.tags == unsigned["tags"] as? [[String]],
+                  event.content == unsigned["content"] as? String,
+                  try NIP07Bridge.eventID(publicKey: key, createdAt: event.created_at, kind: event.kind,
+                                          tags: event.tags, content: event.content) == event.id,
+                  let signed = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw NostrIdentityError.invalidKey
+            }
+            try NostrCrypto.verifyEventID(event.id, signature: event.sig, publicKey: key)
+            return RemoteProfileProof(npub: npub, signed: signed)
+        } onCancel: { socket.cancel() }
     }
 }

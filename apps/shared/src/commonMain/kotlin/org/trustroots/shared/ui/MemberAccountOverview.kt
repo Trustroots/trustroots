@@ -6,7 +6,7 @@ import androidx.compose.ui.Modifier
 
 enum class MemberAccountOverviewSection(internal val label: String, internal val tag: String) {
     Heading("Account", "account-overview-heading"),
-    Signing("Nostranslation signing", "account-nostranslation-signing"),
+    Signing("Nostr signing", "account-nostranslation-signing"),
     SignOut("Sign out", "account-sign-out"),
 }
 
