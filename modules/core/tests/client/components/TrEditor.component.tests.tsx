@@ -315,6 +315,28 @@ describe('<TrEditor />', () => {
     );
   });
 
+  it('keeps wrapped words together when pasting Word-style message HTML', () => {
+    render(
+      <TrEditor
+        id="message"
+        text=""
+        onChange={onChangeMock()}
+        messageFormatting
+      />,
+    );
+    const html =
+      '<p class="MsoNormal">Could you\r\n  help?</p>\n<p></p>' +
+      '<p><b>-</b>\nUseful links<br>Next line</p>';
+    expect(pasteInto(screen.getByRole('textbox'), { 'text/html': html })).toBe(
+      true,
+    );
+    expect(execCommand).toHaveBeenCalledExactlyOnceWith(
+      'insertHTML',
+      false,
+      '<p>Could you help?</p><p><br></p><p><b>-</b> Useful links<br>Next line</p>',
+    );
+  });
+
   it('preserves message line breaks from editor input and plain-text paste', () => {
     const onChange = onChangeMock();
     render(
