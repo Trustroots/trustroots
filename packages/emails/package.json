@@ -14,14 +14,14 @@
     "test:server": "pnpm --dir ../.. run test:server:files modules/core/tests/server/services/email-templates.server.tests.mts"
   },
   "dependencies": {
-    "oxc-transform": "0.159.0",
+    "oxc-transform": "0.160.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-email": "6.11.16"
+    "react-email": "6.11.17"
   },
   "devDependencies": {
-    "@react-email/ui": "6.11.16",
-    "@storybook/react-vite": "10.6.8",
-    "storybook": "10.6.8"
+    "@react-email/ui": "6.11.17",
+    "@storybook/react-vite": "10.6.9",
+    "storybook": "10.6.9"
   }
 }
