@@ -248,7 +248,7 @@ test('private feedback changes from both surfaces, preserves history and is invi
   page,
 }, testInfo) => {
   annotateFeature(testInfo, 'references.thread-create-read', [
-    'The viewer can change their own feedback from profiles and mobile threads.',
+    'The viewer can change their own feedback from desktop and mobile profiles.',
   ]);
   const viewer = await publicMember(page);
   const other = await publicMember(page, 'Rowan');
@@ -278,16 +278,12 @@ test('private feedback changes from both surfaces, preserves history and is invi
     feedback().getByRole('button', { name: 'Change' }),
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
-  await thread(page, other.username);
+  await profile(page, other.username);
+  await feedback().getByRole('button', { name: 'Change' }).click();
+  await feedback().getByRole('button', { name: 'No', exact: true }).click();
   await expect(
-    page.getByText(
-      /Have their messages felt kind and respectful\?|Do you find messages from this person to be polite, respectful and in the spirit of Trustroots\?/,
-    ),
+    feedback().getByRole('button', { name: 'Change' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Change' }).click();
-  await page.getByRole('button', { name: 'No', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Change' })).toBeVisible();
-  await expect(page.locator('#message-reply-content')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('feedback-mobile.png') });
   await profile(page, other.username);
   await expect(feedback().getByText('No', { exact: true })).toBeVisible();

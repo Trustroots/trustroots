@@ -35,7 +35,7 @@ const render = (ui: React.ReactElement) =>
   rtlRender(ui, { wrapper: analytics.wrapper });
 
 function TestReferencePanel({ userToId }: { userToId: string }) {
-  return <div>Reference for {userToId}</div>;
+  return <div>References for {userToId}</div>;
 }
 
 function Thread(
@@ -810,7 +810,7 @@ describe('<Thread>', () => {
 
     expect(await screen.findByTestId('monkeybox')).toBeInTheDocument();
     expect(
-      screen.getByText(`Reference for ${otherUser._id}`),
+      screen.getByText(`References for ${otherUser._id}`),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: `Report ${otherUser.username}` }),

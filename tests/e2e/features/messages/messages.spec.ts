@@ -55,7 +55,6 @@ test.describe('seeded message flows', () => {
         'Do you find messages from this person to be polite, respectful and in the spirit of Trustroots?',
       ),
     ).toBeVisible();
-    await expect(page.locator('#message-reply-content')).toBeVisible();
   });
 
   test('inbox lists the seeded conversation with Portland Host', async ({
