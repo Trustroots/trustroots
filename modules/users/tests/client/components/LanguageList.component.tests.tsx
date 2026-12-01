@@ -120,14 +120,15 @@ describe('<LanguageList />', () => {
 
 it('shows levels beside languages and leaves unspecified levels blank', () => {
   useLanguagesQueryMock.mockReturnValue(
-    queryResult({ eng: 'English', fra: 'French' }, false),
+    queryResult({ eng: 'English', pol: 'Polish', fra: 'French' }, false),
   );
   render(
     <LanguageList
-      languages={['eng', 'fra']}
-      languageLevels={{ eng: 'advanced' }}
+      languages={['eng', 'pol', 'fra']}
+      languageLevels={{ eng: 'intermediate', pol: 'advanced' }}
     />,
   );
-  expect(screen.getByText('English — Advanced')).toBeInTheDocument();
+  expect(screen.getByText('English — intermediate')).toBeInTheDocument();
+  expect(screen.getByText('Polish — advanced')).toBeInTheDocument();
   expect(screen.getByText('French')).toBeInTheDocument();
 });
