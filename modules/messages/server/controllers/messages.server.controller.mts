@@ -25,6 +25,7 @@ import type {
 } from '../../shared/messages.js';
 import type { MessageRecord } from '../models/message.server.model.mts';
 import type { ThreadRecord } from '../models/thread.server.model.mts';
+import type { ConversationMetRecord } from '../models/conversation-met.server.model.mts';
 import {
   prepareMarkReadSelector,
   prepareMarkReadResponse,
@@ -110,6 +111,7 @@ interface MessageEndpointModel {
     ) => void,
   ): void;
   updateMany(query: object, update: object): Promise<unknown>;
+  exists(query: object): Promise<unknown>;
 }
 interface ThreadEndpointModel {
   new (record?: Partial<ThreadEndpointRecord>): ThreadEndpointDocument;
@@ -148,6 +150,8 @@ interface ControllerRequest {
   headers?: Record<string, string | string[] | undefined>;
   ip?: string;
   messages?: object[];
+  method?: string;
+  params?: Record<string, string | string[] | undefined>;
 }
 
 function authenticatedUser(req: ControllerRequest): MessageUser | undefined {
@@ -188,6 +192,7 @@ type MessageResponseBody =
     }
   | { unread: number }
   | { content: string }
+  | { metInRealLife: boolean }
   | ReturnType<typeof prepareMarkReadResponse>;
 type ClientThreadSummary = MessageThreadSummary<
   Types.ObjectId | string,
@@ -227,6 +232,10 @@ interface MessagesController {
     callback: ErrorCallback,
   ): void;
   preview(req: ControllerRequest, res: ControllerResponse): unknown;
+  metInRealLife(
+    req: ControllerRequest,
+    res: ControllerResponse,
+  ): Promise<unknown>;
   sanitizeMessages<Message extends { content: string }>(
     messages?: Message[] | null,
   ): Message[];
@@ -244,6 +253,8 @@ const Message = mongoose.model<MessageEndpointRecord>(
 const Thread = mongoose.model<ThreadEndpointRecord>(
   'Thread',
 ) as unknown as ThreadEndpointModel;
+const ConversationMet =
+  mongoose.model<ConversationMetRecord>('ConversationMet');
 const User = mongoose.model<MessageUser>(
   'User',
 ) as unknown as UserEndpointModel;
@@ -730,6 +741,52 @@ service.thread = function (req, res) {
   res.json(messages.map(prepareMessageResponse));
 };
 
+/** Read or update the authenticated member's private conversation marker. */
+service.metInRealLife = async function (req, res) {
+  const user = authenticatedUser(req);
+  const otherUserId = req.params?.conversationUserId;
+  if (!user) {
+    return errorService.sendForbidden(res);
+  }
+  if (
+    typeof otherUserId !== 'string' ||
+    !mongoose.Types.ObjectId.isValid(otherUserId)
+  ) {
+    return errorService.sendInvalidId(res);
+  }
+
+  const hasConversation = await Message.exists({
+    $or: [
+      { userFrom: user._id, userTo: otherUserId },
+      { userFrom: otherUserId, userTo: user._id, shadowHidden: { $ne: true } },
+    ],
+  });
+  if (!hasConversation) {
+    return res.status(404).send({ message: 'Conversation not found.' });
+  }
+
+  if (req.method === 'PUT') {
+    const value = req.body?.metInRealLife;
+    if (typeof value !== 'boolean') {
+      return res
+        .status(400)
+        .send({ message: 'metInRealLife must be a boolean.' });
+    }
+    const record = (await ConversationMet.findOneAndUpdate(
+      { user: user._id, otherUser: otherUserId },
+      { $set: { metInRealLife: value } },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    ).lean()) as { metInRealLife?: boolean } | null;
+    return res.json({ metInRealLife: Boolean(record?.metInRealLife) });
+  }
+
+  const record = (await ConversationMet.findOne({
+    user: user._id,
+    otherUser: otherUserId,
+  }).lean()) as { metInRealLife?: boolean } | null;
+  return res.json({ metInRealLife: Boolean(record?.metInRealLife) });
+};
+
 /**
  * Thread middleware
  */
@@ -1044,6 +1101,7 @@ const send = service.send;
 const sync = service.sync;
 const thread = service.thread;
 const threadByUser = service.threadByUser;
+const metInRealLife = service.metInRealLife;
 /** @esmNamed */
 export {
   preview,
@@ -1056,5 +1114,6 @@ export {
   sync,
   thread,
   threadByUser,
+  metInRealLife,
 };
 export default service;

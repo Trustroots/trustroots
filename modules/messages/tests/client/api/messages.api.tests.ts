@@ -3,11 +3,13 @@ import axios from 'axios';
 
 import {
   fetchMessages,
+  fetchMetInRealLife,
   fetchThreads,
   markRead,
   previewMessage,
   sendMessage,
   unreadCount,
+  updateMetInRealLife,
   type MessageThreadSummary,
 } from '@/modules/messages/client/api/messages.api';
 import {
@@ -28,6 +30,21 @@ afterEach(() => {
 });
 
 describe('messages api', () => {
+  it('reads and updates the private met-in-real-life setting', async () => {
+    mockedAxios.get.mockResolvedValueOnce({ data: { metInRealLife: true } });
+    await expect(fetchMetInRealLife('user-1')).resolves.toBe(true);
+    expect(mockedAxios.get).toHaveBeenCalledWith(
+      '/api/messages/user-1/met-in-real-life',
+    );
+
+    mockedAxios.put.mockResolvedValueOnce({ data: { metInRealLife: false } });
+    await expect(updateMetInRealLife('user-1', false)).resolves.toBe(false);
+    expect(mockedAxios.put).toHaveBeenCalledWith(
+      '/api/messages/user-1/met-in-real-life',
+      { metInRealLife: false },
+    );
+  });
+
   it('formats a draft without sending it', async () => {
     mockedAxios.post.mockResolvedValueOnce({
       data: { content: '<p>Draft</p>' },

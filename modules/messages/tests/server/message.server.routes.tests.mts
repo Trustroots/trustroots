@@ -1409,4 +1409,39 @@ describe('Message CRUD tests', function () {
       },
     );
   });
+
+  it('keeps the real-life meeting checkbox private to each participant', async function () {
+    await agent.post('/api/auth/signin').send(credentials).expect(200);
+    await agent.get('/api/messages/not-an-id/met-in-real-life').expect(400);
+    await agent
+      .get(
+        '/api/messages/' + new mongoose.Types.ObjectId() + '/met-in-real-life',
+      )
+      .expect(404);
+    await agent.post('/api/messages').send(message).expect(200);
+
+    await agent
+      .get('/api/messages/' + userToId + '/met-in-real-life')
+      .expect(200)
+      .expect({ metInRealLife: false });
+    await agent
+      .put('/api/messages/' + userToId + '/met-in-real-life')
+      .send({ metInRealLife: true })
+      .expect(200)
+      .expect({ metInRealLife: true });
+    await agent
+      .put('/api/messages/' + userToId + '/met-in-real-life')
+      .send({ metInRealLife: 'yes' })
+      .expect(400);
+
+    const recipientAgent: TestAgent = request.agent(app);
+    await recipientAgent
+      .post('/api/auth/signin')
+      .send({ username: userTo.username, password: 'password123' })
+      .expect(200);
+    await recipientAgent
+      .get('/api/messages/' + userFromId + '/met-in-real-life')
+      .expect(200)
+      .expect({ metInRealLife: false });
+  });
 });

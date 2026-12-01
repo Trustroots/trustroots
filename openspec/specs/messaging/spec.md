@@ -460,3 +460,29 @@ The desktop conversation summary SHALL show the same approximate hosting or meet
 
 - **WHEN** the other member's offer provides no visible hosting or meeting area
 - **THEN** the summary omits the map and continues to display any living-location text
+
+### Requirement: Private real-life meeting checkbox
+
+An authenticated participant in a conversation can read and set a boolean
+`metInRealLife` value for that conversation. The value is stored for the
+requesting member and partner pair independently of the partner's value.
+
+The API returns only the requesting member's value. The value is stored outside
+and is not derived from experiences, references, or feedback data.
+
+#### Scenario: Unset checkbox
+
+- **WHEN** a participant requests the checkbox for an existing conversation
+- **THEN** the API returns `{ "metInRealLife": false }`
+
+#### Scenario: Independent values
+
+- **WHEN** a participant sets `metInRealLife` to `true`
+- **THEN** subsequent reads by that participant return `true`
+- **AND** the other participant's read remains independent
+
+#### Scenario: Non-participant access
+
+- **WHEN** a member without a conversation with the target requests or updates
+  the checkbox
+- **THEN** the API rejects the request

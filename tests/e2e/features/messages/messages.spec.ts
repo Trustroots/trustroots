@@ -92,6 +92,38 @@ test.describe('seeded message flows', () => {
     await expect(summary).toHaveCount(0);
   });
 
+  test('conversation members can privately record meeting in real life', async ({
+    page,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'messages.thread-open', [
+      'Conversation shows a private Met in real life checkbox.',
+      'The checkbox persists for the signed-in member after reload.',
+    ]);
+
+    await page.goto(`/messages/${SEEDED_MEMBERS[1].username}`);
+    const checkbox = page.getByRole('checkbox', {
+      name: 'Met in real life',
+    });
+    await expect(checkbox).toBeVisible();
+    await expect(checkbox).not.toBeChecked();
+    await captureSection(checkbox, 'conversation-met-in-real-life');
+
+    const save = page.waitForResponse(
+      response =>
+        response.url().includes('/api/messages/') &&
+        response.url().endsWith('/met-in-real-life') &&
+        response.request().method() === 'PUT' &&
+        response.ok(),
+    );
+    await checkbox.check();
+    await save;
+    await expect(checkbox).toBeChecked();
+    await page.reload();
+    await expect(
+      page.getByRole('checkbox', { name: 'Met in real life' }),
+    ).toBeChecked();
+  });
+
   test('inbox lists the seeded conversation with Portland Host', async ({
     page,
   }, testInfo) => {
