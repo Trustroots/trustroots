@@ -31,6 +31,8 @@ describe('Agenda delivery retention', function () {
     const protectedJobs = [
       { ...terminal, lastFinishedAt: cutoff },
       { ...terminal, failedAt: now },
+      { ...terminal, lastRunAt: cutoff },
+      { name: 'send email', failedAt: old, lastRunAt: cutoff },
       { ...terminal, nextRunAt: now },
       { ...terminal, failedAt: old, nextRunAt: now },
       { ...terminal, lockedAt: old },
@@ -61,13 +63,26 @@ describe('Agenda delivery retention', function () {
     );
   });
 
-  it('caps each run and resumes on a subsequent run', async function () {
+  it('takes the oldest terminal outcomes across job names before newer records', async function () {
+    const earliest = new Date('2022-09-06T00:00:00Z');
+    const newest = new Date('2025-12-31T23:59:59.999Z');
+    const { insertedIds } = await jobs.insertMany([
+      { ...terminal, lastFinishedAt: newest },
+      { ...terminal, lastFinishedAt: earliest, failedAt: newest },
+      { name: 'send email', failedAt: earliest },
+      { name: 'send push message', lastFinishedAt: earliest },
+      { ...terminal, lastFinishedAt: earliest, failedAt: old },
+    ]);
     await jobs.insertMany(
-      Array.from({ length: 5001 }, () => ({ ...terminal })),
+      Array.from({ length: 4997 }, () => ({ ...terminal })),
     );
 
     assert.equal(await pruneAgendaDeliveryJobs(jobs, now), 5000);
-    assert.equal(await pruneAgendaDeliveryJobs(jobs, now), 1);
+    assert.deepEqual(
+      new Set(await jobs.distinct('_id')),
+      new Set([insertedIds[0], insertedIds[1]]),
+    );
+    assert.equal(await pruneAgendaDeliveryJobs(jobs, now), 2);
     assert.equal(await pruneAgendaDeliveryJobs(jobs, now), 0);
   });
 

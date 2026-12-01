@@ -229,13 +229,7 @@ export default function AdminMongo() {
                             </td>
                           ))}
                           <td>
-                            {job.oldestCompletedAt ? (
-                              <time dateTime={job.oldestCompletedAt}>
-                                {job.oldestCompletedAt.slice(0, 10)}
-                              </time>
-                            ) : (
-                              '—'
-                            )}
+                            <CompletionDate date={job.oldestCompletedAt} />
                           </td>
                         </tr>
                       ))}
@@ -382,6 +376,7 @@ function CollectionStorageTable({
             <th scope="col">Allocated data</th>
             <th scope="col">Indexes</th>
             <th scope="col">Reusable data</th>
+            {showDate && <th scope="col">Oldest completed (UTC)</th>}
           </tr>
         </thead>
         <tbody>
@@ -396,7 +391,10 @@ function CollectionStorageTable({
                   </td>
                 )}
                 <th scope="row">{collection.name}</th>
-                <CollectionStorageCells collection={collection} />
+                <CollectionStorageCells
+                  collection={collection}
+                  showOldestCompleted={showDate}
+                />
               </tr>
             )),
           )}
@@ -408,12 +406,14 @@ function CollectionStorageTable({
 
 function CollectionStorageCells({
   collection,
+  showOldestCompleted,
 }: {
   collection: AgendaCollectionStorage;
+  showOldestCompleted: boolean;
 }) {
   if (collection.status !== 'available') {
     return (
-      <td colSpan={4}>
+      <td colSpan={showOldestCompleted ? 5 : 4}>
         {collection.status === 'missing'
           ? 'Collection does not exist'
           : 'Storage statistics unavailable'}
@@ -430,8 +430,22 @@ function CollectionStorageCells({
       ) : (
         <ByteSizeCell bytes={collection.reusableBytes} />
       )}
+      {showOldestCompleted && (
+        <td>
+          {collection.oldestCompletedAt === undefined ? (
+            'Unavailable'
+          ) : (
+            <CompletionDate date={collection.oldestCompletedAt} />
+          )}
+        </td>
+      )}
     </>
   );
+}
+
+function CompletionDate({ date }: { date: string | null }) {
+  if (!date) return '—';
+  return <time dateTime={date}>{date.slice(0, 10)}</time>;
 }
 
 function ByteSizeCell({ bytes }: { bytes: number }) {

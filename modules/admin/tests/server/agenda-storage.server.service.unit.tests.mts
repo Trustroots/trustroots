@@ -22,9 +22,34 @@ describe('Agenda storage service', () => {
         ],
       }),
     };
+    const jobs = {
+      aggregate: sinon.stub().returns({
+        toArray: async () => [
+          { oldestCompletedAt: '2024-01-03T00:00:00.000Z' },
+          { oldestCompletedAt: null },
+          { oldestCompletedAt: '2024-01-01T00:00:00.000Z' },
+        ],
+      }),
+    };
+    const archived = {
+      ...collection,
+      findOne: sinon.stub().resolves({
+        lastFinishedAt: new Date('2023-01-01T00:00:00Z'),
+      }),
+    };
+    const collections = {
+      agendaStorageSnapshots: history,
+      agendaJobs: {
+        aggregate: (pipeline: Record<string, unknown>[]) =>
+          '$collStats' in pipeline[0]!
+            ? collection.aggregate()
+            : jobs.aggregate(),
+      },
+      agendaJobsArchived: archived,
+      agendaInventory: { updateOne: sinon.stub().resolves() },
+    };
     const db = {
-      collection: (name: string) =>
-        name === 'agendaStorageSnapshots' ? history : collection,
+      collection: (name: keyof typeof collections) => collections[name],
       listCollections: sinon.stub().returns({
         toArray: async () => [
           { name: 'agendaJobs' },
@@ -40,6 +65,18 @@ describe('Agenda storage service', () => {
       { _id: { $lt: '2025-03-01' } },
       { timeoutMS: 5_000 },
     ]);
+    assert.deepEqual(
+      history.updateOne.firstCall.args[1].$setOnInsert.collections.map(
+        (row: { name: string; oldestCompletedAt?: string }) => [
+          row.name,
+          row.oldestCompletedAt,
+        ],
+      ),
+      [
+        ['agendaJobs', '2024-01-01T00:00:00.000Z'],
+        ['agendaJobsArchived', '2023-01-01T00:00:00.000Z'],
+      ],
+    );
   });
 
   it('queries only the retained UTC date range in newest first order', async () => {
@@ -61,5 +98,47 @@ describe('Agenda storage service', () => {
         maxTimeMS: 5_000,
       },
     ]);
+  });
+
+  it('saves available storage readings even if a completion lookup fails', async () => {
+    const now = new Date('2025-03-30T12:00:00.000Z');
+    const error = new Error('completion lookup failed');
+    const stats = () => ({
+      toArray: async () => [
+        { storageStats: { count: 2, storageSize: 20, totalIndexSize: 5 } },
+      ],
+    });
+    const updateOne = sinon.stub().resolves();
+    const db = {
+      collection: sinon.stub(),
+      listCollections: () => ({
+        toArray: async () => [
+          { name: 'agendaJobs' },
+          { name: 'agendaJobsArchived' },
+        ],
+      }),
+    };
+    const liveAggregate = sinon.stub();
+    liveAggregate.onFirstCall().callsFake(stats);
+    liveAggregate.onSecondCall().returns({ toArray: async () => [] });
+    db.collection.withArgs('agendaJobs').returns({ aggregate: liveAggregate });
+    db.collection.withArgs('agendaInventory').returns({
+      updateOne: sinon.stub().rejects(error),
+    });
+    db.collection.withArgs('agendaJobsArchived').returns({
+      aggregate: stats,
+      findOne: sinon.stub().resolves(null),
+    });
+    db.collection.withArgs('agendaStorageSnapshots').returns({
+      deleteMany: sinon.stub().resolves(),
+      updateOne,
+    });
+
+    await assert.rejects(captureAgendaStorage(db as never, now), error);
+    const rows = updateOne.firstCall.args[1].$setOnInsert.collections;
+    assert.equal(rows[0].status, 'available');
+    assert.equal(rows[0].count, 2);
+    assert.ok(!Object.hasOwn(rows[0], 'oldestCompletedAt'));
+    assert.equal(rows[1].oldestCompletedAt, null);
   });
 });

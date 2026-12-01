@@ -88,8 +88,6 @@ export async function registerWorkerJobs(agenda: Agenda) {
   const { captureAgendaStorage, captureAgendaStorageJob } =
     await admin.agendaStorage();
 
-  const { captureAgendaInventory } = await admin.agendaInventory();
-
   const { queueMessageDigests } = await messages.messageDigest();
   const messageDigestJobName = 'queue unread message digests';
 
@@ -118,7 +116,6 @@ export async function registerWorkerJobs(agenda: Agenda) {
       // The worker connects Mongoose before registering Agenda jobs.
       const db = mongoose.connection.db!;
       await captureAgendaStorage(db);
-      await captureAgendaInventory(db);
     },
     { concurrency: 1 },
   );

@@ -49,7 +49,7 @@ The system SHALL record targeted request counters in MongoDB using atomic increm
 
 ### Requirement: Agenda delivery job retention
 
-The worker SHALL periodically delete at most 5,000 eligible documents per run from the live Agenda queue. Eligible documents SHALL be unlocked, enabled, unscheduled, non-recurring `send email` or legacy `send push message` jobs with a recorded finish or terminal failure older than 90 days. Eligibility SHALL be rechecked when deleting each batch.
+The worker SHALL periodically delete at most 5,000 eligible documents per run from the live Agenda queue. Eligible documents SHALL be unlocked, enabled, unscheduled, non-recurring `send email`, `deliver signup reminder` or legacy `send push message` jobs with a recorded finish or terminal failure older than 90 days. Eligibility SHALL be rechecked when deleting each batch.
 
 #### Scenario: Old terminal delivery jobs accumulate
 
@@ -61,3 +61,12 @@ The worker SHALL periodically delete at most 5,000 eligible documents per run fr
 
 - **WHEN** a delivery job is queued, scheduled for retry, locked, disabled, recurring or lacks a terminal timestamp
 - **THEN** the worker preserves it
+
+### Requirement: Oldest Agenda delivery jobs are pruned first
+
+The worker SHALL fill each retention batch from the oldest eligible records across delivery job types, ordering each job by its most recent completion or terminal failure.
+
+#### Scenario: An eligible backlog exceeds one batch
+
+- **WHEN** old terminal deliveries exceed the batch limit
+- **THEN** the worker selects the oldest eligible terminal records before newer ones

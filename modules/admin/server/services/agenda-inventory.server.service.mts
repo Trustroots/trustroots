@@ -107,6 +107,7 @@ export async function captureAgendaInventory(db: Db) {
     { $set: { jobs, jobsCapturedAt } },
     { upsert: true, timeoutMS: 5_000 },
   );
+  return jobs;
 }
 
 export async function readSavedAgendaInventory(db: Db) {

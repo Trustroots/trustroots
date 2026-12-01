@@ -1,5 +1,10 @@
 import { captureAgendaStorage } from '../../../../modules/admin/server/services/agenda-storage.server.service.mts';
-import { annotateFeature, expect, test } from '../../support/fixtures.mts';
+import {
+  annotateFeature,
+  captureSection,
+  expect,
+  test,
+} from '../../support/fixtures.mts';
 import {
   SEEDED_ADMIN,
   SEEDED_MEMBERS,
@@ -62,19 +67,26 @@ test('admin inspects MongoDB diagnostics and refreshes live job counts', async (
   const recordedAt = new Date(Date.now() - 86_400_000);
   const lastFinishedAt = new Date('2025-01-02T12:00:00Z');
   await withE2eDb(async db => {
-    await db
-      .collection('agendaJobs')
-      .insertMany([
-        { name, lastFinishedAt, data: { text: 'Private fixture body' } },
-        { name, lastFinishedAt, failedAt: lastFinishedAt },
-        { name, nextRunAt: new Date('2099-01-01T00:00:00Z') },
-        { name, lockedAt: new Date('2099-01-01T00:00:00Z') },
-        { name, disabled: true },
-        { name },
-      ]);
-    await db
-      .collection('agendaJobsArchived')
-      .insertOne({ name, lastFinishedAt });
+    await db.collection('agendaJobs').insertMany([
+      { name, lastFinishedAt, data: { text: 'Private fixture body' } },
+      {
+        name,
+        lastFinishedAt: new Date('2022-01-01T00:00:00Z'),
+        failedAt: lastFinishedAt,
+      },
+      { name, nextRunAt: new Date('2099-01-01T00:00:00Z') },
+      { name, lockedAt: new Date('2099-01-01T00:00:00Z') },
+      { name, disabled: true },
+      { name },
+    ]);
+    await db.collection('agendaJobsArchived').insertMany([
+      { name, lastFinishedAt },
+      {
+        name,
+        lastFinishedAt: new Date('2022-01-01T00:00:00Z'),
+        disabled: true,
+      },
+    ]);
     await captureAgendaStorage(db, recordedAt);
   });
   try {
@@ -144,6 +156,16 @@ test('admin inspects MongoDB diagnostics and refreshes live job counts', async (
       'agendaJobs',
       'agendaJobsArchived',
     ]);
+    await expect(
+      history.getByRole('columnheader', { name: 'Oldest completed (UTC)' }),
+    ).toBeVisible();
+    for (const collection of ['agendaJobs', 'agendaJobsArchived']) {
+      const row = history.getByRole('row').filter({
+        has: page.getByRole('rowheader', { name: collection, exact: true }),
+      });
+      await expect(row.getByRole('cell', { name: '2025-01-02' })).toBeVisible();
+    }
+    await captureSection(history, 'daily-agenda-storage');
 
     const job = page.getByRole('row').filter({
       has: page.getByRole('rowheader', { name, exact: true }),

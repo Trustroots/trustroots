@@ -1,4 +1,5 @@
 import type { Db } from 'mongodb';
+import { captureAgendaInventory } from './agenda-inventory.server.service.mts';
 import type {
   AgendaCollection,
   AgendaCollectionStorage,
@@ -103,11 +104,56 @@ export async function captureAgendaStorage(db: Db, now = new Date()) {
   if (collections.some(collection => collection.status === 'unavailable')) {
     throw new Error('Agenda collection storage statistics are unavailable.');
   }
+  const [inventory, archive] = await Promise.allSettled([
+    captureAgendaInventory(db),
+    oldestArchivedCompletion(db, existing),
+  ]);
+  for (const collection of collections) {
+    if (collection.status !== 'available') continue;
+    if (collection.name === 'agendaJobs' && inventory.status === 'fulfilled') {
+      collection.oldestCompletedAt = inventory.value.reduce<string | null>(
+        (oldest, { oldestCompletedAt }) =>
+          oldestCompletedAt && (!oldest || oldestCompletedAt < oldest)
+            ? oldestCompletedAt
+            : oldest,
+        null,
+      );
+    }
+    if (
+      collection.name === 'agendaJobsArchived' &&
+      archive.status === 'fulfilled'
+    ) {
+      collection.oldestCompletedAt = archive.value;
+    }
+  }
   await history.updateOne(
     { _id },
     { $setOnInsert: { capturedAt: now.toISOString(), collections } },
     { upsert: true, timeoutMS: maxTimeMS },
   );
+  if (inventory.status === 'rejected') throw inventory.reason;
+  if (archive.status === 'rejected') throw archive.reason;
+}
+
+async function oldestArchivedCompletion(db: Db, existing: string[]) {
+  if (!existing.includes('agendaJobsArchived')) return null;
+  const job = await db
+    .collection<{ lastFinishedAt: Date }>('agendaJobsArchived')
+    .findOne(
+      {
+        disabled: { $ne: true },
+        lockedAt: null,
+        nextRunAt: null,
+        lastFinishedAt: { $type: 'date' },
+        $expr: { $lt: [{ $ifNull: ['$failedAt', null] }, '$lastFinishedAt'] },
+      },
+      {
+        projection: { _id: 0, lastFinishedAt: 1 },
+        sort: { lastFinishedAt: 1 },
+        maxTimeMS: 120_000,
+      },
+    );
+  return job?.lastFinishedAt.toISOString() ?? null;
 }
 
 export async function readAgendaStorageHistory(
