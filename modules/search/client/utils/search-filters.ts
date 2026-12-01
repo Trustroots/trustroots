@@ -68,7 +68,12 @@ function readCachedFilters(userId?: string | null): SearchFilters {
       ...DEFAULT_FILTERS,
       ...parsed,
     };
-    filters.types = normalizeTypes(filters.types, filters.volunteering);
+    filters.types =
+      Array.isArray(filters.types) &&
+      filters.types.length === 0 &&
+      !filters.volunteering
+        ? [...DEFAULT_FILTERS.types]
+        : normalizeTypes(filters.types, filters.volunteering);
 
     return filters;
   } catch {
