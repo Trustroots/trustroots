@@ -625,74 +625,89 @@ function CaseMemberStatus({
   );
 }
 
-function RepeatedMessages({ path }: { path: string }) {
+function MessageReviewResults<
+  T extends Page<unknown> & { windowStart: string; windowEnd: string },
+>({
+  path,
+  children,
+}: {
+  path: string;
+  children: (data: T) => React.ReactNode;
+}) {
   const [page, setPage] = useState(1);
-  const { data, failed, reload } = useResource<RepeatedMessageReview>(
-    `${path}/repeated-messages?page=${page}`,
+  const { data, failed, reload } = useResource<T>(`${path}?page=${page}`);
+
+  if (!data) {
+    return (
+      <>
+        <ResourceState failed={failed} />
+        {failed && <Button onClick={reload}>Retry</Button>}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <p>
+        <time dateTime={data.windowStart}>
+          {formatAdminDateTime(data.windowStart)}
+        </time>
+        {' to '}
+        <time dateTime={data.windowEnd}>
+          {formatAdminDateTime(data.windowEnd)}
+        </time>
+        {' UTC'}
+      </p>
+      {children(data)}
+      <Pager page={data.page} hasMore={data.hasMore} onPage={setPage} />
+    </>
   );
+}
+
+function RepeatedMessages({ path }: { path: string }) {
   return (
     <section
       className="support-inbox__investigation"
       aria-label="Repeated messages"
     >
       <h3>Identical messages sent to at least three recipients</h3>
-      {data ? (
-        <>
-          <p>
-            {formatAdminDateTime(data.windowStart)} to{' '}
-            {formatAdminDateTime(data.windowEnd)} UTC
-          </p>
-          {data.items.length === 0 && <p>No repeated messages found.</p>}
-          {data.items.map(message => (
-            <article className="panel panel-default" key={message.content}>
-              <div className="panel-body">
-                <p>
-                  {message.sendCount} sends · {message.recipientCount}{' '}
-                  recipients
-                </p>
-                <p>
-                  First sent {formatAdminDateTime(message.firstSent)} UTC · Last
-                  sent {formatAdminDateTime(message.lastSent)} UTC
-                </p>
-                <div
-                  style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
-                >
-                  {plainText(message.content)}
+      <MessageReviewResults<RepeatedMessageReview>
+        path={`${path}/repeated-messages`}
+      >
+        {data => (
+          <>
+            {data.items.length === 0 && <p>No repeated messages found.</p>}
+            {data.items.map(message => (
+              <article className="panel panel-default" key={message.content}>
+                <div className="panel-body">
+                  <p>
+                    {message.sendCount} sends · {message.recipientCount}{' '}
+                    recipients
+                  </p>
+                  <p>
+                    First sent {formatAdminDateTime(message.firstSent)} UTC ·
+                    Last sent {formatAdminDateTime(message.lastSent)} UTC
+                  </p>
+                  <div
+                    style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
+                  >
+                    {plainText(message.content)}
+                  </div>
                 </div>
-              </div>
-            </article>
-          ))}
-          <Pager page={data.page} hasMore={data.hasMore} onPage={setPage} />
-        </>
-      ) : (
-        <>
-          <ResourceState failed={failed} />
-          {failed && <Button onClick={reload}>Retry</Button>}
-        </>
-      )}
+              </article>
+            ))}
+          </>
+        )}
+      </MessageReviewResults>
     </section>
   );
 }
 
 function OutgoingMessages({ path }: { path: string }) {
-  const [page, setPage] = useState(1);
-  const { data, failed, reload } = useResource<MessageThrottleReview>(
-    `${path}?page=${page}`,
-  );
   return (
-    <>
-      {data ? (
+    <MessageReviewResults<MessageThrottleReview> path={path}>
+      {data => (
         <>
-          <p>
-            <time dateTime={data.windowStart}>
-              {formatAdminDateTime(data.windowStart)}
-            </time>
-            {' to '}
-            <time dateTime={data.windowEnd}>
-              {formatAdminDateTime(data.windowEnd)}
-            </time>
-            {' UTC'}
-          </p>
           {data.items.length === 0 && <p>No outgoing messages found.</p>}
           {data.items.map(message => (
             <article className="panel panel-default" key={message._id}>
@@ -712,15 +727,9 @@ function OutgoingMessages({ path }: { path: string }) {
               </div>
             </article>
           ))}
-          <Pager page={data.page} hasMore={data.hasMore} onPage={setPage} />
-        </>
-      ) : (
-        <>
-          <ResourceState failed={failed} />
-          {failed && <Button onClick={reload}>Retry</Button>}
         </>
       )}
-    </>
+    </MessageReviewResults>
   );
 }
 

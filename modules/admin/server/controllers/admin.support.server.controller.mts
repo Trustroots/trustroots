@@ -619,6 +619,22 @@ async function auditMessageReview(
   }).save();
 }
 
+function sendMessageReviewPage(
+  res: SupportResponse,
+  page: number,
+  windowStart: Date,
+  windowEnd: Date,
+  items: readonly unknown[],
+) {
+  return res.set('Cache-Control', 'no-store').json({
+    windowStart,
+    windowEnd,
+    items: items.slice(0, PAGE_SIZE),
+    page,
+    hasMore: items.length > PAGE_SIZE,
+  });
+}
+
 /** @esmNamed */
 export const messageThrottleReview = handler(async (req, res) => {
   const page = pageNumber(req.query);
@@ -635,13 +651,7 @@ export const messageThrottleReview = handler(async (req, res) => {
     .populate('userTo', 'username')
     .lean();
   await auditMessageReview(req, page, { reviewId: review._id.toString() });
-  return res.set('Cache-Control', 'no-store').json({
-    windowStart,
-    windowEnd,
-    items: messages.slice(0, PAGE_SIZE),
-    page,
-    hasMore: messages.length > PAGE_SIZE,
-  });
+  return sendMessageReviewPage(res, page, windowStart, windowEnd, messages);
 });
 
 async function sendRepeatedMessages(
@@ -698,13 +708,7 @@ async function sendRepeatedMessages(
     // Stryker disable next-line ObjectLiteral: the suite never waits long enough for the aggregate deadline to matter
     .option({ maxTimeMS: 5_000 });
   await auditMessageReview(req, page, req.params);
-  return res.set('Cache-Control', 'no-store').json({
-    windowStart,
-    windowEnd,
-    items: items.slice(0, PAGE_SIZE),
-    page,
-    hasMore: items.length > PAGE_SIZE,
-  });
+  return sendMessageReviewPage(res, page, windowStart, windowEnd, items);
 }
 
 /** @esmNamed */

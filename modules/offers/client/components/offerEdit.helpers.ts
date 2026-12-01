@@ -2,6 +2,12 @@ import DOMPurify from 'dompurify';
 import { DEFAULT_LOCATION } from '@/modules/core/client/utils/constants';
 import type { OfferLocation } from '../../shared/offer';
 
+export function isDefaultOfferLocation([latitude, longitude]: OfferLocation) {
+  return (
+    latitude === DEFAULT_LOCATION.lat && longitude === DEFAULT_LOCATION.lng
+  );
+}
+
 export function hasHostingLocation(
   location: unknown,
 ): location is OfferLocation {
@@ -13,7 +19,7 @@ export function hasHostingLocation(
     Math.abs(latitude) <= 90 &&
     Number.isFinite(longitude) &&
     Math.abs(longitude) <= 180 &&
-    (latitude !== DEFAULT_LOCATION.lat || longitude !== DEFAULT_LOCATION.lng)
+    !isDefaultOfferLocation([latitude, longitude])
   );
 }
 
