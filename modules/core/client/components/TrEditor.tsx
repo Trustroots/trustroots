@@ -133,7 +133,7 @@ export default function TrEditor({
       document.execCommand(
         'insertHTML',
         false,
-        sanitiseRichText(html, messageFormatting),
+        sanitiseRichText(html, messageFormatting, 'paste'),
       );
     } else if (messageFormatting) {
       const text = event.clipboardData.getData('text/plain');

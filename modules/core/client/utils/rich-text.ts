@@ -19,6 +19,7 @@ const allowedUri = new RegExp(
 export function sanitiseRichText(
   content: string,
   messageFormatting = false,
+  source: 'stored' | 'paste' = 'stored',
 ): string {
   const fragment = DOMPurify.sanitize(content, {
     ALLOWED_TAGS: messageFormatting ? messageRichTextTags : richTextTags,
@@ -45,6 +46,12 @@ export function sanitiseRichText(
         node.previousSibling?.nodeName.toLowerCase(),
         node.nextSibling?.nodeName.toLowerCase(),
       );
+      // HTML clipboard source can wrap a sentence across lines (e.g. Word).
+      // Its paragraph and br elements already mark the intended breaks.
+      if (source === 'paste') {
+        node.data = content.replace(/[ \t]*\n[ \t\n]*/g, ' ');
+        continue;
+      }
       node.replaceWith(
         ...content
           .split('\n')
