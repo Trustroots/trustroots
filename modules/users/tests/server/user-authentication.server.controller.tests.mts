@@ -476,6 +476,7 @@ describe('Authentication controller OAuth unit tests', () => {
       );
       await res.waitForResponse();
 
+      responseRedirect(res).should.equal('/');
       (
         await AccountActivity.countDocuments({
           user: user._id,
@@ -1427,6 +1428,12 @@ describe('Authentication controller OAuth unit tests', () => {
       responseField(res, '_id').toString().should.equal(user._id.toString());
       should.not.exist(session.mfaChallenge);
       should(session).have.property('browserSigninAt', 59000);
+      (
+        await AccountActivity.countDocuments({
+          user: user._id,
+          eventType: 'recovery_code_used',
+        })
+      ).should.equal(0);
     });
 
     it('records use of a recovery code after successful verification', async () => {

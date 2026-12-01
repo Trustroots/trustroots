@@ -106,6 +106,25 @@ describe('Member account activity', function () {
       sinon.spy(),
     );
     sinon.assert.calledWith(arrayCursorResponse.status, 400);
+
+    const numericCursorByteStrings = [
+      ...Buffer.from(
+        JSON.stringify({
+          createdAt: new Date().toISOString(),
+          id: 'cursor-id',
+        }),
+      ),
+    ].map(String);
+    const numericCursorResponse = responseStub();
+    await listActivity(
+      {
+        user: { _id: new mongoose.Types.ObjectId() },
+        query: { cursor: numericCursorByteStrings },
+      },
+      numericCursorResponse.res as Response,
+      sinon.spy(),
+    );
+    sinon.assert.calledWith(numericCursorResponse.status, 400);
   });
 
   it('returns only the signed-in member’s redacted activity with no-store headers', async function () {
@@ -168,6 +187,11 @@ describe('Member account activity', function () {
       eventType: 1,
       createdAt: 1,
     });
+    assert.deepEqual(activityFind.returnValues[0].getOptions().sort, {
+      createdAt: -1,
+      _id: -1,
+    });
+    assert.equal(activityFind.returnValues[0].getOptions().limit, 21);
     assert.equal(
       response.body.events.some(
         (event: { createdAt: string }) =>
@@ -190,7 +214,12 @@ describe('Member account activity', function () {
     );
     const anonymous = await request(app).get('/api/users/activity').expect(403);
     assert.equal(anonymous.headers['cache-control'], 'no-store');
-    await agentA.get('/api/users/activity?limit=0').expect(400);
+    const invalidLimit = await agentA
+      .get('/api/users/activity?limit=0')
+      .expect(400);
+    assert.deepEqual(invalidLimit.body, {
+      message: 'Invalid activity page size.',
+    });
   });
 
   it('records a completed sign-out for the signed-in member', async function () {
@@ -266,7 +295,12 @@ describe('Member account activity', function () {
     assert.ok(boundedPage.body.events.length <= 50);
     const clamped = await agent.get('/api/users/activity?limit=51').expect(200);
     assert.ok(clamped.body.events.length <= 50);
-    await agent.get('/api/users/activity?cursor=invalid').expect(400);
+    const malformedCursor = await agent
+      .get('/api/users/activity?cursor=invalid')
+      .expect(400);
+    assert.deepEqual(malformedCursor.body, {
+      message: 'Invalid activity cursor.',
+    });
     const invalidCursor = Buffer.from(
       JSON.stringify({ createdAt: 'not-a-date', id: 'page-id' }),
     ).toString('base64url');
