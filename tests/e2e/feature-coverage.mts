@@ -233,6 +233,7 @@ const features = [
       'Optional circle/tribe query parameters do not break the page.',
       'Home circles have space below the preceding image at desktop and mobile widths.',
       'Signed-in members can find recent connections and hosting connections.',
+      'Members without message alerts can enable them from the homepage.',
       'Signed-in members see updates, the connections map and recent connections in that order.',
       'The connections map shows people who are happy to meet when they are not hosting.',
     ],
@@ -244,6 +245,10 @@ const features = [
       spec(
         'bootstrap-ui-regressions.spec.js',
         'home circles have room below the preceding image',
+      ),
+      spec(
+        'features/public-core/home-notifications.spec.ts',
+        'homepage links members without message alerts to their notification settings',
       ),
       spec(
         'features/public-core/connections-home.spec.ts',

@@ -1,6 +1,7 @@
 import type { MockedFunction } from 'vitest';
 import React, { type PropsWithChildren } from 'react';
 import { act, render as rtlRender, screen } from '@testing-library/react';
+import http from '@trustroots/core/http-client';
 import { deferred } from '@/testutils/client/deferred.testutil';
 
 import '@/config/client/i18n';
@@ -91,6 +92,82 @@ describe('getSignupUrl', () => {
 });
 
 describe('<Home />', () => {
+  const notificationLink = () =>
+    screen.queryByRole('link', { name: 'Turn on message notifications' });
+
+  it.each(['immediate', 'daily', 'weekly', undefined] as const)(
+    'omits the prompt for the %s email schedule',
+    async frequency => {
+      mockReadCircles.mockResolvedValueOnce([]);
+      const get = vi.spyOn(http, 'get');
+      await act(async () => {
+        render(
+          <Home
+            user={{ username: 'member', messageEmailFrequency: frequency }}
+          />,
+        );
+      });
+      expect(notificationLink()).toBeNull();
+      expect(get).not.toHaveBeenCalledWith(
+        '/api/users/unified-push',
+        expect.anything(),
+      );
+      get.mockRestore();
+    },
+  );
+
+  it.each([true, false])(
+    'uses the active Android registration status (%s) when emails are off',
+    async hasRegistration => {
+      mockReadCircles.mockResolvedValueOnce([]);
+      const get = vi
+        .spyOn(http, 'get')
+        .mockResolvedValueOnce({ data: { hasRegistration } });
+      await act(async () => {
+        render(
+          <Home user={{ username: 'member', messageEmailFrequency: 'off' }} />,
+        );
+      });
+      if (hasRegistration) expect(notificationLink()).toBeNull();
+      else
+        expect(notificationLink()).toHaveAttribute(
+          'href',
+          '/profile/edit/account#message-notifications',
+        );
+      get.mockRestore();
+    },
+  );
+
+  it('omits the prompt when the registration check fails', async () => {
+    mockReadCircles.mockResolvedValueOnce([]);
+    const get = vi
+      .spyOn(http, 'get')
+      .mockRejectedValueOnce(new Error('offline'));
+    await act(async () => {
+      render(
+        <Home user={{ username: 'member', messageEmailFrequency: 'off' }} />,
+      );
+    });
+    expect(notificationLink()).toBeNull();
+    get.mockRestore();
+  });
+
+  it('cancels the registration check when the member leaves', async () => {
+    const pending = deferred<{ data: { hasRegistration: boolean } }>();
+    mockReadCircles.mockResolvedValueOnce([]);
+    const get = vi.spyOn(http, 'get').mockReturnValueOnce(pending.promise);
+    const { unmount } = render(
+      <Home user={{ username: 'member', messageEmailFrequency: 'off' }} />,
+    );
+    const signal = get.mock.calls[0][1]!.signal;
+    unmount();
+    expect(signal!.aborted).toBe(true);
+    await act(async () =>
+      pending.resolve({ data: { hasRegistration: false } }),
+    );
+    get.mockRestore();
+  });
+
   it('renders the intro and join button for logged-out visitors', async () => {
     mockReadCircles.mockResolvedValueOnce([]);
     window.history.pushState({}, '', '/');
@@ -114,6 +191,7 @@ describe('<Home />', () => {
       '/support?category=volunteering',
     );
     expect(mockGetConnections).not.toHaveBeenCalled();
+    expect(notificationLink()).toBeNull();
   });
 
   it.each([
