@@ -3,13 +3,14 @@ import { useTranslation } from 'react-i18next';
 import MetInRealLife from '@/modules/core/client/components/MetInRealLife';
 import { Button } from '@trustroots/ui/Button';
 import {
+  type ConversationMetInRealLife,
   fetchMetInRealLife,
   confirmMetInRealLife,
 } from '@/modules/messages/client/api/messages.api';
 
 export default function MeetingCheckbox({ memberId }: { memberId: string }) {
   const { t } = useTranslation('messages');
-  const [checked, setChecked] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<ConversationMetInRealLife | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<'load' | 'save' | null>(null);
 
@@ -17,7 +18,7 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
     setBusy(true);
     setError(null);
     try {
-      setChecked(await fetchMetInRealLife(memberId));
+      setStatus(await fetchMetInRealLife(memberId));
     } catch {
       setError('load');
     } finally {
@@ -33,8 +34,7 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
     setError(null);
     setBusy(true);
     try {
-      await confirmMetInRealLife(memberId);
-      setChecked(true);
+      setStatus(await confirmMetInRealLife(memberId));
     } catch {
       setError('save');
     } finally {
@@ -42,7 +42,9 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
     }
   }
 
-  if (checked) return <MetInRealLife />;
+  if (status?.metInRealLife) return <MetInRealLife />;
+  if (status?.confirmedByMe)
+    return <span role="status">{t('Waiting for confirmation')}</span>;
 
   return (
     <div>
@@ -50,13 +52,13 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
         <input
           type="checkbox"
           checked={false}
-          disabled={busy || checked === null}
+          disabled={busy || status === null}
           onChange={() => void confirm()}
         />
         {t('Have you met in real life?')}
       </label>
       <small className="tw:block tw:text-muted">
-        {t('Your confirmation is permanent.')}
+        {t('Once you both confirm, you’ll both see that you met.')}
       </small>
       {error === 'load' && (
         <span role="alert">

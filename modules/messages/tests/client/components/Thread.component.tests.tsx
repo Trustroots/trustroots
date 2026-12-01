@@ -157,8 +157,14 @@ beforeEach(() => {
 
   api.users.fetch.mockResolvedValue(otherUser);
   api.messages.fetchMessages.mockResolvedValue({ messages: [] });
-  api.messages.fetchMetInRealLife.mockResolvedValue(false);
-  api.messages.confirmMetInRealLife.mockResolvedValue();
+  api.messages.fetchMetInRealLife.mockResolvedValue({
+    confirmedByMe: false,
+    metInRealLife: false,
+  });
+  api.messages.confirmMetInRealLife.mockResolvedValue({
+    confirmedByMe: true,
+    metInRealLife: false,
+  });
   api.messages.markRead.mockResolvedValue();
 });
 
@@ -195,7 +201,7 @@ describe('<Thread>', () => {
     });
     await waitFor(() => expect(checkbox).toBeEnabled());
     fireEvent.click(checkbox);
-    expect(await screen.findByText('Met in real life')).toBeVisible();
+    expect(await screen.findByText('Waiting for confirmation')).toBeVisible();
     expect(api.messages.confirmMetInRealLife).toHaveBeenCalledWith(
       otherUser._id,
     );
@@ -223,7 +229,10 @@ describe('<Thread>', () => {
     expect(
       await screen.findByText('Failed to load meeting status.'),
     ).toBeVisible();
-    api.messages.fetchMetInRealLife.mockResolvedValueOnce(true);
+    api.messages.fetchMetInRealLife.mockResolvedValueOnce({
+      confirmedByMe: true,
+      metInRealLife: true,
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Met in real life')).toBeVisible();
     expect(

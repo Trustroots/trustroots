@@ -31,13 +31,20 @@ afterEach(() => {
 
 describe('messages api', () => {
   it('reads and updates the private met-in-real-life setting', async () => {
-    mockedAxios.get.mockResolvedValueOnce({ data: { metInRealLife: true } });
-    await expect(fetchMetInRealLife('user-1')).resolves.toBe(true);
+    mockedAxios.get.mockResolvedValueOnce({
+      data: { confirmedByMe: true, metInRealLife: true },
+    });
+    await expect(fetchMetInRealLife('user-1')).resolves.toEqual({
+      confirmedByMe: true,
+      metInRealLife: true,
+    });
     expect(mockedAxios.get).toHaveBeenCalledWith(
       '/api/messages/user-1/met-in-real-life',
     );
 
-    await confirmMetInRealLife('user-1');
+    const pending = { confirmedByMe: true, metInRealLife: false };
+    mockedAxios.put.mockResolvedValueOnce({ data: pending });
+    await expect(confirmMetInRealLife('user-1')).resolves.toEqual(pending);
     expect(mockedAxios.put).toHaveBeenCalledWith(
       '/api/messages/user-1/met-in-real-life',
       { metInRealLife: true },

@@ -793,12 +793,9 @@ service.metInRealLife = async function (req, res) {
       { $set: { metInRealLife: true } },
       { upsert: true },
     );
-    return res.json({ metInRealLife: true });
   }
 
-  return res.json({
-    metInRealLife: await effectiveMetInRealLife(user._id, otherUserObjectId),
-  });
+  return res.json(await effectiveMetInRealLife(user._id, otherUserObjectId));
 };
 
 /**

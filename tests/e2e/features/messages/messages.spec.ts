@@ -162,18 +162,14 @@ test.describe('seeded message flows', () => {
         ).ok(),
       ).toBe(true);
       if (source === 'Experience') {
-        expect(
-          (
-            await page.request.post('/api/experiences', {
-              data: {
-                userTo: _id,
-                interactions: { met: false, host: true, guest: false },
-                recommend: 'yes',
-                feedbackPublic: 'We enjoyed hosting.',
-              },
-            })
-          ).status(),
-        ).toBe(201);
+        await withE2eDb(db =>
+          db.collection('experiences').insertOne({
+            userFrom: new ObjectId(viewer.id),
+            userTo: new ObjectId(_id),
+            public: true,
+            interactions: { host: true },
+          }),
+        );
       }
       await page.goto(`/messages/${member.username}`);
       const question = page.getByRole('checkbox', {
@@ -187,9 +183,16 @@ test.describe('seeded message flows', () => {
           'conversation-meeting-question',
         );
         await question.click();
-        await expect(indicator).toBeVisible();
-        await page.reload();
       }
+      await expect(page.getByText('Waiting for confirmation')).toBeVisible();
+      await expect(question).toHaveCount(0);
+      await signInViaApi(page, page.request, member);
+      await page.goto(`/messages/${viewer.username}`);
+      await expect(question).toBeEnabled();
+      await question.click();
+      await expect(indicator).toBeVisible();
+      await signInViaApi(page, page.request, viewer);
+      await page.goto(`/messages/${member.username}`);
       await expect(indicator).toBeVisible();
       await expect(question).toHaveCount(0);
       await page.goto(`/profile/${viewer.username}/contacts`);

@@ -463,35 +463,34 @@ The desktop conversation summary SHALL show the same approximate hosting or meet
 
 ### Requirement: One-time meeting confirmation
 
-The conversation SHALL offer a one-tap private meeting confirmation. Once a member confirms, the system SHALL reject attempts to clear that confirmation. A visible Experience recording a meeting, hosting or being hosted SHALL also qualify the pair for the read-only indicator.
-
-#### Scenario: Member recognises a contact
-
-- **WHEN** a member confirms a meeting in an existing conversation
-- **THEN** the conversation and their own contact list show a labelled meeting icon
-- **AND** opening either surface again preserves the confirmation
+The conversation SHALL accept a permanent confirmation from each participant independently. A published, non-removed Experience recording meeting, hosting or being hosted SHALL count for its author. The conversation and each participant's own contact list SHALL show the meeting badge only once both have confirmed.
 
 #### Scenario: Experience already records a meeting
 
-- **WHEN** the viewer can see an Experience recording a meeting or hosting with that member
-- **THEN** the conversation shows the indicator instead of asking the question
+- **WHEN** exactly one participant has confirmed by checkbox or published Experience
+- **THEN** the author sees a waiting status and the other participant can confirm in the conversation without writing an Experience
 
-#### Scenario: Another member views the relationship
+#### Scenario: Member recognises a contact
 
-- **WHEN** someone else opens the contact list or conversation
-- **THEN** the original viewer’s private confirmation is not disclosed
+- **WHEN** each participant has confirmed using either method
+- **THEN** both see the read-only meeting badge
 
 #### Scenario: Member gives private message feedback
 
-- **WHEN** a conversation is eligible for feedback on message tone
-- **THEN** the member can answer or change their answer independently of any meeting confirmation on desktop and mobile
-
-#### Scenario: Another member's Experience is private or removed
-
-- **WHEN** the only supporting Experience belongs to the other member and is unpublished, or has been removed
-- **THEN** it does not qualify as evidence of meeting
+- **WHEN** either member gives feedback on message tone
+- **THEN** their answer remains private and independent of meeting confirmation
 
 #### Scenario: Non-participant access
 
 - **WHEN** a member without a conversation requests or updates the confirmation for that pair
 - **THEN** the API rejects the request
+
+#### Scenario: Another member views the relationship
+
+- **WHEN** a third party opens a participant’s contact list
+- **THEN** the meeting status is hidden
+
+#### Scenario: Another member's Experience is private or removed
+
+- **WHEN** a meeting Experience is unpublished or removed
+- **THEN** it does not count towards either participant’s confirmation

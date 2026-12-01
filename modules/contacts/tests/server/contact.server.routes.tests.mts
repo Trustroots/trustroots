@@ -298,13 +298,22 @@ describe('Contact CRUD tests', function () {
         });
     });
     it('should be able to read own contact list and see unconfirmed contacts', function (done) {
-      Experience.create({
-        userFrom: user1Id,
-        userTo: user3Id,
-        public: false,
-        interactions: { met: true, guest: false, host: false },
-        recommend: 'unknown',
-      }).then(() => {
+      Experience.create([
+        {
+          userFrom: user1Id,
+          userTo: user3Id,
+          public: true,
+          interactions: { met: true, guest: false, host: false },
+          recommend: 'unknown',
+        },
+        {
+          userFrom: user3Id,
+          userTo: user1Id,
+          public: true,
+          interactions: { met: true, guest: false, host: false },
+          recommend: 'unknown',
+        },
+      ]).then(() => {
         // Get contacts from the other user
         agent
           .get('/api/contacts/' + user1Id)

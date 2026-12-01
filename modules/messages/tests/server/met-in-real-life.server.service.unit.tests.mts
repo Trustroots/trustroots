@@ -18,7 +18,7 @@ describe('Effective meeting status', () => {
   afterEach(clearDatabase);
 
   it('skips both lookups for an empty contact list', async () => {
-    const markers = sinon.spy(Marker, 'distinct');
+    const markers = sinon.spy(Marker, 'find');
     const experiences = sinon.spy(Experience, 'find');
     assert.deepEqual(await effectiveMetInRealLifeForPairs(id(), []), new Set());
     sinon.assert.notCalled(markers);
@@ -52,6 +52,9 @@ describe('Effective meeting status', () => {
     ];
     await Marker.create([
       { user: viewer, otherUser: manual, metInRealLife: true },
+      { user: manual, otherUser: viewer, metInRealLife: true },
+      { user: viewer, otherUser: hosted, metInRealLife: true },
+      { user: viewer, otherUser: hidden, metInRealLife: true },
       { user: viewer, otherUser: outside, metInRealLife: true },
       { user: viewer, otherUser: unconfirmed, metInRealLife: false },
       { user: stranger, otherUser: hidden, metInRealLife: true },
@@ -71,6 +74,7 @@ describe('Effective meeting status', () => {
         interactions: { guest: true },
         public: true,
       },
+      { userFrom: viewer, userTo: guest, interactions: met, public: true },
       { userFrom: hidden, userTo: viewer, interactions: met, public: false },
       {
         userFrom: viewer,
@@ -92,14 +96,23 @@ describe('Effective meeting status', () => {
     const find = sinon.spy(Experience, 'find');
     assert.deepEqual(
       await effectiveMetInRealLifeForPairs(viewer, peers),
-      new Set([manual, outgoing, hosted, guest].map(String)),
+      new Set([manual, hosted, guest].map(String)),
     );
     assert.deepEqual(find.firstCall.returnValue.projection(), {
       userFrom: 1,
       userTo: 1,
     });
-    assert.equal(await effectiveMetInRealLife(viewer, String(manual)), true);
-    assert.equal(await effectiveMetInRealLife(hidden, viewer), true);
-    assert.equal(await effectiveMetInRealLife(viewer, hidden), false);
+    assert.deepEqual(await effectiveMetInRealLife(viewer, String(manual)), {
+      confirmedByMe: true,
+      metInRealLife: true,
+    });
+    assert.deepEqual(await effectiveMetInRealLife(hidden, viewer), {
+      confirmedByMe: false,
+      metInRealLife: false,
+    });
+    assert.deepEqual(await effectiveMetInRealLife(viewer, hidden), {
+      confirmedByMe: true,
+      metInRealLife: false,
+    });
   });
 });
