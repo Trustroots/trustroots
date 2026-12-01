@@ -135,7 +135,6 @@ describe('search-filters utils', () => {
       tribes: ['a'.repeat(24)],
       languages: ['en'],
       seen: { months: 24 },
-      communityNotes: false,
       connectionsOnly: true,
       volunteering: true,
     });

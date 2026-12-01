@@ -252,14 +252,15 @@ describe('<NavigationLoggedIn />', () => {
           );
         });
       }
-
+      expect(
+        screen.queryByRole('link', { name: 'Nostroots' }),
+      ).not.toBeInTheDocument();
       expectTrackedClicks(screen, [
         ['Admin', 'admin'],
         ['Circles', 'circles'],
         ['Search hosts', 'search'],
         ['Messages', 'messages'],
         ['Host', 'host'],
-        ['Nostroots', 'nostroots'],
         ['My profile, info and support', 'menu'],
       ]);
       fireEvent.click(screen.getByRole('button', { name: 'Support' }));

@@ -29,7 +29,6 @@ export function securityHeaders(
       'https://api.mapbox.com',
       'https://events.mapbox.com',
       'https://tile.openstreetmap.org',
-      '*.tile.openstreetmap.org',
       '*.earthdata.nasa.gov',
       '*.twitter.com',
       '*.gstatic.com',
@@ -46,7 +45,6 @@ export function securityHeaders(
       'https://api.mapbox.com',
       'https://events.mapbox.com',
       'https://tiles.openfreemap.org', // Map style, tiles and fonts
-      'https://tile.openstreetmap.org',
       ...FEATURED_NOTE_RELAYS,
       'wss://relay.maps.hitchwiki.org',
       'wss:', // Member-selected NIP-46 signer relays.

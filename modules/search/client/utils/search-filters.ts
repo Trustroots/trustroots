@@ -5,7 +5,6 @@ export interface SearchFilters {
   types: SearchType[];
   languages: string[];
   seen: { months: number };
-  communityNotes: boolean;
   connectionsOnly?: boolean;
   volunteering?: boolean;
   [key: string]: unknown;
@@ -18,7 +17,6 @@ const DEFAULT_FILTERS: SearchFilters = {
   seen: {
     months: 6,
   },
-  communityNotes: true,
   volunteering: false,
 };
 
@@ -64,6 +62,7 @@ function readCachedFilters(userId?: string | null): SearchFilters {
     }
 
     const parsed = JSON.parse(cached) as Partial<SearchFilters>;
+    delete parsed.communityNotes;
     const filters = {
       ...DEFAULT_FILTERS,
       ...parsed,
@@ -128,10 +127,6 @@ export function readSearchFiltersParam(value?: string): SearchFilters | null {
       ? filters.languages.filter(language => typeof language === 'string')
       : [],
     seen: filters.seen?.months === 24 ? { months: 24 } : DEFAULT_FILTERS.seen,
-    communityNotes:
-      typeof filters.communityNotes === 'boolean'
-        ? filters.communityNotes
-        : DEFAULT_FILTERS.communityNotes,
     connectionsOnly: filters.connectionsOnly === true,
     volunteering,
   };

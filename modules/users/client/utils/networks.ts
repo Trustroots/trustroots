@@ -78,7 +78,7 @@ export function getNetworkName(network: string): string {
     case 'github':
       return 'GitHub';
     case 'nostr':
-      return 'Nostroots';
+      return 'Nostr';
     case 'twitter':
       return 'Twitter';
     case 'warmshowers':

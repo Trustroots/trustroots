@@ -40,15 +40,6 @@ export default function Navigation({ user }: NavigationProps) {
         </a>
 
         <a
-          href="https://nos.trustroots.org/"
-          target="_blank"
-          rel="noreferrer"
-          className="list-group-item"
-        >
-          Nostroots
-        </a>
-
-        <a
           href={`/profile/${user.username}/contacts`}
           className="list-group-item"
         >

@@ -938,24 +938,20 @@ test.describe.serial('account settings feature coverage', () => {
       0,
     );
 
-    const nostrootsLink = page
-      .getByRole('heading', { name: 'Nostroots' })
-      .getByRole('link', { name: 'Nostroots' });
+    const nostrHeading = page.getByRole('heading', {
+      name: 'Nostr',
+      exact: true,
+    });
     const hospitalityHeading = page.getByRole('heading', {
       name: 'Other hospitality networks',
     });
-    await expect(nostrootsLink).toHaveAttribute(
-      'href',
-      'https://nos.trustroots.org',
-    );
-    await expect(nostrootsLink).toHaveAttribute('target', '_blank');
+    await expect(nostrHeading).toBeVisible();
     expect(
-      await nostrootsLink.evaluate(
-        (nostroots, hospitality) =>
+      await nostrHeading.evaluate(
+        (heading, hospitality) =>
           Boolean(
-            nostroots.compareDocumentPosition(hospitality) &
-            nostroots.ownerDocument.defaultView!.Node
-              .DOCUMENT_POSITION_FOLLOWING,
+            heading.compareDocumentPosition(hospitality) &
+            heading.ownerDocument.defaultView!.Node.DOCUMENT_POSITION_FOLLOWING,
           ),
         await hospitalityHeading.elementHandle(),
       ),

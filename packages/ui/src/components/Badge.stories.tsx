@@ -40,17 +40,6 @@ export const ProfileCount: Story = {
   args: { variant: 'outline', intent: 'neutral', size: 'sm', children: '12' },
 };
 
-/** The Nostroots badge on a profile. */
-export const Tag: Story = {
-  args: {
-    variant: 'solid',
-    intent: 'primary',
-    size: 'sm',
-    className: 'tw:rounded-full',
-    children: 'Nostroots',
-  },
-};
-
 /**
  * Every variant and size with every intent. Inverse is white, so it sits on
  * the brand colour, as in the mobile navigation.

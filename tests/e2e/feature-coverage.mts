@@ -1821,7 +1821,7 @@ const features = [
       ),
       spec(
         'nostr.spec.js',
-        'links the saved npub to nos.trustroots.org on the profile view',
+        'shows the saved Nostr address and public key on the profile',
       ),
       spec(
         'nostr.spec.js',
@@ -2304,6 +2304,28 @@ const features = [
       spec(
         'seeded-content.spec.js',
         'circle detail page loads for a seeded tribe',
+      ),
+    ],
+  },
+  {
+    id: 'circles.foodsharing',
+    area: AREA.publicCore,
+    status: STATUS.active,
+    description:
+      'Visitors find surplus food and share food places, offers and requests.',
+    roles: ['visitor', 'member'],
+    references: {
+      clientRoutes: [
+        clientRoute('food', '/food', 'layers/shell/client/routes/food.tsx'),
+      ],
+    },
+    requiredScenarios: [
+      'Visitors find food, save a local request, publish it and discuss it.',
+    ],
+    relatedSpecs: [
+      spec(
+        'features/public-core/foodsharing-circle.spec.ts',
+        'a visitor finds, shares and discusses food inside Trustroots',
       ),
     ],
   },

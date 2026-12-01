@@ -23,11 +23,11 @@ describe('<SearchFilterSwitch />', () => {
   it('omits unavailable counts from disabled filters', () => {
     render(
       <SearchFilterSwitch checked={false} disabled onChange={vi.fn()}>
-        Community Notes
+        Sample filter
       </SearchFilterSwitch>,
     );
 
-    const filter = screen.getByRole('checkbox', { name: 'Community Notes' });
+    const filter = screen.getByRole('checkbox', { name: 'Sample filter' });
     expect(filter).toBeDisabled();
     expect(filter).not.toHaveAccessibleDescription();
   });

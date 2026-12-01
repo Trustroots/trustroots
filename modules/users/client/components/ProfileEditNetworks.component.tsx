@@ -359,16 +359,8 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
           <div className="panel panel-default">
             <div className="panel-heading">{t('Elsewhere')}</div>
             <div className="panel-body">
-              <div className="extsites nostroots-network">
-                <h4>
-                  <a
-                    href="https://nos.trustroots.org"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Nostroots
-                  </a>
-                </h4>
+              <div className="extsites">
+                <h4>Nostr</h4>
                 <p>
                   <Button type="button" intent="primary" onClick={linkNostr}>
                     {browserSignerAvailable

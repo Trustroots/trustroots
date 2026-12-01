@@ -33,8 +33,7 @@ export default function FaqBugsAndFeaturesQuestions() {
           <a href="https://github.com/Trustroots/trustroots/issues">
             GitHub issues
           </a>
-          . Larger product changes are focused on{' '}
-          <a href="https://nos.trustroots.org/">Nostroots</a>.
+          .
         </Trans>
       </div>
     </>

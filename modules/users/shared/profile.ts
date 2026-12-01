@@ -74,6 +74,7 @@ export interface PublicProfile<Id = string, Timestamp = string> {
   extSitesHitchwikiMaps?: string;
   extSitesHitchwiki?: string;
   nostrNpub?: string;
+  nostrAddress?: string;
   emailHash?: string;
   additionalProvidersData?: PublicProviderIdentities;
   isVolunteer?: boolean;

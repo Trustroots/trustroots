@@ -108,6 +108,7 @@ export function connectionUrl(
   const encoded = encodeURIComponent(normaliseIdentifier(network, identifier));
   switch (network) {
     case 'email':
+    case 'nostr':
       return null;
     case 'couchers':
       return `https://couchers.org/user/${encoded}`;
@@ -130,8 +131,6 @@ export function connectionUrl(
         .map(encodeURIComponent)
         .join('/')}`;
     }
-    case 'nostr':
-      return `https://nos.trustroots.org/v0/#profile/${encoded}`;
     case 'facebook':
       return `https://www.facebook.com/${encoded}`;
     case 'twitter':

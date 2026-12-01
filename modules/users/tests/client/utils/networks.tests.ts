@@ -76,7 +76,7 @@ describe('user network utilities', () => {
     expect(getNetworkName('couchsurfing')).toBe('Couchsurfing');
     expect(getNetworkName('facebook')).toBe('Facebook');
     expect(getNetworkName('github')).toBe('GitHub');
-    expect(getNetworkName('nostr')).toBe('Nostroots');
+    expect(getNetworkName('nostr')).toBe('Nostr');
     expect(getNetworkName('twitter')).toBe('Twitter');
     expect(getNetworkName('warmshowers')).toBe('Warmshowers');
     expect(getNetworkName('unknown-network')).toBe('unknown-network');

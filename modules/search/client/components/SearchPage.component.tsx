@@ -63,11 +63,6 @@ interface SearchMapBounds {
   southWest: { lat: number; lng: number };
 }
 
-interface SearchCommunityNote {
-  notes: import('nostr-tools').Event[];
-  plusCode: string | null;
-}
-
 function parseLocationQuery(locationParam?: string): string {
   if (!locationParam) {
     return '';
@@ -118,9 +113,6 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
   const locationNavigationGenerationRef = useRef(0);
   const [offer, setOffer] = useState<SearchResultOffer | null>(null);
   const locallyPreviewedOfferIdRef = React.useRef<string | null>(null);
-  const [communityNoteThreads, setCommunityNoteThreads] = useState<
-    SearchCommunityNote[]
-  >([]);
   const [visibleOfferIds, setVisibleOfferIds] = useState<string[]>([]);
   const [visibleMapCounts, setVisibleMapCounts] = useState<VisibleMapCounts>();
   const [visibleOffers, setVisibleOffers] = useState<SearchResultOffer[]>([]);
@@ -129,8 +121,6 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
   const offerRequests = useRef(
     new Map<string, Promise<SearchResultOffer | null>>(),
   );
-  const [communityNote, setCommunityNote] =
-    useState<SearchCommunityNote | null>(null);
   const [isLoadingOffer, setIsLoadingOffer] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<'filters' | 'results'>(
     'filters',
@@ -144,7 +134,6 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
   const [searchQuery, setSearchQuery] = useState(
     parseLocationQuery(routeParams.location),
   );
-  const communityNotesEnabled = filters.communityNotes;
   const onlineInPast6Months = filters.seen?.months === 6;
 
   const cityFilters = JSON.stringify({
@@ -178,7 +167,6 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
       setPlaceOfferError(false);
       locallyPreviewedOfferIdRef.current = null;
       setOffer(null);
-      setCommunityNote(null);
       setIsLoadingOffer(false);
       if (clearOfferParam) {
         updateSearchParams({ offer: undefined });
@@ -275,7 +263,6 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
         ? null
         : nextOffer._id || null;
       setOffer(nextOffer);
-      setCommunityNote(null);
       setIsLoadingOffer(false);
       updateSearchParams({ offer: nextOffer._id });
       openSidebar('results');
@@ -310,17 +297,6 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     }
   }
 
-  const previewCommunityNote = useCallback(
-    (data: SearchCommunityNote) => {
-      clearSelection({ clearOfferParam: false });
-      setCommunityNote(data);
-      openSidebar('results');
-      // Opened from the map or the sidebar list.
-      track('search_community_note_opened');
-    },
-    [clearSelection, openSidebar, track],
-  );
-
   const closeOffer = useCallback(() => {
     clearSelection();
   }, [clearSelection]);
@@ -330,8 +306,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
       !isSidebarOpen ||
       sidebarTab !== 'results' ||
       showCityResults ||
-      offer ||
-      communityNote
+      offer
     ) {
       return undefined;
     }
@@ -402,14 +377,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     return () => {
       isMounted = false;
     };
-  }, [
-    communityNote,
-    isSidebarOpen,
-    offer,
-    showCityResults,
-    sidebarTab,
-    visibleOfferIds,
-  ]);
+  }, [isSidebarOpen, offer, showCityResults, sidebarTab, visibleOfferIds]);
 
   const onPlaceSearch = useCallback(
     (
@@ -690,7 +658,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
       {isUserPublic && isSidebarOpen && (
         <aside
           className={`search-sidebar-container${
-            offer || isLoadingOffer || communityNote ? ' is-offer-open' : ''
+            offer || isLoadingOffer ? ' is-offer-open' : ''
           }`}
         >
           <SearchSidebar
@@ -711,21 +679,14 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
                 offerError: placeOfferError,
               }
             }
-            communityNote={communityNote}
-            communityNoteThreads={communityNoteThreads}
-            communityNotesEnabled={communityNotesEnabled}
             filters={filters}
             isLoadingOffer={isLoadingOffer}
             offer={offer}
             offers={visibleOffers}
             onOfferSelect={previewOffer}
-            onCommunityNoteSelect={previewCommunityNote}
             onBackToOffers={closeOffer}
             isLoadingOffers={isLoadingVisibleOffers}
             onCloseSidebar={() => toggleSidebar()}
-            onCommunityNotesToggle={() =>
-              updateFilters({ communityNotes: !communityNotesEnabled })
-            }
             onFiltersChange={updateFilters}
             onOnlineInPast6MonthsChange={toggleRecentActivity}
             onPlaceQueryChange={updatePlaceQuery}
@@ -767,12 +728,10 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
           location={location}
           locationBounds={bounds}
           onApproximateLocation={handleApproximateLocation}
-          onCommunityNoteOpen={previewCommunityNote}
           onDeviceLocation={handleDeviceLocation}
           onDeviceLocationRequest={requestDeviceLocation}
           onOfferClose={closeOffer}
           onOfferOpen={previewOffer}
-          onVisibleCommunityNoteThreadsChange={setCommunityNoteThreads}
           onVisibleMapCountsChange={setVisibleMapCounts}
           onVisibleOffersChange={updateVisibleOfferIds}
         />

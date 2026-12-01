@@ -50,16 +50,8 @@ export default function FaqGeneralQuestions() {
       <div className="faq-question" id="is-there-mobile-app">
         <h3>{t('Is there a mobile app?')}</h3>
         <Trans t={rawT} ns="pages">
-          Trustroots itself does not currently have a mobile app, but we have
-          new features that are available through the{' '}
-          <a href="https://nos.trustroots.org/">Nostroots mobile app</a>.
-        </Trans>
-        <br />
-        <br />
-        <Trans t={rawT} ns="pages">
-          However, our website is mobile optimized, so you could also add it to
-          your phone&apos;s home screen for quick access. Here are instructions
-          for{' '}
+          You can add Trustroots to your phone&apos;s home screen for quick
+          access. Here are instructions for{' '}
           <a
             href="https://www.wikihow.com/Add-a-Link-Button-to-the-Home-Screen-of-an-iPhone"
             rel="noopener"
@@ -130,13 +122,6 @@ export default function FaqGeneralQuestions() {
         <h3>{t('Why is there no forum?')}</h3>
         {t(
           'A forum takes significant time to set up and even more time to keep welcoming and spam-free. In our experience, traditional forum activity also does not always lead to more real-life interactions.',
-        )}
-        <br />
-        <br />
-        {t('For community conversations, try ')}
-        <a href="https://nos.trustroots.org/">Nostroots</a>
-        {t(
-          '. It is not a traditional forum: it is a decentralised social app built on Nostr.',
         )}
         <br />
         <br />

@@ -9,6 +9,13 @@ export default function PrivacyRevisionHistory() {
   // Keep substantive policy changes here; omit formatting and framework migrations.
   const revisions = [
     {
+      date: '2026-12-01',
+      href: 'https://github.com/Trustroots/trustroots/commits/main/modules/pages/client/components/Privacy.component.tsx?since=2026-11-30&until=2026-12-02',
+      summary: t(
+        'Clarified how members can share their Nostr identity and when apps can look up their public key.',
+      ),
+    },
+    {
       date: '2026-11-30',
       href: 'https://github.com/Trustroots/trustroots/commits/main/modules/pages/client/components/Privacy.component.tsx?since=2026-11-29&until=2026-12-01',
       summary: t(

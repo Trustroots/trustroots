@@ -11,23 +11,18 @@ import type { SearchFilters } from '../utils/search-filters';
 type SearchSidebarResultsPassthrough = Pick<
   React.ComponentProps<typeof SearchSidebarResults>,
   | 'cityResults'
-  | 'communityNote'
-  | 'communityNoteThreads'
   | 'isLoadingOffer'
   | 'isLoadingOffers'
   | 'offer'
   | 'offers'
   | 'onBackToOffers'
   | 'onCloseSidebar'
-  | 'onCommunityNoteSelect'
   | 'onOfferSelect'
 >;
 
 interface SearchSidebarProps extends SearchSidebarResultsPassthrough {
   activeTab: 'filters' | 'results';
-  communityNotesEnabled: boolean;
   filters: SearchFilters;
-  onCommunityNotesToggle: () => void;
   onFiltersChange: (filters: Partial<SearchFilters>) => void;
   onPlaceQueryChange?: (location?: string) => void;
   onPlaceSearch: (
@@ -48,9 +43,7 @@ interface SearchSidebarProps extends SearchSidebarResultsPassthrough {
 
 export default function SearchSidebar({
   activeTab,
-  communityNotesEnabled,
   filters,
-  onCommunityNotesToggle,
   onFiltersChange,
   onPlaceQueryChange,
   onPlaceSearch,
@@ -64,9 +57,7 @@ export default function SearchSidebar({
   ...resultsProps
 }: SearchSidebarProps) {
   const backToResults =
-    resultsProps.offer ||
-    resultsProps.isLoadingOffer ||
-    resultsProps.communityNote
+    resultsProps.offer || resultsProps.isLoadingOffer
       ? resultsProps.onBackToOffers
       : undefined;
 
@@ -118,10 +109,8 @@ export default function SearchSidebar({
           value="filters"
         >
           <SearchSidebarFilters
-            communityNotesEnabled={communityNotesEnabled}
             filters={filters}
             onCloseSidebar={resultsProps.onCloseSidebar}
-            onCommunityNotesToggle={onCommunityNotesToggle}
             onFiltersChange={onFiltersChange}
             onlineInPast6Months={onlineInPast6Months}
             onOnlineInPast6MonthsChange={onOnlineInPast6MonthsChange}

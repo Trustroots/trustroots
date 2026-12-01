@@ -5,7 +5,6 @@ import '@/config/client/i18n';
 import ProfileViewBasics from '@/modules/users/client/components/ProfileViewBasics';
 import type { UserProfile } from '@/modules/users/client/types';
 import type LanguageList from '@/modules/users/client/components/LanguageList';
-import type ProfileNostrBadge from '@/modules/users/client/components/ProfileNostrBadge.component';
 import { malformedFixture } from '@/testutils/client/malformed-fixtures';
 
 vi.mock('@/modules/users/client/components/LanguageList', async () => {
@@ -26,23 +25,6 @@ vi.mock('@/modules/users/client/components/LanguageList', async () => {
 
   return { default: MockLanguageList };
 });
-
-vi.mock(
-  '@/modules/users/client/components/ProfileNostrBadge.component',
-  async () => {
-    const React = await vi.importActual<typeof import('react')>('react');
-
-    function MockProfileNostrBadge({
-      npubHex,
-    }: React.ComponentProps<typeof ProfileNostrBadge>) {
-      return (
-        <div data-testid="profile-nostr-badge">{npubHex || 'no-npub-hex'}</div>
-      );
-    }
-
-    return { default: MockProfileNostrBadge };
-  },
-);
 
 const makeProfile = (overrides: Partial<UserProfile> = {}): UserProfile => ({
   _id: 'user-1',
@@ -139,6 +121,7 @@ describe('<ProfileViewBasics />', () => {
             locationFrom: 'Northport',
             locationLiving: 'Seaview',
             nostrNpub: 'npub1trustroots',
+            nostrAddress: 'member-one@trustroots.org',
             seen: '2020-01-03T00:00:00.000Z',
           }),
           { replyRate: '80%', replyTime: '3 hours' },
@@ -173,21 +156,8 @@ describe('<ProfileViewBasics />', () => {
     expect(
       screen.queryByRole('link', { name: 'Facebook' }),
     ).not.toBeInTheDocument();
-    const nostrLink = screen.getByRole('link', { name: 'Nostroots' });
-    expect(nostrLink).toHaveAttribute(
-      'href',
-      'https://nos.trustroots.org/v0/#profile/member-one%40trustroots.org',
-    );
-    expect(nostrLink).toHaveAttribute(
-      'aria-describedby',
-      'nostr-address-note-member-one',
-    );
-    expect(
-      nostrLink.closest('li')?.querySelector('.nostroots-logo'),
-    ).toHaveAttribute('src', '/img/external/nostroots-logo.png');
-    expect(screen.getByText('Nostr address, not an email address')).toHaveClass(
-      'sr-only',
-    );
+    expect(screen.getByText('member-one@trustroots.org')).toBeVisible();
+    expect(screen.getByText('npub1trustroots')).toBeVisible();
     expect(
       screen.getByRole('link', { name: 'CO: member-couchers' }),
     ).toHaveAttribute('href', 'https://couchers.org/user/member-couchers');
@@ -218,7 +188,6 @@ describe('<ProfileViewBasics />', () => {
     );
     for (const [name, title] of [
       ['GitHub', 'GitHub'],
-      ['Nostroots', 'Nostroots'],
       ['CO: member-couchers', 'Couchers.org'],
       ['BW: member-bw', 'BeWelcome'],
       ['Warmshowers', 'Warmshowers'],
@@ -260,59 +229,18 @@ describe('<ProfileViewBasics />', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  it('renders the nostr npub fallback link when it is the only network', () => {
+  it('renders the nostr npub when it is the only network', () => {
     const sparseProfile = makeProfile({
       created: '2020-01-01T00:00:00.000Z',
       languages: [],
       nostrNpub: 'npub1onlynetwork',
       seen: undefined,
     });
-    // This case exercises the fallback when the profile has no username.
-    Reflect.deleteProperty(sparseProfile, 'username');
-
     render(<ProfileViewBasics profile={sparseProfile} />);
 
     expect(screen.getByText('Elsewhere')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Nostroots' })).toHaveAttribute(
-      'href',
-      'https://nos.trustroots.org/v0/#profile/npub1onlynetwork',
-    );
-  });
-
-  it('passes valid npub identifiers to the Nostroots badge as hex', () => {
-    render(
-      <ProfileViewBasics
-        profile={makeProfile({
-          created: '2020-01-01T00:00:00.000Z',
-          languages: [],
-          nostrNpub:
-            'npub1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqzqujme',
-          seen: undefined,
-        })}
-      />,
-    );
-
-    expect(screen.getByTestId('profile-nostr-badge')).toHaveTextContent(
-      '0000000000000000000000000000000000000000000000000000000000000000',
-    );
-  });
-
-  it('passes null badge data for non-npub Nostr identifiers', () => {
-    render(
-      <ProfileViewBasics
-        profile={makeProfile({
-          created: '2020-01-01T00:00:00.000Z',
-          languages: [],
-          nostrNpub:
-            'note1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqn2l0z3',
-          seen: undefined,
-        })}
-      />,
-    );
-
-    expect(screen.getByTestId('profile-nostr-badge')).toHaveTextContent(
-      'no-npub-hex',
-    );
+    expect(screen.getByText('npub1onlynetwork')).toBeVisible();
+    expect(screen.queryByText('member-one@trustroots.org')).toBeNull();
   });
 
   it('renders Warmshowers profile UUIDs and volunteer alumni labels', () => {
@@ -376,8 +304,6 @@ describe('<ProfileViewBasics />', () => {
     expect(screen.queryByText('Languages')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'GitHub' })).toBeInTheDocument();
     expect(screen.getByText('Elsewhere')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: 'Nostroots' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Nostr')).not.toBeInTheDocument();
   });
 });
