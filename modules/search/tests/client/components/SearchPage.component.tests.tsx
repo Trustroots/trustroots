@@ -643,6 +643,7 @@ describe('<SearchPage />', () => {
           ],
           activity: 'past-month',
           experienceCount: 1,
+          recommendations: { positive: 1, negative: 0, neutral: 0 },
           location: [44, 22],
         },
       ],
@@ -663,7 +664,11 @@ describe('<SearchPage />', () => {
       'Sample Harbour',
     );
     expect(list).toHaveTextContent('Age 35 · Near the centre');
-    expect(within(list).getByRole('cell', { name: '1' })).toBeInTheDocument();
+    expect(
+      within(list).getByRole('cell', {
+        name: '1 total 1 positive 0 negative 0 neutral',
+      }),
+    ).toBeInTheDocument();
     expect(offersApi.queryPlaceHosts).toHaveBeenLastCalledWith(
       expect.objectContaining({
         filters: expect.stringContaining('"contactsOfContactsOnly":true'),
@@ -787,6 +792,7 @@ describe('<SearchPage />', () => {
       type: 'host' as const,
       activity: 'past-six-months' as const,
       experienceCount: 0,
+      recommendations: { positive: 0, negative: 0, neutral: 0 },
     };
     locationApi.fetchLocationSuggestions.mockResolvedValue([feature]);
     locationApi.locatePlace.mockReturnValue({
@@ -825,7 +831,9 @@ describe('<SearchPage />', () => {
     expect(screen.getByText('Loading hosts…')).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     const list = await screen.findByRole('table', { name: 'City hosts' });
-    expect(within(list).getByRole('cell', { name: '0' })).toBeInTheDocument();
+    expect(
+      within(list).getByRole('cell', { name: '0 total' }),
+    ).toBeInTheDocument();
     expect(list).toHaveTextContent(/About \d+ km from centre/);
     fireEvent.click(screen.getByRole('button', { name: 'Load more hosts' }));
     expect(
@@ -900,6 +908,7 @@ describe('<SearchPage />', () => {
             type: 'host',
             activity: 'past-month',
             experienceCount: 2,
+            recommendations: { positive: 2, negative: 0, neutral: 0 },
           },
         ],
       });

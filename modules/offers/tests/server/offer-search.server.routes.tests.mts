@@ -331,7 +331,20 @@ describe('Offer search tests', function () {
     await Offer.updateOne({ _id: offer3Id }, { $set: { status: 'maybe' } });
     await offerMeet.save();
 
+    const answers = ['yes', 'yes', 'no', 'no', 'no', 'unknown'];
+    const reviewers = await mongoose.connection.collection('users').insertMany(
+      answers.map((_, index) => ({
+        username: `reviewer-${index}`,
+        email: `reviewer-${index}@example.org`,
+      })),
+    );
     await mongoose.connection.collection('experiences').insertMany([
+      ...answers.map((recommend, index) => ({
+        userFrom: reviewers.insertedIds[index],
+        userTo: user3Id,
+        public: true,
+        recommend,
+      })),
       { userFrom: user1._id, userTo: user3Id, public: true },
       {
         userFrom: user2Id,
@@ -360,6 +373,7 @@ describe('Offer search tests', function () {
     byName.offers[0].should.containEql({
       activity: 'past-six-months',
       experienceCount: 0,
+      recommendations: { positive: 0, negative: 0, neutral: 0 },
       age: 30,
     });
     byName.offers[0].user.should.containEql({
@@ -372,7 +386,8 @@ describe('Offer search tests', function () {
     byName.offers[0].location.should.deepEqual(offer2.locationFuzzy);
     byName.offers[1].should.containEql({
       activity: 'past-month',
-      experienceCount: 1,
+      experienceCount: 7,
+      recommendations: { positive: 2, negative: 3, neutral: 1 },
     });
 
     const { body: matchingGender } = await requestResult(
