@@ -1,6 +1,5 @@
 import {
-  Button,
-  CopyPasteUrl,
+  ButtonWithCopyPasteUrl,
   EmailLayout,
   P,
   type EmailParams,
@@ -24,8 +23,11 @@ export default function Signup(p: Props) {
         account.
       </P>
       <P>It&apos;s easy — just click on the button below.</P>
-      <Button href={p.urlConfirm} label="Confirm now" />
-      <CopyPasteUrl url={p.urlConfirmPlainText} />
+      <ButtonWithCopyPasteUrl
+        href={p.urlConfirm}
+        label="Confirm now"
+        plainTextUrl={p.urlConfirmPlainText}
+      />
     </EmailLayout>
   );
 }

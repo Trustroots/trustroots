@@ -1,7 +1,6 @@
 import {
   A,
-  Button,
-  CopyPasteUrl,
+  ButtonWithCopyPasteUrl,
   EmailLayout,
   P,
   type EmailParams,
@@ -32,8 +31,11 @@ export default function RemoveProfile(p: Props) {
         This link opens a final confirmation page. Your account will not be
         deleted unless you confirm there. The link is valid for 24 hours.
       </P>
-      <Button href={p.urlConfirm} label="Review account deletion" />
-      <CopyPasteUrl url={p.urlConfirmPlainText} />
+      <ButtonWithCopyPasteUrl
+        href={p.urlConfirm}
+        label="Review account deletion"
+        plainTextUrl={p.urlConfirmPlainText}
+      />
       <P>
         Changed your mind? <A href={p.urlCancel}>Cancel account deletion</A> in
         Account settings to invalidate this confirmation link and keep your

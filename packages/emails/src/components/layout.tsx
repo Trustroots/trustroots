@@ -75,6 +75,24 @@ export function CopyPasteUrl({ url }: { url?: string }) {
   ) : null;
 }
 
+/** A call-to-action button with its plain-text fallback link. */
+export function ButtonWithCopyPasteUrl({
+  href,
+  label,
+  plainTextUrl,
+}: {
+  href?: string;
+  label: string;
+  plainTextUrl?: string;
+}) {
+  return (
+    <>
+      <Button href={href} label={label} />
+      <CopyPasteUrl url={plainTextUrl} />
+    </>
+  );
+}
+
 /** Pre-sanitised HTML from a member, on a grey background. */
 export function MemberHtml({
   html,

@@ -1,3 +1,4 @@
+import AccountLogo from './AccountLogo';
 import React from 'react';
 
 import { useAuth } from '@trustroots/core/auth';
@@ -12,22 +13,7 @@ export default function ConfirmEmailInvalidPage() {
         <fieldset>
           <div className="tw:grid-row">
             <div className="tw:grid-col-12 text-center">
-              <img
-                className="tw:max-sm:hidden"
-                src="/img/tree-color.svg"
-                alt="Trustroots"
-                width="120"
-                height="120"
-                aria-hidden="true"
-              />
-              <img
-                className="tw:inline-block tw:sm:hidden"
-                src="/img/tree-color.svg"
-                alt="Trustroots"
-                width="80"
-                height="80"
-                aria-hidden="true"
-              />
+              <AccountLogo />
               <br />
               <br />
             </div>

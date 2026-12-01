@@ -42,19 +42,6 @@ export default function OffersPresentational({
     const maxGuests = offer.maxGuests ?? 0;
     return (
       <>
-        {/* Edit button */}
-        {isOwnOffer && (
-          <Button
-            aria-label={t('Modify hosting offer')}
-            variant="outline"
-            intent="primary"
-            round
-            className="pull-right tw:shadow-[0_1px_4px_rgba(0,0,0,0.2)] tw:hover:shadow-none"
-            render={<a href="/offer/host" />}
-          >
-            <span className="icon-edit"></span>
-          </Button>
-        )}
         {offer.volunteering === true && (
           <p>
             <Badge variant="outline" intent="info">
@@ -76,20 +63,6 @@ export default function OffersPresentational({
   const renderHostingNo = () => {
     return (
       <>
-        {/* Edit button */}
-        {isOwnOffer && (
-          <Button
-            aria-label={t('Modify hosting offer')}
-            variant="outline"
-            intent="primary"
-            round
-            className="pull-right tw:shadow-[0_1px_4px_rgba(0,0,0,0.2)] tw:hover:shadow-none"
-            render={<a href="/offer/host" />}
-          >
-            <span className="icon-edit"></span>
-          </Button>
-        )}
-
         {/* User has written explanation */}
         {offer.noOfferDescription && (
           <RichText content={offer.noOfferDescription} />
@@ -216,6 +189,18 @@ export default function OffersPresentational({
 
           {/* Show offer */}
           <div className="panel-body">
+            {isOwnOffer && (
+              <Button
+                aria-label={t('Modify hosting offer')}
+                variant="outline"
+                intent="primary"
+                round
+                className="pull-right tw:shadow-[0_1px_4px_rgba(0,0,0,0.2)] tw:hover:shadow-none"
+                render={<a href="/offer/host" />}
+              >
+                <span className="icon-edit"></span>
+              </Button>
+            )}
             {/* Hosting: yes | maybe */}
             {isHosting && renderHostingYesMaybe()}
 

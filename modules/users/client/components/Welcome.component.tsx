@@ -1,3 +1,4 @@
+import AccountLogo from './AccountLogo';
 import React from 'react';
 import { Button } from '@trustroots/ui/Button';
 import { useTranslation } from 'react-i18next';
@@ -11,22 +12,7 @@ export default function Welcome() {
     <section className="tw:page-container container-spacer">
       <div className="tw:grid-row">
         <div className="tw:grid-offset-2 tw:grid-col-8 tw:md:grid-offset-3 tw:md:grid-col-6 text-center">
-          <img
-            className="tw:max-sm:hidden"
-            src="/img/tree-color.svg"
-            alt="Trustroots"
-            width="120"
-            height="120"
-            aria-hidden="true"
-          />
-          <img
-            className="tw:inline-block tw:sm:hidden"
-            src="/img/tree-color.svg"
-            alt="Trustroots"
-            width="80"
-            height="80"
-            aria-hidden="true"
-          />
+          <AccountLogo />
           <h2>{t('Hey, welcome!')}</h2>
           <p className="lead">
             {t(

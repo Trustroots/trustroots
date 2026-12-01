@@ -1,6 +1,5 @@
 import {
-  Button,
-  CopyPasteUrl,
+  ButtonWithCopyPasteUrl,
   EmailLayout,
   P,
   type EmailParams,
@@ -27,8 +26,11 @@ export default function ResetPassword(p: Props) {
         your account safe.
       </P>
       <P>Please click the reset link below to reset your password.</P>
-      <Button href={p.urlConfirm} label="Reset password" />
-      <CopyPasteUrl url={p.urlConfirmPlainText} />
+      <ButtonWithCopyPasteUrl
+        href={p.urlConfirm}
+        label="Reset password"
+        plainTextUrl={p.urlConfirmPlainText}
+      />
     </EmailLayout>
   );
 }

@@ -1,6 +1,5 @@
 import {
-  Button,
-  CopyPasteUrl,
+  ButtonWithCopyPasteUrl,
   EmailLayout,
   P,
   type EmailParams,
@@ -27,8 +26,11 @@ export default function EmailConfirmation(p: Props) {
           If you didn&apos;t make this request, you can ignore this email.
         </strong>
       </P>
-      <Button href={p.urlConfirm} label="Confirm" />
-      <CopyPasteUrl url={p.urlConfirmPlainText} />
+      <ButtonWithCopyPasteUrl
+        href={p.urlConfirm}
+        label="Confirm"
+        plainTextUrl={p.urlConfirmPlainText}
+      />
     </EmailLayout>
   );
 }
