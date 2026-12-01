@@ -398,6 +398,25 @@ export default function Thread({
     );
   }
 
+  const conversationSections = otherUser && messages.length > 0 && (
+    <>
+      <section
+        aria-label={t('Message feedback')}
+        className="panel panel-default tw:m-0 tw:p-3 tw:text-start tw:empty:hidden"
+      >
+        <ReferencePanel userToId={otherUser._id} compact />
+      </section>
+      {!removed && (
+        <section
+          aria-label={t('Meeting status')}
+          className="panel panel-default tw:m-0 tw:p-3 tw:text-start"
+        >
+          <MeetingCheckbox key={cacheKey} memberId={otherUser._id} />
+        </section>
+      )}
+    </>
+  );
+
   return (
     <section className="tw:page-container container-spacer">
       <div className="tw:grid-row">
@@ -438,14 +457,10 @@ export default function Thread({
                 />
               )}
               {!userHasReplied && showReply && <SafetyReminder />}
-              {otherUser && !removed && messages.length > 0 && isExtraSmall && (
-                <MeetingCheckbox
-                  key={`meeting-${cacheKey}`}
-                  memberId={otherUser._id}
-                />
-              )}
-              {messages.length > 0 && isExtraSmall && (
-                <ReferencePanel userToId={otherUser!._id} />
+              {isExtraSmall && conversationSections && (
+                <div className="tw:mx-3 tw:my-1 tw:grid tw:gap-1.5">
+                  {conversationSections}
+                </div>
               )}
               {!isBlocked && showQuickReply && (
                 <QuickReply
@@ -492,17 +507,7 @@ export default function Thread({
                 )}
               </Monkeybox>
             </QueryClientProvider>
-            {messages.length > 0 && (
-              <div className="panel panel-default tw:m-0 tw:p-3 tw:text-start">
-                <MeetingCheckbox
-                  key={`meeting-${cacheKey}`}
-                  memberId={otherUser._id}
-                />
-                <div className="tw:mt-3 tw:border-t tw:border-base-300 tw:pt-3">
-                  <ReferencePanel userToId={otherUser._id} compact />
-                </div>
-              </div>
-            )}
+            {conversationSections}
             <div className="tw:flex tw:flex-col tw:gap-3">
               <ReportMember username={otherUser.username as string} />
               <BlockMember

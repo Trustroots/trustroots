@@ -59,6 +59,12 @@ test.describe('seeded message flows', () => {
       'Have their messages felt kind and respectful?',
     );
     await expect(feedbackQuestion).toBeVisible();
+    const sections = page.getByRole('region', {
+      name: /^(Message feedback|Meeting status)$/,
+    });
+    await expect(sections).toHaveCount(2);
+    await expect(sections.first()).toHaveAccessibleName('Message feedback');
+    await expect(sections.last()).toHaveAccessibleName('Meeting status');
     await captureSection(
       feedbackQuestion.locator('..'),
       'conversation-feedback-desktop',
@@ -74,6 +80,9 @@ test.describe('seeded message flows', () => {
       'Have their messages felt kind and respectful?',
     );
     await expect(mobileFeedbackQuestion).toBeVisible();
+    await expect(sections).toHaveCount(2);
+    await expect(sections.first()).toHaveAccessibleName('Message feedback');
+    await expect(sections.last()).toHaveAccessibleName('Meeting status');
     await captureSection(
       mobileFeedbackQuestion.locator('..'),
       'conversation-feedback-mobile',
