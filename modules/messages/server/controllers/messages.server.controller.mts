@@ -742,6 +742,25 @@ service.thread = function (req, res) {
   res.json(messages.map(prepareMessageResponse));
 };
 
+function conversationQuery(
+  user: MessageUser,
+  otherUserId: string | Types.ObjectId,
+) {
+  return excludeBlockedUsers(
+    {
+      $or: [
+        { userFrom: user._id, userTo: otherUserId },
+        {
+          userFrom: otherUserId,
+          userTo: user._id,
+          shadowHidden: { $ne: true },
+        },
+      ],
+    },
+    user,
+  );
+}
+
 /** Read or update the authenticated member's private conversation marker. */
 service.metInRealLife = async function (req, res) {
   const user = authenticatedUser(req);
@@ -757,16 +776,9 @@ service.metInRealLife = async function (req, res) {
   }
   const otherUserObjectId = new mongoose.Types.ObjectId(otherUserId);
 
-  const hasConversation = await Message.exists({
-    $or: [
-      { userFrom: user._id, userTo: otherUserObjectId },
-      {
-        userFrom: otherUserObjectId,
-        userTo: user._id,
-        shadowHidden: { $ne: true },
-      },
-    ],
-  });
+  const hasConversation = await Message.exists(
+    conversationQuery(user, otherUserObjectId),
+  );
   if (!hasConversation) {
     return res.status(404).send({ message: 'Conversation not found.' });
   }
@@ -776,12 +788,12 @@ service.metInRealLife = async function (req, res) {
     if (value !== true) {
       return res.status(400).send({ message: 'metInRealLife must be true.' });
     }
-    const record = (await ConversationMet.findOneAndUpdate(
+    await ConversationMet.updateOne(
       { user: user._id, otherUser: otherUserObjectId },
       { $set: { metInRealLife: true } },
-      { upsert: true, new: true, setDefaultsOnInsert: true },
-    ).lean()) as { metInRealLife?: boolean } | null;
-    return res.json({ metInRealLife: Boolean(record?.metInRealLife) });
+      { upsert: true },
+    );
+    return res.json({ metInRealLife: true });
   }
 
   return res.json({
@@ -814,24 +826,7 @@ service.threadByUser = function (
 
   const query = req.query!;
   Message.paginate(
-    excludeBlockedUsers(
-      {
-        $or: [
-          {
-            userFrom: user._id,
-            userTo: userId,
-          },
-          {
-            userTo: user._id,
-            userFrom: userId,
-            shadowHidden: {
-              $ne: true,
-            },
-          },
-        ],
-      },
-      user,
-    ),
+    conversationQuery(user, userId),
     {
       page: query.page || 1,
       limit: query.limit || 20,

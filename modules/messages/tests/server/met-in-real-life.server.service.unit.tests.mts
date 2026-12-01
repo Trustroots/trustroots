@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
+import sinon from 'sinon';
+import { clearDatabase } from '../../../../testutils/server/data.server.testutil.mts';
+import type { ExperienceRecord } from '../../../experiences/server/models/experiences.server.model.mts';
+import type { ConversationMetRecord } from '../../server/models/conversation-met.server.model.mts';
+import {
+  effectiveMetInRealLife,
+  effectiveMetInRealLifeForPairs,
+} from '../../server/services/met-in-real-life.server.service.mts';
+
+const Experience = mongoose.model<ExperienceRecord>('Experience');
+const Marker = mongoose.model<ConversationMetRecord>('ConversationMet');
+const id = () => new mongoose.Types.ObjectId();
+
+describe('Effective meeting status', () => {
+  afterEach(() => sinon.restore());
+  afterEach(clearDatabase);
+
+  it('skips both lookups for an empty contact list', async () => {
+    const markers = sinon.spy(Marker, 'distinct');
+    const experiences = sinon.spy(Experience, 'find');
+    assert.deepEqual(await effectiveMetInRealLifeForPairs(id(), []), new Set());
+    sinon.assert.notCalled(markers);
+    sinon.assert.notCalled(experiences);
+  });
+
+  it('combines only visible evidence for the requested pairs', async () => {
+    const viewer = id();
+    const [
+      manual,
+      outgoing,
+      hosted,
+      guest,
+      hidden,
+      removed,
+      empty,
+      stranger,
+      unconfirmed,
+      outside,
+    ] = Array.from({ length: 10 }, id);
+    const peers = [
+      manual,
+      outgoing,
+      hosted,
+      guest,
+      hidden,
+      removed,
+      empty,
+      stranger,
+      unconfirmed,
+    ];
+    await Marker.create([
+      { user: viewer, otherUser: manual, metInRealLife: true },
+      { user: viewer, otherUser: outside, metInRealLife: true },
+      { user: viewer, otherUser: unconfirmed, metInRealLife: false },
+      { user: stranger, otherUser: hidden, metInRealLife: true },
+    ]);
+    const met = { met: true, host: false, guest: false };
+    await Experience.collection.insertMany([
+      { userFrom: viewer, userTo: outgoing, interactions: met, public: false },
+      {
+        userFrom: hosted,
+        userTo: viewer,
+        interactions: { host: true },
+        public: true,
+      },
+      {
+        userFrom: guest,
+        userTo: viewer,
+        interactions: { guest: true },
+        public: true,
+      },
+      { userFrom: hidden, userTo: viewer, interactions: met, public: false },
+      {
+        userFrom: viewer,
+        userTo: removed,
+        interactions: met,
+        public: true,
+        removedAt: new Date(),
+      },
+      {
+        userFrom: viewer,
+        userTo: empty,
+        interactions: { met: false, host: false, guest: false },
+        public: true,
+      },
+      { userFrom: hidden, userTo: stranger, interactions: met, public: true },
+      { userFrom: viewer, userTo: outside, interactions: met, public: true },
+      { userFrom: outside, userTo: viewer, interactions: met, public: true },
+    ]);
+    const find = sinon.spy(Experience, 'find');
+    assert.deepEqual(
+      await effectiveMetInRealLifeForPairs(viewer, peers),
+      new Set([manual, outgoing, hosted, guest].map(String)),
+    );
+    assert.deepEqual(find.firstCall.returnValue.projection(), {
+      userFrom: 1,
+      userTo: 1,
+    });
+    assert.equal(await effectiveMetInRealLife(viewer, String(manual)), true);
+    assert.equal(await effectiveMetInRealLife(hidden, viewer), true);
+    assert.equal(await effectiveMetInRealLife(viewer, hidden), false);
+  });
+});

@@ -1,78 +1,53 @@
 import mongoose, { type Types } from 'mongoose';
+import type { ExperienceRecord } from '../../../experiences/server/models/experiences.server.model.mts';
+import type { ConversationMetRecord } from '../models/conversation-met.server.model.mts';
 
 type Id = Types.ObjectId | string;
 
-interface MeetingMarker {
-  user: Types.ObjectId;
-  otherUser: Types.ObjectId;
-  metInRealLife: boolean;
-}
+const ConversationMet =
+  mongoose.model<ConversationMetRecord>('ConversationMet');
+const Experience = mongoose.model<ExperienceRecord>('Experience');
 
-interface MeetingExperience {
-  userFrom: Types.ObjectId;
-  userTo: Types.ObjectId;
-  public: boolean;
-  removedAt?: Date;
-  interactions: { met: boolean; guest: boolean; host: boolean };
-}
-
-const ConversationMet = mongoose.model<MeetingMarker>('ConversationMet');
-const Experience = mongoose.model<MeetingExperience>('Experience');
-
-function interactionQuery() {
-  return {
-    $or: [
-      { 'interactions.met': true },
-      { 'interactions.guest': true },
-      { 'interactions.host': true },
-    ],
-  };
-}
-
-export async function effectiveMetInRealLife(
-  viewerId: Id,
-  otherUserId: Id,
-): Promise<boolean> {
-  return (await effectiveMetInRealLifeForPairs(viewerId, [otherUserId])).has(
-    otherUserId.toString(),
+export async function effectiveMetInRealLife(viewerId: Id, peerId: Id) {
+  return (await effectiveMetInRealLifeForPairs(viewerId, [peerId])).has(
+    String(peerId),
   );
 }
 
 export async function effectiveMetInRealLifeForPairs(
   viewerId: Id,
-  otherUserIds: Id[],
+  peerIds: Id[],
 ): Promise<Set<string>> {
-  if (otherUserIds.length === 0) return new Set();
-  const markers = await ConversationMet.find({
-    user: viewerId,
-    otherUser: { $in: otherUserIds },
-    metInRealLife: true,
-  })
-    .select('otherUser')
-    .lean()
-    .exec();
-  const effective = new Set(markers.map(marker => marker.otherUser.toString()));
-  const experiences = await Experience.find({
-    $and: [
-      { removedAt: { $exists: false } },
-      interactionQuery(),
+  if (!peerIds.length) return new Set();
+  const [confirmed, experiences] = await Promise.all([
+    ConversationMet.distinct('otherUser', {
+      user: viewerId,
+      otherUser: { $in: peerIds },
+      metInRealLife: true,
+    }),
+    Experience.find(
       {
+        removedAt: { $exists: false },
         $or: [
-          { userFrom: viewerId, userTo: { $in: otherUserIds } },
-          { userFrom: { $in: otherUserIds }, userTo: viewerId, public: true },
+          { userFrom: viewerId, userTo: { $in: peerIds } },
+          { userTo: viewerId, userFrom: { $in: peerIds }, public: true },
+        ],
+        $and: [
+          {
+            $or: [
+              { 'interactions.met': true },
+              { 'interactions.guest': true },
+              { 'interactions.host': true },
+            ],
+          },
         ],
       },
-    ],
-  })
-    .select('userFrom userTo')
-    .lean()
-    .exec();
-  for (const experience of experiences) {
-    effective.add(
-      experience.userFrom.toString() === viewerId.toString()
-        ? experience.userTo.toString()
-        : experience.userFrom.toString(),
-    );
+      'userFrom userTo',
+    ).lean(),
+  ]);
+  const met = new Set(confirmed.map(String));
+  for (const { userFrom, userTo } of experiences) {
+    met.add(String(userFrom.equals(viewerId) ? userTo : userFrom));
   }
-  return effective;
+  return met;
 }

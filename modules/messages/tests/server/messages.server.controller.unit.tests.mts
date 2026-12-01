@@ -194,6 +194,18 @@ describe('Messages controller unit tests', () => {
   });
 
   describe('guards require an authenticated user', () => {
+    it('requires authentication to read a meeting confirmation', async () => {
+      const res = deferredResponse();
+      await messagesController.metInRealLife({}, res);
+      res.statusCode.should.equal(403);
+    });
+
+    it('requires a conversation member ID', async () => {
+      const res = deferredResponse();
+      await messagesController.metInRealLife({ user: {} }, res);
+      res.statusCode.should.equal(400);
+    });
+
     it('inbox responds with 403', async () => {
       const res = deferredResponse();
       messagesController.inbox({}, res);
