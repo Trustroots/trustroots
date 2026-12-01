@@ -241,7 +241,7 @@ describe('Messages controller unit tests', () => {
       );
       res.statusCode.should.equal(400);
       bodyField<string>(res.body, 'message').should.equal(
-        'metInRealLife must be true.',
+        'metInRealLife must be a boolean.',
       );
     });
 

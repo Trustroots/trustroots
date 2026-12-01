@@ -3,14 +3,15 @@ import mongoose from 'mongoose';
 import sinon from 'sinon';
 import { clearDatabase } from '../../../../testutils/server/data.server.testutil.mts';
 import type { ExperienceRecord } from '../../../experiences/server/models/experiences.server.model.mts';
-import type { ConversationMetRecord } from '../../server/models/conversation-met.server.model.mts';
+import type { RelationshipRecord } from '../../../core/server/models/relationship.server.model.mts';
 import {
+  setMetInRealLife,
   effectiveMetInRealLife,
   effectiveMetInRealLifeForPairs,
 } from '../../server/services/met-in-real-life.server.service.mts';
 
 const Experience = mongoose.model<ExperienceRecord>('Experience');
-const Marker = mongoose.model<ConversationMetRecord>('ConversationMet');
+const Marker = mongoose.model<RelationshipRecord>('Relationship');
 const User = mongoose.model('User');
 const id = () => new mongoose.Types.ObjectId();
 
@@ -24,6 +25,25 @@ describe('Effective meeting status', () => {
     assert.deepEqual(await effectiveMetInRealLifeForPairs(id(), []), new Set());
     sinon.assert.notCalled(markers);
     sinon.assert.notCalled(experiences);
+  });
+
+  it('preserves both answers when the members create the relationship concurrently', async () => {
+    const first = id();
+    const second = id();
+    await Promise.all([
+      setMetInRealLife(first, second, true),
+      setMetInRealLife(second, first, true),
+    ]);
+    assert.equal(await Marker.countDocuments(), 1);
+    assert.deepEqual(await effectiveMetInRealLife(second, first), {
+      confirmedByMe: true,
+      metInRealLife: true,
+    });
+    await setMetInRealLife(second, first, false);
+    assert.deepEqual(await effectiveMetInRealLife(first, second), {
+      confirmedByMe: true,
+      metInRealLife: false,
+    });
   });
 
   it('combines only visible evidence for the requested pairs', async () => {
@@ -74,16 +94,22 @@ describe('Effective meeting status', () => {
       })),
     );
     await Marker.create([
-      { user: viewer, otherUser: manual, metInRealLife: true },
-      { user: manual, otherUser: viewer, metInRealLife: true },
-      { user: viewer, otherUser: hosted, metInRealLife: true },
-      { user: viewer, otherUser: hidden, metInRealLife: true },
-      { user: viewer, otherUser: suspended, metInRealLife: true },
-      { user: viewer, otherUser: shadowbanned, metInRealLife: true },
-      { user: viewer, otherUser: outside, metInRealLife: true },
-      { user: viewer, otherUser: unconfirmed, metInRealLife: false },
-      { user: stranger, otherUser: hidden, metInRealLife: true },
-      { user: falseInteraction, otherUser: viewer, metInRealLife: true },
+      {
+        firstMember: viewer,
+        secondMember: manual,
+        firstMet: true,
+        secondMet: true,
+      },
+      ...[hosted, hidden, suspended, shadowbanned, outside].map(
+        secondMember => ({
+          firstMember: viewer,
+          secondMember,
+          firstMet: true,
+        }),
+      ),
+      { firstMember: viewer, secondMember: unconfirmed, firstMet: false },
+      { firstMember: hidden, secondMember: stranger, secondMet: true },
+      { firstMember: viewer, secondMember: falseInteraction, secondMet: true },
     ]);
     const met = { met: true, host: false, guest: false };
     await Experience.collection.insertMany([
@@ -143,8 +169,10 @@ describe('Effective meeting status', () => {
       userTo: 1,
     });
     assert.deepEqual(markerFind.firstCall.returnValue.projection(), {
-      user: 1,
-      otherUser: 1,
+      firstMember: 1,
+      secondMember: 1,
+      firstMet: 1,
+      secondMet: 1,
     });
     const populateOptions = find.firstCall.returnValue.mongooseOptions()
       .populate as

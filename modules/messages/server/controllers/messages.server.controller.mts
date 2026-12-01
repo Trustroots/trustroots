@@ -21,7 +21,7 @@ import userMiniService, {
   visibleMeetingMemberIds,
 } from '../../../users/server/services/user-mini.server.service.mts';
 import {
-  confirmMetInRealLife,
+  setMetInRealLife,
   effectiveMetInRealLife,
 } from '../services/met-in-real-life.server.service.mts';
 import type {
@@ -792,10 +792,12 @@ service.metInRealLife = async function (req, res) {
 
   if (req.method === 'PUT') {
     const value = req.body?.metInRealLife;
-    if (value !== true) {
-      return res.status(400).send({ message: 'metInRealLife must be true.' });
+    if (typeof value !== 'boolean') {
+      return res
+        .status(400)
+        .send({ message: 'metInRealLife must be a boolean.' });
     }
-    await confirmMetInRealLife(user._id, otherUserObjectId);
+    await setMetInRealLife(user._id, otherUserObjectId, value);
   }
 
   return res.json(await effectiveMetInRealLife(user._id, otherUserObjectId));

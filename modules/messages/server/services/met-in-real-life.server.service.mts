@@ -1,31 +1,41 @@
 import mongoose, { type Types } from 'mongoose';
 import { restrictedMessagingRoles } from '../../../core/server/services/user-roles.server.service.mts';
 import type { ExperienceRecord } from '../../../experiences/server/models/experiences.server.model.mts';
-import type { ConversationMetRecord } from '../models/conversation-met.server.model.mts';
+import type { RelationshipRecord } from '../../../core/server/models/relationship.server.model.mts';
 
 type Id = Types.ObjectId | string;
 
-const ConversationMet =
-  mongoose.model<ConversationMetRecord>('ConversationMet');
+const Relationship = mongoose.model<RelationshipRecord>('Relationship');
 const Experience = mongoose.model<ExperienceRecord>('Experience');
 
 let pairIndexReady: Promise<void> | undefined;
 
-export async function confirmMetInRealLife(
+export async function setMetInRealLife(
   user: Types.ObjectId,
   otherUser: Types.ObjectId,
+  metInRealLife: boolean,
 ) {
   // Production disables automatic indexing. Gate upserts on the unique index.
-  pairIndexReady ??= ConversationMet.createIndexes().catch((error: unknown) => {
+  pairIndexReady ??= Relationship.createIndexes().catch((error: unknown) => {
     pairIndexReady = undefined;
     throw error;
   });
   await pairIndexReady;
-  await ConversationMet.updateOne(
-    { user, otherUser },
-    { $set: { metInRealLife: true } },
+  const first = user.toHexString() < otherUser.toHexString();
+  await Relationship.updateOne(
+    {
+      firstMember: first ? user : otherUser,
+      secondMember: first ? otherUser : user,
+    },
+    { $set: { [first ? 'firstMet' : 'secondMet']: metInRealLife } },
     { upsert: true },
   );
+}
+
+// An absent answer inherits Experience evidence. A withdrawal overrides it.
+function applyAnswer(confirmed: Set<string>, peerId: string, answer?: boolean) {
+  if (answer === true) confirmed.add(peerId);
+  if (answer === false) confirmed.delete(peerId);
 }
 
 async function confirmations(viewerId: Id, peerIds: Id[]) {
@@ -33,15 +43,14 @@ async function confirmations(viewerId: Id, peerIds: Id[]) {
   const peer = new Set<string>();
   if (peerIds.length) {
     const [markers, experiences] = await Promise.all([
-      ConversationMet.find(
+      Relationship.find(
         {
-          metInRealLife: true,
           $or: [
-            { user: viewerId, otherUser: { $in: peerIds } },
-            { otherUser: viewerId, user: { $in: peerIds } },
+            { firstMember: viewerId, secondMember: { $in: peerIds } },
+            { secondMember: viewerId, firstMember: { $in: peerIds } },
           ],
         },
-        'user otherUser',
+        'firstMember secondMember firstMet secondMet',
       ).lean(),
       Experience.find(
         {
@@ -74,9 +83,14 @@ async function confirmations(viewerId: Id, peerIds: Id[]) {
       if (String(author) === String(viewerId)) own.add(String(recipient));
       else peer.add(String(author));
     }
-    for (const marker of markers) record(marker.user, marker.otherUser);
     for (const { userFrom, userTo } of experiences) {
       if (userFrom) record(userFrom._id, userTo);
+    }
+    for (const { firstMember, secondMember, firstMet, secondMet } of markers) {
+      const firstIsViewer = String(firstMember) === String(viewerId);
+      const peerId = String(firstIsViewer ? secondMember : firstMember);
+      applyAnswer(own, peerId, firstIsViewer ? firstMet : secondMet);
+      applyAnswer(peer, peerId, firstIsViewer ? secondMet : firstMet);
     }
   }
   return { own, peer };

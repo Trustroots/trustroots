@@ -49,7 +49,7 @@ Build the unique member-pair index from the production Compose directory before
 serving traffic on a new deployment.
 
 ```bash
-docker compose exec -T webapp node ./bin/db-maintenance/ensure-indexes.mts ConversationMet
+docker compose exec -T webapp node ./bin/db-maintenance/ensure-indexes.mts Relationship
 ```
 
 The web app also ensures the index before the first confirmation write.

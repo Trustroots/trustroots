@@ -182,12 +182,10 @@ describe('Contact CRUD tests', function () {
         });
     });
     it('shows mutual meetings to eligible viewers of either contact list', async function () {
-      const marker = mongoose.model('ConversationMet');
-      await marker.create({
-        user: user2Id,
-        otherUser: user3Id,
-        metInRealLife: true,
-      });
+      const relationship = mongoose.model('Relationship');
+      const [firstMember, secondMember] = [user2Id, user3Id].map(String).sort();
+      const pair = { firstMember, secondMember };
+      await relationship.create({ ...pair, firstMet: true });
       async function badge(owner: UserDocument, peer: UserDocument) {
         const { body } = await agent
           .get('/api/contacts/' + owner._id)
@@ -197,11 +195,7 @@ describe('Contact CRUD tests', function () {
         )?.metInRealLife;
       }
       should(await badge(user2, user3)).equal(false);
-      await marker.create({
-        user: user3Id,
-        otherUser: user2Id,
-        metInRealLife: true,
-      });
+      await relationship.updateOne(pair, { $set: { secondMet: true } });
       should(await badge(user2, user3)).equal(true);
       should(await badge(user3, user2)).equal(true);
       for (const [blocker, blocked] of [

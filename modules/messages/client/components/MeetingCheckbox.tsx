@@ -5,14 +5,14 @@ import MeetingHandshakeIcon from '@/modules/core/client/components/MeetingHandsh
 import MetInRealLife from '@/modules/core/client/components/MetInRealLife';
 import { Button } from '@trustroots/ui/Button';
 import {
-  type ConversationMetInRealLife,
+  type MeetingStatus,
   fetchMetInRealLife,
-  confirmMetInRealLife,
+  setMetInRealLife,
 } from '@/modules/messages/client/api/messages.api';
 
 export default function MeetingCheckbox({ memberId }: { memberId: string }) {
   const { t } = useTranslation('messages');
-  const [status, setStatus] = useState<ConversationMetInRealLife | null>(null);
+  const [status, setStatus] = useState<MeetingStatus | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<'load' | 'save' | 'unavailable' | null>(
     null,
@@ -35,11 +35,11 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
     void load();
   }, [memberId]);
 
-  async function confirm() {
+  async function save(confirmed: boolean) {
     setError(null);
     setBusy(true);
     try {
-      setStatus(await confirmMetInRealLife(memberId));
+      setStatus(await setMetInRealLife(memberId, confirmed));
     } catch {
       setError('save');
     } finally {
@@ -48,18 +48,6 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
   }
 
   if (error === 'unavailable') return null;
-  if (status?.metInRealLife) return <MetInRealLife />;
-  if (status?.confirmedByMe)
-    return (
-      <span
-        role="status"
-        className="tw:inline-flex tw:items-center tw:gap-2 tw:text-muted"
-      >
-        <MeetingHandshakeIcon />
-        {t('Waiting for confirmation')}
-      </span>
-    );
-
   return (
     <div>
       <label className="tw:m-0 tw:flex tw:min-h-11 tw:cursor-pointer tw:items-center tw:gap-2 tw:rounded-md tw:px-2 tw:hover:bg-brand-primary/10 tw:focus-within:outline-2 tw:focus-within:outline-brand-primary">
@@ -70,11 +58,24 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
         <input
           type="checkbox"
           className="tw:m-0 tw:size-5 tw:shrink-0 tw:accent-brand-primary"
-          checked={false}
+          checked={status?.confirmedByMe ?? false}
           disabled={busy || status === null}
-          onChange={() => void confirm()}
+          onChange={event => void save(event.target.checked)}
         />
       </label>
+      {status?.metInRealLife ? (
+        <MetInRealLife />
+      ) : (
+        status?.confirmedByMe && (
+          <span
+            role="status"
+            className="tw:inline-flex tw:items-center tw:gap-2 tw:text-muted"
+          >
+            <MeetingHandshakeIcon />
+            {t('Waiting for confirmation')}
+          </span>
+        )
+      )}
       <small className="tw:mt-1 tw:block tw:px-2 tw:text-muted">
         {t('Once you both confirm, Trustroots members can see you’ve met.')}
       </small>

@@ -65,7 +65,9 @@ test.describe('seeded message flows', () => {
     await expect(sections).toHaveCount(2);
     await expect(sections.first()).toHaveAccessibleName('Message feedback');
     await expect(sections.last()).toHaveAccessibleName('Meeting status');
-    await expect(sections.last()).toHaveText('Met in real life');
+    await expect(
+      sections.last().getByText('Met in real life', { exact: true }),
+    ).toBeVisible();
     await captureSection(
       feedbackQuestion.locator('..'),
       'conversation-feedback-desktop',
@@ -84,7 +86,9 @@ test.describe('seeded message flows', () => {
     await expect(sections).toHaveCount(2);
     await expect(sections.first()).toHaveAccessibleName('Message feedback');
     await expect(sections.last()).toHaveAccessibleName('Meeting status');
-    await expect(sections.last()).toHaveText('Met in real life');
+    await expect(
+      sections.last().getByText('Met in real life', { exact: true }),
+    ).toBeVisible();
     await captureSection(
       mobileFeedbackQuestion.locator('..'),
       'conversation-feedback-mobile',
@@ -137,7 +141,9 @@ test.describe('seeded message flows', () => {
       page.getByText('Have their messages felt kind and respectful?'),
     ).toBeVisible();
     const meetingStatus = page.getByRole('region', { name: 'Meeting status' });
-    await expect(meetingStatus).toHaveText('Met in real life');
+    await expect(
+      meetingStatus.getByText('Met in real life', { exact: true }),
+    ).toBeVisible();
     await captureSection(meetingStatus, 'conversation-meeting-badge-mobile');
     await expect(page.getByRole('textbox').last()).toBeVisible();
     await expect(page.locator('#messageReplySubmit')).toBeVisible();
@@ -153,7 +159,7 @@ test.describe('seeded message flows', () => {
       request,
     }, testInfo) => {
       annotateFeature(testInfo, 'messages.thread-open', [
-        'An established meeting appears as a read-only indicator.',
+        'An established meeting appears when both participants confirm.',
       ]);
       const member = createUser();
       const { _id } = await registerViaApi(request, member);
@@ -211,7 +217,7 @@ test.describe('seeded message flows', () => {
           'conversation-meeting-waiting',
         );
       }
-      await expect(question).toHaveCount(0);
+      await expect(question).toBeChecked();
       await signInViaApi(page, page.request, member);
       await page.goto(`/messages/${viewer.username}`);
       await expect(question).toBeEnabled();
@@ -220,7 +226,7 @@ test.describe('seeded message flows', () => {
       await signInViaApi(page, page.request, viewer);
       await page.goto(`/messages/${member.username}`);
       await expect(indicator).toBeVisible();
-      await expect(question).toHaveCount(0);
+      await expect(question).toBeChecked();
       if (source === 'confirmation') {
         await captureSection(
           page.getByRole('region', { name: 'Meeting status' }),
@@ -245,6 +251,24 @@ test.describe('seeded message flows', () => {
       await expect(
         page.getByText(/Older contacts may have no badge/),
       ).toBeVisible();
+      await signInViaApi(page, page.request, viewer);
+      await page.goto(`/messages/${member.username}`);
+      await expect(question).toBeChecked();
+      await question.click();
+      await expect(question).not.toBeChecked();
+      await expect(indicator).toHaveCount(0);
+      await page.reload();
+      await expect(question).toBeEnabled();
+      await expect(question).not.toBeChecked();
+      await signInViaApi(page, page.request, member);
+      await page.goto(`/messages/${viewer.username}`);
+      await expect(question).toBeChecked();
+      await expect(waiting).toBeVisible();
+      await page.goto(`/profile/${viewer.username}/contacts`);
+      await expect(contact).toBeVisible();
+      await expect(
+        contact.getByText('Met in real life', { exact: true }),
+      ).toHaveCount(0);
     });
   }
 

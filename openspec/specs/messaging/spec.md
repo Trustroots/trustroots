@@ -461,9 +461,9 @@ The desktop conversation summary SHALL show the same approximate hosting or meet
 - **WHEN** the other member's offer provides no visible hosting or meeting area
 - **THEN** the summary omits the map and continues to display any living-location text
 
-### Requirement: One-time meeting confirmation
+### Requirement: Shared relationship meeting answers
 
-The conversation SHALL accept a permanent confirmation from each participant independently. A published, non-removed Experience recording meeting, hosting or being hosted SHALL count for its author. The conversation and both participants’ contact lists SHALL show the meeting badge only once both have confirmed.
+The conversation SHALL accept a confirmation or withdrawal from each participant independently. A published, non-removed Experience recording meeting, hosting or being hosted SHALL count for its author until they explicitly set their answer. The conversation and both participants’ contact lists SHALL show the meeting badge only once both have confirmed.
 
 #### Scenario: Experience already records a meeting
 
@@ -473,7 +473,7 @@ The conversation SHALL accept a permanent confirmation from each participant ind
 #### Scenario: Member recognises a contact
 
 - **WHEN** each participant has confirmed using either method
-- **THEN** both see the read-only meeting badge
+- **THEN** both see the meeting badge
 
 #### Scenario: Member gives private message feedback
 
@@ -494,3 +494,8 @@ The conversation SHALL accept a permanent confirmation from each participant ind
 
 - **WHEN** a meeting Experience is unpublished or removed
 - **THEN** it does not count towards either participant’s confirmation
+
+#### Scenario: Either member withdraws
+
+- **WHEN** a member withdraws an answer
+- **THEN** the shared badge disappears, their peer retains their own answer, and either member can confirm again

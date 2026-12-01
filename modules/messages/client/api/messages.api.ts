@@ -16,7 +16,7 @@ export type MessageUser = MessageMember;
 export type Message = MessagePayload;
 export type { MessageThreadSummary };
 
-export type ConversationMetInRealLife = {
+export type MeetingStatus = {
   confirmedByMe: boolean;
   metInRealLife: boolean;
 };
@@ -74,17 +74,17 @@ export async function markRead(messageIds: string[]): Promise<void> {
 }
 
 export async function fetchMetInRealLife(userId: string) {
-  const { data } = await axios.get<ConversationMetInRealLife>(
+  const { data } = await axios.get<MeetingStatus>(
     `/api/messages/${userId}/met-in-real-life`,
   );
   return data;
 }
 
-export async function confirmMetInRealLife(userId: string) {
-  const { data } = await axios.put<ConversationMetInRealLife>(
+export async function setMetInRealLife(userId: string, metInRealLife: boolean) {
+  const { data } = await axios.put<MeetingStatus>(
     `/api/messages/${userId}/met-in-real-life`,
     {
-      metInRealLife: true,
+      metInRealLife,
     },
   );
   return data;

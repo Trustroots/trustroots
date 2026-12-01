@@ -24,7 +24,7 @@ const User = mongoose.model('User') as unknown as UserModel;
 const Message = mongoose.model('Message') as MessageModel;
 const Thread = mongoose.model('Thread') as ThreadModel;
 const Experience = mongoose.model('Experience');
-const ConversationMet = mongoose.model('ConversationMet');
+const Relationship = mongoose.model('Relationship');
 
 /**
  * Globals
@@ -1433,16 +1433,19 @@ describe('Message CRUD tests', function () {
       .expect({ confirmedByMe: false, metInRealLife: false });
     const confirmMeeting = () =>
       agent.put(markerUrl).send({ metInRealLife: true });
-    const pair = { user: userFromId, otherUser: userToId };
+    const [firstMember, secondMember] = [userFromId, userToId]
+      .map(String)
+      .sort();
+    const pair = { firstMember, secondMember };
 
     // Match production at first use, where automatic indexing is disabled.
-    await ConversationMet.collection.dropIndex('user_1_otherUser_1');
+    await Relationship.collection.dropIndex('firstMember_1_secondMember_1');
     const createIndexes = sinon
-      .stub(ConversationMet, 'createIndexes')
+      .stub(Relationship, 'createIndexes')
       .rejects(new Error('Index unavailable'));
     try {
       await confirmMeeting().expect(500);
-      should(await ConversationMet.countDocuments(pair)).equal(0);
+      should(await Relationship.countDocuments(pair)).equal(0);
     } finally {
       createIndexes.restore();
     }
@@ -1452,11 +1455,12 @@ describe('Message CRUD tests', function () {
         .expect(200)
         .expect({ confirmedByMe: true, metInRealLife: false });
     await Promise.all([confirmSuccessfully(), confirmSuccessfully()]);
-    const indexes = await ConversationMet.collection.indexes();
+    const indexes = await Relationship.collection.indexes();
     should(
-      indexes.find(index => index.name === 'user_1_otherUser_1')?.unique,
+      indexes.find(index => index.name === 'firstMember_1_secondMember_1')
+        ?.unique,
     ).equal(true);
-    should(await ConversationMet.countDocuments(pair)).equal(1);
+    should(await Relationship.countDocuments(pair)).equal(1);
     await agent
       .get(markerUrl)
       .expect(200)
@@ -1465,11 +1469,12 @@ describe('Message CRUD tests', function () {
       .put('/api/messages/' + userToId + '/met-in-real-life')
       .send({ metInRealLife: 'yes' })
       .expect(400)
-      .expect({ message: 'metInRealLife must be true.' });
+      .expect({ message: 'metInRealLife must be a boolean.' });
     await agent
       .put('/api/messages/' + userToId + '/met-in-real-life')
       .send({ metInRealLife: false })
-      .expect(400);
+      .expect(200)
+      .expect({ confirmedByMe: false, metInRealLife: false });
 
     const recipientAgent: TestAgent = request.agent(app);
     await recipientAgent
@@ -1521,6 +1526,20 @@ describe('Message CRUD tests', function () {
       .expect({ confirmedByMe: true, metInRealLife: true });
     await agent
       .get('/api/messages/' + userToId + '/met-in-real-life')
+      .expect(200)
+      .expect({ confirmedByMe: true, metInRealLife: true });
+    await agent
+      .put('/api/messages/' + userToId + '/met-in-real-life')
+      .send({ metInRealLife: false, user: userToId })
+      .expect(200)
+      .expect({ confirmedByMe: false, metInRealLife: false });
+    await recipient
+      .get(url)
+      .expect(200)
+      .expect({ confirmedByMe: true, metInRealLife: false });
+    await agent
+      .put('/api/messages/' + userToId + '/met-in-real-life')
+      .send({ metInRealLife: true })
       .expect(200)
       .expect({ confirmedByMe: true, metInRealLife: true });
   });

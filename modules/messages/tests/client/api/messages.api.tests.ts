@@ -9,7 +9,7 @@ import {
   previewMessage,
   sendMessage,
   unreadCount,
-  confirmMetInRealLife,
+  setMetInRealLife,
   type MessageThreadSummary,
 } from '@/modules/messages/client/api/messages.api';
 import {
@@ -44,7 +44,7 @@ describe('messages api', () => {
 
     const pending = { confirmedByMe: true, metInRealLife: false };
     mockedAxios.put.mockResolvedValueOnce({ data: pending });
-    await expect(confirmMetInRealLife('user-1')).resolves.toEqual(pending);
+    await expect(setMetInRealLife('user-1', true)).resolves.toEqual(pending);
     expect(mockedAxios.put).toHaveBeenCalledWith(
       '/api/messages/user-1/met-in-real-life',
       { metInRealLife: true },
