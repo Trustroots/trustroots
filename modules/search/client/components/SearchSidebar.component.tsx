@@ -40,6 +40,7 @@ interface SearchSidebarProps extends SearchSidebarResultsPassthrough {
   onTabSelect: (tab: 'filters' | 'results') => void;
   onlineInPast6Months: boolean;
   onOnlineInPast6MonthsChange: () => void;
+  selectedQueryRef?: React.RefObject<string | undefined>;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   visibleMapCounts?: VisibleMapCounts;
@@ -56,6 +57,7 @@ export default function SearchSidebar({
   onTabSelect,
   onlineInPast6Months,
   onOnlineInPast6MonthsChange,
+  selectedQueryRef,
   searchQuery,
   setSearchQuery,
   visibleMapCounts,
@@ -76,6 +78,7 @@ export default function SearchSidebar({
         <SearchPlaceInput
           onPlaceQueryChange={onPlaceQueryChange}
           onPlaceSearch={onPlaceSearch}
+          selectedQueryRef={selectedQueryRef}
           searchQuery={searchQuery}
           setSearchQuery={setSearchQuery}
         />

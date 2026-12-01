@@ -28,6 +28,7 @@ interface SearchPlaceInputProps {
     type: 'bounds' | 'center',
     city?: CitySearch,
   ) => void;
+  selectedQueryRef?: React.RefObject<string | undefined>;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
 }
@@ -36,6 +37,7 @@ export default function SearchPlaceInput({
   id = 'search-query',
   onPlaceQueryChange,
   onPlaceSearch,
+  selectedQueryRef: sharedSelectedQueryRef,
   searchQuery,
   setSearchQuery,
 }: SearchPlaceInputProps) {
@@ -46,7 +48,8 @@ export default function SearchPlaceInput({
   );
   const [isOpen, setIsOpen] = useState(false);
   const skipSuggestionsRef = useRef(false);
-  const selectedQueryRef = useRef<string | undefined>(undefined);
+  const localSelectedQueryRef = useRef<string | undefined>(undefined);
+  const selectedQueryRef = sharedSelectedQueryRef ?? localSelectedQueryRef;
   const suggestionRequestRef = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -86,12 +89,11 @@ export default function SearchPlaceInput({
     // A parent can clear the query after a map location request. Ignore any
     // suggestions that were already in flight for the previous query.
     suggestionRequestRef.current += 1;
-    const wasSelected = searchQuery === selectedQueryRef.current;
-    selectedQueryRef.current = undefined;
-    if (!wasSelected) {
+    if (searchQuery !== selectedQueryRef.current) {
+      selectedQueryRef.current = undefined;
       loadSuggestions(searchQuery);
     }
-  }, [loadSuggestions, searchQuery]);
+  }, [loadSuggestions, searchQuery, selectedQueryRef]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
