@@ -94,6 +94,11 @@ private sealed interface KeyConfirmation {
     data object UnlinkProfile : KeyConfirmation
 }
 
+private data class RemoteProfileConfirmation(
+    val proof: RemoteProfileProof,
+    val replacesExistingKey: Boolean,
+)
+
 @Suppress("DEPRECATION") // System credential activity also supports API 26–29.
 internal fun deviceCredentialPrompt(context: Context, title: String, message: String): Intent? =
     context.getSystemService(KeyguardManager::class.java)?.createConfirmDeviceCredentialIntent(title, message)
@@ -114,7 +119,7 @@ private fun NostrKeyDialog(
     var publicKey by remember { mutableStateOf<String?>(null) }
     var linkedKey by remember { mutableStateOf<Result<String?>?>(null) }
     var bunker by remember(store) { mutableStateOf("") }
-    var remoteProof by remember(store) { mutableStateOf<RemoteProfileProof?>(null) }
+    var remoteConfirmation by remember(store) { mutableStateOf<RemoteProfileConfirmation?>(null) }
     var input by remember { mutableStateOf("") }
     var secret by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<Int?>(null) }
@@ -184,7 +189,7 @@ private fun NostrKeyDialog(
         busy = true
         scope.launch {
             val result = runCatching {
-                val proof = remote?.signed ?: npub?.let { key ->
+                val proof = if (remote != null) remote.signed else npub?.let { key ->
                     val event = api.nostrProfileChallenge(session, key)
                     withContext(Dispatchers.IO) { store.signProfileChallenge(event, api.backendURL, key) }
                 }
@@ -205,16 +210,16 @@ private fun NostrKeyDialog(
     }
 
     val secure = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)
-    val remote = remoteProof
+    val remote = remoteConfirmation
     if (remote != null) {
-        AlertDialog(onDismissRequest = { remoteProof = null },
+        AlertDialog(onDismissRequest = { remoteConfirmation = null },
             title = { Text(stringResource(R.string.nostr_remote_link)) },
-            text = { Text(remote.npub) },
+            text = { Text(remote.proof.npub) },
             confirmButton = { TextButton(onClick = {
-                remoteProof = null
-                updateProfile(remote.npub, remote)
-            }) { Text(stringResource(if (linkedKey?.getOrNull() == null) R.string.nostr_save_external_profile else R.string.nostr_replace_profile)) } },
-            dismissButton = { TextButton(onClick = { remoteProof = null }) { Text(stringResource(R.string.cancel)) } },
+                remoteConfirmation = null
+                updateProfile(remote.proof.npub, remote.proof)
+            }) { Text(stringResource(if (remote.replacesExistingKey) R.string.nostr_replace_profile else R.string.nostr_save_external_profile)) } },
+            dismissButton = { TextButton(onClick = { remoteConfirmation = null }) { Text(stringResource(R.string.cancel)) } },
             properties = secure)
         return
     }
@@ -280,7 +285,10 @@ private fun NostrKeyDialog(
                                 }
                             }
                             coroutineContext.ensureActive()
-                            result.fold({ remoteProof = it }, { error = R.string.nostr_profile_update_error })
+                            result.fold(
+                                onSuccess = { remoteConfirmation = RemoteProfileConfirmation(it, current != null) },
+                                onFailure = { error = R.string.nostr_profile_update_error },
+                            )
                             busy = false
                         }
                     }) { Text(stringResource(R.string.nostr_remote_link)) }
