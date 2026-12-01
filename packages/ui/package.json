@@ -10,6 +10,7 @@
   },
   "exports": {
     "./globals.css": "./src/globals.css",
+    "./CardLink": "./src/components/CardLink.tsx",
     "./Button": "./src/components/Button.tsx",
     "./ButtonGroup": "./src/components/ButtonGroup.tsx",
     "./Alert": "./src/components/Alert.tsx",

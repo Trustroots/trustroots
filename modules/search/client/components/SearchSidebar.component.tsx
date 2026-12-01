@@ -91,7 +91,18 @@ export default function SearchSidebar({
               <i className="icon-sliders"></i> Filters
             </span>
           </Tab>
-          <Tab value="results">Results</Tab>
+          <Tab
+            value="results"
+            onClick={
+              resultsProps.offer ||
+              resultsProps.isLoadingOffer ||
+              resultsProps.communityNote
+                ? resultsProps.onBackToOffers
+                : undefined
+            }
+          >
+            Results
+          </Tab>
         </TabsList>
         <TabsPanel
           aria-label={`Search filters${
