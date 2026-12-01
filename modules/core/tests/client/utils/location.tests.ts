@@ -68,6 +68,7 @@ describe('location utils', () => {
     expect(
       getCitySearch({ id: 'place.sample', trTitle: 'Sample', center: [0, 0] }),
     ).toEqual({
+      placeId: 'place.sample',
       name: 'Sample',
       centre: { lat: 0, lng: 0 },
       bounds: {

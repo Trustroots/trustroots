@@ -9,6 +9,7 @@ export interface MapBounds {
 }
 
 export interface CitySearch {
+  placeId?: string;
   name: string;
   bounds: MapBounds;
   centre: MapPoint;
@@ -119,7 +120,7 @@ export function getCitySearch(
       Math.max(-180, centre.lng - longitudeMargin),
     );
 
-  return { name: feature.trTitle, bounds, centre };
+  return { placeId: feature.id, name: feature.trTitle, bounds, centre };
 }
 
 export function shortTitle(geolocation: Geolocation): string {

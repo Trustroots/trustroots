@@ -1786,3 +1786,86 @@ test('connections search includes positive Experiences and respects negative one
     });
   }
 });
+
+test('members publish, discover and withdraw a visit from city results', async ({
+  page,
+  browser,
+  baseURL,
+}, testInfo) => {
+  const town = 'Example Bay';
+  const nextYear = new Date().getUTCFullYear() + 1;
+  const arrival = nextYear + '-04-12';
+  const departure = nextYear + '-04-16';
+  async function visits(tab: Page) {
+    await tab.route('https://api.mapbox.com/geocoding/**', route =>
+      route.fulfill({
+        json: {
+          features: [
+            { id: 'place.visit-test', text: town, center: [-8.61, 41.15] },
+          ],
+        },
+      }),
+    );
+    await tab.goto('/search');
+    await tab.evaluate(() => {
+      Reflect.set(Reflect.get(window, 'settings'), 'mapbox', {
+        publicKey: 'test-geocoding-token',
+      });
+    });
+    await tab
+      .getByPlaceholder('Search Places')
+      .filter({ visible: true })
+      .fill(town);
+    await tab.getByRole('button', { name: town, exact: true }).click();
+    await tab
+      .getByRole('button', { name: 'Upcoming visits to ' + town })
+      .click();
+    return tab.getByRole('region', { name: 'Upcoming visits' });
+  }
+  const owner = await visits(page);
+  await owner.getByRole('button', { name: 'Add my visit' }).click();
+  await owner.getByLabel('Arrival').fill(arrival);
+  await owner.getByLabel('Departure').fill(departure);
+  await expect(owner.getByText(/Signed-in members can see/)).toBeVisible();
+  await owner.getByLabel('Departure').blur();
+  await owner.screenshot({ path: testInfo.outputPath('publish-visit.png') });
+  await owner.getByRole('button', { name: 'Publish visit' }).click();
+  await expect(
+    owner.getByRole('button', { name: 'Withdraw my visit' }),
+  ).toBeVisible();
+  const context = await createIsolatedContext(browser, baseURL);
+  try {
+    const host = await context.newPage();
+    await signInViaApi(host, context.request, alice);
+    const list = await visits(host);
+    await list.getByLabel('From', { exact: true }).fill(departure);
+    await list.getByLabel('Until', { exact: true }).fill(departure);
+    await list.getByLabel('Until', { exact: true }).blur();
+    const message = list.getByRole('link', { name: /Message / });
+    await expect(message).toHaveAttribute(
+      'href',
+      '/messages/' + berlin.username,
+    );
+    await list.screenshot({
+      path: testInfo.outputPath('upcoming-visits-desktop.png'),
+    });
+    await host.setViewportSize({ width: 390, height: 844 });
+    await list.screenshot({
+      path: testInfo.outputPath('upcoming-visits-mobile.png'),
+    });
+    await message.click();
+    await expect(host).toHaveURL(
+      new RegExp('/messages/' + berlin.username + '$'),
+    );
+    await owner.getByRole('button', { name: 'Withdraw my visit' }).click();
+    await expect(
+      owner.getByText('Your visit has been withdrawn.'),
+    ).toBeVisible();
+    await host.setViewportSize({ width: 1280, height: 800 });
+    await expect(
+      (await visits(host)).getByText('No published visits match these dates.'),
+    ).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});

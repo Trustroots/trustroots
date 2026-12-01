@@ -12,6 +12,7 @@ import mobile from '../../modules/mobile/server/index.mts';
 import offers from '../../modules/offers/server/index.mts';
 import pages from '../../modules/pages/server/index.mts';
 import referencesThread from '../../modules/references-thread/server/index.mts';
+import search from '../../modules/search/server/index.mts';
 import sparkpost from '../../modules/sparkpost/server/index.mts';
 import statistics from '../../modules/statistics/server/index.mts';
 import support from '../../modules/support/server/index.mts';
@@ -37,6 +38,7 @@ const modules: readonly ServerModule[] = [
   offers,
   pages,
   referencesThread,
+  search,
   sparkpost,
   statistics,
   support,
