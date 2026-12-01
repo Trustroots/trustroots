@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextContains
@@ -16,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -217,11 +220,14 @@ class HostingDescriptionAcknowledgementJourneyTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("hostingGuests").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("hostingDescriptionAcknowledgement").assertDoesNotExist()
         compose.onNodeWithTag("hostingModeToggle").performClick()
+        compose.onNodeWithTag("hostingModeToggle").assertIsOff()
         compose.onNodeWithTag("messageComposer").performTextInput("Ordinary note.")
-        compose.onNodeWithContentDescription("Send").performClick()
+        compose.onNodeWithTag("messageComposer").assertTextContains("Ordinary note.")
+        compose.onNodeWithContentDescription("Send").assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(10_000) { local.requests.any { it.method == "POST" } }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("outgoingMessage").fetchSemanticsNodes().isNotEmpty() }
         val sent = JSONObject(local.requests.single { it.method == "POST" }.body)
+        assertEquals("Ordinary note.", sent.getString("content"))
         assertFalse(sent.has("hostingDetails"))
         assertFalse(sent.has("hostingDescriptionAcknowledged"))
     }

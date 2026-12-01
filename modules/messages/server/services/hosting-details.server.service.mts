@@ -3,7 +3,7 @@ import type { HostingDetails } from '../../shared/messages.js';
 function isCalendarDate(value: unknown): value is string {
   if (
     typeof value !== 'string' ||
-    !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+    value.length !== 10 ||
     value.startsWith('0000-')
   )
     return false;

@@ -196,15 +196,15 @@ export default function ThreadReply({
           ...(departure ? { departure } : {}),
         }
       : undefined;
-    const sent = hostingMode
-      ? await onSend(
+    const sent = await (hostingMode
+      ? onSend(
           content,
           hostingDetails,
           hostingContext?.acknowledgementRequired
             ? hostingDescriptionAcknowledged
             : undefined,
         )
-      : await onSend(content);
+      : onSend(content));
 
     // Clear only when really sent to avoid data loss
     if (sent) {
