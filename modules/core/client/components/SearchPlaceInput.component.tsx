@@ -28,6 +28,7 @@ interface SearchPlaceInputProps {
     type: 'bounds' | 'center',
     city?: CitySearch,
   ) => void;
+  selectedQueryRef?: React.RefObject<string | undefined>;
   searchQuery: string;
   setSearchQuery: (query: string) => void;
 }
@@ -36,6 +37,7 @@ export default function SearchPlaceInput({
   id = 'search-query',
   onPlaceQueryChange,
   onPlaceSearch,
+  selectedQueryRef: sharedSelectedQueryRef,
   searchQuery,
   setSearchQuery,
 }: SearchPlaceInputProps) {
@@ -46,6 +48,8 @@ export default function SearchPlaceInput({
   );
   const [isOpen, setIsOpen] = useState(false);
   const skipSuggestionsRef = useRef(false);
+  const localSelectedQueryRef = useRef<string | undefined>(undefined);
+  const selectedQueryRef = sharedSelectedQueryRef ?? localSelectedQueryRef;
   const suggestionRequestRef = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -85,8 +89,11 @@ export default function SearchPlaceInput({
     // A parent can clear the query after a map location request. Ignore any
     // suggestions that were already in flight for the previous query.
     suggestionRequestRef.current += 1;
-    loadSuggestions(searchQuery);
-  }, [loadSuggestions, searchQuery]);
+    if (searchQuery !== selectedQueryRef.current) {
+      selectedQueryRef.current = undefined;
+      loadSuggestions(searchQuery);
+    }
+  }, [loadSuggestions, searchQuery, selectedQueryRef]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -107,6 +114,9 @@ export default function SearchPlaceInput({
     feature: PlaceSuggestion,
     source: 'suggestion' | 'query',
   ) {
+    loadSuggestions.cancel();
+    suggestionRequestRef.current += 1;
+    skipSuggestionsRef.current = false;
     const located = locatePlace(feature);
 
     if (located) {
@@ -118,7 +128,8 @@ export default function SearchPlaceInput({
     }
 
     /* istanbul ignore next -- search suggestions always include display titles. */
-    setSearchQuery(feature.trTitle || '');
+    selectedQueryRef.current = feature.trTitle || '';
+    setSearchQuery(selectedQueryRef.current);
     setSuggestions([]);
     setIsOpen(false);
     setLocationNotFound(false);
@@ -140,6 +151,7 @@ export default function SearchPlaceInput({
           id={id}
           onChange={({ target: { value } }) => {
             suggestionRequestRef.current += 1;
+            selectedQueryRef.current = undefined;
             skipSuggestionsRef.current = false;
             setLocationNotFound(false);
             setSearchQuery(value);

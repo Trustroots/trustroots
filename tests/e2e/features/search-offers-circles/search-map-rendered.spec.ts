@@ -1201,12 +1201,26 @@ test.describe('rendered search map feature coverage', () => {
           },
         }),
       );
+      await page.clock.install();
+      const geocoderPaths: string[] = [];
+      page.on('request', request => {
+        const path = decodeURIComponent(new URL(request.url()).pathname);
+        if (path.startsWith('/geocoding/v5/mapbox.places/')) {
+          geocoderPaths.push(path);
+        }
+      });
       await page.goto('/search');
       if (screen === 'mobile') {
         await page.getByRole('button', { name: 'Search places' }).click();
       }
-      await page.getByRole('textbox', { name: 'Search places' }).fill('Berlin');
-      await page.getByRole('button', { name: 'Berlin, Germany' }).click();
+      const searchInput = page.getByRole('textbox', { name: 'Search places' });
+      await searchInput.fill('Berlin');
+      if (screen === 'desktop') {
+        await searchInput.press('Enter');
+        await expect(searchInput).toHaveValue('Berlin, Germany');
+      } else {
+        await page.getByRole('button', { name: 'Berlin, Germany' }).click();
+      }
       const results = page.getByRole('region', {
         name: 'Search results',
         exact: true,
@@ -1214,6 +1228,17 @@ test.describe('rendered search map feature coverage', () => {
       const list = results.getByRole('table', { name: 'City hosts' });
       const rows = list.getByRole('button');
       await expect(rows.first()).toHaveAccessibleName(/Aster Host/);
+      // Advance past autocomplete's debounce after the selected title renders.
+      await page.clock.fastForward(1000);
+      expect(geocoderPaths).toContain(
+        '/geocoding/v5/mapbox.places/Berlin.json',
+      );
+      expect(geocoderPaths).not.toContain(
+        '/geocoding/v5/mapbox.places/Berlin, Germany.json',
+      );
+      await expect(
+        page.getByRole('list', { name: 'Place suggestions' }),
+      ).toBeHidden();
       await expect(
         list.getByRole('columnheader', { name: 'Public Experiences' }),
       ).toBeVisible();

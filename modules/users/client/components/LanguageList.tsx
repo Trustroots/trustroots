@@ -50,7 +50,9 @@ export default function LanguageList({
               <>
                 {' '}
                 —{' '}
-                {t(languageLevelLabels[languageLevels[code]], { ns: 'users' })}
+                {t(languageLevelLabels[languageLevels[code]], {
+                  ns: 'users',
+                }).toLowerCase()}
               </>
             )}
           </li>

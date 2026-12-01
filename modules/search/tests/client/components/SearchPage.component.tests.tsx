@@ -94,7 +94,7 @@ vi.mock('@/modules/core/client/hooks/use-debounced-callback', async () => {
         [],
       );
 
-      return stable as Callback;
+      return Object.assign(stable as Callback, { cancel: vi.fn() });
     },
   };
 });
@@ -661,6 +661,46 @@ describe('<SearchPage />', () => {
       screen.getByRole('checkbox', { name: 'Can host only' }),
     ).toBeChecked();
   });
+
+  it.each(['desktop', 'mobile'])(
+    'keeps suggestions closed when reopening a selected city on %s',
+    async screenSize => {
+      const mobile = screenSize === 'mobile';
+      window.innerWidth = mobile ? 390 : 1024;
+      const title = 'Sample Harbour';
+      locationApi.fetchLocationSuggestions.mockResolvedValue([
+        { id: 'place.sample-harbour', trTitle: title, center: [22, 44] },
+      ]);
+      locationApi.locatePlace.mockReturnValue({
+        data: { lat: 44, lng: 22 },
+        type: 'center',
+      });
+      offersApi.queryPlaceHosts.mockResolvedValue({ offers: [] });
+      renderSearchPage();
+
+      const button = (name: string) => screen.getByRole('button', { name });
+      const input = () =>
+        screen.getByRole('textbox', { name: 'Search places' });
+      if (mobile) fireEvent.click(button('Search places'));
+      fireEvent.change(input(), { target: { value: 'Sample' } });
+      fireEvent.click(await screen.findByRole('button', { name: title }));
+      await screen.findByRole('heading', { name: 'Hosts in Sample Harbour' });
+      fireEvent.click(button(mobile ? 'Back to map' : 'Hide search filters'));
+      fireEvent.click(button(mobile ? 'Search places' : 'Open search filters'));
+
+      expect(input()).toHaveValue(title);
+      expect(locationApi.fetchLocationSuggestions).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByRole('list', { name: 'Place suggestions' }),
+      ).toBeNull();
+
+      fireEvent.change(input(), { target: { value: 'Harbour' } });
+      expect(await screen.findByRole('button', { name: title })).toBeVisible();
+      expect(locationApi.fetchLocationSuggestions).toHaveBeenLastCalledWith(
+        'Harbour',
+      );
+    },
+  );
 
   it('handles unavailable city pages and offers while keeping the list usable', async () => {
     const feature = {

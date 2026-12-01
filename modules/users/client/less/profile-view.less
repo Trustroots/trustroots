@@ -222,19 +222,20 @@
   .social-profile-icon {
     speak: none;
     color: @gray-light;
-    margin-left: -34px;
+    justify-self: center;
     filter: grayscale(100%);
     -webkit-filter: grayscale(100%);
   }
   .nostroots-logo {
     width: 22px;
     height: 22px;
-    margin-top: -3px;
-    margin-bottom: -3px;
     object-fit: contain;
   }
   .social-profile {
-    padding: 4px 4px 4px 34px;
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    align-items: center;
+    padding: 4px;
     margin: 0;
 
     &.social-profile-connect {
@@ -242,6 +243,8 @@
     }
 
     .social-profile-handle {
+      grid-column: 2;
+      justify-self: start;
       background: transparent;
     }
 
