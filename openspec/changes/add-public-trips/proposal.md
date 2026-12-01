@@ -10,10 +10,11 @@ host could offer them a place to stay.
 
 A traveller chooses a destination and arrival and departure dates, then
 explicitly publishes the trip. The publish action tells them that signed-in
-members can see their destination, dates and profile. Hosts can look up trips
-by destination and overlapping dates and contact a traveller through the
-existing private messaging flow. The traveller can withdraw the listing, and
-discovery ends after the departure date.
+members can see their destination, dates and profile unless either member has
+blocked the other. This applies to search and direct links. Hosts can look up
+trips by destination and overlapping dates and contact a traveller through
+the existing private messaging flow. The traveller can withdraw the listing,
+and discovery ends after the departure date.
 
 ## Scope for review
 

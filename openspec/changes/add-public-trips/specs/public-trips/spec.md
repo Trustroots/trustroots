@@ -8,7 +8,7 @@ and an inclusive date range and withdraw their own trip.
 #### Scenario: Traveller publishes a trip
 
 - **WHEN** a traveller confirms publication after seeing which trip details other signed-in members can read
-- **THEN** the destination, dates and traveller profile become visible to those members
+- **THEN** the destination, dates and traveller profile become visible to eligible signed-in members
 
 #### Scenario: Traveller withdraws a trip
 
@@ -19,13 +19,27 @@ and an inclusive date range and withdraw their own trip.
 
 The system SHALL let signed-in members find published trips at a destination
 whose dates overlap their search, through the trip's departure date in the
-destination's local time zone. Contact SHALL use existing private messaging
+destination's local time zone. Search and direct trip links SHALL withhold a
+traveller's trip from a viewer whenever either member has blocked the other.
+Contact SHALL use existing private messaging
 and follow its contact restrictions.
 
 #### Scenario: Host offers a place to stay
 
 - **WHEN** a host finds a matching trip and chooses to contact the traveller
 - **THEN** the host can compose a private message addressed to that traveller
+
+#### Scenario: Viewer has blocked the traveller
+
+- **WHEN** the viewer has blocked the traveller
+- **THEN** the trip is absent from the viewer's search results
+- **AND** opening a previously obtained trip link returns no trip details
+
+#### Scenario: Traveller has blocked the viewer
+
+- **WHEN** the traveller has blocked the viewer
+- **THEN** the trip is absent from the viewer's search results
+- **AND** opening a previously obtained trip link returns no trip details
 
 #### Scenario: Trip has ended
 
