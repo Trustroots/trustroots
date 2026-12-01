@@ -60,17 +60,17 @@ export default function ExperienceCounts({
           icon="users"
           size={undefined}
         />
-        <span className="text-success">
+        <span className="tw:text-(--tr-success-text-emphasis)">
           {t('{{count}} recommend', { count: recommendCount })}
         </span>
         {', '}
-        <span className="text-muted">
+        <span className="tw:text-(--tr-secondary-text)">
           {t('{{count}} unanswered', {
             count: totalCount - recommendCount - nonRecommendCount,
           })}
         </span>
         {', '}
-        <span className="text-danger">
+        <span className="tw:text-(--tr-danger-text-emphasis)">
           {t('{{count}} don’t recommend', { count: nonRecommendCount })}
         </span>
       </p>
