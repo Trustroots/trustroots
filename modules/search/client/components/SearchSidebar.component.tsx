@@ -63,6 +63,13 @@ export default function SearchSidebar({
   visibleMapCounts,
   ...resultsProps
 }: SearchSidebarProps) {
+  const backToResults =
+    resultsProps.offer ||
+    resultsProps.isLoadingOffer ||
+    resultsProps.communityNote
+      ? resultsProps.onBackToOffers
+      : undefined;
+
   return (
     <>
       <div className="search-sidebar-section">
@@ -84,7 +91,13 @@ export default function SearchSidebar({
         />
       </div>
 
-      <Tabs value={activeTab} onValueChange={onTabSelect}>
+      <Tabs
+        value={activeTab}
+        onValueChange={tab => {
+          if (tab === 'results') backToResults?.();
+          onTabSelect(tab);
+        }}
+      >
         <TabsList variant="tabs" justified className="search-sidebar-tabs">
           <Tab value="filters">
             <span>
@@ -93,13 +106,7 @@ export default function SearchSidebar({
           </Tab>
           <Tab
             value="results"
-            onClick={
-              resultsProps.offer ||
-              resultsProps.isLoadingOffer ||
-              resultsProps.communityNote
-                ? resultsProps.onBackToOffers
-                : undefined
-            }
+            onClick={activeTab === 'results' ? backToResults : undefined}
           >
             Results
           </Tab>
