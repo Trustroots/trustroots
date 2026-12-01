@@ -32,7 +32,7 @@ const member = {
   _id: 'other',
   username: 'rowan',
   displayName: 'Rowan',
-  public: true,
+  connectionAvailable: true,
 };
 const getContact = vi.mocked(contacts.getByUserId);
 const readMine = vi.mocked(experiences.readMine);
@@ -202,8 +202,15 @@ it.each([403, 404])(
     await waitFor(() =>
       expect(section('Contact').getByText('No contact')).toBeVisible(),
     );
-    expect(section('Contact').getByRole('alert')).toBeVisible();
-    expect(section('Contact').queryByRole('link')).not.toBeInTheDocument();
+    if (status === 404) {
+      expect(section('Contact').queryByRole('alert')).not.toBeInTheDocument();
+      expect(
+        section('Contact').getByRole('link', { name: 'Add contact' }),
+      ).toBeVisible();
+    } else {
+      expect(section('Contact').getByRole('alert')).toBeVisible();
+      expect(section('Contact').queryByRole('link')).not.toBeInTheDocument();
+    }
     clickFeedbackButton('Yes');
     await waitFor(() =>
       expect(sendFeedback).toHaveBeenCalledWith('yes', member._id),
@@ -441,7 +448,10 @@ it.each([
   { viewer: { ...viewer, roles: ['suspended'] } },
   { member: viewer },
   { member: { ...member, username: undefined } },
-  { member: { ...member, public: false } },
+  {
+    viewer: { ...viewer, roles: ['admin'] },
+    member: { ...member, connectionAvailable: false },
+  },
   { member: { ...member, roles: ['shadowban'] } },
   { available: false },
 ])('does not read private sources for unavailable pairs: %s', props => {

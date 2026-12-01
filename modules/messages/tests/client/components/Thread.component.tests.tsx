@@ -123,6 +123,7 @@ const me: React.ComponentProps<typeof Thread>['user'] = {
   username: 'test-member',
 };
 const otherUser: UserProfile = {
+  connectionAvailable: true,
   ...generateClientUser({ public: true }),
   member: [],
 };

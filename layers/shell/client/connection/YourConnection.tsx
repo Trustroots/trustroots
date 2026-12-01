@@ -25,6 +25,7 @@ interface Member {
   public?: boolean;
   roles?: string[];
   blocked?: string[];
+  connectionAvailable?: boolean;
 }
 interface Props {
   viewer: Member;
@@ -93,7 +94,7 @@ export default function YourConnection({
   const permitted =
     available &&
     viewer.public === true &&
-    member.public !== false &&
+    member.connectionAvailable === true &&
     Boolean(member.username) &&
     viewer._id !== member._id &&
     ![viewer, member].some(person =>
@@ -191,17 +192,20 @@ function ConnectionPair({
     setRemoveError(false);
     try {
       await contacts.remove(contactId);
-      onContactRemoved?.(record!);
     } catch (error) {
-      if ([403, 404].includes(readApiError(error).status || 0)) {
-        setContactChangesAllowed(false);
+      const { status } = readApiError(error);
+      // A missing contact has already been removed by the other member.
+      if (status !== 404) {
+        if (status === 403) setContactChangesAllowed(false);
+        setRemoveError(true);
+        return;
       }
-      setRemoveError(true);
     } finally {
       setShowRemove(false);
       contact.retry();
       setRemoving(false);
     }
+    onContactRemoved?.(record!);
   }
   function sourceStatus(source: Source<unknown>, retry: () => void) {
     if (source.status === 'ready') return null;

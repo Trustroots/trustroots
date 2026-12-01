@@ -100,6 +100,10 @@ test.describe.serial('message action feature coverage', () => {
       expect(await editor.innerHTML()).toBe(originalMarkup);
       await dragComposer(page, layout, 100);
 
+      await page
+        .locator('summary')
+        .filter({ hasText: 'Your connection' })
+        .click();
       await page.setViewportSize({ width: viewport.width, height: 300 });
       await page.evaluate(() => {
         document.documentElement.style.setProperty(
@@ -107,6 +111,10 @@ test.describe.serial('message action feature coverage', () => {
           '80px',
         );
       });
+      const thread = page.locator('.thread-container');
+      await expect
+        .poll(() => thread.evaluate(el => el.scrollHeight - el.clientHeight))
+        .toBeLessThanOrEqual(1);
       await expect(handle).toBeInViewport();
       await expect(page.locator('#messageReplySubmit')).toBeInViewport();
       const shortLayout = await editor.evaluate(el => ({

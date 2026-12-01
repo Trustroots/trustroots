@@ -111,6 +111,8 @@ type ThreadCurrentUser = MessageUser & {
   description?: string;
   blocked?: string[];
 };
+type ThreadMember = MessageUser & { connectionAvailable?: boolean };
+
 type ThreadProps = {
   user: ThreadCurrentUser;
   profileMinimumLength: number;
@@ -155,7 +157,7 @@ export default function Thread({
   const [nextParams, setNextParams] = useState<PageParams | null>(null);
   const [isFetching, setIsFetching] = useState(false);
   const [isFetchingMore, setIsFetchingMore] = useState(false);
-  const [otherUser, setOtherUser] = useState<MessageUser | null>(null);
+  const [otherUser, setOtherUser] = useState<ThreadMember | null>(null);
   const [doesNotExist, setDoesNotExist] = useState(false);
   const [failedToLoad, setFailedToLoad] = useState(false);
   const [removed, setRemoved] = useState(false);
@@ -403,52 +405,54 @@ export default function Thread({
           {!isFetching && (
             <div className="thread-container tw:fixed tw:inset-s-0 tw:top-[var(--tr-header-height,44px)] tw:bottom-[var(--trustroots-keyboard-inset,0px)] tw:flex tw:min-h-0 tw:w-full tw:flex-col tw:overflow-hidden tw:sm:inset-s-auto tw:sm:bottom-3 tw:sm:w-[505px] tw:md:w-[667px] tw:lg:w-[800px]">
               {isFetchingMore && <Loading />}
-              {otherUser && !removed && (
-                <details className="tw:shrink-0">
-                  <summary>{t('Your connection')}</summary>
-                  <div className="tw:max-h-[35vh] tw:overflow-y-auto">
+              <div className="tw:flex tw:min-h-0 tw:flex-1 tw:flex-col tw:overflow-y-auto">
+                {otherUser?.connectionAvailable && (
+                  <details className="tw:max-h-[35%] tw:min-h-lh tw:shrink-0 tw:overflow-y-auto">
+                    <summary>{t('Your connection')}</summary>
                     <ConnectionPanel viewer={user} member={otherUser} />
-                  </div>
-                </details>
-              )}
-              {messages.length === 0 ? (
-                <>
-                  <div className="tw:grow" />
-                  {hasEmptyProfile ? (
-                    <>
-                      <MessageGateShown reason="profile_too_short" />
-                      <YourProfileSeemsQuiteEmpty />
-                    </>
-                  ) : (
-                    <YouHaveNotBeenTalkingYet
-                      name={otherUser?.displayName || otherUser?.username}
-                    />
-                  )}
-                  <div className="tw:grow" />
-                </>
-              ) : (
-                <ThreadMessages
-                  isExtraSmall={isExtraSmall}
-                  user={
-                    user as React.ComponentProps<typeof ThreadMessages>['user']
-                  }
-                  otherUser={
-                    otherUser as React.ComponentProps<
-                      typeof ThreadMessages
-                    >['otherUser']
-                  }
-                  messages={messages}
-                  profileMinimumLength={profileMinimumLength}
-                  onFetchMore={fetchMoreData}
-                />
-              )}
-              {!userHasReplied && showReply && <SafetyReminder />}
-              {!isBlocked && showQuickReply && (
-                <QuickReply
-                  onSend={content => sendMessage(content, 'quick_reply')}
-                  onFocus={focus}
-                />
-              )}
+                  </details>
+                )}
+                {messages.length === 0 ? (
+                  <>
+                    <div className="tw:grow" />
+                    {hasEmptyProfile ? (
+                      <>
+                        <MessageGateShown reason="profile_too_short" />
+                        <YourProfileSeemsQuiteEmpty />
+                      </>
+                    ) : (
+                      <YouHaveNotBeenTalkingYet
+                        name={otherUser?.displayName || otherUser?.username}
+                      />
+                    )}
+                    <div className="tw:grow" />
+                  </>
+                ) : (
+                  <ThreadMessages
+                    isExtraSmall={isExtraSmall}
+                    user={
+                      user as React.ComponentProps<
+                        typeof ThreadMessages
+                      >['user']
+                    }
+                    otherUser={
+                      otherUser as React.ComponentProps<
+                        typeof ThreadMessages
+                      >['otherUser']
+                    }
+                    messages={messages}
+                    profileMinimumLength={profileMinimumLength}
+                    onFetchMore={fetchMoreData}
+                  />
+                )}
+                {!userHasReplied && showReply && <SafetyReminder />}
+                {!isBlocked && showQuickReply && (
+                  <QuickReply
+                    onSend={content => sendMessage(content, 'quick_reply')}
+                    onFocus={focus}
+                  />
+                )}
+              </div>
               {!isBlocked && showReply && (
                 <ThreadReply
                   key={cacheKey}

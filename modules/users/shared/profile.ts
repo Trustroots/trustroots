@@ -47,6 +47,7 @@ export interface PublicProviderIdentities {
 export interface PublicProfile<Id = string, Timestamp = string> {
   _id: Id;
   id?: Id;
+  connectionAvailable?: boolean;
   displayName: string;
   username: string;
   gender?: string;

@@ -351,6 +351,10 @@ describe('User profile CRUD tests', function () {
                 agent
                   .get('/api/users/' + user2.username)
                   .expect(200)
+                  .expect(res => {
+                    res.body.connectionAvailable.should.equal(false);
+                    should.not.exist(res.body.roles);
+                  })
                   .end(done);
               });
           })
