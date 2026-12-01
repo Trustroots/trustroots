@@ -121,7 +121,7 @@ export default function FoodConversation({
     }
   }
   const displayed = messages.filter(message =>
-    visible?.includes(message.pubkey),
+    visible?.includes(message.pubkey.toLowerCase()),
   );
   const usernames = useCircleProfileUsernames(
     displayed.map(event => event.pubkey),

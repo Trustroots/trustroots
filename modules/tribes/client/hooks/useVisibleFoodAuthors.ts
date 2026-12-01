@@ -1,22 +1,30 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  nostrService,
-  AUTHOR_VISIBILITY_CACHE_TTL_MS,
-} from '@/modules/core/client/services/nostr.client.service';
+  fetchVisibleFoodAuthors,
+  FOOD_AUTHOR_VISIBILITY_TTL_MS,
+} from '../services/food-author-visibility.client.service';
+
 export function useVisibleFoodAuthors(items: { pubkey: string }[]) {
   const authors = useMemo(
-    () => [...new Set(items.map(item => item.pubkey).filter(Boolean))].sort(),
+    () =>
+      [
+        ...new Set(
+          items
+            .map(item => item.pubkey.toLowerCase())
+            .filter(pubkey => /^[0-9a-f]{64}$/.test(pubkey)),
+        ),
+      ].sort(),
     [items],
   );
-  return useQuery({
+  const { data, dataUpdatedAt } = useQuery({
     queryKey: ['food-circle-visible-authors', authors],
-    queryFn: async () =>
-      (
-        await nostrService.filterCommunityNotesByAuthorVisibility(
-          authors.map(pubkey => ({ pubkey })),
-        )
-      ).map(note => note.pubkey),
-    refetchInterval: AUTHOR_VISIBILITY_CACHE_TTL_MS,
-  }).data;
+    queryFn: ({ signal }) => fetchVisibleFoodAuthors(authors, signal),
+    enabled: authors.length > 0,
+    staleTime: FOOD_AUTHOR_VISIBILITY_TTL_MS,
+    refetchInterval: FOOD_AUTHOR_VISIBILITY_TTL_MS,
+  });
+  return dataUpdatedAt > Date.now() - FOOD_AUTHOR_VISIBILITY_TTL_MS
+    ? data
+    : undefined;
 }

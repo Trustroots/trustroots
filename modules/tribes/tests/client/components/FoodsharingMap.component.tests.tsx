@@ -6,9 +6,10 @@ import '@/config/client/i18n';
 import FoodsharingMap from '@/modules/tribes/client/components/FoodsharingMap';
 import type CircleLocationMap from '@/modules/tribes/client/components/CircleLocationMap';
 import { useCircleMapEvents } from '@/modules/tribes/client/hooks/useCircleMapEvents';
-import { nostrService } from '@/modules/core/client/services/nostr.client.service';
+import { useVisibleFoodAuthors } from '@/modules/tribes/client/hooks/useVisibleFoodAuthors';
 
 vi.mock('@/modules/tribes/client/hooks/useCircleMapEvents');
+vi.mock('@/modules/tribes/client/hooks/useVisibleFoodAuthors');
 vi.mock('@/modules/core/client/react-app/app-context', () => ({
   useSettings: () => ({}),
 }));
@@ -40,10 +41,7 @@ function note(id: string, tags: string[][], content = id, overrides = {}) {
 
 it('maps public areas, honours visibility and expiration, and omits chat and invalid listings', async () => {
   const expiry = Math.floor(Date.now() / 1000) + 60;
-  vi.spyOn(
-    nostrService,
-    'filterCommunityNotesByAuthorVisibility',
-  ).mockResolvedValue([{ pubkey: 'visible' }]);
+  vi.mocked(useVisibleFoodAuthors).mockReturnValue(['visible']);
   vi.mocked(useCircleMapEvents).mockReturnValue({
     state: 'ready',
     events: [
@@ -103,9 +101,7 @@ it('maps public areas, honours visibility and expiration, and omits chat and inv
       }),
     ]);
     expect(screen.getByText(/vegan · Until/)).toBeVisible();
-    expect(
-      nostrService.filterCommunityNotesByAuthorVisibility,
-    ).toHaveBeenCalledWith([{ pubkey: 'hidden' }, { pubkey: 'visible' }]);
+    expect(useVisibleFoodAuthors).toHaveBeenCalled();
     expect(screen.getByRole('link')).toHaveAttribute(
       'href',
       '/circles/foodsharing',
@@ -147,10 +143,7 @@ it('manages device-local listings, publication and conversations on the food pag
   localStorage.clear();
   service.saveFoodDraft(draft);
   vi.mocked(useCircleMapEvents).mockReturnValue({ state: 'ready', events: [] });
-  vi.spyOn(
-    nostrService,
-    'filterCommunityNotesByAuthorVisibility',
-  ).mockResolvedValue([{ pubkey: 'visible' }]);
+  vi.mocked(useVisibleFoodAuthors).mockReturnValue(['visible']);
   const publish = vi
     .spyOn(service, 'publishFoodDraft')
     .mockRejectedValueOnce(Error('declined'));

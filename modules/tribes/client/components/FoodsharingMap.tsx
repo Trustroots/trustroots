@@ -88,7 +88,7 @@ export default function FoodsharingMap() {
         item =>
           (item.expiresAt > now ||
             drafts.some(draft => draft.id === item.location.id)) &&
-          (!item.pubkey || visible?.includes(item.pubkey)) &&
+          (!item.pubkey || visible?.includes(item.pubkey.toLowerCase())) &&
           (!type || type === item.type) &&
           (!freeOnly || item.cost === 'free'),
       ),
