@@ -11,6 +11,9 @@ import {
 } from '@testing-library/react';
 
 import '@/config/client/i18n';
+import i18n from '@/config/client/i18n';
+import spanishSearch from '../../../../../public/locales/es/search.json';
+import spanishUsers from '../../../../../public/locales/es/users.json';
 import SearchPage from '@/modules/search/client/components/SearchPage.component';
 import type SearchMap from '@/modules/search/client/components/SearchMap.component';
 import * as locationApiModule from '@/modules/core/client/api/location.api';
@@ -609,6 +612,26 @@ describe('<SearchPage />', () => {
 
     const gender = screen.getByLabelText('Self-described gender');
     expect(gender).toHaveValue('');
+    i18n.addResourceBundle('es', 'search', spanishSearch);
+    i18n.addResourceBundle('es', 'users', spanishUsers);
+    await act(async () => i18n.changeLanguage('es'));
+    expect(screen.getByLabelText('Género autodescrito')).toBe(gender);
+    expect(
+      within(gender).getByRole('option', { name: 'Todos los géneros' }),
+    ).toHaveValue('');
+    expect(
+      within(gender).getByRole('option', { name: 'Femenino' }),
+    ).toHaveValue('female');
+    expect(
+      within(gender).getByRole('option', { name: 'Masculino' }),
+    ).toHaveValue('male');
+    expect(
+      within(gender).getByRole('option', { name: 'No binario' }),
+    ).toHaveValue('non-binary');
+    expect(
+      within(gender).getByRole('option', { name: 'Otro género' }),
+    ).toHaveValue('other');
+    await act(async () => i18n.changeLanguage('en'));
     fireEvent.change(gender, { target: { value: 'non-binary' } });
     fireEvent.change(screen.getByLabelText('Sort hosts'), {
       target: { value: 'activity' },

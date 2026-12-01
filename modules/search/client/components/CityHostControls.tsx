@@ -1,10 +1,18 @@
 import React, { useId } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@trustroots/ui/Button';
 import { Select } from '@trustroots/ui/Select';
 import type { PlaceHostSort } from '@/modules/offers/shared/offer';
 import { profileGenders } from '@/modules/users/shared/profile-genders';
 import type useCityHosts from '../hooks/use-city-hosts';
 import type { CitySearch } from '@/modules/core/client/utils/location';
+
+const genderLabels = {
+  female: 'Female',
+  male: 'Male',
+  'non-binary': 'Non-binary',
+  other: 'Other gender',
+} as const satisfies Record<(typeof profileGenders)[number], string>;
 
 export interface CityResults {
   city: CitySearch;
@@ -38,6 +46,8 @@ export default function CityHostControls({
 }: CityResults) {
   const sortId = useId();
   const genderId = useId();
+  const { t } = useTranslation('search');
+  const { t: translateGender } = useTranslation('users');
   return (
     <div
       className="member-card-surface tw:mx-2.5 tw:mb-3 tw:grid tw:gap-2"
@@ -75,16 +85,16 @@ export default function CityHostControls({
             </Select>
           </label>
           <label className="tw:grid tw:gap-1 tw:text-text!" htmlFor={genderId}>
-            Self-described gender
+            {t('Self-described gender')}
             <Select
               id={genderId}
               value={gender}
               onChange={event => onGenderChange(event.target.value)}
             >
-              <option value="">All genders</option>
+              <option value="">{t('All genders')}</option>
               {profileGenders.map(value => (
                 <option key={value} value={value}>
-                  {value.charAt(0).toUpperCase() + value.slice(1)}
+                  {translateGender(genderLabels[value])}
                 </option>
               ))}
             </Select>

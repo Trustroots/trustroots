@@ -1,4 +1,5 @@
 {
+    "All genders": "Todos los géneros",
     "Clear members search": "Borrar la búsqueda de miembros",
     "No members found by this name": {
         "": "No se encontraron miembros con este nombre."
@@ -8,6 +9,7 @@
     "{{count}} members found_one": "Un miembro encontrado",
     "{{count}} members found_other": "{{count}} miembros encontrados",
     "Search": "Buscar",
+    "Self-described gender": "Género autodescrito",
     "Zoom closer to find members.": "Haz zoom para encontrar miembros.",
     "Select languages…": "Elegir el idioma…",
     "Spoken languages": "Idiomas hablados"
