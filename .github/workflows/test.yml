@@ -783,18 +783,10 @@ jobs:
           ARTIFACT_NAME: github-pages-docs-${{ github.run_id }}-${{ github.run_attempt }}
         with:
           script: |
-            const { DefaultArtifactClient } = require('@actions/artifact');
-            const { setTimeout: delay } = require('node:timers/promises');
-            const client = new DefaultArtifactClient();
-            const name = process.env.ARTIFACT_NAME;
-            // Use the same artifact lookup as deploy-pages. The REST API can
-            // report the upload before the runner's artifact service sees it.
-            for (let attempt = 0; attempt < 12; attempt += 1) {
-              if (attempt > 0) await delay(5_000);
-              const { artifacts } = await client.listArtifacts();
-              if (artifacts.filter(artifact => artifact.name === name).length === 1) return;
-            }
-            core.setFailed(`Pages artifact ${name} did not become available.`);
+            const { waitForPagesArtifact } = await import(
+              `${process.env.GITHUB_WORKSPACE}/scripts/ci/wait-for-pages-artifact.mts`
+            );
+            await waitForPagesArtifact(process.env.ARTIFACT_NAME);
       - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
