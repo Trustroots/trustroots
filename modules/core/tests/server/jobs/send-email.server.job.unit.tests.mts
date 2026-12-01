@@ -1,5 +1,5 @@
-import assert from 'node:assert/strict';
 import sinon from 'sinon';
+import assert from 'node:assert/strict';
 import mockModule from './../../../../../testutils/server/mock-module.mts';
 
 type CreateSendEmailJob =
@@ -90,31 +90,35 @@ describe('job: send email (delivery and logging)', function () {
         mailMode,
         accepted,
       );
-      const error = await new Promise<Error | null | undefined>(resolve =>
-        job(
-          {
-            attrs: { _id: 'fictional-job-id', data: email, failCount: 1 },
-          } as never,
-          resolve,
-        ),
-      );
-      assert.equal(error, undefined);
-      assert.deepEqual(transport.sent, [{ ...email, messageId }]);
-      assert.equal(transport.closed, 1);
-      assert.deepEqual(events, [
-        [
-          'info',
-          outcome,
-          {
-            jobId: 'fictional-job-id',
-            attempt: 2,
-            mailMode,
-            messageId,
-            processingMs: (events[0][2] as { processingMs: number })
-              .processingMs,
-          },
-        ],
-      ]);
+      const clock = sinon.useFakeTimers({ now: 1000, toFake: ['Date'] });
+      try {
+        const error = await new Promise<Error | null | undefined>(resolve =>
+          job(
+            {
+              attrs: { _id: 'fictional-job-id', data: email, failCount: 1 },
+            } as never,
+            resolve,
+          ),
+        );
+        assert.equal(error, undefined);
+        assert.deepEqual(transport.sent, [{ ...email, messageId }]);
+        assert.equal(transport.closed, 1);
+        assert.deepEqual(events, [
+          [
+            'info',
+            outcome,
+            {
+              jobId: 'fictional-job-id',
+              attempt: 2,
+              mailMode,
+              messageId,
+              processingMs: 0,
+            },
+          ],
+        ]);
+      } finally {
+        clock.restore();
+      }
     });
   }
 
@@ -127,6 +131,10 @@ describe('job: send email (delivery and logging)', function () {
       ['live', valid + 'suffix', undefined],
       ['live', [valid], undefined],
       ['capture', valid, undefined],
+      ['live', { toString: () => valid }, undefined],
+      ['live', 'prefix' + valid, undefined],
+      ['live', valid + 'suffix', undefined],
+      ['live', '<bad\nid@smtp.example.test>', undefined],
     ] as const) {
       const { job, events } = await loadJob(null, true, mode, true, id);
       const error = await new Promise<Error | null | undefined>(resolve =>
@@ -208,6 +216,29 @@ describe('job: send email (delivery and logging)', function () {
     ]);
   });
 
+  it('expires mail at the deadline and delivers it before the deadline', async function () {
+    const clock = sinon.useFakeTimers({ now: 1000, toFake: ['Date'] });
+    try {
+      for (const deadline of [1000, 1001]) {
+        const { job, transport } = await loadJob(null);
+        const error = await new Promise<Error | null | undefined>(resolve =>
+          job(
+            {
+              attrs: {
+                data: { ...email, deliveryDeadline: new Date(deadline) },
+              },
+            },
+            resolve,
+          ),
+        );
+        assert.equal(error, undefined);
+        assert.equal(transport.sent.length, deadline === 1000 ? 0 : 1);
+      }
+    } finally {
+      clock.restore();
+    }
+  });
+
   it('delivers signup reminders through the signup reminder gate', async function () {
     const reminder = {
       userId: 'fictional-member',
@@ -256,6 +287,15 @@ describe('job: send email (delivery and logging)', function () {
           resolve,
         ),
       );
+      if (allow === false) {
+        assert.deepEqual(events, [
+          [
+            'info',
+            'Queued email skipped by notification policy',
+            { jobId: 'fictional-job-id', attempt: 1, mailMode: 'live' },
+          ],
+        ]);
+      }
       assert.equal(
         error?.message,
         allow === failure ? 'Mail processing failed' : undefined,
