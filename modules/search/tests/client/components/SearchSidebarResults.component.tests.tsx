@@ -1,6 +1,9 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { readOutreachSource } from '@trustroots/analytics/client';
+import i18n from '@/config/client/i18n';
+import type { CityResults } from '@/modules/search/client/components/CityHostControls';
+import spanishOffers from '../../../../../public/locales/es/offers.json';
 
 import SearchSidebarResults, {
   OfferDescription,
@@ -191,6 +194,56 @@ describe('<SearchSidebarResults />', () => {
     expect(screen.getByText('Can host')).toBeInTheDocument();
 
     expect(onOfferSelect).toHaveBeenCalledWith(visibleOffer);
+  });
+
+  it('renders recommendation counts in Spanish with localised word order', async () => {
+    const originalLanguage = i18n.language;
+    i18n.addResourceBundle('es', 'offers', spanishOffers, true, true);
+    await i18n.changeLanguage('es');
+
+    const host = {
+      _id: 'host-counts',
+      type: 'host' as const,
+      user: { _id: 'host-counts', username: 'anonymous-host' },
+      location: [40, -3] as [number, number],
+      activity: 'past-month' as const,
+      experienceCount: 5,
+      recommendations: { positive: 1, negative: 2, neutral: 0 },
+    };
+    const cityResults = {
+      city: { name: 'Madrid', centre: { lat: 40, lng: -3 } },
+      active: true,
+      onViewChange: vi.fn(),
+      sort: 'name',
+      onSortChange: vi.fn(),
+      canHost: false,
+      onCanHostChange: vi.fn(),
+      onlyRecent: false,
+      onToggleRecent: vi.fn(),
+      query: {
+        data: { pages: [{ offers: [host] }] },
+        isFetching: false,
+      },
+      onSelectHost: vi.fn(),
+      offerError: false,
+    } as unknown as CityResults;
+
+    try {
+      render(
+        <SearchSidebarResults
+          cityResults={cityResults}
+          onCloseSidebar={vi.fn()}
+        />,
+      );
+
+      const row = screen.getByRole('row', { name: /anonymous-host/i });
+      expect(within(row).getByText('Total: 5')).toBeInTheDocument();
+      expect(within(row).getByText('1 positiva')).toBeInTheDocument();
+      expect(within(row).getByText('2 negativas')).toBeInTheDocument();
+      expect(within(row).getByText('0 neutrales')).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage(originalLanguage);
+    }
   });
 
   it('labels a meet result by username when the profile has no display name', () => {

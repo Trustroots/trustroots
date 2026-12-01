@@ -29,5 +29,13 @@
     "Just making a dinner and would like to invite people over?": "¿Estás preparando una cena y quieres invitar a gente?",
     "Travelling? Organising an event? Just making a dinner and would like to invite people over?": "¿De viaje? ¿Organizas un evento? ¿Está preparando una cena y quiere invitar a alguien?",
     "Travelling? Organising an event?": "¿De viaje? ¿Organizas un evento?",
-    "Meetups stay visible on map at most one month.": "Los grupos de encuentro permanecen visibles en el mapa como máximo un mes."
+    "Meetups stay visible on map at most one month.": "Los grupos de encuentro permanecen visibles en el mapa como máximo un mes.",
+    "{{count}} total_one": "Total: {{count}}",
+    "{{count}} total_other": "Total: {{count}}",
+    "{{count}} positive_one": "{{count}} positiva",
+    "{{count}} positive_other": "{{count}} positivas",
+    "{{count}} negative_one": "{{count}} negativa",
+    "{{count}} negative_other": "{{count}} negativas",
+    "{{count}} neutral_one": "{{count}} neutral",
+    "{{count}} neutral_other": "{{count}} neutrales"
 }
