@@ -52,6 +52,18 @@ describe('search-filters utils', () => {
     expect(getSearchFilters('user-1').languages).toEqual(['en', 'fi']);
   });
 
+  it('restores default offer types when the saved list is empty', () => {
+    window.localStorage.setItem(
+      'search.filters.user-1',
+      JSON.stringify({ types: [], languages: ['fi'] }),
+    );
+
+    expect(getSearchFilters('user-1')).toMatchObject({
+      types: ['host', 'meet'],
+      languages: ['fi'],
+    });
+  });
+
   it('defaults volunteering off and persists enabling and disabling it', () => {
     expect(getSearchFilters('user-1').volunteering).toBe(false);
     setSearchFilters('user-1', { volunteering: true });
