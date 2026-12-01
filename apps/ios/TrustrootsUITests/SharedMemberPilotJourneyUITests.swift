@@ -1165,9 +1165,7 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         XCTAssertFalse(noLinkedKey.exists)
         attachNostrSection(app, name: "Local Nostr key and linked profile key")
 
-        let signOut = app.buttons["Sign out"]
-        tapAccountButton(signOut, in: app)
-        XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 10))
+        signOutFromNativeAccount(app)
         app.terminate()
         app.launch()
         signInToRegularApp(app)
@@ -1222,8 +1220,30 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         if !app.scrollViews["account-scroll-view"].exists {
             openNostrAccount(app)
         }
-        tapAccountButton(app.buttons["Sign out"], in: app)
-        XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 10), app.debugDescription)
+        signOutFromNativeAccount(app)
+    }
+
+    private func signOutFromNativeAccount(_ app: XCUIApplication) {
+        let button = app.buttons["Sign out"]
+        let signIn = app.buttons["Sign in"]
+        tapAccountButton(button, in: app)
+        guard !signIn.waitForExistence(timeout: 10) else { return }
+
+        // If the embedded account button missed the accessibility tap after
+        // scrolling, retry at its visible centre.
+        let account = app.scrollViews["account-scroll-view"]
+        guard account.exists, button.exists, button.isEnabled, button.isHittable else {
+            XCTFail("Sign out did not reach the signed-out screen.\n\(app.debugDescription)")
+            return
+        }
+        let frame = button.frame
+        let centre = CGPoint(x: frame.midX, y: frame.midY)
+        guard account.frame.intersection(app.frame).contains(centre) else {
+            XCTFail("Sign out remained outside the visible account viewport.\n\(app.debugDescription)")
+            return
+        }
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(signIn.waitForExistence(timeout: 10), app.debugDescription)
     }
 
     private func tapAccountButton(_ button: XCUIElement, in app: XCUIApplication) {
