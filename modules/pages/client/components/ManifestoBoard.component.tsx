@@ -6,14 +6,26 @@ import React from 'react';
 import Board from './PageBoard';
 import ManifestoText from './ManifestoText.component';
 
-export default function ManifestoBoard({ user }: { user?: PageUser | null }) {
+interface ManifestoBoardProps {
+  user?: PageUser | null;
+  background?: string;
+  signupUrl?: string;
+  signupVariant?: 'solid' | 'outline';
+}
+
+export default function ManifestoBoard({
+  user,
+  background = 'jungleroad',
+  signupUrl = '/signup',
+  signupVariant = 'outline',
+}: ManifestoBoardProps) {
   const { t: rawT } = useTranslation('pages');
   const t = rawT as unknown as PageTranslator;
 
   return (
     <Board
       className="board-primary board-inset"
-      names="jungleroad"
+      names={background}
       id="manifesto"
     >
       <div className="tw:page-container">
@@ -25,10 +37,10 @@ export default function ManifestoBoard({ user }: { user?: PageUser | null }) {
                 <br />
                 <br />
                 <Button
-                  variant="outline"
+                  variant={signupVariant}
                   intent="inverse"
                   size="xl"
-                  render={<a href="/signup" />}
+                  render={<a href={signupUrl} />}
                 >
                   {t('Join Trustroots')}
                 </Button>
