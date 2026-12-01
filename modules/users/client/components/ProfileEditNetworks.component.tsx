@@ -24,6 +24,14 @@ import {
 } from '../services/nostr-proof.client';
 import { publishNostrProfile } from '../services/nostr-profile.client';
 import {
+  clearAndroidRequest,
+  isAndroidRequestValid,
+  readAndroidRequest,
+  saveAndroidRequest,
+  updateAndroidRequestDraft,
+  type AndroidRequest,
+} from '../services/nostr-pending-request.client';
+import {
   buildNip55Uri,
   buildNostrConnectUri,
   connectBunkerSigner,
@@ -58,18 +66,14 @@ declare global {
 
 const LEGACY_SOCIAL_PROVIDERS = ['facebook', 'github', 'twitter'] as const;
 const NPUB_PATTERN = /^(|npub1[ac-hj-np-z02-9]+)$/i;
-const ANDROID_REQUEST = 'trustroots.nostr.pending';
-
-type AndroidRequest = {
-  operationId: string;
-  userId: string;
-  expiresAt: number;
-  draft: UserUpdate;
-  purpose: 'import' | 'sign';
-};
-
 function normalizeNpub(npub?: string) {
   return (npub || '').trim().toLowerCase();
+}
+
+function withoutNip55Callback(uri: string) {
+  const request = new URL(uri);
+  request.searchParams.delete('callbackUrl');
+  return request.toString();
 }
 
 export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
@@ -96,7 +100,10 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
   const [authUrl, setAuthUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [suggestedNpub, setSuggestedNpub] = useState('');
-  const [androidUri, setAndroidUri] = useState('');
+  const [androidHandoff, setAndroidHandoff] = useState<{
+    uri: string;
+    operationId: string;
+  }>();
   const [remotePairing, setRemotePairing] = useState(false);
   const remoteSigner = useRef<NostrSigner | undefined>(undefined);
   const operation = useRef<AbortController | null>(null);
@@ -121,19 +128,37 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
       setChallengeJson('');
       setSignedJson('');
     }
-    setDraftUser(previous => ({ ...previous, ...changes }));
+    const next = { ...draftUser, ...changes };
+    setDraftUser(next);
+    const operationId = androidHandoff?.operationId;
+    const pending = operationId ? readAndroidRequest() : null;
+    if (operationId && isAndroidRequestValid(pending, user._id, operationId)) {
+      if (
+        pending.purpose === 'sign' &&
+        'nostrNpub' in changes &&
+        normalizeNpub(changes.nostrNpub) !==
+          normalizeNpub(pending.draft.nostrNpub)
+      ) {
+        cancelAndroidRequest(pending.operationId);
+      } else {
+        updateAndroidRequestDraft(pending.operationId, {
+          ...networkFieldsFrom(next),
+          nostrNpub: normalizeNpub(next.nostrNpub),
+        });
+      }
+    }
     setHasChanges(true);
   }
 
-  function networkFields() {
+  function networkFieldsFrom(source: UserProfile): UserUpdate {
     return {
-      extSitesCouchers: draftUser.extSitesCouchers,
-      extSitesBW: draftUser.extSitesBW,
-      extSitesCS: draftUser.extSitesCS,
-      extSitesWS: draftUser.extSitesWS,
-      extSitesServas: draftUser.extSitesServas,
-      extSitesHitchwikiMaps: draftUser.extSitesHitchwikiMaps,
-      extSitesHitchwiki: draftUser.extSitesHitchwiki,
+      extSitesCouchers: source.extSitesCouchers,
+      extSitesBW: source.extSitesBW,
+      extSitesCS: source.extSitesCS,
+      extSitesWS: source.extSitesWS,
+      extSitesServas: source.extSitesServas,
+      extSitesHitchwikiMaps: source.extSitesHitchwikiMaps,
+      extSitesHitchwiki: source.extSitesHitchwiki,
     };
   }
 
@@ -210,7 +235,7 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
         operationId,
         userId: user._id,
         expiresAt: Date.now() + NOSTR_SIGNER_TIMEOUT_MS,
-        draft: { ...networkFields(), nostrNpub: npub },
+        draft: { ...networkFieldsFrom(draftUser), nostrNpub: npub },
         purpose,
       };
       let uri: string;
@@ -228,8 +253,8 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
       } else {
         uri = buildNip55Uri('get_public_key', operationId);
       }
-      sessionStorage.setItem(ANDROID_REQUEST, JSON.stringify(pending));
-      setAndroidUri(uri);
+      saveAndroidRequest(pending);
+      setAndroidHandoff({ uri, operationId });
     } catch (error) {
       setStatusMessage(
         readApiError(error).message ||
@@ -240,28 +265,23 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
     }
   }
 
-  function cancelAndroidRequest() {
-    sessionStorage.removeItem(ANDROID_REQUEST);
-    setAndroidUri('');
+  function cancelAndroidRequest(operationId: string) {
+    clearAndroidRequest(operationId);
+    setAndroidHandoff(undefined);
   }
 
-  async function receiveAndroidResult(value: string, operationId?: string) {
+  async function receiveAndroidResult(value: string, operationId: string) {
     try {
-      const pending = JSON.parse(
-        sessionStorage.getItem(ANDROID_REQUEST) || 'null',
-      ) as AndroidRequest | null;
-      if (
-        !pending ||
-        (operationId && pending.operationId !== operationId) ||
-        pending.userId !== user._id ||
-        pending.expiresAt <= Date.now()
-      ) {
+      const pending = readAndroidRequest();
+      if (!isAndroidRequestValid(pending, user._id, operationId)) {
         throw new NostrSigningError(
           'The Android signer response expired or belongs to another request.',
         );
       }
-      cancelAndroidRequest();
-      setDraftUser(current => ({ ...current, ...pending.draft }));
+      cancelAndroidRequest(pending.operationId);
+      // The persisted request draft includes edits made in the originating tab.
+      const resultDraft = { ...draftUser, ...pending.draft };
+      setDraftUser(resultDraft);
       setHasChanges(true);
       const result = parseNip55Result(value);
       if (pending.purpose === 'sign') {
@@ -272,7 +292,7 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
         await saveNetworks(
           async (_signal, save) =>
             save({ npub: pending.draft.nostrNpub!, proof: result }),
-          pending.draft,
+          networkFieldsFrom(resultDraft),
         );
         return;
       }
@@ -388,7 +408,7 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
         sign?: NostrEventSigner,
       ) => Promise<void>,
     ) => Promise<unknown>,
-    networks: UserUpdate = networkFields(),
+    networks: UserUpdate = networkFieldsFrom(draftUser),
   ) {
     setStatusMessage('');
     let didSave = false;
@@ -560,6 +580,30 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
 
   function linkNostr() {
     const method = browserSignerAvailable ? 'browser' : 'pair';
+    if (method === 'browser') {
+      return runNetworkOperation(
+        signal =>
+          withConnectedNostr(
+            method,
+            setPairing,
+            setAuthUrl,
+            signal,
+            async npub => {
+              setSuggestedNpub(npub);
+              setSigningMethod('browser');
+            },
+          ),
+        error => {
+          setStatusMessage(
+            t(
+              error instanceof Error
+                ? error.message
+                : 'Could not connect to the Nostr signer.',
+            ),
+          );
+        },
+      );
+    }
     return saveNetworks((signal, save) =>
       signWithConnectedNostr(
         method,
@@ -678,15 +722,26 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
                     {t('Use Android signer')}
                   </Button>
                 </div>
-                {androidUri && (
+                {androidHandoff && (
                   <div className="form-group">
-                    <a href={androidUri}>{t('Open in Android signer')}</a>{' '}
+                    <a href={androidHandoff.uri}>
+                      {t('Open in Android signer (return here automatically)')}
+                    </a>{' '}
+                    <a href={withoutNip55Callback(androidHandoff.uri)}>
+                      {t('Open in Android signer (clipboard handoff)')}
+                    </a>
+                    <p>
+                      {t(
+                        'After approving, return here and import the result from the clipboard.',
+                      )}
+                    </p>
                     <Button
                       type="button"
                       onClick={async () => {
                         try {
                           await receiveAndroidResult(
                             await navigator.clipboard.readText(),
+                            androidHandoff.operationId,
                           );
                         } catch {
                           setStatusMessage(
@@ -697,7 +752,12 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
                     >
                       {t('Import NIP-55 result from clipboard')}
                     </Button>{' '}
-                    <Button type="button" onClick={cancelAndroidRequest}>
+                    <Button
+                      type="button"
+                      onClick={() =>
+                        cancelAndroidRequest(androidHandoff.operationId)
+                      }
+                    >
                       {t('Cancel Android signer request')}
                     </Button>
                   </div>

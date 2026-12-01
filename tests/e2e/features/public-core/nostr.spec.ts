@@ -243,11 +243,21 @@ test.describe.serial('nostr npub on the profile networks form', () => {
       };
     }, pubkey);
     await page.goto('/profile/edit/networks');
+    await page.locator('#extSitesBW').fill('browser-draft');
     await page
       .getByRole('button', { name: 'Link with browser signer' })
       .click();
+    await expect(page.locator('.nostr-signer-suggestion')).toContainText(
+      nip19.npubEncode(pubkey),
+    );
+    await expect(page.locator('#nostrNpub')).not.toHaveValue(
+      nip19.npubEncode(pubkey),
+    );
+    await page.getByRole('button', { name: 'Use this npub' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText(/networks updated/i)).toBeVisible();
     await page.reload();
+    await expect(page.locator('#extSitesBW')).toHaveValue('browser-draft');
     await expect(page.getByLabel('nostr npub')).toHaveValue(
       nip19.npubEncode(pubkey),
     );
@@ -465,35 +475,32 @@ test.describe.serial('Nostr signer profile flows', () => {
     await page.getByRole('button', { name: 'Use Android signer' }).click();
 
     const signerUri = await page
-      .getByRole('link', { name: 'Open in Android signer' })
+      .getByRole('link', {
+        name: 'Open in Android signer (return here automatically)',
+      })
       .getAttribute('href');
     const callbackUrl = new URL(
       new URL(signerUri!).searchParams.get('callbackUrl')!,
     );
-    const pendingRequest = await page.evaluate(() =>
-      JSON.parse(window.sessionStorage.getItem('trustroots.nostr.pending')!),
-    );
-    expect(pendingRequest.operationId).toBe(
-      callbackUrl.searchParams.get('nostrOperation'),
-    );
     callbackUrl.searchParams.set('nostrResult', signerNpub);
-    await page.goto(callbackUrl.toString());
+    await page.locator('#extSitesCouchers').fill('import-draft');
+    const importTab = await page.context().newPage();
+    await importTab.goto(callbackUrl.toString());
 
-    await expect(page).toHaveURL(/\/profile\/edit\/networks$/);
-    await expect(page.locator('.nostr-signer-suggestion')).toContainText(
+    await expect(importTab).toHaveURL(/\/profile\/edit\/networks$/);
+    await expect(importTab.locator('.nostr-signer-suggestion')).toContainText(
       signerNpub,
     );
-    await expect(page.locator('#nostrNpub')).toHaveValue('');
-    await page.getByRole('button', { name: 'Use this npub' }).click();
+    await expect(importTab.locator('#nostrNpub')).toHaveValue('');
+    await importTab.getByRole('button', { name: 'Use this npub' }).click();
 
-    await page.getByLabel('Signing method').selectOption('nip55');
-    const saveRequest = page.waitForRequest(
-      request =>
-        request.url().endsWith('/api/users') && request.method() === 'PUT',
+    await importTab.getByLabel('Signing method').selectOption('nip55');
+    await expect(importTab.locator('#extSitesCouchers')).toHaveValue(
+      'import-draft',
     );
-    await page.getByRole('button', { name: 'Save' }).click();
-    const proofLink = page.getByRole('link', {
-      name: 'Open in Android signer',
+    await importTab.getByRole('button', { name: 'Save' }).click();
+    const proofLink = importTab.getByRole('link', {
+      name: 'Open in Android signer (return here automatically)',
     });
     await expect(proofLink).toBeVisible();
     const proofUri = (await proofLink.getAttribute('href'))!;
@@ -509,14 +516,23 @@ test.describe.serial('Nostr signer profile flows', () => {
     const signedProof = finalizeEvent(challenge, signerSecretKey);
     const serialisedProof = JSON.stringify(signedProof);
     proofCallback.searchParams.set('nostrResult', serialisedProof);
-    await page.goto(proofCallback.toString());
+    await importTab.locator('#extSitesCouchers').fill('signing-draft');
+    const proofTab = await importTab.context().newPage();
+    const saveRequest = proofTab.waitForRequest(
+      request =>
+        request.url().endsWith('/api/users') && request.method() === 'PUT',
+    );
+    await proofTab.goto(proofCallback.toString());
     const saveBody = await (await saveRequest).postDataJSON();
+    expect(saveBody.extSitesCouchers).toBe('signing-draft');
     expect(saveBody.nostrNpub).toBe(signerNpub);
     expect(saveBody.nostrProof).toEqual(JSON.parse(serialisedProof));
     expect(verifyEvent(saveBody.nostrProof)).toBe(true);
-    await expect(page.getByText(/hospitality networks updated/i)).toBeVisible();
-    await page.reload();
-    await expect(page.locator('#nostrNpub')).toHaveValue(signerNpub);
+    await expect(
+      proofTab.getByText(/hospitality networks updated/i),
+    ).toBeVisible();
+    await proofTab.reload();
+    await expect(proofTab.locator('#nostrNpub')).toHaveValue(signerNpub);
   });
 
   test('rejects a mismatched NIP-07 signer before updating the profile', async ({
@@ -718,6 +734,8 @@ test('publishes a linked Trustroots address through the authenticated relay and 
 
   await page.goto('/profile/edit/networks');
   await page.getByRole('button', { name: 'Link with browser signer' }).click();
+  await page.getByRole('button', { name: 'Use this npub' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Hospitality networks updated.')).toBeVisible();
   await expect(
     page.getByText('Could not publish your Nostr address. You can try again.'),

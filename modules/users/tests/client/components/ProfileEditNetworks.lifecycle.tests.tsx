@@ -71,7 +71,7 @@ function renderPage() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  sessionStorage.clear();
+  localStorage.clear();
   window.history.replaceState({}, '', '/profile/edit/networks');
   api.update.mockResolvedValue(user);
 });
@@ -185,7 +185,7 @@ describe('ProfileEditNetworks signer lifecycle', () => {
   });
 
   it('rejects an Android callback for another member and clears its URL', async () => {
-    sessionStorage.setItem(
+    localStorage.setItem(
       pendingKey,
       JSON.stringify({
         operationId: 'operation-1',

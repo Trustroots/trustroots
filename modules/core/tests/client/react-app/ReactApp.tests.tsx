@@ -792,7 +792,7 @@ describe('<ReactApp />', () => {
       username: 'fictional-member',
       public: true,
     };
-    sessionStorage.setItem(
+    localStorage.setItem(
       'trustroots.nostr.pending',
       JSON.stringify({
         operationId: 'fictional-operation',
