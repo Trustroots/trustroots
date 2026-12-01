@@ -139,6 +139,7 @@ internal object NostranslationAlerts {
             for (index in 0 until records.length()) {
                 check(isEnabled(context, api.backendURL, session))
                 val record = records.getJSONObject(index)
+                if (record.optBoolean("profile")) continue
                 val author = record.getString("peer")
                 val secret = NostrKeyCodec.import(record.getString("transport"))
                 try {

@@ -10,15 +10,15 @@ import org.json.JSONObject
 internal class NostranslationConnectionLink private constructor(
     val clientPublicKey: String,
     internal val secret: String,
+    val clientURL: String,
 ) {
     val relay: String get() = relayURL
-    val clientURL: String get() = nostranslationURL
 
     companion object {
         const val relayURL = "wss://relay.trustroots.org"
         private const val nostranslationURL = "https://team.trustroots.org/nostranslation"
 
-        fun parse(raw: String): NostranslationConnectionLink? = runCatching {
+        fun parse(raw: String, profileOrigin: String? = null): NostranslationConnectionLink? = runCatching {
             val text = raw.trim()
             require(text.length in 1..2048)
             val uri = URI(text)
@@ -34,9 +34,14 @@ internal class NostranslationConnectionLink private constructor(
                 require(params.put(name, value) == null)
             }
             require(params.keys.all { it in setOf("relay", "url", "perms", "secret", "name") })
-            require(params["relay"] == relayURL && params["url"] == nostranslationURL && params["perms"] == "sign_event:27235")
+            require(params["relay"] == relayURL)
+            val client = requireNotNull(params["url"])
+            val perms = params["perms"]
+            require((client == nostranslationURL && perms == "sign_event:27235") ||
+                (client == profileOrigin && client.startsWith("https://") &&
+                    perms in setOf("sign_event:27235", "sign_event:27235,sign_event:22242,sign_event:0")))
             val secret = requireNotNull(params["secret"]).also { require(it.matches(Regex("[a-zA-Z0-9_-]{1,128}"))) }
-            NostranslationConnectionLink(peer, secret)
+            NostranslationConnectionLink(peer, secret, client)
         }.getOrNull()
     }
 }
@@ -72,7 +77,7 @@ internal class AndroidNostrConnectWire(
         }
     }
 
-    fun decodeRequest(event: JSONObject, now: Long): NostrConnectRequest? = runCatching {
+    fun decodeMessage(event: JSONObject, now: Long): JSONObject? = runCatching {
         if (closed || pairingSecret != null || event.opt("kind") != eventKind) return null
         val value = event.opt("created_at")
         if (value !is Int && value !is Long) return null
@@ -88,7 +93,14 @@ internal class AndroidNostrConnectWire(
             !NostrEventSigner.verifies(event, peer)
         ) return null
 
-        val rpc = JSONObject(NostrConnectEncryption.decrypt(content, conversationKey))
+        JSONObject(NostrConnectEncryption.decrypt(content, conversationKey))
+    }.getOrNull()
+
+    fun request(id: String, method: String, params: List<String>, now: Long): JSONObject =
+        wrap(JSONObject().put("id", id).put("method", method).put("params", JSONArray(params)), id, now)
+
+    fun decodeRequest(event: JSONObject, now: Long): NostrConnectRequest? = runCatching {
+        val rpc = decodeMessage(event, now) ?: return null
         val id = rpc.opt("id") as? String ?: return null
         if (!validId(id)) return null
         val params = rpc.getJSONArray("params")

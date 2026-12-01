@@ -60,7 +60,11 @@ import org.trustroots.android.ui.account.NostranslationEntry
 class NostranslationEntryJourneyTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun reviewsAPairingThenApprovesAndDeniesSignaturesBeforeRevokingTheClient() {
+    @Test fun reviewsAPairingThenApprovesAndDeniesSignaturesBeforeRevokingTheClient() = reviewJourney(false)
+
+    @Test fun pairsAProfileClientAndApprovesItsProfileChallenge() = reviewJourney(true)
+
+    private fun reviewJourney(profile: Boolean) {
         val backend = "https://example.test"
         val username = "pair-${UUID.randomUUID()}"
         val api = MobileApiClient(backend)
@@ -71,15 +75,18 @@ class NostranslationEntryJourneyTest {
         val keyPreferences = context.getSharedPreferences("nostr-identities", Context.MODE_PRIVATE)
         val clientKey = ByteArray(32).apply { this[31] = 1 }
         val peer = NostrEventSigner.publicKey(clientKey)
+        val origin = if (profile) "example.test" else "team.trustroots.org%2Fnostranslation"
+        val perms = if (profile) "sign_event%3A27235%2Csign_event%3A22242%2Csign_event%3A0" else "sign_event%3A27235"
+        val prompt = if (profile) "Approve linking your key to a Trustroots profile" else "Authorise a translation review"
         val connectionLink = "nostrconnect://$peer?relay=wss%3A%2F%2Frelay.trustroots.org" +
-            "&url=https%3A%2F%2Fteam.trustroots.org%2Fnostranslation&perms=sign_event%3A27235&secret=fixture"
+            "&url=https%3A%2F%2F$origin&perms=$perms&secret=fixture"
         val relay = RecordingNostranslationRelay()
         val session = mutableStateOf<BrowserNostrSession?>(null)
         var now = 1_800_000_000L
         try {
             keys.generate()
             compose.setContent { NostranslationEntry(api, memberSession, session.value, true, relay) { now } }
-            val entry = compose.onNodeWithText("Nostranslation signing")
+            val entry = compose.onNodeWithText("Nostr signing")
             entry.assertIsNotEnabled()
             compose.runOnIdle { session.value = BrowserNostrSession(keys) { true } }
             entry.performClick()
@@ -91,10 +98,10 @@ class NostranslationEntryJourneyTest {
             review.assertIsNotEnabled()
             link.performTextReplacement("not a connection link")
             review.performClick()
-            compose.onNodeWithText("Enter a valid Nostranslation connection link.").assertIsDisplayed()
+            compose.onNodeWithText("Enter a valid Nostr Connect link.").assertIsDisplayed()
             link.performTextReplacement(connectionLink)
             review.performClick()
-            val pair = compose.onNode(hasText("Pair with Nostranslation") and hasClickAction())
+            val pair = compose.onNode(hasText("Pair with client") and hasClickAction())
             compose.onNodeWithText("Cancel").performClick()
             review.performClick()
             pair.performClick()
@@ -108,15 +115,15 @@ class NostranslationEntryJourneyTest {
                 transport = handshake.getString("pubkey")
                 relay.receive(JSONArray().put("OK").put(handshake.getString("id")).put(true))
             }
-            val connected = compose.onNodeWithText("Nostranslation client ${peer.take(12)}")
+            val connected = compose.onNodeWithText("Paired client ${peer.take(12)}")
             connected.assertIsDisplayed()
 
             val secret = NostrConnectEncryption.conversationKey(clientKey, NostrEventSigner.decodeHex(transport, 32))
             val timestamp = now
             val tags = JSONArray()
-                .put(JSONArray().put("u").put("https://nostranslation-api.trustroots.org/api/reviews"))
-                .put(JSONArray().put("method").put("POST"))
-                .put(JSONArray().put("payload").put("a".repeat(64)))
+                .put(JSONArray().put("u").put(if (profile) "$backend/api/users" else "https://nostranslation-api.trustroots.org/api/reviews"))
+                .put(JSONArray().put("method").put(if (profile) "PUT" else "POST"))
+                .put(JSONArray().put(if (profile) "challenge" else "payload").put("a".repeat(64)))
             val event = JSONObject().put("kind", 27235).put("created_at", timestamp)
                 .put("content", "").put("tags", tags)
             fun reviewFrame(id: String): JSONArray {
@@ -132,7 +139,7 @@ class NostranslationEntryJourneyTest {
             }
 
             compose.runOnIdle { relay.receive(reviewFrame("approved-from-dialog")) }
-            compose.onNodeWithText("Authorise a translation review").assertIsDisplayed()
+            compose.onNodeWithText(prompt).assertIsDisplayed()
             compose.onNodeWithText("Approve signature").performClick()
             compose.runOnIdle {
                 val reply = relay.frames.last().getJSONObject(1)
@@ -144,7 +151,7 @@ class NostranslationEntryJourneyTest {
             }
 
             compose.runOnIdle { relay.receive(reviewFrame("denied-from-dialog")) }
-            compose.onNodeWithText("Authorise a translation review").assertIsDisplayed()
+            compose.onNodeWithText(prompt).assertIsDisplayed()
             compose.onNodeWithText("Deny").performClick()
             compose.runOnIdle {
                 val reply = relay.frames.last().getJSONObject(1)
@@ -153,7 +160,7 @@ class NostranslationEntryJourneyTest {
                 assertEquals("Authorisation denied.", denied.getString("error"))
             }
             compose.runOnIdle { relay.receive(reviewFrame("dismissed-with-back")) }
-            compose.onNodeWithText("Authorise a translation review").assertIsDisplayed()
+            compose.onNodeWithText(prompt).assertIsDisplayed()
             pressBackFromNonActivityRoot(compose.activity, dialogOnly = true)
             compose.runOnIdle {
                 val reply = relay.frames.last().getJSONObject(1)
@@ -169,7 +176,7 @@ class NostranslationEntryJourneyTest {
                 relay.receive(reviewFrame("received-with-unreadable-key"))
             }
             compose.onNodeWithText("The relay connection failed. Close and reopen this screen to retry.").assertIsDisplayed()
-            compose.onNodeWithText("Authorise a translation review").assertDoesNotExist()
+            compose.onNodeWithText(prompt).assertDoesNotExist()
             compose.runOnIdle {
                 assertEquals(beforeUnreadableKey, relay.frames.size)
                 check(keyPreferences.edit().putString(account.storageAccount, savedKey).commit())
@@ -186,7 +193,7 @@ class NostranslationEntryJourneyTest {
             for ((index, act) in actions.withIndex()) {
                 val frames = relay.frames.size
                 compose.runOnIdle { relay.receive(reviewFrame("unreadable-key-$index")) }
-                compose.onNodeWithText("Authorise a translation review").assertIsDisplayed()
+                compose.onNodeWithText(prompt).assertIsDisplayed()
                 compose.runOnIdle { check(keyPreferences.edit().putString(account.storageAccount, "AA==").commit()) }
                 act()
                 error.assertIsDisplayed()
@@ -200,7 +207,7 @@ class NostranslationEntryJourneyTest {
             compose.onNodeWithText("Approve signature").assertIsDisplayed()
             compose.runOnIdle { now = timestamp + 61 }
             compose.mainClock.advanceTimeBy(1_050)
-            compose.onNodeWithText("This request expired. Retry in Nostranslation.").assertIsDisplayed()
+            compose.onNodeWithText("This request expired. Retry in the requesting client.").assertIsDisplayed()
             compose.onNodeWithText("Approve signature").assertDoesNotExist()
             compose.onNodeWithText("Done").performClick()
             compose.runOnIdle {
@@ -257,9 +264,9 @@ class NostranslationEntryJourneyTest {
                     NostranslationEntry(api, memberSession, session, true, relay)
                 }
             }
-            compose.onNodeWithText("Nostranslation signing").performClick()
-            val scan = compose.onNodeWithText("Scan Nostranslation QR code")
-            val pair = compose.onNode(hasText("Pair with Nostranslation") and hasClickAction())
+            compose.onNodeWithText("Nostr signing").performClick()
+            val scan = compose.onNodeWithText("Scan Nostr Connect QR code")
+            val pair = compose.onNode(hasText("Pair with client") and hasClickAction())
             val actionFailed = compose.onNodeWithText(
                 "This action could not be completed. Check your local Nostr key and try again.",
             )
@@ -304,7 +311,7 @@ class NostranslationEntryJourneyTest {
             val member = MemberSession("", MobileMember(username, "Fixture Member"))
             compose.setContent { NostranslationEntry(api, member, session, enabled.value, relay) }
 
-            val entry = compose.onNodeWithText("Nostranslation signing")
+            val entry = compose.onNodeWithText("Nostr signing")
             val done = compose.onNodeWithText("Done")
             val actionFailed = compose.onNodeWithText(
                 "This action could not be completed. Check your local Nostr key and try again.",
