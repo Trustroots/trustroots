@@ -217,7 +217,12 @@ class MessageAlertPayloadLifecycleTest {
             val registered = "${account.storageAccount}:registered"
             val savedPreferences = preferences.all
             val savedStatus = NostranslationAlerts.status.value
-            val pairing = JSONArray().put(JSONObject().put("peer", peer).put("transport", "0".repeat(63) + "1"))
+            val pairing = JSONArray()
+                .put(JSONObject().put("peer", "fixture-profile-peer")
+                    .put("transport", "0".repeat(63) + "3")
+                    .put("signer", "fixture-profile-signer")
+                    .put("profile", true))
+                .put(JSONObject().put("peer", peer).put("transport", "0".repeat(63) + "1"))
             try {
                 keys.generate()
                 keys.savePairings(keys.revision(), pairing)
