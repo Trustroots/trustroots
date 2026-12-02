@@ -57,8 +57,10 @@ struct TrustrootsRootView: View {
                     case .search:
                         OfferMapView(session: session, searchLocation: searchLocation, memberSearchState: memberSearchState)
                     case .messages:
-                        MessageInboxView(session: session)
-                            .id(messagesNavigationID)
+                        MessageInboxView(session: session) {
+                            destination = .search
+                        }
+                        .id(messagesNavigationID)
                     case .menu:
                         MoreView(
                             openBrowser: { browserRoute = $0 },

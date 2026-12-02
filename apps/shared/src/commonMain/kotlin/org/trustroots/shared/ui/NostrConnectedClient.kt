@@ -17,7 +17,7 @@ internal fun NostrConnectedClient(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PilotText("Nostranslation client $peerPrefix")
+        PilotText("Paired client $peerPrefix")
         PilotButton(
             label = "Revoke client",
             modifier = Modifier.fillMaxWidth()

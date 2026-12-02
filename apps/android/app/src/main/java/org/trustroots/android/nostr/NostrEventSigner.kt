@@ -23,6 +23,8 @@ internal object NostrEventSigner {
             .put("id", id.toHex()).put("sig", signer.generateSignature().toHex())
     }
 
+    fun matchesTemplate(signed: JSONObject, template: JSONObject): Boolean = eventBody(signed) == eventBody(template)
+
     fun describe(event: JSONObject): String {
         val body = eventBody(event)
         return JSONObject().put("kind", body.kind).put("created_at", body.createdAt)

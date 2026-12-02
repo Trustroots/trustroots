@@ -30,6 +30,17 @@ final class TrustrootsTests: XCTestCase {
         }
     }
 
+    func testProfilePairingRequiresTheCurrentServerAndSecureBunkerRelay() {
+        let peer = String(repeating: "a", count: 64)
+        let link = "nostrconnect://\(peer)?relay=wss://relay.trustroots.org&url=https://example.test&perms=sign_event:27235,sign_event:22242,sign_event:0&secret=fixture"
+        XCTAssertEqual(NostranslationLink(link, profileOrigin: "https://example.test")?.origin, "https://example.test")
+        XCTAssertNil(NostranslationLink(link, profileOrigin: "https://other.example"))
+        let bunker = "bunker://\(peer)?relay=wss://relay.example.test&secret=a%2Bb"
+        XCTAssertEqual(ProfileBunkerLink(bunker)?.secret, "a+b")
+        XCTAssertNil(ProfileBunkerLink(bunker.replacingOccurrences(of: "wss:", with: "ws:")))
+        XCTAssertNil(ProfileBunkerLink(bunker + "&secret=duplicate"))
+    }
+
     func testMemberIdentityPrefersDisplayNameAndShowsHandleBelow() {
         let identity = MemberIdentityText(
             member: MiniMember(id: "member-1", username: "traveller", displayName: "A Traveller")

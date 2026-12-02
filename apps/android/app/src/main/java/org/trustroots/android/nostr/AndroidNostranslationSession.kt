@@ -27,8 +27,8 @@ internal class AndroidNostranslationSession(
     private val sockets: WebSocket.Factory,
     private val now: () -> Long,
 ) : AutoCloseable {
-    private data class Client(val peer: String, val transportSecret: String, val signingKey: String) {
-        fun encode() = JSONObject().put("peer", peer).put("transport", transportSecret).put("signer", signingKey)
+    private data class Client(val peer: String, val transportSecret: String, val signingKey: String, val profile: Boolean) {
+        fun encode() = JSONObject().put("peer", peer).put("transport", transportSecret).put("signer", signingKey).put("profile", profile)
     }
 
     private data class Connection(
@@ -59,14 +59,14 @@ internal class AndroidNostranslationSession(
         val records = keys.loadPairings(revision)
         clients = List(records.length()) { index ->
             val entry = records.getJSONObject(index)
-            Client(entry.getString("peer"), entry.getString("transport"), entry.getString("signer"))
+            Client(entry.getString("peer"), entry.getString("transport"), entry.getString("signer"), entry.optBoolean("profile"))
         }.filter { it.signingKey == localKey }
         connectedClients = clients.map(Client::peer)
         clients.forEach { connect(it) }
     }
 
     suspend fun recoverPending(load: suspend (String) -> JSONArray) {
-        for (client in clients) {
+        for (client in clients.filterNot { it.profile }) {
             val connection = connections[client.peer] ?: continue
             val events = try {
                 load(connection.wire.transportPublicKey)
@@ -91,7 +91,7 @@ internal class AndroidNostranslationSession(
         val secret = NostrKeyCodec.generate()
         try {
             val encoded = secret.joinToString("") { "%02x".format(it.toInt() and 255) }
-            connect(Client(link.clientPublicKey, encoded, localKey), link.secret)
+            connect(Client(link.clientPublicKey, encoded, localKey, link.clientURL == account.serverOrigin), link.secret)
         } finally {
             secret.fill(0)
         }
@@ -124,7 +124,7 @@ internal class AndroidNostranslationSession(
             keys.signBrowserEvent(unsigned, revision)
         }
         val response = if (signed == null) {
-            connection.wire.error(review.id, "Authorisation expired. Retry in Nostranslation.", timestamp)
+            connection.wire.error(review.id, "Authorisation expired. Retry in the requesting client.", timestamp)
         } else {
             connection.wire.response(review.id, signed.toString(), timestamp)
         }
@@ -138,7 +138,7 @@ internal class AndroidNostranslationSession(
         } finally {
             bytes.fill(0)
         }
-        val connection = Connection(wire, NostranslationPairing(account, client.peer, client.signingKey))
+        val connection = Connection(wire, NostranslationPairing(account, client.peer, client.signingKey, client.profile))
         connections[client.peer] = connection
         val request = Request.Builder().url(NostranslationConnectionLink.relayURL).build()
         connection.socket = sockets.newWebSocket(request, object : WebSocketListener() {
@@ -229,7 +229,7 @@ internal class AndroidNostranslationSession(
                     reviews = reviews + Review(client.peer, request.id, approval)
                     return
                 }
-                wire.error(request.id, "Authorisation unavailable. Retry in Nostranslation.", timestamp)
+                wire.error(request.id, "Authorisation unavailable. Retry in the requesting client.", timestamp)
             }
         }
         publish(connection, response)

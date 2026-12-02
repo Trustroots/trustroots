@@ -12,6 +12,7 @@ struct MessageThreadAccumulator {
 
 struct MessageInboxView: View {
     @ObservedObject var session: MemberSessionStore
+    let openSearch: () -> Void
     @State private var threads: [MessageThread] = []
     @State private var filterText = ""
     @State private var threadMessages: [String: [DirectMessage]] = [:]
@@ -38,7 +39,8 @@ struct MessageInboxView: View {
                 serverURLString: session.serverURLString,
                 onFilter: { filterText = $0 },
                 onOpen: openConversation,
-                onRetry: { reloadID += 1 }
+                onRetry: { reloadID += 1 },
+                onSearch: openSearch
             )
             .navigationDestination(isPresented: isConversationOpen) {
                 if let selectedMember {
@@ -185,12 +187,14 @@ private struct ComposeMessageInbox: UIViewControllerRepresentable {
     let onFilter: (String) -> Void
     let onOpen: (String) -> Void
     let onRetry: () -> Void
+    let onSearch: () -> Void
 
     final class Coordinator {
         let state = MemberInboxState()
         var onFilter: ((String) -> Void)?
         var onOpen: ((String) -> Void)?
         var onRetry: (() -> Void)?
+        var onSearch: (() -> Void)?
         var serverURLString = ""
     }
 
@@ -206,12 +210,14 @@ private struct ComposeMessageInbox: UIViewControllerRepresentable {
             onFilter: { [weak coordinator] filter in coordinator?.onFilter?(filter) },
             onOpen: { [weak coordinator] threadID in coordinator?.onOpen?(threadID) },
             onRetry: { [weak coordinator] in coordinator?.onRetry?() },
+            onSearch: { [weak coordinator] in coordinator?.onSearch?() },
             createAvatar: { [weak coordinator] thread in
                 guard let coordinator else { return UIViewController() }
                 return makeSharedMemberAvatarController(
                     memberID: thread.memberId,
                     name: thread.name,
-                    serverURLString: coordinator.serverURLString
+                    serverURLString: coordinator.serverURLString,
+                    size: 40
                 )
             }
         )
@@ -225,6 +231,7 @@ private struct ComposeMessageInbox: UIViewControllerRepresentable {
         coordinator.onFilter = onFilter
         coordinator.onOpen = onOpen
         coordinator.onRetry = onRetry
+        coordinator.onSearch = onSearch
         coordinator.serverURLString = serverURLString
         coordinator.state.update(
             threads: threads,

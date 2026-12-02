@@ -33,6 +33,7 @@ class AndroidNostrConnectWireTest {
             "$linkText&name=${"x".repeat(2048)}",
             "nostrconnect:invalid",
             linkText.substringBefore('?'),
+            linkText.substringBefore("&url="),
             "$linkText&name",
             "$linkText&unknown=value",
             linkText.replace("&secret=example-4412", ""),
@@ -49,6 +50,26 @@ class AndroidNostrConnectWireTest {
         )) {
             assertNull(NostranslationConnectionLink.parse(invalid))
         }
+    }
+
+    @Test fun acceptsProfileLinksOnlyForTheConfiguredSecureOriginAndPermissions() {
+        val profileOrigin = "https://example.test"
+        fun profileLink(origin: String, permissions: String) =
+            "nostrconnect://${link.clientPublicKey}?relay=wss%3A%2F%2Frelay.trustroots.org" +
+                "&url=${java.net.URLEncoder.encode(origin, Charsets.UTF_8.name())}" +
+                "&perms=${java.net.URLEncoder.encode(permissions, Charsets.UTF_8.name())}&secret=profile-secret"
+
+        val basic = requireNotNull(NostranslationConnectionLink.parse(
+            profileLink(profileOrigin, "sign_event:27235"), profileOrigin,
+        ))
+        assertEquals(profileOrigin, basic.clientURL)
+        val expanded = requireNotNull(NostranslationConnectionLink.parse(
+            profileLink(profileOrigin, "sign_event:27235,sign_event:22242,sign_event:0"), profileOrigin,
+        ))
+        assertEquals(profileOrigin, expanded.clientURL)
+        assertNull(NostranslationConnectionLink.parse(profileLink("http://example.test", "sign_event:27235"), "http://example.test"))
+        assertNull(NostranslationConnectionLink.parse(profileLink(profileOrigin, "sign_event:1"), profileOrigin))
+        assertNull(NostranslationConnectionLink.parse(profileLink("https://other.example.test", "sign_event:27235"), profileOrigin))
     }
 
     @Test fun matchesBrowserNip44VectorsForUtf8AndPadding() {
@@ -192,6 +213,10 @@ class AndroidNostrConnectWireTest {
             assertThrows(IllegalStateException::class.java) { wire.error("fixture-1", "denied", now) }
             wire.handshake(now)
             val original = fixture.getJSONObject("getPublicKey")
+            val invalidJson = JSONObject(original.toString()).put(
+                "content", NostrConnectEncryption.encrypt("not-json", conversation),
+            )
+            assertNull(wire.decodeMessage(NostrEventSigner.sign(invalidJson, clientKey), now))
             assertEquals(NostrConnectCommand.PublicKey, wire.decodeRequest(JSONObject(original.toString()).put("created_at", now), now)?.command)
             for (time in listOf(0L, 9_007_199_254_740_992L, now - 31)) {
                 assertNull(wire.decodeRequest(original, time))

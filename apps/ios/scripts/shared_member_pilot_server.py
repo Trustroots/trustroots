@@ -109,6 +109,7 @@ class FixtureHandler(BaseHTTPRequestHandler):
     drop_member_reads = False
     messages = [INCOMING_MESSAGE, EARLIER_MESSAGE]
     thread_read = False
+    empty_next_inbox = False
     send_attempts = 0
     conversation_experience = None
     experience_submissions = []
@@ -308,9 +309,11 @@ class FixtureHandler(BaseHTTPRequestHandler):
         elif route == "/api/mobile/v0/messages":
             fixture = type(self)
             with fixture.session_lock:
+                empty_inbox = fixture.empty_next_inbox
+                fixture.empty_next_inbox = False
                 excerpt = fixture.messages[0]["content"]
                 thread_read = fixture.thread_read
-            self._json(200, [{
+            self._json(200, [] if empty_inbox else [{
                 "_id": "thread-pilot-1",
                 "message": {"excerpt": excerpt},
                 "read": thread_read,
@@ -359,6 +362,11 @@ class FixtureHandler(BaseHTTPRequestHandler):
                 fixture.fail_next_offer_search = True
             self._json(200, {"status": "ready"})
             return
+        if self.path == "/fixture/empty-next-inbox":
+            with fixture.session_lock:
+                fixture.empty_next_inbox = True
+            self._json(200, {"status": "ready"})
+            return
         if self.path == "/fixture/prepare-experience":
             with fixture.session_lock:
                 fixture.conversation_experience = {
@@ -382,6 +390,7 @@ class FixtureHandler(BaseHTTPRequestHandler):
             with fixture.session_lock:
                 fixture.messages = [INCOMING_MESSAGE, EARLIER_MESSAGE]
                 fixture.thread_read = False
+                fixture.empty_next_inbox = False
                 fixture.send_attempts = 0
                 fixture.conversation_experience = None
                 fixture.experience_submissions = []

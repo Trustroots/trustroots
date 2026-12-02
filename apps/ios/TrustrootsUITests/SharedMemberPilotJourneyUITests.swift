@@ -630,6 +630,35 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
     }
 
     @MainActor
+    func testRegularEmptyInboxOpensSearchTab() async throws {
+        continueAfterFailure = false
+        let port = ProcessInfo.processInfo.environment["TRUSTROOTS_IOS_PILOT_PORT"] ?? "18765"
+        let fixtureURL = try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)"))
+        let app = XCUIApplication()
+        app.launchArguments = ["-trustroots.apiServerURL", fixtureURL.absoluteString]
+        app.launch()
+        addTeardownBlock { [self] in
+            signOutOfNativeAccountIfNeeded(app)
+        }
+        signOutOfNativeAccountIfNeeded(app)
+        signInToRegularApp(app)
+
+        var emptyNextInbox = URLRequest(url: fixtureURL.appendingPathComponent("fixture/empty-next-inbox"))
+        emptyNextInbox.httpMethod = "POST"
+        let (_, response) = try await URLSession.shared.data(for: emptyNextInbox)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+        app.buttons["Messages"].tap()
+
+        let search = app.descendants(matching: .any)["empty-inbox-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(element(labelled: "No conversations yet.", in: app).exists)
+        search.tap()
+
+        let searchPane = app.descendants(matching: .any)["offer-search-display-map"]
+        XCTAssertTrue(searchPane.waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    @MainActor
     func testRegularInboxFiltersMessageContentAndUpdatesUnreadOnReturn() async throws {
         continueAfterFailure = false
         let port = ProcessInfo.processInfo.environment["TRUSTROOTS_IOS_PILOT_PORT"] ?? "18765"
@@ -656,6 +685,7 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         enterText("lanternx", into: filter, in: app)
         XCTAssertTrue(element(labelled: "No matching conversations.", in: app).waitForExistence(timeout: 10))
         XCTAssertFalse(row.exists)
+        XCTAssertFalse(app.descendants(matching: .any)["empty-inbox-search"].exists)
         // The matching word is in an older message, outside the inbox excerpt.
         app.typeText(XCUIKeyboardKey.delete.rawValue)
         XCTAssertTrue(row.waitForExistence(timeout: 15), app.debugDescription)
@@ -998,8 +1028,8 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         let account = app.scrollViews["account-scroll-view"]
         let heading = account.descendants(matching: .any)["account-overview-heading"]
         XCTAssertTrue(heading.waitForExistence(timeout: 10), app.debugDescription)
-        tapAccountButton(app.buttons["Nostranslation signing"], in: app)
-        let signing = app.navigationBars["Nostranslation signing"]
+        tapAccountButton(app.buttons["Nostr signing"], in: app)
+        let signing = app.navigationBars["Nostr signing"]
         XCTAssertTrue(signing.waitForExistence(timeout: 10), app.debugDescription)
         signing.buttons["Done"].tap()
         XCTAssertTrue(account.waitForExistence(timeout: 10), app.debugDescription)
@@ -1146,8 +1176,8 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         XCTAssertFalse(noLocalKey.exists)
         XCTAssertTrue(noLinkedKey.exists)
 
-        tapAccountButton(app.buttons["Nostranslation signing"], in: app)
-        let signing = app.navigationBars["Nostranslation signing"]
+        tapAccountButton(app.buttons["Nostr signing"], in: app)
+        let signing = app.navigationBars["Nostr signing"]
         XCTAssertTrue(signing.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.buttons["Review connection"].exists, app.debugDescription)
         XCTAssertFalse(app.staticTexts["Authorise a translation review"].exists)
@@ -1165,9 +1195,7 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         XCTAssertFalse(noLinkedKey.exists)
         attachNostrSection(app, name: "Local Nostr key and linked profile key")
 
-        let signOut = app.buttons["Sign out"]
-        tapAccountButton(signOut, in: app)
-        XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 10))
+        signOutFromNativeAccount(app)
         app.terminate()
         app.launch()
         signInToRegularApp(app)
@@ -1198,8 +1226,7 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         statusScreenshot.name = "regular-ios-nostr-profile-key-status"
         statusScreenshot.lifetime = .keepAlways
         add(statusScreenshot)
-        tapAccountButton(signOut, in: app)
-        XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 10))
+        signOutFromNativeAccount(app)
     }
 
     private func openNostrAccount(_ app: XCUIApplication) {
@@ -1222,8 +1249,30 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         if !app.scrollViews["account-scroll-view"].exists {
             openNostrAccount(app)
         }
-        tapAccountButton(app.buttons["Sign out"], in: app)
-        XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 10), app.debugDescription)
+        signOutFromNativeAccount(app)
+    }
+
+    private func signOutFromNativeAccount(_ app: XCUIApplication) {
+        let button = app.buttons["Sign out"]
+        let signIn = app.buttons["Sign in"]
+        tapAccountButton(button, in: app)
+        guard !signIn.waitForExistence(timeout: 10) else { return }
+
+        // If the embedded account button missed the accessibility tap after
+        // scrolling, retry at its visible centre.
+        let account = app.scrollViews["account-scroll-view"]
+        guard account.exists, button.exists, button.isEnabled, button.isHittable else {
+            XCTFail("Sign out did not reach the signed-out screen.\n\(app.debugDescription)")
+            return
+        }
+        let frame = button.frame
+        let centre = CGPoint(x: frame.midX, y: frame.midY)
+        guard account.frame.intersection(app.frame).contains(centre) else {
+            XCTFail("Sign out remained outside the visible account viewport.\n\(app.debugDescription)")
+            return
+        }
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(signIn.waitForExistence(timeout: 10), app.debugDescription)
     }
 
     private func tapAccountButton(_ button: XCUIElement, in app: XCUIApplication) {

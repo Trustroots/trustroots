@@ -194,7 +194,7 @@ class NostrKeyJourneyTest {
                 assertEquals(existingKey, AndroidNostrKeys(context, account).publicKey())
                 keys.remove()
 
-                val field = compose.onNode(hasSetTextAction())
+                val field = compose.onNode(hasSetTextAction() and hasText("Private key (nsec or hex)"))
                 val importButton = compose.onNodeWithText("Import private key")
                 field.performTextReplacement("x".repeat(129))
                 importButton.assertIsNotEnabled()
@@ -501,7 +501,7 @@ class NostrKeyJourneyTest {
             }
             compose.onNodeWithText("Nostr key").performClick()
             awaitText("Generate new key")
-            compose.onNode(hasSetTextAction()).performTextReplacement("0".repeat(63) + "1")
+            compose.onNode(hasSetTextAction() and hasText("Private key (nsec or hex)")).performTextReplacement("0".repeat(63) + "1")
             compose.onNodeWithText("Generate new key").performScrollTo().performClick()
             compose.waitUntil(15_000) { checkingForExistingKey.count == 0L }
 

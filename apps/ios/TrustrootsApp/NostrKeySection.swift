@@ -5,9 +5,13 @@ import UIKit
 struct NostrKeySection: View {
     let linkedNpub: String?
     let profileLoaded: Bool
-    let updateProfileLink: @MainActor (String?) async throws -> Void
+    let server: String
+    let updateProfileLink: @MainActor (String?, RemoteProfileProof?) async throws -> Void
     @ObservedObject private var identity = NostrIdentityManager.shared
     @Environment(\.scenePhase) private var scenePhase
+    @State private var bunkerURI = ""
+    @State private var remoteProof: RemoteProfileProof?
+    @State private var remoteTask: Task<Void, Never>?
     @State private var importedKey = ""
     @State private var errorMessage: String?
     @State private var revealedSecret: String?
@@ -25,6 +29,14 @@ struct NostrKeySection: View {
                 keyText(linkedNpub)
             }
             if profileLoaded {
+                SecureField("Signer connection (bunker://)", text: $bunkerURI)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button("Link profile with an external signer") { requestRemoteProof() }
+                    .disabled(bunkerURI.isEmpty || remoteTask != nil || isUpdatingProfile)
+                if remoteTask != nil {
+                    ProgressView("Waiting for signer…")
+                    Button("Cancel signer request") { remoteTask?.cancel() }
+                }
                 if let npub = identity.npub, npub != linkedNpub {
                     Button(linkedNpub?.isEmpty == false ? "Replace profile key" : "Link local key to profile") {
                         if linkedNpub?.isEmpty == false {
@@ -98,6 +110,14 @@ struct NostrKeySection: View {
         .padding(16)
         .background(Color(.secondarySystemBackground))
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .alert("Link this external signer key?", isPresented: Binding(
+            get: { remoteProof != nil }, set: { if !$0 { remoteProof = nil } }
+        ), presenting: remoteProof) { proof in
+            Button(linkedNpub?.isEmpty == false ? "Replace profile key" : "Link profile key") {
+                changeProfileLink(proof.npub, remote: proof)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { proof in Text(proof.npub) }
         .alert("Remove local Nostr key?", isPresented: $showingRemovalConfirmation) {
             Button("Remove", role: .destructive) { perform { try identity.remove() } }
             Button("Cancel", role: .cancel) {}
@@ -122,15 +142,38 @@ struct NostrKeySection: View {
         }
         .onChange(of: identity.revision) { _, _ in
             hideBackup()
+            remoteTask?.cancel()
+            remoteProof = nil
+            bunkerURI = ""
             importedKey = ""
             errorMessage = nil
             showingRemovalConfirmation = false
             showingProfileConfirmation = false
         }
-        .onDisappear { hideBackup(); importedKey = "" }
+        .onDisappear { hideBackup(); importedKey = ""; remoteTask?.cancel(); remoteProof = nil; bunkerURI = "" }
     }
 
-    private func changeProfileLink(_ npub: String?) {
+    private func requestRemoteProof() {
+        let uri = bunkerURI
+        let revision = identity.revision
+        bunkerURI = ""
+        errorMessage = nil
+        remoteTask = Task { @MainActor in
+            defer { remoteTask = nil }
+            do {
+                let proof = try await NostranslationSigner.profileProof(uri: uri) { npub in
+                    guard identity.isCurrent(revision) else { throw NostrIdentityError.inactiveSession }
+                    return try await TrustrootsAPI().nostrProfileChallenge(serverURLString: server, npub: npub)
+                }
+                try Task.checkCancellation()
+                if identity.isCurrent(revision) { remoteProof = proof }
+            } catch {
+                if !Task.isCancelled && identity.isCurrent(revision) { errorMessage = "Could not obtain a profile proof from the signer." }
+            }
+        }
+    }
+
+    private func changeProfileLink(_ npub: String?, remote: RemoteProfileProof? = nil) {
         guard !isUpdatingProfile else { return }
         hideBackup()
         errorMessage = nil
@@ -139,7 +182,7 @@ struct NostrKeySection: View {
         Task { @MainActor in
             defer { isUpdatingProfile = false }
             guard identity.isCurrent(revision) else { return }
-            do { try await updateProfileLink(npub) }
+            do { try await updateProfileLink(npub, remote) }
             catch { if identity.isCurrent(revision) { errorMessage = error.localizedDescription } }
         }
     }

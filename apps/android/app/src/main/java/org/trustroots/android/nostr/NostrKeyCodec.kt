@@ -40,6 +40,8 @@ internal object NostrKeyCodec {
         return secret
     }
 
+    fun npubFromHex(hex: String): String = encode("npub", NostrEventSigner.decodeHex(hex, 32))
+
     fun npub(secret: ByteArray): String = encode("npub", publicKey(secret))
 
     fun publicKey(secret: ByteArray): ByteArray {

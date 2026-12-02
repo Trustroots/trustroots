@@ -72,6 +72,7 @@ class CirclesViewModelTest {
             circles = listOf(
                 circle("circle-z", "Quiet Coast", 4, "<p>Long sea routes</p>"),
                 circle("circle-a", "Quiet Coast", 4, null),
+                circle("circle-c", "Alpine", 4, null),
                 circle("circle-b", "Mountain", 8, null),
             ),
             memberships = setOf("circle-z"),
@@ -81,7 +82,10 @@ class CirclesViewModelTest {
         assertEquals(1, repository.circleReads)
         assertEquals(1, repository.membershipReads)
         assertFalse(viewModel.state.value.isLoading)
-        assertEquals(listOf("circle-b", "circle-z", "circle-a"), viewModel.state.value.visibleCircles.map { it.id })
+        assertEquals(
+            listOf("circle-b", "circle-c", "circle-z", "circle-a"),
+            viewModel.state.value.visibleCircles.map { it.id },
+        )
         assertEquals(setOf("circle-z"), viewModel.state.value.memberships)
 
         viewModel.onEvent(CirclesEvent.FilterChanged("  SEA "))
