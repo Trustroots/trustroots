@@ -919,7 +919,8 @@ test.describe('rendered search map feature coverage', () => {
         expect(searchParams.get('southWestLat')).toBe('52.3383');
         expect(searchParams.get('southWestLng')).toBe('13.0884');
         const matching =
-          searchParams.get('canHost') === 'true'
+          searchParams.get('canHost') === 'true' ||
+          searchParams.get('gender') === 'non-binary'
             ? hosts.slice(0, 1)
             : [...hosts];
         if (searchParams.get('sort') === 'experiences') matching.reverse();
@@ -1003,6 +1004,14 @@ test.describe('rendered search map feature coverage', () => {
       await sort.selectOption('experiences');
       await expect(rows.first()).toHaveAccessibleName(/Briar Host/);
       const canHost = results.getByRole('checkbox', { name: 'Can host only' });
+      const gender = results.getByLabel('Self-described gender');
+      await gender.selectOption('non-binary');
+      await expect(rows).toHaveCount(1);
+      await expect(rows.first()).toHaveAccessibleName(/Aster Host/);
+      await captureSection(results, `city-host-gender-filter-${screen}`);
+      await gender.selectOption('');
+      await expect(rows).toHaveCount(2);
+      await gender.selectOption('non-binary');
       await canHost.check();
       await expect(rows).toHaveCount(1);
       await rows.first().click();
@@ -1012,6 +1021,7 @@ test.describe('rendered search map feature coverage', () => {
       await results.getByRole('button', { name: 'Back to results' }).click();
       await expect(sort).toHaveValue('experiences');
       await expect(canHost).toBeChecked();
+      await expect(gender).toHaveValue('non-binary');
       await expect(rows).toHaveCount(1);
       await expect(rows.first()).toBeFocused();
 

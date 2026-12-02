@@ -318,6 +318,7 @@ describe('Offer search tests', function () {
       {
         $set: {
           displayName: 'Aster Host',
+          gender: 'non-binary',
           seen: subMonths(new Date(), 2),
           birthdate: sub(new Date(), { years: 30, months: 1 }),
         },
@@ -373,6 +374,17 @@ describe('Offer search tests', function () {
       activity: 'past-month',
       experienceCount: 1,
     });
+
+    const { body: matchingGender } = await requestResult(
+      agent.get(cityUrl).query({ gender: 'non-binary' }).expect(200),
+    );
+    matchingGender.offers
+      .map((offer: { _id: string }) => offer._id)
+      .should.deepEqual([offer2Id.toString()]);
+    const { body: noMatch } = await requestResult(
+      agent.get(cityUrl).query({ gender: 'other' }).expect(200),
+    );
+    noMatch.offers.should.deepEqual([]);
 
     const { body: filtered } = await requestResult(
       agent.get(cityUrl + '&canHost=true').expect(200),

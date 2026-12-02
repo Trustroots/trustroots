@@ -104,6 +104,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
   const [city, setCity] = useState<CitySearch>();
   const [showCityResults, setShowCityResults] = useState(false);
   const [citySort, setCitySort] = useState<PlaceHostSort>('name');
+  const [cityGender, setCityGender] = useState('');
   const [canHost, setCanHost] = useState(false);
   const [placeOfferError, setPlaceOfferError] = useState(false);
   const placeOfferRequest = useRef(0);
@@ -150,6 +151,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     filters: cityFilters,
     sort: citySort,
     canHost,
+    gender: cityGender,
     enabled:
       isUserPublic &&
       isSidebarOpen &&
@@ -671,6 +673,8 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
                 sort: citySort,
                 onSortChange: setCitySort,
                 canHost,
+                gender: cityGender,
+                onGenderChange: setCityGender,
                 onCanHostChange: setCanHost,
                 onlyRecent: onlineInPast6Months,
                 onToggleRecent: toggleRecentActivity,

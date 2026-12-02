@@ -1,9 +1,18 @@
 import React, { useId } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@trustroots/ui/Button';
 import { Select } from '@trustroots/ui/Select';
 import type { PlaceHostSort } from '@/modules/offers/shared/offer';
+import { profileGenders } from '@/modules/users/shared/profile-genders';
 import type useCityHosts from '../hooks/use-city-hosts';
 import type { CitySearch } from '@/modules/core/client/utils/location';
+
+const genderLabels = {
+  female: 'Female',
+  male: 'Male',
+  'non-binary': 'Non-binary',
+  other: 'Other gender',
+} as const satisfies Record<(typeof profileGenders)[number], string>;
 
 export interface CityResults {
   city: CitySearch;
@@ -11,6 +20,8 @@ export interface CityResults {
   onViewChange: (active: boolean) => void;
   sort: PlaceHostSort;
   onSortChange: (sort: PlaceHostSort) => void;
+  gender: string;
+  onGenderChange: (gender: string) => void;
   canHost: boolean;
   onCanHostChange: (canHost: boolean) => void;
   onlyRecent: boolean;
@@ -28,10 +39,15 @@ export default function CityHostControls({
   onSortChange,
   canHost,
   onCanHostChange,
+  gender,
+  onGenderChange,
   onlyRecent,
   onToggleRecent,
 }: CityResults) {
   const sortId = useId();
+  const genderId = useId();
+  const { t } = useTranslation('search');
+  const { t: translateGender } = useTranslation('users');
   return (
     <div
       className="member-card-surface tw:mx-2.5 tw:mb-3 tw:grid tw:gap-2"
@@ -66,6 +82,21 @@ export default function CityHostControls({
               <option value="name">Name</option>
               <option value="activity">Most recently active</option>
               <option value="experiences">Most public Experiences</option>
+            </Select>
+          </label>
+          <label className="tw:grid tw:gap-1 tw:text-text!" htmlFor={genderId}>
+            {t('Self-described gender')}
+            <Select
+              id={genderId}
+              value={gender}
+              onChange={event => onGenderChange(event.target.value)}
+            >
+              <option value="">{t('All genders')}</option>
+              {profileGenders.map(value => (
+                <option key={value} value={value}>
+                  {translateGender(genderLabels[value])}
+                </option>
+              ))}
             </Select>
           </label>
           <label className="tw:flex tw:items-center tw:gap-2 tw:text-text!">

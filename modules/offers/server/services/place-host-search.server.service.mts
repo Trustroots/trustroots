@@ -10,6 +10,7 @@ import {
   userMiniProjection,
   visibleUserLookupStages,
 } from '../../../users/server/services/user-mini.server.service.mts';
+import { profileGenders } from '../../../users/shared/profile-genders.ts';
 import type { PlaceHostPage, PlaceHostResult } from '../../shared/offer.js';
 
 export type PlaceHostSearchDocument = Omit<
@@ -79,8 +80,10 @@ export async function listPlaceHosts(
   const nameOrder = { sortName: 1, 'user.username': 1, _id: 1 } as const;
   const now = new Date();
 
+  const gender = profileGenders.find(value => value === query.gender);
   const results = await aggregate([
     ...offerStages,
+    ...(gender ? [{ $match: { 'user.gender': gender } }] : []),
     ...(byExperience ? countPublicExperiences : []),
     {
       $set: {
