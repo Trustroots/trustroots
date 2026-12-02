@@ -11,7 +11,10 @@ import {
 } from '@trustroots/ui/Modal';
 import type { Event } from 'nostr-tools';
 import { listFeaturedNostrNotes } from '@/modules/core/client/api/featured-nostr-notes.api';
-import http, { getErrorMessage } from '@trustroots/core/http-client';
+import http, {
+  getErrorMessage,
+  getErrorResponse,
+} from '@trustroots/core/http-client';
 import FeaturedNostrNoteContent from '@/modules/core/client/components/FeaturedNostrNote.component';
 import {
   FEATURED_NOTE_PUBLISH_RELAYS,
@@ -48,21 +51,88 @@ function markdownLink({ text, url }: LinkDraft) {
   }
 }
 
+const serviceProfileUrl = '/api/admin/nostr/service-profile';
+const profileLabels = {
+  published: 'Found on relay.trustroots.org',
+  missing: 'Matching profile missing from relay.trustroots.org',
+  unavailable: 'Could not check relay.trustroots.org',
+  unchecked: 'Waiting for a valid signing key',
+};
+
+interface ServiceProfileStatus {
+  publicKey: string | null;
+  profile: keyof typeof profileLabels;
+}
+
 function NostrServiceProfile() {
   const [publishing, setPublishing] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
+  const [checks, setChecks] = useState<{
+    service: ServiceProfileStatus | null;
+    nip05: string;
+    checkedAt: Date;
+  }>();
+  const [checking, setChecking] = useState(true);
+  const [refresh, setRefresh] = useState(0);
+
+  function refreshStatus() {
+    setChecking(true);
+    setRefresh(previous => previous + 1);
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const options = { signal: controller.signal, timeout: 12_000 };
+    void Promise.allSettled([
+      http.get<ServiceProfileStatus>(serviceProfileUrl, options),
+      http.get<{ names?: { _?: string } }>(
+        '/.well-known/nostr.json?name=_',
+        options,
+      ),
+    ]).then(([serviceResult, nip05Result]) => {
+      if (controller.signal.aborted) return;
+      const service =
+        serviceResult.status === 'fulfilled' ? serviceResult.value.data : null;
+      let nip05 = 'Lookup failed';
+      if (nip05Result.status === 'fulfilled' && nip05Result.value.data?.names) {
+        const key = nip05Result.value.data.names._;
+        nip05 = !key
+          ? 'No key returned for _@trustroots.org'
+          : 'Key returned without a loaded signing key to compare';
+        if (key && service?.publicKey) {
+          nip05 =
+            key === service.publicKey
+              ? 'Matches the signing key'
+              : 'Does not match the signing key';
+        }
+      }
+      setChecks({ service, nip05, checkedAt: new Date() });
+      setChecking(false);
+    });
+    return () => controller.abort();
+  }, [refresh]);
 
   async function publish() {
     setPublishing(true);
     setStatus('');
     setError('');
     try {
-      await http.post('/api/admin/nostr/service-profile');
+      await http.post(serviceProfileUrl);
       setStatus('Trustroots profile published.');
+      refreshStatus();
     } catch (cause) {
+      const response = getErrorResponse(cause);
+      const reference = response?.data?.ray_id ?? response?.headers?.['cf-ray'];
+      const fallback =
+        response?.status === 502
+          ? 'The gateway returned HTTP 502. Publication is unconfirmed. Refresh status to check for the profile.'
+          : 'Publication could not be confirmed. Refresh status to check for the profile.';
+      const message = getErrorMessage(cause, fallback);
       setError(
-        getErrorMessage(cause, 'Could not publish the Trustroots profile.'),
+        typeof reference === 'string'
+          ? `${message} Request reference ${reference}.`
+          : message,
       );
     } finally {
       setPublishing(false);
@@ -72,12 +142,63 @@ function NostrServiceProfile() {
   return (
     <section aria-labelledby="nostr-service-profile">
       <h2 id="nostr-service-profile">Trustroots service identity</h2>
+      <p>
+        Publish a signed public profile for _@trustroots.org on
+        relay.trustroots.org. The production chat relay uses this profile to
+        verify the service identity for Circle chat.
+      </p>
+      <table className="table">
+        <caption>Service identity status</caption>
+        <tbody>
+          <tr>
+            <th scope="row">Signing key</th>
+            <td>
+              {checks?.service?.publicKey ? (
+                <>
+                  Loaded <code>{checks.service.publicKey}</code>
+                </>
+              ) : checks?.service ? (
+                'Missing or invalid'
+              ) : checks ? (
+                'Could not check the signing key'
+              ) : (
+                'Checking…'
+              )}
+            </td>
+          </tr>
+          <tr>
+            <th scope="row">NIP-05 lookup</th>
+            <td>{checks?.nip05 ?? 'Checking…'}</td>
+          </tr>
+          <tr>
+            <th scope="row">Relay profile</th>
+            <td>
+              {checks
+                ? checks.service
+                  ? profileLabels[checks.service.profile]
+                  : 'Could not check the relay profile'
+                : 'Checking…'}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      {checks && (
+        <p>
+          Last checked{' '}
+          <time dateTime={checks.checkedAt.toISOString()}>
+            {checks.checkedAt.toLocaleString()}
+          </time>
+        </p>
+      )}
+      <Button type="button" disabled={checking} onClick={refreshStatus}>
+        {checking ? 'Checking status…' : 'Refresh status'}
+      </Button>{' '}
       <Button
         type="button"
         disabled={publishing}
         onClick={() => void publish()}
       >
-        Publish Trustroots profile
+        {publishing ? 'Publishing…' : 'Publish Trustroots profile'}
       </Button>
       {status && <p role="status">{status}</p>}
       {error && <p role="alert">{error}</p>}

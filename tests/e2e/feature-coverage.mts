@@ -3320,6 +3320,7 @@ const features = [
           'modules/core/server/routes/core.server.routes.mts',
         ),
         apiRoute('POST', '/api/admin/nostr/featured-notes', source.adminServer),
+        apiRoute('GET', '/api/admin/nostr/service-profile', source.adminServer),
         apiRoute(
           'POST',
           '/api/admin/nostr/service-profile',
@@ -3349,6 +3350,7 @@ const features = [
       'Administrators can publish a public note with a NIP-07 signer and feature it on the homepage.',
       'Administrators can insert a link and revise a published note at the same Nostr address.',
       'Administrators can publish the Trustroots service profile.',
+      'Administrators can verify and refresh the Nostr service identity.',
     ],
     relatedSpecs: [
       spec(
@@ -3358,6 +3360,10 @@ const features = [
       spec(
         'features/admin-moderation/admin-nostr.spec.ts',
         'administrators can publish the Trustroots service profile',
+      ),
+      spec(
+        'features/admin-moderation/admin-nostr.spec.ts',
+        'administrators can verify and refresh the Nostr service identity',
       ),
     ],
   },

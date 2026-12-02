@@ -48,7 +48,7 @@ export const isAllowed = createRouteAuthorisation({
   '/api/admin/signup-review-rules': admin('get', 'put'),
   '/api/admin/circles': admin('get', 'post'),
   '/api/admin/nostr/featured-notes': admin('post'),
-  '/api/admin/nostr/service-profile': admin('post'),
+  '/api/admin/nostr/service-profile': admin('get', 'post'),
   '/api/admin/nostr/featured-notes/:id': admin('delete', 'put'),
   '/api/admin/nostr/featured-notes/:id/deletion': admin('post'),
   '/api/admin/circles/:circle': admin('get', 'put'),
