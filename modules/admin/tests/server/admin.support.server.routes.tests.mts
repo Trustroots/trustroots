@@ -902,6 +902,11 @@ describe('Support team access and investigation', () => {
       '/api/admin/newsletter-subscribers',
     ])
       await agent.get(url).expect(403);
+    const invalidInspection = await agent
+      .post('/api/admin/messages')
+      .set('X-Trustroots-Request', '1')
+      .expect(400);
+    invalidInspection.body.message.should.equal('Cannot interpret id.');
     for (const url of ['/api/admin/user', '/api/admin/user/change-role'])
       await agent
         .post(url)
