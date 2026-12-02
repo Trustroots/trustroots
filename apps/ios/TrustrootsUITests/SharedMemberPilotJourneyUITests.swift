@@ -1196,8 +1196,7 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         statusScreenshot.name = "regular-ios-nostr-profile-key-status"
         statusScreenshot.lifetime = .keepAlways
         add(statusScreenshot)
-        tapAccountButton(signOut, in: app)
-        XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: 10))
+        signOutFromNativeAccount(app)
     }
 
     private func openNostrAccount(_ app: XCUIApplication) {
