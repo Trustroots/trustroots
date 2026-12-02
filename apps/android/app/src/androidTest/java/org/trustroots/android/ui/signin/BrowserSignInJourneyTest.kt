@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasProgressBarRangeInfo
@@ -210,14 +211,14 @@ class BrowserSignInJourneyTest {
                 else -> LocalTransportFixture.Response("{}", status = 404)
             }
         }.use { fixture ->
+            fun submitPassword() {
+                compose.onNodeWithTag("signin-username").performScrollTo().performTextReplacement("fictional-owl")
+                compose.onNodeWithTag("signin-password").performScrollTo().performTextReplacement("fictional-password")
+                compose.onNodeWithText("Sign in").performScrollTo().performClick()
+                waitForText("Authenticator or recovery code")
+            }
             ActivityScenario.launch<BrowserSignInJourneyActivity>(activityIntent(fixture.baseURL)).use {
                 waitForText("Username or email")
-                fun submitPassword() {
-                    compose.onNodeWithTag("signin-username").performScrollTo().performTextReplacement("fictional-owl")
-                    compose.onNodeWithTag("signin-password").performScrollTo().performTextReplacement("fictional-password")
-                    compose.onNodeWithText("Sign in").performScrollTo().performClick()
-                    waitForText("Authenticator or recovery code")
-                }
                 submitPassword()
                 assertNull(store.load())
                 compose.onNodeWithText("Use a registered passkey").assertDoesNotExist()
@@ -233,7 +234,11 @@ class BrowserSignInJourneyTest {
                 } finally {
                     releasePasskeyOptions.countDown()
                 }
-                waitForText(context.getString(R.string.screen_sign_in_passkey_unavailable))
+                waitForNativePasskeyProvider()
+            }
+            ActivityScenario.launch<BrowserSignInJourneyActivity>(activityIntent(fixture.baseURL)).use {
+                waitForText("Username or email")
+                submitPassword()
                 compose.onNodeWithTag("signin-mfa-code").performScrollTo().performTextReplacement("wrong")
                 compose.onNodeWithTag("signin-mfa-code").performImeAction()
                 waitForText("Enter a valid code.")
@@ -352,6 +357,23 @@ class BrowserSignInJourneyTest {
 
     private fun waitForText(text: String, substring: Boolean = false) {
         compose.waitUntil(10_000) { compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun waitForNativePasskeyProvider() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val message = context.getString(R.string.screen_sign_in_passkey_unavailable)
+        compose.waitUntil(10_000) {
+            val activity = ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("dumpsys activity activities"),
+            ).bufferedReader().useLines { lines ->
+                lines.firstOrNull { it.contains("topResumedActivity=") }.orEmpty()
+            }
+            val chooserIsOpen = activity.contains("com.google.android.gms/.identitycredentials.ui.CredentialChooserActivity") ||
+                activity.contains("com.android.credentialmanager/") ||
+                activity.contains("com.google.android.credentialmanager/")
+            chooserIsOpen ||
+                compose.onAllNodesWithText(message).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
     }
 
     private fun callbackURL(code: String, state: String) =
