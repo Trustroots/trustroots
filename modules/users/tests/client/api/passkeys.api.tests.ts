@@ -75,6 +75,34 @@ describe('Passkey API', () => {
       response: { id: 'key' },
     });
   });
+  it('uses the dedicated admin confirmation ceremony', async () => {
+    http.post
+      .mockResolvedValueOnce(
+        response({
+          ceremonyId: 'ceremony',
+          options: { challenge: 'challenge' },
+        }),
+      )
+      .mockResolvedValueOnce(response({ elevatedUntil: 'expiry' }));
+    vi.mocked(startAuthentication).mockResolvedValue({ id: 'key' } as Awaited<
+      ReturnType<typeof startAuthentication>
+    >);
+
+    await api.confirmAdminWithPasskey();
+
+    expect(http.post).toHaveBeenNthCalledWith(
+      1,
+      '/api/admin/elevate/passkey/options',
+      {},
+    );
+    expect(http.post).toHaveBeenLastCalledWith(
+      '/api/admin/elevate/passkey/verify',
+      {
+        ceremonyId: 'ceremony',
+        response: { id: 'key' },
+      },
+    );
+  });
   it('requires confirmed credentials to remove an encoded credential identifier', async () => {
     http.delete.mockResolvedValue(response({ removed: true }));
     await api.removePasskey('key/id', 'password', 'code');

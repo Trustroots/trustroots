@@ -1,5 +1,9 @@
 import type { NextFunction } from 'express';
 import mongoose from 'mongoose';
+import {
+  verifyAdminConfirmation,
+  type PasskeyRequest,
+} from '../../../users/server/services/passkey.server.service.mts';
 import config from '../../../../config/config.mts';
 import type {
   UserServerModel,
@@ -8,6 +12,7 @@ import type {
 
 interface ElevationSession {
   adminElevatedAt?: number;
+  browserSigninAt?: number;
 }
 
 interface ElevationResponse {
@@ -25,7 +30,7 @@ export const ADMIN_ELEVATION_REQUIRED = 'ADMIN_ELEVATION_REQUIRED';
 export function elevationLifetimeMs() {
   return (
     config.adminElevation?.lifetimeMs ??
-    // Default: half an hour of elevated admin access after password confirmation.
+    // Default: half an hour of elevated admin access after confirmation.
     30 * 60 * 1000
   );
 }
@@ -33,16 +38,22 @@ export function elevationLifetimeMs() {
 export function isAdminElevated(
   session: ElevationSession | null | undefined,
   now = Date.now(),
+  mfaVerified = false,
 ) {
-  const elevatedAt = session?.adminElevatedAt;
-  if (!Number.isFinite(elevatedAt)) {
-    return false;
-  }
-  return elevatedAt! + elevationLifetimeMs() > now;
+  const cutoff = now - elevationLifetimeMs();
+  const withinWindow = (timestamp: number | undefined) =>
+    typeof timestamp === 'number' && timestamp > cutoff && timestamp <= now;
+  return (
+    withinWindow(session?.adminElevatedAt) ||
+    (mfaVerified && withinWindow(session?.browserSigninAt))
+  );
 }
 
 export function requireAdminElevation(
-  req: { session?: ElevationSession },
+  req: {
+    session?: ElevationSession;
+    user?: { mfaEnabled?: boolean; $locals?: { mfaVerified?: boolean } };
+  },
   res: ElevationResponse & {
     set(name: string, value: string): unknown;
     vary(name: string): unknown;
@@ -51,12 +62,17 @@ export function requireAdminElevation(
 ) {
   res.set('Cache-Control', 'no-store');
   res.vary('Cookie');
-  if (isAdminElevated(req.session)) {
+  const mfaVerified =
+    req.user?.mfaEnabled === true && req.user.$locals?.mfaVerified === true;
+  if (isAdminElevated(req.session, Date.now(), mfaVerified)) {
     return next();
   }
   return res.status(403).json({
     code: ADMIN_ELEVATION_REQUIRED,
-    message: 'Enter your password to continue with admin tools.',
+    message: 'Confirm admin access to continue with admin tools.',
+    passkeySupported:
+      mfaVerified &&
+      Boolean(config.passkeys.rpId && config.passkeys.origins.length),
   });
 }
 
@@ -87,6 +103,29 @@ export async function confirmAdminPassword(
     return next();
   } catch (error) {
     return next(error);
+  }
+}
+
+export async function confirmAdminPasskey(
+  req: PasskeyRequest,
+  res: ElevationResponse & {
+    set(name: string, value: string): unknown;
+    vary(name: string): unknown;
+  },
+  next: NextFunction,
+) {
+  res.set('Cache-Control', 'no-store');
+  res.vary('Cookie');
+  try {
+    await verifyAdminConfirmation(req);
+    return next();
+  } catch (error) {
+    const failure = error as Error & { status?: number };
+    return res.status(failure.status || 400).json({
+      message: failure.status
+        ? failure.message
+        : 'Passkey request was not accepted. Try again.',
+    });
   }
 }
 

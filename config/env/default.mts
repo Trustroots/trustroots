@@ -196,7 +196,7 @@ const service = {
       database: 'trustroots',
     },
   },
-  // Password step-up for /api/admin/* after sign-in. Member sessions keep the
+  // Recent authentication for protected /api/admin/* routes. Member sessions keep the
   // ordinary idle/absolute lifetimes; this window only unlocks admin tooling.
   adminElevation: {
     lifetimeMs: 30 * 60 * 1000,
