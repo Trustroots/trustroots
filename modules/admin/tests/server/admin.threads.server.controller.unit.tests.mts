@@ -122,7 +122,7 @@ describe('Admin threads controller unit tests', () => {
         ]);
     });
 
-    it('returns threads where the user is only the recipient', async () => {
+    it('returns received threads when the requesting user has no roles', async () => {
       const [user, partner] = [
         new mongoose.Types.ObjectId(),
         new mongoose.Types.ObjectId(),
@@ -133,7 +133,10 @@ describe('Admin threads controller unit tests', () => {
       ]);
 
       const res = mockResponse();
-      adminThreads.getThreads({ userIdFromUsername: user.toString() }, res);
+      adminThreads.getThreads(
+        { user: {}, userIdFromUsername: user.toString() },
+        res,
+      );
       const response = await res.waitForResponse();
 
       (response.body as Array<{ _id: import('mongoose').Types.ObjectId }>)
