@@ -1,135 +1,154 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import SearchCirclesToggle from '@/modules/search/client/components/SearchCirclesToggle.component';
 import {
+  listMemberships,
   read,
-  type TribeSummary,
+  type MembershipUpdate,
 } from '@/modules/tribes/client/api/tribes.api';
 
-type ChangeHandler = React.ComponentProps<
-  typeof SearchCirclesToggle
->['onChange'];
-
+const listMembershipsMock = vi.mocked(listMemberships);
 const readMock = vi.mocked(read);
-const cyclists: TribeSummary = {
-  _id: 'cyclists',
-  slug: 'cyclists',
-  label: 'Cyclists',
-  count: 2,
-};
-const hikers: TribeSummary = {
-  _id: 'hikers',
-  slug: 'hikers',
-  label: 'Hikers',
-  count: 2,
-};
+
+function membership(id: string, label: string): MembershipUpdate {
+  return { tribe: { _id: id, slug: id, label, count: 2 } };
+}
+
+const memberships = [
+  membership('cyclists', 'Cyclists'),
+  membership('hikers', 'Hikers'),
+  {},
+];
 
 vi.mock('@/modules/tribes/client/api/tribes.api');
 
 describe('SearchCirclesToggle', () => {
-  const onChange =
-    vi.fn<(...args: Parameters<ChangeHandler>) => ReturnType<ChangeHandler>>();
+  const onChange = vi.fn<(tribeIds: string[]) => void>();
+  const onMyCirclesChange = vi.fn<(tribeIds: string[]) => void>();
+  const props = { onChange, onMyCirclesChange };
 
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('renders circle toggles and reports selection changes', async () => {
-    readMock.mockResolvedValue([cyclists, hikers]);
+  it('uses the circle catalogue when the joined-circle switch is absent', async () => {
+    readMock.mockResolvedValue([
+      { _id: 'cyclists', slug: 'cyclists', label: 'Cyclists', count: 2 },
+    ]);
 
     render(
-      <SearchCirclesToggle
-        onChange={onChange}
-        selectedTribeIds={['cyclists']}
-      />,
+      <SearchCirclesToggle onChange={onChange} selectedTribeIds={['hikers']} />,
     );
 
-    expect(
-      await screen.findByRole('checkbox', { name: 'Cyclists' }),
-    ).toBeChecked();
-    screen.getAllByRole('checkbox').forEach(toggle => {
-      expect(toggle.nextElementSibling).toHaveClass('toggle');
-    });
-    expect(screen.getByRole('checkbox', { name: 'Hikers' })).not.toBeChecked();
+    const cyclists = await screen.findByRole('checkbox', { name: 'Cyclists' });
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(listMembershipsMock).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Hikers' }));
-
-    expect(onChange).toHaveBeenCalledWith(['cyclists', 'hikers']);
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Hikers' }));
-    expect(onChange).toHaveBeenLastCalledWith(['cyclists']);
+    fireEvent.click(cyclists);
+    expect(onChange).toHaveBeenLastCalledWith(['hikers', 'cyclists']);
   });
 
-  it('renders nothing when no circles are available', async () => {
-    readMock.mockResolvedValue([]);
-
-    const { container } = render(
-      <SearchCirclesToggle onChange={onChange} selectedTribeIds={[]} />,
-    );
-
-    await waitFor(() => {
-      expect(readMock).toHaveBeenCalled();
-    });
-
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('renders nothing when loading circles fails', async () => {
-    readMock.mockRejectedValue(new Error('network'));
-
-    const { container } = render(
-      <SearchCirclesToggle onChange={onChange} selectedTribeIds={[]} />,
-    );
-
-    await waitFor(() => expect(readMock).toHaveBeenCalled());
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('handles an empty circle response', async () => {
-    // Deliberately malformed response exercises the defensive fallback.
+  it('handles an empty catalogue response', async () => {
     Reflect.apply(readMock.mockResolvedValue, readMock, [null]);
 
     const { container } = render(
       <SearchCirclesToggle onChange={onChange} selectedTribeIds={[]} />,
     );
+    await act(async () => {});
 
-    await waitFor(() => expect(readMock).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('ignores circle responses after unmounting', async () => {
-    let resolveCircles!: (circles: TribeSummary[]) => void;
-    readMock.mockReturnValue(
-      new Promise(resolve => {
-        resolveCircles = resolve;
-      }),
+  it('only lists joined circles, including when a link selected another circle', async () => {
+    listMembershipsMock.mockResolvedValue(memberships);
+
+    const { rerender } = render(
+      <SearchCirclesToggle
+        {...props}
+        selectedTribeIds={['cyclists', 'other-circle']}
+      />,
     );
 
-    const { unmount } = render(
-      <SearchCirclesToggle onChange={onChange} selectedTribeIds={[]} />,
-    );
-    unmount();
-    resolveCircles([cyclists]);
+    const cyclists = await screen.findByRole('checkbox', { name: 'Cyclists' });
+    const hikers = screen.getByRole('checkbox', { name: 'Hikers' });
+    const allCircles = screen.getByRole('checkbox', {
+      name: 'Show only members from my circles',
+    });
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+    expect(cyclists).toBeChecked();
+    expect(hikers).not.toBeChecked();
+    expect(allCircles).not.toBeChecked();
+    expect(cyclists.nextElementSibling).toHaveClass('toggle');
 
-    await Promise.resolve();
-    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(hikers);
+    expect(onChange).toHaveBeenLastCalledWith(['cyclists', 'hikers']);
+    fireEvent.click(allCircles);
+    expect(onMyCirclesChange).toHaveBeenLastCalledWith(['cyclists', 'hikers']);
+
+    rerender(
+      <SearchCirclesToggle
+        {...props}
+        selectedTribeIds={['cyclists', 'hikers']}
+      />,
+    );
+    expect(allCircles).toBeChecked();
+    fireEvent.click(hikers);
+    expect(onChange).toHaveBeenLastCalledWith(['cyclists']);
   });
 
-  it('ignores circle failures after unmounting', async () => {
-    let rejectCircles!: (error: Error) => void;
-    readMock.mockReturnValue(
-      new Promise((resolve, reject) => {
-        rejectCircles = reject;
+  it.each([[[]], [null]])(
+    'prompts members to join when there are no memberships (%j)',
+    async response => {
+      Reflect.apply(
+        listMembershipsMock.mockResolvedValue,
+        listMembershipsMock,
+        [response],
+      );
+
+      render(<SearchCirclesToggle {...props} selectedTribeIds={[]} />);
+
+      expect(
+        await screen.findByRole('link', {
+          name: /join circles to find similar members/i,
+        }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    },
+  );
+
+  it('keeps circle choices hidden while loading and after a membership error', async () => {
+    let rejectMemberships!: (error: Error) => void;
+    listMembershipsMock.mockReturnValue(
+      new Promise((_, reject) => {
+        rejectMemberships = reject;
+      }),
+    );
+
+    const { container } = render(
+      <SearchCirclesToggle {...props} selectedTribeIds={[]} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+
+    await act(async () => rejectMemberships(new Error('network')));
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('ignores membership responses after unmounting', async () => {
+    let resolveMemberships!: (data: MembershipUpdate[]) => void;
+    listMembershipsMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveMemberships = resolve;
       }),
     );
 
     const { unmount } = render(
-      <SearchCirclesToggle onChange={onChange} selectedTribeIds={[]} />,
+      <SearchCirclesToggle {...props} selectedTribeIds={[]} />,
     );
     unmount();
-    rejectCircles(new Error('late failure'));
+    await act(async () => resolveMemberships(memberships));
 
-    await Promise.resolve();
     expect(onChange).not.toHaveBeenCalled();
+    expect(onMyCirclesChange).not.toHaveBeenCalled();
   });
 });

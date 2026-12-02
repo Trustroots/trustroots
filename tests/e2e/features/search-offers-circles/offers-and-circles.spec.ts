@@ -940,10 +940,29 @@ test.describe.serial('search offers and circles feature coverage', () => {
       'Location bounding-box query returns seeded offers.',
       'Offer deep-link query resolves the selected offer.',
       'Circle filter query resolves the selected circle.',
+      'The circle filters list only the signed-in member’s circles.',
     ]);
 
     await page.goto('/search');
     await expect(page).toHaveURL(/\/search/);
+    await page.getByRole('tab', { name: 'Filters' }).click();
+
+    const circleFilters = page.getByRole('group', {
+      name: 'Filter by circles',
+    });
+    const circleSwitches = circleFilters.locator('label');
+    const hitchhikers = circleSwitches.filter({ hasText: /^Hitchhikers$/ });
+    const cyclists = circleSwitches.filter({ hasText: /^Cyclists$/ });
+    const myCircles = circleSwitches.filter({
+      hasText: 'Show only members from my circles',
+    });
+    await expect(hitchhikers).toBeVisible();
+    await expect(cyclists).toBeVisible();
+    await expect(circleSwitches).toHaveCount(3);
+    await expect(myCircles.locator('input')).not.toBeChecked();
+    await myCircles.click();
+    await expect(hitchhikers.locator('input')).toBeChecked();
+    await expect(cyclists.locator('input')).toBeChecked();
 
     const offers = await request.get(`/api/offers${EUROPE_OFFERS_QUERY}`);
     expect(offers.ok()).toBeTruthy();

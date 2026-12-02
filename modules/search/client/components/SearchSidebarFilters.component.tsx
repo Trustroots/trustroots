@@ -4,7 +4,6 @@ import { useAnalytics, type SearchFilter } from '@trustroots/analytics/client';
 
 import SearchFilterLanguage from './SearchFilterLanguage.component';
 import SearchCirclesToggle from './SearchCirclesToggle.component';
-import SearchMyCirclesToggle from './SearchMyCirclesToggle.component';
 import SearchFilterSwitch from './SearchFilterSwitch.component';
 import SearchTypesToggle from './SearchTypesToggle.component';
 import type { VisibleMapCounts } from './SearchMap.component';
@@ -116,12 +115,9 @@ export default function SearchSidebarFilters({
           </div>
         </div>
 
-        <SearchMyCirclesToggle
-          onChange={tribes => changeFilters('my_circles', { tribes })}
-          selectedTribeIds={filters.tribes}
-        />
         <SearchCirclesToggle
           onChange={tribes => changeFilters('circles', { tribes })}
+          onMyCirclesChange={tribes => changeFilters('my_circles', { tribes })}
           selectedTribeIds={filters.tribes}
         />
       </div>
