@@ -1,4 +1,5 @@
 import React from 'react';
+import { AxiosError } from 'axios';
 import { act, render, screen, waitFor } from '@testing-library/react';
 
 import AdminMessages from '@/modules/admin/client/components/AdminMessages.component';
@@ -471,4 +472,75 @@ test('Support opens a thread with a deleted participant', async () => {
   expect(mockedUsersApi.getUser).not.toHaveBeenCalled();
   expect(mockedUsersApi.searchUsers).not.toHaveBeenCalled();
   expect(mockedMessagesApi.getMessages).toHaveBeenCalledWith(deletedId, user1);
+});
+
+test('Support treats a member username mismatch as an unresolved participant', async () => {
+  setViewer({ roles: ['support-team'] });
+  window.history.replaceState(
+    {},
+    '',
+    '/admin/messages?username1=alice&username2=bob',
+  );
+  vi.mocked(getSupportMember)
+    .mockResolvedValueOnce({
+      ...alice,
+      email: 'alice@example.test',
+      public: false,
+      roles: ['user'],
+      pendingDeletion: false,
+    } satisfies SupportMember)
+    .mockResolvedValueOnce({
+      ...bob,
+      username: 'different-user',
+      email: 'bob@example.test',
+      public: false,
+      roles: ['user'],
+      pendingDeletion: false,
+    } satisfies SupportMember);
+
+  render(<AdminMessages />);
+
+  expect(await screen.findByText('Nothing found…')).toBeVisible();
+  expect(mockedMessagesApi.getMessages).not.toHaveBeenCalled();
+});
+
+test('falls back to a legacy ID when the member lookup returns 404', async () => {
+  window.history.replaceState(
+    {},
+    '',
+    `/admin/messages?userId1=${user1}&userId2=${user2}`,
+  );
+  mockedUsersApi.getUser
+    .mockRejectedValueOnce(
+      Object.assign(new AxiosError('Not found'), {
+        response: { status: 404 },
+      }),
+    )
+    .mockResolvedValueOnce({ profile: bob });
+  mockedMessagesApi.getMessages.mockResolvedValueOnce([]);
+
+  render(<AdminMessages />);
+
+  expect(await screen.findByText('Nothing found…')).toBeVisible();
+  expect(mockedMessagesApi.getMessages).toHaveBeenCalledWith(user1, user2);
+});
+
+test('reports non-404 legacy member lookup failures', async () => {
+  window.history.replaceState(
+    {},
+    '',
+    `/admin/messages?userId1=${user1}&userId2=${user2}`,
+  );
+  mockedUsersApi.getUser.mockRejectedValueOnce(
+    Object.assign(new AxiosError('Unavailable'), {
+      response: { status: 503 },
+    }),
+  );
+
+  render(<AdminMessages />);
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Unable to load conversation.',
+  );
+  expect(mockedMessagesApi.getMessages).not.toHaveBeenCalled();
 });
