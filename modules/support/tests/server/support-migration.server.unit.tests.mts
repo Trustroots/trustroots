@@ -16,6 +16,34 @@ function freshService() {
   );
 }
 
+describe('stored category normalisation', () => {
+  it('defaults a missing category to other unless a member is named', async () => {
+    const { normaliseStoredSupportCategory } = await freshService();
+    for (const category of [undefined, null, '']) {
+      assert.equal(normaliseStoredSupportCategory(category), 'other');
+      assert.equal(normaliseStoredSupportCategory(category, '  '), 'other');
+      assert.equal(normaliseStoredSupportCategory(category, 5), 'other');
+      assert.equal(
+        normaliseStoredSupportCategory(category, ' someone '),
+        'reportMember',
+      );
+    }
+  });
+
+  it('keeps known categories and rejects unknown ones', async () => {
+    const { normaliseStoredSupportCategory } = await freshService();
+    assert.equal(normaliseStoredSupportCategory('reportBug'), 'reportBug');
+    for (const category of [
+      'unknown',
+      'toString',
+      5,
+      { toString: () => 'other' },
+    ]) {
+      assert.equal(normaliseStoredSupportCategory(category), null);
+    }
+  });
+});
+
 interface RawSupportRequest {
   _id: import('mongoose').Types.ObjectId;
   category?: string | null;

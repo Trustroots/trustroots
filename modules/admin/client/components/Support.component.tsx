@@ -7,7 +7,6 @@ import React, { useEffect, useState } from 'react';
 import { plainText } from '../../../core/client/utils/filters';
 import AdminHeader from './AdminHeader.component';
 import AdminNotes from './AdminNotes';
-import SupportStatusImport from './SupportStatusImport';
 import { NetworkConnectionsPanel } from './NetworkConnections.component';
 import UserState from './UserState.component';
 import { SUPPORT_CATEGORIES } from '../../../support/shared/categories';
@@ -1244,7 +1243,6 @@ export default function SupportInbox() {
   const [failed, setFailed] = useState(false);
   const [revision, setRevision] = useState(0);
   const selected = location.requestId;
-  const canImport = useAuth().hasRole('admin');
 
   useEffect(() => {
     if (searchDraft === location.q) return undefined;
@@ -1304,7 +1302,6 @@ export default function SupportInbox() {
             Triage requests and keep the full support conversation in one place.
           </p>
         </header>
-        {canImport && <SupportStatusImport onApplied={reloadQueue} />}
         <div className="support-inbox__layout">
           <div className="support-inbox__sidebar">
             <section
