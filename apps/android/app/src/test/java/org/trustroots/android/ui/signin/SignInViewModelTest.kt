@@ -121,6 +121,50 @@ class SignInViewModelTest {
     }
 
     @Test
+    fun nativeMfaIgnoresOtherActionsWhileRequestingAPasskey() = runBlocking {
+        MockWebServer().use { server ->
+            val challenge = "a".repeat(64)
+            server.enqueue(MockResponse(
+                body = """{"ceremonyId":"fictional-ceremony","options":{"challenge":"fictional-key-challenge"}}""",
+            ))
+            server.start()
+            val assertionRequested = CompletableDeferred<Unit>()
+            val scope = testScope()
+            try {
+                val model = SignInViewModel(
+                    apiBaseUrl = server.url("/").toString(),
+                    initialMessage = null,
+                    authenticator = SignInAuthenticator { _, _ ->
+                        Result.failure(NativeMfaRequired(challenge, true))
+                    },
+                    scope = scope,
+                )
+                model.onEvent(SignInEvent.UsernameChanged("fictional-owl"))
+                model.onEvent(SignInEvent.PasswordChanged("fictional-password"))
+                model.onEvent(SignInEvent.Submit)
+                model.usePasskey {
+                    assertionRequested.complete(Unit)
+                    awaitCancellation()
+                }
+                withTimeout(5_000) { assertionRequested.await() }
+
+                model.onEvent(SignInEvent.CodeChanged("123456"))
+                model.onEvent(SignInEvent.VerifyCode)
+                model.onEvent(SignInEvent.StartOver)
+                model.usePasskey { error("A second passkey request must not start") }
+
+                val state = model.state.value
+                assertTrue(state.isLoading)
+                assertEquals(challenge, state.mfa?.challenge)
+                assertEquals("123456", state.mfaCode)
+                assertEquals(1, server.requestCount)
+            } finally {
+                scope.cancel()
+            }
+        }
+    }
+
+    @Test
     fun forwardsNativePasskeyAssertionAndPublishesTheVerifiedSession() = runBlocking {
         MockWebServer().use { server ->
             val challenge = "a".repeat(64)

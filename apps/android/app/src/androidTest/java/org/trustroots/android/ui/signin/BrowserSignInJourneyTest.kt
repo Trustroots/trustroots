@@ -8,11 +8,14 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
@@ -171,6 +174,7 @@ class BrowserSignInJourneyTest {
     @Test fun nativeMfaAllowsRetryAndKeepsCredentialsOutOfTheBrowser() {
         val challenge = "a".repeat(64)
         val signIns = AtomicInteger()
+        val releasePasskeyOptions = CountDownLatch(1)
         LocalTransportFixture { request ->
             when (request.path) {
                 "/api/mobile/v0/auth/signin" -> {
@@ -181,10 +185,12 @@ class BrowserSignInJourneyTest {
                         status = 409,
                     )
                 }
-                "/api/mobile/v0/auth/mfa/options" -> LocalTransportFixture.Response(
-                    """{"code":"mfa_verification_rejected","message":"Use your code to continue."}""",
-                    status = 422,
-                )
+                "/api/mobile/v0/auth/mfa/options" -> {
+                    check(releasePasskeyOptions.await(15, TimeUnit.SECONDS))
+                    LocalTransportFixture.Response(
+                        """{"ceremonyId":"fictional-ceremony","options":{"rpId":"example.test","challenge":"ZmFrZS1jaGFsbGVuZ2U","allowCredentials":[{"type":"public-key","id":"ZmljdGlvbmFsLWNyZWRlbnRpYWw"}]}}""",
+                    )
+                }
                 "/api/mobile/v0/auth/mfa/code" -> {
                     val payload = JSONObject(request.body)
                     assertEquals(challenge, payload.getString("challenge"))
@@ -219,9 +225,17 @@ class BrowserSignInJourneyTest {
                 waitForText("Username or email")
                 submitPassword()
                 compose.onNodeWithText("Use a registered passkey").performScrollTo().performClick()
-                waitForText("Use your code to continue.")
+                try {
+                    compose.onNode(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate))
+                        .performScrollTo().assertIsDisplayed()
+                    compose.onNodeWithTag("signin-mfa-verify").assertIsNotEnabled()
+                    compose.onNodeWithText("Start sign-in again").assertIsNotEnabled()
+                } finally {
+                    releasePasskeyOptions.countDown()
+                }
+                waitForText(context.getString(R.string.screen_sign_in_passkey_unavailable))
                 compose.onNodeWithTag("signin-mfa-code").performScrollTo().performTextReplacement("wrong")
-                compose.onNodeWithTag("signin-mfa-verify").performScrollTo().performClick()
+                compose.onNodeWithTag("signin-mfa-code").performImeAction()
                 waitForText("Enter a valid code.")
                 assertNull(store.load())
                 compose.onNodeWithTag("signin-mfa-code").performScrollTo().performTextReplacement("123456")
