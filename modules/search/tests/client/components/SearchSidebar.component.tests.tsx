@@ -52,14 +52,6 @@ vi.mock(
 );
 
 vi.mock(
-  '@/modules/search/client/components/SearchMyCirclesToggle.component',
-  () => ({
-    __esModule: true,
-    default: () => <div data-testid="my-circles-toggle" />,
-  }),
-);
-
-vi.mock(
   '@/modules/search/client/components/SearchFilterLanguage.component',
   () => ({
     __esModule: true,

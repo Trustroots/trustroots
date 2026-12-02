@@ -6,7 +6,6 @@ import '@/config/client/i18n';
 import SearchSidebarFilters from '@/modules/search/client/components/SearchSidebarFilters.component';
 import type SearchTypesToggle from '@/modules/search/client/components/SearchTypesToggle.component';
 import type SearchCirclesToggle from '@/modules/search/client/components/SearchCirclesToggle.component';
-import type SearchMyCirclesToggle from '@/modules/search/client/components/SearchMyCirclesToggle.component';
 import type SearchFilterLanguage from '@/modules/search/client/components/SearchFilterLanguage.component';
 
 type SidebarProps = React.ComponentProps<typeof SearchSidebarFilters>;
@@ -34,24 +33,16 @@ vi.mock(
     __esModule: true,
     default: ({
       onChange,
+      onMyCirclesChange,
     }: React.ComponentProps<typeof SearchCirclesToggle>) => (
-      <button onClick={() => onChange(['cyclists'])} type="button">
-        Change circles
-      </button>
-    ),
-  }),
-);
-
-vi.mock(
-  '@/modules/search/client/components/SearchMyCirclesToggle.component',
-  () => ({
-    __esModule: true,
-    default: ({
-      onChange,
-    }: React.ComponentProps<typeof SearchMyCirclesToggle>) => (
-      <button onClick={() => onChange(['hikers'])} type="button">
-        Change my circles
-      </button>
+      <>
+        <button onClick={() => onChange(['cyclists'])} type="button">
+          Change circles
+        </button>
+        <button onClick={() => onMyCirclesChange?.(['hikers'])} type="button">
+          Change my circles
+        </button>
+      </>
     ),
   }),
 );
