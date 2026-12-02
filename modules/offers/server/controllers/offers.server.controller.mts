@@ -747,6 +747,7 @@ async function list(
       query.push(
         ...(await offerSharedContactsStages(
           req.user._id,
+          // Stryker disable next-line ArrayDeclaration: the inserted string cannot match a contact ObjectId.
           req.user.blocked || [],
         )),
       );

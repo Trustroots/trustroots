@@ -2,6 +2,9 @@ import type { PipelineStage, Types } from 'mongoose';
 import { findConfirmedContactIds } from '../../../contacts/server/services/confirmed-contacts.server.service.mts';
 import { restrictedMessagingRoles } from '../../../core/server/services/user-roles.server.service.mts';
 
+// Stryker disable next-line ArrayDeclaration: the inserted string is neither a restricted role nor a member ObjectId.
+const missingProfileValues: never[] = [];
+
 export async function offerSharedContactsStages(
   viewerId: Types.ObjectId,
   blocked: Types.ObjectId[],
@@ -78,7 +81,12 @@ export async function offerSharedContactsStages(
                       $eq: [
                         {
                           $setIntersection: [
-                            { $ifNull: ['$$contact.roles', []] },
+                            {
+                              $ifNull: [
+                                '$$contact.roles',
+                                missingProfileValues,
+                              ],
+                            },
                             restrictedMessagingRoles,
                           ],
                         },
@@ -90,7 +98,9 @@ export async function offerSharedContactsStages(
                         {
                           $in: [
                             '$$contact._id',
-                            { $ifNull: ['$user.blocked', []] },
+                            {
+                              $ifNull: ['$user.blocked', missingProfileValues],
+                            },
                           ],
                         },
                       ],
@@ -99,7 +109,12 @@ export async function offerSharedContactsStages(
                       $eq: [
                         {
                           $setIntersection: [
-                            { $ifNull: ['$$contact.blocked', []] },
+                            {
+                              $ifNull: [
+                                '$$contact.blocked',
+                                missingProfileValues,
+                              ],
+                            },
                             [viewerId, '$user._id'],
                           ],
                         },
