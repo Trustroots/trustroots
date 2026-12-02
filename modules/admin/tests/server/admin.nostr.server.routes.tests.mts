@@ -14,6 +14,7 @@ import express from '../../../../config/lib/express.mts';
 import * as users from '../../../../testutils/server/data.server.testutil.mts';
 import { default as FeaturedNote } from '../../../core/server/models/featured-nostr-note.server.model.mts';
 import { FEATURED_ARTICLE_KIND } from '../../../core/shared/featured-nostr-notes.mts';
+import { getServiceProfileStatus } from '../../server/controllers/admin.nostr-service.server.controller.mts';
 import type {
   TestAgent,
   TestExpressApp,
@@ -177,6 +178,44 @@ describe('Admin featured Nostr notes', () => {
         profile: 'unavailable',
       });
     } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('reports the relay as unavailable when a profile lookup times out', async () => {
+    vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nip19.nsecEncode(author));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      vi.spyOn(Relay.prototype, 'connect').mockResolvedValue();
+      vi.spyOn(Relay.prototype, 'close').mockImplementation(() => {});
+      const subscribe = vi.spyOn(Relay.prototype, 'subscribe');
+      subscribe.mockReturnValue({} as ReturnType<Relay['subscribe']>);
+      const json = vi.fn();
+
+      const pending = getServiceProfileStatus(
+        {} as Parameters<typeof getServiceProfileStatus>[0],
+        { set: vi.fn(), json } as unknown as Parameters<
+          typeof getServiceProfileStatus
+        >[1],
+        () => assert.fail('Expected the handler to answer directly'),
+      );
+
+      await vi.advanceTimersByTimeAsync(4_999);
+      assert.equal(subscribe.mock.calls[0]?.[1].eoseTimeout, 10_000);
+      assert.equal(json.mock.calls.length, 0);
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+      assert.deepEqual(json.mock.calls, [
+        [
+          {
+            publicKey: event.pubkey,
+            profile: 'unavailable',
+          },
+        ],
+      ]);
+    } finally {
+      vi.useRealTimers();
       vi.restoreAllMocks();
       vi.unstubAllEnvs();
     }
