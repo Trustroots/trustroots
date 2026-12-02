@@ -158,6 +158,10 @@ describe('Admin Thread CRUD tests', () => {
           users[1]._id.toString(),
           users[2]._id.toString(),
         ]);
+        body[0].userToProfile[0].email.should.equalOneOf([
+          users[1].email,
+          users[2].email,
+        ]);
       });
       it('includes actual bidirectional message dates and votes for each thread', async () => {
         const thread = await Thread.findOne({
