@@ -7,7 +7,7 @@ const schema = new mongoose.Schema({
   authVersion: { type: Number, required: true },
   type: {
     type: String,
-    enum: ['registration', 'authentication'],
+    enum: ['registration', 'authentication', 'admin-confirmation'],
     required: true,
   },
   challenge: { type: String, required: true },

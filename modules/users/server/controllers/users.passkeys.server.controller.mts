@@ -51,6 +51,7 @@ export default {
   registrationOptions: handler('registrationOptions'),
   register: handler('register'),
   authenticationOptions: handler('authenticationOptions'),
+  adminConfirmationOptions: handler('adminConfirmationOptions'),
   authenticate: handler('authenticate', true),
   remove: handler('remove'),
 };

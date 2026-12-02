@@ -726,9 +726,16 @@ describe('API route registrations', () => {
   it('registers admin routes with audit log middleware where required', async () => {
     const policy = { isAllowed: handler('adminPolicy.isAllowed') };
     const elevation = controller(
-      ['requireAdminElevation', 'confirmAdminPassword', 'elevateAdminSession'],
+      [
+        'requireAdminElevation',
+        'confirmAdminPassword',
+        'confirmAdminPasskey',
+        'elevateAdminSession',
+      ],
       'adminElevation',
     );
+    const passkeys = controller(['adminConfirmationOptions'], 'passkeys');
+    const limits = controller(['mfaManage'], 'limits');
     const support = controller(
       [
         'list',
@@ -812,6 +819,10 @@ describe('API route registrations', () => {
         '../controllers/admin.users.server.controller': users,
         '../policies/admin.server.policy': policy,
         '../services/admin-elevation.server.service': elevation,
+        '../../../users/server/controllers/users.passkeys.server.controller':
+          passkeys,
+        '../../../core/server/middleware/targeted-request-limit.server.middleware':
+          limits,
       },
       userAccountServices,
       async () => new Map(),
@@ -865,6 +876,18 @@ describe('API route registrations', () => {
       elevation.confirmAdminPassword,
       elevation.elevateAdminSession,
     ]);
+    assertHandlers(
+      routeByPath(routes, '/api/admin/elevate/passkey/options').post,
+      [limits.mfaManage, passkeys.adminConfirmationOptions],
+    );
+    assertHandlers(
+      routeByPath(routes, '/api/admin/elevate/passkey/verify').post,
+      [
+        limits.mfaManage,
+        elevation.confirmAdminPasskey,
+        elevation.elevateAdminSession,
+      ],
+    );
 
     assertHandlers(routeByPath(routes, '/api/admin/acquisition-stories').post, [
       auditLog.record,

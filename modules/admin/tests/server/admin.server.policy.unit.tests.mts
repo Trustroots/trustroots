@@ -36,6 +36,8 @@ const greeters = [
   'GET /api/admin/staff-blockers',
 ];
 const adminOnly = [
+  'POST /api/admin/elevate/passkey/options',
+  'POST /api/admin/elevate/passkey/verify',
   'GET /api/admin/signup-review-rules',
   'PUT /api/admin/signup-review-rules',
   'GET /api/admin/circles',

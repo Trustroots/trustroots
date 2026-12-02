@@ -1290,7 +1290,7 @@ const features = [
     area: AREA.authAccount,
     status: STATUS.active,
     description:
-      'Administrators can register and manage optional passkeys for second-factor sign-in.',
+      'Administrators can use registered passkeys for second-factor sign-in and admin confirmation.',
     roles: ['admin'],
     references: {
       clientRoutes: [
@@ -1332,15 +1332,31 @@ const features = [
           '/api/auth/passkeys/verify',
           'modules/users/server/routes/passkeys.server.routes.mjs',
         ),
+        apiRoute(
+          'POST',
+          '/api/admin/elevate/passkey/options',
+          source.adminServer,
+        ),
+        apiRoute(
+          'POST',
+          '/api/admin/elevate/passkey/verify',
+          source.adminServer,
+        ),
       ],
     },
     requiredScenarios: [
       'A staff member can use a registered passkey after password sign-in.',
+      'Recent MFA sign-in opens admin tools without another prompt.',
+      'A registered passkey renews expired admin access.',
     ],
     relatedSpecs: [
       spec(
         'staff-passkeys.spec.js',
         'staff register, use and remove an optional device passkey',
+      ),
+      spec(
+        'staff-passkeys.spec.js',
+        'recent MFA sign-in opens admin tools without another prompt',
       ),
     ],
   },
