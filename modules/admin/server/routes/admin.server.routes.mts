@@ -37,7 +37,10 @@ import adminReferenceThreads from './../controllers/admin.reference-threads.serv
 import adminHackerspaces from './../controllers/admin.hackerspaces.server.controller.mts';
 import adminLocationCorrections from '../controllers/admin.location-corrections.server.controller.mts';
 import adminExperienceChanges from '../controllers/admin.experience-changes.server.controller.mts';
-import { publishServiceProfile } from '../controllers/admin.nostr-service.server.controller.mts';
+import {
+  getServiceProfileStatus,
+  publishServiceProfile,
+} from '../controllers/admin.nostr-service.server.controller.mts';
 import {
   confirmAdminPassword,
   elevateAdminSession,
@@ -73,6 +76,7 @@ const registerRoutes = (
   app
     .route('/api/admin/nostr/service-profile')
     .all(adminPolicy.isAllowed)
+    .get(getServiceProfileStatus)
     .post(publishServiceProfile);
   app
     .route('/api/admin/nostr/featured-notes')

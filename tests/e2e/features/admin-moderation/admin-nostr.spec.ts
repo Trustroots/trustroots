@@ -42,6 +42,51 @@ test('administrators can publish the Trustroots service profile', async ({
   await expect(page.getByText('Trustroots profile published.')).toBeVisible();
 });
 
+test('administrators can verify and refresh the Nostr service identity', async ({
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'admin.nostr', [
+    'Administrators can verify and refresh the Nostr service identity.',
+  ]);
+  await signInViaApi(page, request, SEEDED_ADMIN);
+  const publicKey = 'ab'.repeat(32);
+  let profile = 'missing';
+  await page.route('/api/admin/nostr/service-profile', route => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ json: { publicKey, profile } });
+    }
+    return route.fulfill({
+      status: 502,
+      json: { error_name: 'origin_bad_gateway', ray_id: 'sample-ray-id' },
+    });
+  });
+  await page.route('**/.well-known/nostr.json?name=_', route =>
+    route.fulfill({ json: { names: { _: publicKey } } }),
+  );
+  await page.goto('/admin/nostr');
+  const service = page.getByRole('region', {
+    name: 'Trustroots service identity',
+  });
+  await expect(service.getByText(publicKey)).toBeVisible();
+  await expect(service.getByText('Matches the signing key')).toBeVisible();
+  await expect(
+    service.getByText('Matching profile missing from relay.trustroots.org'),
+  ).toBeVisible();
+  await service
+    .getByRole('button', { name: 'Publish Trustroots profile' })
+    .click();
+  await expect(service.getByRole('alert')).toContainText(
+    'Publication is unconfirmed',
+  );
+  await expect(service.getByRole('alert')).toContainText('sample-ray-id');
+  profile = 'published';
+  await service.getByRole('button', { name: 'Refresh status' }).click();
+  await expect(
+    service.getByText('Found on relay.trustroots.org'),
+  ).toBeVisible();
+});
+
 test('administrators can feature and remove a published Nostr note', async ({
   page,
   request,

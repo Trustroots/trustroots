@@ -41,6 +41,7 @@ const adminOnly = [
   'GET /api/admin/circles',
   'POST /api/admin/circles',
   'POST /api/admin/nostr/featured-notes',
+  'GET /api/admin/nostr/service-profile',
   'POST /api/admin/nostr/service-profile',
   'PUT /api/admin/nostr/featured-notes/:id',
   'DELETE /api/admin/nostr/featured-notes/:id',
