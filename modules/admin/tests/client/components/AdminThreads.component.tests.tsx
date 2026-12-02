@@ -13,6 +13,8 @@ import {
   type AdminThread,
 } from '@/modules/admin/client/api/threads.api';
 import { getUser } from '@/modules/admin/client/api/users.api';
+import { getSupportMember } from '@/modules/admin/client/api/support.api';
+import { setViewer } from '@/testutils/client/auth.testutil';
 
 vi.mock('@trustroots/core/auth', async () =>
   (await import('@/testutils/client/auth.testutil')).mockAuthModule(),
@@ -25,6 +27,7 @@ vi.mock('@tanstack/react-router', async () =>
 
 vi.mock('@/modules/admin/client/api/threads.api');
 vi.mock('@/modules/admin/client/api/users.api');
+vi.mock('@/modules/admin/client/api/support.api');
 const threads = vi.mocked(getThreads);
 const user = vi.mocked(getUser);
 const id = '111111111111111111111111';
@@ -58,7 +61,10 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/admin/threads?username=alice');
   threads.mockResolvedValue([thread]);
 });
-afterEach(() => window.history.replaceState({}, '', '/'));
+afterEach(() => {
+  setViewer(null);
+  window.history.replaceState({}, '', '/');
+});
 
 test('shows a readable thread table with directional votes and exact UTC minute timestamps', async () => {
   render(<AdminThreads />);
@@ -401,4 +407,33 @@ test('does not attribute a vote to a missing member profile', async () => {
   threads.mockResolvedValue([{ ...thread, userFromProfile: [] }]);
   render(<AdminThreads />);
   expect(await screen.findByText('Nothing found…')).toBeInTheDocument();
+});
+
+test('Support resolves a legacy member link and can open a retained thread', async () => {
+  setViewer({ roles: ['support-team'] });
+  window.history.replaceState({}, '', `/admin/threads?userId=${id}`);
+  vi.mocked(getSupportMember).mockResolvedValue({
+    ...alice,
+    email: 'alice@example.test',
+    public: false,
+    roles: ['user'],
+    pendingDeletion: false,
+  });
+  threads.mockResolvedValue([
+    {
+      ...thread,
+      userToProfile: [],
+      userTo: bob._id,
+    },
+  ]);
+  render(<AdminThreads />);
+  expect(
+    await screen.findByRole('link', { name: 'Read thread' }),
+  ).toHaveAttribute(
+    'href',
+    `/admin/messages?username1=alice&userId2=${bob._id}`,
+  );
+  expect(getSupportMember).toHaveBeenCalledWith(id);
+  expect(user).not.toHaveBeenCalled();
+  expect(threads).toHaveBeenCalledWith({ username: 'alice' });
 });

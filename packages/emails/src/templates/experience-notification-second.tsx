@@ -1,7 +1,6 @@
 import {
   A,
-  Button,
-  CopyPasteUrl,
+  ButtonWithCopyPasteUrl,
   EmailLayout,
   P,
   type EmailParams,
@@ -24,8 +23,11 @@ export default function ExperienceNotificationSecond(p: Props) {
         <A href={p.userFromProfileUrl}>{p.userFrom.firstName}</A> has shared
         also their experience with you. Both of your experiences are now public.
       </P>
-      <Button href={p.seeExperiencesUrl} label="See the experience" />
-      <CopyPasteUrl url={p.seeExperiencesUrlPlainText} />
+      <ButtonWithCopyPasteUrl
+        href={p.seeExperiencesUrl}
+        label="See the experience"
+        plainTextUrl={p.seeExperiencesUrlPlainText}
+      />
     </EmailLayout>
   );
 }

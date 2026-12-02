@@ -109,6 +109,12 @@ export async function load<T>(path: string): Promise<T> {
   const { data } = await http.get<T>(path);
   return data;
 }
+export function getSupportMember(identifier: string) {
+  return load<SupportMember>(
+    `/api/admin/support-members/${encodeURIComponent(identifier)}`,
+  );
+}
+
 export async function listRequests(filters: SupportListFilters) {
   const query = new URLSearchParams({
     status: filters.status,

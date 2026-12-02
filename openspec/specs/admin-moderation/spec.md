@@ -268,8 +268,7 @@ to assistive technology without requiring visible explanatory paragraphs.
 
 ### Requirement: Conversation and reference inspection
 
-The system SHALL let authorised administrators inspect message threads,
-messages between identified members, and reference threads for moderation.
+The system SHALL let administrators and Support volunteers list message threads for a selected member and inspect the conversation between two identified members. Reference-thread browsing SHALL be restricted to administrators.
 
 #### Scenario: Administrator inspects messages between members
 
@@ -285,6 +284,18 @@ messages between identified members, and reference threads for moderation.
 
 - **WHEN** an authorised administrator submits a malformed member identifier
 - **THEN** the system rejects the request with an error response
+
+#### Scenario: Support volunteer reads an unreported member conversation
+
+- **WHEN** a Support volunteer opens a member’s threads from Support member search and selects a conversation
+- **THEN** retained messages in both directions, including shadow-hidden content, are available regardless of whether a report exists
+- **AND** inspection preserves participant read state
+- **AND** thread lists omit recipient email addresses
+
+#### Scenario: Support inspection cannot be audited
+
+- **WHEN** an audit entry for the acting Support volunteer and queried member identifiers cannot be saved
+- **THEN** the system returns an error without releasing thread data
 
 ### Requirement: Scammer recipient warnings
 
@@ -761,7 +772,7 @@ The system SHALL NOT expose an acquisition analysis page, navigation link or API
 
 ### Requirement: Support team access
 
-The `support-team` role SHALL grant current greeter tools, allowlisted member search and details including restricted profiles and account status, internal member notes and internal follow-up flag management. Only administrators SHALL grant or remove this role. Support volunteers SHALL be able to apply shadowbans and suspensions from the support member page. Support volunteers SHALL be denied moderation of their own account and administrator accounts, and SHALL be denied replacing a suspension with a shadowban. General role management, exports, audit browsing and unrestricted private-conversation access SHALL remain restricted.
+The `support-team` role SHALL grant current greeter tools, allowlisted member search and details including restricted profiles and account status, internal member notes and internal follow-up flag management, plus audited read-only access to member message threads. Only administrators SHALL grant or remove this role. Support volunteers SHALL be able to apply shadowbans and suspensions from the support member page. Support volunteers SHALL be denied moderation of their own account and administrator accounts, and SHALL be denied replacing a suspension with a shadowban. General role management, exports, and audit browsing SHALL remain restricted.
 
 #### Scenario: Support volunteer investigates an account
 
@@ -1676,3 +1687,20 @@ Administrators and Support volunteers SHALL be able to review outgoing messages 
 
 - **WHEN** the requester lacks access, the report has no verified member pair, or the audit write fails
 - **THEN** the system returns no repeated-message evidence
+
+### Requirement: Audit links to admin records
+
+The admin audit log SHALL link recognised entries to existing administration
+pages using the recorded request identifiers. The table SHALL show readable
+labels and keep the original API route available in expandable details. Entries
+without a usable destination SHALL render without a link.
+
+#### Scenario: Open a member conversation
+
+- **WHEN** a Messages audit entry records two valid participant IDs
+- **THEN** its link opens the admin Messages view for that pair
+
+#### Scenario: Open a support case or message review
+
+- **WHEN** an audit entry identifies a support case or a message review
+- **THEN** its link opens that case or review in its normal admin view

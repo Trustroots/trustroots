@@ -1,0 +1,3 @@
+- [x] Derive admin links from recorded audit routes and identifiers.
+- [x] Cover conversation and support case navigation and fallback rendering.
+- [x] Validate the proposal and archive it with the updated living spec.

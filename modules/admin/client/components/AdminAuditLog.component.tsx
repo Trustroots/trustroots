@@ -12,6 +12,12 @@ import AdminHeader from './AdminHeader.component';
 import Json from './Json.component';
 import UserLink from './UserLink.component';
 import { formatAdminDateTime } from '../utils/admin-date';
+import { getAuditDestination } from '../utils/audit-destination';
+
+function AuditRequest({ item }: { item: AdminAuditLogEntry }) {
+  const { label, href } = getAuditDestination(item);
+  return href ? <a href={href}>{label}</a> : <span>{label}</span>;
+}
 
 function requestSummary(item: AdminAuditLogEntry) {
   return (
@@ -180,11 +186,7 @@ export default function AdminAuditLog() {
                       <UserLink user={item.user || {}} />
                     </td>
                     <td>
-                      {item.route ? (
-                        <samp>{item.route}</samp>
-                      ) : (
-                        <em>Unknown route</em>
-                      )}
+                      <AuditRequest item={item} />
                     </td>
                     <td>
                       <div className="admin-audit-log-summary">
@@ -194,6 +196,11 @@ export default function AdminAuditLog() {
                     <td>
                       <details>
                         <summary>Show details</summary>
+                        {item.route && (
+                          <p>
+                            API route: <samp>{item.route}</samp>
+                          </p>
+                        )}
                         <p>IP identifier: {item.ipHash || 'Not collected'}</p>
                         <p>
                           Audit log ID: <samp>{item._id}</samp>
