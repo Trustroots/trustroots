@@ -957,6 +957,62 @@ describe('Offers controller unit tests', () => {
     describe('contacts of contacts', () => {
       const filters = { contactsOfContactsOnly: true };
 
+      it('skips shared-contact lookups when all confirmed contacts are blocked', async () => {
+        const shared = await memberWith();
+        await createOffer(stranger._id, { location: [15, 25] });
+        await mongoose.model('Contact').insertMany([
+          { userFrom: owner._id, userTo: shared._id, confirmed: true },
+          { userFrom: shared._id, userTo: stranger._id, confirmed: true },
+        ]);
+        const aggregate = sinon.spy(Offer, 'aggregate');
+
+        const result = await search(
+          { _id: owner._id, blocked: [shared._id] },
+          filters,
+        );
+
+        result.statusCode.should.equal(200);
+        result.features.should.eql([]);
+        const pipeline = required(aggregate.firstCall.args[0]);
+        pipeline
+          .filter(stage => '$match' in stage && 'user._id' in stage.$match)
+          .should.deepEqual([{ $match: { 'user._id': { $in: [] } } }]);
+        pipeline
+          .some(
+            stage => '$lookup' in stage && stage.$lookup.from === 'contacts',
+          )
+          .should.equal(false);
+      });
+
+      it('finds shared contacts when older profiles have no roles or blocked list', async () => {
+        const shared = await memberWith();
+        const host = await createOffer(stranger._id, { location: [15, 25] });
+        await mongoose.model('Contact').insertMany([
+          { userFrom: owner._id, userTo: shared._id, confirmed: true },
+          { userFrom: shared._id, userTo: stranger._id, confirmed: true },
+        ]);
+        await User.updateOne(
+          { _id: shared._id },
+          { $unset: { roles: '', blocked: '' } },
+        );
+        await User.updateOne(
+          { _id: stranger._id },
+          { $unset: { blocked: '' } },
+        );
+
+        const result = await search({ _id: owner._id }, filters);
+
+        result.statusCode.should.equal(200);
+        ids(result.features).should.eql(idsOf(host));
+        required(result.features[0].properties.contactsInCommon).should.eql([
+          {
+            _id: shared._id.toString(),
+            displayName: shared.displayName,
+            username: shared.username,
+          },
+        ]);
+      });
+
       it('finds two confirmed links regardless of direction and returns each eligible contact once', async () => {
         const shared = await memberWith();
         const secondShared = await memberWith();
