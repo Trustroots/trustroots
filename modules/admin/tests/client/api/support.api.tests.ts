@@ -1,5 +1,6 @@
 import http from '@trustroots/core/http-client';
 import {
+  getSupportMember,
   listRequests,
   load,
   loadConversation,
@@ -19,6 +20,16 @@ test('loads support information and updates request status', async () => {
   expect(http.patch).toHaveBeenCalledWith('/api/admin/support/report%2F1', {
     status: 'solved',
   });
+});
+
+test('loads a Support member using an encoded identifier', async () => {
+  const member = { _id: 'member-1', username: 'fictional-member' };
+  vi.mocked(http.get).mockResolvedValueOnce({ data: member });
+
+  expect(await getSupportMember('member/1')).toEqual(member);
+  expect(http.get).toHaveBeenLastCalledWith(
+    '/api/admin/support-members/member%2F1',
+  );
 });
 
 test('serialises inbox filters and reads request conversations', async () => {
