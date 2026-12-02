@@ -137,14 +137,13 @@ internal fun SignInScreen(
 
                 if (canUseNativePasskey(mfa.passkeyAvailable, Build.VERSION.SDK_INT)) {
                     val unavailableMessage = stringResource(R.string.screen_sign_in_passkey_unavailable)
+                    val getCredential: suspend (GetCredentialRequest) -> GetCredentialResponse = { request ->
+                        CredentialManager.create(context).getCredential(context, request)
+                    }
                     TextButton(
                         enabled = state.canAuthenticate,
                         onClick = {
-                            viewModel.usePasskey { options ->
-                                requestNativePasskey(options, unavailableMessage) { request ->
-                                    CredentialManager.create(context).getCredential(context, request)
-                                }
-                            }
+                            viewModel.usePasskey { requestNativePasskey(it, unavailableMessage, getCredential) }
                         },
                     ) { Text(stringResource(R.string.screen_sign_in_passkey)) }
                 }
