@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { isAxiosError } from 'axios';
+import { useAuth } from '@trustroots/core/auth';
 
 import { getMessages } from '../api/messages.api';
 import { getUser, searchUsers } from '../api/users.api';
+import { getSupportMember } from '../api/support.api';
 import {
   formatAdminDateTime,
   getAdminDateTimeAttribute,
@@ -48,7 +51,14 @@ interface MessagesResponse {
   referenceThreads?: ReferenceThread[];
 }
 
-async function resolveUsername(username: string): Promise<AdminUser | null> {
+async function resolveUsername(
+  username: string,
+  isSupport: boolean,
+): Promise<AdminUser | null> {
+  if (isSupport) {
+    const member = await getSupportMember(username);
+    return member.username === username ? member : null;
+  }
   const result = await searchUsers(username);
   const users = Array.isArray(result) ? result : result.users || [];
   return (
@@ -58,16 +68,27 @@ async function resolveUsername(username: string): Promise<AdminUser | null> {
   );
 }
 
-async function resolveLegacyId(id: string): Promise<AdminUser | null> {
+async function resolveLegacyId(
+  id: string,
+  isSupport: boolean,
+): Promise<AdminUser | null> {
   if (!isMongoObjectId(id)) return null;
-  const user = await getUser(id);
-  if (!user) return null;
-  return {
-    ...user,
-    _id: user._id || user.profile?._id || id,
-    username: user.username || user.profile?.username,
-    displayName: user.displayName || user.profile?.displayName,
-  };
+  if (isSupport) return { _id: id };
+  try {
+    const user = await getUser(id);
+    if (!user) return { _id: id };
+    return {
+      ...user,
+      _id: user._id || user.profile?._id || id,
+      username: user.username || user.profile?.username,
+      displayName: user.displayName || user.profile?.displayName,
+    };
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 404) {
+      return { _id: id };
+    }
+    throw error;
+  }
 }
 
 function MessageTimestamp({
@@ -81,6 +102,8 @@ function MessageTimestamp({
 }
 
 export default function AdminMessages() {
+  const { hasRole } = useAuth();
+  const isSupport = hasRole('support-team') && !hasRole('admin');
   const search = useSearch({ strict: false });
   const navigate = useNavigate();
   const [initialParams] = useState(() => ({
@@ -110,11 +133,11 @@ export default function AdminMessages() {
       try {
         const [member1, member2] = await Promise.all([
           member1IsUsername
-            ? resolveUsername(member1Value)
-            : resolveLegacyId(member1Value),
+            ? resolveUsername(member1Value, isSupport)
+            : resolveLegacyId(member1Value, isSupport),
           member2IsUsername
-            ? resolveUsername(member2Value)
-            : resolveLegacyId(member2Value),
+            ? resolveUsername(member2Value, isSupport)
+            : resolveLegacyId(member2Value, isSupport),
         ]);
         if (!isActive()) return;
         if (!member1 || !member2) {
@@ -159,7 +182,13 @@ export default function AdminMessages() {
         if (isActive()) setIsLoading(false);
       }
     },
-    [member1IsUsername, member1Value, member2IsUsername, member2Value],
+    [
+      isSupport,
+      member1IsUsername,
+      member1Value,
+      member2IsUsername,
+      member2Value,
+    ],
   );
 
   useEffect(() => {

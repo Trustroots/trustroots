@@ -24,6 +24,8 @@ const support = [
   'POST /api/admin/user/change-role',
   'GET /api/admin/notes',
   'POST /api/admin/notes',
+  'POST /api/admin/messages',
+  'POST /api/admin/threads',
 ];
 const greeters = [
   'POST /api/admin/elevate',
@@ -55,10 +57,8 @@ const adminOnly = [
   'GET /api/admin/gravatar',
   'GET /api/admin/gravatar/photo-check',
   'POST /api/admin/gravatar/photo-check',
-  'POST /api/admin/messages',
   'POST /api/admin/messages/scammer-recipients',
   'POST /api/admin/messages/scammer-warning',
-  'POST /api/admin/threads',
   'POST /api/admin/user',
   'POST /api/admin/user/unsuspend',
   'POST /api/admin/user/delete',

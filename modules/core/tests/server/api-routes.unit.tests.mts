@@ -748,7 +748,10 @@ describe('API route registrations', () => {
       ['list', 'resendConfirmation'],
       'adminAcquisitionStories',
     );
-    const auditLog = controller(['list', 'record', 'actors'], 'adminAuditLog');
+    const auditLog = controller(
+      ['list', 'record', 'recordThreadInspection', 'actors'],
+      'adminAuditLog',
+    );
     const usernameChanges = controller(['list'], 'adminUsernameChanges');
     const unsuspension = controller(['unsuspendMember'], 'adminUnsuspension');
     const gravatar = controller(['list'], 'adminGravatar');
@@ -891,12 +894,12 @@ describe('API route registrations', () => {
       usernameChanges.list,
     ]);
     assertHandlers(routeByPath(routes, '/api/admin/messages').post, [
-      auditLog.record,
+      auditLog.recordThreadInspection,
       messages.getMessages,
     ]);
     assertHandlers(routeByPath(routes, '/api/admin/threads').post, [
-      auditLog.record,
       users.usernameToUserId,
+      auditLog.recordThreadInspection,
       threads.getThreads,
     ]);
     assertHandlers(routeByPath(routes, '/api/admin/notes').get, [

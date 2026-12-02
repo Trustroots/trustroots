@@ -30,6 +30,7 @@ interface ThreadResult {
 }
 
 interface ThreadRequest {
+  user?: { roles?: string[] };
   userIdFromUsername?: unknown;
   body?: Record<string, unknown>;
 }
@@ -139,6 +140,8 @@ export const getThreads = async (
     {
       $project: {
         _id: 1,
+        userFrom: 1,
+        userTo: 1,
         read: 1,
         updated: 1,
         firstMessage: {
@@ -155,7 +158,9 @@ export const getThreads = async (
         'userToProfile._id': 1,
         'userToProfile.username': 1,
         'userToProfile.displayName': 1,
-        'userToProfile.email': 1,
+        ...(req.user?.roles?.includes('admin')
+          ? { 'userToProfile.email': 1 }
+          : {}),
         'userFromProfile._id': 1,
         'userFromProfile.username': 1,
         'userFromProfile.displayName': 1,

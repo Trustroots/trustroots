@@ -111,7 +111,7 @@ describe('Admin messages controller unit tests', () => {
   });
 
   it('rejects invalid user ids', async () => {
-    for (const user1 of ['bad-id', {}]) {
+    for (const user1 of [undefined, '', 'bad-id', {}]) {
       const res = mockResponse();
       adminMessages.getMessages(
         {
@@ -128,17 +128,17 @@ describe('Admin messages controller unit tests', () => {
     }
   });
 
-  it('accepts ObjectId-like query ids supported by Mongoose', async () => {
+  it('accepts a complete pair of member IDs', async () => {
     sinon.stub(Message, 'find').returns(messageFindQuery(async () => []));
     sinon
       .stub(ReferenceThread, 'find')
       .returns(referenceThreadFindQuery(async () => []));
-    const id = new mongoose.Types.ObjectId();
     const res = mockResponse();
     adminMessages.getMessages(
       {
         body: {
-          user1: { id: id.id, toHexString: () => id.toHexString() },
+          user1: new mongoose.Types.ObjectId().toString(),
+          user2: new mongoose.Types.ObjectId().toString(),
         },
       },
       res,
@@ -219,7 +219,15 @@ describe('Admin messages controller unit tests', () => {
       .returns(referenceThreadFindQuery(async () => []));
 
     const res = mockResponse();
-    await adminMessages.getMessages({}, res);
+    await adminMessages.getMessages(
+      {
+        body: {
+          user1: new mongoose.Types.ObjectId().toString(),
+          user2: new mongoose.Types.ObjectId().toString(),
+        },
+      },
+      res,
+    );
 
     await res.waitForResponse();
     should(sanitizer.calledOnce).equal(true);

@@ -43,7 +43,8 @@ interface AuditRecordRequest {
   params: unknown;
   query: unknown;
   route: { path: string };
-  user: { _id: Types.ObjectId | string };
+  user: { _id: Types.ObjectId | string; roles?: string[] };
+  userIdFromUsername?: Types.ObjectId;
 }
 
 interface AuditResponse {
@@ -88,6 +89,40 @@ export const record = (
         error,
       });
       next();
+    },
+  );
+};
+
+/** Require a saved, allowlisted audit entry for Support thread inspection. */
+export const recordThreadInspection = (
+  req: AuditRecordRequest,
+  res: AuditResponse,
+  next: (error?: Error | null) => void,
+): void => {
+  if (req.user.roles?.includes('admin')) return record(req, res, next);
+
+  const fields =
+    req.route.path === '/api/admin/threads' ? ['userId'] : ['user1', 'user2'];
+  const fieldsFromBody = Object.fromEntries(Object.entries(req.body ?? {}));
+  const body: Record<string, string> = {};
+  for (const field of fields) {
+    const value = fieldsFromBody[field];
+    if (typeof value === 'string' && /^[a-f\d]{24}$/i.test(value)) {
+      body[field] = value;
+    }
+  }
+  if (req.userIdFromUsername) body.userId = req.userIdFromUsername.toString();
+
+  const item = new AuditLog({
+    user: req.user._id,
+    route: req.route.path,
+    body,
+  });
+  item.save().then(
+    () => next(),
+    (error: Error) => {
+      log('error', 'Failed storing thread inspection audit entry.', { error });
+      res.status(500).send({ message: 'Unable to record thread access.' });
     },
   );
 };
@@ -180,6 +215,7 @@ export const actors = async (
 
 export default {
   record,
+  recordThreadInspection,
   list,
   actors,
 };

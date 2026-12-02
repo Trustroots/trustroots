@@ -4,6 +4,9 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import AdminMessages from '@/modules/admin/client/components/AdminMessages.component';
 import * as messagesApi from '@/modules/admin/client/api/messages.api';
 import * as usersApi from '@/modules/admin/client/api/users.api';
+import { getSupportMember } from '@/modules/admin/client/api/support.api';
+import type { SupportMember } from '@/modules/admin/client/api/support.api';
+import { setViewer } from '@/testutils/client/auth.testutil';
 
 vi.mock('@trustroots/core/auth', async () =>
   (await import('@/testutils/client/auth.testutil')).mockAuthModule(),
@@ -16,6 +19,7 @@ vi.mock('@tanstack/react-router', async () =>
 
 vi.mock('@/modules/admin/client/api/messages.api');
 vi.mock('@/modules/admin/client/api/users.api');
+vi.mock('@/modules/admin/client/api/support.api');
 
 const mockedMessagesApi = vi.mocked(messagesApi);
 const mockedUsersApi = vi.mocked(usersApi);
@@ -39,6 +43,7 @@ const bob: MemberFixture = {
 
 afterEach(() => {
   vi.resetAllMocks();
+  setViewer(null);
   window.history.pushState({}, '', '/');
 });
 
@@ -440,3 +445,30 @@ test.each([false, true])(
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   },
 );
+
+test('Support opens a thread with a deleted participant', async () => {
+  setViewer({ roles: ['support-team'] });
+  const deletedId = '333333333333333333333333';
+  window.history.replaceState(
+    {},
+    '',
+    `/admin/messages?userId1=${deletedId}&username2=alice`,
+  );
+  vi.mocked(getSupportMember).mockResolvedValue({
+    ...alice,
+    email: 'alice@example.test',
+    public: false,
+    roles: ['user'],
+    pendingDeletion: false,
+  } satisfies SupportMember);
+  mockedMessagesApi.getMessages.mockResolvedValue({
+    messages: [{ _id: 'retained', userTo: alice, content: 'Retained message' }],
+  });
+
+  render(<AdminMessages />);
+  expect(await screen.findByText('Retained message')).toBeVisible();
+  expect(getSupportMember).toHaveBeenCalledWith('alice');
+  expect(mockedUsersApi.getUser).not.toHaveBeenCalled();
+  expect(mockedUsersApi.searchUsers).not.toHaveBeenCalled();
+  expect(mockedMessagesApi.getMessages).toHaveBeenCalledWith(deletedId, user1);
+});
