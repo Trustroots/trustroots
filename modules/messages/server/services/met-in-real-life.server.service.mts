@@ -22,13 +22,15 @@ export function createMeetingWriter() {
       throw error;
     });
     await pairIndexReady;
-    const first = user.toHexString() < otherUser.toHexString();
+    const member = user.toHexString();
+    const [firstMember, secondMember] = [
+      member,
+      otherUser.toHexString(),
+    ].sort();
+    const answer = member === secondMember ? 'secondMet' : 'firstMet';
     await Relationship.updateOne(
-      {
-        firstMember: first ? user : otherUser,
-        secondMember: first ? otherUser : user,
-      },
-      { $set: { [first ? 'firstMet' : 'secondMet']: metInRealLife } },
+      { firstMember, secondMember },
+      { $set: { [answer]: metInRealLife } },
       { upsert: true },
     );
   };
