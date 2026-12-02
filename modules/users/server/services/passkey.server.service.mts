@@ -355,7 +355,10 @@ async function verifyAuthentication(
         transports: key.transports,
       },
     })
-    .catch(() => fail('Passkey request was not accepted. Try again.'));
+    .catch(error => {
+      if (purpose === 'admin-confirmation') throw error;
+      fail('Passkey verification was not accepted.');
+    });
   if (!result.verified) fail('Passkey verification was not accepted.');
   const updated = await mongoose.model('MemberPasskey').findOneAndUpdate(
     {
