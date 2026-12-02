@@ -1,5 +1,11 @@
 package org.trustroots.android.ui.signin
 
+import android.os.Build
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PublicKeyCredential
+import androidx.credentials.exceptions.GetCredentialException
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -33,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -44,6 +51,7 @@ import org.trustroots.android.R
 import org.trustroots.android.ui.common.resolveFailureMessage
 import org.trustroots.android.analytics.UsageAnalytics
 import org.trustroots.android.api.MemberSession
+import org.trustroots.android.api.MobileApiException
 import org.trustroots.android.ui.common.UsageAnalyticsSettings
 import org.trustroots.android.ui.common.rememberBuildDate
 import org.trustroots.shared.ui.icons.TrustrootsLogo
@@ -59,6 +67,7 @@ internal fun SignInScreen(
     onForgotPassword: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
+    val context = LocalContext.current
     val buildDate = rememberBuildDate()
     val pendingSuccess = state.pendingSuccess
     val browserCallback by browserSignInLinks.callback.collectAsState()
@@ -106,26 +115,106 @@ internal fun SignInScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(28.dp))
-            TextField(
-                value = state.username,
-                onValueChange = { viewModel.onEvent(SignInEvent.UsernameChanged(it)) },
-                label = { Text(stringResource(R.string.form_username_or_email)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("signin-username"),
-            )
-            TextField(
-                value = state.password,
-                onValueChange = { viewModel.onEvent(SignInEvent.PasswordChanged(it)) },
-                label = { Text(stringResource(R.string.form_password)) },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(onDone = { viewModel.onEvent(SignInEvent.Submit) }),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("signin-password"),
-            )
+            val mfa = state.mfa
+            if (mfa != null) {
+                TextField(
+                    value = state.mfaCode,
+                    onValueChange = { viewModel.onEvent(SignInEvent.CodeChanged(it)) },
+                    label = { Text(stringResource(R.string.screen_sign_in_mfa_code)) },
+                    enabled = state.canAuthenticate,
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { viewModel.onEvent(SignInEvent.VerifyCode) }),
+                    modifier = Modifier.fillMaxWidth().testTag("signin-mfa-code"),
+                )
+                Button(
+                    onClick = { viewModel.onEvent(SignInEvent.VerifyCode) },
+                    enabled = state.canAuthenticate && state.mfaCode.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().testTag("signin-mfa-verify"),
+                ) { Text(stringResource(R.string.screen_sign_in_mfa_verify)) }
+
+                if (mfa.passkeyAvailable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    TextButton(
+                        enabled = state.canAuthenticate,
+                        onClick = {
+                            viewModel.usePasskey { options ->
+                                val message = context.getString(R.string.screen_sign_in_passkey_unavailable)
+                                val result = try {
+                                    CredentialManager.create(context).getCredential(
+                                        context,
+                                        GetCredentialRequest(listOf(GetPublicKeyCredentialOption(options))),
+                                    )
+                                } catch (_: GetCredentialException) {
+                                    throw MobileApiException(422, serverMessage = message)
+                                }
+                                (result.credential as? PublicKeyCredential)?.authenticationResponseJson
+                                    ?: throw MobileApiException(422, serverMessage = message)
+                            }
+                        },
+                    ) { Text(stringResource(R.string.screen_sign_in_passkey)) }
+                }
+                TextButton(
+                    onClick = { viewModel.onEvent(SignInEvent.StartOver) },
+                    enabled = state.canAuthenticate,
+                ) { Text(stringResource(R.string.screen_sign_in_start_over)) }
+                if (state.isLoading) CircularProgressIndicator(modifier = Modifier.size(20.dp))
+            } else {
+                TextField(
+                    value = state.username,
+                    onValueChange = { viewModel.onEvent(SignInEvent.UsernameChanged(it)) },
+                    label = { Text(stringResource(R.string.form_username_or_email)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("signin-username"),
+                )
+                TextField(
+                    value = state.password,
+                    onValueChange = { viewModel.onEvent(SignInEvent.PasswordChanged(it)) },
+                    label = { Text(stringResource(R.string.form_password)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { viewModel.onEvent(SignInEvent.Submit) }),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("signin-password"),
+                )
+                Button(
+                    onClick = { viewModel.onEvent(SignInEvent.Submit) },
+                    enabled = state.canAuthenticate &&
+                        state.username.isNotBlank() && state.password.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+                ) {
+                    if (state.isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Text(stringResource(R.string.screen_sign_in))
+                    }
+                }
+                if (state.browserSignInRequired) {
+                    TextButton(
+                        onClick = { viewModel.startBrowserSignIn(onOpenBrowserSignIn) },
+                        enabled = state.canAuthenticate,
+                        modifier = Modifier.fillMaxWidth().testTag("signin-continue-browser"),
+                    ) { Text(stringResource(R.string.screen_sign_in_browser)) }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    TextButton(
+                        onClick = onSignUp,
+                    ) { Text(stringResource(R.string.screen_join)) }
+                    TextButton(
+                        onClick = onForgotPassword,
+                    ) { Text(stringResource(R.string.screen_forgot_password)) }
+                }
+            }
             state.error?.let {
                 Text(
                     resolveFailureMessage(it),
@@ -133,40 +222,6 @@ internal fun SignInScreen(
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 )
-            }
-            Button(
-                onClick = { viewModel.onEvent(SignInEvent.Submit) },
-                enabled = state.canAuthenticate &&
-                    state.username.isNotBlank() && state.password.isNotBlank(),
-                modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
-            ) {
-                if (state.isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(20.dp),
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        strokeWidth = 2.dp,
-                    )
-                } else {
-                    Text(stringResource(R.string.screen_sign_in))
-                }
-            }
-            if (state.browserSignInRequired) {
-                TextButton(
-                    onClick = { viewModel.startBrowserSignIn(onOpenBrowserSignIn) },
-                    enabled = state.canAuthenticate,
-                    modifier = Modifier.fillMaxWidth().testTag("signin-continue-browser"),
-                ) { Text(stringResource(R.string.screen_sign_in_browser)) }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                TextButton(
-                    onClick = onSignUp,
-                ) { Text(stringResource(R.string.screen_join)) }
-                TextButton(
-                    onClick = onForgotPassword,
-                ) { Text(stringResource(R.string.screen_forgot_password)) }
             }
             Spacer(Modifier.height(20.dp))
             UsageAnalyticsSettings(analytics)

@@ -7,6 +7,7 @@ final class MemberSessionStore: ObservableObject {
 
     @Published private(set) var member: SignedInMember?
     @Published private(set) var isSigningIn = false
+    @Published private(set) var nativeMfa: MobileNativeMfa?
     @Published private(set) var requiresBrowserSignIn = false
     @Published private(set) var browserSignInError: String?
     @Published var errorMessage: String?
@@ -15,6 +16,7 @@ final class MemberSessionStore: ObservableObject {
             if serverURLString != oldValue {
                 nostrIdentity.pause()
                 if requiresBrowserSignIn { errorMessage = nil }
+                cancelNativeMfa()
                 requiresBrowserSignIn = false
                 browserSignInError = nil
             }
@@ -57,7 +59,7 @@ final class MemberSessionStore: ObservableObject {
     }
 
     func signIn(usernameOrEmail: String, password: String) async {
-        guard !isSigningIn else { return }
+        guard !isSigningIn, nativeMfa == nil else { return }
         guard !usernameOrEmail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !password.isEmpty else {
             errorMessage = "Enter both your username or email address and password."
@@ -85,9 +87,61 @@ final class MemberSessionStore: ObservableObject {
             return
         } catch {
             guard serverURLString == selectedServer else { return }
+            if let apiError = error as? TrustrootsAPIError, case .nativeMfaRequired(let attempt) = apiError {
+                nativeMfa = attempt
+                return
+            }
             if let apiError = error as? TrustrootsAPIError, case .webSignInRequired = apiError {
                 requiresBrowserSignIn = true
             }
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func cancelNativeMfa() {
+        if nativeMfa != nil { errorMessage = nil }
+        nativeMfa = nil
+    }
+
+    func verifyNativeCode(_ code: String) async {
+        await completeNativeMfa { _, _ in ["method": "code", "code": code] }
+    }
+
+    func verifyNativePasskey(
+        assertion: @MainActor (MobilePasskeyOptions.Options) async throws -> [String: Any]
+    ) async {
+        await completeNativeMfa { server, attempt in
+            let options = try await api.mobilePasskeyOptions(server: server, challenge: attempt.challenge)
+            return [
+                "method": "passkey",
+                "ceremonyId": options.ceremonyId,
+                "response": try await assertion(options.options),
+            ]
+        }
+    }
+
+    private func completeNativeMfa(
+        factor: @MainActor (String, MobileNativeMfa) async throws -> [String: Any]
+    ) async {
+        guard let attempt = nativeMfa, member == nil, !isSigningIn else { return }
+        let server = serverURLString
+        isSigningIn = true
+        errorMessage = nil
+        defer { isSigningIn = false }
+
+        do {
+            let payload = try await factor(server, attempt)
+            try Task.checkCancellation()
+            guard nativeMfa == attempt, serverURLString == server else { return }
+            let result = try await api.verifyMobileMfa(server: server, challenge: attempt.challenge, factor: payload)
+            try Task.checkCancellation()
+            guard nativeMfa == attempt, serverURLString == server else { return }
+            try storeSession(result, server: server)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard nativeMfa == attempt, serverURLString == server else { return }
+            if (error as? TrustrootsAPIError) == .nativeMfaExpired { nativeMfa = nil }
             errorMessage = error.localizedDescription
         }
     }
@@ -120,6 +174,7 @@ final class MemberSessionStore: ObservableObject {
         guard credentialStore.save(result.credentials) else {
             throw TrustrootsAPIError.serverMessage("Secure credential storage is unavailable.")
         }
+        nativeMfa = nil
         requiresBrowserSignIn = false
         browserSignInError = nil
         errorMessage = nil
@@ -132,6 +187,7 @@ final class MemberSessionStore: ObservableObject {
     }
 
     func signOut() async {
+        cancelNativeMfa()
         requiresBrowserSignIn = false
         browserSignInError = nil
         nostrIdentity.pause()
@@ -146,6 +202,7 @@ final class MemberSessionStore: ObservableObject {
     }
 
     func invalidateSession() {
+        cancelNativeMfa()
         requiresBrowserSignIn = false
         browserSignInError = nil
         nostrIdentity.pause()

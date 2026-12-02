@@ -205,6 +205,8 @@ data class TrustrootsCircle(
 
 enum class ApiFailureKind { SIGN_IN_REJECTED, MISSING_SESSION, REQUEST_REJECTED }
 
+internal class NativeMfaRequired(val challenge: String, val passkeyAvailable: Boolean) : Exception()
+
 class MobileApiException(
     val statusCode: Int,
     serverMessage: String? = null,
@@ -273,14 +275,15 @@ class MobileApiClient(
                 val request = JSONObject()
                     .put("username", usernameOrEmail)
                     .put("password", password)
-                fun send(acceptedStatusCode: Int? = null) = jsonRequest(
+                    .put("nativeMfaPlatform", "android")
+                fun send(vararg acceptedStatusCodes: Int) = jsonRequest(
                     path = "/api/mobile/v0/auth/signin",
                     method = "POST",
                     body = request.toString(),
                     failureKind = ApiFailureKind.SIGN_IN_REJECTED,
-                    acceptedStatusCode = acceptedStatusCode,
+                    acceptedStatusCodes = acceptedStatusCodes.toSet(),
                 )
-                val initial = send(429)
+                val initial = send(409, 429)
                 val response = if (initial.statusCode == 429) {
                     val payload = runCatching { JSONObject(initial.body) }.getOrNull()
                     val challenge = payload?.optJSONObject("signinChallenge") ?: throw MobileApiException(
@@ -291,9 +294,17 @@ class MobileApiClient(
                     val token = challenge.optString("token")
                     val solution = solveSigninChallenge(token, challenge.optInt("difficulty", -1))
                     request.put("signinProof", JSONObject().put("token", token).put("solution", solution))
-                    send()
+                    send(409)
                 } else {
                     initial
+                }
+                if (response.statusCode == 409) {
+                    val payload = JSONObject(response.body)
+                    val challenge = payload.optString("challenge")
+                    if (payload.optString("code") == "native_mfa_required" && challenge.matches(Regex("[a-f0-9]{64}"))) {
+                        throw NativeMfaRequired(challenge, payload.optBoolean("passkeyAvailable"))
+                    }
+                    throw MobileApiException(response.statusCode, failureKind = ApiFailureKind.SIGN_IN_REJECTED)
                 }
                 val bearerSession = if (response.statusCode == 202) null else JSONObject(response.body)
                 if (bearerSession == null || bearerSession.optBoolean("mfaRequired", false)) {
@@ -315,6 +326,34 @@ class MobileApiClient(
                 )
             }
         }
+
+    internal suspend fun mobilePasskeyOptions(challenge: String): JSONObject = withContext(Dispatchers.IO) {
+        mobileMfaRequest("options", JSONObject().put("challenge", challenge))
+    }
+
+    internal suspend fun verifyMobileMfa(
+        challenge: String,
+        method: String,
+        factor: JSONObject,
+    ): Result<MemberSession> = withContext(Dispatchers.IO) {
+        runCatching {
+            val payload = mobileMfaRequest("verify", factor.put("challenge", challenge).put("method", method))
+            if ((payload.opt("accessToken") as? String).isNullOrBlank() ||
+                (payload.opt("refreshToken") as? String).isNullOrBlank()
+            ) {
+                throw MobileApiException(200, failureKind = ApiFailureKind.MISSING_SESSION)
+            }
+            mobileSessionFrom(payload).copy(localSessionId = UUID.randomUUID())
+        }
+    }
+
+    private fun mobileMfaRequest(operation: String, body: JSONObject): JSONObject = JSONObject(jsonRequest(
+        path = "/api/mobile/v0/auth/mfa/$operation",
+        method = "POST",
+        body = body.toString(),
+        failureKind = ApiFailureKind.SIGN_IN_REJECTED,
+        allowRedirects = false,
+    ).body)
 
     internal suspend fun exchangeBrowserSignInCode(code: String, codeVerifier: String): Result<MemberSession> =
         withContext(Dispatchers.IO) {
@@ -946,7 +985,7 @@ class MobileApiClient(
         requestHeaders: Map<String, String> = emptyMap(),
         failureKind: ApiFailureKind = ApiFailureKind.REQUEST_REJECTED,
         allowResponseCache: Boolean = true,
-        acceptedStatusCode: Int? = null,
+        acceptedStatusCodes: Set<Int> = emptySet(),
         allowRedirects: Boolean = true,
     ): JsonResponse {
         val current = if (session?.refreshToken != null && sessionStore != null) {
@@ -954,7 +993,7 @@ class MobileApiClient(
         } else session
         fun send(credentials: MemberSession?) = sendJsonRequest(
             path, method, body, credentials?.cookieHeader, credentials?.accessToken,
-            requestHeaders, failureKind, allowResponseCache, acceptedStatusCode, allowRedirects,
+            requestHeaders, failureKind, allowResponseCache, acceptedStatusCodes, allowRedirects,
         )
         return try {
             send(current)
@@ -974,7 +1013,7 @@ class MobileApiClient(
         requestHeaders: Map<String, String>,
         failureKind: ApiFailureKind,
         allowResponseCache: Boolean,
-        acceptedStatusCode: Int?,
+        acceptedStatusCodes: Set<Int>,
         allowRedirects: Boolean,
     ): JsonResponse {
         val requestPath = if (accessToken != null) mobileApiPath(path, method, body) else path
@@ -1012,7 +1051,7 @@ class MobileApiClient(
                 connection.errorStream
             }
             var responseBody = responseStream?.use { it.reader().readText() }.orEmpty()
-            if (!successful && responseCode != acceptedStatusCode) {
+            if (!successful && responseCode !in acceptedStatusCodes) {
                 val error = runCatching { JSONObject(responseBody) }.getOrNull()
                 throw MobileApiException(
                     statusCode = responseCode,

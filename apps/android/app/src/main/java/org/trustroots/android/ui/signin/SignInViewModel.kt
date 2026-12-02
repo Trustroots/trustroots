@@ -24,7 +24,9 @@ import org.trustroots.android.api.MemberSession
 import org.trustroots.android.api.BrowserSignInAttempt
 import org.trustroots.android.api.BrowserSignInCallback
 import org.trustroots.android.api.MobileApiClient
+import org.json.JSONObject
 import org.trustroots.android.api.MobileApiException
+import org.trustroots.android.api.NativeMfaRequired
 import org.trustroots.android.api.SecureMobileSessionStore
 import org.trustroots.android.ui.common.UiFailure
 import org.trustroots.android.ui.common.UiFailureFallback
@@ -37,6 +39,8 @@ internal data class SignInUiState(
     val isLoading: Boolean = false,
     val error: UiFailure? = null,
     val pendingSuccess: SignInSuccess? = null,
+    val mfa: NativeMfaRequired? = null,
+    val mfaCode: String = "",
     val browserSignInRequired: Boolean = false,
 ) {
     val canAuthenticate: Boolean get() = !isLoading && pendingSuccess == null
@@ -50,6 +54,9 @@ internal data class SignInSuccess(
 internal sealed interface SignInEvent {
     data class UsernameChanged(val value: String) : SignInEvent
     data class PasswordChanged(val value: String) : SignInEvent
+    data class CodeChanged(val value: String) : SignInEvent
+    data object StartOver : SignInEvent
+    data object VerifyCode : SignInEvent
     data object Submit : SignInEvent
     data class SuccessDelivered(val id: Long) : SignInEvent
 }
@@ -71,12 +78,26 @@ internal class SignInViewModel(
     private val mutableState = MutableStateFlow(SignInUiState(error = initialMessage))
     val state = mutableState.asStateFlow()
     private var nextSuccessID = 0L
-    private val browserApi = MobileApiClient(apiBaseUrl)
+    private val mobileApi = MobileApiClient(apiBaseUrl)
 
     fun onEvent(event: SignInEvent) {
         when (event) {
             is SignInEvent.UsernameChanged -> mutableState.update { it.copy(username = event.value) }
             is SignInEvent.PasswordChanged -> mutableState.update { it.copy(password = event.value) }
+            is SignInEvent.CodeChanged -> mutableState.update { it.copy(mfaCode = event.value) }
+            SignInEvent.StartOver -> if (mutableState.value.canAuthenticate) {
+                mutableState.update { it.copy(mfa = null, mfaCode = "", error = null) }
+            }
+            SignInEvent.VerifyCode -> {
+                val current = mutableState.value
+                val mfa = current.mfa
+                if (mfa != null && current.canAuthenticate && current.mfaCode.isNotBlank()) {
+                    mutableState.update { it.copy(mfaCode = "") }
+                    authenticate {
+                        mobileApi.verifyMobileMfa(mfa.challenge, "code", JSONObject().put("code", current.mfaCode))
+                    }
+                }
+            }
             SignInEvent.Submit -> submit()
             is SignInEvent.SuccessDelivered -> mutableState.update { state ->
                 if (state.pendingSuccess?.id == event.id) state.copy(pendingSuccess = null) else state
@@ -87,7 +108,7 @@ internal class SignInViewModel(
     private fun submit() {
         val current = mutableState.value
         if (
-            !current.canAuthenticate ||
+            !current.canAuthenticate || current.mfa != null ||
             current.username.isBlank() || current.password.isBlank()
         ) return
 
@@ -97,12 +118,27 @@ internal class SignInViewModel(
         authenticate { authenticator.signIn(username, password) }
     }
 
+    fun usePasskey(assertion: suspend (String) -> String) {
+        val current = mutableState.value
+        val mfa = current.mfa ?: return
+        if (!current.canAuthenticate || !mfa.passkeyAvailable) return
+        authenticate {
+            val options = mobileApi.mobilePasskeyOptions(mfa.challenge)
+            val response = JSONObject(assertion(options.getJSONObject("options").toString()))
+            mobileApi.verifyMobileMfa(
+                mfa.challenge,
+                "passkey",
+                JSONObject().put("ceremonyId", options.getString("ceremonyId")).put("response", response),
+            )
+        }
+    }
+
     fun startBrowserSignIn(openBrowser: (String) -> Boolean) {
         val store = sessionStore ?: return
         val current = mutableState.value
         if (!current.browserSignInRequired || !current.canAuthenticate) return
         val opened = runCatching {
-            val attempt = BrowserSignInAttempt.create(browserApi.backendURL)
+            val attempt = BrowserSignInAttempt.create(mobileApi.backendURL)
             store.saveBrowserSignIn(attempt)
             openBrowser(attempt.startURL())
         }.getOrDefault(false)
@@ -117,12 +153,12 @@ internal class SignInViewModel(
         if (!current.canAuthenticate) return
         authenticate(UiFailureFallback.BROWSER_SIGN_IN_RETRY) {
             val attempt = withContext(Dispatchers.IO) {
-                store.takeBrowserSignIn(browserApi.backendURL, callback.state)
+                store.takeBrowserSignIn(mobileApi.backendURL, callback.state)
             }
             if (attempt == null) {
                 Result.failure(IllegalStateException("No matching pending browser sign-in"))
             } else {
-                browserApi.exchangeBrowserSignInCode(callback.code, attempt.codeVerifier)
+                mobileApi.exchangeBrowserSignInCode(callback.code, attempt.codeVerifier)
             }
         }
     }
@@ -145,15 +181,21 @@ internal class SignInViewModel(
                 onSuccess = { session ->
                     val id = ++nextSuccessID
                     mutableState.update {
-                        it.copy(isLoading = false, pendingSuccess = SignInSuccess(id, session))
+                        it.copy(isLoading = false, pendingSuccess = SignInSuccess(id, session), mfa = null, mfaCode = "")
                     }
                 },
                 onFailure = { error ->
+                    if (error is NativeMfaRequired) {
+                        mutableState.update { it.copy(isLoading = false, mfa = error, password = "") }
+                        return@fold
+                    }
+                    val expired = error is MobileApiException && error.code == "mfa_challenge_expired"
                     val webSignInRequired = fallback == UiFailureFallback.REACH_TRUSTROOTS && error is MobileApiException &&
                         error.statusCode == 403 && error.code == "web_sign_in_required"
                     mutableState.update {
                         it.copy(
                             isLoading = false,
+                            mfa = if (expired) null else it.mfa,
                             error = if (fallback == UiFailureFallback.BROWSER_SIGN_IN_RETRY) {
                                 UiFailure(fallback = fallback)
                             } else {

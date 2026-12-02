@@ -96,7 +96,7 @@ function create(user: MobileSessionMember, callback: Callback<PublicTokens>) {
   return createSession(user, false, callback);
 }
 
-function createBrowserVerified(
+function createVerified(
   user: MobileSessionMember,
   mfaVerified: boolean,
   callback: Callback<PublicTokens>,
@@ -209,7 +209,7 @@ function revoke(
 
 const mobileSession = {
   create,
-  createBrowserVerified,
+  createVerified,
   findByAccessToken,
   rotateRefreshToken,
   revokeForRefreshTokenReuse,
