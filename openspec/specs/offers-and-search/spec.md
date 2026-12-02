@@ -29,6 +29,11 @@ sidebar SHALL contain only circles the signed-in member has joined.
 - **THEN** the sidebar lists only the member's joined circles
 - **AND** the member can select all joined circles or a subset
 
+#### Scenario: An unjoined circle is already selected
+
+- **WHEN** a saved filter or map link selects a circle the member has not joined
+- **THEN** the sidebar shows it as an active filter with a way to remove it
+
 ### Requirement: Map result navigation
 
 The system SHALL let members open a selected offer from a map deep link and
@@ -665,6 +670,11 @@ one eligible confirmed contact with the viewer.
 
 - **WHEN** either link is pending, a shared contact is hidden, a block exists between any pair in the path, the offer owner is the viewer, or the offer is outside the viewer's visibility
 - **THEN** that path contributes neither an offer nor a shared contact
+
+#### Scenario: A negative Experience excludes a confirmed contact
+
+- **WHEN** a confirmed contact is excluded by the existing Connections rules because of a negative Experience
+- **THEN** Connections + also excludes their offers, even if they share an eligible confirmed contact with the viewer
 
 #### Scenario: Change the relationship filter
 

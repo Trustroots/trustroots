@@ -21,3 +21,8 @@ sidebar SHALL contain only circles the signed-in member has joined.
 - **WHEN** a signed-in member opens the map search sidebar's circle filters
 - **THEN** the sidebar lists only the member's joined circles
 - **AND** the member can select all joined circles or a subset
+
+#### Scenario: An unjoined circle is already selected
+
+- **WHEN** a saved filter or map link selects a circle the member has not joined
+- **THEN** the sidebar shows it as an active filter with a way to remove it

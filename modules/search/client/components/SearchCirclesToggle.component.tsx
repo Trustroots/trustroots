@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@trustroots/ui/Button';
 
 import {
   listMemberships,
@@ -29,7 +31,9 @@ export default function SearchCirclesToggle({
   onChange,
   onMyCirclesChange,
 }: SearchCirclesToggleProps) {
+  const { t } = useTranslation('search');
   const [circles, setCircles] = useState<SearchCircle[] | null>(null);
+  const [catalogue, setCatalogue] = useState<SearchCircle[]>([]);
   const loadCircles = onMyCirclesChange ? loadJoinedCircles : readCircles;
 
   useEffect(() => {
@@ -50,19 +54,39 @@ export default function SearchCirclesToggle({
     };
   }, [loadCircles]);
 
+  const circleIds = circles?.map(circle => circle._id) ?? [];
+  const unjoinedSelection =
+    onMyCirclesChange && circles
+      ? selectedTribeIds.filter(id => !circleIds.includes(id))
+      : [];
+  const hasUnjoinedSelection = unjoinedSelection.length > 0;
+
+  useEffect(() => {
+    if (!hasUnjoinedSelection) return;
+
+    let isMounted = true;
+    readCircles({ limit: 0 })
+      .then(result => {
+        if (isMounted) setCatalogue(result || []);
+      })
+      .catch(() => {
+        // The active filter remains removable when its name is unavailable.
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [hasUnjoinedSelection]);
+
   if (!circles) {
     return null;
   }
 
-  const circleIds = circles.map(circle => circle._id);
   function handleToggle(tribeId: string, isActive: boolean) {
-    const selection = onMyCirclesChange
-      ? selectedTribeIds.filter(id => circleIds.includes(id))
-      : selectedTribeIds;
     onChange(
       isActive
-        ? [...selection, tribeId]
-        : selection.filter(id => id !== tribeId),
+        ? [...selectedTribeIds, tribeId]
+        : selectedTribeIds.filter(id => id !== tribeId),
     );
   }
 
@@ -74,6 +98,25 @@ export default function SearchCirclesToggle({
           selectedTribeIds={selectedTribeIds}
           userTribeIds={circleIds}
         />
+      )}
+      {hasUnjoinedSelection && (
+        <ul className="list-unstyled">
+          {unjoinedSelection.map(id => (
+            <li key={id}>
+              <Button
+                type="button"
+                variant="link"
+                onClick={() => handleToggle(id, false)}
+              >
+                {t('Remove circle filter for {{circle}}', {
+                  circle:
+                    catalogue.find(circle => circle._id === id)?.label ??
+                    t('an unavailable circle'),
+                })}
+              </Button>
+            </li>
+          ))}
+        </ul>
       )}
       {circles.length > 0 && (
         <ul className="list-unstyled tw:grid-row">

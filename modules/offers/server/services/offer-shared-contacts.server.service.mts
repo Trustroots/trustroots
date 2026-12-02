@@ -29,6 +29,8 @@ export async function offerSharedContactsStages(
   }
 
   const connections = new Set(connectionIds.map(String));
+  // A confirmed contact excluded from Connections by a negative Experience
+  // cannot re-enter Connections + through a shared-contact path.
   const excludedDirectContacts = directContacts.filter(
     id => !connections.has(String(id)),
   );

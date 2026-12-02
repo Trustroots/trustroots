@@ -1,5 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { createInstance } from 'i18next';
+import { initReactI18next } from 'react-i18next';
 
 import SearchCirclesToggle from '@/modules/search/client/components/SearchCirclesToggle.component';
 import {
@@ -22,6 +24,17 @@ const memberships = [
 ];
 
 vi.mock('@/modules/tribes/client/api/tribes.api');
+vi.unmock('react-i18next');
+
+beforeAll(async () => {
+  await createInstance()
+    .use(initReactI18next)
+    .init({
+      lng: 'en',
+      defaultNS: 'search',
+      resources: { en: { search: {} } },
+    });
+});
 
 describe('SearchCirclesToggle', () => {
   const onChange = vi.fn<(tribeIds: string[]) => void>();
@@ -62,6 +75,9 @@ describe('SearchCirclesToggle', () => {
 
   it('only lists joined circles, including when a link selected another circle', async () => {
     listMembershipsMock.mockResolvedValue(memberships);
+    readMock.mockResolvedValue([
+      { _id: 'other-circle', slug: 'other-circle', label: 'Sailors', count: 2 },
+    ]);
 
     const { rerender } = render(
       <SearchCirclesToggle
@@ -82,7 +98,17 @@ describe('SearchCirclesToggle', () => {
     expect(cyclists.nextElementSibling).toHaveClass('toggle');
 
     fireEvent.click(hikers);
-    expect(onChange).toHaveBeenLastCalledWith(['cyclists', 'hikers']);
+    expect(onChange).toHaveBeenLastCalledWith([
+      'cyclists',
+      'other-circle',
+      'hikers',
+    ]);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Remove circle filter for Sailors',
+      }),
+    );
+    expect(onChange).toHaveBeenLastCalledWith(['cyclists']);
     fireEvent.click(allCircles);
     expect(onMyCirclesChange).toHaveBeenLastCalledWith(['cyclists', 'hikers']);
 
@@ -95,6 +121,51 @@ describe('SearchCirclesToggle', () => {
     expect(allCircles).toBeChecked();
     fireEvent.click(hikers);
     expect(onChange).toHaveBeenLastCalledWith(['cyclists']);
+  });
+
+  it('lets members remove an active filter when its circle name cannot load', async () => {
+    listMembershipsMock.mockResolvedValue(memberships);
+    readMock.mockRejectedValue(new Error('network'));
+    render(<SearchCirclesToggle {...props} selectedTribeIds={['missing']} />);
+
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'Remove circle filter for an unavailable circle',
+      }),
+    );
+    expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it('handles an empty catalogue response for an unjoined circle', async () => {
+    listMembershipsMock.mockResolvedValue(memberships);
+    Reflect.apply(readMock.mockResolvedValue, readMock, [null]);
+    render(<SearchCirclesToggle {...props} selectedTribeIds={['missing']} />);
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Remove circle filter for an unavailable circle',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('ignores catalogue responses after unmounting', async () => {
+    listMembershipsMock.mockResolvedValue(memberships);
+    let resolveCatalogue!: (data: Awaited<ReturnType<typeof read>>) => void;
+    readMock.mockReturnValue(
+      new Promise(resolve => {
+        resolveCatalogue = resolve;
+      }),
+    );
+    const { unmount } = render(
+      <SearchCirclesToggle {...props} selectedTribeIds={['missing']} />,
+    );
+    await screen.findByRole('button', {
+      name: 'Remove circle filter for an unavailable circle',
+    });
+
+    unmount();
+    await act(async () => resolveCatalogue([]));
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it.each([[[]], [null]])(

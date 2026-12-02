@@ -20,6 +20,11 @@ one eligible confirmed contact with the viewer.
 - **WHEN** either link is pending, a shared contact is hidden, a block exists between any pair in the path, the offer owner is the viewer, or the offer is outside the viewer's visibility
 - **THEN** that path contributes neither an offer nor a shared contact
 
+#### Scenario: A negative Experience excludes a confirmed contact
+
+- **WHEN** a confirmed contact is excluded by the existing Connections rules because of a negative Experience
+- **THEN** Connections + also excludes their offers, even if they share an eligible confirmed contact with the viewer
+
 #### Scenario: Change the relationship filter
 
 - **WHEN** a member chooses Everyone, Connections + or Connections

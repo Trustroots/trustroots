@@ -1035,6 +1035,28 @@ describe('Offers controller unit tests', () => {
           .should.eql(idsOf(directOffer, sharedOffer));
       });
 
+      it('does not reintroduce a negatively recommended direct contact through a shared contact', async () => {
+        const shared = await memberWith();
+        const offer = await createOffer(stranger._id, { location: [15, 25] });
+        await mongoose.model('Contact').insertMany([
+          { userFrom: owner._id, userTo: stranger._id, confirmed: true },
+          { userFrom: owner._id, userTo: shared._id, confirmed: true },
+          { userFrom: shared._id, userTo: stranger._id, confirmed: true },
+        ]);
+        await mongoose.model('Experience').create({
+          userFrom: owner._id,
+          userTo: stranger._id,
+          recommend: 'no',
+        });
+
+        ids(
+          (await search(owner, { relationship: 'everyone' })).features,
+        ).should.eql(idsOf(offer));
+        for (const relationship of ['connections', 'extended']) {
+          ids((await search(owner, { relationship })).features).should.eql([]);
+        }
+      });
+
       it('retains recommendation-based connections when there are no shared-contact paths', async () => {
         const host = await createOffer(stranger._id, { location: [15, 25] });
         await mongoose.model('Experience').create({

@@ -941,6 +941,7 @@ test.describe.serial('search offers and circles feature coverage', () => {
       'Offer deep-link query resolves the selected offer.',
       'Circle filter query resolves the selected circle.',
       'The circle filters list only the signed-in member’s circles.',
+      'A shared circle filter is shown and can be removed even when the member has not joined the circle.',
     ]);
 
     await page.goto('/search');
@@ -977,6 +978,19 @@ test.describe.serial('search offers and circles feature coverage', () => {
     const tribe = await request.get('/api/tribes/hitchhikers');
     expect(tribe.ok()).toBeTruthy();
     expect((await tribe.json()).label).toBe('Hitchhikers');
+
+    await page.goto('/search?tribe=naturists');
+    await page.getByRole('tab', { name: 'Filters' }).click();
+    const removeNaturists = circleFilters.getByRole('button', {
+      name: 'Remove circle filter for Naturists',
+    });
+    await expect(removeNaturists).toBeVisible();
+    await expect(
+      circleFilters.getByRole('checkbox', { name: 'Naturists' }),
+    ).toHaveCount(0);
+    await removeNaturists.click();
+    await expect(removeNaturists).toHaveCount(0);
+    await expect(page).toHaveURL(url => !url.searchParams.has('tribe'));
   });
 
   test('signed-in members can open the Naturists circle', async ({
