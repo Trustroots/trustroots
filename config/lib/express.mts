@@ -197,8 +197,6 @@ function initMiddleware(app: Express) {
       extended: true,
     }),
   );
-  // Only reduced import manifests receive this larger bounded JSON allowance.
-  app.use('/api/admin/support-import/preview', express.json({ limit: '10mb' }));
   app.use(
     express.json({
       type: [

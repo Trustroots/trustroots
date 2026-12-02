@@ -13,8 +13,10 @@ import {
 } from '../../../support/shared/statuses.ts';
 import type { SupportMessageRecord } from '../../../support/server/models/support-message.server.model.mts';
 import type { MessageThrottleReviewRecord } from '../../../messages/server/models/message-throttle-alert.server.model.mts';
-import { normaliseStoredSupportCategory } from '../../../support/server/services/support-fingerprint.server.service.mts';
-import { supportCategoryExpression } from '../../../support/server/services/support-migration.server.service.mts';
+import {
+  normaliseStoredSupportCategory,
+  supportCategoryExpression,
+} from '../../../support/server/services/support-migration.server.service.mts';
 import {
   queueReply,
   retryReply,

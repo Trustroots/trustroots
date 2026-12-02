@@ -1115,7 +1115,7 @@ test('recovers a failed conversation load and pages through chronological messag
   await screen.findByText('Fictional page 1');
 });
 
-test('debounces a literal search into the URL and restricts status import to administrators', async () => {
+test('debounces a literal search into the URL', async () => {
   setViewer({ roles: ['admin'] });
   load.mockImplementation(async () => ({
     items: [],
@@ -1125,9 +1125,6 @@ test('debounces a literal search into the URL and restricts status import to adm
     statusCounts: {},
   }));
   render(<SupportInbox />);
-  expect(
-    screen.getByRole('region', { name: 'Zendesk status import' }),
-  ).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Search requests'), {
     target: { value: 'literal.* text' },
   });

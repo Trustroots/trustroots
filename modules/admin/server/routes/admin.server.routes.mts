@@ -31,7 +31,6 @@ import { deleteMember } from '../controllers/admin.user-deletion.server.controll
 import * as signupReviewRules from '../controllers/admin.signup-review-rules.server.controller.mts';
 import adminDashboard from './../controllers/admin.dashboard.server.controller.mts';
 import support from '../controllers/admin.support.server.controller.mts';
-import * as supportImport from '../controllers/admin.support-import.server.controller.mts';
 import networkConnections from '../controllers/admin.network-connections.server.controller.mts';
 import adminNotes from './../controllers/admin.notes.server.controller.mts';
 import adminReferenceThreads from './../controllers/admin.reference-threads.server.controller.mts';
@@ -130,14 +129,6 @@ const registerRoutes = (
     .route('/api/admin/mongo')
     .all(adminPolicy.isAllowed)
     .get(mongoDiagnostics);
-  app
-    .route('/api/admin/support-import/preview')
-    .all(adminPolicy.isAllowed)
-    .post(supportImport.preview);
-  app
-    .route('/api/admin/support-import/apply')
-    .all(adminPolicy.isAllowed)
-    .post(supportImport.apply);
   app
     .route('/api/admin/network-connections')
     .all(adminPolicy.isAllowed)
