@@ -748,6 +748,19 @@ class MobileApiClientTest {
         assertEquals("android", JSONObject(request.body).getString("nativeMfaPlatform"))
     }
 
+    @Test fun rejectsUnrecognisedOrMalformedNativeMfaChallenges() {
+        for ((code, challenge) in listOf(
+            "native_mfa_required" to "invalid",
+            "unrelated_conflict" to "a".repeat(64),
+        )) {
+            val (result, _) = withApiResponse(
+                409,
+                """{"code":"$code","challenge":"$challenge","passkeyAvailable":true}""",
+            ) { baseURL -> runBlocking { MobileApiClient(baseURL).signIn("fictional-owl", "fictional-password") } }
+            assertEquals(409, (result.exceptionOrNull() as MobileApiException).statusCode)
+        }
+    }
+
     @Test fun opensPasskeyOptionsAndVerifiesOnlyCompleteBearerSessions() {
         val challenge = "a".repeat(64)
         val (options, optionsRequest) = withApiResponse(
@@ -760,13 +773,20 @@ class MobileApiClientTest {
 
         val payload = JSONObject().put("ceremonyId", "fictional-ceremony")
             .put("response", JSONObject().put("id", "fictional-key"))
-        val (result, verification) = withApiResponse(
-            200,
+        for (incomplete in listOf(
+            """{"refreshToken":"fictional-refresh","member":{"username":"fictional-owl"}}""",
+            """{"accessToken":"","refreshToken":"fictional-refresh","member":{"username":"fictional-owl"}}""",
             """{"accessToken":"fictional-access","member":{"username":"fictional-owl"}}""",
-        ) { baseURL -> runBlocking { MobileApiClient(baseURL).verifyMobileMfa(challenge, "passkey", payload) } }
-        assertEquals(ApiFailureKind.MISSING_SESSION, (result.exceptionOrNull() as MobileApiException).failureKind)
-        assertEquals("POST /api/mobile/v0/auth/mfa/passkey HTTP/1.1", verification.line)
-        assertEquals(challenge, JSONObject(verification.body).getString("challenge"))
+            """{"accessToken":"fictional-access","refreshToken":"","member":{"username":"fictional-owl"}}""",
+        )) {
+            val (result, verification) = withApiResponse(
+                200,
+                incomplete,
+            ) { baseURL -> runBlocking { MobileApiClient(baseURL).verifyMobileMfa(challenge, "passkey", payload) } }
+            assertEquals(ApiFailureKind.MISSING_SESSION, (result.exceptionOrNull() as MobileApiException).failureKind)
+            assertEquals("POST /api/mobile/v0/auth/mfa/passkey HTTP/1.1", verification.line)
+            assertEquals(challenge, JSONObject(verification.body).getString("challenge"))
+        }
 
         val (success, codeRequest) = withApiResponse(
             200,

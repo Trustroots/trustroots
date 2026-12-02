@@ -3,6 +3,7 @@ package org.trustroots.android.ui.signin
 import android.os.Build
 import androidx.credentials.CredentialManager
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
 import androidx.credentials.GetPublicKeyCredentialOption
 import androidx.credentials.PublicKeyCredential
 import androidx.credentials.exceptions.GetCredentialException
@@ -134,22 +135,15 @@ internal fun SignInScreen(
                     modifier = Modifier.fillMaxWidth().testTag("signin-mfa-verify"),
                 ) { Text(stringResource(R.string.screen_sign_in_mfa_verify)) }
 
-                if (mfa.passkeyAvailable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                if (canUseNativePasskey(mfa.passkeyAvailable, Build.VERSION.SDK_INT)) {
                     val unavailableMessage = stringResource(R.string.screen_sign_in_passkey_unavailable)
                     TextButton(
                         enabled = state.canAuthenticate,
                         onClick = {
                             viewModel.usePasskey { options ->
-                                val result = try {
-                                    CredentialManager.create(context).getCredential(
-                                        context,
-                                        GetCredentialRequest(listOf(GetPublicKeyCredentialOption(options))),
-                                    )
-                                } catch (_: GetCredentialException) {
-                                    throw MobileApiException(422, serverMessage = unavailableMessage)
+                                requestNativePasskey(options, unavailableMessage) { request ->
+                                    CredentialManager.create(context).getCredential(context, request)
                                 }
-                                (result.credential as? PublicKeyCredential)?.authenticationResponseJson
-                                    ?: throw MobileApiException(422, serverMessage = unavailableMessage)
                             }
                         },
                     ) { Text(stringResource(R.string.screen_sign_in_passkey)) }
@@ -233,4 +227,21 @@ internal fun SignInScreen(
             )
         }
     }
+}
+
+internal fun canUseNativePasskey(available: Boolean, sdk: Int): Boolean =
+    available && sdk >= Build.VERSION_CODES.P
+
+internal suspend fun requestNativePasskey(
+    options: String,
+    unavailableMessage: String,
+    getCredential: suspend (GetCredentialRequest) -> GetCredentialResponse,
+): String {
+    val result = try {
+        getCredential(GetCredentialRequest(listOf(GetPublicKeyCredentialOption(options))))
+    } catch (_: GetCredentialException) {
+        throw MobileApiException(422, serverMessage = unavailableMessage)
+    }
+    return (result.credential as? PublicKeyCredential)?.authenticationResponseJson
+        ?: throw MobileApiException(422, serverMessage = unavailableMessage)
 }
