@@ -15,7 +15,7 @@ describe('search-filters utils', () => {
     expect(countNarrowingFilters(DEFAULT_FILTERS)).toBe(0);
     expect(
       countNarrowingFilters({
-        connectionsOnly: true,
+        relationship: 'connections',
         tribes: ['circle-1'],
         languages: ['fin'],
         types: ['meet'],
@@ -25,7 +25,7 @@ describe('search-filters utils', () => {
     expect(countNarrowingFilters({ volunteering: true })).toBe(0);
     expect(countNarrowingFilters({ types: [], volunteering: true })).toBe(1);
     expect(countNarrowingFilters({ volunteering: false })).toBe(0);
-    expect(countNarrowingFilters({ contactsOfContactsOnly: true })).toBe(1);
+    expect(countNarrowingFilters({ relationship: 'extended' })).toBe(1);
   });
 
   beforeEach(() => {
@@ -136,17 +136,34 @@ describe('search-filters utils', () => {
       tribes: ['a'.repeat(24)],
       languages: ['en'],
       seen: { months: 24 },
-      connectionsOnly: true,
+      relationship: 'connections',
       volunteering: true,
     });
   });
 
-  it('restores contacts of contacts from a shared URL and gives it precedence over direct connections', () => {
+  it.each([
+    [{ contactsOfContactsOnly: true, connectionsOnly: true }, 'extended'],
+    [{ connectionsOnly: true }, 'connections'],
+    [{ relationship: 'everyone', connectionsOnly: true }, 'everyone'],
+    [{ relationship: 'unknown', connectionsOnly: false }, 'everyone'],
+  ])('restores relationship filters from %j', (legacy, relationship) => {
+    const data = JSON.stringify(legacy);
+    window.localStorage.setItem('search.filters.user-1', data);
+
+    for (const filters of [
+      getSearchFilters('user-1'),
+      readSearchFiltersParam(data),
+    ]) {
+      expect(filters).toMatchObject({ relationship });
+      expect(filters).not.toHaveProperty('connectionsOnly');
+      expect(filters).not.toHaveProperty('contactsOfContactsOnly');
+    }
     expect(
-      readSearchFiltersParam(
-        JSON.stringify({ contactsOfContactsOnly: true, connectionsOnly: true }),
-      ),
-    ).toMatchObject({ contactsOfContactsOnly: true, connectionsOnly: false });
+      setSearchFilters('user-1', { relationship: 'extended' }),
+    ).toMatchObject({
+      relationship: 'extended',
+    });
+    expect(getSearchFilters('user-1').relationship).toBe('extended');
   });
 
   it('rejects malformed filter URLs and defaults missing fields', () => {
@@ -154,10 +171,7 @@ describe('search-filters utils', () => {
     expect(readSearchFiltersParam('{invalid')).toBeNull();
     expect(readSearchFiltersParam('[]')).toBeNull();
     expect(readSearchFiltersParam('null')).toBeNull();
-    expect(readSearchFiltersParam('{}')).toEqual({
-      ...DEFAULT_FILTERS,
-      connectionsOnly: false,
-    });
+    expect(readSearchFiltersParam('{}')).toEqual(DEFAULT_FILTERS);
     expect(
       readSearchFiltersParam('{"types":["meet"],"volunteering":true}'),
     ).toMatchObject({ types: ['meet'], volunteering: true });

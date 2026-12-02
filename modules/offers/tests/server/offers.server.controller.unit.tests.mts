@@ -957,6 +957,92 @@ describe('Offers controller unit tests', () => {
     describe('contacts of contacts', () => {
       const filters = { contactsOfContactsOnly: true };
 
+      it('combines direct and shared-contact matches once on the map and in place results', async () => {
+        const direct = await memberWith();
+        const unrelated = await memberWith();
+        const directOffer = await createOffer(direct._id, {
+          location: [15, 25],
+        });
+        const sharedOffer = await createOffer(stranger._id, {
+          location: [16, 26],
+        });
+        const unrelatedOffer = await createOffer(unrelated._id, {
+          location: [17, 27],
+        });
+        await mongoose.model('Contact').insertMany([
+          { userFrom: owner._id, userTo: direct._id, confirmed: true },
+          { userFrom: direct._id, userTo: stranger._id, confirmed: true },
+        ]);
+
+        const { features } = await search(owner, { relationship: 'extended' });
+        ids(features).should.eql(idsOf(directOffer, sharedOffer));
+        const sharedFeature = required(
+          features.find(
+            feature => feature.properties.id === String(sharedOffer._id),
+          ),
+        );
+        required(sharedFeature.properties.contactsInCommon).should.match([
+          { _id: String(direct._id) },
+        ]);
+        ids(
+          (await search(owner, { relationship: 'connections' })).features,
+        ).should.eql(idsOf(directOffer));
+        ids(
+          (await search(owner, { relationship: 'everyone', ...filters }))
+            .features,
+        ).should.eql(idsOf(directOffer, sharedOffer, unrelatedOffer));
+
+        await mongoose.model('Experience').create({
+          userFrom: owner._id,
+          userTo: stranger._id,
+          recommend: 'yes',
+        });
+        ids(
+          (await search(owner, { relationship: 'extended' })).features,
+        ).should.eql(idsOf(directOffer, sharedOffer));
+        ids((await search(owner, filters)).features).should.eql(
+          idsOf(sharedOffer),
+        );
+
+        const { res } = await runHandler(res =>
+          list(
+            {
+              user: owner,
+              query: {
+                ...validCoords,
+                view: 'place-hosts',
+                filters: JSON.stringify({ relationship: 'extended' }),
+              },
+            },
+            res,
+          ),
+        );
+        res.statusCode.should.equal(200);
+        const offers = res.body.offers as PlaceHostResult<
+          typeof directOffer._id
+        >[];
+        offers
+          .map(offer => String(offer._id))
+          .sort()
+          .should.eql(idsOf(directOffer, sharedOffer));
+      });
+
+      it('retains recommendation-based connections when there are no shared-contact paths', async () => {
+        const host = await createOffer(stranger._id, { location: [15, 25] });
+        await mongoose.model('Experience').create({
+          userFrom: owner._id,
+          userTo: stranger._id,
+          recommend: 'yes',
+        });
+
+        const filters = { relationship: 'extended' };
+        ids((await search(owner, filters)).features).should.eql(idsOf(host));
+        ids(
+          (await search({ _id: owner._id, blocked: [stranger._id] }, filters))
+            .features,
+        ).should.eql([]);
+      });
+
       it('skips shared-contact lookups when all confirmed contacts are blocked', async () => {
         const shared = await memberWith();
         await createOffer(stranger._id, { location: [15, 25] });
@@ -976,7 +1062,14 @@ describe('Offers controller unit tests', () => {
         const pipeline = required(aggregate.firstCall.args[0]);
         pipeline
           .filter(stage => '$match' in stage && 'user._id' in stage.$match)
-          .should.deepEqual([{ $match: { 'user._id': { $in: [] } } }]);
+          .should.deepEqual([
+            {
+              $match: {
+                'user._id': { $in: [], $nin: [owner._id, shared._id] },
+                'user.blocked': { $ne: owner._id },
+              },
+            },
+          ]);
         pipeline
           .some(
             stage => '$lookup' in stage && stage.$lookup.from === 'contacts',

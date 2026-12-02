@@ -354,12 +354,9 @@ describe('<SearchPage />', () => {
 
   it('shows only the shared contacts from the current map results when opening a cached result', async () => {
     renderSearchPage();
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Contacts of contacts' }),
-    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Connections +' }));
     expect(JSON.parse(searchMapProps.filters)).toMatchObject({
-      contactsOfContactsOnly: true,
-      connectionsOnly: false,
+      relationship: 'extended',
     });
     openResultsWithVisibleOfferIds([mockOffer._id]);
 
@@ -389,9 +386,7 @@ describe('<SearchPage />', () => {
     ).toHaveAttribute('href', '/profile/shared-member');
 
     fireEvent.click(screen.getByRole('tab', { name: /filters/i }));
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Contacts of contacts' }),
-    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Everyone' }));
     openResultsWithVisibleOfferIds([mockOffer._id]);
     fireEvent.click(
       await screen.findByRole('button', {
@@ -649,9 +644,7 @@ describe('<SearchPage />', () => {
       ],
     });
     renderSearchPage();
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Contacts of contacts' }),
-    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Connections +' }));
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Search places' }), {
       target: { value: 'Sample Harbour' },
@@ -671,7 +664,7 @@ describe('<SearchPage />', () => {
     ).toBeInTheDocument();
     expect(offersApi.queryPlaceHosts).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        filters: expect.stringContaining('"contactsOfContactsOnly":true'),
+        filters: expect.stringContaining('"relationship":"extended"'),
         northEastLat: 45,
         northEastLng: 23,
         southWestLat: 43,
@@ -1218,8 +1211,8 @@ describe('<SearchPage />', () => {
     window.history.replaceState({}, '', url);
     renderSearchPage();
 
-    const connections = screen.getByRole('checkbox', {
-      name: 'My connections only',
+    const connections = screen.getByRole('radio', {
+      name: 'Connections',
     });
     expect(connections).toBeChecked();
     expect(JSON.parse(searchMapProps.filters)).toMatchObject({
@@ -1292,7 +1285,7 @@ describe('<SearchPage />', () => {
       expect(selectedParams.has('filters')).toBe(false);
     } else {
       expect(JSON.parse(selectedParams.get('filters')!)).toMatchObject({
-        connectionsOnly: true,
+        relationship: 'connections',
         ...(scenario === 'resolved legacy circle' && {
           tribes: ['tribe-cyclists'],
         }),

@@ -68,6 +68,30 @@ export const Default: Story = {
   },
 };
 
+function CompactDemo() {
+  const [value, setValue] = useState('extended');
+  return (
+    <>
+      <h4 id="offers-question">Show offers from</h4>
+      <ToggleGroup
+        name="relationship"
+        value={value}
+        onValueChange={setValue}
+        aria-labelledby="offers-question"
+        size="compact"
+      >
+        <ToggleGroupItem value="everyone">Everyone</ToggleGroupItem>
+        <ToggleGroupItem value="extended">Connections +</ToggleGroupItem>
+        <ToggleGroupItem value="connections">Connections</ToggleGroupItem>
+      </ToggleGroup>
+    </>
+  );
+}
+
+export const Compact: Story = {
+  render: () => <CompactDemo />,
+};
+
 /** A disabled fieldset disables every option. */
 export const InDisabledFieldset: Story = {
   render: () => <Demo disabled />,

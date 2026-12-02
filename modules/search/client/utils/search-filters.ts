@@ -1,3 +1,8 @@
+import {
+  isOfferSearchRelationship,
+  type OfferSearchRelationship,
+} from '@/modules/offers/shared/offer';
+
 type SearchType = string | { id: string };
 
 export interface SearchFilters {
@@ -5,8 +10,7 @@ export interface SearchFilters {
   types: SearchType[];
   languages: string[];
   seen: { months: number };
-  connectionsOnly?: boolean;
-  contactsOfContactsOnly?: boolean;
+  relationship: OfferSearchRelationship;
   volunteering?: boolean;
   [key: string]: unknown;
 }
@@ -18,6 +22,7 @@ const DEFAULT_FILTERS: SearchFilters = {
   seen: {
     months: 6,
   },
+  relationship: 'everyone',
   volunteering: false,
 };
 
@@ -40,10 +45,19 @@ export function countNarrowingFilters(filters: Partial<SearchFilters>): number {
   return [
     Boolean(filters.tribes?.length),
     Boolean(filters.languages?.length),
-    filters.connectionsOnly === true || filters.contactsOfContactsOnly === true,
+    Boolean(filters.relationship && filters.relationship !== 'everyone'),
     Boolean(filters.types) &&
       normalizeTypes(filters.types, filters.volunteering).length < 2,
   ].filter(Boolean).length;
+}
+
+function readRelationship(
+  filters: Record<string, unknown>,
+): OfferSearchRelationship {
+  if (isOfferSearchRelationship(filters.relationship))
+    return filters.relationship;
+  if (filters.contactsOfContactsOnly === true) return 'extended';
+  return filters.connectionsOnly === true ? 'connections' : 'everyone';
 }
 
 function getCacheKey(userId?: string | null): string {
@@ -64,9 +78,13 @@ function readCachedFilters(userId?: string | null): SearchFilters {
 
     const parsed = JSON.parse(cached) as Partial<SearchFilters>;
     delete parsed.communityNotes;
+    const relationship = readRelationship(parsed);
+    delete parsed.connectionsOnly;
+    delete parsed.contactsOfContactsOnly;
     const filters = {
       ...DEFAULT_FILTERS,
       ...parsed,
+      relationship,
     };
     filters.types =
       Array.isArray(filters.types) &&
@@ -128,12 +146,7 @@ export function readSearchFiltersParam(value?: string): SearchFilters | null {
       ? filters.languages.filter(language => typeof language === 'string')
       : [],
     seen: filters.seen?.months === 24 ? { months: 24 } : DEFAULT_FILTERS.seen,
-    connectionsOnly:
-      filters.connectionsOnly === true &&
-      filters.contactsOfContactsOnly !== true,
-    ...(filters.contactsOfContactsOnly === true && {
-      contactsOfContactsOnly: true,
-    }),
+    relationship: readRelationship(filters),
     volunteering,
   };
 }

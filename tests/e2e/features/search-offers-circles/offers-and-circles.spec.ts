@@ -1701,15 +1701,18 @@ test('connections search includes positive Experiences and respects negative one
     await seedMapState(page);
     await signInViaApi(page, request, viewer);
     await page.goto('/search');
-    const filter = page.getByRole('checkbox', { name: 'My connections only' });
-    await filter.check({ timeout: 5000 });
+    const connections = page.getByRole('radio', {
+      name: 'Connections',
+      exact: true,
+    });
+    await connections.press('Space');
     await expect(page).toHaveURL(url => url.searchParams.has('filters'));
     await page.evaluate(
       key => window.localStorage.removeItem(key),
       `search.filters.${viewerId}`,
     );
     await page.reload();
-    await expect(filter).toBeChecked();
+    await expect(connections).toBeChecked();
     await expect(
       page.getByRole('checkbox', { name: 'Meetings', exact: true }),
     ).toHaveAccessibleDescription('Map results 1');
@@ -1723,13 +1726,14 @@ test('connections search includes positive Experiences and respects negative one
     ).toHaveCount(0);
 
     await page.getByRole('tab', { name: 'Filters' }).click();
-    await filter.uncheck();
+    await page.getByRole('radio', { name: 'Everyone' }).press('Space');
     await page.getByRole('tab', { name: 'Results' }).click();
     await expect(
       results.getByRole('button', { name: /Casey Birch/i }),
     ).toBeVisible();
 
     await page.goto('/search/members');
+    const filter = page.getByRole('checkbox', { name: 'My connections only' });
     await filter.check();
     await page.getByRole('textbox', { name: 'Search members' }).fill(place);
     await page
@@ -1788,13 +1792,79 @@ test('connections search includes positive Experiences and respects negative one
   }
 });
 
+test('map relationship choices fit on mobile and support keyboard selection', async ({
+  browser,
+  baseURL,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'search.map', [
+    'The map relationship choices fit on one row and support keyboard selection.',
+  ]);
+  const context = await createIsolatedContext(browser, baseURL);
+  try {
+    const page = await context.newPage();
+    await page.setViewportSize({ width: 320, height: 700 });
+    await prepareRasterMap(page);
+    await signInViaApi(page, request, alice);
+    await page.goto('/search');
+    const openFilters = page
+      .getByRole('group', { name: 'Search settings' })
+      .getByRole('button', { name: /Filters$/ });
+    await openFilters.click();
+
+    const group = page.getByRole('radiogroup', { name: 'Show offers from' });
+    const everyone = group.getByRole('radio', { name: 'Everyone' });
+    const extended = group.getByRole('radio', { name: 'Connections +' });
+    const direct = group.getByRole('radio', {
+      name: 'Connections',
+      exact: true,
+    });
+    await expect(everyone).toBeChecked();
+    const segments = await group.locator('label').evaluateAll(labels =>
+      labels.map(label => {
+        const { top, right } = label.getBoundingClientRect();
+        return { top, right };
+      }),
+    );
+    expect(segments).toHaveLength(3);
+    expect(new Set(segments.map(({ top }) => top)).size).toBe(1);
+    expect(Math.max(...segments.map(({ right }) => right))).toBeLessThanOrEqual(
+      320,
+    );
+
+    await everyone.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(extended).toBeChecked();
+    await expect(extended).toBeFocused();
+    await expect(group).toHaveAccessibleDescription(
+      'Includes your connections and people you share a contact with.',
+    );
+    await page.keyboard.press('ArrowRight');
+    await expect(direct).toBeChecked();
+    await page.keyboard.press('ArrowRight');
+    await expect(everyone).toBeChecked();
+    await page.keyboard.press('ArrowRight');
+    await expect(extended).toBeChecked();
+    await expect(page).toHaveURL(
+      url =>
+        JSON.parse(url.searchParams.get('filters') || '{}').relationship ===
+        'extended',
+    );
+    await page.reload();
+    await openFilters.click();
+    await expect(extended).toBeChecked();
+  } finally {
+    await context.close();
+  }
+});
+
 test('map discovers visible offers through confirmed shared contacts', async ({
   browser,
   baseURL,
   request,
 }, testInfo) => {
   annotateFeature(testInfo, 'search.map', [
-    'The map filters offers to contacts of contacts and names the shared contact in the selected offer.',
+    'Connections + includes both connections and eligible shared-contact offers and explains the shared contact.',
     'Pending contacts, private profiles, circle restrictions and blocked paths do not appear in discovery.',
   ]);
 
@@ -1889,31 +1959,34 @@ test('map discovers visible offers through confirmed shared contacts', async ({
     ).toBeVisible();
 
     await filtersTab.click();
-    const discovery = page.getByRole('checkbox', {
-      name: 'Contacts of contacts',
+    const relationship = page.getByRole('radiogroup', {
+      name: 'Show offers from',
     });
-    const myConnections = page.getByRole('checkbox', {
-      name: 'My connections only',
-    });
-    await myConnections.check();
-    await discovery.check();
-    await expect(myConnections).not.toBeChecked();
-    await captureSection(
-      page.getByRole('group', { name: 'Filter by relationship' }),
-      'map-contacts-of-contacts-filter',
-    );
-
+    await relationship
+      .getByRole('radio', { name: 'Connections', exact: true })
+      .press('Space');
     await resultsTab.click();
     await expect(results.getByRole('button')).toHaveCount(1);
     await expect(
-      results.getByRole('button', { name: /Ellis Hazel/ }),
+      results.getByRole('button', { name: /Avery Rowan/ }),
     ).toBeVisible();
 
-    const marker = map.locator(
-      '.leaflet-overlay-pane path.leaflet-interactive',
-    );
-    await expect(marker).toHaveCount(1);
-    await marker.click();
+    await filtersTab.click();
+    await relationship
+      .getByRole('radio', { name: 'Connections +' })
+      .press('Space');
+    await captureSection(relationship, 'map-connections-plus-filter');
+
+    await resultsTab.click();
+    await expect(results.getByRole('button')).toHaveCount(2);
+    await expect(
+      results.getByRole('button', { name: /Avery Rowan/ }),
+    ).toBeVisible();
+    await expect(
+      map.locator('.leaflet-overlay-pane path.leaflet-interactive'),
+    ).toHaveCount(2);
+    await results.getByRole('button', { name: /Ellis Hazel/ }).click();
+
     const offer = page.getByRole('region', { name: 'Search results' });
     await expect(
       offer.getByRole('link', { name: /Ellis Hazel/ }),

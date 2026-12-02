@@ -83,6 +83,7 @@ const defaultProps: React.ComponentProps<typeof SearchSidebar> = {
     types: ['host', 'meet'],
     languages: [],
     seen: { months: 6 },
+    relationship: 'everyone',
   },
   isLoadingOffer: false,
   offer: null,

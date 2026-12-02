@@ -12,11 +12,12 @@ import mongoose, {
   type PipelineStage,
   type Types,
 } from 'mongoose';
-import type {
-  OfferType,
-  OfferSearchAggregationFeature,
-  OfferPayload,
-} from '../../shared/offer.js';
+import {
+  isOfferSearchRelationship,
+  type OfferType,
+  type OfferSearchAggregationFeature,
+  type OfferPayload,
+} from '../../shared/offer.ts';
 import type {
   AuthenticatedOfferUser,
   OfferEndpointDocument,
@@ -741,17 +742,31 @@ async function list(
   });
 
   try {
-    const contactsOfContactsOnly =
-      Reflect.get(filters, 'contactsOfContactsOnly') === true;
-    if (contactsOfContactsOnly) {
+    const requestedRelationship = Reflect.get(filters, 'relationship');
+    const relationship = isOfferSearchRelationship(requestedRelationship)
+      ? requestedRelationship
+      : undefined;
+    const includeSharedContacts =
+      relationship === 'extended' ||
+      (relationship === undefined &&
+        Reflect.get(filters, 'contactsOfContactsOnly') === true);
+
+    if (includeSharedContacts) {
       query.push(
         ...(await offerSharedContactsStages(
           req.user._id,
           // Stryker disable next-line ArrayDeclaration: the inserted string cannot match a contact ObjectId.
           req.user.blocked || [],
+          relationship === 'extended'
+            ? await findConnections(req.user._id)
+            : [],
         )),
       );
-    } else if (Reflect.get(filters, 'connectionsOnly') === true) {
+    } else if (
+      relationship === 'connections' ||
+      (relationship === undefined &&
+        Reflect.get(filters, 'connectionsOnly') === true)
+    ) {
       const connectionIds = await findConnections(req.user._id);
       query.push({
         $match: {
@@ -796,7 +811,7 @@ async function list(
               ],
             },
           }),
-          ...(contactsOfContactsOnly && {
+          ...(includeSharedContacts && {
             contactsInCommon: '$contactsInCommon',
           }),
           offer: {

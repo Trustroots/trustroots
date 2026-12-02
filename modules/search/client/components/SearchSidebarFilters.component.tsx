@@ -1,5 +1,8 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { Button } from '@trustroots/ui/Button';
+import { ToggleGroup, ToggleGroupItem } from '@trustroots/ui/ToggleGroup';
+import { useTranslation } from 'react-i18next';
+import type { OfferSearchRelationship } from '@/modules/offers/shared/offer';
 import { useAnalytics, type SearchFilter } from '@trustroots/analytics/client';
 
 import SearchFilterLanguage from './SearchFilterLanguage.component';
@@ -29,8 +32,9 @@ export default function SearchSidebarFilters({
   visibleMapCounts,
 }: SearchSidebarFiltersProps) {
   const { track } = useAnalytics();
-  const connectionsOnly = filters.connectionsOnly === true;
-  const contactsOfContactsOnly = filters.contactsOfContactsOnly === true;
+  const { t } = useTranslation('search');
+  const relationshipId = useId();
+  const extendedRelationship = filters.relationship === 'extended';
   const volunteering = filters.volunteering === true;
 
   function changeFilters(
@@ -68,33 +72,44 @@ export default function SearchSidebarFilters({
 
       <hr className="hr-gray hr-tight" />
 
-      <div
-        aria-label="Filter by relationship"
-        className="tw:flex tw:flex-col tw:gap-2"
-        role="group"
-      >
-        <SearchFilterSwitch
-          checked={connectionsOnly}
-          onChange={checked =>
-            changeFilters('connections_only', {
-              connectionsOnly: checked,
-              contactsOfContactsOnly: false,
-            })
+      <div>
+        <h4 id={relationshipId}>{t('Show offers from')}</h4>
+        <ToggleGroup
+          name={relationshipId}
+          value={filters.relationship}
+          onValueChange={(relationship: OfferSearchRelationship) =>
+            changeFilters(
+              relationship === 'extended' ||
+                (relationship === 'everyone' && extendedRelationship)
+                ? 'contacts_of_contacts_only'
+                : 'connections_only',
+              { relationship },
+            )
           }
-        >
-          My connections only
-        </SearchFilterSwitch>
-        <SearchFilterSwitch
-          checked={contactsOfContactsOnly}
-          onChange={checked =>
-            changeFilters('contacts_of_contacts_only', {
-              contactsOfContactsOnly: checked,
-              connectionsOnly: false,
-            })
+          aria-labelledby={relationshipId}
+          aria-describedby={
+            extendedRelationship ? `${relationshipId}-hint` : undefined
           }
+          size="compact"
         >
-          Contacts of contacts
-        </SearchFilterSwitch>
+          <ToggleGroupItem value="everyone">{t('Everyone')}</ToggleGroupItem>
+          <ToggleGroupItem value="extended">
+            {t('Connections +')}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="connections">
+            {t('Connections')}
+          </ToggleGroupItem>
+        </ToggleGroup>
+        {extendedRelationship && (
+          <p
+            id={`${relationshipId}-hint`}
+            className="tw:mt-2 tw:mb-0 tw:text-sm"
+          >
+            {t(
+              'Includes your connections and people you share a contact with.',
+            )}
+          </p>
+        )}
       </div>
 
       <hr className="hr-gray hr-tight" />

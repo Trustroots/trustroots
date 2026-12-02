@@ -742,7 +742,7 @@ describe('Search', () => {
       ],
     });
     renderSearchMap({
-      filters: JSON.stringify({ contactsOfContactsOnly: true }),
+      filters: JSON.stringify({ relationship: 'extended' }),
       onOfferOpen,
     });
     flushMapViewport({ latitude: 0, longitude: 0, zoom: 8 });
