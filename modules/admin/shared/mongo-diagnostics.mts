@@ -9,6 +9,7 @@ export type AgendaCollectionStorage =
       storageBytes: number;
       indexBytes: number;
       reusableBytes: number | null;
+      oldestCompletedAt?: string | null;
     };
 
 export const AGENDA_JOB_STATES = [

@@ -197,6 +197,28 @@ it('shows each job state and uses zero for states absent from the snapshot', asy
           capturedAt: '2025-01-01T03:00:00.000Z',
           collections: [{ name: 'agendaJobsArchived', status: 'missing' }],
         },
+        {
+          capturedAt: '2024-12-31T03:00:00.000Z',
+          collections: [
+            {
+              name: 'agendaJobs',
+              status: 'available',
+              count: 4,
+              storageBytes: 2_000,
+              indexBytes: 1_000,
+              reusableBytes: 0,
+              oldestCompletedAt: '2024-12-02T12:00:00.000Z',
+            },
+            {
+              name: 'agendaJobsArchived',
+              status: 'available',
+              count: 0,
+              storageBytes: 0,
+              indexBytes: 0,
+              reusableBytes: 0,
+            },
+          ],
+        },
       ],
     },
   });
@@ -234,6 +256,17 @@ it('shows each job state and uses zero for states absent from the snapshot', asy
   const history = screen.getByRole('table', { name: 'Daily Agenda storage' });
   expect(history).toHaveTextContent('2025-01-01');
   expect(history).toHaveTextContent('Collection does not exist');
+  expect(
+    within(history).getByRole('columnheader', {
+      name: 'Oldest completed (UTC)',
+    }),
+  ).toBeInTheDocument();
+  expect(
+    within(history).getByRole('cell', { name: '2024-12-02' }),
+  ).toBeInTheDocument();
+  expect(
+    within(history).getByRole('cell', { name: 'Unavailable' }),
+  ).toBeInTheDocument();
 });
 
 it.each<[MongoServerDiagnostics, string]>([
