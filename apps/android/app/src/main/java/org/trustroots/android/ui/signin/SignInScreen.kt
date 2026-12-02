@@ -135,21 +135,21 @@ internal fun SignInScreen(
                 ) { Text(stringResource(R.string.screen_sign_in_mfa_verify)) }
 
                 if (mfa.passkeyAvailable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val unavailableMessage = stringResource(R.string.screen_sign_in_passkey_unavailable)
                     TextButton(
                         enabled = state.canAuthenticate,
                         onClick = {
                             viewModel.usePasskey { options ->
-                                val message = context.getString(R.string.screen_sign_in_passkey_unavailable)
                                 val result = try {
                                     CredentialManager.create(context).getCredential(
                                         context,
                                         GetCredentialRequest(listOf(GetPublicKeyCredentialOption(options))),
                                     )
                                 } catch (_: GetCredentialException) {
-                                    throw MobileApiException(422, serverMessage = message)
+                                    throw MobileApiException(422, serverMessage = unavailableMessage)
                                 }
                                 (result.credential as? PublicKeyCredential)?.authenticationResponseJson
-                                    ?: throw MobileApiException(422, serverMessage = message)
+                                    ?: throw MobileApiException(422, serverMessage = unavailableMessage)
                             }
                         },
                     ) { Text(stringResource(R.string.screen_sign_in_passkey)) }

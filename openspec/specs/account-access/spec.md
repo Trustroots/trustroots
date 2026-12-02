@@ -1117,7 +1117,7 @@ The signup form SHALL ask separately about experience hosting people and staying
 
 ### Requirement: Mobile sign-in with two-factor authentication
 
-Android and iOS MUST let a member with two-factor authentication complete the website sign-in in the system browser using an authenticator code, recovery code or registered passkey. The service MUST issue mobile credentials only after the browser session satisfies the account's current sign-in requirements and the app redeems an expiring code bound to its pending sign-in.
+Android and iOS clients using the browser handoff MUST let a member with two-factor authentication complete the website sign-in in the system browser using an authenticator code, recovery code or registered passkey. The service MUST issue mobile credentials only after the browser session satisfies the account's current sign-in requirements and the app redeems an expiring code bound to its pending sign-in.
 
 #### Scenario: Return after confirming a second factor
 
@@ -1146,3 +1146,23 @@ coverage thresholds.
   credential use
 - **AND** a native client that cannot complete a required step does not retain
   an authenticated session
+
+### Requirement: Native mobile second-factor verification
+
+Android and iOS SHALL let a member with existing two-factor enrolment complete password-based sign-in in the app using an authenticator or recovery code. Administrators MAY also use a passkey previously registered on the website. Passkeys SHALL use the platform credential prompt. Mobile credentials SHALL only be issued after verification under the account's current authentication requirements.
+
+#### Scenario: An administrator verifies a second factor in the app
+
+- **WHEN** an administrator submits a valid password and completes an available second factor in the app
+- **THEN** the app receives a mobile session and opens the signed-in experience
+
+#### Scenario: A second factor is rejected
+
+- **WHEN** the administrator submits an invalid factor or presents an expired, consumed or stale sign-in challenge
+- **THEN** the server issues no mobile session
+- **AND** the app permits another eligible factor or a fresh sign-in as appropriate
+
+#### Scenario: A passkey cannot be used
+
+- **WHEN** the device cannot present a registered passkey or the administrator cancels the device prompt
+- **THEN** the app offers authenticator or recovery code entry

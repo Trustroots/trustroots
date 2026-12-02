@@ -104,16 +104,15 @@ final class MemberSessionStore: ObservableObject {
     }
 
     func verifyNativeCode(_ code: String) async {
-        await completeNativeMfa { _, _ in ["method": "code", "code": code] }
+        await completeNativeMfa(operation: "code") { _, _ in ["code": code] }
     }
 
     func verifyNativePasskey(
         assertion: @MainActor (MobilePasskeyOptions.Options) async throws -> [String: Any]
     ) async {
-        await completeNativeMfa { server, attempt in
+        await completeNativeMfa(operation: "passkey") { server, attempt in
             let options = try await api.mobilePasskeyOptions(server: server, challenge: attempt.challenge)
             return [
-                "method": "passkey",
                 "ceremonyId": options.ceremonyId,
                 "response": try await assertion(options.options),
             ]
@@ -121,6 +120,7 @@ final class MemberSessionStore: ObservableObject {
     }
 
     private func completeNativeMfa(
+        operation: String,
         factor: @MainActor (String, MobileNativeMfa) async throws -> [String: Any]
     ) async {
         guard let attempt = nativeMfa, member == nil, !isSigningIn else { return }
@@ -133,7 +133,7 @@ final class MemberSessionStore: ObservableObject {
             let payload = try await factor(server, attempt)
             try Task.checkCancellation()
             guard nativeMfa == attempt, serverURLString == server else { return }
-            let result = try await api.verifyMobileMfa(server: server, challenge: attempt.challenge, factor: payload)
+            let result = try await api.verifyMobileMfa(server: server, operation: operation, challenge: attempt.challenge, factor: payload)
             try Task.checkCancellation()
             guard nativeMfa == attempt, serverURLString == server else { return }
             try storeSession(result, server: server)

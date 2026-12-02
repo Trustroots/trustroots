@@ -333,11 +333,11 @@ class MobileApiClient(
 
     internal suspend fun verifyMobileMfa(
         challenge: String,
-        method: String,
+        operation: String,
         factor: JSONObject,
     ): Result<MemberSession> = withContext(Dispatchers.IO) {
         runCatching {
-            val payload = mobileMfaRequest("verify", factor.put("challenge", challenge).put("method", method))
+            val payload = mobileMfaRequest(operation, factor.put("challenge", challenge))
             if ((payload.opt("accessToken") as? String).isNullOrBlank() ||
                 (payload.opt("refreshToken") as? String).isNullOrBlank()
             ) {

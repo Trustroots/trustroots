@@ -1004,12 +1004,13 @@ final class TrustrootsAPI {
 
     func verifyMobileMfa(
         server: String,
+        operation: String,
         challenge: String,
         factor: [String: Any]
     ) async throws -> MobileSessionResponse {
         var body = factor
         body["challenge"] = challenge
-        return try await mobileMfaRequest(server: server, operation: "verify", body: body)
+        return try await mobileMfaRequest(server: server, operation: operation, body: body)
     }
 
     private func mobileMfaRequest<Result: Decodable>(

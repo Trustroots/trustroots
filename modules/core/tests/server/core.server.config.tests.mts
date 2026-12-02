@@ -35,7 +35,10 @@ describe('Configuration Tests:', function () {
 
     should(response.body).deepEqual([
       {
-        relation: ['delegate_permission/common.handle_all_urls'],
+        relation: [
+          'delegate_permission/common.handle_all_urls',
+          'delegate_permission/common.get_login_creds',
+        ],
         target: {
           namespace: 'android_app',
           package_name: 'org.trustroots.android',
@@ -45,6 +48,18 @@ describe('Configuration Tests:', function () {
         },
       },
     ]);
+  });
+
+  it('serves the iOS web credentials association as public JSON', async function () {
+    const staticApp = createExpress();
+    express.initModulesClientRoutes(staticApp);
+    const response = await request(staticApp)
+      .get('/.well-known/apple-app-site-association')
+      .expect(200)
+      .expect('Content-Type', /application\/json/);
+    should(response.body).deepEqual({
+      webcredentials: { apps: ['SUJ594N47C.org.trustroots.trustrootsApp'] },
+    });
   });
 
   describe('avatar staging static-file guard', function () {

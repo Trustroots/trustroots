@@ -66,6 +66,7 @@ async function start(platform: Platform, user: MobileSessionMember) {
     expiresAt: new Date(Date.now() + lifetimeMs),
   });
   const passkeyAvailable =
+    mfa.isPrivileged(user) &&
     platformOrigins(platform).length > 0 &&
     Boolean(await mongoose.model('MemberPasskey').exists({ user: user._id }));
   return {
@@ -96,11 +97,17 @@ function rejected(res: Response, passkey: boolean) {
   });
 }
 
-async function stage(req: Request, consumeAttempt: boolean) {
+function requestChallengeHash(req: Request) {
   const nonce: unknown = req.body?.challenge;
-  if (typeof nonce !== 'string' || !/^[a-f0-9]{64}$/.test(nonce)) return null;
+  return typeof nonce === 'string' && /^[a-f0-9]{64}$/.test(nonce)
+    ? hash(nonce)
+    : null;
+}
+
+async function stage(challengeHash: string | null, consumeAttempt: boolean) {
+  if (!challengeHash) return null;
   const filter = {
-    _id: hash(nonce),
+    _id: challengeHash,
     expiresAt: { $gt: new Date() },
     attempts: { $lt: maxAttempts },
   };
@@ -114,14 +121,17 @@ async function stage(req: Request, consumeAttempt: boolean) {
     mfaEnabled: true,
     roles: { $nin: ['suspended'] },
   });
-  return user && mfa.isPrivileged(user) ? { challenge, user } : null;
+  return user ? { challenge, user } : null;
 }
 
 async function options(req: Request, res: Response) {
   res.set('Cache-Control', 'no-store');
-  const pending = await stage(req, false);
+  const pending = await stage(requestChallengeHash(req), false);
   if (!pending) return expired(res);
-  if (!platformOrigins(pending.challenge.platform).length)
+  if (
+    !mfa.isPrivileged(pending.user) ||
+    !platformOrigins(pending.challenge.platform).length
+  )
     return rejected(res, true);
   try {
     return res.json(
@@ -138,9 +148,56 @@ async function options(req: Request, res: Response) {
   }
 }
 
-async function verify(req: Request, res: Response) {
+type Pending = NonNullable<Awaited<ReturnType<typeof stage>>>;
+type Body = { code?: unknown; ceremonyId?: unknown; response?: unknown };
+
+async function verifyCode({ challenge, user }: Pending, body: Body) {
+  const result = await mfa.verifyAndConsume(
+    user._id,
+    body.code,
+    Date.now(),
+    challenge.authVersion,
+  );
+  if (result?.recovery)
+    await recordActivity({
+      userId: result.user._id,
+      eventType: 'recovery_code_used',
+    });
+  return result?.user ?? null;
+}
+
+async function verifyPasskey({ challenge, user }: Pending, body: Body) {
+  const origins = platformOrigins(challenge.platform);
+  if (!mfa.isPrivileged(user) || !origins.length) return null;
+  try {
+    return await passkeys.verifyMobileAuthentication(
+      challenge.id,
+      user,
+      body,
+      origins,
+    );
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      'status' in error &&
+      Number(error.status) < 500
+    )
+      return null;
+    throw error;
+  }
+}
+
+async function finishVerification(
+  req: Request,
+  res: Response,
+  verifyFactor: (
+    pending: Pending,
+    body: Body,
+  ) => Promise<MobileSessionMember | null>,
+  passkey: boolean,
+) {
   res.set('Cache-Control', 'no-store');
-  const pending = await stage(req, true);
+  const pending = await stage(requestChallengeHash(req), true);
   if (!pending) return expired(res);
   const { challenge, user } = pending;
   const policy = config.targetedRequestLimits.mfaVerify;
@@ -165,41 +222,8 @@ async function verify(req: Request, res: Response) {
         });
     }
   }
-  const isPasskey = req.body.method === 'passkey';
-  let verified: MobileSessionMember | null = null;
-  if (isPasskey) {
-    const origins = platformOrigins(challenge.platform);
-    if (!origins.length) return rejected(res, true);
-    try {
-      verified = await passkeys.verifyMobileAuthentication(
-        challenge.id,
-        user,
-        req.body,
-        origins,
-      );
-    } catch (error) {
-      if (
-        !(error instanceof Error) ||
-        !('status' in error) ||
-        Number(error.status) >= 500
-      )
-        throw error;
-    }
-  } else if (req.body.method === 'code') {
-    const result = await mfa.verifyAndConsume(
-      user._id,
-      req.body.code,
-      Date.now(),
-      challenge.authVersion,
-    );
-    if (result?.recovery)
-      await recordActivity({
-        userId: result.user._id,
-        eventType: 'recovery_code_used',
-      });
-    verified = result?.user ?? null;
-  }
-  if (!verified || !mfa.isPrivileged(verified)) return rejected(res, isPasskey);
+  const verified = await verifyFactor(pending, req.body);
+  if (!verified) return rejected(res, passkey);
 
   const consumed = await Challenge.findOneAndDelete({
     _id: challenge.id,
@@ -215,9 +239,14 @@ async function verify(req: Request, res: Response) {
   });
 }
 
-module.exports = { start, options, verify };
-export type MobileMfaController = {
-  start: typeof start;
-  options: typeof options;
-  verify: typeof verify;
+const controller = {
+  start,
+  options,
+  code: (req: Request, res: Response) =>
+    finishVerification(req, res, verifyCode, false),
+  passkey: (req: Request, res: Response) =>
+    finishVerification(req, res, verifyPasskey, true),
 };
+
+module.exports = controller;
+export type MobileMfaController = typeof controller;

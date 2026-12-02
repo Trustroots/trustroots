@@ -2,7 +2,7 @@
 
 ### Requirement: Native mobile second-factor verification
 
-Android and iOS SHALL let an administrator with two-factor authentication complete password-based sign-in in the app using an authenticator code, recovery code or passkey previously registered on the website. Passkeys SHALL use the platform credential prompt. Mobile credentials SHALL only be issued after verification under the account's current authentication requirements.
+Android and iOS SHALL let a member with existing two-factor enrolment complete password-based sign-in in the app using an authenticator or recovery code. Administrators MAY also use a passkey previously registered on the website. Passkeys SHALL use the platform credential prompt. Mobile credentials SHALL only be issued after verification under the account's current authentication requirements.
 
 #### Scenario: An administrator verifies a second factor in the app
 
