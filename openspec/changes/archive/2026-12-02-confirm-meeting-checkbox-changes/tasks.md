@@ -1,0 +1,2 @@
+- [x] Show a confirmation dialog before saving a meeting answer change.
+- [x] Cover confirming, cancelling and awaiting the other member in client and end-to-end tests.

@@ -201,7 +201,24 @@ describe('<Thread>', () => {
     });
     await waitFor(() => expect(checkbox).toBeEnabled());
     fireEvent.click(checkbox);
-    expect(await screen.findByText('Waiting for confirmation')).toBeVisible();
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Confirm that you’ve met?',
+    });
+    expect(checkbox).not.toBeChecked();
+    expect(api.messages.setMetInRealLife).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(confirmation).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(checkbox).not.toBeChecked();
+    expect(api.messages.setMetInRealLife).not.toHaveBeenCalled();
+
+    fireEvent.click(checkbox);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Confirm meeting' }),
+    );
+    expect(
+      await screen.findByText('Awaiting their confirmation'),
+    ).toBeVisible();
     expect(api.messages.setMetInRealLife).toHaveBeenCalledWith(
       otherUser._id,
       true,
@@ -212,6 +229,13 @@ describe('<Thread>', () => {
       metInRealLife: false,
     });
     fireEvent.click(checkbox);
+    expect(checkbox).toBeChecked();
+    const withdrawal = await screen.findByRole('dialog', {
+      name: 'Withdraw your confirmation?',
+    });
+    fireEvent.click(
+      within(withdrawal).getByRole('button', { name: 'Withdraw confirmation' }),
+    );
     await waitFor(() => expect(checkbox).not.toBeChecked());
     expect(api.messages.setMetInRealLife).toHaveBeenLastCalledWith(
       otherUser._id,
@@ -281,6 +305,9 @@ describe('<Thread>', () => {
     });
     await waitFor(() => expect(checkbox).toBeEnabled());
     fireEvent.click(checkbox);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Confirm meeting' }),
+    );
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not save your change',
     );

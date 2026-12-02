@@ -5,6 +5,13 @@ import MeetingHandshakeIcon from '@/modules/core/client/components/MeetingHandsh
 import MetInRealLife from '@/modules/core/client/components/MetInRealLife';
 import { Button } from '@trustroots/ui/Button';
 import {
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+} from '@trustroots/ui/Modal';
+import {
   type MeetingStatus,
   fetchMetInRealLife,
   setMetInRealLife,
@@ -13,6 +20,10 @@ import {
 export default function MeetingCheckbox({ memberId }: { memberId: string }) {
   const { t } = useTranslation('messages');
   const [status, setStatus] = useState<MeetingStatus | null>(null);
+  const [confirmation, setConfirmation] = useState({
+    open: false,
+    answer: false,
+  });
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<'load' | 'save' | 'unavailable' | null>(
     null,
@@ -47,6 +58,10 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
     }
   }
 
+  function closeConfirmation() {
+    setConfirmation({ ...confirmation, open: false });
+  }
+
   if (error === 'unavailable') return null;
   return (
     <div>
@@ -60,7 +75,9 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
           className="tw:m-0 tw:size-5 tw:shrink-0 tw:accent-brand-primary"
           checked={status?.confirmedByMe ?? false}
           disabled={busy || status === null}
-          onChange={event => void save(event.target.checked)}
+          onChange={event =>
+            setConfirmation({ open: true, answer: event.target.checked })
+          }
         />
       </label>
       {status?.metInRealLife ? (
@@ -72,7 +89,7 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
             className="tw:inline-flex tw:items-center tw:gap-2 tw:text-muted"
           >
             <MeetingHandshakeIcon />
-            {t('Waiting for confirmation')}
+            {t('Awaiting their confirmation')}
           </span>
         )
       )}
@@ -97,6 +114,40 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
           {t('Could not save your change. Please try again.')}
         </span>
       )}
+      <Modal open={confirmation.open} onClose={closeConfirmation}>
+        <ModalHeader>
+          <ModalTitle>
+            {confirmation.answer
+              ? t('Confirm that you’ve met?')
+              : t('Withdraw your confirmation?')}
+          </ModalTitle>
+        </ModalHeader>
+        <ModalBody>
+          {confirmation.answer
+            ? t('Once you both confirm, Trustroots members can see you’ve met.')
+            : t(
+                'Withdrawing your confirmation removes any shared meeting badge.',
+              )}
+        </ModalBody>
+        <ModalFooter>
+          <Button type="button" onClick={closeConfirmation}>
+            {t('Cancel', { ns: 'core' })}
+          </Button>
+          <Button
+            type="button"
+            intent="primary"
+            disabled={!confirmation.open}
+            onClick={() => {
+              closeConfirmation();
+              void save(confirmation.answer);
+            }}
+          >
+            {confirmation.answer
+              ? t('Confirm meeting')
+              : t('Withdraw confirmation')}
+          </Button>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }

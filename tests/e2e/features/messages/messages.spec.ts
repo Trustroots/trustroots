@@ -160,6 +160,7 @@ test.describe('seeded message flows', () => {
     }, testInfo) => {
       annotateFeature(testInfo, 'messages.thread-open', [
         'An established meeting appears when both participants confirm.',
+        'The conversation asks before saving checkbox changes and shows when the other member has yet to confirm.',
       ]);
       const member = createUser();
       const { _id } = await registerViaApi(request, member);
@@ -190,6 +191,9 @@ test.describe('seeded message flows', () => {
       const question = page.getByRole('checkbox', {
         name: 'Met in real life?',
       });
+      const confirmation = page.getByRole('dialog', {
+        name: 'Confirm that you’ve met?',
+      });
       const indicator = page.getByText('Met in real life', { exact: true });
       if (source === 'confirmation') {
         await expect(question).toBeEnabled();
@@ -202,9 +206,17 @@ test.describe('seeded message flows', () => {
           'conversation-meeting-question',
         );
         await question.click();
+        await expect(confirmation).toBeVisible();
+        await confirmation.getByRole('button', { name: 'Cancel' }).click();
+        await expect(confirmation).toBeHidden();
+        await expect(question).not.toBeChecked();
+        await question.click();
+        await confirmation
+          .getByRole('button', { name: 'Confirm meeting' })
+          .click();
       }
       const waiting = page.getByRole('status').filter({
-        hasText: 'Waiting for confirmation',
+        hasText: 'Awaiting their confirmation',
       });
       await expect(waiting).toBeVisible();
       if (source === 'confirmation') {
@@ -222,6 +234,9 @@ test.describe('seeded message flows', () => {
       await page.goto(`/messages/${viewer.username}`);
       await expect(question).toBeEnabled();
       await question.click();
+      await confirmation
+        .getByRole('button', { name: 'Confirm meeting' })
+        .click();
       await expect(indicator).toBeVisible();
       await signInViaApi(page, page.request, viewer);
       await page.goto(`/messages/${member.username}`);
@@ -255,6 +270,17 @@ test.describe('seeded message flows', () => {
       await page.goto(`/messages/${member.username}`);
       await expect(question).toBeChecked();
       await question.click();
+      const withdrawal = page.getByRole('dialog', {
+        name: 'Withdraw your confirmation?',
+      });
+      await withdrawal.getByRole('button', { name: 'Cancel' }).click();
+      await expect(withdrawal).toBeHidden();
+      await expect(question).toBeChecked();
+      await expect(indicator).toBeVisible();
+      await question.click();
+      await withdrawal
+        .getByRole('button', { name: 'Withdraw confirmation' })
+        .click();
       await expect(question).not.toBeChecked();
       await expect(indicator).toHaveCount(0);
       await page.reload();
