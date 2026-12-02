@@ -5,6 +5,11 @@ import sinon from 'sinon';
 import 'should';
 import config from '../../../../config/config.mts';
 import express from '../../../../config/lib/express.mts';
+import {
+  encryptSecret,
+  hashRecoveryCode,
+} from '../../../users/server/services/mfa.server.service.mts';
+import { webauthn } from '../../../users/server/services/passkey.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import {
   confirmAdminPassword,
@@ -42,6 +47,23 @@ describe('Admin elevation route tests', () => {
     assert.equal(isAdminElevated({ adminElevatedAt: now - 1200 }, now), false);
   });
 
+  it('counts completed MFA sign-in only during the elevation window', () => {
+    sinon.stub(config, 'adminElevation').value({ lifetimeMs: 1200 });
+    const now = 100000;
+    const session = { browserSigninAt: now - 1199 };
+    assert.equal(isAdminElevated(session, now, true), true);
+    assert.equal(isAdminElevated(session, now + 1, true), false);
+    assert.equal(isAdminElevated(session, now, false), false);
+    assert.equal(
+      isAdminElevated({ browserSigninAt: now + 1 }, now, true),
+      false,
+    );
+    assert.equal(
+      isAdminElevated({ ...session, adminElevatedAt: now }, now + 1, true),
+      true,
+    );
+  });
+
   it('keeps the member signed in while requiring password step-up for admin APIs', async () => {
     const agent = request.agent(app);
     await agent
@@ -55,7 +77,8 @@ describe('Admin elevation route tests', () => {
     const blocked = await agent.get('/api/admin/dashboard').expect(403);
     assert.deepEqual(blocked.body, {
       code: 'ADMIN_ELEVATION_REQUIRED',
-      message: 'Enter your password to continue with admin tools.',
+      message: 'Confirm admin access to continue with admin tools.',
+      passkeySupported: false,
     });
     assert.equal(blocked.headers['cache-control'], 'no-store');
     assert.match(blocked.headers.vary, /\bCookie\b/);
@@ -100,6 +123,109 @@ describe('Admin elevation route tests', () => {
     session.body.userId.should.be.ok();
   });
 
+  it('uses recent MFA sign-in and renews expired admin access with a passkey', async () => {
+    const code = 'ABCDEF0123456789';
+    const user = await mongoose
+      .model('User')
+      .findOneAndUpdate(
+        { username: usersRaw[0].username },
+        {
+          $set: {
+            mfaEnabled: true,
+            mfaSecretEncrypted: encryptSecret('GEZDGNBVGY3TQOJQ'),
+            mfaRecoveryCodeHashes: [hashRecoveryCode(code)],
+          },
+        },
+      )
+      .orFail();
+    await mongoose.model('MemberPasskey').create({
+      _id: 'fictional-key',
+      user: user._id,
+      userHandle: 'fictional-handle',
+      label: 'Fictional laptop',
+      publicKey: Buffer.from([1, 2]),
+      counter: 1,
+      deviceType: 'singleDevice',
+      backedUp: false,
+    });
+    const verifier = sinon.stub(webauthn, 'verifyAuthenticationResponse');
+    verifier.onFirstCall().rejects(new Error('Invalid assertion'));
+    verifier.onSecondCall().resolves({
+      verified: true,
+      authenticationInfo: { newCounter: 2, credentialBackedUp: false },
+    } as never);
+
+    const agent = request.agent(app);
+    await agent
+      .post('/api/auth/signin')
+      .send({
+        username: usersRaw[0].username,
+        password: usersRaw[0].password,
+      })
+      .expect(202);
+    await agent.get('/api/admin/dashboard').expect(403);
+    const signedIn = await agent
+      .post('/api/auth/mfa/verify')
+      .set('X-Trustroots-Request', '1')
+      .send({ code })
+      .expect(200);
+    await agent.get('/api/admin/dashboard').expect(200);
+
+    const cookie = (signedIn.headers['set-cookie'] as unknown as string[])[0];
+    const sessionId = decodeURIComponent(cookie.split(';')[0].split('=')[1])
+      .slice(2)
+      .split('.')[0];
+    const sessions = mongoose.connection.collection<{
+      _id: string;
+      session: string;
+    }>(config.sessionCollection);
+    const record = await sessions.findOne({ _id: sessionId });
+    assert(record);
+    const session = JSON.parse(record.session);
+    session.browserSigninAt = Date.now() - elevationLifetimeMs() - 1;
+    await sessions.updateOne(
+      { _id: sessionId },
+      { $set: { session: JSON.stringify(session) } },
+    );
+
+    await agent
+      .get('/api/admin/dashboard')
+      .expect(403)
+      .expect(({ body }) => {
+        assert.equal(body.passkeySupported, true);
+      });
+    const start = () =>
+      agent
+        .post('/api/admin/elevate/passkey/options')
+        .set('X-Trustroots-Request', '1')
+        .send({})
+        .expect(200);
+    const verify = (ceremonyId: string) =>
+      agent
+        .post('/api/admin/elevate/passkey/verify')
+        .set('X-Trustroots-Request', '1')
+        .send({ ceremonyId, response: { id: 'fictional-key' } });
+    const first = await start();
+    await verify(first.body.ceremonyId).expect(400, {
+      message: 'Passkey request was not accepted. Try again.',
+    });
+    await verify(first.body.ceremonyId).expect(400, {
+      message: 'Passkey request has expired. Try again.',
+    });
+    await agent.get('/api/admin/dashboard').expect(403);
+
+    const second = await start();
+    const confirmed = await verify(second.body.ceremonyId).expect(200);
+    assert.equal(confirmed.headers['cache-control'], 'no-store');
+    assert(Date.parse(confirmed.body.elevatedUntil) > Date.now());
+    await agent.get('/api/admin/dashboard').expect(200);
+    assert(
+      (await sessions.findOne({ _id: sessionId }))?.session.includes(
+        'adminElevatedAt',
+      ),
+    );
+  });
+
   it('does not elevate regular members', async () => {
     const agent = request.agent(app);
     await utils.signIn(
@@ -114,6 +240,13 @@ describe('Admin elevation route tests', () => {
       .set('X-Trustroots-Request', '1')
       .send({ password: usersRaw[1].password })
       .expect(403);
+    for (const action of ['options', 'verify']) {
+      await agent
+        .post('/api/admin/elevate/passkey/' + action)
+        .set('X-Trustroots-Request', '1')
+        .send({})
+        .expect(403);
+    }
     await agent.get('/api/admin/dashboard').expect(403);
   });
 

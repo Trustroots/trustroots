@@ -10,6 +10,10 @@ After password sign-in, staff can choose **Use a registered passkey** for the
 second step. Android and iOS use the same system-browser flow, then return
 to the app. Add and remove passkeys in the website's account settings.
 
+Completing browser sign-in with MFA unlocks protected admin tools for 30
+minutes by default. When that window expires, choose **Use a passkey** in
+the admin confirmation prompt or enter your current password.
+
 ## Deployment
 
 Set `TRUSTROOTS_PASSKEY_RP_ID` to the site's domain, without a scheme or port,

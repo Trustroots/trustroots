@@ -1,7 +1,21 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { getErrorMessage } from '@trustroots/core/http-client';
+import { Alert } from '@trustroots/ui/Alert';
+import { Button } from '@trustroots/ui/Button';
+import { Input } from '@trustroots/ui/Input';
+import {
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+} from '@trustroots/ui/Modal';
+import { confirmAdminWithPasskey } from '@trustroots/users/client/api/passkeys.api.ts';
 import {
   cancelAdminPassword,
+  finishAdminPasskeyConfirmation,
   isAdminElevationPending,
+  isAdminPasskeySupported,
   submitAdminPassword,
 } from '../api/admin-elevation';
 
@@ -9,6 +23,9 @@ export default function AdminElevationPrompt() {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [confirmingPasskey, setConfirmingPasskey] = useState(false);
+  const passkeyButton = useRef<HTMLButtonElement>(null);
+  const passwordInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const openPrompt = () => {
@@ -29,28 +46,45 @@ export default function AdminElevationPrompt() {
     return null;
   }
 
+  const canUsePasskey =
+    isAdminPasskeySupported() &&
+    typeof window.PublicKeyCredential === 'function';
+
+  async function submitPasskey() {
+    setError('');
+    setConfirmingPasskey(true);
+    try {
+      await confirmAdminWithPasskey();
+      setOpen(false);
+      finishAdminPasskeyConfirmation();
+    } catch (error) {
+      setError(
+        getErrorMessage(
+          error,
+          'Passkey confirmation did not complete. Try again or use your password.',
+        ),
+      );
+    } finally {
+      setConfirmingPasskey(false);
+    }
+  }
+
+  function cancel() {
+    setOpen(false);
+    cancelAdminPassword();
+  }
+
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="admin-elevation-title"
-      className="admin-elevation-prompt"
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 2000,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'rgba(0, 0, 0, 0.45)',
-        padding: '1rem',
-      }}
+    <Modal
+      open={open}
+      onClose={cancel}
+      dismissible={!confirmingPasskey}
+      initialFocus={canUsePasskey ? passkeyButton : passwordInput}
     >
       <form
-        className="panel panel-default"
-        style={{ maxWidth: 420, width: '100%', margin: 0, padding: '1.25rem' }}
         onSubmit={event => {
           event.preventDefault();
+          if (confirmingPasskey) return;
           if (!password) {
             setError('Enter your current password.');
             return;
@@ -59,44 +93,79 @@ export default function AdminElevationPrompt() {
           submitAdminPassword(password);
         }}
       >
-        <h2 id="admin-elevation-title" className="h4">
-          Confirm admin access
-        </h2>
-        <p>
-          You stay signed in as a member. Enter your password to unlock admin
-          tools for the next half hour.
-        </p>
-        <label htmlFor="admin-elevation-password">Current password</label>
-        <input
-          id="admin-elevation-password"
-          type="password"
-          autoComplete="current-password"
-          autoFocus
-          className="form-control"
-          value={password}
-          onChange={event => setPassword(event.target.value)}
-        />
-        {error && (
-          <p className="text-danger" role="alert">
-            {error}
-          </p>
-        )}
-        <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem' }}>
-          <button type="submit" className="btn btn-primary">
-            Continue
-          </button>
-          <button
+        <ModalHeader>
+          <ModalTitle>Confirm admin access</ModalTitle>
+        </ModalHeader>
+        <ModalBody>
+          <div className="tw:grid tw:gap-4">
+            <p className="tw:m-0 tw:text-muted">
+              Unlock admin tools for the next half hour.
+            </p>
+            {canUsePasskey && (
+              <>
+                <Button
+                  ref={passkeyButton}
+                  type="button"
+                  intent="primary"
+                  className="tw:w-full"
+                  onClick={submitPasskey}
+                  disabled={confirmingPasskey}
+                >
+                  {confirmingPasskey ? 'Waiting for passkey…' : 'Use a passkey'}
+                </Button>
+                <div
+                  aria-hidden="true"
+                  className="tw:flex tw:items-center tw:gap-3 tw:text-sm tw:text-muted"
+                >
+                  <span className="tw:h-px tw:flex-1 tw:bg-(--tr-control-border)" />
+                  or
+                  <span className="tw:h-px tw:flex-1 tw:bg-(--tr-control-border)" />
+                </div>
+              </>
+            )}
+            <div className="tw:grid tw:gap-1.5">
+              <label
+                htmlFor="admin-elevation-password"
+                className="tw:m-0 tw:font-medium"
+              >
+                Current password
+              </label>
+              <Input
+                ref={passwordInput}
+                id="admin-elevation-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                disabled={confirmingPasskey}
+                onChange={event => setPassword(event.target.value)}
+              />
+            </div>
+            {error && (
+              <Alert intent="danger" role="alert" className="tw:mb-0">
+                {error}
+              </Alert>
+            )}
+          </div>
+        </ModalBody>
+        <ModalFooter>
+          <Button
             type="button"
-            className="btn btn-default"
-            onClick={() => {
-              setOpen(false);
-              cancelAdminPassword();
-            }}
+            variant="ghost"
+            disabled={confirmingPasskey}
+            onClick={cancel}
           >
             Cancel
-          </button>
-        </div>
+          </Button>
+          <Button
+            type="submit"
+            intent="primary"
+            variant={canUsePasskey ? 'soft' : 'solid'}
+            disabled={confirmingPasskey}
+          >
+            Continue
+          </Button>
+        </ModalFooter>
       </form>
-    </div>
+    </Modal>
   );
 }

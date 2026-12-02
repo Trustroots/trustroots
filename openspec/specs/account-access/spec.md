@@ -632,8 +632,8 @@ SHALL expose no browser fingerprint or precise location. Individual revocation
 and account-wide sign-out SHALL require the member's current password. The
 system SHALL enforce a seven-day idle and 28-day absolute lifetime for every
 signed-in member, including administrators and welcome-team greeters. Privileged
-admin tooling SHALL use a separate password step-up instead of a shorter
-session. Revoked records SHALL remain as tombstones until absolute expiry so
+admin tooling SHALL use a separate confirmation window that can begin at a
+completed browser sign-in with verified MFA or at a successful admin confirmation. Revoked records SHALL remain as tombstones until absolute expiry so
 concurrent requests cannot recreate revoked sessions. Session-control responses
 SHALL not be cached, and mutations SHALL use a dedicated shared request limit.
 Deployments SHALL create the MemberSession TTL index because production disables

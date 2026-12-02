@@ -1,6 +1,8 @@
 import { vi } from 'vitest';
 import {
   cancelAdminPassword,
+  finishAdminPasskeyConfirmation,
+  isAdminPasskeySupported,
   isAdminElevationPending,
   requestAdminPassword,
   submitAdminPassword,
@@ -8,7 +10,10 @@ import {
 } from '@/modules/admin/client/api/admin-elevation';
 
 type RequestConfig = { url: string; __adminElevationRetried?: boolean };
-type Response = { status: number; data: { code: string } };
+type Response = {
+  status: number;
+  data: { code: string; passkeySupported?: boolean };
+};
 type RequestError = { config?: RequestConfig; response: Response };
 
 const { mockAxios, mockResponseHandlers } = vi.hoisted(() => {
@@ -95,6 +100,29 @@ describe('admin elevation api helper', () => {
     });
     expect(config.__adminElevationRetried).toBe(true);
     expect(mockAxios).toHaveBeenCalledWith(config);
+  });
+
+  it('retries the protected request after a passkey confirmation', async () => {
+    registerAdminElevationInterceptor();
+    const config: RequestConfig = { url: '/api/admin/users' };
+    const retryResult = { data: 'retried' };
+    mockAxios.mockResolvedValue(retryResult);
+
+    const request = mockResponseHandlers[0].rejected({
+      config,
+      response: {
+        status: 403,
+        data: { code: 'ADMIN_ELEVATION_REQUIRED', passkeySupported: true },
+      },
+    });
+
+    expect(isAdminPasskeySupported()).toBe(true);
+    finishAdminPasskeyConfirmation();
+
+    await expect(request).resolves.toBe(retryResult);
+    expect(mockAxios.post).not.toHaveBeenCalled();
+    expect(mockAxios).toHaveBeenCalledWith(config);
+    expect(isAdminPasskeySupported()).toBe(false);
   });
 
   it('shares one password prompt for concurrent admin requests', async () => {

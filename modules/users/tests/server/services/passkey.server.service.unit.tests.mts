@@ -275,6 +275,10 @@ describe('Staff passkey ceremonies', function () {
       change();
       await assert.rejects(service.registrationOptions(req), /verified staff/);
       await assert.rejects(service.register(req), /verified staff/);
+      await assert.rejects(
+        service.adminConfirmationOptions(req),
+        /verified staff/,
+      );
       if (!req.user || !mfa.isPrivileged(user))
         await assert.rejects(service.list(req), /Staff account/);
       Object.assign(user, saved);
@@ -333,6 +337,45 @@ describe('Staff passkey ceremonies', function () {
     await assert.rejects(service.register(req), /not accepted/);
     assert.equal(Ceremony.findOneAndDelete.lastCall.args[0]._id, '');
   });
+  it('binds admin confirmation to a separate MFA-verified session ceremony', async function () {
+    await assert.rejects(
+      service.adminConfirmationOptions(req),
+      /Use your current password/,
+    );
+    keys.push(key);
+    const challenge = req.session?.mfaChallenge;
+    const result = await service.adminConfirmationOptions(req);
+    const saved = Ceremony.create.lastCall.args[0];
+    assert.equal(saved.type, 'admin-confirmation');
+    assert.equal(saved._id, result.ceremonyId);
+    assert.equal(saved.authVersion, user.authVersion);
+
+    req.body.ceremonyId = result.ceremonyId;
+    Ceremony.findOneAndDelete.callsFake(async (query: typeof saved) =>
+      query.type === saved.type && query.session === saved.session
+        ? { challenge: saved.challenge }
+        : null,
+    );
+    await assert.rejects(service.authenticate(req), /expired/);
+    req.sessionID = 'different-session';
+    await assert.rejects(service.verifyAdminConfirmation(req), /expired/);
+    req.sessionID = 'fictional-session';
+    await service.verifyAdminConfirmation(req);
+
+    assert.equal(req.session?.mfaChallenge, challenge);
+    assert.equal(
+      webauthn.verifyAuthenticationResponse.lastCall.args[0]
+        .requireUserVerification,
+      true,
+    );
+
+    user.$locals.mfaVerified = false;
+    await assert.rejects(
+      service.verifyAdminConfirmation(req),
+      /verified staff/,
+    );
+  });
+
   it('rejects expired password challenges and missing or demoted users', async function () {
     req.session = undefined;
     await assert.rejects(service.authenticationOptions(req), /Sign in again/);

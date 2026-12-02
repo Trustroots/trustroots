@@ -35,17 +35,25 @@ export async function registerPasskey(
   });
 }
 
-export async function signinWithPasskey(): Promise<AuthenticatedUser> {
+async function authenticateWithPasskey<Result>(path: string): Promise<Result> {
   const { data } = await axios.post<{
     ceremonyId: string;
     options: PublicKeyCredentialRequestOptionsJSON;
-  }>('/api/auth/passkeys/options', {});
+  }>(path + '/options', {});
   const response = await startAuthentication({ optionsJSON: data.options });
-  const result = await axios.post<AuthenticatedUser>(
-    '/api/auth/passkeys/verify',
-    { ceremonyId: data.ceremonyId, response },
-  );
+  const result = await axios.post<Result>(path + '/verify', {
+    ceremonyId: data.ceremonyId,
+    response,
+  });
   return result.data;
+}
+
+export function signinWithPasskey(): Promise<AuthenticatedUser> {
+  return authenticateWithPasskey('/api/auth/passkeys');
+}
+
+export async function confirmAdminWithPasskey(): Promise<void> {
+  await authenticateWithPasskey('/api/admin/elevate/passkey');
 }
 
 export async function removePasskey(

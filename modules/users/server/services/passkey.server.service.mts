@@ -16,6 +16,8 @@ export const webauthn = {
   verifyAuthenticationResponse,
 };
 
+type CeremonyType = 'registration' | 'authentication' | 'admin-confirmation';
+
 type CeremonyMember = { _id: unknown; authVersion?: number };
 type PasskeySession = { mfaChallenge?: unknown; browserSigninAt?: number };
 export interface PasskeyRequest {
@@ -118,7 +120,7 @@ async function challengedStaff(req: PasskeyRequest) {
 async function saveCeremony<Options extends { challenge: string }>(
   req: PasskeyRequest,
   user: CeremonyMember,
-  type: 'registration' | 'authentication',
+  type: CeremonyType,
   options: Options,
   extra: Record<string, unknown> = {},
 ) {
@@ -139,7 +141,7 @@ async function saveCeremony<Options extends { challenge: string }>(
 async function consumeCeremony(
   req: PasskeyRequest,
   user: CeremonyMember,
-  type: 'registration' | 'authentication',
+  type: CeremonyType,
 ) {
   const ceremony = await mongoose.model('PasskeyCeremony').findOneAndDelete({
     _id: String(
@@ -218,13 +220,7 @@ export async function register(req: PasskeyRequest) {
   ) {
     fail('A verified staff account is required.', 403);
   }
-  const user = await mongoose.model('User').findOne({
-    _id: req.user._id,
-    authVersion: req.user.authVersion || 0,
-    mfaEnabled: true,
-    roles: { $nin: ['suspended'] },
-  });
-  if (!user || !mfa.isPrivileged(user)) fail('Sign in again.', 403);
+  const user = await currentStaff(req.user._id, req.user.authVersion, 403);
   const ceremony = await consumeCeremony(req, user, 'registration');
   const result = await webauthn.verifyRegistrationResponse({
     response: req.body.response as Parameters<
@@ -252,12 +248,48 @@ export async function register(req: PasskeyRequest) {
   return { registered: true };
 }
 
-export async function authenticationOptions(req: PasskeyRequest) {
+async function currentStaff(id: unknown, authVersion = 0, status = 401) {
+  const user = await mongoose.model('User').findOne({
+    _id: id,
+    authVersion,
+    mfaEnabled: true,
+    roles: { $nin: ['suspended'] },
+  });
+  if (!user || !mfa.isPrivileged(user)) fail('Sign in again.', status);
+  return user;
+}
+
+async function adminConfirmationMember(req: PasskeyRequest) {
+  if (
+    !req.user ||
+    !mfa.isPrivileged(req.user) ||
+    req.user.mfaEnabled !== true ||
+    req.user.$locals?.mfaVerified !== true
+  ) {
+    fail('A verified staff account is required to use a passkey.', 403);
+  }
+  return currentStaff(req.user._id, req.user.authVersion, 403);
+}
+
+type AuthenticationPurpose = 'authentication' | 'admin-confirmation';
+
+async function getAuthenticationOptions(
+  req: PasskeyRequest,
+  purpose: AuthenticationPurpose,
+) {
   const { rpId } = deployment();
-  const user = await challengedStaff(req);
+  const user =
+    purpose === 'authentication'
+      ? await challengedStaff(req)
+      : await adminConfirmationMember(req);
   const keys = await mongoose.model('MemberPasskey').find({ user: user._id });
-  if (!keys.length)
-    fail('No passkey is available. Use your authenticator or recovery code.');
+  if (!keys.length) {
+    fail(
+      purpose === 'authentication'
+        ? 'No passkey is available. Use your authenticator or recovery code.'
+        : 'No passkey is available. Use your current password.',
+    );
+  }
   const options = await webauthn.generateAuthenticationOptions({
     rpID: rpId,
     userVerification: 'required',
@@ -266,13 +298,19 @@ export async function authenticationOptions(req: PasskeyRequest) {
       transports: key.transports,
     })),
   });
-  return saveCeremony(req, user, 'authentication', options);
+  return saveCeremony(req, user, purpose, options);
 }
 
-export async function authenticate(req: PasskeyRequest) {
+async function verifyAuthentication(
+  req: PasskeyRequest,
+  purpose: AuthenticationPurpose,
+) {
   const { rpId, origins } = deployment();
-  const user = await challengedStaff(req);
-  const ceremony = await consumeCeremony(req, user, 'authentication');
+  const user =
+    purpose === 'authentication'
+      ? await challengedStaff(req)
+      : await adminConfirmationMember(req);
+  const ceremony = await consumeCeremony(req, user, purpose);
   const response = req.body.response as { id?: unknown } | null | undefined;
   const key = await mongoose
     .model('MemberPasskey')
@@ -313,13 +351,23 @@ export async function authenticate(req: PasskeyRequest) {
     },
   );
   if (!updated) fail('Passkey changed. Try again.');
-  const current = await mongoose.model('User').findOne({
-    _id: user._id,
-    authVersion: user.authVersion || 0,
-    mfaEnabled: true,
-    roles: { $nin: ['suspended'] },
-  });
-  if (!current || !mfa.isPrivileged(current)) fail('Sign in again.', 401);
+  return currentStaff(user._id, user.authVersion);
+}
+
+export function authenticationOptions(req: PasskeyRequest) {
+  return getAuthenticationOptions(req, 'authentication');
+}
+
+export function adminConfirmationOptions(req: PasskeyRequest) {
+  return getAuthenticationOptions(req, 'admin-confirmation');
+}
+
+export async function verifyAdminConfirmation(req: PasskeyRequest) {
+  await verifyAuthentication(req, 'admin-confirmation');
+}
+
+export async function authenticate(req: PasskeyRequest) {
+  const current = await verifyAuthentication(req, 'authentication');
   delete req.session!.mfaChallenge;
   current.$locals.mfaVerified = true;
   return current;
@@ -342,6 +390,7 @@ export default {
   registrationOptions,
   register,
   authenticationOptions,
+  adminConfirmationOptions,
   authenticate,
   remove,
 };

@@ -41,7 +41,10 @@ import {
   getServiceProfileStatus,
   publishServiceProfile,
 } from '../controllers/admin.nostr-service.server.controller.mts';
+import passkeyController from '../../../users/server/controllers/users.passkeys.server.controller.mts';
+import targetedRequestLimit from '../../../core/server/middleware/targeted-request-limit.server.middleware.mts';
 import {
+  confirmAdminPasskey,
   confirmAdminPassword,
   elevateAdminSession,
   requireAdminElevation,
@@ -191,11 +194,26 @@ const registerRoutes = (
     .route('/api/admin/hackerspaces/preview')
     .all(...privileged)
     .get(adminAuditLog.record, adminHackerspaces.preview);
-  // Password step-up unlocks other admin routes for a short elevation window.
+  // Confirmation unlocks protected admin routes for a short window.
   app
     .route('/api/admin/elevate')
     .all(adminPolicy.isAllowed)
     .post(confirmAdminPassword, elevateAdminSession);
+  app
+    .route('/api/admin/elevate/passkey/options')
+    .all(adminPolicy.isAllowed)
+    .post(
+      targetedRequestLimit.mfaManage,
+      passkeyController.adminConfirmationOptions,
+    );
+  app
+    .route('/api/admin/elevate/passkey/verify')
+    .all(adminPolicy.isAllowed)
+    .post(
+      targetedRequestLimit.mfaManage,
+      confirmAdminPasskey,
+      elevateAdminSession,
+    );
 
   app
     .route('/api/admin/circles')
