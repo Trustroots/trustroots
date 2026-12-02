@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,6 +27,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -32,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -140,12 +144,15 @@ internal fun PilotInput(
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else maxOf(minLines, 4),
     modifier: Modifier = Modifier,
+    labelAsPlaceholder: Boolean = false,
+    leadingIcon: (@Composable () -> Unit)? = null,
     onChange: (String) -> Unit,
 ) {
     val palette = pilotPalette
     val shape = RoundedCornerShape(10.dp)
+    val textStyle = TextStyle(color = palette.ink, fontSize = 16.sp, lineHeight = 22.sp)
     Column {
-        PilotText(label, Modifier.padding(bottom = 4.dp), strong = true)
+        if (!labelAsPlaceholder) PilotText(label, Modifier.padding(bottom = 4.dp), strong = true)
         BasicTextField(
             value,
             onValueChange = onChange,
@@ -154,7 +161,7 @@ internal fun PilotInput(
                 .testTag(tag)
                 .semantics { contentDescription = label },
             enabled = enabled,
-            textStyle = TextStyle(color = palette.ink, fontSize = 16.sp, lineHeight = 22.sp),
+            textStyle = textStyle,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             singleLine = singleLine,
@@ -167,14 +174,29 @@ internal fun PilotInput(
             },
             cursorBrush = SolidColor(palette.accent),
             decorationBox = { field ->
-                Box(
+                Row(
                     Modifier.fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)
                         .background(palette.surface, shape)
                         .border(1.dp, palette.border, shape)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) { field() }
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    leadingIcon?.invoke()
+                    Box(Modifier.weight(1f)) {
+                        if (labelAsPlaceholder && value.isEmpty()) {
+                            BasicText(
+                                label,
+                                modifier = Modifier.semantics { hideFromAccessibility() },
+                                style = textStyle.copy(color = palette.ink.copy(alpha = 0.72f)),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        field()
+                    }
+                }
             },
         )
     }
