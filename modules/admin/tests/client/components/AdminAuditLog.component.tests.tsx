@@ -205,3 +205,228 @@ describe('Compact audit log', () => {
     expect(screen.queryByText('Stale route')).not.toBeInTheDocument();
   });
 });
+
+describe('Audit entry destinations', () => {
+  const firstId = '111111111111111111111111';
+  const secondId = '222222222222222222222222';
+
+  it.each([
+    [
+      {
+        route: '/api/admin/messages',
+        body: { user1: firstId, user2: secondId },
+      },
+      'Member conversation',
+      `/admin/messages?userId1=${firstId}&userId2=${secondId}`,
+    ],
+    ...[
+      '',
+      '/conversation',
+      '/replies',
+      '/replies/:messageId/retry',
+      '/repeated-messages',
+      '/:kind',
+    ].map(
+      suffix =>
+        [
+          {
+            route: `/api/admin/support/:requestId${suffix}`,
+            params: { requestId: firstId },
+          },
+          'Support request',
+          `/admin/support/requests/${firstId}`,
+        ] as const,
+    ),
+    ...['', '/repeated-messages'].map(
+      suffix =>
+        [
+          {
+            route: `/api/admin/support-message-reviews/:reviewId${suffix}`,
+            params: { reviewId: firstId },
+          },
+          'Message review',
+          `/admin/support/message-reviews/${firstId}`,
+        ] as const,
+    ),
+    [
+      {
+        route: '/api/admin/support',
+        query: { status: 'pending', category: 'reportMember', page: 2 },
+      },
+      'Support inbox',
+      '/admin/support?status=pending&category=reportMember',
+    ],
+    [
+      { route: '/api/admin/support', query: { status: 'resolved' } },
+      'Support inbox',
+      '/admin/support?status=resolved',
+    ],
+    [
+      {
+        route: '/api/admin/support',
+        query: { status: 'invented', category: '../elsewhere' },
+      },
+      'Support inbox',
+      '/admin/support',
+    ],
+    [
+      {
+        route: '/api/admin/support',
+        query: { status: ['closed'], category: false },
+      },
+      'Support inbox',
+      '/admin/support',
+    ],
+    [{ route: '/api/admin/support' }, 'Support inbox', '/admin/support'],
+    [
+      { route: '/api/admin/support-members' },
+      'Support member search',
+      '/admin/support/members',
+    ],
+    [
+      {
+        route: '/api/admin/support-members/:memberId',
+        params: { memberId: 'fictional-member' },
+      },
+      'Support member',
+      '/admin/support/member/fictional-member',
+    ],
+    [
+      {
+        route: '/api/admin/support-members/:memberId/flag',
+        params: { memberId: firstId },
+      },
+      'Support member',
+      `/admin/support/member/${firstId}`,
+    ],
+    [
+      {
+        route: '/api/admin/network-connections/:memberId',
+        params: { memberId: firstId },
+      },
+      'External connection history',
+      `/admin/user?id=${firstId}`,
+    ],
+    [
+      { route: '/api/admin/notes', query: { userId: firstId } },
+      'Member notes',
+      `/admin/user?id=${firstId}`,
+    ],
+    [
+      { route: '/api/admin/notes', body: { userId: firstId } },
+      'Member notes',
+      `/admin/user?id=${firstId}`,
+    ],
+    [
+      { route: '/api/admin/user', body: { id: firstId } },
+      'Member report',
+      `/admin/user?id=${firstId}`,
+    ],
+    [
+      { route: '/api/admin/user', body: { username: 'fictional-member' } },
+      'Member report',
+      '/admin/user/fictional-member',
+    ],
+    [
+      { route: '/api/admin/user/change-role', body: { id: firstId } },
+      'Member role change',
+      `/admin/user?id=${firstId}`,
+    ],
+    [
+      { route: '/api/admin/threads', body: { userId: firstId } },
+      'Member message threads',
+      `/admin/threads?userId=${firstId}`,
+    ],
+    [
+      { route: '/api/admin/threads', body: { username: 'fictional-member' } },
+      'Member message threads',
+      '/admin/threads?username=fictional-member',
+    ],
+    [{ route: '/api/admin/users' }, 'Member search', '/admin/search-users'],
+    [
+      { route: '/api/admin/users/by-role' },
+      'Member search',
+      '/admin/search-users',
+    ],
+    [
+      { route: '/api/admin/users/by-last-ip-hash' },
+      'Member search',
+      '/admin/search-users',
+    ],
+    [
+      {
+        route: '/api/admin/circles/:circle',
+        params: { circle: 'fictional-circle' },
+      },
+      'Circle',
+      '/admin/circles/fictional-circle',
+    ],
+    [{ route: '/api/admin/dashboard' }, 'Admin dashboard', '/admin'],
+    [
+      { route: '/api/admin/staff-blockers' },
+      'Staff blockers',
+      '/admin/staff-blockers',
+    ],
+  ] satisfies ReadonlyArray<
+    readonly [Omit<AdminAuditLogEntry, '_id'>, string, string]
+  >)('links %j to %s', async (entry, label, href) => {
+    mockedApi.getAuditLog.mockResolvedValueOnce([
+      { _id: 'audit-link', ...entry },
+    ]);
+    render(<AdminAuditLog />);
+    const link = await screen.findByRole('link', { name: label });
+    expect(link).toHaveAttribute('href', href);
+    const route = screen.getByText(entry.route!, { exact: true });
+    expect(route.closest('details')).not.toHaveAttribute('open');
+  });
+
+  it.each([
+    [
+      {
+        route: '/api/admin/messages',
+        body: { user1: firstId, user2: ['invalid'] },
+      },
+      'Member conversation',
+    ],
+    [
+      { route: '/api/admin/support/:requestId/conversation' },
+      'Support request',
+    ],
+    [
+      {
+        route: '/api/admin/support-message-reviews/:reviewId',
+        params: { reviewId: '../other' },
+      },
+      'Message review',
+    ],
+    [
+      {
+        route: '/api/admin/support-members/:memberId',
+        params: { memberId: '..' },
+      },
+      'Support member',
+    ],
+    [
+      {
+        route: '/api/admin/threads',
+        body: { userId: 'wrong', username: null },
+      },
+      'Member message threads',
+    ],
+    [
+      { route: '/api/admin/circles/:circle', params: { circle: '../admin' } },
+      'Circle',
+    ],
+    [{ route: '/api/admin/notes' }, 'Member notes'],
+    [{ route: '/api/admin/unknown' }, 'Other admin activity'],
+  ] satisfies ReadonlyArray<
+    readonly [Omit<AdminAuditLogEntry, '_id'>, string]
+  >)('shows %j as plain text', async (entry, label) => {
+    mockedApi.getAuditLog.mockResolvedValueOnce([
+      { _id: 'audit-fallback', ...entry },
+    ]);
+    render(<AdminAuditLog />);
+    expect(await screen.findByText(label, { exact: true })).toBeVisible();
+    expect(screen.queryByRole('link', { name: label })).not.toBeInTheDocument();
+  });
+});
