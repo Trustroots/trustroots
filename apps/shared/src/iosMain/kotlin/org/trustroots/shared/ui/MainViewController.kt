@@ -334,11 +334,12 @@ fun MemberInboxViewController(
     onFilter: (String) -> Unit,
     onOpen: (String) -> Unit,
     onRetry: () -> Unit,
+    onSearch: () -> Unit,
     createAvatar: (MemberInboxThread) -> UIViewController,
 ) = ComposeUIViewController {
-    MemberInbox(state, onFilter, onOpen, onRetry) { thread ->
+    MemberInbox(state, onFilter, onOpen, onRetry, onSearch) { thread ->
         key(thread.memberId, thread.name) {
-            HostedMemberAvatar { createAvatar(thread) }
+            HostedMemberAvatar(size = 40.dp) { createAvatar(thread) }
         }
     }
 }

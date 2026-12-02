@@ -630,6 +630,35 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
     }
 
     @MainActor
+    func testRegularEmptyInboxOpensSearchTab() async throws {
+        continueAfterFailure = false
+        let port = ProcessInfo.processInfo.environment["TRUSTROOTS_IOS_PILOT_PORT"] ?? "18765"
+        let fixtureURL = try XCTUnwrap(URL(string: "http://127.0.0.1:\(port)"))
+        let app = XCUIApplication()
+        app.launchArguments = ["-trustroots.apiServerURL", fixtureURL.absoluteString]
+        app.launch()
+        addTeardownBlock { [self] in
+            signOutOfNativeAccountIfNeeded(app)
+        }
+        signOutOfNativeAccountIfNeeded(app)
+        signInToRegularApp(app)
+
+        var emptyNextInbox = URLRequest(url: fixtureURL.appendingPathComponent("fixture/empty-next-inbox"))
+        emptyNextInbox.httpMethod = "POST"
+        let (_, response) = try await URLSession.shared.data(for: emptyNextInbox)
+        XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+        app.buttons["Messages"].tap()
+
+        let search = app.descendants(matching: .any)["empty-inbox-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(element(labelled: "No conversations yet.", in: app).exists)
+        search.tap()
+
+        let searchPane = app.descendants(matching: .any)["offer-search-display-map"]
+        XCTAssertTrue(searchPane.waitForExistence(timeout: 10), app.debugDescription)
+    }
+
+    @MainActor
     func testRegularInboxFiltersMessageContentAndUpdatesUnreadOnReturn() async throws {
         continueAfterFailure = false
         let port = ProcessInfo.processInfo.environment["TRUSTROOTS_IOS_PILOT_PORT"] ?? "18765"
@@ -656,6 +685,7 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         enterText("lanternx", into: filter, in: app)
         XCTAssertTrue(element(labelled: "No matching conversations.", in: app).waitForExistence(timeout: 10))
         XCTAssertFalse(row.exists)
+        XCTAssertFalse(app.descendants(matching: .any)["empty-inbox-search"].exists)
         // The matching word is in an older message, outside the inbox excerpt.
         app.typeText(XCUIKeyboardKey.delete.rawValue)
         XCTAssertTrue(row.waitForExistence(timeout: 15), app.debugDescription)
