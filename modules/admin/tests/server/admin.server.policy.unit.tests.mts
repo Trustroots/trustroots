@@ -38,8 +38,6 @@ const greeters = [
 const adminOnly = [
   'GET /api/admin/signup-review-rules',
   'PUT /api/admin/signup-review-rules',
-  'POST /api/admin/support-import/preview',
-  'POST /api/admin/support-import/apply',
   'GET /api/admin/circles',
   'POST /api/admin/circles',
   'POST /api/admin/nostr/featured-notes',

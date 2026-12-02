@@ -1,5 +1,21 @@
 import mongoose from 'mongoose';
+import { SUPPORT_CATEGORIES } from '../../shared/categories.ts';
 import type { SupportRequestRecord } from '../models/support.server.model.mts';
+
+export function normaliseStoredSupportCategory(
+  category: unknown,
+  reportMember?: unknown,
+): keyof typeof SUPPORT_CATEGORIES | null {
+  if (category === undefined || category === null || category === '') {
+    return typeof reportMember === 'string' && reportMember.trim()
+      ? 'reportMember'
+      : 'other';
+  }
+  return typeof category === 'string' &&
+    Object.hasOwn(SUPPORT_CATEGORIES, category)
+    ? (category as keyof typeof SUPPORT_CATEGORIES)
+    : null;
+}
 
 /** Infer historical categories from stored request fields, never current usernames. */
 const legacySupportCategoryExpression = {

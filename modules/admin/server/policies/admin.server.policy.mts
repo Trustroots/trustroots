@@ -46,8 +46,6 @@ export const isAllowed = createRouteAuthorisation({
   '/api/admin/location-corrections/send': greeters('post'),
   '/api/admin/staff-blockers': greeters('get'),
   '/api/admin/signup-review-rules': admin('get', 'put'),
-  '/api/admin/support-import/preview': admin('post'),
-  '/api/admin/support-import/apply': admin('post'),
   '/api/admin/circles': admin('get', 'post'),
   '/api/admin/nostr/featured-notes': admin('post'),
   '/api/admin/nostr/service-profile': admin('post'),

@@ -28,9 +28,6 @@ test('support request URLs omit queries without changing unrelated routes', () =
     redactSupportRequestUrl('/admin/support/requests/fictional?q=private'),
   ).toBe('/admin/support/requests/fictional');
   expect(
-    redactSupportRequestUrl('/api/admin/support-import/preview?token=private'),
-  ).toBe('/api/admin/support-import/preview');
-  expect(
     redactSupportRequestUrl('/api/admin/support-members?search=fictional'),
   ).toBe('/api/admin/support-members');
   expect(redactSupportRequestUrl('/admin/support')).toBe('/admin/support');
