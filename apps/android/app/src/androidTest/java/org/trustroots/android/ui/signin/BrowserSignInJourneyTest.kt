@@ -170,15 +170,21 @@ class BrowserSignInJourneyTest {
 
     @Test fun nativeMfaAllowsRetryAndKeepsCredentialsOutOfTheBrowser() {
         val challenge = "a".repeat(64)
+        val signIns = AtomicInteger()
         LocalTransportFixture { request ->
             when (request.path) {
                 "/api/mobile/v0/auth/signin" -> {
                     assertEquals("android", JSONObject(request.body).getString("nativeMfaPlatform"))
+                    val passkeyAvailable = signIns.incrementAndGet() > 1
                     LocalTransportFixture.Response(
-                        """{"code":"native_mfa_required","challenge":"$challenge","passkeyAvailable":true}""",
+                        """{"code":"native_mfa_required","challenge":"$challenge","passkeyAvailable":$passkeyAvailable}""",
                         status = 409,
                     )
                 }
+                "/api/mobile/v0/auth/mfa/options" -> LocalTransportFixture.Response(
+                    """{"code":"mfa_verification_rejected","message":"Use your code to continue."}""",
+                    status = 422,
+                )
                 "/api/mobile/v0/auth/mfa/code" -> {
                     val payload = JSONObject(request.body)
                     assertEquals(challenge, payload.getString("challenge"))
@@ -208,10 +214,12 @@ class BrowserSignInJourneyTest {
                 }
                 submitPassword()
                 assertNull(store.load())
-                compose.onNodeWithText("Use a registered passkey").assertExists()
+                compose.onNodeWithText("Use a registered passkey").assertDoesNotExist()
                 compose.onNodeWithText("Start sign-in again").performScrollTo().performClick()
                 waitForText("Username or email")
                 submitPassword()
+                compose.onNodeWithText("Use a registered passkey").performScrollTo().performClick()
+                waitForText("Use your code to continue.")
                 compose.onNodeWithTag("signin-mfa-code").performScrollTo().performTextReplacement("wrong")
                 compose.onNodeWithTag("signin-mfa-verify").performScrollTo().performClick()
                 waitForText("Enter a valid code.")

@@ -16,6 +16,9 @@ import java.util.concurrent.TimeUnit
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -28,8 +31,138 @@ import org.trustroots.android.api.MemberSession
 import org.trustroots.android.api.BrowserSignInCallback
 import org.trustroots.android.api.MobileApiException
 import org.trustroots.android.api.MobileMember
+import org.trustroots.android.api.NativeMfaRequired
 
 class SignInViewModelTest {
+    @Test
+    fun nativeMfaAllowsAnotherFactorAfterCancellationAndResetsAnExpiredChallenge() = runBlocking {
+        MockWebServer().use { server ->
+            val challenge = "a".repeat(64)
+            server.enqueue(MockResponse(
+                body = """{"ceremonyId":"fictional-ceremony","options":{"challenge":"fictional-key-challenge"}}""",
+            ))
+            server.enqueue(MockResponse(
+                code = 401,
+                body = """{"code":"mfa_challenge_expired","message":"Start sign-in again."}""",
+            ))
+            server.start()
+            val scope = testScope()
+            try {
+                val model = SignInViewModel(
+                    apiBaseUrl = server.url("/").toString(),
+                    initialMessage = null,
+                    authenticator = SignInAuthenticator { _, _ ->
+                        Result.failure(NativeMfaRequired(challenge, true))
+                    },
+                    scope = scope,
+                )
+                model.usePasskey { error("A password challenge is required") }
+                model.onEvent(SignInEvent.VerifyCode)
+                assertEquals(0, server.requestCount)
+
+                model.onEvent(SignInEvent.UsernameChanged("fictional-owl"))
+                model.onEvent(SignInEvent.PasswordChanged("fictional-password"))
+                model.onEvent(SignInEvent.Submit)
+                assertEquals("", model.state.value.password)
+                assertEquals(challenge, model.state.value.mfa?.challenge)
+                model.onEvent(SignInEvent.PasswordChanged("unused-password"))
+                model.onEvent(SignInEvent.Submit)
+                model.onEvent(SignInEvent.VerifyCode)
+                assertEquals(0, server.requestCount)
+
+                model.usePasskey { options ->
+                    assertEquals("fictional-key-challenge", JSONObject(options).getString("challenge"))
+                    throw MobileApiException(422, serverMessage = "Fictional passkey was unavailable.")
+                }
+                val cancelled = withTimeout(5_000) {
+                    model.state.first { !it.isLoading && it.error != null }
+                }
+                assertEquals(challenge, cancelled.mfa?.challenge)
+                assertNull(cancelled.pendingSuccess)
+
+                model.onEvent(SignInEvent.CodeChanged("123456"))
+                model.onEvent(SignInEvent.VerifyCode)
+                val expired = withTimeout(5_000) {
+                    model.state.first { !it.isLoading && it.mfa == null }
+                }
+                assertEquals("", expired.mfaCode)
+                assertEquals("Start sign-in again.", expired.error?.serverMessage)
+                assertEquals(2, server.requestCount)
+            } finally {
+                scope.cancel()
+            }
+        }
+    }
+
+    @Test
+    fun nativeMfaDoesNotRequestAPasskeyWhenOnlyACodeIsAvailable() {
+        val scope = testScope()
+        try {
+            val challenge = "a".repeat(64)
+            val model = SignInViewModel(
+                apiBaseUrl = "https://api.example.test",
+                initialMessage = null,
+                authenticator = SignInAuthenticator { _, _ ->
+                    Result.failure(NativeMfaRequired(challenge, false))
+                },
+                scope = scope,
+            )
+            model.onEvent(SignInEvent.UsernameChanged("fictional-owl"))
+            model.onEvent(SignInEvent.PasswordChanged("fictional-password"))
+            model.onEvent(SignInEvent.Submit)
+            model.usePasskey { error("There is no passkey available to use") }
+            assertFalse(model.state.value.isLoading)
+            assertEquals(challenge, model.state.value.mfa?.challenge)
+            model.onEvent(SignInEvent.StartOver)
+            assertNull(model.state.value.mfa)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun forwardsNativePasskeyAssertionAndPublishesTheVerifiedSession() = runBlocking {
+        MockWebServer().use { server ->
+            val challenge = "a".repeat(64)
+            server.enqueue(MockResponse(
+                body = """{"ceremonyId":"fictional-ceremony","options":{"challenge":"fictional-key-challenge"}}""",
+            ))
+            server.enqueue(MockResponse(
+                body = """{"accessToken":"fictional-access","refreshToken":"fictional-refresh","member":{"username":"fictional-owl"}}""",
+            ))
+            server.start()
+            val scope = testScope()
+            try {
+                val model = SignInViewModel(
+                    apiBaseUrl = server.url("/").toString(),
+                    initialMessage = null,
+                    authenticator = SignInAuthenticator { _, _ ->
+                        Result.failure(NativeMfaRequired(challenge, true))
+                    },
+                    scope = scope,
+                )
+                model.onEvent(SignInEvent.UsernameChanged("fictional-owl"))
+                model.onEvent(SignInEvent.PasswordChanged("fictional-password"))
+                model.onEvent(SignInEvent.Submit)
+                model.usePasskey { """{"id":"fictional-passkey"}""" }
+                val success = withTimeout(5_000) {
+                    model.state.first { it.pendingSuccess != null }
+                }
+                assertEquals("fictional-access", success.pendingSuccess?.session?.accessToken)
+                assertNull(success.mfa)
+                assertEquals("/api/mobile/v0/auth/mfa/options", server.takeRequest().url.encodedPath)
+                val request = server.takeRequest()
+                assertEquals("/api/mobile/v0/auth/mfa/passkey", request.url.encodedPath)
+                val assertion = JSONObject(requireNotNull(request.body).utf8())
+                assertEquals(challenge, assertion.getString("challenge"))
+                assertEquals("fictional-ceremony", assertion.getString("ceremonyId"))
+                assertEquals("fictional-passkey", assertion.getJSONObject("response").getString("id"))
+            } finally {
+                scope.cancel()
+            }
+        }
+    }
+
     @Test fun onlyTheExplicitBrowserRequirementOffersHandoffAndClearsThePassword() {
         val scope = testScope()
         try {
