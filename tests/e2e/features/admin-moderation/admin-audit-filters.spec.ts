@@ -1,7 +1,12 @@
 import { ObjectId } from 'mongodb';
 import { annotateFeature, expect, test } from '../../support/fixtures.mts';
-import { SEEDED_ADMIN, signInViaApi } from '../../support/helpers.mts';
-import { withE2eDb } from '../../support/db.mts';
+import {
+  createUser,
+  registerViaApi,
+  SEEDED_ADMIN,
+  signInViaApi,
+} from '../../support/helpers.mts';
+import { findUserByUsername, withE2eDb } from '../../support/db.mts';
 
 test('audit history has compact summaries and staff/team filters', async ({
   page,
@@ -98,6 +103,113 @@ test('audit history has compact summaries and staff/team filters', async ({
         .collection('auditlogs')
         .deleteMany({ _id: { $in: [entryId, ownEntryId] } });
       await db.collection('users').deleteOne({ _id: actorId });
+    });
+  }
+});
+
+test('audit links reopen the recorded conversation and support case', async ({
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'admin.audit-log', [
+    'Audit entries link to the recorded member conversation and support case.',
+  ]);
+  const member = createUser();
+  await registerViaApi(request, member);
+  const admin = await findUserByUsername(SEEDED_ADMIN.username);
+  const sender = await findUserByUsername(member.username);
+  const recipient = await findUserByUsername('e2e-seeded-berlin');
+  if (!admin || !sender || !recipient)
+    throw new Error('Missing seeded members');
+  const caseId = new ObjectId();
+  const messageId = new ObjectId();
+  const caseText = 'Fictional support request for the audit navigation test';
+  const messageText =
+    'Fictional member conversation for the audit navigation test';
+  const user1 = String(sender._id);
+  const user2 = String(recipient._id);
+  const started = new Date();
+  const casePath = `/admin/support/requests/${caseId}`;
+
+  try {
+    await withE2eDb(async db => {
+      await db.collection('supportrequests').insertOne({
+        _id: caseId,
+        category: 'other',
+        sent: started,
+        email: 'requester@example.test',
+        message: caseText,
+        status: 'new',
+      });
+      await db.collection('messages').insertOne({
+        _id: messageId,
+        userFrom: sender._id,
+        userTo: recipient._id,
+        content: messageText,
+        created: started,
+        read: true,
+        notificationCount: 0,
+      });
+    });
+    await signInViaApi(page, request, SEEDED_ADMIN);
+    expect(
+      (
+        await request.post('/api/admin/messages', { data: { user1, user2 } })
+      ).ok(),
+    ).toBeTruthy();
+    expect(
+      (await request.get(`/api/admin/support/${caseId}/conversation`)).ok(),
+    ).toBeTruthy();
+
+    async function openAuditLog() {
+      await page.goto('/admin/audit-log');
+      await page
+        .getByRole('checkbox', { name: 'Don’t show my actions' })
+        .uncheck();
+      await page.getByLabel('Performed by').selectOption(SEEDED_ADMIN.username);
+    }
+
+    await openAuditLog();
+    const conversationRow = page
+      .getByRole('row')
+      .filter({ hasText: user1 })
+      .filter({ hasText: user2 })
+      .first();
+    const conversation = conversationRow.getByRole('link', {
+      name: 'Member conversation',
+    });
+    await expect(conversation).toHaveAttribute(
+      'href',
+      `/admin/messages?userId1=${user1}&userId2=${user2}`,
+    );
+    await conversation.click();
+    await expect(page.getByText(messageText, { exact: true })).toBeVisible();
+
+    await openAuditLog();
+    const caseLink = page
+      .getByRole('row')
+      .filter({ hasText: String(caseId) })
+      .getByRole('link', { name: 'Support request', exact: true });
+    await expect(caseLink).toHaveAttribute('href', casePath);
+    await caseLink.click();
+    await expect(page.getByText(caseText, { exact: true })).toBeVisible();
+  } finally {
+    await withE2eDb(async db => {
+      await db.collection('supportrequests').deleteOne({ _id: caseId });
+      await db.collection('messages').deleteOne({ _id: messageId });
+      await db.collection('users').deleteOne({ _id: sender._id });
+      await db.collection('auditlogs').deleteMany({
+        user: admin._id,
+        date: { $gte: started },
+        $or: [
+          { 'params.requestId': String(caseId) },
+          {
+            route: '/api/admin/messages',
+            'body.user1': user1,
+            'body.user2': user2,
+          },
+        ],
+      });
     });
   }
 });
