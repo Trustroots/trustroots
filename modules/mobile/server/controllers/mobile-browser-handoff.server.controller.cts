@@ -316,7 +316,7 @@ const exchange = async function (
   ) {
     return invalidExchange(res);
   }
-  return mobileSession.createBrowserVerified(
+  return mobileSession.createVerified(
     user,
     handoff.mfaVerified === true,
     (error: Error | null, tokens: Record<string, unknown> | null) => {

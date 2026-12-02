@@ -130,6 +130,59 @@ describe('Passkey database and route integration', function () {
     assert.equal(await Ceremony.countDocuments({ user: user._id }), 0);
     await User.findOneAndDelete({ _id: user._id });
   });
+  it('binds mobile passkey verification to the password attempt and Android origin', async () => {
+    await ceremony();
+    await service.register(req());
+    const verify = sinon
+      .stub(webauthn, 'verifyAuthenticationResponse')
+      .resolves({
+        verified: true,
+        authenticationInfo: { newCounter: 1, credentialBackedUp: false },
+      } as never);
+    const start = () =>
+      request(app)
+        .post('/api/mobile/v0/auth/signin')
+        .send({
+          username: user.username,
+          password: 'FictionalPassword123!',
+          nativeMfaPlatform: 'android',
+        })
+        .expect(409);
+    const { body: first } = await start();
+    const { body: second } = await start();
+    assert.equal(first.passkeyAvailable, true);
+    assert.equal(first.accessToken, undefined);
+
+    const { body: passkey } = await request(app)
+      .post('/api/mobile/v0/auth/mfa/options')
+      .send({ challenge: first.challenge })
+      .expect(200);
+    assert.equal(passkey.options.allowCredentials[0].id, 'fictional-key');
+    const complete = (challenge: string) =>
+      request(app)
+        .post('/api/mobile/v0/auth/mfa/passkey')
+        .send({
+          challenge,
+          ceremonyId: passkey.ceremonyId,
+          response: { id: 'fictional-key' },
+        });
+    await complete(second.challenge).expect(422);
+    assert.equal(verify.callCount, 0);
+    const { body: signedIn } = await complete(first.challenge).expect(200);
+    assert.match(signedIn.accessToken, /^[a-f0-9]{64}$/);
+    assert.equal(verify.callCount, 1);
+    assert.match(
+      String(verify.firstCall.args[0].expectedOrigin),
+      /^android:apk-key-hash:[A-Za-z0-9_-]+$/,
+    );
+    assert.equal(
+      verify.firstCall.args[0].expectedChallenge,
+      passkey.options.challenge,
+    );
+    assert.equal(verify.firstCall.args[0].requireUserVerification, true);
+    await complete(first.challenge).expect(401);
+  });
+
   it('keeps credential routes private and authentication routes staged', async () => {
     await request(app).get('/api/users/passkeys').expect(403);
     await request(app)

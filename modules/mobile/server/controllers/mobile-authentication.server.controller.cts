@@ -24,6 +24,7 @@ type AuthRequest = {
 type BodyRequest = {
   body: {
     username?: unknown;
+    nativeMfaPlatform?: unknown;
     password?: unknown;
     refreshToken?: unknown;
     messageIds?: unknown;
@@ -70,6 +71,8 @@ function isActiveMember(
 ): user is MobileSessionMember {
   return Boolean(user && user.roles && !user.roles.includes('suspended'));
 }
+
+const mobileMfa: import('./mobile-mfa.server.controller.cts').MobileMfaController = require('./mobile-mfa.server.controller.cts');
 
 const User = mongoose.model<UserServerRecord, UserServerModel>('User');
 const tokenPattern = /^[a-f0-9]{64}$/;
@@ -202,6 +205,12 @@ async function signin(req: BodyRequest, res: Response, next: Next) {
       return unauthorised(res);
     }
     if (user.mfaEnabled === true) {
+      const platform = req.body.nativeMfaPlatform;
+      if (platform === 'android' || platform === 'ios') {
+        return noStore(res)
+          .status(409)
+          .json(await mobileMfa.start(platform, user));
+      }
       return noStore(res).status(403).json({
         code: 'web_sign_in_required',
         message:

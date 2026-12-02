@@ -162,6 +162,8 @@ exports.browserHandoff = throttle(
   false,
 );
 
+exports.nativeMfa = throttle('native-mfa-ip', () => '', ipAttemptLimit, false);
+
 const refreshByToken = throttle('refresh-token', function (req: MobileRequest) {
   return String(req.body.refreshToken || '');
 });

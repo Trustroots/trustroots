@@ -243,4 +243,9 @@
         <item quantity="one">1 unread conversation</item>
         <item quantity="other">%1$d unread conversations</item>
     </plurals>
+    <string name="screen_sign_in_mfa_code">Authenticator or recovery code</string>
+    <string name="screen_sign_in_mfa_verify">Verify code</string>
+    <string name="screen_sign_in_passkey">Use a registered passkey</string>
+    <string name="screen_sign_in_passkey_unavailable">Passkey sign-in did not complete. Try again or use a code.</string>
+    <string name="screen_sign_in_start_over">Start sign-in again</string>
 </resources>

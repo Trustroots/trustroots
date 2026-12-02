@@ -7,12 +7,16 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
@@ -168,6 +172,86 @@ class BrowserSignInJourneyTest {
         }
     }
 
+    @Test fun nativeMfaAllowsRetryAndKeepsCredentialsOutOfTheBrowser() {
+        val challenge = "a".repeat(64)
+        val signIns = AtomicInteger()
+        val releasePasskeyOptions = CountDownLatch(1)
+        LocalTransportFixture { request ->
+            when (request.path) {
+                "/api/mobile/v0/auth/signin" -> {
+                    assertEquals("android", JSONObject(request.body).getString("nativeMfaPlatform"))
+                    val passkeyAvailable = signIns.incrementAndGet() > 1
+                    LocalTransportFixture.Response(
+                        """{"code":"native_mfa_required","challenge":"$challenge","passkeyAvailable":$passkeyAvailable}""",
+                        status = 409,
+                    )
+                }
+                "/api/mobile/v0/auth/mfa/options" -> {
+                    check(releasePasskeyOptions.await(15, TimeUnit.SECONDS))
+                    LocalTransportFixture.Response(
+                        """{"ceremonyId":"fictional-ceremony","options":{"rpId":"example.test","challenge":"ZmFrZS1jaGFsbGVuZ2U","allowCredentials":[{"type":"public-key","id":"ZmljdGlvbmFsLWNyZWRlbnRpYWw"}]}}""",
+                    )
+                }
+                "/api/mobile/v0/auth/mfa/code" -> {
+                    val payload = JSONObject(request.body)
+                    assertEquals(challenge, payload.getString("challenge"))
+                    assertNull(request.authorization)
+                    assertNull(request.cookie)
+                    if (payload.getString("code") == "123456") {
+                        LocalTransportFixture.Response(
+                            """{"accessToken":"native-access","refreshToken":"native-refresh","member":{"username":"fictional-owl"}}""",
+                        )
+                    } else {
+                        LocalTransportFixture.Response(
+                            """{"code":"mfa_verification_rejected","message":"Enter a valid code."}""",
+                            status = 422,
+                        )
+                    }
+                }
+                else -> LocalTransportFixture.Response("{}", status = 404)
+            }
+        }.use { fixture ->
+            fun submitPassword() {
+                compose.onNodeWithTag("signin-username").performScrollTo().performTextReplacement("fictional-owl")
+                compose.onNodeWithTag("signin-password").performScrollTo().performTextReplacement("fictional-password")
+                compose.onNodeWithText("Sign in").performScrollTo().performClick()
+                waitForText("Authenticator or recovery code")
+            }
+            ActivityScenario.launch<BrowserSignInJourneyActivity>(activityIntent(fixture.baseURL)).use {
+                waitForText("Username or email")
+                submitPassword()
+                assertNull(store.load())
+                compose.onNodeWithText("Use a registered passkey").assertDoesNotExist()
+                compose.onNodeWithText("Start sign-in again").performScrollTo().performClick()
+                waitForText("Username or email")
+                submitPassword()
+                compose.onNodeWithText("Use a registered passkey").performScrollTo().performClick()
+                try {
+                    compose.onNode(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate))
+                        .performScrollTo().assertIsDisplayed()
+                    compose.onNodeWithTag("signin-mfa-verify").assertIsNotEnabled()
+                    compose.onNodeWithText("Start sign-in again").assertIsNotEnabled()
+                } finally {
+                    releasePasskeyOptions.countDown()
+                }
+                waitForNativePasskeyProvider()
+            }
+            ActivityScenario.launch<BrowserSignInJourneyActivity>(activityIntent(fixture.baseURL)).use {
+                waitForText("Username or email")
+                submitPassword()
+                compose.onNodeWithTag("signin-mfa-code").performScrollTo().performTextReplacement("wrong")
+                compose.onNodeWithTag("signin-mfa-code").performImeAction()
+                waitForText("Enter a valid code.")
+                assertNull(store.load())
+                compose.onNodeWithTag("signin-mfa-code").performScrollTo().performTextReplacement("123456")
+                compose.onNodeWithTag("signin-mfa-verify").performScrollTo().performClick()
+                compose.waitUntil(10_000) { store.load()?.accessToken == "native-access" }
+                assertEquals("native-refresh", store.load()?.refreshToken)
+                assertFalse(fixture.requests.any { request -> request.path.contains("/browser/") })
+            }
+        }
+    }
+
     @Test fun missingBrowserIsReportedWithoutChangingAppState() {
         val missingBrowserContext = object : ContextWrapper(context) {
             override fun startActivity(intent: Intent) {
@@ -273,6 +357,23 @@ class BrowserSignInJourneyTest {
 
     private fun waitForText(text: String, substring: Boolean = false) {
         compose.waitUntil(10_000) { compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun waitForNativePasskeyProvider() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val message = context.getString(R.string.screen_sign_in_passkey_unavailable)
+        compose.waitUntil(10_000) {
+            val activity = ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("dumpsys activity activities"),
+            ).bufferedReader().useLines { lines ->
+                lines.firstOrNull { it.contains("topResumedActivity=") }.orEmpty()
+            }
+            val chooserIsOpen = activity.contains("com.google.android.gms/.identitycredentials.ui.CredentialChooserActivity") ||
+                activity.contains("com.android.credentialmanager/") ||
+                activity.contains("com.google.android.credentialmanager/")
+            chooserIsOpen ||
+                compose.onAllNodesWithText(message).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
     }
 
     private fun callbackURL(code: String, state: String) =

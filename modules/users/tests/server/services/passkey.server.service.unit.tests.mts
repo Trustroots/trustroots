@@ -395,6 +395,10 @@ describe('Staff passkey ceremonies', function () {
     req.body.response = undefined;
     await assert.rejects(service.authenticate(req), /not accepted/);
     Key.findOne.returns({ select: async () => key });
+    webauthn.verifyAuthenticationResponse.rejects(
+      new Error('Fixture assertion rejected'),
+    );
+    await assert.rejects(service.authenticate(req), /not accepted/);
     webauthn.verifyAuthenticationResponse.resolves({ verified: false });
     await assert.rejects(service.authenticate(req), /not accepted/);
     webauthn.verifyAuthenticationResponse.resolves({

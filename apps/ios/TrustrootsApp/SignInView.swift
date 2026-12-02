@@ -5,6 +5,7 @@ import UIKit
 struct SignInView: View {
     @ObservedObject var session: MemberSessionStore
     @State private var browserRoute: TrustrootsBrowserRoute?
+    @State private var code = ""
     @State private var apiStatus: MobileAPIStatus?
     @ScaledMetric(relativeTo: .caption2) private var buildInfoSize: CGFloat = 8
 
@@ -12,8 +13,14 @@ struct SignInView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SharedSignInController(session: session) {
-                browserRoute = .join
+            Group {
+                if let attempt = session.nativeMfa {
+                    nativeVerification(passkeyAvailable: attempt.passkeyAvailable)
+                } else {
+                    SharedSignInController(session: session) {
+                        browserRoute = .join
+                    }
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
@@ -75,15 +82,140 @@ struct SignInView: View {
         }
     }
 
+    private func nativeVerification(passkeyAvailable: Bool) -> some View {
+        Form {
+            Section("Verify your sign-in") {
+                SecureField("Authenticator or recovery code", text: $code)
+                    .textContentType(.oneTimeCode)
+                    .accessibilityIdentifier("sign-in-mfa-code")
+                    .onSubmit(verifyCode)
+                Button("Verify code", action: verifyCode)
+                    .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("sign-in-mfa-verify")
+                if passkeyAvailable {
+                    Button("Use a registered passkey") {
+                        code = ""
+                        Task {
+                            await session.verifyNativePasskey { options in
+                                guard let window = activeWindow else {
+                                    throw MobilePasskeyPrompt.unavailable
+                                }
+                                return try await MobilePasskeyPrompt(anchor: window).authenticate(options)
+                            }
+                        }
+                    }
+                    .accessibilityIdentifier("sign-in-mfa-passkey")
+                }
+                Button("Start sign-in again") {
+                    code = ""
+                    session.cancelNativeMfa()
+                }
+            }
+            .disabled(session.isSigningIn)
+
+            if let error = session.errorMessage {
+                Text(error)
+                    .foregroundStyle(.red)
+                    .accessibilityIdentifier("sign-in-mfa-error")
+            }
+            if session.isSigningIn { ProgressView() }
+        }
+    }
+
+    private func verifyCode() {
+        let enteredCode = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !enteredCode.isEmpty, !session.isSigningIn else { return }
+        code = ""
+        Task { await session.verifyNativeCode(enteredCode) }
+    }
+
     @MainActor
-    private func openBrowser(_ url: URL) async throws -> URL {
-        let window = UIApplication.shared.connectedScenes
+    private var activeWindow: UIWindow? {
+        UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive }?.keyWindow
-        guard let window else {
+    }
+
+    @MainActor
+    private func openBrowser(_ url: URL) async throws -> URL {
+        guard let window = activeWindow else {
             throw TrustrootsAPIError.serverMessage("Could not open browser sign-in. Please try again.")
         }
         return try await MobileSignInBrowser(anchor: window).open(url)
+    }
+}
+
+@MainActor
+private final class MobilePasskeyPrompt: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+    static let unavailable = TrustrootsAPIError.serverMessage("Passkey sign-in did not complete. Try again or use a code.")
+    private let anchor: ASPresentationAnchor
+    private var continuation: CheckedContinuation<[String: Any], Error>?
+
+    init(anchor: ASPresentationAnchor) {
+        self.anchor = anchor
+    }
+
+    func authenticate(_ options: MobilePasskeyOptions.Options) async throws -> [String: Any] {
+        let challenge = try Self.decode(options.challenge)
+        let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: options.rpId)
+        let request = provider.createCredentialAssertionRequest(challenge: challenge)
+        request.allowedCredentials = try options.allowCredentials.map {
+            ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: try Self.decode($0.id))
+        }
+        request.userVerificationPreference = .required
+        let controller = ASAuthorizationController(authorizationRequests: [request])
+        controller.delegate = self
+        controller.presentationContextProvider = self
+        defer { withExtendedLifetime(controller) {} }
+        return try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            controller.performRequests()
+        }
+    }
+
+    func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor { anchor }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+        guard let credential = authorization.credential as? ASAuthorizationPlatformPublicKeyCredentialAssertion else {
+            finish(.failure(Self.unavailable))
+            return
+        }
+        let id = Self.encode(credential.credentialID)
+        var response = [
+            "clientDataJSON": Self.encode(credential.rawClientDataJSON),
+            "authenticatorData": Self.encode(credential.rawAuthenticatorData),
+            "signature": Self.encode(credential.signature),
+        ]
+        if !credential.userID.isEmpty { response["userHandle"] = Self.encode(credential.userID) }
+        finish(.success([
+            "id": id, "rawId": id, "type": "public-key", "clientExtensionResults": [:], "response": response,
+        ]))
+    }
+
+    func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        finish(.failure(Self.unavailable))
+    }
+
+    private func finish(_ result: Result<[String: Any], Error>) {
+        let pending = continuation
+        continuation = nil
+        pending?.resume(with: result)
+    }
+
+    private static func encode(_ data: Data) -> String {
+        data.base64EncodedString()
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "=", with: "")
+    }
+
+    private static func decode(_ value: String) throws -> Data {
+        let base64 = value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        let padding = (4 - base64.count % 4) % 4
+        guard let data = Data(base64Encoded: base64 + String(repeating: "=", count: padding)), !data.isEmpty else {
+            throw TrustrootsAPIError.invalidResponse
+        }
+        return data
     }
 }
 

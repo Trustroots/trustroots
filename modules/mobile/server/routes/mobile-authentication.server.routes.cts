@@ -1,6 +1,7 @@
 import type { Express } from 'express';
 const mobileAuthentication = require('../controllers/mobile-authentication.server.controller.cts');
 const browserHandoff = require('../controllers/mobile-browser-handoff.server.controller.cts');
+const mobileMfa: import('../controllers/mobile-mfa.server.controller.cts').MobileMfaController = require('../controllers/mobile-mfa.server.controller.cts');
 const mobileAuthenticationThrottle = require('../middleware/mobile-authentication-throttle.server.middleware.cts');
 const signinChallenge =
   require('../../../users/server/services/signin-challenge.server.service.mts').default;
@@ -220,6 +221,21 @@ module.exports = function (
       signinChallenge,
       mobileAuthentication.signin,
     );
+  app.post(
+    '/api/mobile/v0/auth/mfa/options',
+    mobileAuthenticationThrottle.nativeMfa,
+    mobileMfa.options,
+  );
+  app.post(
+    '/api/mobile/v0/auth/mfa/code',
+    mobileAuthenticationThrottle.nativeMfa,
+    mobileMfa.code,
+  );
+  app.post(
+    '/api/mobile/v0/auth/mfa/passkey',
+    mobileAuthenticationThrottle.nativeMfa,
+    mobileMfa.passkey,
+  );
   app
     .route('/api/mobile/v0/auth/refresh')
     .post(mobileAuthenticationThrottle.refresh, mobileAuthentication.refresh);

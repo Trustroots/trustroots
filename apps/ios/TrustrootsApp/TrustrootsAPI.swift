@@ -710,6 +710,27 @@ struct DirectMessage: Decodable, Identifiable {
     }
 }
 
+struct MobileNativeMfa: Decodable, Equatable {
+    let code: String
+    let challenge: String
+    let passkeyAvailable: Bool
+}
+
+struct MobilePasskeyOptions: Decodable {
+    struct Credential: Decodable {
+        let id: String
+    }
+
+    struct Options: Decodable {
+        let challenge: String
+        let rpId: String
+        let allowCredentials: [Credential]
+    }
+
+    let ceremonyId: String
+    let options: Options
+}
+
 enum TrustrootsAPIError: LocalizedError, Equatable {
     case invalidServerURL
     case invalidResponse
@@ -717,9 +738,15 @@ enum TrustrootsAPIError: LocalizedError, Equatable {
     case requestFailed(String)
     case serverMessage(String)
     case webSignInRequired(String)
+    case nativeMfaRequired(MobileNativeMfa)
+    case nativeMfaExpired
 
     var errorDescription: String? {
         switch self {
+        case .nativeMfaRequired:
+            return "Verify your second factor to sign in."
+        case .nativeMfaExpired:
+            return "This sign-in attempt has expired. Enter your password again."
         case .invalidServerURL:
             return "Enter a valid API server address."
         case .invalidResponse:
@@ -916,6 +943,7 @@ final class TrustrootsAPI {
         let credentials: [String: String] = [
             "username": usernameOrEmail,
             "password": password,
+            "nativeMfaPlatform": "ios",
         ]
         request.httpBody = try encoder.encode(credentials)
 
@@ -931,6 +959,7 @@ final class TrustrootsAPI {
                 let body = try JSONSerialization.data(withJSONObject: [
                     "username": usernameOrEmail,
                     "password": password,
+                    "nativeMfaPlatform": "ios",
                     "signinProof": ["token": challenge.token, "solution": solution],
                 ])
                 retry.httpBody = body
@@ -939,6 +968,12 @@ final class TrustrootsAPI {
                     throw TrustrootsAPIError.invalidResponse
                 }
                 httpResponse = retriedResponse
+            }
+            if httpResponse.statusCode == 409,
+               let mfa = try? decoder.decode(MobileNativeMfa.self, from: data),
+               mfa.code == "native_mfa_required",
+               mfa.challenge.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil {
+                throw TrustrootsAPIError.nativeMfaRequired(mfa)
             }
             guard (200..<300).contains(httpResponse.statusCode) else {
                 throw decodedError(from: data, statusCode: httpResponse.statusCode, isSignIn: true)
@@ -961,6 +996,44 @@ final class TrustrootsAPI {
         } catch {
             throw TrustrootsAPIError.requestFailed(error.localizedDescription)
         }
+    }
+
+    func mobilePasskeyOptions(server: String, challenge: String) async throws -> MobilePasskeyOptions {
+        try await mobileMfaRequest(server: server, operation: "options", body: ["challenge": challenge])
+    }
+
+    func verifyMobileMfa(
+        server: String,
+        operation: String,
+        challenge: String,
+        factor: [String: Any]
+    ) async throws -> MobileSessionResponse {
+        var body = factor
+        body["challenge"] = challenge
+        return try await mobileMfaRequest(server: server, operation: operation, body: body)
+    }
+
+    private func mobileMfaRequest<Result: Decodable>(
+        server: String,
+        operation: String,
+        body: [String: Any]
+    ) async throws -> Result {
+        guard let configuration = TrustrootsAPIConfiguration(baseURLString: server) else {
+            throw TrustrootsAPIError.invalidServerURL
+        }
+        let url = configuration.baseURL.appendingPathComponent("api/mobile/v0/auth/mfa/" + operation)
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw TrustrootsAPIError.invalidResponse }
+        if http.statusCode == 401 { throw TrustrootsAPIError.nativeMfaExpired }
+        guard (200..<300).contains(http.statusCode) else {
+            throw decodedError(from: data, statusCode: http.statusCode, isSignIn: true)
+        }
+        return try decoder.decode(Result.self, from: data)
     }
 
     func exchangeBrowserSignIn(attempt: MobileBrowserSignIn, callbackURL: URL) async throws -> MobileSessionResponse {
