@@ -80,11 +80,12 @@ jobs:
         run: &gradle-with-robolectric-retry |
           read -r -a args <<< "$GRADLE_ARGS"
           log="$RUNNER_TEMP/android-gradle.log"
+          robolectric_rate_limit='HTTP response code: 429.*org/robolectric/|org/robolectric/.*Received status code 429 from server'
           for attempt in 1 2 3; do
             if ./gradlew --build-cache "${args[@]}" 2>&1 | tee "$log"; then
               exit 0
             fi
-            if [ "$attempt" = 3 ] || ! grep -Eq 'HTTP response code: 429.*org/robolectric/android-all-instrumented' "$log"; then
+            if [ "$attempt" = 3 ] || ! grep -Eq "$robolectric_rate_limit" "$log"; then
               exit 1
             fi
             sleep "$((attempt * 15))"
