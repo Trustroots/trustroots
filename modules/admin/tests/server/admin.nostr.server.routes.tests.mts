@@ -75,7 +75,7 @@ describe('Admin featured Nostr notes', () => {
     vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', '');
     try {
       await publishProfile().expect(503, {
-        message: 'The Nostr service key is unavailable.',
+        message: 'The Nostr service key is missing or invalid.',
       });
       vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nip19.nsecEncode(author));
       const createdAt = Math.floor(Date.now() / 1000);
@@ -102,9 +102,80 @@ describe('Admin featured Nostr notes', () => {
       assert.equal(close.mock.calls.length, 1);
       publish.mockRejectedValueOnce(new Error('relay unavailable'));
       await publishProfile().expect(502, {
-        message: 'The Trustroots relay did not accept the profile.',
+        message:
+          'The relay did not confirm publication. Refresh status to check for the profile.',
       });
-      assert.equal(close.mock.calls.length, 2);
+      connect.mockRejectedValueOnce(new Error('Connection refused'));
+      await publishProfile().expect(502, {
+        message: 'The server could not connect to relay.trustroots.org.',
+      });
+      assert.equal(close.mock.calls.length, 3);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('checks the public service profile using the configured signing key', async () => {
+    const route = '/api/admin/nostr/service-profile';
+    await support.get(route).expect(403);
+    vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', '');
+    try {
+      await admin.get(route).expect(200, {
+        publicKey: null,
+        profile: 'unchecked',
+      });
+      vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nip19.nsecEncode(author));
+      const connect = vi.spyOn(Relay.prototype, 'connect').mockResolvedValue();
+      vi.spyOn(Relay.prototype, 'close').mockImplementation(() => {});
+      const subscribe = vi.spyOn(Relay.prototype, 'subscribe');
+      type Subscription = ReturnType<Relay['subscribe']>;
+      const profile = finalizeEvent(
+        {
+          kind: 0,
+          created_at: 1780000000,
+          tags: [],
+          content: '{"nip05":"_@trustroots.org"}',
+        },
+        author,
+      );
+      subscribe.mockImplementationOnce((_filters, options) => {
+        options.onevent?.(profile);
+        options.oneose?.();
+        return {} as Subscription;
+      });
+      await admin
+        .get(route)
+        .expect('Cache-Control', 'private, no-store')
+        .expect(200, {
+          publicKey: event.pubkey,
+          profile: 'published',
+        });
+      assert.deepEqual(subscribe.mock.calls[0]?.[0], [
+        { kinds: [0], authors: [event.pubkey], limit: 1 },
+      ]);
+      subscribe.mockImplementationOnce((_filters, options) => {
+        options.onevent?.({ ...profile, content: 'invalid metadata' });
+        options.oneose?.();
+        return {} as Subscription;
+      });
+      await admin.get(route).expect(200, {
+        publicKey: event.pubkey,
+        profile: 'missing',
+      });
+      subscribe.mockImplementationOnce((_filters, options) => {
+        options.onclose?.('query refused');
+        return {} as Subscription;
+      });
+      await admin.get(route).expect(200, {
+        publicKey: event.pubkey,
+        profile: 'unavailable',
+      });
+      connect.mockRejectedValueOnce(new Error('Connection refused'));
+      await admin.get(route).expect(200, {
+        publicKey: event.pubkey,
+        profile: 'unavailable',
+      });
     } finally {
       vi.restoreAllMocks();
       vi.unstubAllEnvs();

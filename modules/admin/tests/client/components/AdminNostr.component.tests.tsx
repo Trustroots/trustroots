@@ -31,6 +31,14 @@ const note = {
   publishedAt: '2026-11-01T12:00:00.000Z',
 };
 
+beforeEach(() => {
+  vi.spyOn(http, 'get').mockImplementation(async path => ({
+    data: path.includes('well-known')
+      ? { names: {} }
+      : { publicKey: null, profile: 'unchecked' },
+  }));
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.resetAllMocks();
@@ -70,6 +78,64 @@ it('publishes the service profile and lets an administrator retry a relay failur
     ['/api/admin/nostr/service-profile'],
     ['/api/admin/nostr/service-profile'],
   ]);
+});
+
+it('shows the public key and refreshes the NIP-05 and relay checks', async () => {
+  listNotes.mockResolvedValue([]);
+  const publicKey = 'ab'.repeat(32);
+  const get = vi.mocked(http.get);
+  get
+    .mockResolvedValueOnce({ data: { publicKey, profile: 'missing' } })
+    .mockResolvedValueOnce({ data: { names: { _: 'cd'.repeat(32) } } })
+    .mockResolvedValueOnce({ data: { publicKey, profile: 'published' } })
+    .mockResolvedValueOnce({ data: { names: { _: publicKey } } });
+  vi.spyOn(http, 'post').mockRejectedValue({
+    response: { status: 502, data: { ray_id: 'sample-ray-id' } },
+  });
+  render(<AdminNostr />);
+  const region = within(
+    screen.getByRole('region', { name: 'Trustroots service identity' }),
+  );
+  expect(await region.findByText(publicKey)).toBeVisible();
+  expect(region.getByText('Does not match the signing key')).toBeVisible();
+  fireEvent.click(
+    region.getByRole('button', { name: 'Publish Trustroots profile' }),
+  );
+  expect(await region.findByRole('alert')).toHaveTextContent(
+    'Publication is unconfirmed',
+  );
+  expect(region.getByRole('alert')).toHaveTextContent('sample-ray-id');
+  expect(
+    region.getByText('Matching profile missing from relay.trustroots.org'),
+  ).toBeVisible();
+  fireEvent.click(region.getByRole('button', { name: 'Refresh status' }));
+  expect(await region.findByText('Matches the signing key')).toBeVisible();
+  expect(region.getByText('Found on relay.trustroots.org')).toBeVisible();
+});
+
+it('shows when the status checks cannot be completed', async () => {
+  listNotes.mockResolvedValue([]);
+  const get = vi.mocked(http.get);
+  get
+    .mockRejectedValueOnce(new Error('Status unavailable'))
+    .mockRejectedValueOnce(new Error('Lookup unavailable'))
+    .mockRejectedValueOnce(new Error('Status unavailable'))
+    .mockResolvedValueOnce({ data: { names: { _: 'ab'.repeat(32) } } });
+  render(<AdminNostr />);
+  const region = within(
+    screen.getByRole('region', { name: 'Trustroots service identity' }),
+  );
+  expect(
+    await region.findByText('Could not check the signing key'),
+  ).toBeVisible();
+  expect(region.getByText('Could not check the relay profile')).toBeVisible();
+  expect(region.getByText('Lookup failed')).toBeVisible();
+  fireEvent.click(region.getByRole('button', { name: 'Refresh status' }));
+  expect(
+    await region.findByText(
+      'Key returned without a loaded signing key to compare',
+    ),
+  ).toBeVisible();
 });
 
 it('inserts a web link into selected text and retries a revision without publishing twice', async () => {
