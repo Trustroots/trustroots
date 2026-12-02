@@ -991,6 +991,14 @@ describe('Offers controller unit tests', () => {
           (await search(owner, { relationship: 'everyone', ...filters }))
             .features,
         ).should.eql(idsOf(directOffer, sharedOffer, unrelatedOffer));
+        ids(
+          (
+            await search(owner, {
+              relationship: 'everyone',
+              connectionsOnly: true,
+            })
+          ).features,
+        ).should.eql(idsOf(directOffer, sharedOffer, unrelatedOffer));
 
         await mongoose.model('Experience').create({
           userFrom: owner._id,
