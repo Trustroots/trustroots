@@ -115,3 +115,53 @@ test('password recovery leaves an MFA member signed out until a fresh second fac
     (await (await page.request.get('/api/auth/session')).json()).userId,
   ).toBeTruthy();
 });
+
+test('native mobile sign-in accepts authenticator and recovery codes', async ({
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'auth.signin', [
+    'Native mobile apps can verify authenticator or recovery codes without a browser session.',
+  ]);
+  const { user, code: recoveryCode } = await enrolledMember(request);
+  const credentials = { username: user.username, password: user.password };
+
+  for (const platform of ['android', 'ios']) {
+    const signIn = await request.post('/api/mobile/v0/auth/signin', {
+      data: { ...credentials, nativeMfaPlatform: platform },
+    });
+    expect(signIn.status()).toBe(409);
+    const { challenge, ...body } = await signIn.json();
+    expect(body).toMatchObject({
+      code: 'native_mfa_required',
+      passkeyAvailable: false,
+    });
+    expect(body).not.toHaveProperty('accessToken');
+
+    const verify = (code: string) =>
+      request.post('/api/mobile/v0/auth/mfa/verify', {
+        data: { challenge, method: 'code', code },
+      });
+    expect((await verify('INVALID')).status()).toBe(422);
+    const counter = Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+    const hmac = crypto
+      .createHmac('sha1', '12345678901234567890')
+      .update(counter)
+      .digest();
+    const offset = hmac[19] & 15;
+    const authenticatorCode = String(
+      (hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000,
+    ).padStart(6, '0');
+    const code = platform === 'android' ? authenticatorCode : recoveryCode;
+    const verified = await verify(code);
+    expect(verified.status()).toBe(200);
+    expect(verified.headers()['set-cookie']).toBeUndefined();
+    const { accessToken } = await verified.json();
+    const currentMember = await request.get('/api/mobile/v0/me', {
+      headers: { Authorization: 'Bearer ' + accessToken },
+    });
+    expect(currentMember.status()).toBe(200);
+    expect((await currentMember.json()).member.username).toBe(user.username);
+    expect((await verify(code)).status()).toBe(401);
+  }
+});

@@ -296,6 +296,11 @@ function initModulesClientRoutes(app: Express) {
   app.get('/.well-known/assetlinks.json', (_req, res) => {
     res.json(androidAssetLinks);
   });
+  app.get('/.well-known/apple-app-site-association', (_req, res) => {
+    res.json({
+      webcredentials: { apps: ['SUJ594N47C.org.trustroots.trustrootsApp'] },
+    });
+  });
   app.use('/', express.static(path.resolve('./public')));
   app.use('/', express.static(path.resolve('./public/assets')));
 }

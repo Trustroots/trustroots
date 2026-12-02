@@ -282,6 +282,15 @@ async function getAuthenticationOptions(
     purpose === 'authentication'
       ? await challengedStaff(req)
       : await adminConfirmationMember(req);
+  return createAuthenticationOptions(req, user, rpId, purpose);
+}
+
+async function createAuthenticationOptions(
+  req: PasskeyRequest,
+  user: CeremonyMember,
+  rpId: string,
+  purpose: AuthenticationPurpose,
+) {
   const keys = await mongoose.model('MemberPasskey').find({ user: user._id });
   if (!keys.length) {
     fail(
@@ -301,7 +310,7 @@ async function getAuthenticationOptions(
   return saveCeremony(req, user, purpose, options);
 }
 
-async function verifyAuthentication(
+async function verifyBrowserAuthentication(
   req: PasskeyRequest,
   purpose: AuthenticationPurpose,
 ) {
@@ -310,6 +319,16 @@ async function verifyAuthentication(
     purpose === 'authentication'
       ? await challengedStaff(req)
       : await adminConfirmationMember(req);
+  return verifyAuthentication(req, user, rpId, origins, purpose);
+}
+
+async function verifyAuthentication(
+  req: PasskeyRequest,
+  user: CeremonyMember,
+  rpId: string,
+  origins: string[],
+  purpose: AuthenticationPurpose,
+) {
   const ceremony = await consumeCeremony(req, user, purpose);
   const response = req.body.response as { id?: unknown } | null | undefined;
   const key = await mongoose
@@ -320,21 +339,23 @@ async function verifyAuthentication(
     })
     .select('+publicKey');
   if (!key) fail('Passkey verification was not accepted.');
-  const result = await webauthn.verifyAuthenticationResponse({
-    response: req.body.response as Parameters<
-      typeof webauthn.verifyAuthenticationResponse
-    >[0]['response'],
-    expectedChallenge: ceremony.challenge,
-    expectedOrigin: origins,
-    expectedRPID: rpId,
-    requireUserVerification: true,
-    credential: {
-      id: key.id,
-      publicKey: new Uint8Array(key.publicKey),
-      counter: key.counter,
-      transports: key.transports,
-    },
-  });
+  const result = await webauthn
+    .verifyAuthenticationResponse({
+      response: req.body.response as Parameters<
+        typeof webauthn.verifyAuthenticationResponse
+      >[0]['response'],
+      expectedChallenge: ceremony.challenge,
+      expectedOrigin: origins,
+      expectedRPID: rpId,
+      requireUserVerification: true,
+      credential: {
+        id: key.id,
+        publicKey: new Uint8Array(key.publicKey),
+        counter: key.counter,
+        transports: key.transports,
+      },
+    })
+    .catch(() => fail('Passkey verification was not accepted.'));
   if (!result.verified) fail('Passkey verification was not accepted.');
   const updated = await mongoose.model('MemberPasskey').findOneAndUpdate(
     {
@@ -363,14 +384,48 @@ export function adminConfirmationOptions(req: PasskeyRequest) {
 }
 
 export async function verifyAdminConfirmation(req: PasskeyRequest) {
-  await verifyAuthentication(req, 'admin-confirmation');
+  await verifyBrowserAuthentication(req, 'admin-confirmation');
 }
 
 export async function authenticate(req: PasskeyRequest) {
-  const current = await verifyAuthentication(req, 'authentication');
+  const current = await verifyBrowserAuthentication(req, 'authentication');
   delete req.session!.mfaChallenge;
   current.$locals.mfaVerified = true;
   return current;
+}
+
+function mobilePasskeyRequest(
+  binding: string,
+  body: PasskeyRequest['body'],
+): PasskeyRequest {
+  return { sessionID: 'native-mobile:' + binding, params: {}, body };
+}
+
+export function mobileAuthenticationOptions(
+  binding: string,
+  user: CeremonyMember,
+) {
+  return createAuthenticationOptions(
+    mobilePasskeyRequest(binding, {}),
+    user,
+    deployment().rpId,
+    'authentication',
+  );
+}
+
+export function verifyMobileAuthentication(
+  binding: string,
+  user: CeremonyMember,
+  body: Pick<PasskeyRequest['body'], 'ceremonyId' | 'response'>,
+  origins: string[],
+) {
+  return verifyAuthentication(
+    mobilePasskeyRequest(binding, body),
+    user,
+    deployment().rpId,
+    origins,
+    'authentication',
+  );
 }
 
 export async function remove(req: PasskeyRequest) {
