@@ -168,6 +168,63 @@ class BrowserSignInJourneyTest {
         }
     }
 
+    @Test fun nativeMfaAllowsRetryAndKeepsCredentialsOutOfTheBrowser() {
+        val challenge = "a".repeat(64)
+        LocalTransportFixture { request ->
+            when (request.path) {
+                "/api/mobile/v0/auth/signin" -> {
+                    assertEquals("android", JSONObject(request.body).getString("nativeMfaPlatform"))
+                    LocalTransportFixture.Response(
+                        """{"code":"native_mfa_required","challenge":"$challenge","passkeyAvailable":true}""",
+                        status = 409,
+                    )
+                }
+                "/api/mobile/v0/auth/mfa/code" -> {
+                    val payload = JSONObject(request.body)
+                    assertEquals(challenge, payload.getString("challenge"))
+                    assertNull(request.authorization)
+                    assertNull(request.cookie)
+                    if (payload.getString("code") == "123456") {
+                        LocalTransportFixture.Response(
+                            """{"accessToken":"native-access","refreshToken":"native-refresh","member":{"username":"fictional-owl"}}""",
+                        )
+                    } else {
+                        LocalTransportFixture.Response(
+                            """{"code":"mfa_verification_rejected","message":"Enter a valid code."}""",
+                            status = 422,
+                        )
+                    }
+                }
+                else -> LocalTransportFixture.Response("{}", status = 404)
+            }
+        }.use { fixture ->
+            ActivityScenario.launch<BrowserSignInJourneyActivity>(activityIntent(fixture.baseURL)).use {
+                waitForText("Username or email")
+                fun submitPassword() {
+                    compose.onNodeWithTag("signin-username").performScrollTo().performTextReplacement("fictional-owl")
+                    compose.onNodeWithTag("signin-password").performScrollTo().performTextReplacement("fictional-password")
+                    compose.onNodeWithText("Sign in").performScrollTo().performClick()
+                    waitForText("Authenticator or recovery code")
+                }
+                submitPassword()
+                assertNull(store.load())
+                compose.onNodeWithText("Use a registered passkey").assertExists()
+                compose.onNodeWithText("Start sign-in again").performScrollTo().performClick()
+                waitForText("Username or email")
+                submitPassword()
+                compose.onNodeWithTag("signin-mfa-code").performScrollTo().performTextReplacement("wrong")
+                compose.onNodeWithTag("signin-mfa-verify").performScrollTo().performClick()
+                waitForText("Enter a valid code.")
+                assertNull(store.load())
+                compose.onNodeWithTag("signin-mfa-code").performScrollTo().performTextReplacement("123456")
+                compose.onNodeWithTag("signin-mfa-verify").performScrollTo().performClick()
+                compose.waitUntil(10_000) { store.load()?.accessToken == "native-access" }
+                assertEquals("native-refresh", store.load()?.refreshToken)
+                assertFalse(fixture.requests.any { request -> request.path.contains("/browser/") })
+            }
+        }
+    }
+
     @Test fun missingBrowserIsReportedWithoutChangingAppState() {
         val missingBrowserContext = object : ContextWrapper(context) {
             override fun startActivity(intent: Intent) {

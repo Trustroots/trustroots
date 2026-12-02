@@ -160,10 +160,9 @@ describe('Passkey database and route integration', function () {
     assert.equal(passkey.options.allowCredentials[0].id, 'fictional-key');
     const complete = (challenge: string) =>
       request(app)
-        .post('/api/mobile/v0/auth/mfa/verify')
+        .post('/api/mobile/v0/auth/mfa/passkey')
         .send({
           challenge,
-          method: 'passkey',
           ceremonyId: passkey.ceremonyId,
           response: { id: 'fictional-key' },
         });

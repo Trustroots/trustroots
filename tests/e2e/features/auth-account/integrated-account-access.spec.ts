@@ -126,6 +126,9 @@ test('native mobile sign-in accepts authenticator and recovery codes', async ({
   const credentials = { username: user.username, password: user.password };
 
   for (const platform of ['android', 'ios']) {
+    if (platform === 'ios') {
+      await updateUserByUsername(user.username, { $set: { roles: ['user'] } });
+    }
     const signIn = await request.post('/api/mobile/v0/auth/signin', {
       data: { ...credentials, nativeMfaPlatform: platform },
     });
@@ -138,8 +141,8 @@ test('native mobile sign-in accepts authenticator and recovery codes', async ({
     expect(body).not.toHaveProperty('accessToken');
 
     const verify = (code: string) =>
-      request.post('/api/mobile/v0/auth/mfa/verify', {
-        data: { challenge, method: 'code', code },
+      request.post('/api/mobile/v0/auth/mfa/code', {
+        data: { challenge, code },
       });
     expect((await verify('INVALID')).status()).toBe(422);
     const counter = Buffer.alloc(8);

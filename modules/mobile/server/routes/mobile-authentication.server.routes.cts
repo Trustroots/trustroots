@@ -227,9 +227,14 @@ module.exports = function (
     mobileMfa.options,
   );
   app.post(
-    '/api/mobile/v0/auth/mfa/verify',
+    '/api/mobile/v0/auth/mfa/code',
     mobileAuthenticationThrottle.nativeMfa,
-    mobileMfa.verify,
+    mobileMfa.code,
+  );
+  app.post(
+    '/api/mobile/v0/auth/mfa/passkey',
+    mobileAuthenticationThrottle.nativeMfa,
+    mobileMfa.passkey,
   );
   app
     .route('/api/mobile/v0/auth/refresh')
