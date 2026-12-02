@@ -263,7 +263,7 @@ const registerRoutes = (
   app
     .route('/api/admin/messages')
     .all(...privileged)
-    .post(adminAuditLog.record, adminMessages.getMessages);
+    .post(adminAuditLog.recordThreadInspection, adminMessages.getMessages);
   app
     .route('/api/admin/messages/scammer-recipients')
     .all(...privileged)
@@ -276,8 +276,8 @@ const registerRoutes = (
     .route('/api/admin/threads')
     .all(...privileged)
     .post(
-      adminAuditLog.record,
       adminUsers.usernameToUserId,
+      adminAuditLog.recordThreadInspection,
       adminThreads.getThreads,
     );
   app

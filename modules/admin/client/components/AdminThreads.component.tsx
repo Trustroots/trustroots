@@ -5,6 +5,9 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Badge } from '@trustroots/ui/Badge';
 import { getThreads, type AdminThread } from '../api/threads.api';
 import { getUser } from '../api/users.api';
+import { getSupportMember } from '../api/support.api';
+import { useAuth } from '@trustroots/core/auth';
+import { getAdminMessagesHref } from '../utils/member-url';
 import AdminHeader from './AdminHeader.component';
 import UserLink from './UserLink.component';
 import { isMongoObjectId } from './userSearch.helpers';
@@ -76,6 +79,8 @@ const sortColumns: Array<{
 ];
 
 export default function AdminThreads() {
+  const { hasRole } = useAuth();
+  const isSupport = hasRole('support-team') && !hasRole('admin');
   const params = useSearch({ strict: false });
   const navigate = useNavigate();
   const [voteFilter, setVoteFilter] = useState(() => {
@@ -110,8 +115,9 @@ export default function AdminThreads() {
         let name = requestedUsername;
         if (!name) {
           if (!isMongoObjectId(legacyId)) throw new Error('Invalid member.');
-          const member = await getUser(legacyId!);
-          name = member.profile?.username;
+          name = isSupport
+            ? (await getSupportMember(legacyId!)).username
+            : (await getUser(legacyId!)).profile?.username;
           if (!name) throw new Error('Member not found.');
           if (!active) return;
           void navigate({
@@ -140,7 +146,7 @@ export default function AdminThreads() {
     return () => {
       active = false;
     };
-  }, [requestedUsername, legacyId]);
+  }, [requestedUsername, legacyId, isSupport]);
 
   const filteredThreads = threads.filter(thread => {
     if (!voteFilter) return true;
@@ -265,6 +271,10 @@ export default function AdminThreads() {
                     {filteredThreads.map(thread => {
                       const from = thread.userFromProfile[0];
                       const to = thread.userToProfile[0];
+                      const conversationHref = getAdminMessagesHref(
+                        from || thread.userFrom,
+                        to || thread.userTo,
+                      );
                       return (
                         <tr key={thread._id}>
                           <td>
@@ -332,12 +342,8 @@ export default function AdminThreads() {
                             <ThreadTime value={thread.lastMessage} />
                           </td>
                           <td>
-                            {from?.username && to?.username ? (
-                              <a
-                                href={`/admin/messages?username1=${encodeURIComponent(from.username)}&username2=${encodeURIComponent(to.username)}`}
-                              >
-                                Read thread
-                              </a>
+                            {conversationHref ? (
+                              <a href={conversationHref}>Read thread</a>
                             ) : (
                               '—'
                             )}

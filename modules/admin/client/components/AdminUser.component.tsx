@@ -113,7 +113,7 @@ const ROLE_DESCRIPTIONS: Record<string, string> = {
     'Greeters can view acquisition stories and see members who blocked their account.',
   admin: 'Full access to administration and moderation tools.',
   'support-team':
-    'Support volunteers can triage requests, investigate reported member pairs, view account details and use greeter tools.',
+    'Support volunteers can triage requests, read member message threads, investigate reported member pairs, view account details and use greeter tools.',
   moderator: 'Legacy moderation role retained for historical accounts.',
   shadowban:
     'Member can use the site, but their profile and outreach are hidden from others.',

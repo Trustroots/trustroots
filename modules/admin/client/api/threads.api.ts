@@ -2,6 +2,8 @@ import axios from '@trustroots/core/http-client';
 
 export interface AdminThread {
   _id: string;
+  userFrom?: string;
+  userTo?: string;
   userFromProfile: Array<{
     _id: string;
     username?: string;

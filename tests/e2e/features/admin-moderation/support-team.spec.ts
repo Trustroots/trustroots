@@ -13,6 +13,109 @@ import {
 } from '../../support/helpers.mts';
 import { withE2eDb } from '../../support/db.mts';
 
+test('Support can find and read unreported member threads', async ({
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'admin.support-team', [
+    'Support member search opens unreported conversations with audited, read-only access.',
+  ]);
+  const member = createUser({ firstName: 'Fictional', lastName: 'Member' });
+  const peer = createUser({ firstName: 'Fictional', lastName: 'Peer' });
+  const support = createUser({ firstName: 'Fictional', lastName: 'Support' });
+  for (const user of [member, peer, support])
+    await registerViaApi(request, user);
+  const fixture = await withE2eDb(async db => {
+    const users = db.collection('users');
+    const memberId = (await users.findOne({ username: member.username }))!._id;
+    const peerId = (await users.findOne({ username: peer.username }))!._id;
+    const supportId = (await users.findOne({ username: support.username }))!
+      ._id;
+    const deletedId = new ObjectId();
+    await users.updateOne(
+      { _id: supportId },
+      { $set: { roles: ['user', 'support-team'] } },
+    );
+    const created = new Date();
+    const reply = new Date(created.getTime() + 1000);
+    await db.collection('messages').insertMany([
+      {
+        userFrom: memberId,
+        userTo: peerId,
+        created,
+        content: 'Fictional greeting',
+      },
+      {
+        userFrom: peerId,
+        userTo: memberId,
+        created: reply,
+        content: 'Fictional hidden reply',
+        read: false,
+        shadowHidden: true,
+      },
+      {
+        userFrom: deletedId,
+        userTo: memberId,
+        created,
+        content: 'Fictional retained message',
+      },
+    ]);
+    await db.collection('threads').insertMany([
+      { userFrom: peerId, userTo: memberId, updated: reply, read: false },
+      { userFrom: deletedId, userTo: memberId, updated: created, read: false },
+    ]);
+    return { memberId, peerId, supportId };
+  });
+
+  await signInViaApi(page, request, support);
+  await page.goto('/admin/support/members');
+  await page.getByLabel('Name, username or email').fill(member.username);
+  await page.getByRole('button', { name: 'Search members' }).click();
+  await page.getByRole('link', { name: new RegExp(member.username) }).click();
+  await page.getByRole('link', { name: 'View threads' }).click();
+  const table = page.getByRole('table', { name: 'Threads' });
+  const rows = table.getByRole('row');
+  await rows
+    .filter({ hasText: peer.username })
+    .getByRole('link', { name: 'Read thread' })
+    .click();
+  await expect(page.getByText('Fictional greeting')).toBeVisible();
+  await expect(page.getByText('Fictional hidden reply')).toBeVisible();
+  await expect(page.getByText('Fictional retained message')).toHaveCount(0);
+  await page.goBack();
+  await rows
+    .filter({ hasText: 'Unknown' })
+    .getByRole('link', { name: 'Read thread' })
+    .click();
+  await expect(page.getByText('Fictional retained message')).toBeVisible();
+
+  await withE2eDb(async db => {
+    const { memberId, peerId, supportId } = fixture;
+    const replyPair = { userFrom: peerId, userTo: memberId };
+    expect(await db.collection('messages').findOne(replyPair)).toMatchObject({
+      read: false,
+    });
+    expect(await db.collection('threads').findOne(replyPair)).toMatchObject({
+      read: false,
+    });
+    const audit = db.collection('auditlogs');
+    expect(
+      await audit.findOne({
+        user: supportId,
+        route: '/api/admin/threads',
+        body: { userId: memberId.toString() },
+      }),
+    ).toBeTruthy();
+    expect(
+      await audit.findOne({
+        user: supportId,
+        route: '/api/admin/messages',
+        body: { user1: peerId.toString(), user2: memberId.toString() },
+      }),
+    ).toBeTruthy();
+  });
+});
+
 test('support can open the alert link and read only outgoing messages in its window', async ({
   browser,
   baseURL,
@@ -569,7 +672,7 @@ test('support can triage a report and investigate only its verified member pair'
           data: {},
         })
       ).status(),
-    ).toBe(403);
+    ).toBe(400);
     await withE2eDb(async db => {
       const reporterDoc = (await db
         .collection('users')

@@ -1194,6 +1194,13 @@ export function SupportMemberPage({ id }: { id: string }) {
                 View profile
               </a>
             </p>
+            <p>
+              <a
+                href={`/admin/threads?username=${encodeURIComponent(member.username)}`}
+              >
+                View threads
+              </a>
+            </p>
             <MemberFlag
               member={member}
               onChanged={roles => setData({ ...member, roles })}

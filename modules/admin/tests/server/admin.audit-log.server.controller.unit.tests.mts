@@ -121,6 +121,27 @@ describe('Admin audit log controller unit tests', () => {
     return utils.clearDatabase();
   });
 
+  it('blocks Support thread reads when the audit write fails', async () => {
+    sinon.stub(AuditLog.prototype, 'save').rejects(new Error('save failed'));
+    const res = mockResponse();
+    const next = sinon.spy();
+    adminAuditLog.recordThreadInspection(
+      {
+        body: { user1: new mongoose.Types.ObjectId().toString() },
+        params: {},
+        query: {},
+        route: { path: '/api/admin/messages' },
+        user: { _id: new mongoose.Types.ObjectId(), roles: ['support-team'] },
+        get: () => null,
+        ip: '127.0.0.1',
+      },
+      res,
+      next,
+    );
+    (await res.waitForResponse()).statusCode.should.equal(500);
+    next.called.should.be.false();
+  });
+
   describe('record', () => {
     it('stores audit log entries and continues the middleware chain', async () => {
       const [user] = await utils.saveUsers(utils.generateUsers(1));

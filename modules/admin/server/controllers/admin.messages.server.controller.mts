@@ -58,10 +58,6 @@ interface WarningError {
   message?: unknown;
 }
 
-type ObjectIdValidationInput = Parameters<
-  typeof mongoose.Types.ObjectId.isValid
->[0];
-
 const Message = mongoose.model<MessageRecord>('Message');
 const Thread = mongoose.model<ThreadRecord>('Thread');
 const ReferenceThread =
@@ -274,12 +270,10 @@ export const getMessages = async (
   res: AdminResponse,
 ): Promise<unknown> => {
   const { user1, user2 } = req.body ?? {};
-  // Check that all provided IDs are valid.
+  // Require a complete pair to keep the lookup scoped to one conversation.
   if (
     ![user1, user2].every(
-      user =>
-        !user ||
-        mongoose.Types.ObjectId.isValid(user as ObjectIdValidationInput),
+      user => typeof user === 'string' && /^[a-f\d]{24}$/i.test(user),
     )
   ) {
     return res.status(400).send({

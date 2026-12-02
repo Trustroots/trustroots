@@ -83,6 +83,68 @@ describe('Admin Thread CRUD tests', () => {
           .expect(403);
         body.message.should.equal('Forbidden.');
       });
+
+      it('lets Support read an unreported pair without disclosing email or changing read state', async () => {
+        await mongoose.connection
+          .collection('users')
+          .updateOne(
+            { _id: userRegular1Id },
+            { $set: { roles: ['user', 'support-team'] } },
+          );
+        const otherMember = new mongoose.Types.ObjectId();
+        await mongoose.connection
+          .collection('threads')
+          .updateOne(
+            { userFrom: userRegular2Id, userTo: userRegular1Id },
+            { $set: { userTo: otherMember, read: false } },
+          );
+        const pair = { userFrom: otherMember, userTo: userRegular2Id };
+        const { insertedId } = await mongoose.connection
+          .collection('messages')
+          .insertOne({
+            ...pair,
+            content: 'Fictional retained reply',
+            created: new Date(),
+            read: false,
+            shadowHidden: true,
+          });
+
+        await utils.signIn(credentialsRegular, agent);
+        const { body: threads } = await agent
+          .post('/api/admin/threads')
+          .send({ username: _usersRaw[2].username })
+          .expect(200);
+        const retainedThread = threads.find(
+          (item: { userTo: string }) => item.userTo === otherMember.toString(),
+        );
+        retainedThread.userToProfile.should.deepEqual([]);
+        for (const thread of threads) {
+          for (const recipient of thread.userToProfile) {
+            recipient.should.not.have.property('email');
+          }
+        }
+        const { body } = await agent
+          .post('/api/admin/messages')
+          .send({ user1: otherMember, user2: userRegular2Id })
+          .expect(200);
+        body.messages[0].content.should.equal('Fictional retained reply');
+        const message = await mongoose.connection
+          .collection('messages')
+          .findOne({ _id: insertedId });
+        message?.read.should.equal(false);
+        const audit = await mongoose.connection
+          .collection('auditlogs')
+          .findOne({
+            user: userRegular1Id,
+            route: '/api/admin/messages',
+            body: {
+              user1: otherMember.toString(),
+              user2: userRegular2Id.toString(),
+            },
+          });
+        Boolean(audit).should.be.true();
+      });
+
       it('admin users should be allowed to read threads by user ID', async () => {
         await utils.signIn(credentialsAdmin, agent);
         const { body } = await agent
