@@ -25,7 +25,6 @@ export function Input({ className, fieldSize = 'md', ...props }: InputProps) {
         'tw:shadow-none',
         props.type === 'file' &&
           'tw:overflow-hidden tw:file:-my-1.5 tw:file:-ms-3 tw:file:me-3 tw:file:border-0 tw:file:border-e tw:file:border-solid tw:file:border-[#dee2e6] tw:file:bg-[#f8f9fa] tw:file:px-3 tw:file:py-1.5 tw:file:text-inherit',
-        props.type === 'range' && 'tw:appearance-auto tw:accent-brand-primary',
         className,
       )}
     />
