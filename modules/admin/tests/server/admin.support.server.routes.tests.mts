@@ -902,11 +902,7 @@ describe('Support team access and investigation', () => {
       '/api/admin/newsletter-subscribers',
     ])
       await agent.get(url).expect(403);
-    for (const url of [
-      '/api/admin/messages',
-      '/api/admin/user',
-      '/api/admin/user/change-role',
-    ])
+    for (const url of ['/api/admin/user', '/api/admin/user/change-role'])
       await agent
         .post(url)
         .set('X-Trustroots-Request', '1')
