@@ -53,7 +53,10 @@ export function ToggleGroup<Value extends string>({
         data-slot="toggle-group"
         role="radiogroup"
         {...props}
-        className="tw:relative tw:inline-flex tw:rounded-md tw:align-middle"
+        className={cn(
+          'tw:relative tw:inline-flex tw:rounded-md tw:align-middle',
+          size === 'compact' && 'tw:max-w-full',
+        )}
       >
         {children}
       </div>
@@ -91,7 +94,7 @@ export function ToggleGroupItem({ value, children }: ToggleGroupItemProps) {
       className={cn(
         toggleClassName,
         group.size === 'compact'
-          ? 'tw:px-2 tw:py-1.5 tw:text-sm tw:whitespace-nowrap tw:has-checked:font-semibold'
+          ? 'tw:min-w-0 tw:px-1 tw:py-1.5 tw:text-sm tw:wrap-anywhere tw:has-checked:font-semibold'
           : 'tw:px-4 tw:py-2 tw:text-xl',
       )}
     >
