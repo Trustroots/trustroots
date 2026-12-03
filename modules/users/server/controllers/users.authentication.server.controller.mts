@@ -483,6 +483,7 @@ service.signin = function (req, res, next) {
           const found = await mongoose
             .model('MemberPasskey')
             .exists({ user: user._id })
+            // Stryker disable next-line ArrowFunction: Boolean() treats undefined and null alike
             .catch(() => null);
           return res.status(202).json({
             mfaRequired: true,
@@ -734,6 +735,7 @@ service.validateEmailToken = async function (req, res) {
   const now = new Date();
   const user = await User.findOne(
     emailConfirmationTokenQuery(String(req.params!.token), now),
+    // Stryker disable next-line ArrowFunction: !user treats undefined and null alike
   ).catch(() => null);
   if (!user) {
     return res.redirect('/confirm-email-invalid');
