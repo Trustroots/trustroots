@@ -114,7 +114,9 @@ describe('Experience member change controller', () => {
         outcome.nextCalled = true;
         outcome.error = error;
       },
-    );
+    ).catch(error => {
+      outcome.error = error;
+    });
     return outcome;
   }
 
@@ -240,7 +242,7 @@ describe('Experience member change controller', () => {
       expired.body!.should.deepEqual(expected);
     });
 
-    it('forwards unexpected failures to next', async () => {
+    it('rejects with unexpected failures', async () => {
       const failure = new Error('db down');
       sinon.stub(Experience, 'findById').throws(failure);
       const out = await call(memberChanges.readAccess, author);
@@ -351,7 +353,7 @@ describe('Experience member change controller', () => {
       (out.body as { _id: unknown })._id!.should.deepEqual(request._id);
     });
 
-    it('forwards unexpected failures to next', async () => {
+    it('rejects with unexpected failures', async () => {
       const failure = new Error('db down');
       sinon.stub(Experience, 'findById').throws(failure);
       const out = await call(memberChanges.readMine, author);
@@ -655,15 +657,10 @@ describe('Experience member change controller', () => {
         sinon
           .stub(ExperienceChangeRequest, 'create')
           .callsFake(() => Promise.reject(rejection));
-        let thrown: unknown;
-        try {
-          await call(memberChanges.submit, author, {
-            body: { kind: 'remove' },
-          });
-        } catch (error) {
-          thrown = error;
-        }
-        (thrown as Error).message.should.equal(
+        const out = await call(memberChanges.submit, author, {
+          body: { kind: 'remove' },
+        });
+        (out.error as Error).message.should.equal(
           `Cannot read properties of ${rejection} (reading 'code')`,
         );
         sinon.restore();

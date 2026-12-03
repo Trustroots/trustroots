@@ -125,20 +125,18 @@ describe('Greeters controller unit tests', () => {
     });
   });
 
-  it('returns a server error when the database lookup fails', async () => {
+  it('leaves a failed database lookup to the error handler', async () => {
     const harness = await loadController(callback =>
       callback(new Error('lookup failed')),
     );
     const res = mockResponse();
 
-    harness.controller.list(
-      {},
-      res as unknown as Parameters<typeof harness.controller.list>[1],
+    await assert.rejects(
+      harness.controller.list(
+        {},
+        res as unknown as Parameters<typeof harness.controller.list>[1],
+      ),
+      { message: 'lookup failed' },
     );
-    const response = await res.waitForResponse();
-
-    response.statusCode.should.equal(500);
-    assert.ok(response.body && typeof response.body.message === 'string');
-    response.body.message.should.startWith('Snap! Something went wrong.');
   });
 });

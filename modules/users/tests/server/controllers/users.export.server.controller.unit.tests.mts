@@ -207,18 +207,15 @@ describe('Member data export controller', () => {
         },
       });
       const response = mockResponse();
-      const next = sinon.stub();
 
       await loaded.download(
         userAccountServices,
         { user } as never,
         response as never,
-        next,
       );
 
       assert.equal(responseBody(response).signature, null);
       assert.deepEqual(responseBody(response).contacts, [exportedContact]);
-      assert.equal(next.called, false);
       sinon.assert.calledOnceWithExactly(
         log,
         'warn',
@@ -251,7 +248,6 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user } as never,
       response as never,
-      sinon.stub() as never,
     );
     const file = responseBody(response);
     assert.deepEqual(file.contacts, [exportedContact]);
@@ -320,7 +316,6 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user } as never,
       first as never,
-      sinon.stub() as never,
     );
     clock.tick(60000);
     for (const list of [offers, messages, experiences, contacts])
@@ -330,7 +325,6 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user } as never,
       second as never,
-      sinon.stub() as never,
     );
     assert.notEqual(
       responseBody(first).exportedAt,
@@ -365,15 +359,15 @@ describe('Member data export controller', () => {
       contacts: (_req, _res, next) => next(),
     });
     const response = mockResponse();
-    const next = sinon.stub();
-    await loaded.download(
-      userAccountServices,
-      { user } as never,
-      response as never,
-      next,
+    await assert.rejects(
+      loaded.download(
+        userAccountServices,
+        { user } as never,
+        response as never,
+      ),
+      TypeError,
     );
     assert.equal(response.body, null);
-    assert.ok(next.firstCall.args[0] instanceof TypeError);
   });
 
   it('returns the current member’s sanitised profile, contacts, and offers', async () => {
@@ -417,7 +411,6 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user: { ...user } } as never,
       response as never,
-      sinon.stub() as never,
     );
 
     response.contentType!.should.equal('application/json');
@@ -499,7 +492,6 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user: { ...user } } as never,
       response as never,
-      sinon.stub() as never,
     );
 
     const body = responseBody(response);
@@ -759,43 +751,40 @@ describe('Member data export controller', () => {
 
   it('passes unexpected export errors to the error handler', async () => {
     const error = new Error('database unavailable');
-    const next = sinon.stub();
     const controller = loadController({
       profile: (req, res, callback) => callback(error),
       contacts: sinon.stub(),
     });
 
-    await controller.download(
-      userAccountServices,
-      { user: { ...user } } as never,
-      mockResponse() as never,
-      next,
+    await assert.rejects(
+      controller.download(
+        userAccountServices,
+        { user: { ...user } } as never,
+        mockResponse() as never,
+      ),
+      error,
     );
-
-    next.calledWith(error).should.be.true();
   });
 
   it('passes unexpected hosting-offer errors to the error handler', async () => {
     const error = new Error('offers unavailable');
-    const next = sinon.stub();
     const controller = loadController({
       profile: (req, res, callback) => callback(),
       contacts: (req, res, callback) => callback(),
       offersError: error,
     });
 
-    await controller.download(
-      userAccountServices,
-      { user: { ...user } } as never,
-      mockResponse() as never,
-      next,
+    await assert.rejects(
+      controller.download(
+        userAccountServices,
+        { user: { ...user } } as never,
+        mockResponse() as never,
+      ),
+      error,
     );
-
-    next.calledWith(error).should.be.true();
   });
 
   it('passes profile middleware response errors to the error handler', async () => {
-    const next = sinon.stub();
     const controller = loadController({
       profile: (_req, response) => {
         response.status(404).send({ message: 'Profile unavailable' });
@@ -803,22 +792,19 @@ describe('Member data export controller', () => {
       contacts: sinon.stub(),
     });
 
-    await controller.download(
-      userAccountServices,
-      { user: { ...user } } as never,
-      mockResponse() as never,
-      next,
+    await assert.rejects(
+      controller.download(
+        userAccountServices,
+        { user: { ...user } } as never,
+        mockResponse() as never,
+      ),
+      { message: 'Profile unavailable', statusCode: 404 },
     );
-
-    const error = next.firstCall.args[0] as Error & { statusCode: number };
-    assert.equal(error.message, 'Profile unavailable');
-    assert.equal(error.statusCode, 404);
   });
 
   it('passes contact middleware response errors without a message to the error handler', async () => {
     for (const body of [{}, null, 'Forbidden']) {
       sinon.restore();
-      const next = sinon.stub();
       const controller = loadController({
         profile: (_req, _response, callback) => callback(),
         contacts: (_req, response) => {
@@ -826,15 +812,33 @@ describe('Member data export controller', () => {
         },
       });
 
-      await controller.download(
+      await assert.rejects(
+        controller.download(
+          userAccountServices,
+          { user: { ...user } } as never,
+          mockResponse() as never,
+        ),
+        { message: '', statusCode: 403 },
+      );
+    }
+  });
+
+  it('passes a rejected contact middleware to the error handler', async () => {
+    const error = new Error('contacts unavailable');
+    const controller = loadController({
+      profile: (_req, _response, callback) => callback(),
+      contacts: async () => {
+        throw error;
+      },
+    });
+
+    await assert.rejects(
+      controller.download(
         userAccountServices,
         { user: { ...user } } as never,
         mockResponse() as never,
-        next,
-      );
-
-      const error = next.firstCall.args[0] as Error & { statusCode: number };
-      assert.deepEqual([error.message, error.statusCode], ['', 403]);
-    }
+      ),
+      error,
+    );
   });
 });

@@ -31,30 +31,29 @@ function filterAndCleanVolunteers(
  * This middleware sends response with an array of users with volunteer role
  * @esmNamed
  */
-export const list = (
+export const list = async (
   _req: Pick<Request, never>,
   res: Response<VolunteersResponse>,
-): void => {
-  User.find<Pick<UserServerRecord, '_id' | 'firstName' | 'username' | 'roles'>>(
-    {
+): Promise<unknown> => {
+  let users;
+  try {
+    users = await User.find<
+      Pick<UserServerRecord, '_id' | 'firstName' | 'username' | 'roles'>
+    >({
       roles: {
         $in: ['volunteer', 'volunteer-alumni'],
       },
-    },
-  )
-    .select('username firstName roles')
-    .sort('firstName username')
-    .limit(500)
-    .then(
-      users => {
-        // Put to two groups based on role
-        const volunteers = filterAndCleanVolunteers(users, 'volunteer');
-        const alumni = filterAndCleanVolunteers(users, 'volunteer-alumni');
-        res.send({
-          volunteers: [...volunteers].sort(() => Math.random() - 0.5),
-          alumni: [...alumni].sort(() => Math.random() - 0.5),
-        });
-      },
-      err => errorService.sendBadRequest(res, err),
-    );
+    })
+      .select('username firstName roles')
+      .sort('firstName username')
+      .limit(500);
+  } catch (err) {
+    return errorService.sendBadRequest(res, err);
+  }
+  const volunteers = filterAndCleanVolunteers(users, 'volunteer');
+  const alumni = filterAndCleanVolunteers(users, 'volunteer-alumni');
+  return res.send({
+    volunteers: [...volunteers].sort(() => Math.random() - 0.5),
+    alumni: [...alumni].sort(() => Math.random() - 0.5),
+  });
 };

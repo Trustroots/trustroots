@@ -105,12 +105,15 @@ interface AuthenticationController {
   verifyMfa(req: AuthRequest, res: AuthResponse): Promise<unknown>;
   session(req: AuthRequest, res: AuthResponse): void;
   signout(req: AuthRequest, res: AuthResponse, next: AuthNext): void;
-  removeOAuthProvider(req: AuthRequest, res: AuthResponse): void;
-  validateEmailToken(req: AuthRequest, res: AuthResponse): void;
-  emailConfirmationDetails(req: AuthRequest, res: AuthResponse): void;
-  cancelEmailChange(req: AuthRequest, res: AuthResponse): void;
-  confirmEmail(req: AuthRequest, res: AuthResponse): void;
-  resendConfirmation(req: AuthRequest, res: AuthResponse): void;
+  removeOAuthProvider(req: AuthRequest, res: AuthResponse): Promise<unknown>;
+  validateEmailToken(req: AuthRequest, res: AuthResponse): Promise<unknown>;
+  emailConfirmationDetails(
+    req: AuthRequest,
+    res: AuthResponse,
+  ): Promise<unknown>;
+  cancelEmailChange(req: AuthRequest, res: AuthResponse): Promise<unknown>;
+  confirmEmail(req: AuthRequest, res: AuthResponse): Promise<unknown>;
+  resendConfirmation(req: AuthRequest, res: AuthResponse): Promise<unknown>;
 }
 
 const service = {} as AuthenticationController;
@@ -467,7 +470,7 @@ service.signin = function (req, res, next) {
             .send({ message: 'Could not start MFA verification.' });
         }
         req.session!.mfaChallenge = mfaService.createChallenge(user);
-        return req.session!.save!(saveError => {
+        return req.session!.save!(async saveError => {
           if (saveError) {
             return res
               .status(503)
@@ -477,21 +480,14 @@ service.signin = function (req, res, next) {
           statService.stat(statsObject, function () {});
           // Advertise passkeys only when this account has one. Do not reveal
           // administrator status for password-valid MFA challenges.
-          return mongoose
+          const found = await mongoose
             .model('MemberPasskey')
             .exists({ user: user._id })
-            .then(found =>
-              res.status(202).json({
-                mfaRequired: true,
-                passkeyAvailable: Boolean(found),
-              }),
-            )
-            .catch(() =>
-              res.status(202).json({
-                mfaRequired: true,
-                passkeyAvailable: false,
-              }),
-            );
+            .catch(() => null);
+          return res.status(202).json({
+            mfaRequired: true,
+            passkeyAvailable: Boolean(found),
+          });
         });
       });
     }
@@ -591,14 +587,12 @@ service.session = function (req, res) {
  */
 service.signout = function (req, res, next) {
   const userId = req.user?._id;
-  req.logout!(function (err) {
+  req.logout!(async function (err) {
     if (err) {
       return next(err);
     }
     if (userId) {
-      return recordActivity({ userId, eventType: 'session_revoked' }).then(() =>
-        res.redirect('/'),
-      );
+      await recordActivity({ userId, eventType: 'session_revoked' });
     }
     return res.redirect('/');
   });
@@ -607,7 +601,7 @@ service.signout = function (req, res, next) {
 /**
  * Remove OAuth provider
  */
-service.removeOAuthProvider = function (req, res) {
+service.removeOAuthProvider = async function (req, res) {
   // Return error if no user
   if (!req.user) {
     return errorService.sendForbidden(res);
@@ -634,32 +628,30 @@ service.removeOAuthProvider = function (req, res) {
     user.markModified('additionalProvidersData');
   }
 
-  user.save().then(
-    function () {
-      req.login!(user, function (err) {
-        if (err) {
-          return res.status(400).send(err);
-        }
+  try {
+    await user.save();
+  } catch (err) {
+    if (isConnectionHistoryWriteConflict(err as Error, user)) {
+      return res
+        .status(409)
+        .send({ message: CONNECTION_HISTORY_CONFLICT_MESSAGE });
+    }
+    return errorService.sendBadRequest(res, err);
+  }
+  req.login!(user, function (err) {
+    if (err) {
+      return res.status(400).send(err);
+    }
 
-        // Remove sensitive data before sending out
-        res.json(userProfile.sanitizeOwnProfile(user));
-      });
-    },
-    function (err: Error) {
-      if (isConnectionHistoryWriteConflict(err, user)) {
-        return res
-          .status(409)
-          .send({ message: CONNECTION_HISTORY_CONFLICT_MESSAGE });
-      }
-      errorService.sendBadRequest(res, err);
-    },
-  );
+    // Remove sensitive data before sending out
+    res.json(userProfile.sanitizeOwnProfile(user));
+  });
 };
 
 /**
  * Cancel a pending change using its link or the signed-in account.
  */
-service.cancelEmailChange = function (req, res) {
+service.cancelEmailChange = async function (req, res) {
   res.set!('Cache-Control', 'no-store');
   const token = req.params?.token;
   if (!token && !req.user) {
@@ -678,91 +670,85 @@ service.cancelEmailChange = function (req, res) {
   const query: QueryFilter<UserServerRecord> = token
     ? emailConfirmationTokenQuery(String(token), new Date())
     : { _id: req.user!._id, emailTemporary: String(req.body!.newEmail) };
-  User.findOneAndUpdate(
-    { ...query, public: true },
-    {
-      $unset: {
-        emailTemporary: 1,
-        emailToken: 1,
-        emailTokenIssuedAt: 1,
-        emailTokenExpires: 1,
+  let user;
+  try {
+    user = await User.findOneAndUpdate(
+      { ...query, public: true },
+      {
+        $unset: {
+          emailTemporary: 1,
+          emailToken: 1,
+          emailTokenIssuedAt: 1,
+          emailTokenExpires: 1,
+        },
       },
-    },
-    // Stryker disable next-line ObjectLiteral,BooleanLiteral: only email is read back, and the update never changes it
-    { new: true },
-  ).then(
-    user => {
-      if (!user) {
-        return res.status(409).send({
-          message:
-            'This email change is no longer pending. Refresh the page to check your account.',
-        });
-      }
-      res.json({ currentEmail: user.email });
-    },
-    () =>
-      res.status(500).send({
-        message: 'Unable to cancel the email change. Please try again.',
-      }),
-  );
+      // Stryker disable next-line ObjectLiteral,BooleanLiteral: only email is read back, and the update never changes it
+      { new: true },
+    );
+  } catch {
+    return res.status(500).send({
+      message: 'Unable to cancel the email change. Please try again.',
+    });
+  }
+  if (!user) {
+    return res.status(409).send({
+      message:
+        'This email change is no longer pending. Refresh the page to check your account.',
+    });
+  }
+  res.json({ currentEmail: user.email });
 };
 
 /** Read confirmation addresses without consuming the link. */
-service.emailConfirmationDetails = function (req, res) {
+service.emailConfirmationDetails = async function (req, res) {
   res.set!('Cache-Control', 'no-store');
-  User.findOne(
-    emailConfirmationTokenQuery(String(req.params!.token), new Date()),
-  )
-    .select(
+  let user;
+  try {
+    user = await User.findOne(
+      emailConfirmationTokenQuery(String(req.params!.token), new Date()),
+    ).select(
       // Stryker disable next-line StringLiteral: the response is built from these three fields alone
       'email emailTemporary public',
-    )
-    .then(
-      user => {
-        if (!user) {
-          return res.status(400).send({
-            message: 'Email confirm token is invalid or has expired.',
-          });
-        }
-        res.json({
-          currentEmail: user.email,
-          newEmail: user.emailTemporary,
-          signup: !user.public,
-        });
-      },
-      () =>
-        res
-          .status(500)
-          .send({ message: 'Unable to load confirmation details.' }),
     );
+  } catch {
+    return res
+      .status(500)
+      .send({ message: 'Unable to load confirmation details.' });
+  }
+  if (!user) {
+    return res.status(400).send({
+      message: 'Email confirm token is invalid or has expired.',
+    });
+  }
+  res.json({
+    currentEmail: user.email,
+    newEmail: user.emailTemporary,
+    signup: !user.public,
+  });
 };
 
 /** Redirect an email link to the confirmation page. */
-service.validateEmailToken = function (req, res) {
+service.validateEmailToken = async function (req, res) {
   const now = new Date();
-  User.findOne(
+  const user = await User.findOne(
     emailConfirmationTokenQuery(String(req.params!.token), now),
-  ).then(
-    (user: UserDocument | null) => {
-      if (!user) {
-        return res.redirect('/confirm-email-invalid');
-      }
-      res.redirect('/confirm-email/' + req.params!.token);
-    },
-    () => res.redirect('/confirm-email-invalid'),
-  );
+  ).catch(() => null);
+  if (!user) {
+    return res.redirect('/confirm-email-invalid');
+  }
+  res.redirect('/confirm-email/' + req.params!.token);
 };
 
 /**
  * Confirm email POST from email token
  */
-service.confirmEmail = function (req, res) {
+service.confirmEmail = async function (req, res) {
   const now = new Date();
   const tokenQuery = emailConfirmationTokenQuery(
     String(req.params!.token),
     now,
   );
-  async function confirm() {
+  try {
     // Stryker disable next-line ArrowFunction: !user treats undefined and null alike
     const user = await User.findOne(tokenQuery).catch(() => null);
     if (!user) {
@@ -890,14 +876,15 @@ service.confirmEmail = function (req, res) {
     });
     result.user = userProfile.sanitizeOwnProfile(modifiedUser);
     res.json(result);
+  } catch (err) {
+    errorService.sendBadRequest(res, err);
   }
-  confirm().catch(err => errorService.sendBadRequest(res, err));
 };
 
 /**
  * Resend email confirmation token
  */
-service.resendConfirmation = function (req, res) {
+service.resendConfirmation = async function (req, res) {
   if (!req.user) {
     return errorService.sendForbidden(res);
   }
@@ -919,7 +906,7 @@ service.resendConfirmation = function (req, res) {
 
   const isEmailChange = !!req.user.public;
 
-  async function resend(): Promise<void> {
+  try {
     const salt = await new Promise<Buffer>((resolve, reject) => {
       crypto.randomBytes(20, (err, buffer) =>
         err ? reject(err) : resolve(buffer),
@@ -937,11 +924,10 @@ service.resendConfirmation = function (req, res) {
       if (isEmailChange) emailService.sendChangeEmailConfirmation(user, done);
       else emailService.sendSignupEmailConfirmation(user, done);
     });
+  } catch (err) {
+    return errorService.sendBadRequest(res, err);
   }
-  resend().then(
-    () => res.json({ message: 'Sent confirmation email.' }),
-    err => errorService.sendBadRequest(res, err),
-  );
+  res.json({ message: 'Sent confirmation email.' });
 };
 
 export default service;

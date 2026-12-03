@@ -62,69 +62,56 @@ function throttle(
   limit = attemptLimit,
   resetOnSuccess = true,
 ) {
-  return function (
+  return async function (
     req: MobileRequest,
     res: Response,
     next: NextFunction,
-  ): void {
+  ): Promise<unknown> {
     const now = new Date();
     const key = attemptKey(req, scope, identityFromRequest(req));
     const expiresAt = new Date(now.getTime() + attemptWindowMs);
 
-    MobileAuthenticationAttempt.deleteOne({
+    await MobileAuthenticationAttempt.deleteOne({
       expiresAt: { $lte: now },
       key,
-    }).then(function () {
-      const increment = function (upsert: boolean): void {
-        MobileAuthenticationAttempt.findOneAndUpdate(
-          { key },
-          {
-            $inc: { count: 1 },
-            $setOnInsert: { expiresAt },
-          },
-          { new: true, setDefaultsOnInsert: true, upsert },
-        ).then(
-          (attempt: Attempt | null) => incremented(null, attempt),
-          (error: DatabaseError) => incremented(error, null),
-        );
-      };
+    });
+    const increment = (upsert: boolean): Promise<Attempt | null> =>
+      MobileAuthenticationAttempt.findOneAndUpdate(
+        { key },
+        {
+          $inc: { count: 1 },
+          $setOnInsert: { expiresAt },
+        },
+        { new: true, setDefaultsOnInsert: true, upsert },
+      );
+    let attempt: Attempt | null;
+    try {
+      attempt = await increment(true);
+    } catch (error) {
+      if ((error as DatabaseError).code !== 11000) throw error;
+      attempt = await increment(false);
+    }
+    if (!attempt) {
+      throw new Error('Authentication attempt was not recorded.');
+    }
+    if (attempt.count > limit) {
+      return res
+        .set('Retry-After', String(attemptWindowMs / 1000))
+        .status(429)
+        .send({
+          code: 'rate_limited',
+          message: 'Too many authentication attempts. Please try again later.',
+        });
+    }
 
-      function incremented(
-        incrementErr: DatabaseError | null,
-        attempt: Attempt | null,
-      ): unknown {
-        if (incrementErr && incrementErr.code === 11000) {
-          return increment(false);
+    if (resetOnSuccess) {
+      res.once('finish', function (): void {
+        if (res.statusCode < 400) {
+          MobileAuthenticationAttempt.deleteOne({ key }).exec();
         }
-        if (incrementErr) {
-          return next(incrementErr);
-        }
-        if (!attempt) {
-          return next(new Error('Authentication attempt was not recorded.'));
-        }
-        if (attempt.count > limit) {
-          return res
-            .set('Retry-After', String(attemptWindowMs / 1000))
-            .status(429)
-            .send({
-              code: 'rate_limited',
-              message:
-                'Too many authentication attempts. Please try again later.',
-            });
-        }
-
-        if (resetOnSuccess) {
-          res.once('finish', function (): void {
-            if (res.statusCode < 400) {
-              MobileAuthenticationAttempt.deleteOne({ key }).exec();
-            }
-          });
-        }
-        return next();
-      }
-
-      return increment(true);
-    }, next);
+      });
+    }
+    return next();
   };
 }
 
@@ -149,10 +136,7 @@ exports.signin = function (
   res: Response,
   next: NextFunction,
 ) {
-  return signinByIp(req, res, function (err) {
-    if (err) return next(err);
-    return signinByAccount(req, res, next);
-  });
+  return signinByIp(req, res, () => signinByAccount(req, res, next));
 };
 
 exports.browserHandoff = throttle(
@@ -180,10 +164,7 @@ exports.refresh = function (
   res: Response,
   next: NextFunction,
 ) {
-  return refreshByIp(req, res, function (err) {
-    if (err) return next(err);
-    return refreshByToken(req, res, next);
-  });
+  return refreshByIp(req, res, () => refreshByToken(req, res, next));
 };
 
 exports.attemptLimit = attemptLimit;

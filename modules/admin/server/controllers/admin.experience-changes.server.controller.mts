@@ -162,107 +162,98 @@ function isDecision(value: unknown): value is AdminExperienceChangeDecision {
 
 const findExperiences: Handler<
   AdminExperienceChangeSearchExperience<Types.ObjectId, Date>[]
-> = async (request, response, next) => {
-  try {
-    const username = String(request.query.username || '').trim();
-    if (!username || username.length > 100) {
-      return response.status(400).json({ message: 'Enter a member username.' });
-    }
-    const member = await User.findOne({ username })
-      .select(
-        // Stryker disable next-line StringLiteral: the projection only limits what is loaded; only _id is read
-        '_id username displayName',
-      )
-      .lean()
-      .exec();
-    if (!member) return response.json([]);
-
-    const experiences = await Experience.find({
-      ...active,
-      $or: [{ userFrom: member._id }, { userTo: member._id }],
-    })
-      .sort({ created: -1 })
-      .limit(100)
-      .populate<Pick<ExperienceWithPopulatedMembers, 'userFrom' | 'userTo'>>(
-        'userFrom userTo',
-        'username displayName',
-      )
-      .lean()
-      .exec();
-    return response.json(
-      experiences.map(experience => ({
-        ...experience,
-        canIssue: canChange(request.user, experience),
-      })),
-    );
-  } catch (error) {
-    return next(error);
+> = async (request, response) => {
+  const username = String(request.query.username || '').trim();
+  if (!username || username.length > 100) {
+    return response.status(400).json({ message: 'Enter a member username.' });
   }
+  const member = await User.findOne({ username })
+    .select(
+      // Stryker disable next-line StringLiteral: the projection only limits what is loaded; only _id is read
+      '_id username displayName',
+    )
+    .lean()
+    .exec();
+  if (!member) return response.json([]);
+
+  const experiences = await Experience.find({
+    ...active,
+    $or: [{ userFrom: member._id }, { userTo: member._id }],
+  })
+    .sort({ created: -1 })
+    .limit(100)
+    .populate<Pick<ExperienceWithPopulatedMembers, 'userFrom' | 'userTo'>>(
+      'userFrom userTo',
+      'username displayName',
+    )
+    .lean()
+    .exec();
+  return response.json(
+    experiences.map(experience => ({
+      ...experience,
+      canIssue: canChange(request.user, experience),
+    })),
+  );
 };
 
 const issueLink: Handler<AdminExperienceChangeLink<Date>> = async (
   request,
   response,
-  next,
 ) => {
-  try {
-    if (!isId(request.params.id)) {
-      return response
-        .status(400)
-        .json({ message: 'Invalid Experience or member.' });
-    }
-    const memberId = bodyField(request.body, 'memberId');
-    if (!isId(memberId)) {
-      return response
-        .status(400)
-        .json({ message: 'Invalid Experience or member.' });
-    }
-    const experience = await Experience.findOne({
-      _id: String(request.params.id),
-      ...active,
-    })
-      .lean()
-      .exec();
-    if (!experience) {
-      return response.status(404).json({ message: 'Experience not found.' });
-    }
-    if (
-      !equals(experience.userFrom, String(memberId)) &&
-      !equals(experience.userTo, String(memberId))
-    ) {
-      return response
-        .status(400)
-        .json({ message: 'Member is not part of this Experience.' });
-    }
-    if (!canChange(request.user, experience)) {
-      return response.status(403).json({ message: OWN_PROFILE_DENIAL });
-    }
-
-    const token = crypto.randomBytes(32).toString('hex');
-    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    await ExperienceChangeLink.findOneAndUpdate(
-      {
-        experience: experience._id,
-        member: new mongoose.Types.ObjectId(String(memberId)),
-      },
-      {
-        tokenHash,
-        expiresAt,
-        issuedBy: request.user._id,
-        createdAt: new Date(),
-      },
-      { upsert: true },
-    ).exec();
-
-    const result: AdminExperienceChangeLink<Date> = {
-      path: `/experiences/${experience._id}/change?secret=${token}`,
-      expiresAt,
-    };
-    return response.status(201).json(result);
-  } catch (error) {
-    return next(error);
+  if (!isId(request.params.id)) {
+    return response
+      .status(400)
+      .json({ message: 'Invalid Experience or member.' });
   }
+  const memberId = bodyField(request.body, 'memberId');
+  if (!isId(memberId)) {
+    return response
+      .status(400)
+      .json({ message: 'Invalid Experience or member.' });
+  }
+  const experience = await Experience.findOne({
+    _id: String(request.params.id),
+    ...active,
+  })
+    .lean()
+    .exec();
+  if (!experience) {
+    return response.status(404).json({ message: 'Experience not found.' });
+  }
+  if (
+    !equals(experience.userFrom, String(memberId)) &&
+    !equals(experience.userTo, String(memberId))
+  ) {
+    return response
+      .status(400)
+      .json({ message: 'Member is not part of this Experience.' });
+  }
+  if (!canChange(request.user, experience)) {
+    return response.status(403).json({ message: OWN_PROFILE_DENIAL });
+  }
+
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  await ExperienceChangeLink.findOneAndUpdate(
+    {
+      experience: experience._id,
+      member: new mongoose.Types.ObjectId(String(memberId)),
+    },
+    {
+      tokenHash,
+      expiresAt,
+      issuedBy: request.user._id,
+      createdAt: new Date(),
+    },
+    { upsert: true },
+  ).exec();
+
+  const result: AdminExperienceChangeLink<Date> = {
+    path: `/experiences/${experience._id}/change?secret=${token}`,
+    expiresAt,
+  };
+  return response.status(201).json(result);
 };
 
 function queuedRequests(
@@ -345,166 +336,158 @@ function canApprove(
 
 const listRequests: Handler<
   AdminExperienceChangeRequest<Types.ObjectId, Date>[]
-> = async (request, response, next) => {
-  try {
-    // Keep pending reviews and recent approvals in separate limited queries so
-    // a full page of approvals cannot hide a review that is still waiting.
-    const [pending, approved] = await Promise.all([
-      queuedRequests({ active: true }, { createdAt: 1 }),
-      queuedRequests(
-        {
-          kind: 'edit',
-          status: 'approved',
-          reviewedAt: {
-            $gte: new Date(Date.now() - APPROVED_EDIT_VISIBILITY_MS),
-          },
+> = async (request, response) => {
+  // Keep pending reviews and recent approvals in separate limited queries so
+  // a full page of approvals cannot hide a review that is still waiting.
+  const [pending, approved] = await Promise.all([
+    queuedRequests({ active: true }, { createdAt: 1 }),
+    queuedRequests(
+      {
+        kind: 'edit',
+        status: 'approved',
+        reviewedAt: {
+          $gte: new Date(Date.now() - APPROVED_EDIT_VISIBILITY_MS),
         },
-        { reviewedAt: -1 },
+      },
+      { reviewedAt: -1 },
+    ),
+  ]);
+  const result = [...pending, ...approved];
+  return response.json(
+    result.map(changeRequest => ({
+      ...changeRequest,
+      canReview: canChange(request.user, changeRequest.experience),
+      canApprove: canApprove(
+        request.user,
+        changeRequest,
+        changeRequest.experience,
       ),
-    ]);
-    const result = [...pending, ...approved];
-    return response.json(
-      result.map(changeRequest => ({
-        ...changeRequest,
-        canReview: canChange(request.user, changeRequest.experience),
-        canApprove: canApprove(
-          request.user,
-          changeRequest,
-          changeRequest.experience,
-        ),
-      })),
-    );
-  } catch (error) {
-    return next(error);
-  }
+    })),
+  );
 };
 
 const decide: Handler<
   AdminExperienceChangeDecisionResult<Types.ObjectId>
-> = async (request, response, next) => {
-  try {
-    if (!isId(request.params.id)) {
-      return response.status(400).json({ message: 'Invalid review decision.' });
-    }
-    const suppliedDecision = bodyField(request.body, 'decision');
-    if (!isDecision(suppliedDecision)) {
-      return response.status(400).json({ message: 'Invalid review decision.' });
-    }
-    const decision = String(suppliedDecision);
-    const pendingRequest = await ExperienceChangeRequest.findOne({
-      _id: String(request.params.id),
-      status:
-        decision === 'approve' ? { $in: ['pending', 'processing'] } : 'pending',
-      active: true,
-    }).exec();
-    if (!pendingRequest) {
-      return response
-        .status(409)
-        .json({ message: 'This request is no longer pending.' });
-    }
-    const parties = await Experience.findById(pendingRequest.experience)
-      .select(
-        // Stryker disable next-line StringLiteral: the projection only limits what is loaded; only the parties are read
-        'userFrom userTo',
-      )
-      .lean<ExperienceParties | null>()
-      .exec();
-    if (!canChange(request.user, parties)) {
-      return response.status(403).json({ message: OWN_PROFILE_DENIAL });
-    }
-    if (
-      decision === 'approve' &&
-      !canApprove(request.user, pendingRequest, parties)
-    ) {
-      return response.status(403).json({ message: ISSUER_DENIAL });
-    }
-
-    const rejecting = decision === 'reject';
-    let changeRequest = await ExperienceChangeRequest.findOneAndUpdate(
-      {
-        _id: String(request.params.id),
-        active: true,
-        $or: rejecting
-          ? [{ status: 'pending' }]
-          : [
-              { status: 'pending' },
-              { status: 'processing', reviewedAt: { $exists: false } },
-            ],
-      },
-      {
-        $set: {
-          status: rejecting ? 'rejected' : 'processing',
-          active: !rejecting,
-          reviewedAt: new Date(),
-          reviewedBy: request.user._id,
-        },
-      },
-      { new: true },
+> = async (request, response) => {
+  if (!isId(request.params.id)) {
+    return response.status(400).json({ message: 'Invalid review decision.' });
+  }
+  const suppliedDecision = bodyField(request.body, 'decision');
+  if (!isDecision(suppliedDecision)) {
+    return response.status(400).json({ message: 'Invalid review decision.' });
+  }
+  const decision = String(suppliedDecision);
+  const pendingRequest = await ExperienceChangeRequest.findOne({
+    _id: String(request.params.id),
+    status:
+      decision === 'approve' ? { $in: ['pending', 'processing'] } : 'pending',
+    active: true,
+  }).exec();
+  if (!pendingRequest) {
+    return response
+      .status(409)
+      .json({ message: 'This request is no longer pending.' });
+  }
+  const parties = await Experience.findById(pendingRequest.experience)
+    .select(
+      // Stryker disable next-line StringLiteral: the projection only limits what is loaded; only the parties are read
+      'userFrom userTo',
     )
+    .lean<ExperienceParties | null>()
+    .exec();
+  if (!canChange(request.user, parties)) {
+    return response.status(403).json({ message: OWN_PROFILE_DENIAL });
+  }
+  if (
+    decision === 'approve' &&
+    !canApprove(request.user, pendingRequest, parties)
+  ) {
+    return response.status(403).json({ message: ISSUER_DENIAL });
+  }
+
+  const rejecting = decision === 'reject';
+  let changeRequest = await ExperienceChangeRequest.findOneAndUpdate(
+    {
+      _id: String(request.params.id),
+      active: true,
+      $or: rejecting
+        ? [{ status: 'pending' }]
+        : [
+            { status: 'pending' },
+            { status: 'processing', reviewedAt: { $exists: false } },
+          ],
+    },
+    {
+      $set: {
+        status: rejecting ? 'rejected' : 'processing',
+        active: !rejecting,
+        reviewedAt: new Date(),
+        reviewedBy: request.user._id,
+      },
+    },
+    { new: true },
+  )
+    .lean<ChangeRequestRecord | null>()
+    .exec();
+  if (!changeRequest && !rejecting) {
+    changeRequest = await ExperienceChangeRequest.findOne({
+      _id: String(request.params.id),
+      status: 'processing',
+      active: true,
+    })
       .lean<ChangeRequestRecord | null>()
       .exec();
-    if (!changeRequest && !rejecting) {
-      changeRequest = await ExperienceChangeRequest.findOne({
-        _id: String(request.params.id),
-        status: 'processing',
-        active: true,
-      })
-        .lean<ChangeRequestRecord | null>()
-        .exec();
-    }
-    if (!changeRequest) {
-      return response.status(409).json({
-        message: 'This request is no longer pending. Refresh the review queue.',
-      });
-    }
-    if (rejecting)
-      return response.json({ _id: changeRequest._id, status: 'rejected' });
-
-    // Keep processing on uncertain failures. The marker and content are written
-    // atomically to one document, so even a lost response is safe to retry.
-    const update =
-      changeRequest.kind === 'remove'
-        ? {
-            removedAt: changeRequest.reviewedAt,
-            removedBy: changeRequest.reviewedBy,
-          }
-        : editUpdate(changeRequest.proposed);
-    const result = await Experience.updateOne(
-      {
-        _id: changeRequest.experience,
-        ...active,
-        appliedChangeRequests: { $ne: changeRequest._id },
-      },
-      { $set: update, $addToSet: { appliedChangeRequests: changeRequest._id } },
-    ).exec();
-    if (
-      // Stryker disable next-line ConditionalExpression: a matched update has just added the id, so the exists() fallback agrees
-      result.matchedCount !== 1 &&
-      !(await Experience.exists({
-        _id: changeRequest.experience,
-        appliedChangeRequests: changeRequest._id,
-      }))
-    ) {
-      await ExperienceChangeRequest.updateOne(
-        { _id: changeRequest._id, status: 'processing' },
-        {
-          $set: { status: 'pending' },
-          $unset: { reviewedAt: 1, reviewedBy: 1 },
-        },
-      ).exec();
-      return response.status(409).json({
-        message:
-          'This Experience is no longer available. Reject this request to close it.',
-      });
-    }
-    await ExperienceChangeRequest.updateOne(
-      { _id: changeRequest._id, status: 'processing', active: true },
-      { $set: { status: 'approved', active: false } },
-    ).exec();
-    return response.json({ _id: changeRequest._id, status: 'approved' });
-  } catch (error) {
-    return next(error);
   }
+  if (!changeRequest) {
+    return response.status(409).json({
+      message: 'This request is no longer pending. Refresh the review queue.',
+    });
+  }
+  if (rejecting)
+    return response.json({ _id: changeRequest._id, status: 'rejected' });
+
+  // Keep processing on uncertain failures. The marker and content are written
+  // atomically to one document, so even a lost response is safe to retry.
+  const update =
+    changeRequest.kind === 'remove'
+      ? {
+          removedAt: changeRequest.reviewedAt,
+          removedBy: changeRequest.reviewedBy,
+        }
+      : editUpdate(changeRequest.proposed);
+  const result = await Experience.updateOne(
+    {
+      _id: changeRequest.experience,
+      ...active,
+      appliedChangeRequests: { $ne: changeRequest._id },
+    },
+    { $set: update, $addToSet: { appliedChangeRequests: changeRequest._id } },
+  ).exec();
+  if (
+    // Stryker disable next-line ConditionalExpression: a matched update has just added the id, so the exists() fallback agrees
+    result.matchedCount !== 1 &&
+    !(await Experience.exists({
+      _id: changeRequest.experience,
+      appliedChangeRequests: changeRequest._id,
+    }))
+  ) {
+    await ExperienceChangeRequest.updateOne(
+      { _id: changeRequest._id, status: 'processing' },
+      {
+        $set: { status: 'pending' },
+        $unset: { reviewedAt: 1, reviewedBy: 1 },
+      },
+    ).exec();
+    return response.status(409).json({
+      message:
+        'This Experience is no longer available. Reject this request to close it.',
+    });
+  }
+  await ExperienceChangeRequest.updateOne(
+    { _id: changeRequest._id, status: 'processing', active: true },
+    { $set: { status: 'approved', active: false } },
+  ).exec();
+  return response.json({ _id: changeRequest._id, status: 'approved' });
 };
 
 function editUpdate(

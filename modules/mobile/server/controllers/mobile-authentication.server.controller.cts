@@ -181,52 +181,44 @@ async function signin(req: BodyRequest, res: Response, next: Next) {
     !password ||
     password.length > 1024
   ) {
-    try {
-      await passwordHashing.verifyPassword(
-        password.length > 1024 ? '' : password,
-        null,
-        null,
-      );
-      return unauthorised(res);
-    } catch (error) {
-      return next(error);
-    }
+    await passwordHashing.verifyPassword(
+      password.length > 1024 ? '' : password,
+      null,
+      null,
+    );
+    return unauthorised(res);
   }
 
-  try {
-    const user = await User.findOne({
-      $or: [{ username }, { email: username }],
-    });
-    if (!user || !isActiveMember(user)) {
-      await passwordHashing.verifyPassword(password, null, null);
-      return unauthorised(res);
-    }
-    if (!(await user.authenticate(password))) {
-      return unauthorised(res);
-    }
-    if (user.mfaEnabled === true) {
-      const platform = req.body.nativeMfaPlatform;
-      if (platform === 'android' || platform === 'ios') {
-        return noStore(res)
-          .status(409)
-          .json(await mobileMfa.start(platform, user));
-      }
-      return noStore(res).status(403).json({
-        code: 'web_sign_in_required',
-        message:
-          'Sign in on the Trustroots website to complete two-factor authentication.',
-      });
-    }
-    return mobileSession.create(user, function (sessionErr, tokens) {
-      if (sessionErr) return next(sessionErr);
-      return noStore(res).json({
-        ...tokens,
-        member: mobileMember.currentMember(user),
-      });
-    });
-  } catch (error) {
-    return next(error);
+  const user = await User.findOne({
+    $or: [{ username }, { email: username }],
+  });
+  if (!user || !isActiveMember(user)) {
+    await passwordHashing.verifyPassword(password, null, null);
+    return unauthorised(res);
   }
+  if (!(await user.authenticate(password))) {
+    return unauthorised(res);
+  }
+  if (user.mfaEnabled === true) {
+    const platform = req.body.nativeMfaPlatform;
+    if (platform === 'android' || platform === 'ios') {
+      return noStore(res)
+        .status(409)
+        .json(await mobileMfa.start(platform, user));
+    }
+    return noStore(res).status(403).json({
+      code: 'web_sign_in_required',
+      message:
+        'Sign in on the Trustroots website to complete two-factor authentication.',
+    });
+  }
+  return mobileSession.create(user, function (sessionErr, tokens) {
+    if (sessionErr) return next(sessionErr);
+    return noStore(res).json({
+      ...tokens,
+      member: mobileMember.currentMember(user),
+    });
+  });
 }
 
 function refresh(req: BodyRequest, res: Response, next: Next) {

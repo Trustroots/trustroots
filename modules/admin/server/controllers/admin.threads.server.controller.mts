@@ -62,121 +62,124 @@ export const getThreads = async (
   )
     return errorService.sendInvalidId(res);
 
-  Thread.aggregate<ThreadResult>([
-    {
-      // Latest message in thread is either from, or to user
-      $match: {
-        $or: [
-          {
-            userFrom: new mongoose.Types.ObjectId(userId),
-          },
+  try {
+    const threads = await Thread.aggregate<ThreadResult>([
+      {
+        // Latest message in thread is either from, or to user
+        $match: {
+          $or: [
+            {
+              userFrom: new mongoose.Types.ObjectId(userId),
+            },
 
-          {
-            userTo: new mongoose.Types.ObjectId(userId),
-          },
-        ],
+            {
+              userTo: new mongoose.Types.ObjectId(userId),
+            },
+          ],
+        },
       },
-    },
-    {
-      $lookup: {
-        from: 'users',
-        localField: 'userTo',
-        foreignField: '_id',
-        as: 'userToProfile',
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'userTo',
+          foreignField: '_id',
+          as: 'userToProfile',
+        },
       },
-    },
-    {
-      $lookup: {
-        from: 'users',
-        localField: 'userFrom',
-        foreignField: '_id',
-        as: 'userFromProfile',
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'userFrom',
+          foreignField: '_id',
+          as: 'userFromProfile',
+        },
       },
-    },
-    {
-      $lookup: {
-        from: 'messages',
-        let: { from: '$userFrom', to: '$userTo' },
-        pipeline: [
-          {
-            $match: {
-              $expr: {
-                $or: [
-                  {
-                    $and: [
-                      { $eq: ['$userFrom', '$$from'] },
-                      { $eq: ['$userTo', '$$to'] },
-                    ],
-                  },
-                  {
-                    $and: [
-                      { $eq: ['$userFrom', '$$to'] },
-                      { $eq: ['$userTo', '$$from'] },
-                    ],
-                  },
-                ],
+      {
+        $lookup: {
+          from: 'messages',
+          let: { from: '$userFrom', to: '$userTo' },
+          pipeline: [
+            {
+              $match: {
+                $expr: {
+                  $or: [
+                    {
+                      $and: [
+                        { $eq: ['$userFrom', '$$from'] },
+                        { $eq: ['$userTo', '$$to'] },
+                      ],
+                    },
+                    {
+                      $and: [
+                        { $eq: ['$userFrom', '$$to'] },
+                        { $eq: ['$userTo', '$$from'] },
+                      ],
+                    },
+                  ],
+                },
               },
             },
-          },
-          {
-            $group: {
-              _id: null,
-              firstMessage: { $min: '$created' },
-              lastMessage: { $max: '$created' },
+            {
+              $group: {
+                _id: null,
+                firstMessage: { $min: '$created' },
+                lastMessage: { $max: '$created' },
+              },
             },
+          ],
+          as: 'messageDates',
+        },
+      },
+      {
+        $lookup: {
+          from: 'referencethreads',
+          localField: '_id',
+          foreignField: 'thread',
+          as: 'votes',
+        },
+      },
+      {
+        $project: {
+          _id: 1,
+          userFrom: 1,
+          userTo: 1,
+          read: 1,
+          updated: 1,
+          firstMessage: {
+            $ifNull: [
+              { $arrayElemAt: ['$messageDates.firstMessage', 0] },
+              null,
+            ],
           },
-        ],
-        as: 'messageDates',
-      },
-    },
-    {
-      $lookup: {
-        from: 'referencethreads',
-        localField: '_id',
-        foreignField: 'thread',
-        as: 'votes',
-      },
-    },
-    {
-      $project: {
-        _id: 1,
-        userFrom: 1,
-        userTo: 1,
-        read: 1,
-        updated: 1,
-        firstMessage: {
-          $ifNull: [{ $arrayElemAt: ['$messageDates.firstMessage', 0] }, null],
+          lastMessage: {
+            $ifNull: [{ $arrayElemAt: ['$messageDates.lastMessage', 0] }, null],
+          },
+          'votes._id': 1,
+          'votes.userFrom': 1,
+          'votes.userTo': 1,
+          'votes.reference': 1,
+          'votes.created': 1,
+          'userToProfile._id': 1,
+          'userToProfile.username': 1,
+          'userToProfile.displayName': 1,
+          ...(req.user?.roles?.includes('admin')
+            ? { 'userToProfile.email': 1 }
+            : {}),
+          'userFromProfile._id': 1,
+          'userFromProfile.username': 1,
+          'userFromProfile.displayName': 1,
         },
-        lastMessage: {
-          $ifNull: [{ $arrayElemAt: ['$messageDates.lastMessage', 0] }, null],
+      },
+      {
+        $sort: {
+          updated: -1,
         },
-        'votes._id': 1,
-        'votes.userFrom': 1,
-        'votes.userTo': 1,
-        'votes.reference': 1,
-        'votes.created': 1,
-        'userToProfile._id': 1,
-        'userToProfile.username': 1,
-        'userToProfile.displayName': 1,
-        ...(req.user?.roles?.includes('admin')
-          ? { 'userToProfile.email': 1 }
-          : {}),
-        'userFromProfile._id': 1,
-        'userFromProfile.username': 1,
-        'userFromProfile.displayName': 1,
       },
-    },
-    {
-      $sort: {
-        updated: -1,
-      },
-    },
-  ])
-    .exec()
-    .then(
-      (threads: ThreadResult[]) => res.send(threads),
-      (err: Error) => errorService.sendBadRequest(res, err),
-    );
+    ]).exec();
+    return res.send(threads);
+  } catch (err) {
+    return errorService.sendBadRequest(res, err);
+  }
 };
 export default {
   getThreads,

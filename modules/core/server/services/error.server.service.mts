@@ -162,8 +162,10 @@ export function errorResponse(
   log('error', 'API error response', err);
 
   // Construct error response
+  // Errors that carry a status are meant for the client; anything else is
+  // unexpected, so only a validation message or the default goes out.
   const errorResponse: ErrorBody = {
-    message: err.message || defaultErrorMessage,
+    message: err.status && err.message ? err.message : getErrorMessage(err),
   };
 
   // In development mode, pass the error with the response

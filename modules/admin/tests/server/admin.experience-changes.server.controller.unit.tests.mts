@@ -96,7 +96,9 @@ describe('Admin Experience changes controller', () => {
       error => {
         result.error = error;
       },
-    );
+    ).catch(error => {
+      result.error = error;
+    });
     return result;
   }
 

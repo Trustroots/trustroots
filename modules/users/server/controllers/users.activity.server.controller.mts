@@ -1,4 +1,4 @@
-import type { NextFunction, Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import mongoose, { type QueryFilter, type Types } from 'mongoose';
 import type { AccountActivityEventType } from '../../shared/account-activity.ts';
 
@@ -47,11 +47,7 @@ function decodeCursor(value: string) {
   }
 }
 
-export async function list(
-  req: ActivityRequest,
-  res: Response,
-  next: NextFunction,
-) {
+export async function list(req: ActivityRequest, res: Response) {
   res.set('Cache-Control', 'no-store');
   res.vary('Cookie');
   if (!req.user) return res.sendStatus(403);
@@ -71,41 +67,37 @@ export async function list(
     return res.status(400).json({ message: 'Invalid activity cursor.' });
   }
 
-  try {
-    const filter: QueryFilter<ActivityRecord> = {
-      user: req.user._id,
-      createdAt: { $gte: new Date(Date.now() - getRetentionWindowMs()) },
-    };
-    if (cursor) {
-      const cursorDate = new Date(Number(cursor.createdAt));
-      const cursorId = String(cursor.id);
-      filter.$and = [
-        {
-          $or: [
-            { createdAt: { $lt: cursorDate } },
-            { createdAt: cursorDate, _id: { $lt: cursorId } },
-          ],
-        },
-      ];
-    }
-    const events = await mongoose
-      .model<ActivityRecord>('AccountActivity')
-      .find(filter)
-      .sort({ createdAt: -1, _id: -1 })
-      .limit(limit + 1)
-      .select('_id eventType createdAt')
-      .lean()
-      .exec();
-    const hasMore = events.length > limit;
-    const page = events.slice(0, limit);
-    return res.json({
-      events: page.map(({ eventType, createdAt }) => ({
-        eventType,
-        createdAt,
-      })),
-      nextCursor: hasMore ? encodeCursor(page[page.length - 1]) : null,
-    });
-  } catch (error) {
-    return next(error);
+  const filter: QueryFilter<ActivityRecord> = {
+    user: req.user._id,
+    createdAt: { $gte: new Date(Date.now() - getRetentionWindowMs()) },
+  };
+  if (cursor) {
+    const cursorDate = new Date(Number(cursor.createdAt));
+    const cursorId = String(cursor.id);
+    filter.$and = [
+      {
+        $or: [
+          { createdAt: { $lt: cursorDate } },
+          { createdAt: cursorDate, _id: { $lt: cursorId } },
+        ],
+      },
+    ];
   }
+  const events = await mongoose
+    .model<ActivityRecord>('AccountActivity')
+    .find(filter)
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(limit + 1)
+    .select('_id eventType createdAt')
+    .lean()
+    .exec();
+  const hasMore = events.length > limit;
+  const page = events.slice(0, limit);
+  return res.json({
+    events: page.map(({ eventType, createdAt }) => ({
+      eventType,
+      createdAt,
+    })),
+    nextCursor: hasMore ? encodeCursor(page[page.length - 1]) : null,
+  });
 }

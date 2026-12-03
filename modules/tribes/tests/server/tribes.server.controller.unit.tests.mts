@@ -379,14 +379,16 @@ describe('Tribes controller unit tests', () => {
       const error = new Error('Assignments unavailable');
       sinon.stub(Tribe, 'findById').throws(error);
       const next = sinon.spy();
-      await tribesController.getTribe(
-        {
-          tribe: { _id: new mongoose.Types.ObjectId() },
-          user: { _id: new mongoose.Types.ObjectId(), public: true },
-        },
-        deferredResponse(),
-        next,
-      );
+      await tribesController
+        .getTribe(
+          {
+            tribe: { _id: new mongoose.Types.ObjectId() },
+            user: { _id: new mongoose.Types.ObjectId(), public: true },
+          },
+          deferredResponse(),
+          next,
+        )
+        .catch(next);
       sinon.assert.calledOnceWithExactly(next, error);
     });
   });
@@ -572,15 +574,17 @@ describe('Tribes controller unit tests', () => {
       };
       const next = sinon.stub();
 
-      await tribesController.listMembers(
-        findDiscoveryOfferLocations,
-        {
-          user: { _id: new mongoose.Types.ObjectId() },
-          tribe: { _id: new mongoose.Types.ObjectId() },
-        },
-        res,
-        next,
-      );
+      await tribesController
+        .listMembers(
+          findDiscoveryOfferLocations,
+          {
+            user: { _id: new mongoose.Types.ObjectId() },
+            tribe: { _id: new mongoose.Types.ObjectId() },
+          },
+          res,
+          next,
+        )
+        .catch(next);
 
       status.should.equal(403);
       next.called.should.be.false();
@@ -631,15 +635,17 @@ describe('Tribes controller unit tests', () => {
       const next = sinon.stub();
       const res = deferredResponse();
 
-      await tribesController.listMembers(
-        findDiscoveryOfferLocations,
-        {
-          user: { _id: userId, member: [{ tribe: tribeId }], blocked: [] },
-          tribe: { _id: tribeId },
-        },
-        res,
-        next,
-      );
+      await tribesController
+        .listMembers(
+          findDiscoveryOfferLocations,
+          {
+            user: { _id: userId, member: [{ tribe: tribeId }], blocked: [] },
+            tribe: { _id: tribeId },
+          },
+          res,
+          next,
+        )
+        .catch(next);
 
       next.calledOnceWithExactly(error).should.be.true();
     });
@@ -675,12 +681,14 @@ describe('Tribes controller unit tests', () => {
       hosts: unknown[];
     }>();
     const next = sinon.stub();
-    await tribesController.listConnections(
-      findDiscoveryOfferLocations,
-      { user: { _id: self } },
-      response,
-      next,
-    );
+    await tribesController
+      .listConnections(
+        findDiscoveryOfferLocations,
+        { user: { _id: self } },
+        response,
+        next,
+      )
+      .catch(next);
     assert.equal(next.callCount, 0);
     assert.deepEqual(contacts.firstCall.args, [
       'userTo',
@@ -717,12 +725,14 @@ describe('Tribes controller unit tests', () => {
     const error = new Error('connection discovery failed');
     sinon.stub(Contact, 'distinct').throws(error);
     const next = sinon.stub();
-    await tribesController.listConnections(
-      findDiscoveryOfferLocations,
-      { user: { _id: new mongoose.Types.ObjectId() } },
-      deferredResponse(),
-      next,
-    );
+    await tribesController
+      .listConnections(
+        findDiscoveryOfferLocations,
+        { user: { _id: new mongoose.Types.ObjectId() } },
+        deferredResponse(),
+        next,
+      )
+      .catch(next);
     next.calledOnceWithExactly(error).should.be.true();
   });
 });

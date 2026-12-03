@@ -977,7 +977,7 @@ service.threadByUser = function (
       select: messageFields,
       populate: userMiniService.miniUserPopulate('userFrom userTo'),
     },
-    function (err, data) {
+    async function (err, data) {
       if (err) {
         return errorService.sendBadRequest(res, err);
       }
@@ -1016,18 +1016,21 @@ service.threadByUser = function (
       if (receivedIds.length === 0) {
         return continueWithMessages();
       }
-      Promise.all([
-        Message.updateMany(
-          { _id: { $in: receivedIds }, userTo: user._id },
-          { $set: { read: true } },
-        ),
-        Thread.updateMany(
-          { userTo: user._id, message: { $in: receivedIds } },
-          { $set: { read: true } },
-        ),
-      ]).then(continueWithMessages, error =>
-        errorService.sendBadRequest(res, error),
-      );
+      try {
+        await Promise.all([
+          Message.updateMany(
+            { _id: { $in: receivedIds }, userTo: user._id },
+            { $set: { read: true } },
+          ),
+          Thread.updateMany(
+            { userTo: user._id, message: { $in: receivedIds } },
+            { $set: { read: true } },
+          ),
+        ]);
+      } catch (error) {
+        return errorService.sendBadRequest(res, error);
+      }
+      continueWithMessages();
     },
   );
 };
@@ -1036,7 +1039,7 @@ service.threadByUser = function (
  * Mark set of messages as read
  * Works only for currently logged in user's messages
  */
-service.markRead = function (req, res) {
+service.markRead = async function (req, res) {
   const user = authenticatedUser(req);
   if (!user) {
     return errorService.sendForbidden(res);
@@ -1056,47 +1059,43 @@ service.markRead = function (req, res) {
   const validatedMessageIds: string[] = [];
   for (const id of messageIds) validatedMessageIds.push(String(id));
   // Mark messages read
-  Message.updateMany(prepareMarkReadSelector(validatedMessageIds, user.id), {
-    read: true,
-  })
-    .then(() =>
-      Thread.updateMany(
-        { userTo: user._id, message: { $in: validatedMessageIds } },
-        { $set: { read: true } },
-      ),
-    )
-    .then(
-      () => res.status(200).send(prepareMarkReadResponse()),
-      (err: Error) => errorService.sendBadRequest(res, err),
+  try {
+    await Message.updateMany(
+      prepareMarkReadSelector(validatedMessageIds, user.id),
+      { read: true },
     );
+    await Thread.updateMany(
+      { userTo: user._id, message: { $in: validatedMessageIds } },
+      { $set: { read: true } },
+    );
+  } catch (err) {
+    return errorService.sendBadRequest(res, err);
+  }
+  return res.status(200).send(prepareMarkReadResponse());
 };
 
 /**
  * Get unread message count for currently logged in user
  */
-service.messagesCount = function (req, res) {
+service.messagesCount = async function (req, res) {
   const user = authenticatedUser(req);
   if (!user) {
     return errorService.sendForbidden(res);
   }
-  Thread.countDocuments(
-    excludeBlockedUsers(
-      {
-        read: false,
-        userTo: user._id,
-      },
-      user,
-    ),
-  ).then(
-    unreadCount => res.json(prepareUnreadMessageCount(unreadCount)),
-    (err: Error) => errorService.sendBadRequest(res, err),
-  );
+  try {
+    const unreadCount = await Thread.countDocuments(
+      excludeBlockedUsers({ read: false, userTo: user._id }, user),
+    );
+    return res.json(prepareUnreadMessageCount(unreadCount));
+  } catch (err) {
+    return errorService.sendBadRequest(res, err);
+  }
 };
 
 /**
  * Sync endpoint used by mobile messenger
  */
-service.sync = function (req, res) {
+service.sync = async function (req, res) {
   const user = authenticatedUser(req);
   if (!user) {
     return errorService.sendForbidden(res);
@@ -1194,10 +1193,11 @@ service.sync = function (req, res) {
       .exec();
     return { messages: Object.fromEntries(groupedMessages), users };
   }
-  collect().then(
-    data => res.json(data),
-    err => errorService.sendBadRequest(res, err),
-  );
+  try {
+    return res.json(await collect());
+  } catch (err) {
+    return errorService.sendBadRequest(res, err);
+  }
 };
 
 /**
