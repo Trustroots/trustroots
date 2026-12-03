@@ -5,6 +5,7 @@ import type {
   MarkMessagesReadResponse,
   MessageMember,
   MessagePayload,
+  MessageTemplates,
   MessageThreadSummary,
   PreviewMessageRequest,
   PreviewMessageResponse,
@@ -85,4 +86,15 @@ export async function previewMessage(content: string): Promise<string> {
     payload,
   );
   return data.content;
+}
+
+export async function fetchMessageTemplates(): Promise<MessageTemplates> {
+  const { data } = await axios.get<MessageTemplates>('/api/message-templates');
+  return data;
+}
+
+export async function saveMessageTemplates(
+  templates: MessageTemplates,
+): Promise<void> {
+  await axios.put('/api/message-templates', templates);
 }

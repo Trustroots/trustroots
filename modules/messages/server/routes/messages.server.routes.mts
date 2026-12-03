@@ -1,6 +1,10 @@
 import type { Application } from 'express';
 import messagesPolicy from '../policies/messages.server.policy.mts';
 import messages from '../controllers/messages.server.controller.mts';
+import {
+  getMessageTemplates,
+  saveMessageTemplates,
+} from '../controllers/message-templates.server.controller.mts';
 
 function register(app: Application): void {
   app
@@ -29,6 +33,12 @@ function register(app: Application): void {
     .route('/api/messages-preview')
     .all(messagesPolicy.isAllowed)
     .post(messages.preview);
+
+  app
+    .route('/api/message-templates')
+    .all(messagesPolicy.isAllowed)
+    .get(getMessageTemplates)
+    .put(saveMessageTemplates);
 
   // Finish by binding the message middleware
   app.param('messageUserId', (req, res, next, userId) =>

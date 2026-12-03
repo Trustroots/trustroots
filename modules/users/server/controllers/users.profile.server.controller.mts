@@ -1002,6 +1002,7 @@ function sanitizeProfile(
   // Stryker restore BlockStatement
   // Username history is visible only through the dedicated admin endpoint.
   delete profile.usernameHistory;
+  delete profile.messageTemplates;
 
   profile.isGreeter = profile.roles!.includes('welcome-team');
 

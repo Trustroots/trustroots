@@ -421,6 +421,10 @@ const UserSchema = new Schema<
     type: Date,
   },
   safetyPageVisited: { type: Boolean, select: false },
+  messageTemplates: {
+    type: new Schema({ hosting: String, travelling: String }, { _id: false }),
+    select: false,
+  },
   // Keyed identifier of the current client address; no history is kept.
   lastIpHash: {
     type: String,

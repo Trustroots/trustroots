@@ -3,6 +3,8 @@ import axios from 'axios';
 
 import {
   fetchMessages,
+  fetchMessageTemplates,
+  saveMessageTemplates,
   fetchThreads,
   markRead,
   previewMessage,
@@ -28,6 +30,19 @@ afterEach(() => {
 });
 
 describe('messages api', () => {
+  it('loads and saves the signed-in member’s templates', async () => {
+    const templates = { hosting: 'Use the side gate', travelling: '' };
+    mockedAxios.get.mockResolvedValueOnce({ data: templates });
+    await expect(fetchMessageTemplates()).resolves.toEqual(templates);
+    expect(mockedAxios.get).toHaveBeenCalledWith('/api/message-templates');
+
+    await saveMessageTemplates(templates);
+    expect(mockedAxios.put).toHaveBeenCalledWith(
+      '/api/message-templates',
+      templates,
+    );
+  });
+
   it('formats a draft without sending it', async () => {
     mockedAxios.post.mockResolvedValueOnce({
       data: { content: '<p>Draft</p>' },

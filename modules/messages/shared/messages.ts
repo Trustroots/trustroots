@@ -29,6 +29,13 @@ export interface MarkMessagesReadRequest {
   messageIds: string[];
 }
 
+export const messageTemplateMaxLength = 2000;
+
+export interface MessageTemplates {
+  hosting: string;
+  travelling: string;
+}
+
 export interface PreviewMessageRequest {
   content: string;
 }

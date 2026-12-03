@@ -2880,6 +2880,29 @@ const features = [
     ],
   },
   {
+    id: 'messages.private-templates',
+    area: AREA.messages,
+    status: STATUS.active,
+    description: 'Members can reuse their private templates in message drafts.',
+    roles: ['confirmed-member'],
+    references: {
+      apiRoutes: [
+        apiRoute('GET', '/api/message-templates', source.messagesServer),
+        apiRoute('PUT', '/api/message-templates', source.messagesServer),
+      ],
+    },
+    requiredScenarios: [
+      'Members can save both templates and retrieve them in a later visit.',
+      'Members can append a template to a draft before sending it.',
+    ],
+    relatedSpecs: [
+      spec(
+        'features/messages/message-templates.spec.ts',
+        'members reuse private templates in a message draft',
+      ),
+    ],
+  },
+  {
     id: 'messages.reply-statistics',
     area: AREA.messages,
     status: STATUS.active,
