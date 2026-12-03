@@ -1,10 +1,10 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries as render } from '@/testutils/client/query.testutil';
 
 import OfferMeetListPage from '@/modules/offers/client/components/OfferMeetListPage.component';
 import { fakeAnalytics } from '@/testutils/client/analytics.testutil';
 import * as offersApi from '@/modules/offers/client/api/offers.api';
-import type { OfferPayload } from '@/modules/offers/shared/offer';
 
 const offersApiMock = vi.mocked(offersApi);
 
@@ -196,57 +196,18 @@ describe('OfferMeetListPage', () => {
     expect(screen.getByText('Coffee meetup.')).toBeInTheDocument();
   });
 
-  it('ignores meet offers loaded after unmounting', async () => {
-    let resolveOffers!: (offers: OfferPayload[]) => void;
-    offersApiMock.getOffers.mockReturnValue(
-      new Promise(resolve => {
-        resolveOffers = resolve;
-      }),
-    );
-
-    const { unmount } = render(<OfferMeetListPage user={user} />, {
-      wrapper: analytics.wrapper,
-    });
-    unmount();
-    resolveOffers([
-      {
-        _id: 'offer-late',
-        type: 'meet',
-        user: 'user-1',
-        description: 'Late meetup.',
-        location: [51.5, -0.12],
-        validUntil: '2030-01-01T00:00:00.000Z',
-      },
-    ]);
-    await new Promise(resolve => setTimeout(resolve, 20));
-  });
-
-  it('handles empty and late-failing meet offer loads', async () => {
+  it('shows an empty list for a malformed meet offer response', async () => {
     // Exercise a malformed API response despite the declared array return type.
     Reflect.apply(
       offersApiMock.getOffers.mockResolvedValueOnce,
       offersApiMock.getOffers,
       [null],
     );
-    const firstRender = render(<OfferMeetListPage user={user} />, {
+    render(<OfferMeetListPage user={user} />, {
       wrapper: analytics.wrapper,
     });
 
     expect(await screen.findByText('No meetups yet')).toBeVisible();
-    firstRender.unmount();
-
-    let rejectOffers!: (error: Error) => void;
-    offersApiMock.getOffers.mockReturnValue(
-      new Promise((resolve, reject) => {
-        rejectOffers = reject;
-      }),
-    );
-    const secondRender = render(<OfferMeetListPage user={user} />, {
-      wrapper: analytics.wrapper,
-    });
-    secondRender.unmount();
-    rejectOffers(new Error('late failure'));
-    await new Promise(resolve => setTimeout(resolve, 20));
   });
 
   it('sorts meet offers by their expiry date', async () => {

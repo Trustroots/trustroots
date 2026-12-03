@@ -1,10 +1,10 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries as render } from '@/testutils/client/query.testutil';
 
 import OfferMeetEditPage from '@/modules/offers/client/components/OfferMeetEditPage.component';
 import { fakeAnalytics } from '@/testutils/client/analytics.testutil';
 import * as offersApi from '@/modules/offers/client/api/offers.api';
-import type { OfferReadPayload } from '@/modules/offers/shared/offer';
 import type OfferLocationEditor from '@/modules/offers/client/components/OfferLocationEditor.component';
 
 const offersApiMock = vi.mocked(offersApi);
@@ -292,31 +292,6 @@ describe('OfferMeetEditPage', () => {
     },
   );
 
-  it('ignores loaded meet offers after unmounting', async () => {
-    window.history.pushState({}, '', '/offer/meet/offer-1');
-
-    let resolveOffer!: (offer: OfferReadPayload) => void;
-    offersApiMock.getOffer.mockReturnValue(
-      new Promise<OfferReadPayload>(resolve => {
-        resolveOffer = resolve;
-      }),
-    );
-
-    const { unmount } = render(<OfferMeetEditPage />, {
-      wrapper: analytics.wrapper,
-    });
-    unmount();
-    resolveOffer({
-      _id: 'offer-1',
-      type: 'meet',
-      user: { _id: 'user-1', username: 'fictional-user' },
-      description: 'Late offer.',
-      location: [51.5, -0.12],
-      validUntil: new Date(Date.now() + 86400000).toISOString(),
-    });
-    await new Promise(resolve => setTimeout(resolve, 20));
-  });
-
   it('uses a default expiry date for loaded meet offers without one', async () => {
     window.history.pushState({}, '', '/offer/meet/offer-without-expiry');
     offersApiMock.getOffer.mockResolvedValue({
@@ -336,24 +311,6 @@ describe('OfferMeetEditPage', () => {
         )) as HTMLInputElement
       ).value,
     ).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  });
-
-  it('ignores failed meet offer loads after unmounting', async () => {
-    window.history.pushState({}, '', '/offer/meet/offer-1');
-
-    let rejectOffer!: (error: Error) => void;
-    offersApiMock.getOffer.mockReturnValue(
-      new Promise<OfferReadPayload>((resolve, reject) => {
-        rejectOffer = reject;
-      }),
-    );
-
-    const { unmount } = render(<OfferMeetEditPage />, {
-      wrapper: analytics.wrapper,
-    });
-    unmount();
-    rejectOffer(new Error('late failure'));
-    await new Promise(resolve => setTimeout(resolve, 20));
   });
 
   it('does not submit an empty meet offer', async () => {

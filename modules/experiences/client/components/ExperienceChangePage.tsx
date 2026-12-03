@@ -1,17 +1,13 @@
 import { Textarea } from '@trustroots/ui/Textarea';
 import { Select } from '@trustroots/ui/Select';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { Button } from '@trustroots/ui/Button';
 
 import * as api from '../api/experience-changes.api';
 import LoadingIndicator from '@/modules/core/client/components/LoadingIndicator';
 import { getErrorResponse } from '@trustroots/core/http-client';
-import type {
-  ExperienceChangeAccess,
-  ExperienceChangeRequestSummary,
-  ExperienceChangeSubmissionResult,
-} from '../../shared/experience-change';
 import type {
   ExperienceInteractions,
   ExperienceRecommendation,
@@ -37,6 +33,12 @@ function errorMessage(error: unknown): string {
   return 'Could not submit your request.';
 }
 
+interface ExperienceChangeProposal {
+  feedbackPublic: string;
+  recommend: ExperienceRecommendation;
+  interactions: ExperienceInteractions;
+}
+
 interface ExperienceChangePageProps {
   id: string;
 }
@@ -45,61 +47,42 @@ export default function ExperienceChangePage({
   id,
 }: ExperienceChangePageProps): React.JSX.Element {
   const secret = useSearch({ strict: false }).secret || '';
-  const [experience, setExperience] = useState<ExperienceChangeAccess | null>(
-    null,
-  );
-  const [request, setRequest] = useState<
-    ExperienceChangeRequestSummary | ExperienceChangeSubmissionResult | null
-  >(null);
-  const [accessError, setAccessError] = useState('');
-  const [submitError, setSubmitError] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [feedbackPublic, setFeedbackPublic] = useState('');
-  const [recommend, setRecommend] =
-    useState<ExperienceRecommendation>('unknown');
-  const [interactions, setInteractions] =
-    useState<ExperienceInteractions>(emptyInteractions);
-
-  useEffect(() => {
-    let mounted = true;
-    Promise.allSettled([api.readAccess(id, secret), api.readMine(id)]).then(
-      ([access, mine]) => {
-        if (!mounted) return;
-        if (access.status === 'fulfilled') {
-          setExperience(access.value);
-          setFeedbackPublic(access.value.feedbackPublic || '');
-          setRecommend(access.value.recommend || 'unknown');
-          setInteractions(access.value.interactions || emptyInteractions());
-        } else {
-          setAccessError(
-            'This link is invalid or has expired. Ask support for a new link.',
-          );
-        }
-        if (mine.status === 'fulfilled') setRequest(mine.value);
-        setLoading(false);
-      },
-    );
-    return () => {
-      mounted = false;
+  const accessQuery = useQuery({
+    queryKey: ['experience-change-access', id, secret],
+    queryFn: () => api.readAccess(id, secret),
+    retry: false,
+  });
+  const mineQuery = useQuery({
+    queryKey: ['experience-change-mine', id],
+    queryFn: () => api.readMine(id),
+    retry: false,
+  });
+  const experience = accessQuery.data;
+  const [edits, setEdits] = useState<Partial<ExperienceChangeProposal>>({});
+  const { feedbackPublic, recommend, interactions }: ExperienceChangeProposal =
+    {
+      feedbackPublic: experience?.feedbackPublic || '',
+      recommend: experience?.recommend || 'unknown',
+      interactions: experience?.interactions || emptyInteractions(),
+      ...edits,
     };
-  }, [id, secret]);
-
-  const submit = async (kind: 'edit' | 'remove'): Promise<void> => {
-    setSubmitError('');
-    setSubmitting(true);
-    try {
-      const payload =
+  const submit = useMutation({
+    mutationFn: (kind: 'edit' | 'remove') =>
+      api.submit(
+        id,
+        secret,
         kind === 'edit'
           ? { kind, proposed: { feedbackPublic, recommend, interactions } }
-          : { kind };
-      setRequest(await api.submit(id, secret, payload));
-    } catch (error: unknown) {
-      setSubmitError(errorMessage(error));
-    } finally {
-      setSubmitting(false);
-    }
-  };
+          : { kind },
+      ),
+  });
+  const request = submit.data ?? mineQuery.data;
+  const loading = accessQuery.isPending || mineQuery.isPending;
+  const accessError = accessQuery.isError
+    ? 'This link is invalid or has expired. Ask support for a new link.'
+    : '';
+  const submitError = submit.isError ? errorMessage(submit.error) : '';
+  const submitting = submit.isPending;
 
   if (loading) {
     return (
@@ -135,7 +118,7 @@ export default function ExperienceChangePage({
               <form
                 onSubmit={event => {
                   event.preventDefault();
-                  void submit('edit');
+                  submit.mutate('edit');
                 }}
               >
                 <h2>Propose an edit</h2>
@@ -152,7 +135,9 @@ export default function ExperienceChangePage({
                     id="experience-change-feedback"
                     maxLength={2000}
                     value={feedbackPublic}
-                    onChange={event => setFeedbackPublic(event.target.value)}
+                    onChange={event =>
+                      setEdits({ ...edits, feedbackPublic: event.target.value })
+                    }
                   />
                 </div>
                 <div className="form-group">
@@ -163,9 +148,11 @@ export default function ExperienceChangePage({
                     id="experience-change-recommend"
                     value={recommend}
                     onChange={event =>
-                      setRecommend(
-                        event.target.value as ExperienceRecommendation,
-                      )
+                      setEdits({
+                        ...edits,
+                        recommend: event.target
+                          .value as ExperienceRecommendation,
+                      })
                     }
                   >
                     <option value="yes">Yes</option>
@@ -188,10 +175,13 @@ export default function ExperienceChangePage({
                           type="checkbox"
                           checked={interactions[key]}
                           onChange={() =>
-                            setInteractions(current => ({
-                              ...current,
-                              [key]: !current[key],
-                            }))
+                            setEdits({
+                              ...edits,
+                              interactions: {
+                                ...interactions,
+                                [key]: !interactions[key],
+                              },
+                            })
                           }
                         />{' '}
                         {label}
@@ -219,7 +209,7 @@ export default function ExperienceChangePage({
             <Button
               type="button"
               disabled={submitting}
-              onClick={() => void submit('remove')}
+              onClick={() => submit.mutate('remove')}
             >
               Request removal
             </Button>
