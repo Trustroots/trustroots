@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   getAccountActivity,
-  type AccountActivityEvent,
   type AccountActivityEventType,
 } from '../api/activity.api';
+
+const queryKey = ['account-activity'];
 
 // English-as-key i18n entries in public/locales/*/users.json.
 const EVENT_I18N_KEYS: Record<AccountActivityEventType, string> = {
@@ -31,47 +33,16 @@ export default function AccountActivity() {
   const { t } = useTranslation('users') as {
     t: (key: string) => string;
   };
-  const [events, setEvents] = useState<AccountActivityEvent[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>(
-    'loading',
-  );
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    setStatus('loading');
-    getAccountActivity()
-      .then(page => {
-        if (!active) return;
-        setEvents(page.events);
-        setNextCursor(page.nextCursor);
-        setStatus('ready');
-      })
-      .catch(() => {
-        if (!active) return;
-        setEvents([]);
-        setNextCursor(null);
-        setStatus('unavailable');
-      });
-    return () => {
-      active = false;
-    };
-  }, [refreshKey]);
-
-  async function loadMore(cursor: string) {
-    setLoadingMore(true);
-    try {
-      const page = await getAccountActivity(cursor);
-      setEvents(current => [...current, ...page.events]);
-      setNextCursor(page.nextCursor);
-    } catch {
-      setStatus('unavailable');
-    } finally {
-      setLoadingMore(false);
-    }
-  }
+  const queryClient = useQueryClient();
+  const { data, status, isFetchingNextPage, fetchNextPage } = useInfiniteQuery({
+    queryKey,
+    queryFn: ({ pageParam }) => getAccountActivity(pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: page => page.nextCursor ?? undefined,
+    retry: false,
+  });
+  const events = data?.pages.flatMap(page => page.events) ?? [];
+  const nextCursor = data?.pages[data.pages.length - 1].nextCursor;
 
   return (
     <section aria-labelledby="account-activity-title">
@@ -80,15 +51,15 @@ export default function AccountActivity() {
       <button
         type="button"
         className="btn btn-default"
-        onClick={() => setRefreshKey(value => value + 1)}
+        onClick={() => void queryClient.resetQueries({ queryKey })}
       >
         {t('Refresh activity')}
       </button>
-      {status === 'loading' && <p role="status">{t('Loading activity…')}</p>}
-      {status === 'unavailable' && (
+      {status === 'pending' && <p role="status">{t('Loading activity…')}</p>}
+      {status === 'error' && (
         <p role="status">{t('Could not load account activity. Try again.')}</p>
       )}
-      {status === 'ready' && events.length === 0 && (
+      {status === 'success' && events.length === 0 && (
         <p>{t('No recent account activity.')}</p>
       )}
       {events.length > 0 && (
@@ -103,14 +74,16 @@ export default function AccountActivity() {
           ))}
         </ul>
       )}
-      {status === 'ready' && nextCursor && (
+      {status === 'success' && nextCursor && (
         <button
           type="button"
           className="btn btn-default"
-          disabled={loadingMore}
-          onClick={() => void loadMore(nextCursor)}
+          disabled={isFetchingNextPage}
+          onClick={() => void fetchNextPage()}
         >
-          {loadingMore ? t('Loading activity…') : t('Load more activity')}
+          {isFetchingNextPage
+            ? t('Loading activity…')
+            : t('Load more activity')}
         </button>
       )}
     </section>

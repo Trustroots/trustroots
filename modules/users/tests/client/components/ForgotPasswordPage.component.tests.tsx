@@ -1,20 +1,15 @@
 import React from 'react';
-import {
-  fireEvent,
-  render as rtlRender,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import ForgotPasswordPage from '@/modules/users/client/components/ForgotPasswordPage.component';
 import * as authApi from '@/modules/users/client/api/auth.api';
+import { deferred } from '@/testutils/client/deferred.testutil';
 import { fakeAnalytics } from '@/testutils/client/analytics.testutil';
 
 const analytics = fakeAnalytics();
-const render = (
-  ui: React.ReactElement,
-  options?: Parameters<typeof rtlRender>[1],
-) => rtlRender(ui, { wrapper: analytics.wrapper, ...options });
+const render = (ui: React.ReactElement) =>
+  renderWithQueries(ui, { wrapper: analytics.wrapper });
 
 type BoardProps = { children?: React.ReactNode };
 
@@ -52,7 +47,8 @@ describe('ForgotPasswordPage', () => {
   });
 
   it('prefills the username from route params and submits a reset request', async () => {
-    forgotPassword.mockResolvedValue({ message: 'Sent.' });
+    const request = deferred<{ message: string }>();
+    forgotPassword.mockReturnValue(request.promise);
 
     render(<ForgotPasswordPage />);
 
@@ -62,9 +58,11 @@ describe('ForgotPasswordPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
 
-    await waitFor(() => {
-      expect(forgotPassword).toHaveBeenCalledWith({ username: 'member-one' });
-    });
+    expect(
+      await screen.findByRole('button', { name: 'Wait...' }),
+    ).toBeDisabled();
+    expect(forgotPassword).toHaveBeenCalledWith({ username: 'member-one' });
+    request.resolve({ message: 'Sent.' });
 
     expect(
       await screen.findByText(

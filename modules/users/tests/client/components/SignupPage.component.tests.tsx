@@ -188,7 +188,7 @@ describe('SignupPage', () => {
     fireEvent.click(checkbox);
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(checkbox).toBeDisabled();
+    await waitFor(() => expect(checkbox).toBeDisabled());
     fireEvent.submit(container.querySelector('form')!);
     expect(signup).toHaveBeenCalledTimes(1);
     await screen.findByRole('button', { name: 'Skip' });

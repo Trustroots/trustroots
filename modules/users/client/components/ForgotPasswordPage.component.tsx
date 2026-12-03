@@ -1,4 +1,5 @@
 import AccountLogo from './AccountLogo';
+import { useMutation } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { useSearch } from '@tanstack/react-router';
 import { Button } from '@trustroots/ui/Button';
@@ -18,29 +19,27 @@ export default function ForgotPasswordPage() {
   const [credentials, setCredentials] = useState({
     username: userhandle || '',
   });
-  const [success, setSuccess] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSuccess(null);
-    setError(null);
-    setIsLoading(true);
-
-    try {
-      const response = await authApi.forgotPassword(credentials);
+  const {
+    mutate: requestReset,
+    isPending: isLoading,
+    data,
+    error: requestError,
+  } = useMutation({
+    mutationFn: () => authApi.forgotPassword(credentials),
+    onSuccess: () => {
       setCredentials({ username: '' });
-      setSuccess(response.message);
       track('password_reset_requested');
-    } catch (requestError: unknown) {
-      setError(
-        readApiError(requestError).message ||
-          'We could not confirm whether the recovery request completed. Check your inbox before trying again.',
-      );
-    } finally {
-      setIsLoading(false);
-    }
+    },
+  });
+  const success = data?.message;
+  const error =
+    requestError &&
+    (readApiError(requestError).message ||
+      'We could not confirm whether the recovery request completed. Check your inbox before trying again.');
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    requestReset();
   }
 
   return (

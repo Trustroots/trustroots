@@ -1,6 +1,7 @@
 import { Input } from '@trustroots/ui/Input';
 import { messageEmailFrequencies } from '../../../core/shared/email-preferences.mts';
 import type { UpdateProfileRequest } from '../../shared/profile';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { Button } from '@trustroots/ui/Button';
@@ -42,25 +43,22 @@ const messageEmailLabels = {
   off: 'No emails about messages',
 } satisfies Record<(typeof messageEmailFrequencies)[number], string>;
 
+const removalKey = ['profile-removal-status'];
+
 export default function ProfileEditAccount({ user }: ProfileEditAccountProps) {
   const { t } = useTranslation('users') as {
     t: (key: string, options?: Record<string, unknown>) => string;
   };
   const { setUser } = useAuth();
+  const queryClient = useQueryClient();
   const { track } = useAnalytics();
   const [draftUser, setDraftUser] = useState({ ...user });
   const [emailMessage, setEmailMessage] = useState('');
   const [subscriptionMessage, setSubscriptionMessage] = useState('');
-  const [isSavingSubscriptions, setIsSavingSubscriptions] = useState(false);
-  const [isCancellingEmail, setIsCancellingEmail] = useState(false);
   const [usernameMessage, setUsernameMessage] = useState('');
   const [passwordMessage, setPasswordMessage] = useState('');
   const [removalMessage, setRemovalMessage] = useState('');
-  const [removalPending, setRemovalPending] = useState(false);
-  const [isCheckingRemoval, setIsCheckingRemoval] = useState(true);
-  const [isCancellingRemoval, setIsCancellingRemoval] = useState(false);
   const [removeProfileConfirm, setRemoveProfileConfirm] = useState(false);
-  const [isRemovingProfile, setIsRemovingProfile] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [verifyPassword, setVerifyPassword] = useState('');
@@ -82,51 +80,106 @@ export default function ProfileEditAccount({ user }: ProfileEditAccountProps) {
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    getProfileRemovalStatus().then(
-      status => {
-        if (active) {
-          setRemovalPending(status.pending);
-          setIsCheckingRemoval(false);
-        }
+  const {
+    data: removalStatus,
+    isPending: isCheckingRemoval,
+    isError: removalCheckFailed,
+  } = useQuery({
+    queryKey: removalKey,
+    queryFn: getProfileRemovalStatus,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const removalPending = !!removalStatus?.pending;
+  const removalText =
+    removalMessage ||
+    (removalCheckFailed
+      ? t(
+          'Could not check pending account deletion. Please reload to try again.',
+        )
+      : '');
+  const { mutate: cancelRemoval, isPending: isCancellingRemoval } = useMutation(
+    {
+      mutationFn: cancelProfileRemoval,
+      onMutate: () => setRemovalMessage(''),
+      onSuccess: () => {
+        queryClient.setQueryData(removalKey, { pending: false });
+        setRemoveProfileConfirm(false);
+        setRemovalMessage(
+          t('Account deletion cancelled. Your account will be kept.'),
+        );
       },
-      () => {
-        if (active) {
-          setIsCheckingRemoval(false);
-          setRemovalMessage(
-            t(
-              'Could not check pending account deletion. Please reload to try again.',
-            ),
-          );
-        }
+      onError: (error: unknown) =>
+        setRemovalMessage(
+          readApiError(error).message ||
+            t('Could not cancel account deletion. Please try again.'),
+        ),
+    },
+  );
+  const { mutate: removeAccount, isPending: isRemovingProfile } = useMutation({
+    mutationFn: removeProfile,
+    onSuccess: response => {
+      queryClient.setQueryData(removalKey, { pending: true });
+      setRemovalMessage(response.message || t('Success.'));
+    },
+    onError: (error: unknown) =>
+      setRemovalMessage(
+        readApiError(error).message ||
+          t(
+            'Something went wrong while initializing profile removal, try again.',
+          ),
+      ),
+  });
+  const { mutate: cancelEmail, isPending: isCancellingEmail } = useMutation({
+    mutationFn: () => cancelEmailChange(draftUser.emailTemporary!),
+    onMutate: () => setEmailMessage(''),
+    onSuccess: ({ currentEmail }) => {
+      setDraftUser(previous => ({
+        ...previous,
+        email: currentEmail,
+        emailTemporary: undefined,
+      }));
+      setUser(current => ({
+        ...current,
+        email: currentEmail,
+        emailTemporary: undefined,
+      }));
+      setEmailMessage(
+        t(
+          'Email change cancelled. Your current email address is still active.',
+        ),
+      );
+    },
+    onError: (error: unknown) =>
+      setEmailMessage(
+        readApiError(error).message ||
+          t('Unable to cancel the email change. Please try again.'),
+      ),
+  });
+  const { mutate: saveSubscriptions, isPending: isSavingSubscriptions } =
+    useMutation({
+      mutationFn: (
+        preferences: Pick<
+          UpdateProfileRequest,
+          'newsletter' | 'messageEmailFrequency' | 'hostingReminderEmails'
+        >,
+      ) => update(preferences),
+      onMutate: () => setSubscriptionMessage(''),
+      onSuccess: savedUser => {
+        setUser(current => ({ ...current, ...savedUser }));
+        setDraftUser({ ...savedUser });
+        track('profile_section_saved', { section: 'account' });
       },
-    );
-    return () => {
-      active = false;
-    };
-  }, [t]);
-
-  async function handleCancelRemoval() {
-    setIsCancellingRemoval(true);
-    setRemovalMessage('');
-    try {
-      await cancelProfileRemoval();
-      setRemovalPending(false);
-      setRemoveProfileConfirm(false);
-      setIsRemovingProfile(false);
-      setRemovalMessage(
-        t('Account deletion cancelled. Your account will be kept.'),
-      );
-    } catch (error: unknown) {
-      const { message } = readApiError(error);
-      setRemovalMessage(
-        message || t('Could not cancel account deletion. Please try again.'),
-      );
-    } finally {
-      setIsCancellingRemoval(false);
-    }
-  }
+      onError: (error: unknown) => {
+        track('profile_save_failed', {
+          section: 'account',
+          reason: saveFailureReason(error),
+        });
+        setSubscriptionMessage(
+          readApiError(error).message || t('Something went wrong.'),
+        );
+      },
+    });
 
   async function handleEmailSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -182,63 +235,6 @@ export default function ProfileEditAccount({ user }: ProfileEditAccountProps) {
     }
   }
 
-  async function handleCancelEmailChange() {
-    setIsCancellingEmail(true);
-    setEmailMessage('');
-    try {
-      const { currentEmail } = await cancelEmailChange(
-        draftUser.emailTemporary!,
-      );
-      setDraftUser(previous => ({
-        ...previous,
-        email: currentEmail,
-        emailTemporary: undefined,
-      }));
-      setUser(current => ({
-        ...current,
-        email: currentEmail,
-        emailTemporary: undefined,
-      }));
-      setEmailMessage(
-        t(
-          'Email change cancelled. Your current email address is still active.',
-        ),
-      );
-    } catch (error: unknown) {
-      setEmailMessage(
-        readApiError(error).message ||
-          t('Unable to cancel the email change. Please try again.'),
-      );
-    } finally {
-      setIsCancellingEmail(false);
-    }
-  }
-
-  async function handleSubscriptionsChange(
-    preferences: Pick<
-      UpdateProfileRequest,
-      'newsletter' | 'messageEmailFrequency' | 'hostingReminderEmails'
-    >,
-  ) {
-    setIsSavingSubscriptions(true);
-    setSubscriptionMessage('');
-    try {
-      const savedUser = await update(preferences);
-      setUser(current => ({ ...current, ...savedUser }));
-      setDraftUser({ ...savedUser });
-      track('profile_section_saved', { section: 'account' });
-    } catch (error: unknown) {
-      track('profile_save_failed', {
-        section: 'account',
-        reason: saveFailureReason(error),
-      });
-      const { message } = readApiError(error);
-      setSubscriptionMessage(message || t('Something went wrong.'));
-    } finally {
-      setIsSavingSubscriptions(false);
-    }
-  }
-
   async function handlePasswordSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPasswordMessage('');
@@ -279,25 +275,6 @@ export default function ProfileEditAccount({ user }: ProfileEditAccountProps) {
     } catch (error: unknown) {
       const { message } = readApiError(error);
       setEmailMessage(message || t('Something went wrong.'));
-    }
-  }
-
-  async function handleRemoveProfile() {
-    setIsRemovingProfile(true);
-
-    try {
-      const response = await removeProfile();
-      setRemovalPending(true);
-      setRemovalMessage(response.message || t('Success.'));
-    } catch (error: unknown) {
-      const { message } = readApiError(error);
-      setRemovalMessage(
-        message ||
-          t(
-            'Something went wrong while initializing profile removal, try again.',
-          ),
-      );
-      setIsRemovingProfile(false);
     }
   }
 
@@ -360,7 +337,7 @@ export default function ProfileEditAccount({ user }: ProfileEditAccountProps) {
                     <Button
                       type="button"
                       disabled={isCancellingEmail}
-                      onClick={handleCancelEmailChange}
+                      onClick={() => cancelEmail()}
                     >
                       {isCancellingEmail
                         ? t('Cancelling…')
@@ -474,7 +451,7 @@ export default function ProfileEditAccount({ user }: ProfileEditAccountProps) {
                       frequency
                     }
                     onChange={() =>
-                      void handleSubscriptionsChange({
+                      saveSubscriptions({
                         messageEmailFrequency: frequency,
                       })
                     }
@@ -492,7 +469,7 @@ export default function ProfileEditAccount({ user }: ProfileEditAccountProps) {
                 checked={draftUser.hostingReminderEmails !== false}
                 aria-describedby="hosting-reminder-help"
                 onChange={event =>
-                  void handleSubscriptionsChange({
+                  saveSubscriptions({
                     hostingReminderEmails: event.target.checked,
                   })
                 }
@@ -511,7 +488,7 @@ export default function ProfileEditAccount({ user }: ProfileEditAccountProps) {
               disabled={isSavingSubscriptions}
               checked={Boolean(draftUser.newsletter)}
               onChange={event =>
-                void handleSubscriptionsChange({
+                saveSubscriptions({
                   newsletter: event.target.checked,
                 })
               }
@@ -620,7 +597,7 @@ export default function ProfileEditAccount({ user }: ProfileEditAccountProps) {
               <Button
                 type="button"
                 disabled={isCancellingRemoval}
-                onClick={handleCancelRemoval}
+                onClick={() => cancelRemoval()}
               >
                 {t('Cancel account deletion')}
               </Button>
@@ -648,11 +625,11 @@ export default function ProfileEditAccount({ user }: ProfileEditAccountProps) {
               removalPending ||
               isCancellingRemoval
             }
-            onClick={removeProfileConfirm ? handleRemoveProfile : undefined}
+            onClick={removeProfileConfirm ? () => removeAccount() : undefined}
           >
             {t('Remove profile')}
           </Button>
-          {removalMessage && <p className="help-block">{removalMessage}</p>}
+          {removalText && <p className="help-block">{removalText}</p>}
         </div>
       </div>
       <MemberSessions />

@@ -1,3 +1,4 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Button } from '@trustroots/ui/Button';
@@ -109,6 +110,12 @@ function getCurrentUsernameFieldErrors(username: string): UsernameFieldErrors {
   return errors;
 }
 
+function isEmailTakenError(error: unknown) {
+  return (
+    readApiError(error).message === 'Account with this email exists already.'
+  );
+}
+
 export default function SignupPage({ circles }: { circles: SignupCircles }) {
   const { track } = useAnalytics();
   const firstNameInput = useDesktopAutofocus<HTMLInputElement>();
@@ -138,12 +145,8 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
     many: t('Many times'),
   };
   const [step, setStep] = useState(1);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isEmailTaken, setIsEmailTaken] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [tribe, setTribe] = useState<ProfileTribe | null>(null);
-  const [suggestedTribes, setSuggestedTribes] = useState<ProfileTribe[]>([]);
   const [suggestedTribesLimit, setSuggestedTribesLimit] = useState(4);
   const [usernameDirty, setUsernameDirty] = useState(false);
   const [usernameAvailable, setUsernameAvailable] = useState(true);
@@ -163,45 +166,32 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
     }
   }, [step, user]);
 
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadSuggestedTribes(withoutTribeId?: string | null) {
-      const tribes = await circles.read({ limit: 40 });
-      const shuffled = tribes
+  const referredTribe = useQuery({
+    queryKey: ['signup-referred-circle', tribeSlug],
+    queryFn: () => circles.get(tribeSlug),
+    enabled: !!tribeSlug,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const tribe = referredTribe.data?._id ? referredTribe.data : null;
+  const { data: circleDirectory } = useQuery({
+    queryKey: ['signup-circles'],
+    queryFn: () => circles.read({ limit: 40 }),
+    enabled: !tribeSlug || !referredTribe.isPending,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const suggestedTribes = useMemo(
+    () =>
+      (circleDirectory ?? [])
         .filter(
           suggestedTribe =>
-            suggestedTribe._id !== withoutTribeId &&
+            suggestedTribe._id !== tribe?._id &&
             suggestedTribe.slug !== 'trustroots-volunteers',
         )
-        .sort(() => Math.random() - 0.5);
-
-      if (isMounted) {
-        setSuggestedTribes(shuffled);
-      }
-    }
-
-    async function activate() {
-      if (tribeSlug) {
-        const referredTribe = await circles.get(tribeSlug);
-
-        if (isMounted && referredTribe?._id) {
-          setTribe(referredTribe);
-        }
-
-        await loadSuggestedTribes(referredTribe?._id || null);
-        return;
-      }
-
-      await loadSuggestedTribes(null);
-    }
-
-    activate();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [circles, tribeSlug]);
+        .sort(() => Math.random() - 0.5),
+    [circleDirectory, tribe?._id],
+  );
 
   useEffect(() => {
     if (!usernameDirty || !credentials.username) {
@@ -297,10 +287,51 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
     window.location.assign('/rules');
   }
 
-  async function handleSubmitSignup() {
+  const signup = useMutation({
+    mutationFn: async () => {
+      const newUser = await authApi
+        .signup({
+          ...credentials,
+          hostingExperience: signupExperienceLevels.find(
+            level => level === hostingExperience,
+          ),
+          stayingExperience: signupExperienceLevels.find(
+            level => level === stayingExperience,
+          ),
+        })
+        .catch((error: unknown) => {
+          // The server answers 400 for every failure, so only the message tells
+          // an existing email apart from anything else.
+          track('signup_failed', {
+            reason: isEmailTakenError(error) ? 'email_taken' : 'other',
+          });
+          throw error;
+        });
+      track('signup_completed', { referred_circle: tribe?._id ? 'yes' : 'no' });
+      if (!tribe?._id) return newUser;
+
+      const membership = await circles.join(tribe._id);
+      track('circle_joined', { source: 'signup' });
+      return membership.user || newUser;
+    },
+    onSuccess: authenticatedUser => {
+      setStep(2);
+      setUser(authenticatedUser);
+    },
+  });
+  const isLoading = signup.isPending;
+  const isEmailTaken = signup.isError && isEmailTakenError(signup.error);
+  const requestError =
+    signup.isError && !isEmailTaken
+      ? (readApiError(signup.error).message ??
+        'Something went wrong while signing you up. Try again!')
+      : '';
+
+  function handleSubmitSignup() {
     if (step !== 1) return;
     if (!credentials.ageConfirmed) {
       track('signup_failed', { reason: 'age_not_confirmed' });
+      signup.reset();
       setErrorMessage(
         t('You must confirm that you are 18 years old or older to sign up.'),
       );
@@ -309,65 +340,17 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
 
     if (!isStepOneValid || isLoading) return;
 
-    setIsLoading(true);
-    setIsEmailTaken(false);
     setErrorMessage('');
-
-    let signedUp = false;
-
-    try {
-      const newUser = await authApi.signup({
-        ...credentials,
-        hostingExperience: signupExperienceLevels.find(
-          level => level === hostingExperience,
-        ),
-        stayingExperience: signupExperienceLevels.find(
-          level => level === stayingExperience,
-        ),
-      });
-      signedUp = true;
-      track('signup_completed', { referred_circle: tribe?._id ? 'yes' : 'no' });
-      let authenticatedUser = newUser;
-
-      if (tribe?._id) {
-        const membership = await circles.join(tribe._id);
-        authenticatedUser = membership.user || newUser;
-        track('circle_joined', { source: 'signup' });
-      }
-
-      setStep(2);
-      setUser(authenticatedUser);
-    } catch (error: unknown) {
-      const message =
-        readApiError(error).message ??
-        'Something went wrong while signing you up. Try again!';
-      const emailTaken = message === 'Account with this email exists already.';
-
-      // The server answers 400 for every failure, so only the message tells
-      // an existing email apart from anything else.
-      if (!signedUp) {
-        track('signup_failed', {
-          reason: emailTaken ? 'email_taken' : 'other',
-        });
-      }
-
-      if (emailTaken) {
-        setIsEmailTaken(true);
-      } else {
-        setErrorMessage(message);
-      }
-    } finally {
-      setIsLoading(false);
-    }
+    signup.mutate();
   }
 
   const visibleSuggestedTribes = suggestedTribes.slice(0, suggestedTribesLimit);
 
   return (
     <section className="tw:page-container container-spacer">
-      {errorMessage && (
+      {(errorMessage || requestError) && (
         <Alert className="tw:text-center" intent="danger" role="alert">
-          {errorMessage}
+          {errorMessage || requestError}
         </Alert>
       )}
       <form
@@ -376,7 +359,7 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
         autoComplete="off"
         onSubmit={event => {
           event.preventDefault();
-          void handleSubmitSignup();
+          handleSubmitSignup();
         }}
       >
         <div className="tw:grid-row">
@@ -492,7 +475,7 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
                       value={credentials.email}
                       disabled={isLoading}
                       onChange={event => {
-                        setIsEmailTaken(false);
+                        if (isEmailTaken) signup.reset();
                         updateCredential('email', event.target.value);
                       }}
                     />
