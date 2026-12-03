@@ -2,9 +2,7 @@
  * Module dependencies.
  */
 import mongoose, { type Types } from 'mongoose';
-import errorService, {
-  type ValidationFailure,
-} from './../../../core/server/services/error.server.service.mts';
+import errorService from './../../../core/server/services/error.server.service.mts';
 
 interface ReferenceThreadRecord {
   _id: Types.ObjectId;
@@ -117,9 +115,7 @@ export const list = async (
       topNegativeRecipients,
     });
   } catch (err: unknown) {
-    return res.status(400).send({
-      message: errorService.getErrorMessage(err as ValidationFailure),
-    });
+    return errorService.sendBadRequest(res, err);
   }
 };
 export default {

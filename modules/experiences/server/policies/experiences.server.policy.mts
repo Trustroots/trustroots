@@ -20,9 +20,7 @@ const grants = {
 };
 
 function forbid(res: PolicyResponse) {
-  return res.status(403).json({
-    message: errorService.getErrorMessageByKey('forbidden'),
-  });
+  return errorService.sendForbidden(res);
 }
 
 /** Granted routes for published members only. */

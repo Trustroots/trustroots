@@ -863,10 +863,7 @@ service.markRead = function (req, res) {
     )
     .then(
       () => res.status(200).send(prepareMarkReadResponse()),
-      (err: Error) =>
-        res.status(400).send({
-          message: errorService.getErrorMessage(err),
-        }),
+      (err: Error) => errorService.sendBadRequest(res, err),
     );
 };
 
@@ -876,9 +873,7 @@ service.markRead = function (req, res) {
 service.messagesCount = function (req, res) {
   const user = authenticatedUser(req);
   if (!user) {
-    return res.status(403).send({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   }
   Thread.countDocuments(
     excludeBlockedUsers(
@@ -890,10 +885,7 @@ service.messagesCount = function (req, res) {
     ),
   ).then(
     unreadCount => res.json(prepareUnreadMessageCount(unreadCount)),
-    (err: Error) =>
-      res.status(400).send({
-        message: errorService.getErrorMessage(err),
-      }),
+    (err: Error) => errorService.sendBadRequest(res, err),
   );
 };
 
@@ -903,9 +895,7 @@ service.messagesCount = function (req, res) {
 service.sync = function (req, res) {
   const user = authenticatedUser(req);
   if (!user) {
-    return res.status(403).send({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   }
 
   const queryParams = req.query!;
@@ -1002,10 +992,7 @@ service.sync = function (req, res) {
   }
   collect().then(
     data => res.json(data),
-    err =>
-      res.status(400).send({
-        message: errorService.getErrorMessage(err),
-      }),
+    err => errorService.sendBadRequest(res, err),
   );
 };
 
@@ -1023,9 +1010,7 @@ service.markAllMessagesToUserNotified = function (userId, callback) {
 /** Format a draft without saving it or touching conversation state. */
 service.preview = function (req, res) {
   if (!req.user) {
-    return res.status(403).json({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   }
   const draft = req.body?.content;
   const content = typeof draft === 'string' ? formatMessage(draft) : '';

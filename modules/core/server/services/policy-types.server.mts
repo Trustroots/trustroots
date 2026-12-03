@@ -9,7 +9,7 @@ export interface PolicyUser {
 
 export interface PolicyResponse {
   status(code: number): PolicyResponse;
-  json(body: { message: string }): unknown;
+  send(body: { message: string }): unknown;
 }
 
 export interface PolicyRequest {

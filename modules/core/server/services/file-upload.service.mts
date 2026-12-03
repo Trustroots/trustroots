@@ -135,9 +135,7 @@ export const uploadFile = async (
   try {
     const upload = await readUpload(req, uploadField, maxUploadSize);
     if (!upload) {
-      return res.status(422).send({
-        message: errorService.getErrorMessageByKey('unprocessable-entity'),
-      });
+      return errorService.sendUnprocessableEntity(res);
     }
     const { file, fields } = upload;
     // Browsers send application/octet-stream when File.type is empty, so the
@@ -147,9 +145,7 @@ export const uploadFile = async (
         !validMimeTypes.includes(file.mimetype)) ||
       !validMimeTypes.includes(await detectMimeType(file.buffer))
     ) {
-      return res.status(415).send({
-        message: errorService.getErrorMessageByKey('unsupported-media-type'),
-      });
+      return errorService.sendUnsupportedMediaType(res);
     }
     const uploadDirectory = path.resolve(config.uploadTmpDir || os.tmpdir());
     const uploadPath = path.join(

@@ -10,9 +10,7 @@ import mongoose, {
 } from 'mongoose';
 import { prepareStaffBlockers } from '../services/staff-blockers-payload.server.service.mts';
 
-import errorService, {
-  type ValidationFailure,
-} from '../../../core/server/services/error.server.service.mts';
+import errorService from '../../../core/server/services/error.server.service.mts';
 import log from '@trustroots/logger';
 import { ACCOUNT_IDENTIFIER_MAX_LENGTH } from '../../../users/server/lib/account-identifier.server.mts';
 import {
@@ -488,9 +486,7 @@ async function sendMemberList(
       sort: options.sort,
     });
   } catch (err) {
-    return res.status(400).send({
-      message: errorService.getErrorMessage(err as ValidationFailure),
-    });
+    return errorService.sendBadRequest(res, err);
   }
 }
 
@@ -563,11 +559,6 @@ export const listUsersByLastIpHash = (
   return sendMemberList(req.body!, res, { lastIpHash: ipHash });
 };
 
-const handleAdminApiError = (res: AdminResponse, err: unknown): unknown =>
-  res.status(400).send({
-    message: errorService.getErrorMessage(err as ValidationFailure),
-  });
-
 /**
  * This middleware sends response with an array of found users
  * @esmNamed
@@ -579,16 +570,12 @@ export const getUser = async (
   const userId = req.userIdFromUsername || req.body?.id;
 
   if (!userId && req.body?.username) {
-    return res.status(404).send({
-      message: errorService.getErrorMessageByKey('not-found'),
-    });
+    return errorService.sendNotFound(res);
   }
 
   // Check that the search string is provided
   if (!isObjectIdInput(userId) || !mongoose.Types.ObjectId.isValid(userId)) {
-    return res.status(400).send({
-      message: errorService.getErrorMessageByKey('invalid-id'),
-    });
+    return errorService.sendInvalidId(res);
   }
 
   try {
@@ -602,9 +589,7 @@ export const getUser = async (
       });
 
     if (!user) {
-      return res.status(404).send({
-        message: errorService.getErrorMessageByKey('not-found'),
-      });
+      return errorService.sendNotFound(res);
     }
 
     const messageFromCount = await Message.countDocuments({
@@ -717,7 +702,7 @@ export const getUser = async (
     log('error', 'Failed to load member in admin tool. #ggi323', {
       error: err,
     });
-    handleAdminApiError(res, err);
+    errorService.sendBadRequest(res, err);
   }
 };
 
@@ -759,7 +744,7 @@ export const listStaffBlockers = async (
     res.send(staffBlockers);
   } catch (err) {
     log('error', 'Failed to load members who blocked staff.', { error: err });
-    handleAdminApiError(res, err);
+    errorService.sendBadRequest(res, err);
   }
 };
 
@@ -807,9 +792,7 @@ export const changeRole = async (
 
   // Check that the search string is provided
   if (!isObjectIdInput(userId) || !mongoose.Types.ObjectId.isValid(userId)) {
-    return res.status(400).send({
-      message: errorService.getErrorMessageByKey('invalid-id'),
-    });
+    return errorService.sendInvalidId(res);
   }
 
   try {
@@ -872,9 +855,7 @@ export const changeRole = async (
     }
 
     if (!changedUser) {
-      return res.status(404).send({
-        message: errorService.getErrorMessageByKey('not-found'),
-      });
+      return errorService.sendNotFound(res);
     }
 
     let roleChangeMessage = `Role "${role}" ${
@@ -922,7 +903,7 @@ export const changeRole = async (
     log('error', 'Failed to update member in admin tool. #ggi323', {
       error: err,
     });
-    handleAdminApiError(res, err);
+    errorService.sendBadRequest(res, err);
   }
 };
 

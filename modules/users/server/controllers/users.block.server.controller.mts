@@ -61,10 +61,7 @@ service.getBlockedUsers = async function (req, res) {
     res.send(user!.blocked);
   } catch (err) {
     logCaughtError(err);
-    return res.status(400).send({
-      // Stryker disable next-line StringLiteral: an empty or unknown key also returns the default message
-      message: errorService.getErrorMessageByKey('default'),
-    });
+    return errorService.sendBadRequest(res, err);
   }
 };
 
@@ -76,9 +73,7 @@ service.blockUser = async function (removePendingContacts, req, res) {
    * req.profile was instantiated by a prev middleware
    */
   if (!req.profile || req.profile._id.equals(req.user._id)) {
-    return res.status(400).send({
-      message: errorService.getErrorMessageByKey('invalid-id'),
-    });
+    return errorService.sendInvalidId(res);
   }
   const idToBeBlocked: Types.ObjectId = req.profile._id;
   log('info', `${req.user._id} blocking ${idToBeBlocked}`);
@@ -97,18 +92,13 @@ service.blockUser = async function (removePendingContacts, req, res) {
 
     // No documents were updated
     if (!loggedUser.matchedCount) {
-      return res.status(404).send({
-        message: errorService.getErrorMessageByKey('not-found'),
-      });
+      return errorService.sendNotFound(res);
     }
     await removePendingContacts(req.user._id, idToBeBlocked);
     res.send(`${req.profile.username} added to block list.`);
   } catch (err) {
     logCaughtError(err);
-    return res.status(400).send({
-      // Stryker disable next-line StringLiteral: an empty or unknown key also returns the default message
-      message: errorService.getErrorMessageByKey('default'),
-    });
+    return errorService.sendBadRequest(res, err);
   }
 };
 
@@ -120,9 +110,7 @@ service.unblockUser = async function (req, res) {
    * req.profile was instantiated by a prev middleware
    */
   if (!req.profile) {
-    return res.status(400).send({
-      message: errorService.getErrorMessageByKey('invalid-id'),
-    });
+    return errorService.sendInvalidId(res);
   }
   const idToBeUnBlocked = req.profile._id;
   log(
@@ -144,19 +132,14 @@ service.unblockUser = async function (req, res) {
 
     // No documents were updated
     if (!result.matchedCount || !result.modifiedCount) {
-      return res.status(404).send({
-        message: errorService.getErrorMessageByKey('not-found'),
-      });
+      return errorService.sendNotFound(res);
     }
     res.send({
       message: `${req.profile.username} removed from block list.`,
     });
   } catch (err) {
     logCaughtError(err);
-    return res.status(400).send({
-      // Stryker disable next-line StringLiteral: an empty or unknown key also returns the default message
-      message: errorService.getErrorMessageByKey('default'),
-    });
+    return errorService.sendBadRequest(res, err);
   }
 };
 export default service;

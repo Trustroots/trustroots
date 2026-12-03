@@ -667,15 +667,11 @@ export const uploadSubscribersCsv = async (
     const file = (await readUpload(req, 'newsletterCsv', config.maxUploadSize))
       ?.file;
     if (!file) {
-      return void res.status(422).send({
-        message: errorService.getErrorMessageByKey('unprocessable-entity'),
-      });
+      return void errorService.sendUnprocessableEntity(res);
     }
     const extension = path.extname(file.originalname).toLowerCase();
     if (!RECIPIENT_UPLOAD_EXTENSIONS.includes(extension)) {
-      return void res.status(415).send({
-        message: errorService.getErrorMessageByKey('unsupported-media-type'),
-      });
+      return void errorService.sendUnsupportedMediaType(res);
     }
     req.file = file;
   } catch (error) {
@@ -691,9 +687,7 @@ export const uploadSubscribersCsv = async (
         message: 'Missing "newsletterCsv" field from the API call.',
       });
     }
-    return void res.status(400).send({
-      message: errorService.getErrorMessageByKey(),
-    });
+    return void errorService.sendBadRequest(res, error);
   }
   next();
 };
@@ -703,9 +697,7 @@ export const splitSubscribers = async (
   res: NewsletterResponse,
 ): Promise<unknown> => {
   if (!req.file || !req.file.buffer) {
-    return res.status(422).send({
-      message: errorService.getErrorMessageByKey('unprocessable-entity'),
-    });
+    return errorService.sendUnprocessableEntity(res);
   }
   let upload;
   try {

@@ -44,16 +44,6 @@ const profileController = controllerModule as unknown as ProfileController;
 
 const User = mongoose.model<ProfilePushRecord>('User');
 
-const errorServicePath =
-  './../../../core/server/services/error.server.service.mts';
-
-async function loadControllerWithEmptyErrorMessage() {
-  sinon
-    .stub((await import(errorServicePath)).default, 'getErrorMessage')
-    .returns(false);
-  return profileController;
-}
-
 function deferredResponse(): TestResponse {
   let resolveResponse: (response: TestResponse) => void = () => {};
   const promise = new Promise<TestResponse>(resolve => {
@@ -188,7 +178,6 @@ describe('Profile controller push/membership unit tests', () => {
     });
 
     it('uses the default message when removing a registration fails without details', async () => {
-      const controller = await loadControllerWithEmptyErrorMessage();
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       sinon
         .stub(User, 'findByIdAndUpdate')
@@ -199,14 +188,14 @@ describe('Profile controller push/membership unit tests', () => {
         );
 
       const res = deferredResponse();
-      controller.removePushRegistration(
+      profileController.removePushRegistration(
         { user: { _id: saved._id }, params: { token: 'token-1' } },
         res,
       );
       await res.waitForResponse();
       res.statusCode.should.equal(400);
       responseMessage(res).should.equal(
-        'Failed to remove registration, please try again.',
+        'Snap! Something went wrong. If this keeps happening, please contact us.',
       );
     });
 

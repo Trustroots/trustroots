@@ -610,9 +610,7 @@ service.signout = function (req, res, next) {
 service.removeOAuthProvider = function (req, res) {
   // Return error if no user
   if (!req.user) {
-    return res.status(403).send({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   }
 
   // Return error if no provider or wrong provider
@@ -653,9 +651,7 @@ service.removeOAuthProvider = function (req, res) {
           .status(409)
           .send({ message: CONNECTION_HISTORY_CONFLICT_MESSAGE });
       }
-      res.status(400).send({
-        message: errorService.getErrorMessage(err),
-      });
+      errorService.sendBadRequest(res, err);
     },
   );
 };
@@ -895,9 +891,7 @@ service.confirmEmail = function (req, res) {
     result.user = userProfile.sanitizeOwnProfile(modifiedUser);
     res.json(result);
   }
-  confirm().catch(err =>
-    res.status(400).send({ message: errorService.getErrorMessage(err) }),
-  );
+  confirm().catch(err => errorService.sendBadRequest(res, err));
 };
 
 /**
@@ -905,9 +899,7 @@ service.confirmEmail = function (req, res) {
  */
 service.resendConfirmation = function (req, res) {
   if (!req.user) {
-    return res.status(403).send({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   }
 
   /*
@@ -948,7 +940,7 @@ service.resendConfirmation = function (req, res) {
   }
   resend().then(
     () => res.json({ message: 'Sent confirmation email.' }),
-    err => res.status(400).send({ message: errorService.getErrorMessage(err) }),
+    err => errorService.sendBadRequest(res, err),
   );
 };
 

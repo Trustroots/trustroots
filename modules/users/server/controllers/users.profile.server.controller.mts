@@ -832,9 +832,7 @@ service.userByUsername = function (readReplyStats, req, res, next, username) {
     // Stryker disable next-line ArrowFunction: undefined and null both answer not found
     const profile = await Promise.resolve(profilePending).catch(() => null);
     if (!profile) {
-      res
-        .status(404)
-        .send({ message: errorService.getErrorMessageByKey('not-found') });
+      errorService.sendNotFound(res);
       return;
     }
     const { isAdmin, isOwnProfile, isBannedProfile, isBlocked } =
@@ -845,9 +843,7 @@ service.userByUsername = function (readReplyStats, req, res, next, username) {
       (isBlocked ||
         ((!profile.public || isBannedProfile) && !isSupportProfileRead(req)))
     ) {
-      res
-        .status(404)
-        .send({ message: errorService.getErrorMessageByKey('not-found') });
+      errorService.sendNotFound(res);
       return;
     }
     const sanitizedProfile = service.sanitizeProfile(
@@ -1164,9 +1160,7 @@ function changeTribeMembership(
       },
     );
     if (!hasTribeId(tribe)) {
-      res
-        .status(400)
-        .send({ message: errorService.getErrorMessageByKey('bad-request') });
+      errorService.sendBadRequest(res);
       return;
     }
     const memberUpdate = isJoining
@@ -1284,11 +1278,7 @@ service.removePushRegistration = function (req, res) {
         });
       },
       function (err: Error) {
-        return res.status(400).send({
-          message:
-            errorService.getErrorMessage(err) ||
-            'Failed to remove registration, please try again.',
-        });
+        return errorService.sendBadRequest(res, err);
       },
     );
 };
