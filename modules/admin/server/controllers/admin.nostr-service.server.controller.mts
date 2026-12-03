@@ -10,7 +10,7 @@ const relayUrl = 'wss://relay.trustroots.org';
 const relayTimeout = 5_000;
 
 async function profileStatus(publicKey: string) {
-  const relay = new Relay(relayUrl, { enableReconnect: false });
+  const relay = new Relay(relayUrl);
   try {
     await relay.connect({ timeout: relayTimeout });
     return await new Promise<'published' | 'missing' | 'unavailable'>(
@@ -27,6 +27,7 @@ async function profileStatus(publicKey: string) {
           onevent(event) {
             try {
               matchingProfile =
+                // Stryker disable next-line OptionalChaining: without it, null content throws and the catch also records no match
                 JSON.parse(event.content)?.nip05 ===
                 trustrootsNostrServiceIdentifier;
             } catch {
@@ -67,7 +68,7 @@ export const publishServiceProfile: RequestHandler = async (req, res) => {
     return;
   }
 
-  const relay = new Relay(relayUrl, { enableReconnect: false });
+  const relay = new Relay(relayUrl);
   let message = 'The server could not sign the Nostr service profile.';
   let status = 500;
   try {
