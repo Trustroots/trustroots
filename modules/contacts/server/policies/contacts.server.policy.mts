@@ -28,9 +28,7 @@ function isAllowed(
 ) {
   // No contacts for un-published users
   if (req.user && req.user.public !== true) {
-    return res.status(403).json({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   }
 
   // If an contact is being processed and the current user is

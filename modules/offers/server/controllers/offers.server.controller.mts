@@ -720,9 +720,7 @@ async function list(
       );
     });
     if (!isTribeFilterValid) {
-      return res.status(400).send({
-        message: errorService.getErrorMessageByKey('invalid-id'),
-      });
+      return errorService.sendInvalidId(res);
     }
 
     // Build the query: match any of the tribes (a single one included)
@@ -878,10 +876,7 @@ function getOffer(req: OfferRequest, res: OfferResponse) {
     () => res.json(sanitizeOffer(offer, req.user ?? undefined)),
     err => {
       log('error', 'Failed to load offer. #g34gss', { error: err });
-      return res.status(400).send({
-        // Stryker disable next-line StringLiteral: an unknown key also yields the default message, so the empty key is indistinguishable from 'default'
-        message: errorService.getErrorMessageByKey('default'),
-      });
+      return errorService.sendBadRequest(res, err);
     },
   );
 }

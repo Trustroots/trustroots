@@ -120,6 +120,32 @@ export function sendForbidden<Result>(res: MessageResponse<Result>): Result {
 }
 
 /**
+ * Send a 422 "unprocessable entity" response
+ * @param res Object Express response
+ * @return Object Express response
+ */
+export function sendUnprocessableEntity<Result>(
+  res: MessageResponse<Result>,
+): Result {
+  return res.status(422).send({
+    message: getErrorMessageByKey('unprocessable-entity'),
+  });
+}
+
+/**
+ * Send a 415 "unsupported media type" response
+ * @param res Object Express response
+ * @return Object Express response
+ */
+export function sendUnsupportedMediaType<Result>(
+  res: MessageResponse<Result>,
+): Result {
+  return res.status(415).send({
+    message: getErrorMessageByKey('unsupported-media-type'),
+  });
+}
+
+/**
  * Error responses middleware
  */
 export function errorResponse(
@@ -166,4 +192,6 @@ export default {
   sendBadRequest,
   sendNotFound,
   sendForbidden,
+  sendUnprocessableEntity,
+  sendUnsupportedMediaType,
 };

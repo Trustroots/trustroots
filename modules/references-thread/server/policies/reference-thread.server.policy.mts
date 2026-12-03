@@ -25,9 +25,7 @@ function isAllowed(
   // No references for non-authenticated users
   // No reference writing for authenticated but un-published users, except if they're reading existing reference
   if (!req.user || (!req.user.public && req.method.toLowerCase() !== 'get')) {
-    return res.status(403).json({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   }
 
   // If an referenceThread is being processed and the current user "owns" it, then allow any manipulation

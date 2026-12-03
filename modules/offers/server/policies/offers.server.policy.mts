@@ -22,9 +22,7 @@ const authoriseRoute = createRouteAuthorisation({
 function isAllowed(req: OffersRequest, res: PolicyResponse, next: PolicyNext) {
   // No offers for non-authenticated nor for authenticated but un-published users
   if (!req.user || !req.user.public) {
-    return res.status(403).json({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   }
 
   // If an offer is being processed and the current user owns it, then allow any manipulation
