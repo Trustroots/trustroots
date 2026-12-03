@@ -170,6 +170,7 @@ service.validateResetToken = async function (req, res) {
     resetPasswordExpires: {
       $gt: Date.now(),
     },
+    // Stryker disable next-line ArrowFunction: !user treats undefined and null alike
   }).catch(() => null);
   if (!user) {
     return res.redirect('/password/reset/invalid');

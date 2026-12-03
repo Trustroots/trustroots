@@ -363,6 +363,7 @@ async function update(
   const changes = prepareOfferUpdateInput(body);
   if (
     offer.type === 'host' &&
+    // Stryker disable next-line OptionalChaining: Mongoose hydrates locationFuzzy as an array, empty by default
     offer.locationFuzzy?.length === 2 &&
     Array.isArray(changes.location) &&
     changes.location.length === 2 &&
@@ -931,12 +932,12 @@ async function offersByUserId(
   // Get list of valid offer types directly from Mongoose Schema
   const typePath = Offer.schema.path('type');
   const { enumValues } = typePath as typeof typePath & {
-    enumValues?: string[];
+    enumValues: string[];
   };
   // The 3rd parameter sets max limit for array length,
   // ensuring users can't send insanely long arrays for our queries
   const requestedTypes = String(requestQuery.types)
-    .split(',', enumValues?.length ?? 0)
+    .split(',', enumValues.length)
     .filter(isValidOfferType);
   if (requestedTypes.length > 0) {
     query.type = { $in: requestedTypes };

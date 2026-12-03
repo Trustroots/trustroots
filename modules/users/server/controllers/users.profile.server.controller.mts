@@ -819,6 +819,7 @@ service.userMiniByID = async function (req, res, next, userId) {
     miniLookup && typeof miniLookup.exec === 'function'
       ? miniLookup.exec()
       : miniLookup;
+  // Stryker disable next-line ArrowFunction: undefined and null both answer not found
   const profile = await Promise.resolve(miniPending).catch(() => null);
   // Something went wrong or no profile
   if (!profile) {
@@ -1315,9 +1316,9 @@ service.getUserMemberships = async function (req, res) {
   if (!req.user) {
     return errorService.sendForbidden(res);
   }
-  // Stryker disable next-line StringLiteral: the projection only narrows the lookup; the response only reads member
   let profile: UserServerDocument | null;
   try {
+    // Stryker disable next-line StringLiteral: the projection only narrows the lookup; the response only reads member
     profile = await User.findById(req.user._id, 'member')
       .populate(publicMemberTribePopulateOptions())
       .exec();
@@ -1345,9 +1346,9 @@ service.removePushRegistration = async function (req, res) {
       },
     },
   };
-  // Stryker disable next-line ObjectLiteral: the sanitized response omits push registrations and Mongoose ignores safe, so the returned version does not matter
   let updated: UserServerDocument | null;
   try {
+    // Stryker disable next-line ObjectLiteral: the sanitized response omits push registrations and Mongoose ignores safe, so the returned version does not matter
     updated = await User.findByIdAndUpdate(user._id, query, {
       // Stryker disable next-line BooleanLiteral: Mongoose ignores the legacy safe option
       safe: true,
