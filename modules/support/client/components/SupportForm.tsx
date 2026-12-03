@@ -2,6 +2,7 @@ import { Select } from '@trustroots/ui/Select';
 import { Input } from '@trustroots/ui/Input';
 // External dependencies
 import React, { useState, useEffect, useRef } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import useDesktopAutofocus from '@/modules/core/client/hooks/use-desktop-autofocus';
 import { Trans, useTranslation } from 'react-i18next';
 
@@ -44,9 +45,6 @@ export default function SupportForm({ user }: SupportFormProps) {
     volunteering: t('Help run Trustroots'),
     other: t('Other'),
   };
-  const [isSent, setIsSent] = useState(false);
-  const [isSending, setIsSending] = useState(false);
-  const [sendingFailed, setSendingFailed] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const [reportMember, setReportMember] = useState('');
   const [category, setCategory] = useState<SupportCategory>('other');
@@ -54,29 +52,33 @@ export default function SupportForm({ user }: SupportFormProps) {
   const [username, setUsername] = useState('');
   const [supportMessage, setSupportMessage] = usePersistentSupportMessage('');
 
-  const onSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setIsSending(true);
-    setSendingFailed(false);
-    try {
-      await send({
+  const {
+    mutate,
+    isPending: isSending,
+    isError: sendingFailed,
+    isSuccess: isSent,
+    submittedAt,
+  } = useMutation({
+    mutationFn: () =>
+      send({
         category,
         email,
         message: supportMessage,
         reportMember: category === 'reportMember' ? reportMember : '',
         username,
-      });
+      }),
+    onSuccess: () => {
       setSupportMessage(''); // Clear out message from browser cache
-      setIsSent(true);
       track('support_request_sent', {
         signed_in: user ? 'yes' : 'no',
         category: ANALYTICS_CATEGORIES[category],
       });
-    } catch {
-      setSendingFailed(true);
-    } finally {
-      setIsSending(false);
-    }
+    },
+  });
+
+  const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    mutate();
   };
 
   useEffect(() => {
@@ -114,7 +116,7 @@ export default function SupportForm({ user }: SupportFormProps) {
       errorRef.current?.focus({ preventScroll: true });
       errorRef.current?.scrollIntoView({ block: 'center' });
     }
-  }, [sendingFailed]);
+  }, [sendingFailed, submittedAt]);
 
   if (isSent) {
     return (
