@@ -38,7 +38,7 @@ export function createMeetingWriter() {
 
 export const setMetInRealLife = createMeetingWriter();
 
-// An absent answer inherits Experience evidence. A withdrawal overrides it.
+// An explicit answer wins. Mutual published "met" Experiences count until then.
 function applyAnswer(confirmed: Set<string>, peerId: string, answer?: boolean) {
   if (answer === true) confirmed.add(peerId);
   if (answer === false) confirmed.delete(peerId);
@@ -62,18 +62,10 @@ async function confirmations(viewerId: Id, peerIds: Id[]) {
         {
           public: true,
           removedAt: { $exists: false },
+          'interactions.met': true,
           $or: [
             { userFrom: viewerId, userTo: { $in: peerIds } },
             { userTo: viewerId, userFrom: { $in: peerIds } },
-          ],
-          $and: [
-            {
-              $or: [
-                { 'interactions.met': true },
-                { 'interactions.guest': true },
-                { 'interactions.host': true },
-              ],
-            },
           ],
         },
         'userFrom userTo',
@@ -85,12 +77,18 @@ async function confirmations(viewerId: Id, peerIds: Id[]) {
           match: { roles: { $nin: restrictedMessagingRoles } },
         }),
     ]);
-    function record(author: Id, recipient: Id) {
-      if (String(author) === String(viewerId)) own.add(String(recipient));
-      else peer.add(String(author));
-    }
+    const recordedByMe = new Set<string>();
+    const recordedByThem = new Set<string>();
     for (const { userFrom, userTo } of experiences) {
-      if (userFrom) record(userFrom._id, userTo);
+      if (!userFrom) continue;
+      if (String(userFrom._id) === String(viewerId)) {
+        recordedByMe.add(String(userTo));
+      } else recordedByThem.add(String(userFrom._id));
+    }
+    for (const peerId of recordedByMe) {
+      if (!recordedByThem.has(peerId)) continue;
+      own.add(peerId);
+      peer.add(peerId);
     }
     for (const { firstMember, secondMember, firstMet, secondMet } of markers) {
       const firstIsViewer = String(firstMember) === String(viewerId);

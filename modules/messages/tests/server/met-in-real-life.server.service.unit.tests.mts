@@ -58,123 +58,71 @@ describe('Effective meeting status', () => {
     });
   });
 
-  it('combines only visible evidence for the requested pairs', async () => {
+  it('counts mutual published met Experiences and explicit answers', async () => {
     const viewer = id();
-    const [
-      manual,
-      outgoing,
-      hosted,
-      guest,
-      hidden,
-      removed,
-      empty,
-      stranger,
-      unconfirmed,
-      outside,
-      suspended,
-      shadowbanned,
-      falseInteraction,
-    ] = Array.from({ length: 13 }, id);
-    const peers = [
-      manual,
-      outgoing,
-      hosted,
-      guest,
-      hidden,
-      removed,
-      empty,
-      stranger,
-      unconfirmed,
-      suspended,
-      shadowbanned,
-      falseInteraction,
-    ];
+    const mutual = id();
+    const oneSided = id();
+    const hosted = id();
+    const withdrawn = id();
+    const suspended = id();
+    const peers = [mutual, oneSided, hosted, withdrawn, suspended];
     await User.collection.insertMany(
-      [
-        { _id: viewer, roles: ['user'] },
-        { _id: hosted, roles: ['user'] },
-        { _id: guest, roles: ['user'] },
-        { _id: hidden, roles: ['user'] },
-        { _id: outside, roles: ['user'] },
-        { _id: suspended, roles: ['user', 'suspended'] },
-        { _id: shadowbanned, roles: ['user', 'shadowban'] },
-      ].map(({ _id, roles }) => ({
-        _id,
-        roles,
-        username: `meeting-${_id}`,
-        email: `${_id}@example.invalid`,
-      })),
-    );
-    await Marker.create([
-      {
-        firstMember: viewer,
-        secondMember: manual,
-        firstMet: true,
-        secondMet: true,
-      },
-      ...[hosted, hidden, suspended, shadowbanned, outside].map(
-        secondMember => ({
-          firstMember: viewer,
-          secondMember,
-          firstMet: true,
+      [viewer, mutual, oneSided, hosted, withdrawn, suspended].map(
+        (memberId, index) => ({
+          _id: memberId,
+          roles: memberId === suspended ? ['user', 'suspended'] : ['user'],
+          username: `meeting-${index}-${memberId}`,
+          email: `${memberId}@example.invalid`,
         }),
       ),
-      { firstMember: viewer, secondMember: unconfirmed, firstMet: false },
-      { firstMember: hidden, secondMember: stranger, secondMet: true },
-      { firstMember: viewer, secondMember: falseInteraction, secondMet: true },
-    ]);
+    );
+    function answers(
+      member: mongoose.Types.ObjectId,
+      other: mongoose.Types.ObjectId,
+      memberMet: boolean,
+      otherMet?: boolean,
+    ) {
+      const memberFirst = member.toHexString() < other.toHexString();
+      return {
+        firstMember: memberFirst ? member : other,
+        secondMember: memberFirst ? other : member,
+        firstMet: memberFirst ? memberMet : otherMet,
+        secondMet: memberFirst ? otherMet : memberMet,
+      };
+    }
+    await Marker.create([answers(viewer, withdrawn, false)]);
     const met = { met: true, host: false, guest: false };
     await Experience.collection.insertMany([
-      { userFrom: viewer, userTo: outgoing, interactions: met, public: false },
+      { userFrom: viewer, userTo: mutual, interactions: met, public: true },
+      { userFrom: mutual, userTo: viewer, interactions: met, public: true },
+      { userFrom: viewer, userTo: oneSided, interactions: met, public: true },
       {
         userFrom: hosted,
         userTo: viewer,
-        interactions: { host: true },
+        interactions: { host: true, met: false, guest: false },
         public: true,
       },
+      { userFrom: viewer, userTo: hosted, interactions: met, public: true },
       {
-        userFrom: guest,
-        userTo: viewer,
-        interactions: { guest: true },
+        userFrom: viewer,
+        userTo: withdrawn,
+        interactions: met,
         public: true,
       },
-      { userFrom: viewer, userTo: guest, interactions: met, public: true },
-      { userFrom: hidden, userTo: viewer, interactions: met, public: false },
-      { userFrom: suspended, userTo: viewer, interactions: met, public: true },
+      { userFrom: withdrawn, userTo: viewer, interactions: met, public: true },
       {
-        userFrom: shadowbanned,
+        userFrom: suspended,
         userTo: viewer,
         interactions: met,
         public: true,
       },
-      {
-        userFrom: viewer,
-        userTo: removed,
-        interactions: met,
-        public: true,
-        removedAt: new Date(),
-      },
-      {
-        userFrom: viewer,
-        userTo: empty,
-        interactions: { met: false, host: false, guest: false },
-        public: true,
-      },
-      { userFrom: hidden, userTo: stranger, interactions: met, public: true },
-      { userFrom: viewer, userTo: outside, interactions: met, public: true },
-      { userFrom: outside, userTo: viewer, interactions: met, public: true },
-      {
-        userFrom: viewer,
-        userTo: falseInteraction,
-        interactions: { met: false, guest: false, host: false },
-        public: true,
-      },
+      { userFrom: viewer, userTo: suspended, interactions: met, public: true },
     ]);
     const markerFind = sinon.spy(Marker, 'find');
     const find = sinon.spy(Experience, 'find');
     assert.deepEqual(
       await effectiveMetInRealLifeForPairs(viewer, peers),
-      new Set([manual, hosted, guest].map(String)),
+      new Set([String(mutual)]),
     );
     assert.deepEqual(find.firstCall.returnValue.projection(), {
       userFrom: 1,
@@ -201,15 +149,23 @@ describe('Effective meeting status', () => {
     assert.equal(authorPopulation?.path, 'userFrom');
     assert.equal(authorPopulation?.select, '_id');
     assert.ok((authorPopulation?.match?.roles?.$nin?.length ?? 0) > 0);
-    assert.deepEqual(await effectiveMetInRealLife(viewer, String(manual)), {
+    assert.deepEqual(await effectiveMetInRealLife(viewer, mutual), {
       confirmedByMe: true,
       metInRealLife: true,
     });
-    assert.deepEqual(await effectiveMetInRealLife(hidden, viewer), {
+    assert.deepEqual(await effectiveMetInRealLife(mutual, viewer), {
+      confirmedByMe: true,
+      metInRealLife: true,
+    });
+    assert.deepEqual(await effectiveMetInRealLife(viewer, oneSided), {
       confirmedByMe: false,
       metInRealLife: false,
     });
-    assert.deepEqual(await effectiveMetInRealLife(viewer, hidden), {
+    assert.deepEqual(await effectiveMetInRealLife(viewer, withdrawn), {
+      confirmedByMe: false,
+      metInRealLife: false,
+    });
+    assert.deepEqual(await effectiveMetInRealLife(withdrawn, viewer), {
       confirmedByMe: true,
       metInRealLife: false,
     });

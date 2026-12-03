@@ -1492,7 +1492,7 @@ describe('Message CRUD tests', function () {
     await agent.get(url).expect(404);
     await agent.put(url).send({ metInRealLife: true }).expect(404);
   });
-  it('recognises a meeting from an existing Experience', async () => {
+  it('counts a meeting when both members published that they met', async () => {
     await agent.post('/api/auth/signin').send(credentials).expect(200);
     await agent.post('/api/messages').send(message).expect(200);
     await Experience.create({
@@ -1506,7 +1506,7 @@ describe('Message CRUD tests', function () {
     await agent
       .get('/api/messages/' + userToId + '/met-in-real-life')
       .expect(200)
-      .expect({ confirmedByMe: true, metInRealLife: false });
+      .expect({ confirmedByMe: false, metInRealLife: false });
     const recipient = request.agent(app);
     await recipient
       .post('/api/auth/signin')
@@ -1519,26 +1519,36 @@ describe('Message CRUD tests', function () {
       .expect({ confirmedByMe: false, metInRealLife: false });
     await recipient
       .put(url)
-      .send({ metInRealLife: true })
+      .send({ metInRealLife: true, user: userFromId })
       .expect(200)
-      .expect({ confirmedByMe: true, metInRealLife: true });
+      .expect({ confirmedByMe: true, metInRealLife: false });
+    await agent
+      .get('/api/messages/' + userToId + '/met-in-real-life')
+      .expect(200)
+      .expect({ confirmedByMe: false, metInRealLife: false });
+    await Experience.create({
+      userFrom: userToId,
+      userTo: userFromId,
+      public: true,
+      interactions: { met: true, guest: false, host: false },
+      recommend: 'unknown',
+    });
     await agent
       .get('/api/messages/' + userToId + '/met-in-real-life')
       .expect(200)
       .expect({ confirmedByMe: true, metInRealLife: true });
+    await recipient
+      .get(url)
+      .expect(200)
+      .expect({ confirmedByMe: true, metInRealLife: true });
     await agent
       .put('/api/messages/' + userToId + '/met-in-real-life')
-      .send({ metInRealLife: false, user: userToId })
+      .send({ metInRealLife: false })
       .expect(200)
       .expect({ confirmedByMe: false, metInRealLife: false });
     await recipient
       .get(url)
       .expect(200)
       .expect({ confirmedByMe: true, metInRealLife: false });
-    await agent
-      .put('/api/messages/' + userToId + '/met-in-real-life')
-      .send({ metInRealLife: true })
-      .expect(200)
-      .expect({ confirmedByMe: true, metInRealLife: true });
   });
 });

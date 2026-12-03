@@ -128,7 +128,7 @@ export default function ContactListPresentational({
       <p className="tw:mt-4 tw:text-sm tw:text-muted">
         {
           t(
-            '“Met in real life” started in December 2026. Older contacts may have no badge.',
+            'The “Met in real life” badge appears when both members confirm, including when both have published that they met.',
           ) as string
         }
       </p>

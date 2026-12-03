@@ -463,16 +463,23 @@ The desktop conversation summary SHALL show the same approximate hosting or meet
 
 ### Requirement: Shared relationship meeting answers
 
-The conversation SHALL accept a confirmation or withdrawal from each participant independently. A published, non-removed Experience recording meeting, hosting or being hosted SHALL count for its author until they explicitly set their answer. The conversation and both participants’ contact lists SHALL show the meeting badge only once both have confirmed.
+The conversation SHALL accept a confirmation or withdrawal from each participant independently. An explicit answer belongs to that participant. When both participants have a published, non-removed Experience recording that they met, each Experience counts as its author's confirmation until they explicitly set an answer. One Experience on its own does not confirm either participant. Hosting or being hosted, without both recording met, does not confirm a meeting. The conversation and both participants’ contact lists SHALL show the meeting badge only once both have confirmed.
 
-#### Scenario: Experience already records a meeting
+#### Scenario: Both members published that they met
 
-- **WHEN** exactly one participant has confirmed by checkbox or published Experience
-- **THEN** the author sees a waiting status and the other participant can confirm in the conversation without writing an Experience
+- **WHEN** both participants have a published Experience recording met, and neither has set an explicit answer
+- **THEN** both see the meeting badge
+
+#### Scenario: Only one member published that they met
+
+- **WHEN** only one participant has a published Experience recording met
+- **AND** the other participant confirms in the conversation
+- **THEN** the meeting badge stays hidden
+- **AND** the Experience author is not treated as having confirmed
 
 #### Scenario: Member recognises a contact
 
-- **WHEN** each participant has confirmed using either method
+- **WHEN** each participant has explicitly confirmed
 - **THEN** both see the meeting badge
 
 #### Scenario: Member gives private message feedback
@@ -490,9 +497,9 @@ The conversation SHALL accept a confirmation or withdrawal from each participant
 - **WHEN** a third party opens a participant’s contact list
 - **THEN** the mutual meeting badge is visible if the viewer and both participants are unrestricted and neither participant has a block in either direction with the viewer. Pending confirmations remain private.
 
-#### Scenario: Another member's Experience is private or removed
+#### Scenario: An Experience does not record a mutual meeting
 
-- **WHEN** a meeting Experience is unpublished or removed
+- **WHEN** a meeting Experience is unpublished, removed, or does not record met
 - **THEN** it does not count towards either participant’s confirmation
 
 #### Scenario: Either member withdraws
