@@ -220,6 +220,7 @@ export default function TribeDetailPage({
                       />
                     )}
                     <JoinButton
+                      key={tribe._id}
                       tribe={tribe}
                       user={user}
                       look={{}}

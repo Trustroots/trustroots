@@ -99,6 +99,60 @@ describe('User tribe memberships CRUD tests', function () {
     void user.save().then(() => done(), done);
   });
   afterEach(utils.clearDatabase);
+  it('adds and clears a reason on an existing circle membership', async () => {
+    const [circle, otherCircle] = await Tribe.create([
+      { label: 'Coastal Walkers', count: 1 },
+      { label: 'Forest Walkers', count: 1 },
+    ]);
+    const since = new Date('2024-01-02T03:04:05.000Z');
+    await User.updateOne(
+      { _id: user._id },
+      {
+        member: [
+          { tribe: circle._id, since },
+          { tribe: otherCircle._id, since, joinReason: 'To share maps.' },
+        ],
+      },
+    );
+    await agent.post('/api/auth/signin').send(credentials).expect(200);
+
+    const url = '/api/users/memberships/' + circle._id;
+    const updated = await agent
+      .patch(url)
+      .send({ joinReason: '  To meet other walkers.  ' })
+      .expect(200);
+    should(membershipResponse(updated).user.member[0]).containEql({
+      joinReason: 'To meet other walkers.',
+      since: since.toISOString(),
+    });
+
+    await agent.patch(url).send({}).expect(400);
+    await agent
+      .patch(url)
+      .send({ joinReason: 'Line one\nLine two' })
+      .expect(400);
+    const reloaded = await User.findById(user._id).orFail();
+    should(reloaded.member?.[0].joinReason).equal('To meet other walkers.');
+
+    await agent.patch(url).send({ joinReason: '  ' }).expect(200);
+    const cleared = await User.findById(user._id).orFail();
+    should(cleared.member).have.length(2);
+    should(cleared.member?.[0].since).deepEqual(since);
+    should(cleared.member?.[0].joinReason).be.undefined();
+    should(cleared.member?.[1].joinReason).equal('To share maps.');
+    should((await Tribe.findById(circle._id).orFail()).count).equal(1);
+
+    const nonMemberId = new mongoose.Types.ObjectId();
+    await agent
+      .patch('/api/users/memberships/' + nonMemberId)
+      .send({ joinReason: 'To meet people.' })
+      .expect(409);
+    await agent
+      .patch('/api/users/memberships/invalid')
+      .send({ joinReason: 'To meet people.' })
+      .expect(400);
+  });
+
   it('should be able to join a tribe', function (done) {
     agent
       .post('/api/auth/signin')

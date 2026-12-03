@@ -1,10 +1,11 @@
 // External dependencies
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useTranslation } from 'react-i18next';
 
 // Internal dependencies
 import MemberIdentity from './MemberIdentity';
 import LanguageList from './LanguageList';
+import TribesInCommon from './TribesInCommon.component';
 import type { UserProfile, TribeMembership } from '../types';
 
 type MonkeyboxProfile = UserProfile & {
@@ -12,52 +13,6 @@ type MonkeyboxProfile = UserProfile & {
   memberIds: string[];
   languages: string[];
 };
-
-function TribesInCommon({
-  user,
-  otherUser,
-}: {
-  user: MonkeyboxProfile;
-  otherUser: MonkeyboxProfile;
-}) {
-  const { t } = useTranslation('users') as {
-    t: (key: string, options?: Record<string, unknown>) => string;
-  };
-
-  const [tribesInCommon, setTribesInCommon] = useState<
-    TribeMembership['tribe'][]
-  >([]);
-
-  useEffect(() => {
-    // user will have a filled out tribe details, otherUser won't...
-    const byId = Object.fromEntries(
-      user.member.map(({ tribe }) => [tribe._id, tribe]),
-    );
-    const tribesInCommon = otherUser.memberIds
-      .filter(id => byId[id])
-      .map(id => byId[id]);
-    setTribesInCommon(tribesInCommon);
-  }, [user, otherUser]);
-
-  if (tribesInCommon.length === 0) return null;
-
-  return (
-    <div className="monkeybox-section">
-      <div className="profile-tribes-common">
-        <h4>{t('Circles in common')}</h4>
-        <ul className="list-inline">
-          {tribesInCommon.map(tribe => (
-            <li key={tribe._id}>
-              <a className="tribe-link" href={`/circles/${tribe.slug}`}>
-                {tribe.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
 
 export default function Monkeybox({
   user,
@@ -87,7 +42,11 @@ export default function Monkeybox({
           </p>
         )}
         {children}
-        <TribesInCommon user={user} otherUser={otherUser} />
+        <TribesInCommon
+          className="monkeybox-section"
+          memberships={user.member}
+          memberIds={otherUser.memberIds}
+        />
         {user.languages.length > 0 && (
           <div className="monkeybox-section">
             <h4>{t('Languages')}</h4>

@@ -3,6 +3,7 @@ import axios, { type AxiosResponse } from 'axios';
 import {
   listMemberships,
   join,
+  updateJoinReason,
   leave,
   read,
   get,
@@ -73,6 +74,19 @@ describe('tribes api', () => {
     await expect(join('tribe-1')).resolves.toBe(updated);
     expect(axiosMock.post).toHaveBeenCalledWith(
       '/api/users/memberships/tribe-1',
+    );
+  });
+
+  it('updates the reason for an existing membership', async () => {
+    const updated: MembershipUpdate = {};
+    axiosMock.patch.mockResolvedValueOnce(response(updated));
+
+    await expect(updateJoinReason('tribe-1', 'To share routes.')).resolves.toBe(
+      updated,
+    );
+    expect(axiosMock.patch).toHaveBeenCalledWith(
+      '/api/users/memberships/tribe-1',
+      { joinReason: 'To share routes.' },
     );
   });
 

@@ -2007,6 +2007,13 @@ describe('Profile controller unit tests', () => {
       res.statusCode.should.equal(400);
     });
 
+    it('rejects updating a join reason without an authenticated user', async () => {
+      const { res } = await runHandler(res =>
+        profileController.updateTribeJoinReason({ params: {} }, res),
+      );
+      res.statusCode.should.equal(403);
+    });
+
     it('joinTribe saves a trimmed reason at the 160-character limit', async () => {
       const tribe = await new Tribe({ label: 'Join Tribe' }).save();
       const reason = 'x'.repeat(160);
