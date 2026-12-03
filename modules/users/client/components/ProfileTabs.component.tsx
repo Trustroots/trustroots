@@ -1,7 +1,8 @@
 // External dependencies
 import { useTranslation } from 'react-i18next';
 import { cn } from '@trustroots/ui/cn';
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Badge } from '@trustroots/ui/Badge';
 
 // Internal dependencies
@@ -31,23 +32,14 @@ export default function ProfileTabs({
   const { t } = useTranslation('users') as {
     t: (key: string, options?: Record<string, unknown>) => string;
   };
-  const [experiencesCount, setExperiencesCount] = useState(0);
-  const [hasPendingExperiences, setHasPendingExperiences] = useState(false);
+  const { data: { count: experiencesCount, hasPending } = { count: 0 } } =
+    useQuery({
+      queryKey: ['profile-experiences-count', userId],
+      queryFn: () => getExperiencesCount(userId),
+      enabled: isExperiencesEnabled,
+      retry: false,
+    });
   const pathName = activePathName || initialPathName;
-
-  useEffect(() => {
-    const loadExperienceCount = async () => {
-      if (isExperiencesEnabled) {
-        const { count, hasPending } = await getExperiencesCount(userId);
-        setExperiencesCount(count);
-        if (hasPending) {
-          setHasPendingExperiences(true);
-        }
-      }
-    };
-
-    loadExperienceCount();
-  }, []);
 
   return (
     <div className="profile-tabs" role="navigation">
@@ -113,7 +105,7 @@ export default function ProfileTabs({
                 className="tw:ms-1.25"
               >
                 {experiencesCount}
-                {hasPendingExperiences && (
+                {hasPending && (
                   // A dot for experiences waiting for this member's reply.
                   <span
                     data-slot="badge-indicator"

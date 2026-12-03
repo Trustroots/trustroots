@@ -1,22 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import Contact from './Contact';
 import { getContactsCommon } from '../api/contacts.api';
 import '@/config/client/i18n';
-import type { ContactListEntry } from '../types';
 
 export default function ContactsCommon({ profileId }: { profileId: string }) {
   const { t } = useTranslation('contacts') as {
     t: (key: string, options?: Record<string, unknown>) => string;
   };
-  const [contacts, setContacts] = useState<ContactListEntry[]>([]);
-
-  useEffect(() => {
-    (async () => {
-      const contacts = await getContactsCommon(profileId);
-      setContacts(contacts);
-    })();
-  }, [profileId]);
+  const { data: contacts = [] } = useQuery({
+    queryKey: ['contacts-common', profileId],
+    queryFn: () => getContactsCommon(profileId),
+    retry: false,
+  });
 
   if (contacts.length === 0) return null;
 

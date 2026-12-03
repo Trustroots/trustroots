@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@trustroots/ui/Button';
 import { ButtonGroup } from '@trustroots/ui/ButtonGroup';
 import { cn } from '@trustroots/ui/cn';
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 
 // Internal dependencies
 import {
@@ -26,54 +27,32 @@ export default function ReferenceThread({
   const { t } = useTranslation('messages') as {
     t: (key: string, options?: Record<string, unknown>) => string;
   };
-  const [isAsking, setIsAsking] = useState(true);
-  const [referenceThread, setReferenceThread] =
-    useState<ReferenceThreadData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [allowCreatingReference, setAllowCreatingReference] = useState(true);
+  const query = useQuery({
+    queryKey: ['reference-thread', userToId],
+    queryFn: () => get(userToId),
+    retry: false,
+  });
+  const [asking, setAsking] = useState<boolean>();
+  const [answered, setAnswered] = useState<ReferenceThreadData>();
+  const referenceThread = answered ?? query.data;
+  const isAsking = asking ?? !query.data;
+  const isLoading = query.isPending;
+  const sendAnswer = useMutation({
+    mutationFn: (value: 'yes' | 'no') => send(value, userToId),
+    onError: () => setAsking(true),
+  });
+  const allowCreatingReference = query.isError
+    ? readApiError(query.error).status === 404 &&
+      readApiError(query.error).data.allowCreatingReference === true
+    : true;
 
   const question = t('Have their messages felt kind and respectful?') as string;
 
-  const answer = async (value: 'yes' | 'no') => {
-    setReferenceThread({
-      reference: value,
-      created: new Date(),
-    });
-    setIsAsking(false);
-    try {
-      await send(value, userToId);
-    } catch {
-      setIsAsking(true);
-    }
+  const answer = (value: 'yes' | 'no') => {
+    setAnswered({ reference: value, created: new Date() });
+    setAsking(false);
+    sendAnswer.mutate(value);
   };
-
-  useEffect(() => {
-    const loadReference = async () => {
-      try {
-        const reference = await get(userToId);
-        if (reference) {
-          setIsAsking(false);
-          setReferenceThread(reference);
-        }
-      } catch (error: unknown) {
-        const apiError = readApiError(error);
-        if (apiError.status === 404) {
-          setAllowCreatingReference(
-            typeof apiError.data.allowCreatingReference === 'boolean'
-              ? apiError.data.allowCreatingReference
-              : false,
-          );
-        } else {
-          // Unknown error
-          setAllowCreatingReference(false);
-        }
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    loadReference();
-  }, []);
 
   // Don't allow when there were no messages from other person yet
   if (!allowCreatingReference || isLoading) {
@@ -130,7 +109,7 @@ export default function ReferenceThread({
                 type="button"
                 className="tw:m-0 tw:inline tw:p-0"
                 variant="link"
-                onClick={() => setIsAsking(true)}
+                onClick={() => setAsking(true)}
               >
                 {t('Change') as string}
               </Button>
