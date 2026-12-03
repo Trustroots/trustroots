@@ -2,6 +2,16 @@ export type MeetingStatus = 'yes' | 'maybe' | 'no' | 'not-set';
 export type OfferType = 'host' | 'meet';
 export type OfferStatus = 'yes' | 'maybe' | 'no';
 
+export type OfferSearchRelationship = 'everyone' | 'extended' | 'connections';
+
+export function isOfferSearchRelationship(
+  value: unknown,
+): value is OfferSearchRelationship {
+  return (
+    value === 'everyone' || value === 'extended' || value === 'connections'
+  );
+}
+
 export type OfferLocation = [latitude: number, longitude: number];
 export type GeoJsonPointCoordinates = [longitude: number, latitude: number];
 

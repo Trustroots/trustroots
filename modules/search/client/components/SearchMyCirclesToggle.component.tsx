@@ -1,62 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 
-import { listMemberships } from '@/modules/tribes/client/api/tribes.api';
 import SearchFilterSwitch from './SearchFilterSwitch.component';
 
 interface SearchMyCirclesToggleProps {
   selectedTribeIds: string[];
+  userTribeIds: string[];
   onChange: (tribeIds: string[]) => void;
 }
 
 export default function SearchMyCirclesToggle({
   selectedTribeIds,
+  userTribeIds,
   onChange,
 }: SearchMyCirclesToggleProps) {
-  const [userTribeIds, setUserTribeIds] = useState<string[]>([]);
-  const [isInitialized, setIsInitialized] = useState(false);
-  const [isEnabled, setIsEnabled] = useState(false);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    listMemberships()
-      .then(memberships => {
-        if (!isMounted) {
-          return;
-        }
-
-        const tribeIds = (memberships || [])
-          .map(
-            (membership: { tribe?: { _id?: string } }) => membership.tribe?._id,
-          )
-          .filter((id: unknown): id is string => Boolean(id));
-        setUserTribeIds(tribeIds);
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsInitialized(true);
-        }
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (
-      isEnabled &&
-      selectedTribeIds.length &&
-      !selectedTribeIds.every((id: string) => userTribeIds.includes(id))
-    ) {
-      setIsEnabled(false);
-    }
-  }, [isEnabled, selectedTribeIds, userTribeIds]);
-
-  if (!isInitialized) {
-    return null;
-  }
-
   if (!userTribeIds.length) {
     return (
       <p className="help-block">
@@ -68,6 +24,9 @@ export default function SearchMyCirclesToggle({
     );
   }
 
+  const isEnabled =
+    selectedTribeIds.length === userTribeIds.length &&
+    userTribeIds.every(id => selectedTribeIds.includes(id));
   const label =
     userTribeIds.length === 1
       ? 'Show only members from my circle'
@@ -77,12 +36,7 @@ export default function SearchMyCirclesToggle({
     <div className="form-group">
       <SearchFilterSwitch
         checked={isEnabled}
-        onChange={checked => {
-          setIsEnabled(checked);
-          if (checked) {
-            onChange(userTribeIds);
-          }
-        }}
+        onChange={checked => onChange(checked ? userTribeIds : [])}
       >
         {label}
       </SearchFilterSwitch>

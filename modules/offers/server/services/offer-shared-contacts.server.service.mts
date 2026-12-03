@@ -8,6 +8,7 @@ const missingProfileValues: never[] = [];
 export async function offerSharedContactsStages(
   viewerId: Types.ObjectId,
   blocked: Types.ObjectId[],
+  connectionIds: Types.ObjectId[],
 ): Promise<PipelineStage[]> {
   const directContacts = await findConfirmedContactIds(viewerId);
   const blockedIds = new Set(blocked.map(String));
@@ -15,14 +16,29 @@ export async function offerSharedContactsStages(
     id => !blockedIds.has(String(id)),
   );
 
+  const excludedOwners = [viewerId, ...blocked];
   if (eligibleContacts.length === 0) {
-    return [{ $match: { 'user._id': { $in: [] } } }];
+    return [
+      {
+        $match: {
+          'user._id': { $in: connectionIds, $nin: excludedOwners },
+          'user.blocked': { $ne: viewerId },
+        },
+      },
+    ];
   }
+
+  const connections = new Set(connectionIds.map(String));
+  // A confirmed contact excluded from Connections by a negative Experience
+  // cannot re-enter Connections + through a shared-contact path.
+  const excludedDirectContacts = directContacts.filter(
+    id => !connections.has(String(id)),
+  );
 
   return [
     {
       $match: {
-        'user._id': { $nin: [viewerId, ...directContacts, ...blocked] },
+        'user._id': { $nin: [...excludedOwners, ...excludedDirectContacts] },
         'user.blocked': { $ne: viewerId },
       },
     },
@@ -135,7 +151,14 @@ export async function offerSharedContactsStages(
         },
       },
     },
-    { $match: { 'contactsInCommon.0': { $exists: true } } },
+    {
+      $match: {
+        $or: [
+          { 'user._id': { $in: connectionIds } },
+          { 'contactsInCommon.0': { $exists: true } },
+        ],
+      },
+    },
   ];
 }
 

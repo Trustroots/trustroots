@@ -52,14 +52,6 @@ vi.mock(
 );
 
 vi.mock(
-  '@/modules/search/client/components/SearchMyCirclesToggle.component',
-  () => ({
-    __esModule: true,
-    default: () => <div data-testid="my-circles-toggle" />,
-  }),
-);
-
-vi.mock(
   '@/modules/search/client/components/SearchFilterLanguage.component',
   () => ({
     __esModule: true,
@@ -83,6 +75,7 @@ const defaultProps: React.ComponentProps<typeof SearchSidebar> = {
     types: ['host', 'meet'],
     languages: [],
     seen: { months: 6 },
+    relationship: 'everyone',
   },
   isLoadingOffer: false,
   offer: null,

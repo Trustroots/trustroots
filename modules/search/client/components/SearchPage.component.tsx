@@ -148,8 +148,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     seen: filters.seen,
     volunteering:
       filters.volunteering === true && !filters.types.includes('host'),
-    connectionsOnly: filters.connectionsOnly,
-    contactsOfContactsOnly: filters.contactsOfContactsOnly,
+    relationship: filters.relationship,
   });
   const cityHosts = useCityHosts({
     viewer: user?._id,

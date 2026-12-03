@@ -6,7 +6,6 @@ import '@/config/client/i18n';
 import SearchSidebarFilters from '@/modules/search/client/components/SearchSidebarFilters.component';
 import type SearchTypesToggle from '@/modules/search/client/components/SearchTypesToggle.component';
 import type SearchCirclesToggle from '@/modules/search/client/components/SearchCirclesToggle.component';
-import type SearchMyCirclesToggle from '@/modules/search/client/components/SearchMyCirclesToggle.component';
 import type SearchFilterLanguage from '@/modules/search/client/components/SearchFilterLanguage.component';
 
 type SidebarProps = React.ComponentProps<typeof SearchSidebarFilters>;
@@ -34,24 +33,16 @@ vi.mock(
     __esModule: true,
     default: ({
       onChange,
+      onMyCirclesChange,
     }: React.ComponentProps<typeof SearchCirclesToggle>) => (
-      <button onClick={() => onChange(['cyclists'])} type="button">
-        Change circles
-      </button>
-    ),
-  }),
-);
-
-vi.mock(
-  '@/modules/search/client/components/SearchMyCirclesToggle.component',
-  () => ({
-    __esModule: true,
-    default: ({
-      onChange,
-    }: React.ComponentProps<typeof SearchMyCirclesToggle>) => (
-      <button onClick={() => onChange(['hikers'])} type="button">
-        Change my circles
-      </button>
+      <>
+        <button onClick={() => onChange(['cyclists'])} type="button">
+          Change circles
+        </button>
+        <button onClick={() => onMyCirclesChange?.(['hikers'])} type="button">
+          Change my circles
+        </button>
+      </>
     ),
   }),
 );
@@ -80,6 +71,7 @@ const defaultProps: SidebarProps = {
     types: ['host', 'meet'],
     languages: [],
     seen: { months: 6 },
+    relationship: 'everyone',
   },
   onCloseSidebar: vi.fn(),
   onFiltersChange: vi.fn(),
@@ -161,63 +153,48 @@ describe('<SearchSidebarFilters />', () => {
     ]);
   });
 
-  it('toggles confirmed contacts', () => {
+  it('selects one relationship scope and explains Connections +', () => {
     const { rerender } = render(<SearchSidebarFilters {...defaultProps} />);
-    const connectionsOnly = screen.getByRole('checkbox', {
-      name: 'My connections only',
+    const group = screen.getByRole('radiogroup', { name: 'Show offers from' });
+    const everyone = screen.getByRole('radio', { name: 'Everyone' });
+    const direct = screen.getByRole('radio', { name: 'Connections' });
+    const extended = screen.getByRole('radio', { name: 'Connections +' });
+
+    expect(everyone).toBeChecked();
+    expect(direct).not.toBeChecked();
+    expect(extended).not.toBeChecked();
+
+    fireEvent.click(direct);
+    expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({
+      relationship: 'connections',
     });
-    expect(connectionsOnly).not.toBeChecked();
-    fireEvent.click(connectionsOnly);
-    expect(defaultProps.onFiltersChange).toHaveBeenCalledWith({
-      connectionsOnly: true,
-      contactsOfContactsOnly: false,
+    expect(analytics.track).toHaveBeenLastCalledWith('search_filter_changed', {
+      filter: 'connections_only',
+    });
+
+    fireEvent.click(extended);
+    expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({
+      relationship: 'extended',
     });
 
     rerender(
       <SearchSidebarFilters
         {...defaultProps}
-        filters={{ ...defaultProps.filters, connectionsOnly: true }}
+        filters={{ ...defaultProps.filters, relationship: 'extended' }}
       />,
     );
-    expect(connectionsOnly).toBeChecked();
-    fireEvent.click(connectionsOnly);
-    expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({
-      connectionsOnly: false,
-      contactsOfContactsOnly: false,
-    });
-  });
+    expect(extended).toBeChecked();
+    expect(everyone).not.toBeChecked();
+    expect(group).toHaveAccessibleDescription(
+      'Includes your connections and people you share a contact with.',
+    );
 
-  it('switches from direct connections to contacts of contacts', () => {
-    const { rerender } = render(
-      <SearchSidebarFilters
-        {...defaultProps}
-        filters={{ ...defaultProps.filters, connectionsOnly: true }}
-      />,
-    );
-    const toggle = screen.getByRole('checkbox', {
-      name: 'Contacts of contacts',
-    });
-    expect(toggle).not.toBeChecked();
-    fireEvent.click(toggle);
+    fireEvent.click(everyone);
     expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({
-      contactsOfContactsOnly: true,
-      connectionsOnly: false,
+      relationship: 'everyone',
     });
     expect(analytics.track).toHaveBeenLastCalledWith('search_filter_changed', {
       filter: 'contacts_of_contacts_only',
-    });
-
-    rerender(
-      <SearchSidebarFilters
-        {...defaultProps}
-        filters={{ ...defaultProps.filters, contactsOfContactsOnly: true }}
-      />,
-    );
-    expect(toggle).toBeChecked();
-    fireEvent.click(toggle);
-    expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({
-      contactsOfContactsOnly: false,
-      connectionsOnly: false,
     });
   });
 

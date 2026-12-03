@@ -2,125 +2,82 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import SearchMyCirclesToggle from '@/modules/search/client/components/SearchMyCirclesToggle.component';
-import {
-  listMemberships,
-  type MembershipUpdate,
-} from '@/modules/tribes/client/api/tribes.api';
-
-type ChangeHandler = React.ComponentProps<
-  typeof SearchMyCirclesToggle
->['onChange'];
-
-const listMembershipsMock = vi.mocked(listMemberships);
-function membership(id: string): MembershipUpdate {
-  return { tribe: { _id: id, slug: id, label: 'Example Circle', count: 2 } };
-}
-
-vi.mock('@/modules/tribes/client/api/tribes.api');
 
 describe('SearchMyCirclesToggle', () => {
-  const onChange =
-    vi.fn<(...args: Parameters<ChangeHandler>) => ReturnType<ChangeHandler>>();
+  const onChange = vi.fn<(tribeIds: string[]) => void>();
 
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('prompts members without circles to join circles', async () => {
-    listMembershipsMock.mockResolvedValue([]);
-
-    render(<SearchMyCirclesToggle onChange={onChange} selectedTribeIds={[]} />);
+  it('prompts members without circles to join circles', () => {
+    render(
+      <SearchMyCirclesToggle
+        onChange={onChange}
+        selectedTribeIds={[]}
+        userTribeIds={[]}
+      />,
+    );
 
     expect(
-      await screen.findByRole('link', {
+      screen.getByRole('link', {
         name: /join circles to find similar members/i,
       }),
     ).toHaveAttribute('href', '/circles');
   });
 
-  it('filters search results to the member circles when enabled', async () => {
-    listMembershipsMock.mockResolvedValue([
-      membership('tribe-1'),
-      membership('tribe-2'),
-    ]);
-
-    render(<SearchMyCirclesToggle onChange={onChange} selectedTribeIds={[]} />);
-
-    const toggle = await screen.findByRole('checkbox', {
-      name: /show only members from my circles/i,
-    });
-    fireEvent.click(toggle);
-
-    expect(onChange).toHaveBeenCalledWith(['tribe-1', 'tribe-2']);
-    fireEvent.click(toggle);
-    expect(onChange).toHaveBeenCalledTimes(1);
-  });
-
-  it('handles an empty membership response', async () => {
-    // Deliberately malformed response exercises the defensive fallback.
-    Reflect.apply(listMembershipsMock.mockResolvedValue, listMembershipsMock, [
-      null,
-    ]);
-
-    render(<SearchMyCirclesToggle onChange={onChange} selectedTribeIds={[]} />);
-
-    expect(
-      await screen.findByRole('link', {
-        name: /join circles to find similar members/i,
-      }),
-    ).toBeInTheDocument();
-  });
-
-  it('uses singular copy when the member belongs to one circle', async () => {
-    listMembershipsMock.mockResolvedValue([membership('tribe-1')]);
-
-    render(<SearchMyCirclesToggle onChange={onChange} selectedTribeIds={[]} />);
-
-    expect(
-      await screen.findByRole('checkbox', {
-        name: /show only members from my circle/i,
-      }),
-    ).toBeInTheDocument();
-  });
-
-  it('ignores membership results after unmounting', async () => {
-    listMembershipsMock.mockImplementation(
-      () =>
-        new Promise(resolve => {
-          setTimeout(() => resolve([membership('tribe-1')]), 50);
-        }),
-    );
-
-    const { unmount } = render(
-      <SearchMyCirclesToggle onChange={onChange} selectedTribeIds={[]} />,
-    );
-
-    unmount();
-    await new Promise(resolve => setTimeout(resolve, 75));
-
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it('disables the toggle when a selected circle is removed from membership', async () => {
-    listMembershipsMock.mockResolvedValue([
-      membership('tribe-1'),
-      membership('tribe-2'),
-    ]);
-
+  it('selects or clears all joined circles and reflects the current selection', () => {
+    const userTribeIds = ['cyclists', 'hikers'];
     const { rerender } = render(
-      <SearchMyCirclesToggle onChange={onChange} selectedTribeIds={[]} />,
+      <SearchMyCirclesToggle
+        onChange={onChange}
+        selectedTribeIds={['cyclists', 'other-circle']}
+        userTribeIds={userTribeIds}
+      />,
     );
-    const toggle = await screen.findByRole('checkbox');
+
+    const toggle = screen.getByRole('checkbox', {
+      name: 'Show only members from my circles',
+    });
+    expect(toggle).not.toBeChecked();
+
     fireEvent.click(toggle);
-    expect(toggle).toBeChecked();
+    expect(onChange).toHaveBeenLastCalledWith(userTribeIds);
 
     rerender(
       <SearchMyCirclesToggle
         onChange={onChange}
-        selectedTribeIds={['outside-circle']}
+        selectedTribeIds={['hikers', 'cyclists']}
+        userTribeIds={userTribeIds}
+      />,
+    );
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(onChange).toHaveBeenLastCalledWith([]);
+
+    rerender(
+      <SearchMyCirclesToggle
+        onChange={onChange}
+        selectedTribeIds={['cyclists']}
+        userTribeIds={userTribeIds}
+      />,
+    );
+    expect(toggle).not.toBeChecked();
+  });
+
+  it('uses singular copy when the member belongs to one circle', () => {
+    render(
+      <SearchMyCirclesToggle
+        onChange={onChange}
+        selectedTribeIds={[]}
+        userTribeIds={['cyclists']}
       />,
     );
 
-    expect(toggle).not.toBeChecked();
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'Show only members from my circle',
+      }),
+    ).toBeInTheDocument();
   });
 });

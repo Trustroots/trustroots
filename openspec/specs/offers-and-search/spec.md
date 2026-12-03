@@ -10,7 +10,8 @@ offers.
 ### Requirement: Map search
 
 The system SHALL let signed-in members search for offers on a map by location,
-map bounds, and circle membership.
+map bounds, and circle membership. The circle choices in the map search
+sidebar SHALL contain only circles the signed-in member has joined.
 
 #### Scenario: Member searches within a map area
 
@@ -21,6 +22,17 @@ map bounds, and circle membership.
 
 - **WHEN** a signed-in member applies a circle filter
 - **THEN** the system displays offers matching that circle
+
+#### Scenario: Member opens the circle filters
+
+- **WHEN** a signed-in member opens the map search sidebar's circle filters
+- **THEN** the sidebar lists only the member's joined circles
+- **AND** the member can select all joined circles or a subset
+
+#### Scenario: An unjoined circle is already selected
+
+- **WHEN** a saved filter or map link selects a circle the member has not joined
+- **THEN** the sidebar shows it as an active filter with a way to remove it
 
 ### Requirement: Map result navigation
 
@@ -641,34 +653,38 @@ The web profile SHALL show the complete description for a visible accommodation 
 
 ### Requirement: Discover contacts of contacts on the map
 
-The signed-in web map SHALL offer a filter for offers by members who share at
-least one confirmed contact with the viewer. It SHALL exclude the viewer and
-their direct confirmed contacts. The map SHALL retain existing offer and
-profile visibility, circle restrictions, active offer rules, and fuzzy
-locations. A path SHALL be eligible only when the offer owner and shared
-contact have visible profiles and no pair among the viewer, shared contact and
-offer owner has blocked the other. The map SHALL identify eligible shared
-contacts in the selected offer under a contacts-in-common heading.
+The signed-in web map SHALL provide a single relationship choice for map offers
+and place results. Everyone SHALL be the default and apply no relationship
+filter. Connections SHALL use existing connection eligibility. Connections +
+SHALL include the Connections results and offers by members who share at least
+one eligible confirmed contact with the viewer.
 
 #### Scenario: Discover an offer through a confirmed shared contact
 
-- **WHEN** a member enables Contacts of contacts and a visible offer in the
-  map area belongs to a member two confirmed contact links away
-- **THEN** the map includes that offer
-- **AND** opening it identifies the eligible shared contact
-- **AND** the filter composes with the map's offer and circle filters
+- **WHEN** a member selects Connections +
+- **THEN** the map and place results include eligible offers from connections and through confirmed shared contacts
+- **AND** opening an offer discovered through a shared contact identifies that contact
+- **AND** the selection retains existing offer, profile and circle visibility, active offer rules and fuzzy locations
 
 #### Scenario: Exclude ineligible discovery paths
 
-- **WHEN** either link is pending, a shared contact is hidden, a block exists
-  between any pair in the path, or the offer is outside the viewer's visibility
+- **WHEN** either link is pending, a shared contact is hidden, a block exists between any pair in the path, the offer owner is the viewer, or the offer is outside the viewer's visibility
 - **THEN** that path contributes neither an offer nor a shared contact
+
+#### Scenario: A negative Experience excludes a confirmed contact
+
+- **WHEN** a confirmed contact is excluded by the existing Connections rules because of a negative Experience
+- **THEN** Connections + also excludes their offers, even if they share an eligible confirmed contact with the viewer
 
 #### Scenario: Change the relationship filter
 
-- **WHEN** a member chooses Contacts of contacts or the existing connections
-  filter
-- **THEN** the map applies the chosen relationship filter alone
+- **WHEN** a member chooses Everyone, Connections + or Connections
+- **THEN** the map updates to the selected scope and remembers the selection
+
+#### Scenario: Restore a legacy map link
+
+- **WHEN** a member opens a shared map link with the former contacts-of-contacts flag
+- **THEN** the map selects Connections +
 
 ### Requirement: Recommendation breakdown in city host results
 
