@@ -10,6 +10,7 @@ import {
 } from 'nostr-tools';
 import { Relay } from 'nostr-tools/relay';
 import { vi } from 'vitest';
+import winston from 'winston';
 import express from '../../../../config/lib/express.mts';
 import * as users from '../../../../testutils/server/data.server.testutil.mts';
 import { default as FeaturedNote } from '../../../core/server/models/featured-nostr-note.server.model.mts';
@@ -100,12 +101,22 @@ describe('Admin featured Nostr notes', () => {
         nip05: '_@trustroots.org',
       });
       assert.deepEqual(connect.mock.calls, [[{ timeout: 5000 }]]);
+      assert.match(
+        (connect.mock.contexts[0] as Relay).url,
+        /^wss:\/\/relay\.trustroots\.org\/?$/,
+      );
       assert.equal(close.mock.calls.length, 1);
-      publish.mockRejectedValueOnce(new Error('relay unavailable'));
-      await publishProfile().expect(502, {
+      const relayError = new Error('relay unavailable');
+      publish.mockRejectedValueOnce(relayError);
+      const logged = sinon.stub(winston, 'log');
+      await publishProfile().set('cf-ray', 'ray-1').expect(502, {
         message:
           'The relay did not confirm publication. Refresh status to check for the profile.',
       });
+      // Winston's overload omits the third metadata argument sent at runtime.
+      const [, , meta] = logged.lastCall.args as readonly unknown[];
+      assert.equal((meta as { rayId?: string }).rayId, 'ray-1');
+      logged.restore();
       connect.mockRejectedValueOnce(new Error('Connection refused'));
       await publishProfile().expect(502, {
         message: 'The server could not connect to relay.trustroots.org.',
@@ -128,7 +139,9 @@ describe('Admin featured Nostr notes', () => {
       });
       vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nip19.nsecEncode(author));
       const connect = vi.spyOn(Relay.prototype, 'connect').mockResolvedValue();
-      vi.spyOn(Relay.prototype, 'close').mockImplementation(() => {});
+      const close = vi
+        .spyOn(Relay.prototype, 'close')
+        .mockImplementation(() => {});
       const subscribe = vi.spyOn(Relay.prototype, 'subscribe');
       type Subscription = ReturnType<Relay['subscribe']>;
       const profile = finalizeEvent(
@@ -155,6 +168,30 @@ describe('Admin featured Nostr notes', () => {
       assert.deepEqual(subscribe.mock.calls[0]?.[0], [
         { kinds: [0], authors: [event.pubkey], limit: 1 },
       ]);
+      assert.deepEqual(connect.mock.calls, [[{ timeout: 5000 }]]);
+      assert.match(
+        (connect.mock.contexts[0] as Relay).url,
+        /^wss:\/\/relay\.trustroots\.org\/?$/,
+      );
+      assert.equal(close.mock.calls.length, 1);
+      subscribe.mockImplementationOnce((_filters, options) => {
+        options.oneose?.();
+        return {} as Subscription;
+      });
+      await admin.get(route).expect(200, {
+        publicKey: event.pubkey,
+        profile: 'missing',
+      });
+      subscribe.mockImplementationOnce((_filters, options) => {
+        options.onevent?.(profile);
+        options.onevent?.({ ...profile, content: 'invalid metadata' });
+        options.oneose?.();
+        return {} as Subscription;
+      });
+      await admin.get(route).expect(200, {
+        publicKey: event.pubkey,
+        profile: 'missing',
+      });
       subscribe.mockImplementationOnce((_filters, options) => {
         options.onevent?.({ ...profile, content: 'invalid metadata' });
         options.oneose?.();
@@ -178,6 +215,38 @@ describe('Admin featured Nostr notes', () => {
         profile: 'unavailable',
       });
     } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('settles a profile lookup as soon as the relay answers', async () => {
+    vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nip19.nsecEncode(author));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      vi.spyOn(Relay.prototype, 'connect').mockResolvedValue();
+      vi.spyOn(Relay.prototype, 'close').mockImplementation(() => {});
+      const subscribe = vi.spyOn(Relay.prototype, 'subscribe');
+      const lookup = async (answer: 'oneose' | 'onclose') => {
+        subscribe.mockImplementationOnce((_filters, options) => {
+          options[answer]?.('closed');
+          return {} as ReturnType<Relay['subscribe']>;
+        });
+        const json = vi.fn();
+        await getServiceProfileStatus(
+          {} as Parameters<typeof getServiceProfileStatus>[0],
+          { set: vi.fn(), json } as unknown as Parameters<
+            typeof getServiceProfileStatus
+          >[1],
+          () => assert.fail('Expected the handler to answer directly'),
+        );
+        assert.equal(vi.getTimerCount(), 0);
+        return json.mock.calls[0]?.[0].profile;
+      };
+      assert.equal(await lookup('oneose'), 'missing');
+      assert.equal(await lookup('onclose'), 'unavailable');
+    } finally {
+      vi.useRealTimers();
       vi.restoreAllMocks();
       vi.unstubAllEnvs();
     }
