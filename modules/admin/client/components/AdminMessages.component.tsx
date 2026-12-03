@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { useAuth } from '@trustroots/core/auth';
@@ -117,87 +118,66 @@ export default function AdminMessages() {
   const member1IsUsername = Boolean(initialParams.username1);
   const member2IsUsername = Boolean(initialParams.username2);
 
-  const [queried, setQueried] = useState(false);
-  const [messages, setMessages] = useState<AdminMessage[]>([]);
-  const [referenceThreads, setReferenceThreads] = useState<ReferenceThread[]>(
-    [],
-  );
-  const [isLoading, setIsLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  const runQuery = useCallback(
-    async (isActive: () => boolean) => {
-      if (!member1Value || !member2Value) return;
-      setIsLoading(true);
-      setFailed(false);
-      try {
-        const [member1, member2] = await Promise.all([
-          member1IsUsername
-            ? resolveUsername(member1Value, isSupport)
-            : resolveLegacyId(member1Value, isSupport),
-          member2IsUsername
-            ? resolveUsername(member2Value, isSupport)
-            : resolveLegacyId(member2Value, isSupport),
-        ]);
-        if (!isActive()) return;
-        if (!member1 || !member2) {
-          setMessages([]);
-          setReferenceThreads([]);
-          setQueried(true);
-          return;
-        }
-
-        const result: AdminMessage[] | MessagesResponse = await getMessages(
-          member1._id,
-          member2._id,
-        );
-        if (!isActive()) return;
-        const nextMessages = Array.isArray(result)
-          ? result
-          : result.messages || [];
-        setMessages(nextMessages);
-        setReferenceThreads(
-          Array.isArray(result) ? [] : result.referenceThreads || [],
-        );
-        setQueried(true);
-
-        if (member1.username && member2.username) {
-          // The router leaves an already canonical URL alone.
-          void navigate({
-            replace: true,
-            search: {
-              username1: member1.username,
-              username2: member2.username,
-            },
-            to: '/admin/messages',
-          });
-        }
-      } catch {
-        if (!isActive()) return;
-        setMessages([]);
-        setReferenceThreads([]);
-        setFailed(true);
-        setQueried(true);
-      } finally {
-        if (isActive()) setIsLoading(false);
-      }
+  const {
+    data: { messages, referenceThreads, canonicalSearch } = {
+      messages: [],
+      referenceThreads: [],
     },
-    [
+    isLoading,
+    isError: failed,
+    isSuccess,
+  } = useQuery({
+    queryKey: [
+      'admin-messages',
       isSupport,
       member1IsUsername,
       member1Value,
       member2IsUsername,
       member2Value,
     ],
-  );
+    queryFn: async () => {
+      const [member1, member2] = await Promise.all([
+        member1IsUsername
+          ? resolveUsername(member1Value, isSupport)
+          : resolveLegacyId(member1Value, isSupport),
+        member2IsUsername
+          ? resolveUsername(member2Value, isSupport)
+          : resolveLegacyId(member2Value, isSupport),
+      ]);
+      if (!member1 || !member2) {
+        return { messages: [], referenceThreads: [], canonicalSearch: undefined };
+      }
+
+      const result: AdminMessage[] | MessagesResponse = await getMessages(
+        member1._id,
+        member2._id,
+      );
+      return {
+        messages: Array.isArray(result) ? result : result.messages || [],
+        referenceThreads: Array.isArray(result)
+          ? []
+          : result.referenceThreads || [],
+        canonicalSearch:
+          member1.username && member2.username
+            ? { username1: member1.username, username2: member2.username }
+            : undefined,
+      };
+    },
+    enabled: Boolean(member1Value && member2Value),
+    retry: false,
+  });
+  const queried = isSuccess || failed;
 
   useEffect(() => {
-    let active = true;
-    void runQuery(() => active);
-    return () => {
-      active = false;
-    };
-  }, [runQuery]);
+    if (canonicalSearch) {
+      // The router leaves an already canonical URL alone.
+      void navigate({
+        replace: true,
+        search: canonicalSearch,
+        to: '/admin/messages',
+      });
+    }
+  }, [canonicalSearch, navigate]);
 
   return (
     <>

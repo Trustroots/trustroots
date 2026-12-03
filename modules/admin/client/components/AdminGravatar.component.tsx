@@ -1,10 +1,15 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import React, { useCallback, useState } from 'react';
 import { Button } from '@trustroots/ui/Button';
 import {
   gravatarSortColumns,
   type GravatarSort,
 } from '../../shared/gravatar.mts';
-import { getGravatarUsage, type GravatarUsage } from '../api/gravatar.api';
+import { getGravatarUsage } from '../api/gravatar.api';
 import {
   formatAdminDateTime,
   getAdminDateTimeAttribute,
@@ -25,32 +30,26 @@ interface MemberQuery {
 
 export default function AdminGravatar() {
   const [query, setQuery] = useState<MemberQuery>({ page: 1 });
-  const [loaded, setLoaded] = useState<{
-    query: MemberQuery;
-    usage: GravatarUsage;
-  } | null>(null);
-  const [failed, setFailed] = useState(false);
+  const queryClient = useQueryClient();
+  const {
+    data: loaded,
+    isFetching: loading,
+    isError: failed,
+  } = useQuery({
+    queryKey: ['admin-gravatar-usage', query],
+    queryFn: async () => ({
+      query,
+      usage: await getGravatarUsage(query.page, query.sort),
+    }),
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
   const usage = loaded?.usage;
   const appliedSort = loaded?.query.sort;
-  const loading = loaded?.query !== query;
   const refreshUsage = useCallback(() => {
     setQuery(current => ({ ...current, page: 1 }));
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    setFailed(false);
-    getGravatarUsage(query.page, query.sort)
-      .then(usage => {
-        if (active) setLoaded({ query, usage });
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [query]);
+    void queryClient.invalidateQueries({ queryKey: ['admin-gravatar-usage'] });
+  }, [queryClient]);
 
   function changeSort(column: GravatarSort['column']) {
     setQuery(current => ({

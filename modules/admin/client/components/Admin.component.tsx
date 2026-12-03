@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@trustroots/core/auth';
 import {
   getAdminDashboard,
@@ -22,46 +23,20 @@ function adminMessagesUrl(
 export default function Admin() {
   const { hasRole } = useAuth();
   const isAdmin = hasRole('admin');
-  const [dashboard, setDashboard] = useState<AdminDashboard>({
-    negativeExperiences: [],
-    threadVotes: [],
-    topMessengers: [],
+  const {
+    data,
+    isPending: isDashboardLoading,
+    isError,
+  } = useQuery({
+    queryKey: ['admin-dashboard'],
+    queryFn: getAdminDashboard,
+    retry: false,
   });
-  const [isDashboardLoading, setIsDashboardLoading] = useState(true);
-  const [dashboardError, setDashboardError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadDashboard() {
-      try {
-        const data = await getAdminDashboard();
-
-        if (isMounted) {
-          setDashboard({
-            negativeExperiences: data.negativeExperiences || [],
-            threadVotes: data.threadVotes || [],
-            topMessengers: data.topMessengers || [],
-          });
-          setDashboardError(null);
-        }
-      } catch {
-        if (isMounted) {
-          setDashboardError('Could not load dashboard activity.');
-        }
-      } finally {
-        if (isMounted) {
-          setIsDashboardLoading(false);
-        }
-      }
-    }
-
-    loadDashboard();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const dashboard: AdminDashboard = {
+    negativeExperiences: data?.negativeExperiences || [],
+    threadVotes: data?.threadVotes || [],
+    topMessengers: data?.topMessengers || [],
+  };
 
   return (
     <>
@@ -79,9 +54,9 @@ export default function Admin() {
         )}
 
         <div className="tw:grid-row admin-dashboard-boxes">
-          {dashboardError && (
+          {isError && (
             <div className="tw:sm:grid-col-12">
-              <p className="text-danger">{dashboardError}</p>
+              <p className="text-danger">Could not load dashboard activity.</p>
             </div>
           )}
           <div className="tw:sm:grid-col-4">

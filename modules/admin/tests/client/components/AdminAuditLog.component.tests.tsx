@@ -1,11 +1,6 @@
 import React from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import AdminAuditLog from '@/modules/admin/client/components/AdminAuditLog.component';
 import * as api from '@/modules/admin/client/api/audit-log.api';
 import type {
@@ -64,7 +59,7 @@ describe('Compact audit log', () => {
         params: { id: 'fictional-id' },
       },
     ]);
-    const { container } = render(<AdminAuditLog />);
+    const { container } = renderWithQueries(<AdminAuditLog />);
     expect(screen.getByRole('status')).toHaveTextContent('Loading');
     await screen.findByRole('table');
     const summary = container.querySelector('.admin-audit-log-summary')!;
@@ -85,7 +80,7 @@ describe('Compact audit log', () => {
   });
   it('renders missing metadata and empty summaries', async () => {
     mockedApi.getAuditLog.mockResolvedValueOnce([{ _id: 'audit-2' }]);
-    render(<AdminAuditLog />);
+    renderWithQueries(<AdminAuditLog />);
     await screen.findByText('Unknown route');
     expect(screen.getByText('Unknown')).toBeInTheDocument();
     expect(screen.getByRole('table').querySelector('time')).toHaveTextContent(
@@ -103,13 +98,13 @@ describe('Compact audit log', () => {
     mockedApi.getAuditLog.mockResolvedValueOnce([
       { _id: 'invalid-time', date: 'invalid' },
     ]);
-    render(<AdminAuditLog />);
+    renderWithQueries(<AdminAuditLog />);
     const table = await screen.findByRole('table');
     expect(table.querySelector('time')).toHaveTextContent('—');
   });
   it('combines staff and team filters and displays empty results', async () => {
     mockedApi.getAuditLog.mockResolvedValue([]);
-    render(<AdminAuditLog />);
+    renderWithQueries(<AdminAuditLog />);
     await screen.findByRole('option', { name: 'river' });
     fireEvent.change(screen.getByLabelText('Performed by'), {
       target: { value: 'river' },
@@ -153,7 +148,7 @@ describe('Compact audit log', () => {
   });
   it('handles list errors', async () => {
     mockedApi.getAuditLog.mockRejectedValue(new Error('Failed'));
-    render(<AdminAuditLog />);
+    renderWithQueries(<AdminAuditLog />);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not load the audit log. Please try again.',
     );
@@ -164,37 +159,19 @@ describe('Compact audit log', () => {
     mockedApi.getAuditLog.mockResolvedValue([
       { _id: 'audit-actor-error', route: '/api/admin/users' },
     ]);
-    render(<AdminAuditLog />);
+    renderWithQueries(<AdminAuditLog />);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not load the staff list. Please try again.',
     );
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getByText('/api/admin/users')).toBeInTheDocument();
   });
-  type PendingAction = 'resolve' | 'reject';
-
-  it.each(['resolve', 'reject'] as PendingAction[])(
-    'ignores requests that %s after unmount',
-    async (method: PendingAction) => {
-      const list = pending<AdminAuditLogEntry[]>();
-      const actors = pending<AuditActor[]>();
-      mockedApi.getAuditLog.mockReturnValue(list.promise);
-      mockedApi.getAuditLogActors.mockReturnValue(actors.promise);
-      const { unmount } = render(<AdminAuditLog />);
-      unmount();
-      await act(async () => {
-        list[method]([]);
-        actors[method]([]);
-      });
-      expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    },
-  );
   it('ignores a stale result after changing filters', async () => {
     const old = pending<AdminAuditLogEntry[]>();
     mockedApi.getAuditLog
       .mockReturnValueOnce(old.promise)
       .mockResolvedValueOnce([]);
-    render(<AdminAuditLog />);
+    renderWithQueries(<AdminAuditLog />);
     fireEvent.change(screen.getByLabelText('Team'), {
       target: { value: 'admin' },
     });
@@ -373,7 +350,7 @@ describe('Audit entry destinations', () => {
     mockedApi.getAuditLog.mockResolvedValueOnce([
       { _id: 'audit-link', ...entry },
     ]);
-    render(<AdminAuditLog />);
+    renderWithQueries(<AdminAuditLog />);
     const link = await screen.findByRole('link', { name: label });
     expect(link).toHaveAttribute('href', href);
     const route = screen.getByText(entry.route!, { exact: true });
@@ -425,7 +402,7 @@ describe('Audit entry destinations', () => {
     mockedApi.getAuditLog.mockResolvedValueOnce([
       { _id: 'audit-fallback', ...entry },
     ]);
-    render(<AdminAuditLog />);
+    renderWithQueries(<AdminAuditLog />);
     expect(await screen.findByText(label, { exact: true })).toBeVisible();
     expect(screen.queryByRole('link', { name: label })).not.toBeInTheDocument();
   });

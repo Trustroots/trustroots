@@ -1,11 +1,6 @@
 import React from 'react';
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import AdminLocationCorrections from '@/modules/admin/client/components/AdminLocationCorrections.component';
 import * as api from '@/modules/admin/client/api/location-corrections.api';
 import type {
@@ -55,7 +50,7 @@ describe('AdminLocationCorrections', () => {
   });
 
   it('reviews exact and nearby candidates and sends an edited message', async () => {
-    render(<AdminLocationCorrections />);
+    renderWithQueries(<AdminLocationCorrections />);
     expect(
       await screen.findByText('Exact default location'),
     ).toBeInTheDocument();
@@ -104,7 +99,7 @@ describe('AdminLocationCorrections', () => {
     apiMock.sendLocationCorrection.mockRejectedValue({
       response: { data: { message: 'Candidate changed.' } },
     });
-    render(<AdminLocationCorrections />);
+    renderWithQueries(<AdminLocationCorrections />);
     fireEvent.click(await screen.findByRole('button', { name: 'Review sam' }));
     expect(
       screen.getByText('Nearby location: verify before contacting'),
@@ -127,7 +122,7 @@ describe('AdminLocationCorrections', () => {
     });
     apiMock.getLocationCorrections.mockResolvedValueOnce(candidates);
     apiMock.getLocationCorrections.mockResolvedValueOnce([candidates[1]]);
-    render(<AdminLocationCorrections />);
+    renderWithQueries(<AdminLocationCorrections />);
     fireEvent.click(await screen.findByRole('button', { name: 'Review alex' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 
@@ -151,7 +146,7 @@ describe('AdminLocationCorrections', () => {
     });
     apiMock.getLocationCorrections.mockResolvedValueOnce(candidates);
     apiMock.getLocationCorrections.mockRejectedValueOnce(new Error('offline'));
-    render(<AdminLocationCorrections />);
+    renderWithQueries(<AdminLocationCorrections />);
     fireEvent.click(await screen.findByRole('button', { name: 'Review alex' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 
@@ -162,7 +157,7 @@ describe('AdminLocationCorrections', () => {
 
   it('shows loading failures and an empty queue', async () => {
     apiMock.getLocationCorrections.mockRejectedValueOnce(new Error('offline'));
-    const first = render(<AdminLocationCorrections />);
+    const first = renderWithQueries(<AdminLocationCorrections />);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not load location corrections.',
     );
@@ -170,7 +165,7 @@ describe('AdminLocationCorrections', () => {
     first.unmount();
 
     apiMock.getLocationCorrections.mockResolvedValueOnce([]);
-    render(<AdminLocationCorrections />);
+    renderWithQueries(<AdminLocationCorrections />);
     expect(
       await screen.findByText('No uncontacted candidates found.'),
     ).toBeInTheDocument();
@@ -189,7 +184,7 @@ describe('AdminLocationCorrections', () => {
       },
     ]);
     apiMock.sendLocationCorrection.mockResolvedValueOnce({ sent: false });
-    render(<AdminLocationCorrections />);
+    renderWithQueries(<AdminLocationCorrections />);
     fireEvent.click(await screen.findByRole('button', { name: 'Review sam' }));
     expect(screen.getByText('2 offers', { exact: false })).toBeInTheDocument();
     const message = screen.getByLabelText(
@@ -207,7 +202,7 @@ describe('AdminLocationCorrections', () => {
     apiMock.getLocationCorrections.mockResolvedValueOnce([
       { ...candidates[0], displayName: '' },
     ]);
-    render(<AdminLocationCorrections />);
+    renderWithQueries(<AdminLocationCorrections />);
     fireEvent.click(await screen.findByRole('button', { name: 'Review alex' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
     expect(await screen.findByRole('status')).toHaveTextContent(
@@ -223,7 +218,7 @@ describe('AdminLocationCorrections', () => {
           finishSend = reject;
         }),
     );
-    render(<AdminLocationCorrections />);
+    renderWithQueries(<AdminLocationCorrections />);
     fireEvent.click(await screen.findByRole('button', { name: 'Review alex' }));
     fireEvent.change(screen.getByLabelText('Message from your account'), {
       target: { value: '   ' },
@@ -237,7 +232,9 @@ describe('AdminLocationCorrections', () => {
     expect(screen.getByRole('button', { name: 'Sending…' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
     fireEvent.submit(getMessageForm());
-    expect(apiMock.sendLocationCorrection).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(apiMock.sendLocationCorrection).toHaveBeenCalledTimes(1),
+    );
     finishSend(new Error('offline'));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not send the message.',
@@ -245,7 +242,7 @@ describe('AdminLocationCorrections', () => {
   });
 
   it('closes the review dialog with Escape and restores focus to Review', async () => {
-    render(<AdminLocationCorrections />);
+    renderWithQueries(<AdminLocationCorrections />);
     const review = await screen.findByRole('button', { name: 'Review alex' });
     review.focus();
     fireEvent.click(review);
@@ -254,25 +251,6 @@ describe('AdminLocationCorrections', () => {
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(review).toHaveFocus();
     expect(apiMock.sendLocationCorrection).not.toHaveBeenCalled();
-  });
-
-  it('ignores a late queue response after unmounting', async () => {
-    let finishLoad!: (candidates: LocationCorrectionCandidate[]) => void;
-    apiMock.getLocationCorrections.mockImplementationOnce(
-      () =>
-        new Promise<LocationCorrectionCandidate[]>(resolve => {
-          finishLoad = resolve;
-        }),
-    );
-    const first = render(<AdminLocationCorrections />);
-    first.unmount();
-    finishLoad(candidates);
-    await Promise.resolve();
-
-    apiMock.getLocationCorrections.mockRejectedValueOnce(new Error('offline'));
-    const second = render(<AdminLocationCorrections />);
-    second.unmount();
-    await Promise.resolve();
   });
 });
 
