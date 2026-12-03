@@ -1,7 +1,7 @@
 import type { StorybookConfig } from '@storybook/react-vite';
 import { mergeConfig, type PluginOption } from 'vite';
 
-import appConfig from '../../../vite.config.mts';
+import appConfig from '../../../apps/web/vite.config.mts';
 
 /*
  * Stories render with the app's own build setup: its Less options, path

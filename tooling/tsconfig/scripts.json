@@ -8,7 +8,7 @@
     "../../bin/**/*.cts",
     "../../bin/**/*.mts",
     "../../config/client/import-resolution.test.mts",
-    "../../config/vite/**/*.test.mts",
+    "../../apps/web/vite/*.test.mts",
     "../../config/config.test.mts",
     "../../scripts/**/*.cts",
     "../../scripts/**/*.mts",

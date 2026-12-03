@@ -142,7 +142,7 @@ pnpm dlx shadcn@latest add button --dry-run --view
 
 Each component has a `*.stories.tsx` file next to it. Stories render with the
 app's stylesheets (Bootstrap, the global Less and Tailwind), loaded through
-`config/vite/load-styles.ts`, so they look as they do on the site. The toolbar
+`apps/web/src/load-styles.ts`, so they look as they do on the site. The toolbar
 switches between left-to-right and right-to-left.
 
 - `pnpm --filter @trustroots/ui run storybook` serves Storybook on port 6006.

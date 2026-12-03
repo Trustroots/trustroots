@@ -1,6 +1,6 @@
 import { defineConfig, mergeConfig } from 'vitest/config';
 
-import viteConfig from './vite.config.mts';
+import viteConfig from './apps/web/vite.config.mts';
 
 // Client unit tests reuse the app's Vite config and aliases.
 export default mergeConfig(
@@ -26,6 +26,8 @@ export default mergeConfig(
           'packages/ui/src/**/*.{ts,tsx}',
         ],
         exclude: [
+          'apps/web/src/react-main.tsx',
+          'apps/web/src/load-*styles.ts',
           'packages/ui/src/**/*.stories.tsx',
           'modules/core/client/types.d.ts',
           'modules/*/tests/**',

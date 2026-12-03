@@ -129,7 +129,7 @@ async function main() {
       process.env.TRUSTROOTS_API_URL = apiURL;
       const { createServer } = await import('vite');
       vite = await createServer({
-        configFile: 'vite.config.mts',
+        configFile: 'apps/web/vite.config.mts',
         server: { host: '127.0.0.1', port: 0, open: false },
       });
       await vite.listen();
@@ -152,7 +152,7 @@ async function main() {
     page.on('pageerror', error => errors.push(error.message));
     const isEntry = (pathname: string) =>
       development
-        ? pathname === '/assets/config/vite/react-main.tsx'
+        ? pathname === '/assets/apps/web/src/react-main.tsx'
         : /^\/assets\/react-main-[\w-]+\.js$/.test(pathname);
 
     for (const route of routes) {
