@@ -2324,6 +2324,28 @@ const features = [
     ],
   },
   {
+    id: 'circles.foodsharing',
+    area: AREA.publicCore,
+    status: STATUS.active,
+    description:
+      'Visitors find surplus food and share food places, offers and requests.',
+    roles: ['visitor', 'member'],
+    references: {
+      clientRoutes: [
+        clientRoute('food', '/food', 'layers/shell/client/routes/food.tsx'),
+      ],
+    },
+    requiredScenarios: [
+      'Visitors find food, save a local request, publish it and discuss it.',
+    ],
+    relatedSpecs: [
+      spec(
+        'features/public-core/foodsharing-circle.spec.ts',
+        'a visitor finds, shares and discusses food inside Trustroots',
+      ),
+    ],
+  },
+  {
     id: 'circles.radio',
     area: AREA.searchOffersCircles,
     status: STATUS.active,

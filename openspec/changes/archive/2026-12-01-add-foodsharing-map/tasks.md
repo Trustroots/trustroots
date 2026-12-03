@@ -1,0 +1,4 @@
+- [x] Add a Trustroots Food Circle page and link to it from the Foodsharing circle.
+- [x] Display and filter active Food Circle listings, respecting public areas and author visibility.
+- [x] Support device-local creation, signed publication and public circle and listing conversations.
+- [x] Verify circle routing, storage, publication, conversations and responsive layouts.

@@ -111,6 +111,8 @@ interface Props {
   errorText: string;
   countLabel: string;
   headingAs?: 'h2' | 'h3';
+  controls?: ReactNode;
+  children?: ReactNode;
   legend?: ReactNode;
   attribution?: ReactNode;
   markerColor?: string;
@@ -189,6 +191,7 @@ export default function CircleLocationMap(props: Props) {
         <Heading>{props.title}</Heading>
         <p>{props.description}</p>
       </div>
+      {props.controls}
       <div className="circle-location-map-frame">
         <div
           className="circle-location-map tw:overflow-hidden"
@@ -292,6 +295,7 @@ export default function CircleLocationMap(props: Props) {
           </span>
         )}
       </div>
+      {props.children}
     </section>
   );
 }
