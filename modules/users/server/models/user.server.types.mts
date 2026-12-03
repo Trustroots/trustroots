@@ -77,6 +77,7 @@ export interface UserServerRecord {
   roles: string[];
   seen?: Date;
   safetyPageVisited?: boolean;
+  messageTemplates?: { hosting: string; travelling: string };
   lastIpHash?: string;
   updated?: Date;
   created?: Date;

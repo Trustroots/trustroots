@@ -1,13 +1,19 @@
 import type { MockedFunction } from 'vitest';
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 
 import '@/config/client/i18n';
 import ThreadReply from '@/modules/messages/client/components/ThreadReply';
 
-import { previewMessage } from '@/modules/messages/client/api/messages.api';
+import {
+  fetchMessageTemplates,
+  previewMessage,
+  saveMessageTemplates,
+} from '@/modules/messages/client/api/messages.api';
 vi.mock('@/modules/messages/client/api/messages.api', () => ({
+  fetchMessageTemplates: vi.fn(),
   previewMessage: vi.fn(),
+  saveMessageTemplates: vi.fn(),
 }));
 const previewMessageMock = previewMessage as MockedFunction<
   typeof previewMessage
@@ -416,3 +422,105 @@ describe('<ThreadReply>', () => {
     },
   );
 });
+
+describe('message templates in the composer', () => {
+  it('retries loading and saving, then appends escaped text without sending', async () => {
+    const load = vi.mocked(fetchMessageTemplates);
+    load.mockRejectedValueOnce(new Error('offline'));
+    load.mockResolvedValueOnce({ hosting: '', travelling: 'I arrive at six.' });
+    const save = vi.mocked(saveMessageTemplates);
+    save.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce();
+    const onSend = vi.fn();
+    const { getByRole, findByRole } = render(
+      <ThreadReply cacheKey="template-draft" onSend={onSend} />,
+    );
+    fireEvent.change(getByRole('textbox'), {
+      target: { value: '<p>Hello!</p>' },
+    });
+    fireEvent.click(getByRole('button', { name: 'Templates' }));
+    expect(getByRole('status')).toHaveTextContent('Loading templates');
+    expect(await findByRole('alert')).toHaveTextContent('Could not load');
+    fireEvent.click(getByRole('button', { name: 'Retry' }));
+
+    const hosting = await findByRole('textbox', { name: 'Hosting welcome' });
+    expect(
+      getByRole('textbox', { name: 'Traveller contact details' }),
+    ).toHaveValue('I arrive at six.');
+    expect(getByRole('button', { name: 'Save templates' })).toBeDisabled();
+    expect(
+      getByRole('button', { name: 'Insert hosting welcome' }),
+    ).toBeDisabled();
+    fireEvent.change(hosting, {
+      target: { value: 'Gate <B> & bell\n\nRing twice.' },
+    });
+    expect(
+      getByRole('button', { name: 'Insert hosting welcome' }),
+    ).toBeDisabled();
+    fireEvent.click(getByRole('button', { name: 'Save templates' }));
+    expect(await findByRole('alert')).toHaveTextContent('Could not save');
+    fireEvent.click(getByRole('button', { name: 'Save templates' }));
+    expect(await findByRole('status')).toHaveTextContent('Templates saved.');
+    expect(save).toHaveBeenLastCalledWith({
+      hosting: 'Gate <B> & bell\n\nRing twice.',
+      travelling: 'I arrive at six.',
+    });
+    fireEvent.click(getByRole('button', { name: 'Insert hosting welcome' }));
+    const draft =
+      '<p>Hello!</p><p>Gate &lt;B&gt; &amp; bell</p><p><br></p><p>Ring twice.</p>';
+    expect(await findByRole('textbox')).toHaveValue(draft);
+    expect(window.localStorage.getItem('template-draft')).toBe(draft);
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('dismisses the editor without saving changes to a template', async () => {
+    vi.mocked(fetchMessageTemplates).mockResolvedValue({
+      hosting: 'Use the side gate.',
+      travelling: '',
+    });
+    const { getByRole, findByRole, queryByRole } = render(
+      <ThreadReply onSend={vi.fn()} />,
+    );
+    fireEvent.click(getByRole('button', { name: 'Templates' }));
+    const hosting = await findByRole('textbox', { name: 'Hosting welcome' });
+    fireEvent.change(hosting, { target: { value: 'Unsaved change' } });
+    fireEvent.click(getByRole('button', { name: 'Close' }));
+    expect(queryByRole('dialog')).not.toBeInTheDocument();
+    expect(saveMessageTemplates).not.toHaveBeenCalled();
+  });
+});
+
+it.each(['success', 'failure'])(
+  'ignores a late template load %s after closing the dialog',
+  async outcome => {
+    const load = vi.mocked(fetchMessageTemplates);
+    let resolve!: (
+      templates: Awaited<ReturnType<typeof fetchMessageTemplates>>,
+    ) => void;
+    let reject!: (error: Error) => void;
+    load.mockReturnValueOnce(
+      new Promise((resolveLoad, rejectLoad) => {
+        resolve = resolveLoad;
+        reject = rejectLoad;
+      }),
+    );
+    load.mockResolvedValueOnce({ hosting: 'Current template', travelling: '' });
+    const { getByRole, findByRole, queryByRole } = render(
+      <ThreadReply onSend={vi.fn()} />,
+    );
+    fireEvent.click(getByRole('button', { name: 'Templates' }));
+    fireEvent.click(getByRole('button', { name: 'Close' }));
+    fireEvent.click(getByRole('button', { name: 'Templates' }));
+    const hosting = await findByRole('textbox', { name: 'Hosting welcome' });
+
+    await act(async () => {
+      if (outcome === 'success') {
+        resolve({ hosting: 'Stale template', travelling: '' });
+      } else {
+        reject(new Error('offline'));
+      }
+    });
+
+    expect(hosting).toHaveValue('Current template');
+    expect(queryByRole('alert')).not.toBeInTheDocument();
+  },
+);

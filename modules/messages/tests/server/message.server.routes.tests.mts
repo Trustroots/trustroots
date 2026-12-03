@@ -210,6 +210,59 @@ describe('Message CRUD tests', function () {
     });
   });
 
+  it('stores plain-text templates privately, validates updates and permits clearing', async () => {
+    const path = '/api/message-templates';
+    const empty = { hosting: '', travelling: '' };
+    const templates = {
+      hosting: 'Please use the side gate.\nRing twice.',
+      travelling: 'I will message when I arrive.',
+    };
+    await request(app).get(path).expect(403);
+    await request(app).put(path).send(templates).expect(403);
+
+    const owner = request.agent(app);
+    await owner.post('/api/auth/signin').send(credentials).expect(200);
+    await owner
+      .get(path)
+      .expect('Cache-Control', 'no-store')
+      .expect(200, empty);
+    await owner
+      .put(path)
+      .send({ ...templates, userId: userToId })
+      .expect(204);
+    await owner
+      .put(path)
+      .send({ ...templates, hosting: {} })
+      .expect(400);
+    await owner
+      .put(path)
+      .send({ ...templates, travelling: 'a'.repeat(2001) })
+      .expect(400);
+    await owner.get(path).expect(200, templates);
+    const ownProfile = await owner
+      .get(`/api/users/${credentials.username}`)
+      .expect(200);
+    should(ownProfile.body.messageTemplates).be.undefined();
+
+    const recipient = request.agent(app);
+    await recipient
+      .post('/api/auth/signin')
+      .send({
+        username: userTo.username,
+        password: credentials.password,
+      })
+      .expect(200);
+    await recipient.get(path).expect(200, empty);
+    const publicProfile = await recipient
+      .get(`/api/users/${credentials.username}`)
+      .expect(200);
+    should(publicProfile.body.messageTemplates).be.undefined();
+    (await Message.countDocuments()).should.equal(0);
+
+    await owner.put(path).send(empty).expect(204);
+    await owner.get(path).expect(200, empty);
+  });
+
   it('formats authenticated previews without creating a message or thread', async () => {
     await agent.post('/api/auth/signin').send(credentials).expect(200);
     const response = await agent

@@ -45,6 +45,7 @@ const AREA_BY_SPEC: Record<string, string> = {
   'greeter-recognition.spec.js': 'Messages',
   'messages.spec.js': 'Messages',
   'message-actions.spec.js': 'Messages',
+  'message-templates.spec.js': 'Messages',
   'messages-layout.spec.js': 'Messages',
   'experiences.spec.js': 'Experiences',
   'experience-actions.spec.js': 'Experiences',

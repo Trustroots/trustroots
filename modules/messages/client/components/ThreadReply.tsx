@@ -7,6 +7,7 @@ import { plainTextLength } from '@/modules/core/client/utils/filters';
 import { previewMessage } from '../api/messages.api';
 import RichText from '@/modules/core/client/components/RichText';
 import MessageBubble from './MessageBubble';
+import ThreadReplyTemplates from './ThreadReplyTemplates';
 
 type ThreadReplyProps = {
   onSend: (content: string) => Promise<unknown>;
@@ -149,6 +150,22 @@ export default function ThreadReply({
     setContent(text);
   }
 
+  function insertTemplate(text: string) {
+    const markup = text
+      .replace(/\r\n?/g, '\n')
+      .split('\n')
+      .map(line => {
+        const escaped = line
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+        return `<p>${escaped || '<br>'}</p>`;
+      })
+      .join('');
+    onChange(content + markup);
+    setEditorKeyCounter(n => n + 1);
+  }
+
   function saveDraft(text: string) {
     if (window.localStorage && cacheKey) {
       window.localStorage.setItem(cacheKey, text);
@@ -271,6 +288,10 @@ export default function ThreadReply({
         >
           {previewing ? t('Edit') : t('Preview')}
         </Button>
+        <ThreadReplyTemplates
+          disabled={sending || previewing}
+          onInsert={insertTemplate}
+        />
         <small className="text-muted tw:max-sm:hidden">
           {t('Highlight text to change its appearance. {{shortcut}} to send.', {
             shortcut: sendShortcut,

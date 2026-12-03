@@ -186,7 +186,7 @@ const config: PlaywrightTestConfig = defineConfig({
     {
       name: 'message-actions',
       testMatch:
-        /features\/messages\/message-(?:actions|line-breaks)\.spec\.ts/,
+        /features\/messages\/message-(?:actions|line-breaks|templates)\.spec\.ts/,
       dependencies: serializedDependencies(
         ['setup-authenticated'],
         ['messages'],
