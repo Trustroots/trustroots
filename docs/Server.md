@@ -76,7 +76,7 @@ a single-use code for its own session. See
 ## Member account activity indexes
 
 Before deploying member account activity, create its TTL and pagination
-indexes with `npm run ensure-indexes -- AccountActivity`. See
+indexes with `pnpm run ensure-indexes AccountActivity`. See
 [the account activity deployment guide](operations/account-activity.md) for
 the 90-day retention behaviour and stored fields.
 
