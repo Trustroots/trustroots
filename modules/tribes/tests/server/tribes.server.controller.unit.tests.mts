@@ -14,6 +14,10 @@ import mongoose, { type Types } from 'mongoose';
 import sinon from 'sinon';
 
 import tribesController from './../../server/controllers/tribes.server.controller.mts';
+import {
+  memberCircles,
+  updateCount,
+} from '../../server/services/member-circles.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import 'should';
 
@@ -452,31 +456,34 @@ describe('Tribes controller unit tests', () => {
     sinon.assert.calledOnceWithExactly(next, error);
   });
 
-  describe('updateCount', () => {
-    it('updates the cached member count and returns the updated tribe', async () => {
+  describe('member circles', () => {
+    it('updates the cached member count and returns the updated circle', async () => {
       const tribe = await new Tribe({
         label: 'Counted circle',
         count: 1,
       }).save();
-      await new Promise<void>((resolve, reject) => {
-        tribesController.updateCount(
-          tribe._id.toString(),
-          2,
-          true,
-          (error, updatedTribe) => {
-            if (error) {
-              reject(error);
-              return;
-            }
-            if (!updatedTribe) {
-              reject(new Error('Expected the updated tribe document'));
-              return;
-            }
-            updatedTribe.count!.should.equal(3);
-            resolve();
-          },
-        );
+
+      (await updateCount(tribe._id.toString(), 2, true))!.count!.should.equal(
+        3,
+      );
+      (await updateCount(tribe._id, -1))!.count!.should.equal(3);
+      (await Tribe.findById(tribe._id))!.count!.should.equal(2);
+    });
+
+    it('leaves every circle of a removed member', async () => {
+      const circles = await Tribe.create([
+        { label: 'First circle', count: 2 },
+        { label: 'Second circle', count: 1 },
+      ]);
+
+      await memberCircles.removal.remove({
+        _id: new mongoose.Types.ObjectId(),
+        member: circles.map(({ _id }) => ({ tribe: _id })),
       });
+
+      (await Tribe.find().sort('label'))
+        .map(({ count }) => count)
+        .should.deepEqual([1, 0]);
     });
   });
 

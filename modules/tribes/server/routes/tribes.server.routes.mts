@@ -7,6 +7,9 @@ import tribes, {
   type ReadDiscoveryOfferLocations,
 } from './../controllers/tribes.server.controller.mts';
 import { registerCircleChat } from '../controllers/circle-chat.server.controller.mts';
+import { updateCount } from '../services/member-circles.server.service.mts';
+import userProfile from '../../../users/server/controllers/users.profile.server.controller.mts';
+import usersPolicy from '../../../users/server/policies/users.server.policy.mts';
 
 type MiddlewareCallback = (...args: never[]) => unknown;
 
@@ -73,6 +76,11 @@ function register(
     .all(routeHandler(tribesPolicy.isAllowed))
     .get(routeHandler(tribes.getTribe))
     .patch(disableDiscoveryCaching, routeHandler(tribes.editTribe));
+  app
+    .route('/api/users/memberships/:tribeId')
+    .all(routeHandler(usersPolicy.isAllowed))
+    .post(routeHandler(userProfile.joinTribe.bind(null, updateCount)))
+    .delete(routeHandler(userProfile.leaveTribe.bind(null, updateCount)));
 
   // This app-wide lookup also supplies circle page metadata and redirects.
   app.param('tribe', parameterHandler(tribes.tribeBySlug));

@@ -1,4 +1,5 @@
 import { services as memberServices } from '../../../../layers/server/member-services.mts';
+import { memberData } from '../../../../layers/server/module-registration.mts';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import profileController from './../../server/controllers/users.profile.server.controller.mts';
@@ -92,7 +93,7 @@ describe('Profile controller mongoose error handling', () => {
 
     const { res } = await runHandler(res =>
       profileController.removeProfile(
-        memberServices,
+        memberData,
         { user: { _id: saved._id }, params: { token: 'token' } } as never,
         res as never,
       ),
@@ -115,7 +116,7 @@ describe('Profile controller mongoose error handling', () => {
 
     const { res } = await runHandler(res =>
       profileController.removeProfile(
-        memberServices,
+        memberData,
         {
           user: { _id: saved._id },
           params: { token: 'valid-remove-token' },

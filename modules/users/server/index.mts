@@ -1,9 +1,9 @@
 import { defineServerModule } from '../../core/server/server-module.mts';
-import type { UserAccountServices } from './services/user-account.server.contract.mts';
-import type { RemovePendingContacts } from './services/user-contacts.server.contract.mts';
+import type { RemovePendingContacts } from './controllers/users.block.server.controller.mts';
+import type { UsersRouteServices } from './routes/users.server.routes.mts';
 
 export default defineServerModule<
-  UserAccountServices & { removePendingContacts: RemovePendingContacts }
+  UsersRouteServices & { removePendingContacts: RemovePendingContacts }
 >({
   directory: import.meta.dirname,
   configure: async app => {

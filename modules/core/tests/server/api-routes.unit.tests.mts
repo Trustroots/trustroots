@@ -1,5 +1,6 @@
 import { findDiscoveryOfferLocations } from '../../../offers/server/services/discovery-offers.server.service.mts';
 import { services as memberServices } from '../../../../layers/server/member-services.mts';
+import { memberData } from '../../../../layers/server/module-registration.mts';
 import assert from 'assert';
 import sinon from 'sinon';
 import proxyquire from './../../../../testutils/server/mock-module.mts';
@@ -405,6 +406,7 @@ describe('API route registrations', () => {
 
   it('registers tribes and support routes', async () => {
     const tribesPolicy = { isAllowed: handler('tribesPolicy.isAllowed') };
+    const usersPolicy = { isAllowed: handler('usersPolicy.isAllowed') };
     const tribes = controller(
       [
         'getTribe',
@@ -423,6 +425,7 @@ describe('API route registrations', () => {
       {
         '../controllers/tribes.server.controller': tribes,
         '../policies/tribes.server.policy': tribesPolicy,
+        '../../../users/server/policies/users.server.policy': usersPolicy,
       },
       findDiscoveryOfferLocations,
     );
@@ -446,9 +449,19 @@ describe('API route registrations', () => {
     assertHandlers(routeByPath(tribeRoutes.routes, '/api/tribes/:tribe').get, [
       tribes.getTribe,
     ]);
+    const membershipPath = '/api/users/memberships/:tribeId';
     tribeRoutes.routes
-      .filter(route => route.path !== '/api/tribes/chat/:room')
+      .filter(
+        route =>
+          !['/api/tribes/chat/:room', membershipPath].includes(route.path),
+      )
       .forEach(route => assertPolicy(route, tribesPolicy));
+    const membership = routeByPath(tribeRoutes.routes, membershipPath);
+    assertPolicy(membership, usersPolicy);
+    assert.deepStrictEqual(
+      [membership.post.length, membership.delete.length],
+      [1, 1],
+    );
     assert.deepStrictEqual(
       tribeRoutes.params.map(param => [
         param.name,
@@ -589,9 +602,9 @@ describe('API route registrations', () => {
           limits,
         '../policies/users.server.policy': policy,
       },
-      memberServices,
+      { ...memberServices, memberData },
     );
-    assert.strictEqual(routes.length, 25);
+    assert.strictEqual(routes.length, 24);
 
     const unsubscribeRoute = routeByPath(routes, '/email/unsubscribe/:token');
     assert.deepStrictEqual(unsubscribeRoute.all, []);
@@ -821,7 +834,7 @@ describe('API route registrations', () => {
         '../../../core/server/middleware/targeted-request-limit.server.middleware':
           limits,
       },
-      memberServices,
+      memberData,
       async () => new Map(),
     );
 

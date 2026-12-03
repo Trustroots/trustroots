@@ -1,44 +1,21 @@
 import log from '@trustroots/logger';
+import type { MemberDataProvider } from '../../../core/server/server-module.mts';
 import * as canonical from '../services/data-export-canonical.server.service.mts';
 import * as signing from '../services/data-export-signing.server.service.mts';
-import type {
-  UserMessaging,
-  WrittenMessage,
-} from '../services/user-messaging.server.contract.mts';
-import type {
-  UserAccountServices,
-  WrittenExperience,
-} from '../services/user-account.server.contract.mts';
 import type { NextFunction, Response } from 'express';
-import type { Types } from 'mongoose';
 import type {
   ProfileRequest,
   ProfileResponse,
+  ReadReplyStats,
 } from './users.profile.server.contracts.mts';
 import type { UserServerDocument } from '../models/user.server.types.mts';
-import type {
-  ExportContactsRequest,
-  ExportContactsResponse,
-} from '../services/user-contacts.server.contract.mts';
 import profiles from './users.profile.server.controller.mts';
-
-type ExportId = string | Types.ObjectId;
 
 interface ExportRecord {
   [field: string]: unknown;
 }
 
-type ExportRequest = ProfileRequest &
-  ExportContactsRequest & {
-    user: UserServerDocument;
-  };
-
-interface ExportMember {
-  [field: string]: unknown;
-  _id?: unknown;
-  username?: unknown;
-  displayName?: unknown;
-}
+type ExportRequest = ProfileRequest & { user: UserServerDocument };
 
 interface ExportTribe {
   [field: string]: unknown;
@@ -56,40 +33,31 @@ interface ExportProfileRecord {
   member?: ExportMembership[] | null;
 }
 
-type ExportMiddleware<
-  Value extends ExportId,
-  Response extends ProfileResponse | ExportContactsResponse,
-> = (
+interface MiddlewareResponse {
+  status(code: number): MiddlewareResponse;
+  send(body: unknown): MiddlewareResponse;
+  json(body: unknown): MiddlewareResponse;
+}
+
+type ExportMiddleware = (
   req: ExportRequest,
-  res: Response,
+  res: ProfileResponse,
   next: NextFunction,
-  value: Value,
+  value: string,
 ) => unknown;
 
 interface UserExportService {
   download(
-    services: Pick<
-      UserAccountServices,
-      | 'readReplyStats'
-      | 'readWrittenMessages'
-      | 'readWrittenExperiences'
-      | 'readOwnedOffers'
-      | 'loadExportContacts'
-    >,
+    services: {
+      readReplyStats: ReadReplyStats;
+      memberData: readonly MemberDataProvider[];
+    },
     req: ExportRequest,
     res: Response,
     next: NextFunction,
   ): Promise<void>;
   buildExportFilename(username: unknown, exportedAt: Date): string;
   circlesFromProfile(profile: unknown): ExportRecord[];
-  writtenMessages(
-    readWrittenMessages: UserMessaging['readWrittenMessages'],
-    userId: ExportId,
-  ): Promise<ExportRecord[]>;
-  writtenExperiences(
-    readWrittenExperiences: UserAccountServices['readWrittenExperiences'],
-    userId: ExportId,
-  ): Promise<ExportRecord[]>;
 }
 
 const service = {} as UserExportService;
@@ -112,25 +80,6 @@ function buildExportFilename(username: unknown, exportedAt: Date): string {
     return `trustroots-data-${safeUsername}-${stamp}.json`;
   }
   return `trustroots-data-${stamp}.json`;
-}
-
-function isExportMember(value: unknown): value is ExportMember {
-  // Stryker disable next-line ConditionalExpression: `value !== null` is redundant because selectMember returns early for a falsy member; this also ignores the line's other ConditionalExpression mutants, which the function-valued userTo test would kill
-  return typeof value === 'object' && value !== null;
-}
-
-function selectMember(member: unknown): unknown {
-  const record = isExportMember(member) ? member : undefined;
-  if (!member || !record?._id) {
-    return member || null;
-  }
-  return {
-    _id: record._id,
-    ...(record.username === undefined ? {} : { username: record.username }),
-    ...(record.displayName === undefined
-      ? {}
-      : { displayName: record.displayName }),
-  };
 }
 
 function isExportProfile(value: unknown): value is ExportProfileRecord {
@@ -160,71 +109,14 @@ function circlesFromProfile(profile: unknown): ExportRecord[] {
     });
 }
 
-function selectWrittenMessage(message: WrittenMessage): ExportRecord {
-  return {
-    _id: message._id,
-    created: message.created,
-    content: message.content,
-    read: message.read,
-    userTo: selectMember(message.userTo),
-  };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function selectWrittenExperience(experience: WrittenExperience): ExportRecord {
-  const interactions = isRecord(experience.interactions)
-    ? experience.interactions
-    : {};
-  return {
-    _id: experience._id,
-    created: experience.created,
-    public: experience.public,
-    interactions: {
-      met: Boolean(interactions.met),
-      guest: Boolean(interactions.guest),
-      host: Boolean(interactions.host),
-    },
-    recommend: experience.recommend,
-    ...(experience.feedbackPublic === undefined
-      ? {}
-      : { feedbackPublic: experience.feedbackPublic }),
-    ...(experience.removedAt === undefined
-      ? {}
-      : { removedAt: experience.removedAt }),
-    userTo: selectMember(experience.userTo),
-  };
-}
-
-async function writtenMessages(
-  readWrittenMessages: UserMessaging['readWrittenMessages'],
-  userId: ExportId,
-): Promise<ExportRecord[]> {
-  const messages = await readWrittenMessages(userId);
-  return messages.map(selectWrittenMessage);
-}
-
-async function writtenExperiences(
-  readWrittenExperiences: UserAccountServices['readWrittenExperiences'],
-  userId: ExportId,
-): Promise<ExportRecord[]> {
-  const experiences = await readWrittenExperiences(userId);
-  return experiences.map(selectWrittenExperience);
-}
-
-function invokeMiddleware<
-  Value extends ExportId,
-  Response extends ProfileResponse | ExportContactsResponse,
->(
-  middleware: ExportMiddleware<Value, Response>,
+function invokeMiddleware(
+  middleware: ExportMiddleware,
   req: ExportRequest,
-  value: Value,
+  value: string,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     let statusCode: number | undefined;
-    function send(this: ExportContactsResponse, body: unknown) {
+    function send(this: MiddlewareResponse, body: unknown) {
       const message =
         body && typeof body === 'object' && 'message' in body
           ? body.message
@@ -237,7 +129,7 @@ function invokeMiddleware<
       );
       return this;
     }
-    const response: ExportContactsResponse = {
+    const response: MiddlewareResponse = {
       status(code) {
         statusCode = code;
         return this;
@@ -247,7 +139,7 @@ function invokeMiddleware<
     };
     middleware(
       req,
-      response as Response,
+      response as unknown as ProfileResponse,
       error => {
         if (error) {
           reject(error);
@@ -272,34 +164,23 @@ service.download = async function (
       req,
       req.user.username,
     );
-    await invokeMiddleware(services.loadExportContacts, req, req.user._id);
     const profile = req.profile || {};
-    const [messages, experiences, hostingOffers] = await Promise.all([
-      service.writtenMessages(services.readWrittenMessages, req.user._id),
-      service.writtenExperiences(services.readWrittenExperiences, req.user._id),
-      services.readOwnedOffers(req.user._id),
-    ]);
+    const sections = await Promise.all(
+      services.memberData.flatMap(({ export: section }) =>
+        section
+          ? [
+              section
+                .read(req.user._id)
+                .then(records => [section.section, records] as const),
+            ]
+          : [],
+      ),
+    );
     const exportedAt = new Date();
     const body = canonical.buildSignedPayload({
       profile,
       circles: circlesFromProfile(profile),
-      contacts: (req.contacts || []).map(
-        ({ _id, confirmed, created, userFrom, userTo, user }) => ({
-          _id,
-          confirmed,
-          created,
-          userFrom,
-          userTo,
-          user: {
-            _id: user._id,
-            username: user.username,
-            displayName: user.displayName,
-          },
-        }),
-      ),
-      hostingOffers,
-      messages,
-      experiences,
+      ...Object.fromEntries(sections),
     });
     const signature = signing.signPayload(body, {
       username: req.user.username,
@@ -320,15 +201,8 @@ service.download = async function (
 };
 service.buildExportFilename = buildExportFilename;
 service.circlesFromProfile = circlesFromProfile;
-service.writtenMessages = writtenMessages;
-service.writtenExperiences = writtenExperiences;
 export default service;
 /** @esmNamed */
-export {
-  buildExportFilename,
-  circlesFromProfile,
-  writtenMessages,
-  writtenExperiences,
-};
+export { buildExportFilename, circlesFromProfile };
 /** @esmNamed */
 export const download = service.download;

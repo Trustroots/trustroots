@@ -1,4 +1,12 @@
 import { services as memberServices } from '../../../../layers/server/member-services.mts';
+import { memberData } from '../../../../layers/server/module-registration.mts';
+import { memberContacts } from '../../../contacts/server/services/member-contacts.server.service.mts';
+import { memberMessages } from '../../../messages/server/services/member-messages.server.service.mts';
+import { memberOffers } from '../../../offers/server/services/member-offers.server.service.mts';
+import {
+  memberCircles,
+  updateCount,
+} from '../../../tribes/server/services/member-circles.server.service.mts';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
@@ -273,7 +281,7 @@ describe('Profile controller unit tests', () => {
       await userDoc.save();
       const { res } = await runHandler(res =>
         profileController.removeProfile(
-          memberServices,
+          memberData,
           { user: { _id: saved._id }, params: { token: 'valid-remove-token' } },
           res,
         ),
@@ -295,6 +303,13 @@ describe('Profile controller unit tests', () => {
           cb(step === failing ? error : null);
       if (failing === 'push')
         sinon.stub(UnifiedPushRegistration, 'deleteMany').rejects(error);
+      for (const [step, provider] of [
+        ['offers', memberOffers],
+        ['contacts', memberContacts],
+      ] as const)
+        sinon.stub(provider.removal, 'remove').callsFake(async () => {
+          if (step === failing) throw error;
+        });
       const controller = (
         await mockModule<{ default: typeof profileController }>(
           new URL(controllerPath, import.meta.url),
@@ -308,11 +323,7 @@ describe('Profile controller unit tests', () => {
         controller,
         logs,
         error,
-        accountCleanup: {
-          ...memberServices,
-          removeOwnedOffers: done('offers'),
-          removeAllContacts: done('contacts'),
-        },
+        accountCleanup: memberData,
       };
     }
 
@@ -385,7 +396,7 @@ describe('Profile controller unit tests', () => {
           (await findUser(saved._id)) as unknown as Parameters<
             typeof deleteUserAccount
           >[0],
-          memberServices,
+          memberData,
           true,
         );
         if (suspended)
@@ -422,31 +433,37 @@ describe('Profile controller unit tests', () => {
         );
         if (failing.includes(step)) throw new Error(`${step} failed`);
       };
-      const callback =
-        (step: string) =>
-        (_id: unknown, ...args: unknown[]) => {
-          const cb = args.at(-1) as (error: Error | null) => void;
-          run(step).then(() => cb(null), cb);
-        };
       const { deleteUserAccount } = await mockModule<
         typeof import('../../server/controllers/users.profile.server.controller.mts')
       >(new URL(controllerPath, import.meta.url), {
         '../../../core/server/services/file-removal.server.service.mts': {
           removeLocalPath: () => run('uploads'),
         },
-        [emailServicePath]: { sendRemoveProfileConfirmed: callback('email') },
+        [emailServicePath]: {
+          sendRemoveProfileConfirmed: (
+            _member: unknown,
+            cb: (error: Error | null) => void,
+          ) => run('email').then(() => cb(null), cb),
+        },
         '@trustroots/logger': (...args: unknown[]) => logs.push(args),
       });
+      // In registry order, as layers/server passes them.
       const removal = deleteUserAccount(
         (await findUser(saved._id)) as unknown as Parameters<
           typeof deleteUserAccount
         >[0],
-        {
-          removeOwnedOffers: callback('offers'),
-          removeAllContacts: callback('contacts'),
-          clearMessageNotifications: callback('messages'),
-          updateCircleCount: callback('circle'),
-        },
+        [
+          { removal: { bestEffort: true, remove: () => run('contacts') } },
+          { export: memberMessages.export },
+          { removal: { remove: () => run('messages') } },
+          { removal: { bestEffort: true, remove: () => run('offers') } },
+          {
+            removal: {
+              // One step per call, so a failure can't race the record.
+              remove: ({ member }) => run(`circles:${member.length}`),
+            },
+          },
+        ],
         adminDeletion,
       );
       return { removal, steps, logs };
@@ -456,11 +473,10 @@ describe('Profile controller unit tests', () => {
       const { removal, steps, logs } = await recordCleanup(false, []);
       (await removal).should.deepEqual({ cleanupIncomplete: false });
       steps.should.deepEqual([
-        'offers',
         'contacts',
+        'offers',
         'messages',
-        'circle',
-        'circle',
+        'circles:2',
         'uploads',
         'email',
       ]);
@@ -474,22 +490,21 @@ describe('Profile controller unit tests', () => {
         'messages',
       ]);
       await should(removal).be.rejectedWith('messages failed');
-      steps.should.deepEqual(['offers', 'contacts', 'messages']);
+      steps.should.deepEqual(['contacts', 'offers', 'messages']);
     });
 
     it('finishes administrator deletion after failed cleanups and reports it', async () => {
       const { removal, steps, logs } = await recordCleanup(true, [
         'offers',
         'messages',
-        'circle',
+        'circles:2',
       ]);
       (await removal).should.deepEqual({ cleanupIncomplete: true });
       steps.should.deepEqual([
-        'offers',
         'contacts',
+        'offers',
         'messages',
-        'circle',
-        'circle',
+        'circles:2',
         'uploads',
       ]);
       logs
@@ -497,8 +512,7 @@ describe('Profile controller unit tests', () => {
         .should.deepEqual([
           'offers failed',
           'messages failed',
-          'circle failed',
-          'circle failed',
+          'circles:2 failed',
         ]);
     });
   });
@@ -1270,7 +1284,7 @@ describe('Profile controller unit tests', () => {
   describe('removeProfile', () => {
     it('responds with 403 without a user', async () => {
       const { res } = await runHandler(res =>
-        profileController.removeProfile(memberServices, {}, res),
+        profileController.removeProfile(memberData, {}, res),
       );
       res.statusCode.should.equal(403);
     });
@@ -1300,7 +1314,7 @@ describe('Profile controller unit tests', () => {
         const stats = await recordStats();
         const { res } = await runHandler(res =>
           profileController.removeProfile(
-            memberServices,
+            memberData,
             { user: { _id: saved._id }, params: { token } },
             res,
           ),
@@ -1327,7 +1341,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.removeProfile(
-          memberServices,
+          memberData,
           {
             user: { _id: saved._id },
             params: { token: 'valid-remove-token' },
@@ -1356,11 +1370,11 @@ describe('Profile controller unit tests', () => {
       await userDoc.save();
 
       const clearMessageNotifications = sinon
-        .stub()
-        .callsArgWith(1, new Error('messages failed'));
+        .stub(memberMessages.removal, 'remove')
+        .rejects(new Error('messages failed'));
       const { res } = await runHandler(res =>
         profileController.removeProfile(
-          { ...memberServices, clearMessageNotifications },
+          memberData,
           {
             user: { _id: saved._id },
             params: { token: 'valid-remove-token' },
@@ -1391,7 +1405,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         controller.removeProfile(
-          memberServices,
+          memberData,
           {
             user: { _id: saved._id },
             params: { token: 'fictional-remove-token' },
@@ -1415,17 +1429,12 @@ describe('Profile controller unit tests', () => {
         { tribe: new mongoose.Types.ObjectId(), since: new Date() },
       ];
       await userDoc.save();
+      sinon
+        .stub(memberCircles.removal, 'remove')
+        .rejects(new Error('Counter unavailable'));
       const { res } = await runHandler(res =>
         profileController.removeProfile(
-          {
-            ...memberServices,
-            updateCircleCount: (
-              _id: unknown,
-              _change: number,
-              _returnUpdated: boolean,
-              callback: (error: Error) => void,
-            ) => callback(new Error('Counter unavailable')),
-          },
+          memberData,
           { user: userDoc, params: { token: 'sample-remove-token' } },
           res,
         ),
@@ -1437,7 +1446,7 @@ describe('Profile controller unit tests', () => {
       sinon.stub(User, 'findOne').rejects(new Error('Lookup unavailable'));
       const { res } = await runHandler(res =>
         profileController.removeProfile(
-          memberServices,
+          memberData,
           {
             user: { _id: new mongoose.Types.ObjectId() },
             params: { token: 'sample-token' },
@@ -1975,7 +1984,7 @@ describe('Profile controller unit tests', () => {
       it(`${action} responds with 403 without a user`, async () => {
         const { res } = await runHandler(res =>
           profileController[action](
-            memberServices.updateCircleCount,
+            updateCount,
             { params: { tribeId: 'x' } },
             res,
           ),
@@ -1987,7 +1996,7 @@ describe('Profile controller unit tests', () => {
         const [saved] = await utils.saveUsers(utils.generateUsers(1));
         const { res } = await runHandler(res =>
           profileController[action](
-            memberServices.updateCircleCount,
+            updateCount,
             {
               user: { _id: saved._id, member: [] },
               params: { tribeId: 'bad' },
@@ -2008,7 +2017,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.joinTribe(
-          memberServices.updateCircleCount,
+          updateCount,
           {
             user: userDoc,
             params: { tribeId: tribe._id.toString() },
@@ -2029,7 +2038,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.leaveTribe(
-          memberServices.updateCircleCount,
+          updateCount,
           {
             user: userDoc,
             params: { tribeId: tribe._id.toString() },
@@ -2045,7 +2054,7 @@ describe('Profile controller unit tests', () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       const { res } = await runHandler(res =>
         profileController.leaveTribe(
-          memberServices.updateCircleCount,
+          updateCount,
           {
             user: { _id: saved._id, member: [] },
             params: { tribeId: tribe._id.toString() },
@@ -2071,7 +2080,7 @@ describe('Profile controller unit tests', () => {
         const user = await findUser(saved._id);
         const { res } = await runHandler(res =>
           profileController[action](
-            memberServices.updateCircleCount,
+            updateCount,
             { user, params: { tribeId: changed._id.toString() } },
             res,
           ),
@@ -2095,7 +2104,7 @@ describe('Profile controller unit tests', () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       const { res } = await runHandler(res =>
         profileController.joinTribe(
-          memberServices.updateCircleCount,
+          updateCount,
           {
             // A legacy account without a membership list is not a member.
             user: { _id: saved._id },
@@ -2105,6 +2114,26 @@ describe('Profile controller unit tests', () => {
         ),
       );
       res.statusCode.should.equal(400);
+    });
+
+    it('joinTribe answers bad request when the circle count update fails', async () => {
+      const [saved] = await utils.saveUsers(utils.generateUsers(1));
+      const userDoc = await findUser(saved._id);
+      const failingUpdate = sinon.stub().rejects(new Error('count failed'));
+      const { res } = await runHandler(res =>
+        profileController.joinTribe(
+          failingUpdate,
+          {
+            user: userDoc,
+            params: { tribeId: new mongoose.Types.ObjectId().toString() },
+          },
+          res,
+        ),
+      );
+      res.statusCode.should.equal(400);
+      responseString(res, 'message').should.equal('Bad request.');
+      failingUpdate.calledOnce.should.be.true();
+      (await findUser(saved._id)).member!.should.deepEqual([]);
     });
 
     it('joinTribe saves a trimmed reason at the 160-character limit', async () => {
@@ -2117,7 +2146,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.joinTribe(
-          memberServices.updateCircleCount,
+          updateCount,
           {
             user: userDoc,
             params: { tribeId: tribe._id.toString() },
@@ -2148,7 +2177,7 @@ describe('Profile controller unit tests', () => {
 
         const { res } = await runHandler(res =>
           profileController.joinTribe(
-            memberServices.updateCircleCount,
+            updateCount,
             {
               user: userDoc,
               params: { tribeId: tribe._id.toString() },
@@ -2176,7 +2205,7 @@ describe('Profile controller unit tests', () => {
       const userDoc = await findUser(saved._id);
       const { res } = await runHandler(res =>
         profileController.joinTribe(
-          memberServices.updateCircleCount,
+          updateCount,
           {
             user: userDoc,
             params: { tribeId: String(tribe._id) },
@@ -2205,7 +2234,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.leaveTribe(
-          memberServices.updateCircleCount,
+          updateCount,
           {
             user: userDoc,
             params: { tribeId: tribe._id.toString() },
@@ -2240,7 +2269,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.joinTribe(
-          memberServices.updateCircleCount,
+          updateCount,
           {
             user: userDoc,
             params: { tribeId: tribe._id.toString() },
@@ -2272,7 +2301,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.leaveTribe(
-          memberServices.updateCircleCount,
+          updateCount,
           {
             user: userDoc,
             params: { tribeId: tribe._id.toString() },

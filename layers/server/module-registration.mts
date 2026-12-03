@@ -5,7 +5,10 @@ import { pathToFileURL } from 'node:url';
 import admin from '../../modules/admin/server/index.mts';
 import contacts from '../../modules/contacts/server/index.mts';
 import core from '../../modules/core/server/index.mts';
-import type { ServerModule } from '../../modules/core/server/server-module.mts';
+import type {
+  MemberDataProvider,
+  ServerModule,
+} from '../../modules/core/server/server-module.mts';
 import experiences from '../../modules/experiences/server/index.mts';
 import messages from '../../modules/messages/server/index.mts';
 import mobile from '../../modules/mobile/server/index.mts';
@@ -19,7 +22,9 @@ import tribes from '../../modules/tribes/server/index.mts';
 import users from '../../modules/users/server/index.mts';
 import type { services } from './member-services.mts';
 
-export const modules: readonly ServerModule<typeof services>[] = [
+export const modules: readonly ServerModule<
+  typeof services & { memberData: readonly MemberDataProvider[] }
+>[] = [
   admin,
   contacts,
   core,
@@ -35,6 +40,10 @@ export const modules: readonly ServerModule<typeof services>[] = [
   tribes,
   users,
 ];
+
+export const memberData = modules.flatMap(({ memberData }) =>
+  memberData ? [memberData] : [],
+);
 
 export const routeModules = [
   ...modules.filter(module => !module.catchAll),
@@ -65,6 +74,6 @@ export async function initModulesConfiguration(app: Express) {
 export async function initModulesServerRoutes(app: Express) {
   const { services } = await import('./member-services.mts');
   for (const module of routeModules) {
-    await module.registerRoutes(app, services);
+    await module.registerRoutes(app, { ...services, memberData });
   }
 }
