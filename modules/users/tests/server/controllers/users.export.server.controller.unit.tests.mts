@@ -5,7 +5,7 @@ import 'should';
 import winston from 'winston';
 import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import * as nip19 from 'nostr-tools/nip19';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import { loadModuleModels } from '../../../../../layers/server/module-registration.mts';
 import mongoose from 'mongoose';
 import mockModule from './../../../../../testutils/server/mock-module.mts';
@@ -836,5 +836,114 @@ describe('Member data export controller', () => {
       const error = next.firstCall.args[0] as Error & { statusCode: number };
       assert.deepEqual([error.message, error.statusCode], ['', 403]);
     }
+  });
+});
+
+describe('Member data export file', () => {
+  afterEach(async () => {
+    sinon.restore();
+    vi.unstubAllEnvs();
+    await mongoose.connection.db!.dropDatabase();
+  });
+
+  // Pins the delivered bytes for stored records, so refactors of how the
+  // sections are read cannot change the export.
+  it('exports stored records unchanged', async () => {
+    vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', '');
+    sinon.stub(winston, 'log');
+    const id = (n: number) =>
+      new mongoose.Types.ObjectId(`64b0000000000000000000${10 + n}`);
+    const [member, contact, pending, circle] = [1, 2, 3, 4].map(id);
+    const at = (day: number) => new Date(Date.UTC(2025, 0, day));
+    const db = mongoose.connection.db!;
+    await db.collection('users').insertMany(
+      (
+        [
+          [member, 'member', 'Member Example'],
+          [contact, 'contact', 'Contact Example'],
+          [pending, 'pending', 'Pending Example'],
+        ] as const
+      ).map(([_id, username, displayName]) => ({
+        _id,
+        username,
+        displayName,
+        email: `${username}@example.test`,
+        public: true,
+        roles: ['user'],
+        created: at(1),
+        ...(_id === member
+          ? { member: [{ tribe: circle, since: at(2) }] }
+          : {}),
+      })),
+    );
+    await db.collection('tribes').insertOne({
+      _id: circle,
+      slug: 'hikers',
+      label: 'Hikers',
+      public: true,
+      count: 1,
+      created: at(1),
+    });
+    await db.collection('contacts').insertMany([
+      {
+        _id: id(5),
+        userFrom: member,
+        userTo: contact,
+        confirmed: true,
+        created: at(3),
+      },
+      {
+        _id: id(6),
+        userFrom: pending,
+        userTo: member,
+        confirmed: false,
+        created: at(4),
+      },
+    ]);
+    await db.collection('offers').insertOne({
+      _id: id(7),
+      type: 'host',
+      status: 'yes',
+      user: member,
+      location: [52.1, 4.3],
+      locationFuzzy: [52.2, 4.4],
+      description: 'Guest bed',
+      maxGuests: 2,
+      createdAt: at(5),
+    });
+    await db.collection('messages').insertOne({
+      _id: id(8),
+      userFrom: member,
+      userTo: contact,
+      content: 'Hello',
+      read: true,
+      notificationCount: 1,
+      created: at(6),
+    });
+    await db.collection('experiences').insertOne({
+      _id: id(9),
+      userFrom: member,
+      userTo: contact,
+      public: true,
+      interactions: { met: true, guest: false, host: true },
+      recommend: 'yes',
+      feedbackPublic: 'A good stay',
+      created: at(7),
+    });
+    sinon.useFakeTimers({ now: at(8), toFake: ['Date'] });
+    const response = mockResponse();
+    const next = sinon.stub();
+
+    await controller.download(
+      memberServices,
+      { user: await mongoose.model('User').findById(member) } as never,
+      response as never,
+      next,
+    );
+
+    sinon.assert.notCalled(next);
+    await expect(
+      JSON.stringify(responseBody(response), null, 2),
+    ).toMatchFileSnapshot('./__snapshots__/member-data-export.json');
   });
 });

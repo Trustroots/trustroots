@@ -400,6 +400,107 @@ describe('Profile controller unit tests', () => {
         ).should.equal(!suspended);
       });
     }
+
+    // Records each cleanup step after the account is gone; `failing` steps reject.
+    async function recordCleanup(adminDeletion: boolean, failing: string[]) {
+      const [saved] = await utils.saveUsers(utils.generateUsers(1));
+      await User.updateOne(
+        { _id: saved._id },
+        {
+          roles: adminDeletion ? ['suspended'] : ['user'],
+          member: [
+            { tribe: new mongoose.Types.ObjectId(), since: new Date() },
+            { tribe: new mongoose.Types.ObjectId(), since: new Date() },
+          ],
+        },
+      );
+      const steps: string[] = [];
+      const logs: unknown[][] = [];
+      const run = async (step: string) => {
+        steps.push(
+          (await User.exists({ _id: saved._id })) ? `${step} early` : step,
+        );
+        if (failing.includes(step)) throw new Error(`${step} failed`);
+      };
+      const callback =
+        (step: string) =>
+        (_id: unknown, ...args: unknown[]) => {
+          const cb = args.at(-1) as (error: Error | null) => void;
+          run(step).then(() => cb(null), cb);
+        };
+      const { deleteUserAccount } = await mockModule<
+        typeof import('../../server/controllers/users.profile.server.controller.mts')
+      >(new URL(controllerPath, import.meta.url), {
+        '../../../core/server/services/file-removal.server.service.mts': {
+          removeLocalPath: () => run('uploads'),
+        },
+        [emailServicePath]: { sendRemoveProfileConfirmed: callback('email') },
+        '@trustroots/logger': (...args: unknown[]) => logs.push(args),
+      });
+      const removal = deleteUserAccount(
+        (await findUser(saved._id)) as unknown as Parameters<
+          typeof deleteUserAccount
+        >[0],
+        {
+          removeOwnedOffers: callback('offers'),
+          removeAllContacts: callback('contacts'),
+          clearMessageNotifications: callback('messages'),
+          updateCircleCount: callback('circle'),
+        },
+        adminDeletion,
+      );
+      return { removal, steps, logs };
+    }
+
+    it('cleans up related data in order after the account is deleted', async () => {
+      const { removal, steps, logs } = await recordCleanup(false, []);
+      (await removal).should.deepEqual({ cleanupIncomplete: false });
+      steps.should.deepEqual([
+        'offers',
+        'contacts',
+        'messages',
+        'circle',
+        'circle',
+        'uploads',
+        'email',
+      ]);
+      logs.should.deepEqual([]);
+    });
+
+    it('stops self-service removal at the first failed required cleanup', async () => {
+      const { removal, steps } = await recordCleanup(false, [
+        'offers',
+        'contacts',
+        'messages',
+      ]);
+      await should(removal).be.rejectedWith('messages failed');
+      steps.should.deepEqual(['offers', 'contacts', 'messages']);
+    });
+
+    it('finishes administrator deletion after failed cleanups and reports it', async () => {
+      const { removal, steps, logs } = await recordCleanup(true, [
+        'offers',
+        'messages',
+        'circle',
+      ]);
+      (await removal).should.deepEqual({ cleanupIncomplete: true });
+      steps.should.deepEqual([
+        'offers',
+        'contacts',
+        'messages',
+        'circle',
+        'circle',
+        'uploads',
+      ]);
+      logs
+        .map(([, , details]) => (details as { error: Error }).error.message)
+        .should.deepEqual([
+          'offers failed',
+          'messages failed',
+          'circle failed',
+          'circle failed',
+        ]);
+    });
   });
 
   describe('profile removal status and cancellation', () => {
