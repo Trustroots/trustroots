@@ -28,7 +28,10 @@ describe('Mastodon verification', () => {
     sinon.assert.calledTwice(remote.get);
     for (const [path, accept] of [
       ['/nodeinfo/2.0', 'application/json'],
-      ['/users/FICTIONAL_MEMBER', 'application/activity+json'],
+      [
+        '/.well-known/webfinger?resource=acct%3AFICTIONAL_MEMBER%40social.example.org',
+        'application/jrd+json',
+      ],
     ] as const) {
       sinon.assert.calledWithMatch(remote.get, {
         hostname: '2606:4700:4700::1111',
@@ -61,13 +64,13 @@ describe('Mastodon verification', () => {
   });
 
   it('accepts a JSON response at the byte limit', async () => {
-    const [instance, actor] = mastodonProfileResponses();
+    const [instance, accountResponse] = mastodonProfileResponses();
     remote = stubMastodonRemote(
       {
         status: 200,
         body: (instance as { body: string }).body.padEnd(64 * 1024, ' '),
       },
-      actor!,
+      accountResponse!,
     );
     assert.equal(await verifyMastodonProfile(url), true);
   });
@@ -93,12 +96,12 @@ describe('Mastodon verification', () => {
   });
 
   it('rejects a redirect or oversized response even if its JSON describes Mastodon', async () => {
-    const [instance, actor] = mastodonProfileResponses();
+    const [instance, accountResponse] = mastodonProfileResponses();
     const instanceBody = (instance as { body: string }).body;
     remote = stubMastodonRemote(
       { status: 302, body: instanceBody },
       { status: 200, body: instanceBody.padEnd(64 * 1024 + 1, ' ') },
-      actor!,
+      accountResponse!,
     );
 
     assert.equal(await verifyMastodonProfile(url), false);
@@ -108,6 +111,28 @@ describe('Mastodon verification', () => {
       remote.incoming.map(response => response.destroyed),
       [true, true],
     );
+  });
+
+  function webfingerResponse(
+    subject: string,
+    links: object[],
+  ): MastodonResponse[] {
+    return [
+      mastodonProfileResponses()[0]!,
+      { status: 200, body: JSON.stringify({ subject, links }) },
+    ];
+  }
+
+  const account = 'acct:fictional_member@social.example.org';
+  const profileLink = {
+    rel: 'http://webfinger.net/rel/profile-page',
+    href: url,
+  };
+  it('skips an incomplete WebFinger link before a matching profile link', async () => {
+    remote = stubMastodonRemote(
+      ...webfingerResponse(account, [{ rel: profileLink.rel }, profileLink]),
+    );
+    assert.equal(await verifyMastodonProfile(url), true);
   });
 
   const failureCases: [string, MastodonResponse[]][] = [
@@ -120,45 +145,28 @@ describe('Mastodon verification', () => {
     ['missing account', [mastodonProfileResponses()[0]!, { status: 404 }]],
     [
       'wrong username',
-      [
-        mastodonProfileResponses()[0]!,
-        {
-          status: 200,
-          body: JSON.stringify({
-            id: 'https://social.example.org/users/fictional_member',
-            preferredUsername: 'other_member',
-            url,
-          }),
-        },
-      ],
+      webfingerResponse('acct:other_member@social.example.org', [profileLink]),
     ],
     [
-      'unexpected actor ID',
-      [
-        mastodonProfileResponses()[0]!,
-        {
-          status: 200,
-          body: JSON.stringify({
-            id: 'https://other.example.org/users/fictional_member',
-            preferredUsername: 'fictional_member',
-            url,
-          }),
-        },
-      ],
+      'malformed subject',
+      webfingerResponse('acct:fictional_member@', [profileLink]),
+    ],
+    [
+      'extra account delimiter',
+      webfingerResponse(account + '@other.example.org', [profileLink]),
     ],
     [
       'unexpected profile URL',
-      [
-        mastodonProfileResponses()[0]!,
-        {
-          status: 200,
-          body: JSON.stringify({
-            id: 'https://social.example.org/users/fictional_member',
-            preferredUsername: 'fictional_member',
-            url: 'https://other.example.org/@fictional_member',
-          }),
-        },
-      ],
+      webfingerResponse(account, [
+        { ...profileLink, href: 'https://other.example.org/@fictional_member' },
+      ]),
+    ],
+    [
+      'missing profile URL',
+      webfingerResponse(account, [
+        { rel: profileLink.rel },
+        { rel: 'self', href: url },
+      ]),
     ],
   ];
   for (const [label, responses] of failureCases) {

@@ -18,7 +18,7 @@ follow the existing visibility rules for external contact details.
 #### Scenario: Check an instance and account before saving
 
 - **WHEN** a member adds or changes a Mastodon URL
-- **THEN** the system checks the host's public Mastodon software metadata and matches the public ActivityPub account to the submitted profile URL
+- **THEN** the system checks the host's public Mastodon software metadata and matches the public WebFinger profile link to the submitted profile URL
 - **AND** the requests use fixed HTTPS endpoints on a public destination, with limits on redirects, time, size and concurrency
 
 #### Scenario: Preserve the saved profile on verification failure

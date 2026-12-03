@@ -59,9 +59,17 @@ export function mastodonProfileResponses(
     {
       status: 200,
       body: JSON.stringify({
-        id: origin + '/users/' + username,
-        preferredUsername: username,
-        url: origin + '/@' + username,
+        subject: 'acct:' + username + '@' + new URL(origin).hostname,
+        links: [
+          {
+            rel: 'http://ostatus.org/schema/1.0/subscribe',
+            template: '/authorize',
+          },
+          {
+            rel: 'http://webfinger.net/rel/profile-page',
+            href: origin + '/@' + username,
+          },
+        ],
       }),
     },
   ];
