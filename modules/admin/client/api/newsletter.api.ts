@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 import type { AxiosRequestConfig } from 'axios';
 
 export interface NewsletterAudienceCriteria {
@@ -11,37 +11,31 @@ export interface NewsletterAudienceCriteria {
 }
 
 export async function getNewsletterSubscribersCsv() {
-  const { data } = await axios.get('/api/admin/newsletter-subscribers', {
+  return api.get('/api/admin/newsletter-subscribers', {
     responseType: 'text',
   });
-  return data;
 }
 
 export async function getNewsletterCircleSubscribersCsv(circleId: string) {
-  const { data } = await axios.get('/api/admin/newsletter-subscribers/circle', {
+  return api.get('/api/admin/newsletter-subscribers/circle', {
     params: { circleId },
     responseType: 'text',
   });
-  return data;
 }
 
 export async function previewNewsletterAudience(
   criteria: NewsletterAudienceCriteria,
 ) {
-  const { data } = await axios.post(
-    '/api/admin/newsletter-subscribers/audience',
-    {
-      ...criteria,
-      format: 'preview',
-    },
-  );
-  return data;
+  return api.post('/api/admin/newsletter-subscribers/audience', {
+    ...criteria,
+    format: 'preview',
+  });
 }
 
 export async function getNewsletterAudienceCsv(
   criteria: NewsletterAudienceCriteria,
 ) {
-  const { data } = await axios.post(
+  return api.post(
     '/api/admin/newsletter-subscribers/audience',
     {
       ...criteria,
@@ -51,7 +45,6 @@ export async function getNewsletterAudienceCsv(
       responseType: 'text',
     },
   );
-  return data;
 }
 
 export async function splitNewsletterSubscribers(
@@ -61,19 +54,13 @@ export async function splitNewsletterSubscribers(
   const formData = new FormData();
   formData.append('newsletterCsv', newsletterCsvFile);
 
-  const { data } = await axios.post(
-    '/api/admin/newsletter-subscribers/split',
-    formData,
-    {
-      ...requestOptions,
-      timeout: requestOptions.timeout ?? 120000,
-      headers: {
-        ...requestOptions.headers,
-        'Content-Type': 'multipart/form-data',
-        'X-Trustroots-Request': '1',
-      },
+  return api.post('/api/admin/newsletter-subscribers/split', formData, {
+    ...requestOptions,
+    timeout: requestOptions.timeout ?? 120000,
+    headers: {
+      ...requestOptions.headers,
+      'Content-Type': 'multipart/form-data',
+      'X-Trustroots-Request': '1',
     },
-  );
-
-  return data;
+  });
 }

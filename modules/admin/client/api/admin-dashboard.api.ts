@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 export interface AdminUserSummary {
   _id?: string;
@@ -34,6 +34,6 @@ export interface AdminDashboard {
 }
 
 export async function getAdminDashboard(): Promise<AdminDashboard> {
-  const { data } = await axios.get('/api/admin/dashboard');
+  const data = await api.get('/api/admin/dashboard');
   return data as AdminDashboard;
 }

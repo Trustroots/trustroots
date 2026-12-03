@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 export interface Volunteer {
   _id: string;
@@ -12,6 +12,5 @@ export interface VolunteersResponse {
 }
 
 export async function getVolunteers(): Promise<VolunteersResponse> {
-  const { data } = await axios.get<VolunteersResponse>('/api/volunteers');
-  return data;
+  return api.get<VolunteersResponse>('/api/volunteers');
 }

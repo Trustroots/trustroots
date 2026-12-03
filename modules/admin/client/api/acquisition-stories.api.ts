@@ -1,8 +1,7 @@
-import axios from '@trustroots/core/http-client';
+import axios, { api } from '@trustroots/core/http-client';
 
 export async function getAcquisitionStories() {
-  const { data } = await axios.post('/api/admin/acquisition-stories');
-  return data;
+  return api.post('/api/admin/acquisition-stories');
 }
 
 export async function flagAcquisitionStoryMember(userId: string) {
@@ -14,8 +13,7 @@ export async function flagAcquisitionStoryMember(userId: string) {
 export async function resendAcquisitionStoryConfirmation(
   userId: string,
 ): Promise<{ message: string }> {
-  const { data } = await axios.post<{ message: string }>(
+  return api.post<{ message: string }>(
     `/api/admin/acquisition-stories/${userId}/resend-confirmation`,
   );
-  return data;
 }

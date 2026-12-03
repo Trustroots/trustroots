@@ -6,7 +6,7 @@ import {
 } from 'nostr-tools';
 import { decode, npubEncode } from 'nostr-tools/nip19';
 import { SimplePool } from 'nostr-tools/pool';
-import http from '@trustroots/core/http-client';
+import http, { api } from '@trustroots/core/http-client';
 import {
   FEATURED_NOTE_PUBLISH_RELAYS,
   FEATURED_NOTE_RELAYS,
@@ -63,12 +63,11 @@ export async function featureNostrNote(reference: string) {
 }
 
 export async function featureSignedNostrNote(event: Event) {
-  const { data } = await http.post<FeaturedNostrNote>(
+  return api.post<FeaturedNostrNote>(
     '/api/admin/nostr/featured-notes',
     { event },
     { expectedStatuses: [400, 409] },
   );
-  return data;
 }
 
 export async function signNostrTextNote(
@@ -150,12 +149,11 @@ export async function removeFeaturedNostrNote(id: string) {
 }
 
 export async function reviseFeaturedNostrNote(id: string, event: Event) {
-  const { data } = await http.put<FeaturedNostrNote>(
+  return api.put<FeaturedNostrNote>(
     `/api/admin/nostr/featured-notes/${id}`,
     { event },
     { expectedStatuses: [400, 404, 409] },
   );
-  return data;
 }
 
 export async function publishNostrNoteDeletion(

@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 export type AdminUsernameChangeRange = '90d' | 'all';
 
@@ -23,7 +23,7 @@ export async function getUsernameChanges(
   page: number,
   range: AdminUsernameChangeRange = '90d',
 ): Promise<AdminUsernameChangesPage> {
-  const { data } = await axios.get('/api/admin/username-changes', {
+  const data = await api.get('/api/admin/username-changes', {
     params: { page, range },
   });
   return data as AdminUsernameChangesPage;

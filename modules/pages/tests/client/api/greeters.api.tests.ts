@@ -1,11 +1,13 @@
-import { AxiosHeaders } from 'axios';
 import axios from '@trustroots/core/http-client';
 import {
   getGreeters,
   type Greeter,
 } from '@/modules/pages/client/api/greeters.api';
 
-vi.mock('@trustroots/core/http-client');
+vi.mock(
+  'axios',
+  async () => await import('@/modules/core/tests/client/api/axios.mock'),
+);
 
 const mockedGet = vi.mocked(axios.get);
 
@@ -20,13 +22,7 @@ describe('greeters api', () => {
         },
       ],
     };
-    mockedGet.mockResolvedValueOnce({
-      data,
-      status: 200,
-      statusText: 'OK',
-      headers: new AxiosHeaders(),
-      config: { headers: new AxiosHeaders() },
-    });
+    mockedGet.mockResolvedValueOnce({ data });
 
     await expect(getGreeters()).resolves.toBe(data);
     expect(mockedGet).toHaveBeenCalledWith('/api/greeters');

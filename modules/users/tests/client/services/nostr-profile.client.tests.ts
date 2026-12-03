@@ -12,9 +12,10 @@ import { withAuthenticatedNostrRelay } from '../../../../core/shared/nostr-authe
 import { publishNostrProfile } from '../../../client/services/nostr-profile.client';
 
 vi.mock('nostr-tools/relay', () => ({ Relay: vi.fn() }));
-vi.mock('@trustroots/core/http-client', () => ({
-  default: { get: vi.fn() },
-}));
+vi.mock(
+  'axios',
+  async () => await import('@/modules/core/tests/client/api/axios.mock'),
+);
 vi.mock('../../../../core/shared/nostr-authenticated-relay.mts', () => ({
   withAuthenticatedNostrRelay: vi.fn(),
 }));

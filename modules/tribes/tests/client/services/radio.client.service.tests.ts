@@ -22,10 +22,10 @@ import {
   tag,
 } from '@/modules/tribes/client/services/radio.client.service';
 
-vi.mock('@trustroots/core/http-client', () => ({
-  __esModule: true,
-  default: { get: vi.fn() },
-}));
+vi.mock(
+  'axios',
+  async () => await import('@/modules/core/tests/client/api/axios.mock'),
+);
 vi.mock('nostr-tools/relay', () => ({ Relay: vi.fn() }));
 const secret = generateSecretKey();
 const station = stations[0];

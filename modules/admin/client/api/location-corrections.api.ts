@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 export type LocationCorrectionMatch = 'exact' | 'nearby';
 
@@ -28,7 +28,7 @@ export interface LocationCorrectionSendResult {
 export async function getLocationCorrections(): Promise<
   LocationCorrectionCandidate[]
 > {
-  const { data } = await axios.get('/api/admin/location-corrections');
+  const data = await api.get('/api/admin/location-corrections');
   return data as LocationCorrectionCandidate[];
 }
 
@@ -37,7 +37,7 @@ export async function sendLocationCorrection(
   key: string,
   content: string,
 ): Promise<LocationCorrectionSendResult> {
-  const { data } = await axios.post('/api/admin/location-corrections/send', {
+  const data = await api.post('/api/admin/location-corrections/send', {
     userId,
     key,
     content,

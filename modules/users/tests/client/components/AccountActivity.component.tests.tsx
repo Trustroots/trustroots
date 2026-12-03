@@ -7,7 +7,10 @@ import axios from '@trustroots/core/http-client';
 
 const mockedAxios = vi.mocked(axios);
 
-vi.mock('@trustroots/core/http-client');
+vi.mock(
+  'axios',
+  async () => await import('@/modules/core/tests/client/api/axios.mock'),
+);
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));

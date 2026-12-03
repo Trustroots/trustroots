@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from '@tanstack/react-router';
-import axios from '@trustroots/core/http-client';
+import axios, { api } from '@trustroots/core/http-client';
 
 interface MemberSession {
   id: string;
@@ -20,7 +20,7 @@ export default function MemberSessions() {
   const [busy, setBusy] = useState(false);
   async function refresh() {
     try {
-      const { data } = await axios.get('/api/auth/sessions');
+      const data = await api.get('/api/auth/sessions');
       setSessions(data);
     } catch {
       setMessage(t('Could not load your sessions.'));

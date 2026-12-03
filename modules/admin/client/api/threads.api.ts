@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 export interface AdminThread {
   _id: string;
@@ -37,6 +37,6 @@ export async function getThreads({
   userId?: string;
   username?: string;
 }): Promise<AdminThread[]> {
-  const { data } = await axios.post('/api/admin/threads', { userId, username });
+  const data = await api.post('/api/admin/threads', { userId, username });
   return data as AdminThread[];
 }

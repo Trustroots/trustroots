@@ -60,10 +60,8 @@ export default function SearchUsers() {
   const hasValidQuery = submittedQuery.length >= MINIMUM_QUERY_LENGTH;
   const results = useQuery({
     queryKey: ['member-search', submittedQuery, filters],
-    queryFn: async (): Promise<UserProfile[]> => {
-      const { data } = await searchUsers(submittedQuery, filters);
-      return data ?? [];
-    },
+    queryFn: async (): Promise<UserProfile[]> =>
+      (await searchUsers(submittedQuery, filters)) ?? [],
     enabled: hasValidQuery,
     retry: false,
     refetchOnWindowFocus: false,

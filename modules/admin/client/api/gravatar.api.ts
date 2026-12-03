@@ -1,5 +1,5 @@
 import type { GravatarPhotoCheck } from '../../shared/gravatar-photo-check.mts';
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 import type { GravatarSort } from '../../shared/gravatar.mts';
 
 export interface GravatarUsage {
@@ -19,7 +19,7 @@ export async function getGravatarUsage(
   page: number,
   sort?: GravatarSort,
 ): Promise<GravatarUsage> {
-  const { data } = await axios.get('/api/admin/gravatar', {
+  const data = await api.get('/api/admin/gravatar', {
     params: sort
       ? { page, sort: sort.column, direction: sort.direction }
       : { page },
@@ -28,18 +28,12 @@ export async function getGravatarUsage(
 }
 
 export async function getGravatarPhotoCheck(): Promise<GravatarPhotoCheck | null> {
-  const { data } = await axios.get<GravatarPhotoCheck | null>(
-    '/api/admin/gravatar/photo-check',
-  );
-  return data;
+  return api.get<GravatarPhotoCheck | null>('/api/admin/gravatar/photo-check');
 }
 
 export async function startGravatarPhotoCheck(
   cleanup = false,
 ): Promise<GravatarPhotoCheck> {
   const url = '/api/admin/gravatar/photo-check';
-  const { data } = await axios.post<GravatarPhotoCheck>(
-    cleanup ? `${url}?cleanup=1` : url,
-  );
-  return data;
+  return api.post<GravatarPhotoCheck>(cleanup ? `${url}?cleanup=1` : url);
 }

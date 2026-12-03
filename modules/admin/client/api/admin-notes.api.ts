@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 export async function addNote({
   note,
@@ -7,11 +7,9 @@ export async function addNote({
   note: string;
   userId: string;
 }) {
-  const { data } = await axios.post('/api/admin/notes', { note, userId });
-  return data;
+  return api.post('/api/admin/notes', { note, userId });
 }
 
 export async function listNotes(userId: string) {
-  const { data } = await axios.get(`/api/admin/notes?userId=${userId}`);
-  return data;
+  return api.get(`/api/admin/notes?userId=${userId}`);
 }

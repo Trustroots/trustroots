@@ -1,15 +1,13 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 export async function getMessages(user1: string, user2: string) {
-  const { data } = await axios.post('/api/admin/messages', { user1, user2 });
-  return data;
+  return api.post('/api/admin/messages', { user1, user2 });
 }
 
 export async function getScammerRecipients(username: string) {
-  const { data } = await axios.post('/api/admin/messages/scammer-recipients', {
+  return api.post('/api/admin/messages/scammer-recipients', {
     username,
   });
-  return data;
 }
 
 export async function sendScammerWarning(
@@ -17,10 +15,9 @@ export async function sendScammerWarning(
   content: string,
   requestId: string,
 ) {
-  const { data } = await axios.post('/api/admin/messages/scammer-warning', {
+  return api.post('/api/admin/messages/scammer-warning', {
     username,
     content,
     requestId,
   });
-  return data;
 }

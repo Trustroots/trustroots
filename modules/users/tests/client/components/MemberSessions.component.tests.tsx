@@ -8,7 +8,10 @@ import { vi } from 'vitest';
 const mockedAxios = vi.mocked(axios, { partial: true });
 const navigate = vi.hoisted(() => vi.fn());
 
-vi.mock('@trustroots/core/http-client');
+vi.mock(
+  'axios',
+  async () => await import('@/modules/core/tests/client/api/axios.mock'),
+);
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
 }));

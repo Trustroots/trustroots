@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 import type { Network } from '../../../users/shared/network-connections';
 
 export interface CurrentNetworkConnection {
@@ -39,11 +39,10 @@ export async function getMemberNetworkConnections(
   memberId: string,
   page = 1,
 ): Promise<MemberNetworkConnectionsPage> {
-  const { data } = await axios.get<MemberNetworkConnectionsPage>(
+  return api.get<MemberNetworkConnectionsPage>(
     `/api/admin/network-connections/${encodeURIComponent(memberId)}`,
     { params: { page } },
   );
-  return data;
 }
 
 export async function searchNetworkConnections(
@@ -51,9 +50,8 @@ export async function searchNetworkConnections(
   identifier: string,
   page = 1,
 ): Promise<NetworkConnectionSearchPage> {
-  const { data } = await axios.post<NetworkConnectionSearchPage>(
+  return api.post<NetworkConnectionSearchPage>(
     '/api/admin/network-connections',
     { network, identifier, page },
   );
-  return data;
 }
