@@ -1,8 +1,4 @@
-import {
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-} from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import {
   getSparkpostEvents,
@@ -21,7 +17,7 @@ export default function SparkpostDaily({ date }: { date: string }) {
     retry: false,
   });
   const events = eventPages.data?.pages.flatMap(page => page.events) ?? [];
-  const partial = eventPages.data?.pages.at(-1)?.capped;
+  const partial = eventPages.data?.pages.slice(-1)[0]?.capped;
   const loading = eventPages.isPending || eventPages.isFetchingNextPage;
   const providerError = eventPages.isError;
   const [page, setPage] = useState(1);
@@ -272,7 +268,11 @@ export default function SparkpostDaily({ date }: { date: string }) {
             Confirmation links will be renewed. Current eligibility is checked
             again. Queued emails will be sent by the worker.
           </p>
-          <Button disabled={sending} intent="primary" onClick={() => recover.mutate(selected)}>
+          <Button
+            disabled={sending}
+            intent="primary"
+            onClick={() => recover.mutate(selected)}
+          >
             Queue selected emails
           </Button>{' '}
           <button disabled={sending} onClick={() => setReview(false)}>
