@@ -124,7 +124,13 @@ describe('Effective meeting status', () => {
       await effectiveMetInRealLifeForPairs(viewer, peers),
       new Set([String(mutual)]),
     );
-    assert.deepEqual(find.firstCall.returnValue.projection(), {
+    const experienceQuery = find.firstCall.returnValue;
+    // Scope the database lookup in both directions before grouping the results.
+    assert.deepEqual(experienceQuery.getFilter().$or, [
+      { userFrom: viewer, userTo: { $in: peers } },
+      { userTo: viewer, userFrom: { $in: peers } },
+    ]);
+    assert.deepEqual(experienceQuery.projection(), {
       userFrom: 1,
       userTo: 1,
     });
@@ -134,8 +140,7 @@ describe('Effective meeting status', () => {
       firstMet: 1,
       secondMet: 1,
     });
-    const populateOptions = find.firstCall.returnValue.mongooseOptions()
-      .populate as
+    const populateOptions = experienceQuery.mongooseOptions().populate as
       | Record<
           string,
           {
