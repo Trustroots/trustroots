@@ -102,7 +102,7 @@ function initLocalVariables(app: Express) {
   ) {
     app.locals.reactJsFiles = [
       'assets/@vite/client',
-      'assets/config/vite/load-styles.ts',
+      'assets/apps/web/src/load-styles.ts',
     ];
     app.locals.reactCssFiles = [];
   } else {

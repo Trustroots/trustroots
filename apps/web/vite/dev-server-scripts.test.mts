@@ -7,7 +7,7 @@ interface PackageConfiguration {
 }
 
 const packageConfiguration = JSON.parse(
-  readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'),
 ) as PackageConfiguration;
 const scripts = packageConfiguration.scripts;
 
@@ -38,12 +38,15 @@ test('production and browser tests use Vite without Webpack commands', () => {
     assert.doesNotMatch(command, /webpack/);
   }
   const e2eBuild = readFileSync(
-    new URL('../../scripts/e2e/build-web.sh', import.meta.url),
+    new URL('../../../scripts/e2e/build-web.sh', import.meta.url),
     'utf8',
   );
   assert.match(e2eBuild, /vite build/);
   const windowsWorkflow = readFileSync(
-    new URL('../../.github/workflows/windows-map-wheel.yml', import.meta.url),
+    new URL(
+      '../../../.github/workflows/windows-map-wheel.yml',
+      import.meta.url,
+    ),
     'utf8',
   );
   assert.match(windowsWorkflow, /pnpm exec vite build/);

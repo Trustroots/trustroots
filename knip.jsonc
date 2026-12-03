@@ -31,8 +31,8 @@
         "config/env/local.sample.js",
         ".devcontainer/local.js",
         // TanStack Start's client and router entries, named in
-        // vite.config.mts relative to its srcDirectory.
-        "config/vite/react-main.tsx",
+        // apps/web/vite.config.mts relative to its srcDirectory.
+        "apps/web/src/react-main.tsx",
         "apps/web/src/start-router.tsx",
         // Playwright's setup project matches this with a regular expression,
         // which Knip can't expand.
