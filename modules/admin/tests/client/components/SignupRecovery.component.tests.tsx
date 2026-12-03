@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import SignupRecovery from '@/modules/admin/client/components/SignupRecovery.component';
 import * as api from '@/modules/admin/client/api/sparkpost.api';
 vi.mock('@/modules/admin/client/api/sparkpost.api');
@@ -23,7 +24,7 @@ it('shows accounts behind the count and queues reviewed confirmations by their s
   mocked.sendRecovery.mockResolvedValue({
     results: [{ key: 'signup:sample', status: 'Queued for delivery' }],
   });
-  render(
+  renderWithQueries(
     <SignupRecovery from="2026-10-28T00:00:00Z" to="2026-10-31T12:00:00Z" />,
   );
   fireEvent.click(
@@ -70,7 +71,7 @@ it('supports individual selection, cancellation, paging and uncertain queue outc
     ],
   });
   mocked.sendRecovery.mockRejectedValue(new Error('uncertain'));
-  render(<SignupRecovery from="start" to="end" />);
+  renderWithQueries(<SignupRecovery from="start" to="end" />);
   const select = await screen.findByLabelText('Select confirmation for one');
   fireEvent.click(select);
   fireEvent.click(select);
@@ -100,29 +101,8 @@ it('shows empty and failed account loads', async () => {
   mocked.getRecoveryAccounts
     .mockResolvedValueOnce({ page: 1, more: false, candidates: [] })
     .mockRejectedValueOnce(new Error('failed'));
-  const view = render(<SignupRecovery from="start" to="end" />);
+  const view = renderWithQueries(<SignupRecovery from="start" to="end" />);
   await screen.findByText('No eligible unconfirmed accounts in this range.');
   view.rerender(<SignupRecovery from="changed" to="end" />);
   await screen.findByRole('alert');
 });
-
-it.each(['resolve', 'reject'] as const)(
-  'ignores late account %s after leaving the list',
-  async outcome => {
-    let finish!: (
-      value: import('@/modules/admin/shared/sparkpost').RecoveryDay,
-    ) => void;
-    let fail!: (error: Error) => void;
-    mocked.getRecoveryAccounts.mockReturnValue(
-      new Promise((yes, no) => {
-        finish = yes;
-        fail = no;
-      }),
-    );
-    const view = render(<SignupRecovery from="start" to="end" />);
-    view.unmount();
-    if (outcome === 'resolve') finish({ page: 1, more: false, candidates: [] });
-    else fail(new Error('late'));
-    await Promise.resolve();
-  },
-);

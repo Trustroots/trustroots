@@ -1,5 +1,6 @@
 import { Select } from '@trustroots/ui/Select';
-import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import React, { useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
 import {
@@ -37,36 +38,15 @@ export default function AdminUsernameChanges() {
   const [range, setRange] = useState<AdminUsernameChangeRange>(
     initialRange === 'all' ? 'all' : '90d',
   );
-  const [changes, setChanges] = useState<AdminUsernameChange[]>([]);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setFailed(false);
-    getUsernameChanges(page, range)
-      .then(result => {
-        if (active) {
-          setChanges(result.changes);
-          setHasNextPage(result.hasNextPage);
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setChanges([]);
-          setHasNextPage(false);
-          setFailed(true);
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [page, range]);
+  const {
+    data: { changes, hasNextPage } = { changes: [], hasNextPage: false },
+    isPending: loading,
+    isError: failed,
+  } = useQuery({
+    queryKey: ['admin-username-changes', page, range],
+    queryFn: () => getUsernameChanges(page, range),
+    retry: false,
+  });
 
   function changeRange(value: AdminUsernameChangeRange) {
     setRange(value);

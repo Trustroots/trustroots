@@ -1,12 +1,6 @@
 import React from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import AdminThreads from '@/modules/admin/client/components/AdminThreads.component';
 import {
   getThreads,
@@ -67,7 +61,7 @@ afterEach(() => {
 });
 
 test('shows a readable thread table with directional votes and exact UTC minute timestamps', async () => {
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   const table = await screen.findByRole('table', { name: 'Threads' });
   expect(threads).toHaveBeenCalledWith({ username: 'alice' });
   expect(user).not.toHaveBeenCalled();
@@ -153,7 +147,7 @@ test('sorts every data column in both directions and retains the username', asyn
       votes: undefined,
     },
   ]);
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   const table = await screen.findByRole('table');
   const recipients = () =>
     within(table)
@@ -193,7 +187,7 @@ test('resolves legacy identifier links to a username even for an empty inbox', a
   window.history.replaceState({}, '', `/admin/threads?userId=${id}`);
   user.mockResolvedValue({ profile: alice });
   threads.mockResolvedValue([]);
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   expect(await screen.findByText('Nothing found…')).toBeInTheDocument();
   expect(user).toHaveBeenCalledWith(id);
   expect(window.location.search).toBe('?username=alice');
@@ -206,7 +200,7 @@ test('treats a hex-shaped username as a username and prefers it over a legacy id
     '',
     `/admin/threads?username=${id}&userId=${bob._id}`,
   );
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   await screen.findByRole('table');
   expect(threads).toHaveBeenCalledWith({ username: id });
   expect(user).not.toHaveBeenCalled();
@@ -214,14 +208,14 @@ test('treats a hex-shaped username as a username and prefers it over a legacy id
 
 test('shows an instruction with no member and does not query', () => {
   window.history.replaceState({}, '', '/admin/threads');
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   expect(screen.getByText(/Open a member’s threads/)).toBeInTheDocument();
   expect(threads).not.toHaveBeenCalled();
 });
 
 test.each([[[]], [null]])('handles empty thread payloads: %j', async result => {
   threads.mockResolvedValue(result as unknown as AdminThread[]);
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   expect(await screen.findByText('Nothing found…')).toBeInTheDocument();
 });
 
@@ -237,7 +231,7 @@ test('shows read state and placeholders without inventing dates, votes or links 
       userToProfile: [],
     },
   ]);
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   const table = await screen.findByRole('table');
   expect(screen.getByText('Read')).toHaveAttribute('data-intent', 'success');
   expect(within(table).getAllByText('—')).toHaveLength(4);
@@ -256,7 +250,7 @@ test.each(['invalid', 'missing', 'failed'])(
     );
     if (kind === 'failed') user.mockRejectedValue(new Error('Unavailable'));
     else user.mockResolvedValue({ profile: {} });
-    render(<AdminThreads />);
+    renderWithQueries(<AdminThreads />);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Unable to load threads',
     );
@@ -266,7 +260,7 @@ test.each(['invalid', 'missing', 'failed'])(
 
 test('shows a request error', async () => {
   threads.mockRejectedValue(new Error('Unavailable'));
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   expect(await screen.findByRole('alert')).toBeInTheDocument();
 });
 
@@ -279,7 +273,7 @@ test('does not replace the URL after a legacy member lookup finishes on an aband
         resolve = done;
       }),
   );
-  const view = render(<AdminThreads />);
+  const view = renderWithQueries(<AdminThreads />);
   await waitFor(() => expect(user).toHaveBeenCalled());
   view.unmount();
   window.history.replaceState({}, '', '/admin');
@@ -288,25 +282,11 @@ test('does not replace the URL after a legacy member lookup finishes on an aband
   expect(threads).not.toHaveBeenCalled();
 });
 
-test('ignores an error returned after leaving the page', async () => {
-  let reject!: (reason: Error) => void;
-  threads.mockImplementation(
-    () =>
-      new Promise((resolve, fail) => {
-        reject = fail;
-      }),
-  );
-  const view = render(<AdminThreads />);
-  view.unmount();
-  await act(async () => reject(new Error('Unavailable')));
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-});
-
 test('retains votes when a participant has been deleted', async () => {
   threads.mockResolvedValue([
     { ...thread, userFromProfile: [], userToProfile: [] },
   ]);
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   await screen.findByRole('table');
   expect(screen.getByText('positive vote').closest('li')).toHaveTextContent(
     'Deleted member → Deleted member: +positive vote',
@@ -343,7 +323,7 @@ test.each(voteCases)('opens only threads with %s votes', async filter => {
     ...votedThreads,
     { ...thread, _id: 'without-votes', votes: undefined },
   ]);
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   const table = await screen.findByRole('table', { name: 'Threads' });
   expect(screen.getByLabelText('Filter by thread vote')).toHaveValue(filter);
   expect(within(table).getAllByRole('row')).toHaveLength(2);
@@ -359,7 +339,7 @@ test.each(voteCases)('opens only threads with %s votes', async filter => {
 
 test('changes and clears the vote filter and preserves the member URL', async () => {
   threads.mockResolvedValue(votedThreads);
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   const table = await screen.findByRole('table');
   expect(within(table).getAllByRole('row')).toHaveLength(5);
   fireEvent.change(screen.getByLabelText('Filter by thread vote'), {
@@ -382,7 +362,7 @@ test('shows an empty result for unmatched votes and keeps a legacy link filter d
     `/admin/threads?userId=${id}&vote=received-positive`,
   );
   user.mockResolvedValue({ profile: alice });
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   expect(await screen.findByText('Nothing found…')).toBeInTheDocument();
   expect(window.location.search).toBe('?vote=received-positive&username=alice');
 });
@@ -393,7 +373,7 @@ test('ignores an unknown vote filter', async () => {
     '',
     '/admin/threads?username=alice&vote=unknown',
   );
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   await screen.findByRole('table');
   expect(screen.getByLabelText('Filter by thread vote')).toHaveValue('');
 });
@@ -405,7 +385,7 @@ test('does not attribute a vote to a missing member profile', async () => {
     '/admin/threads?username=alice&vote=given-positive',
   );
   threads.mockResolvedValue([{ ...thread, userFromProfile: [] }]);
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   expect(await screen.findByText('Nothing found…')).toBeInTheDocument();
 });
 
@@ -426,7 +406,7 @@ test('Support resolves a legacy member link and can open a retained thread', asy
       userTo: bob._id,
     },
   ]);
-  render(<AdminThreads />);
+  renderWithQueries(<AdminThreads />);
   expect(
     await screen.findByRole('link', { name: 'Read thread' }),
   ).toHaveAttribute(

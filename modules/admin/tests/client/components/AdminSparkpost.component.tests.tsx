@@ -1,11 +1,6 @@
 import React from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import AdminSparkpost from '@/modules/admin/client/components/AdminSparkpost.component';
 import * as api from '@/modules/admin/client/api/sparkpost.api';
 import type { SparkpostOverview } from '@/modules/admin/shared/sparkpost';
@@ -81,7 +76,7 @@ it('shows loading, daily metrics and a read-only preview with UTC inputs', async
     capped: true,
     campaigns: [{ campaign: 'confirm-email', count: 1000 }],
   });
-  render(<AdminSparkpost />);
+  renderWithQueries(<AdminSparkpost />);
   expect(screen.getByText('Loading email diagnostics…')).toBeInTheDocument();
   expect(screen.getByLabelText('From (UTC, inclusive)')).toHaveValue(
     '2026-10-28 07:30',
@@ -129,7 +124,7 @@ it('shows empty event and preview results', async () => {
     capped: false,
     campaigns: [],
   });
-  render(<AdminSparkpost />);
+  renderWithQueries(<AdminSparkpost />);
   fireEvent.click(
     await screen.findByRole('button', { name: `Inspect events for ${date}` }),
   );
@@ -144,7 +139,7 @@ it('shows errors for overview, events and preview without raw provider errors', 
   mocked.getSparkpostOverview.mockRejectedValueOnce(new Error('secret'));
   mocked.getSparkpostEvents.mockRejectedValue(new Error('secret'));
   mocked.getSparkpostPreview.mockRejectedValue(new Error('secret'));
-  render(<AdminSparkpost />);
+  renderWithQueries(<AdminSparkpost />);
   await screen.findByText(/Could not load email diagnostics/);
   fireEvent.change(screen.getByLabelText('Reporting period'), {
     target: { value: '7' },
@@ -162,7 +157,7 @@ it.each(['disabled', 'unavailable'] as const)(
   'distinguishes %s provider data from zero',
   async provider => {
     mocked.getSparkpostOverview.mockResolvedValue({ ...overview, provider });
-    render(<AdminSparkpost />);
+    renderWithQueries(<AdminSparkpost />);
     await screen.findByText(
       provider === 'disabled'
         ? /SparkPost is not configured/
@@ -185,7 +180,7 @@ it.each(['resolve', 'reject'] as const)(
         reject = no;
       }),
     );
-    render(<AdminSparkpost />);
+    renderWithQueries(<AdminSparkpost />);
     fireEvent.change(screen.getByLabelText('Reporting period'), {
       target: { value: '7' },
     });
@@ -209,7 +204,7 @@ it.each([
 ])(
   'validates the range %s to %s before requesting data',
   async (from, to, error) => {
-    render(<AdminSparkpost />);
+    renderWithQueries(<AdminSparkpost />);
     await screen.findByText('12');
     fireEvent.change(screen.getByLabelText('From (UTC, inclusive)'), {
       target: { value: from },
@@ -235,7 +230,7 @@ it('clamps a future end to now and updates the displayed UTC value', async () =>
     capped: false,
     campaigns: [],
   });
-  render(<AdminSparkpost />);
+  renderWithQueries(<AdminSparkpost />);
   await screen.findByText('12');
   fireEvent.change(screen.getByLabelText('To (UTC, exclusive)'), {
     target: { value: '2026-11-01 00:00' },
@@ -262,7 +257,7 @@ it('clamps a future end to now and updates the displayed UTC value', async () =>
 
 it('clamps a future start too and explains when the resulting range is empty', async () => {
   vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-31T12:34:56.789Z'));
-  render(<AdminSparkpost />);
+  renderWithQueries(<AdminSparkpost />);
   await screen.findByText('12');
   fireEvent.change(screen.getByLabelText('From (UTC, inclusive)'), {
     target: { value: '2026-11-01 00:00' },

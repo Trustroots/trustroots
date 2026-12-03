@@ -1,7 +1,8 @@
 import { Button } from '@trustroots/ui/Button';
 import { Select } from '@trustroots/ui/Select';
 import { Input } from '@trustroots/ui/Input';
-import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import React, { useState } from 'react';
 import {
   connectionUrl,
   NETWORKS,
@@ -25,26 +26,11 @@ function identifierLink(network: Network, identifier: string) {
 
 export function NetworkConnectionsPanel({ memberId }: { memberId: string }) {
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<Awaited<
-    ReturnType<typeof api.getMemberNetworkConnections>
-  > | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let active = true;
-    setData(null);
-    setFailed(false);
-    api
-      .getMemberNetworkConnections(memberId, page)
-      .then(value => {
-        if (active) setData(value);
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [memberId, page]);
+  const { data, isError: failed } = useQuery({
+    queryKey: ['admin-member-network-connections', memberId, page],
+    queryFn: () => api.getMemberNetworkConnections(memberId, page),
+    retry: false,
+  });
 
   return (
     <section
@@ -166,34 +152,22 @@ export function NetworkConnectionSearchPage() {
     identifier: string;
   } | null>(null);
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<Awaited<
-    ReturnType<typeof api.searchNetworkConnections>
-  > | null>(null);
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
   const [validationError, setValidationError] = useState(false);
-
-  useEffect(() => {
-    if (!submitted) return;
-    let active = true;
-    setPending(true);
-    setFailed(false);
-    setData(null);
-    api
-      .searchNetworkConnections(submitted.network, submitted.identifier, page)
-      .then(value => {
-        if (active) setData(value);
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      })
-      .finally(() => {
-        if (active) setPending(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [submitted, page]);
+  const {
+    data,
+    isLoading: pending,
+    isError: failed,
+  } = useQuery({
+    queryKey: ['admin-network-connection-search', submitted, page],
+    queryFn: () =>
+      api.searchNetworkConnections(
+        submitted!.network,
+        submitted!.identifier,
+        page,
+      ),
+    enabled: Boolean(submitted),
+    retry: false,
+  });
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -201,7 +175,6 @@ export function NetworkConnectionSearchPage() {
     if (!parsedIdentifier) {
       setValidationError(true);
       setSubmitted(null);
-      setData(null);
       return;
     }
     setValidationError(false);

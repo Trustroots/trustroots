@@ -1,5 +1,6 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import FlaggedMembers from '../../../client/components/FlaggedMembers.component';
 import * as api from '../../../client/api/support.api';
 vi.mock('../../../client/components/AdminHeader.component', () => ({
@@ -23,7 +24,7 @@ const data = {
 afterEach(() => vi.resetAllMocks());
 it('shows flagged member links and pages through results', async () => {
   load.mockResolvedValueOnce(data);
-  render(<FlaggedMembers />);
+  renderWithQueries(<FlaggedMembers />);
   expect(screen.getByRole('status')).toHaveTextContent(
     'Loading flagged members',
   );
@@ -46,31 +47,15 @@ it('shows flagged member links and pages through results', async () => {
 });
 it('shows empty results', async () => {
   load.mockResolvedValue({ items: [], page: 1, hasMore: false });
-  render(<FlaggedMembers />);
+  renderWithQueries(<FlaggedMembers />);
   expect(
     await screen.findByText('No flagged members on this page.'),
   ).toBeVisible();
 });
 it('shows failures', async () => {
   load.mockRejectedValue(new Error('offline'));
-  render(<FlaggedMembers />);
+  renderWithQueries(<FlaggedMembers />);
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Could not load flagged members.',
   );
-});
-it.each(['resolve', 'reject'])('ignores %s after unmount', async outcome => {
-  let resolve!: (value: unknown) => void;
-  let reject!: (error: Error) => void;
-  load.mockReturnValue(
-    new Promise((yes, no) => {
-      resolve = yes;
-      reject = no;
-    }),
-  );
-  const view = render(<FlaggedMembers />);
-  view.unmount();
-  await act(async () => {
-    if (outcome === 'resolve') resolve(data);
-    else reject(new Error('offline'));
-  });
 });

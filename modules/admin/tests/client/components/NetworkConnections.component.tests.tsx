@@ -1,11 +1,6 @@
 import React from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import {
   NetworkConnectionSearchPage,
   NetworkConnectionsPanel,
@@ -94,7 +89,7 @@ test('shows current connections and history with paging', async () => {
       hasNextPage: false,
     })
     .mockResolvedValueOnce(memberPage);
-  render(<NetworkConnectionsPanel memberId="member-1" />);
+  renderWithQueries(<NetworkConnectionsPanel memberId="member-1" />);
   expect(screen.getByRole('status')).toHaveTextContent(
     'Loading connection history',
   );
@@ -133,40 +128,14 @@ test('shows an empty history and a load error', async () => {
     page: 1,
     hasNextPage: false,
   });
-  const view = render(<NetworkConnectionsPanel memberId="member-empty" />);
+  const view = renderWithQueries(<NetworkConnectionsPanel memberId="member-empty" />);
   expect(await screen.findByText('No connection history.')).toBeInTheDocument();
   view.unmount();
   getMemberNetworkConnections.mockRejectedValueOnce(new Error('offline'));
-  render(<NetworkConnectionsPanel memberId="member-error" />);
+  renderWithQueries(<NetworkConnectionsPanel memberId="member-error" />);
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Unable to load connection history.',
   );
-});
-
-test('ignores member requests that finish after the panel unmounts', async () => {
-  const success =
-    deferred<Awaited<ReturnType<typeof api.getMemberNetworkConnections>>>();
-  getMemberNetworkConnections.mockReturnValueOnce(success.promise);
-  const successView = render(
-    <NetworkConnectionsPanel memberId="member-late" />,
-  );
-  successView.unmount();
-  await act(async () => {
-    success.resolve(memberPage);
-    await success.promise;
-  });
-
-  const failure =
-    deferred<Awaited<ReturnType<typeof api.getMemberNetworkConnections>>>();
-  getMemberNetworkConnections.mockReturnValueOnce(failure.promise);
-  const failureView = render(
-    <NetworkConnectionsPanel memberId="member-late" />,
-  );
-  failureView.unmount();
-  await act(async () => {
-    failure.reject(new Error('offline'));
-    await failure.promise.catch(() => undefined);
-  });
 });
 
 test('searches identifiers, links matching members and pages results', async () => {
@@ -198,7 +167,7 @@ test('searches identifiers, links matching members and pages results', async () 
       hasNextPage: false,
     })
     .mockResolvedValueOnce({ members: [], page: 1, hasNextPage: false });
-  render(<NetworkConnectionSearchPage />);
+  renderWithQueries(<NetworkConnectionSearchPage />);
   fireEvent.change(screen.getByLabelText('Network'), {
     target: { value: 'nostr' },
   });
@@ -238,7 +207,7 @@ test('searches identifiers, links matching members and pages results', async () 
 
 test('shows search errors', async () => {
   searchNetworkConnections.mockRejectedValueOnce(new Error('offline'));
-  render(<NetworkConnectionSearchPage />);
+  renderWithQueries(<NetworkConnectionSearchPage />);
   fireEvent.change(screen.getByLabelText('Identifier'), {
     target: { value: 'fictional-id' },
   });
@@ -248,42 +217,8 @@ test('shows search errors', async () => {
   );
 });
 
-test('ignores searches that finish after the page unmounts', async () => {
-  const success =
-    deferred<Awaited<ReturnType<typeof api.searchNetworkConnections>>>();
-  searchNetworkConnections.mockReturnValueOnce(success.promise);
-  const successView = render(<NetworkConnectionSearchPage />);
-  fireEvent.change(screen.getByLabelText('Identifier'), {
-    target: { value: 'fictional-id' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-  await waitFor(() => expect(searchNetworkConnections).toHaveBeenCalled());
-  successView.unmount();
-  await act(async () => {
-    success.resolve({ members: [], page: 1, hasNextPage: false });
-    await success.promise;
-  });
-
-  const failure =
-    deferred<Awaited<ReturnType<typeof api.searchNetworkConnections>>>();
-  searchNetworkConnections.mockReturnValueOnce(failure.promise);
-  const failureView = render(<NetworkConnectionSearchPage />);
-  fireEvent.change(screen.getByLabelText('Identifier'), {
-    target: { value: 'another-fictional-id' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
-  await waitFor(() =>
-    expect(searchNetworkConnections).toHaveBeenCalledTimes(2),
-  );
-  failureView.unmount();
-  await act(async () => {
-    failure.reject(new Error('offline'));
-    await failure.promise.catch(() => undefined);
-  });
-});
-
 test('rejects a profile URL that does not match the selected network', async () => {
-  render(<NetworkConnectionSearchPage />);
+  renderWithQueries(<NetworkConnectionSearchPage />);
   fireEvent.change(screen.getByLabelText('Network'), {
     target: { value: 'servas' },
   });
