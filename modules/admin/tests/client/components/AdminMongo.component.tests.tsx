@@ -1,5 +1,6 @@
 import React from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import httpClient from '@trustroots/core/http-client';
 import AdminMongo from '@/modules/admin/client/components/AdminMongo.component';
 import type { MongoServerDiagnostics } from '@/modules/admin/shared/mongo-diagnostics.mts';
@@ -51,7 +52,7 @@ it('shows the current maintenance status and expands collection indexes', async 
       },
     },
   });
-  render(<AdminMongo />);
+  renderWithQueries(<AdminMongo />);
 
   const maintenance = await screen.findByRole('table', {
     name: 'Circle discovery indexes',
@@ -95,7 +96,7 @@ it('keeps collection storage visible when the job count is unavailable', async (
       history: null,
     },
   });
-  render(<AdminMongo />);
+  renderWithQueries(<AdminMongo />);
 
   expect(screen.getByRole('status')).toHaveTextContent('Loading');
   expect(
@@ -149,7 +150,7 @@ it('retries after a failed request and distinguishes unavailable storage from em
       history: [],
     },
   });
-  render(<AdminMongo />);
+  renderWithQueries(<AdminMongo />);
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load');
   fireEvent.click(screen.getByRole('button', { name: 'Refresh snapshot' }));
@@ -222,7 +223,7 @@ it('shows each job state and uses zero for states absent from the snapshot', asy
       ],
     },
   });
-  render(<AdminMongo />);
+  renderWithQueries(<AdminMongo />);
 
   const table = await screen.findByRole('table', {
     name: 'Agenda jobs by name',
@@ -332,7 +333,7 @@ it.each<[MongoServerDiagnostics, string]>([
       history: [],
     },
   });
-  render(<AdminMongo />);
+  renderWithQueries(<AdminMongo />);
   const table = await screen.findByRole('table', {
     name: 'MongoDB migration metadata',
   });
@@ -357,7 +358,7 @@ it('cancels the request when leaving the dashboard', async () => {
         rejectRequest = reject;
       }),
   );
-  const { unmount } = render(<AdminMongo />);
+  const { unmount } = renderWithQueries(<AdminMongo />);
   unmount();
   expect(get.mock.calls[0][1]?.signal?.aborted).toBe(true);
   await act(async () => rejectRequest(new Error('Cancelled')));

@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import axios from '@trustroots/core/http-client';
 import AdminEmailReplies from '@/modules/admin/client/components/AdminEmailReplies.component';
 
@@ -24,17 +25,25 @@ beforeEach(() => {
 });
 
 it('checks the mailbox on demand and distinguishes missing configuration, failure and no mail', async () => {
+  let finishFirst!: (value: { data: { status: 'unconfigured' } }) => void;
   get
-    .mockResolvedValueOnce({ data: { status: 'unconfigured' } })
+    .mockReturnValueOnce(
+      new Promise(resolve => {
+        finishFirst = resolve;
+      }),
+    )
     .mockRejectedValueOnce(new Error('provider unavailable'))
     .mockResolvedValueOnce({
       data: { status: 'preview', checkedAt, replies: [] },
     });
-  render(<AdminEmailReplies />);
+  renderWithQueries(<AdminEmailReplies />);
   expect(get).not.toHaveBeenCalled();
 
   checkMailbox();
-  expect(screen.getByRole('button', { name: 'Check mailbox' })).toBeDisabled();
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Check mailbox' })).toBeDisabled(),
+  );
+  finishFirst({ data: { status: 'unconfigured' } });
   expect(
     await screen.findByText('The reply mailbox is not configured.'),
   ).toBeVisible();
@@ -79,7 +88,7 @@ it('shows a candidate and renders email markup as text', async () => {
       ],
     },
   });
-  render(<AdminEmailReplies />);
+  renderWithQueries(<AdminEmailReplies />);
   checkMailbox();
   expect(
     await screen.findByText('Message links in email point to member_one.'),

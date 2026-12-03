@@ -1,6 +1,7 @@
 import { Input } from '@trustroots/ui/Input';
 import { isAxiosError } from 'axios';
-import React, { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useState } from 'react';
 
 import * as api from '../api/admin-experience-changes.api';
 import type {
@@ -68,74 +69,69 @@ function ExperienceDetails({
 
 export default function AdminExperienceChanges(): React.JSX.Element {
   const [username, setUsername] = useState('');
-  const [experiences, setExperiences] = useState<
-    AdminExperienceChangeSearchExperience[]
-  >([]);
-  const [requests, setRequests] = useState<AdminExperienceChangeRequest[]>([]);
   const [link, setLink] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function refreshRequests(): Promise<void> {
-    setRequests(await api.listRequests());
-  }
-
-  useEffect(() => {
-    refreshRequests().catch(() => setError('Could not load change requests.'));
-  }, []);
-
-  async function search(
-    event: React.FormEvent<HTMLFormElement>,
-  ): Promise<void> {
-    event.preventDefault();
-    setError('');
-    try {
-      setExperiences(await api.findExperiences(username));
-    } catch {
-      setError('Could not find Experiences for this member.');
-    }
-  }
-
-  async function createLink(
-    experience: AdminExperienceChangeSearchExperience,
-    member: AdminExperienceChangeSearchExperience['userFrom'],
-  ): Promise<void> {
-    setError('');
-    setBusy(true);
-    try {
+  const [actionError, setActionError] = useState('');
+  const queryClient = useQueryClient();
+  const requestsKey = ['admin-experience-change-requests'];
+  const requestsQuery = useQuery({
+    queryKey: requestsKey,
+    queryFn: api.listRequests,
+    retry: false,
+  });
+  const requests = requestsQuery.data ?? [];
+  const error =
+    actionError ||
+    (requestsQuery.isError ? 'Could not load change requests.' : '');
+  const searchExperiences = useMutation({
+    mutationFn: api.findExperiences,
+    onMutate: () => setActionError(''),
+    onError: () =>
+      setActionError('Could not find Experiences for this member.'),
+  });
+  const experiences = searchExperiences.data ?? [];
+  const issueLink = useMutation({
+    mutationFn: async ({
+      experience,
+      member,
+    }: {
+      experience: AdminExperienceChangeSearchExperience;
+      member: AdminExperienceChangeSearchExperience['userFrom'];
+    }) => {
       if (!member) throw new Error('Member is unavailable.');
       const { path } = await api.issueLink(experience._id, member._id);
-      const url = new URL(path, window.location.origin).href;
+      return new URL(path, window.location.origin).href;
+    },
+    onMutate: () => setActionError(''),
+    onSuccess: async url => {
       setLink(url);
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url).catch(() => {});
       }
-    } catch {
-      setError('Could not create the link.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function decide(
-    request: AdminExperienceChangeRequest,
-    decision: AdminExperienceChangeDecision,
-  ): Promise<void> {
-    setError('');
-    setBusy(true);
-    try {
-      await api.decide(request._id, decision);
-      await refreshRequests();
-    } catch (error) {
-      setError(
+    },
+    onError: () => setActionError('Could not create the link.'),
+  });
+  const decideRequest = useMutation({
+    mutationFn: ({
+      request,
+      decision,
+    }: {
+      request: AdminExperienceChangeRequest;
+      decision: AdminExperienceChangeDecision;
+    }) => api.decide(request._id, decision),
+    onMutate: () => setActionError(''),
+    onError: error =>
+      setActionError(
         (isAxiosError<{ message?: string }>(error) &&
           error.response?.data.message) ||
           'Could not save the decision.',
-      );
-      await refreshRequests().catch(() => {});
-    } finally {
-      setBusy(false);
-    }
+      ),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: requestsKey }),
+  });
+  const busy = issueLink.isPending || decideRequest.isPending;
+
+  function search(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    searchExperiences.mutate(username);
   }
 
   return (
@@ -150,7 +146,7 @@ export default function AdminExperienceChanges(): React.JSX.Element {
         )}
         <section>
           <h2>Create a support link</h2>
-          <form className="form-inline" onSubmit={event => void search(event)}>
+          <form className="form-inline" onSubmit={search}>
             <label htmlFor="experience-member-username">Member username</label>{' '}
             <Input
               id="experience-member-username"
@@ -173,7 +169,10 @@ export default function AdminExperienceChanges(): React.JSX.Element {
                   type="button"
                   disabled={busy || experience.canIssue === false}
                   onClick={() =>
-                    void createLink(experience, experience.userFrom)
+                    issueLink.mutate({
+                      experience,
+                      member: experience.userFrom,
+                    })
                   }
                 >
                   Copy link for author
@@ -181,7 +180,9 @@ export default function AdminExperienceChanges(): React.JSX.Element {
                 <Button
                   type="button"
                   disabled={busy || experience.canIssue === false}
-                  onClick={() => void createLink(experience, experience.userTo)}
+                  onClick={() =>
+                    issueLink.mutate({ experience, member: experience.userTo })
+                  }
                 >
                   Copy link for profile owner
                 </Button>
@@ -264,7 +265,9 @@ export default function AdminExperienceChanges(): React.JSX.Element {
                     intent="primary"
                     type="button"
                     disabled={busy || request.canApprove === false}
-                    onClick={() => void decide(request, 'approve')}
+                    onClick={() =>
+                      decideRequest.mutate({ request, decision: 'approve' })
+                    }
                   >
                     {request.status === 'processing'
                       ? 'Finish approval'
@@ -277,7 +280,9 @@ export default function AdminExperienceChanges(): React.JSX.Element {
                       request.canReview === false ||
                       request.status === 'processing'
                     }
-                    onClick={() => void decide(request, 'reject')}
+                    onClick={() =>
+                      decideRequest.mutate({ request, decision: 'reject' })
+                    }
                   >
                     Reject
                   </Button>
