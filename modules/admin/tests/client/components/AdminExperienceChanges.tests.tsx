@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import AdminExperienceChanges from '@/modules/admin/client/components/AdminExperienceChanges';
 import * as api from '@/modules/admin/client/api/admin-experience-changes.api';
@@ -59,7 +60,7 @@ it('finds an Experience and creates a link for the selected member', async () =>
     path: '/experiences/experience-1/change?secret=example',
     expiresAt: '2026-10-20T00:00:00.000Z',
   });
-  render(<AdminExperienceChanges />);
+  renderWithQueries(<AdminExperienceChanges />);
 
   fireEvent.change(screen.getByLabelText('Member username'), {
     target: { value: 'fictional-author' },
@@ -104,7 +105,7 @@ it('shows a pending request and records an admin decision', async () => {
     _id: 'request-1',
     status: 'approved',
   });
-  render(<AdminExperienceChanges />);
+  renderWithQueries(<AdminExperienceChanges />);
 
   expect(await screen.findByText(/Revised Experience/)).toBeInTheDocument();
   expect(
@@ -150,7 +151,7 @@ it('shows unpublished Experiences and creates a link for the profile owner', asy
     path: '/change?secret=example',
     expiresAt: '2026-10-20T00:00:00.000Z',
   });
-  render(<AdminExperienceChanges />);
+  renderWithQueries(<AdminExperienceChanges />);
 
   fireEvent.change(screen.getByLabelText('Member username'), {
     target: { value: 'fictional-recipient' },
@@ -178,7 +179,7 @@ it('reports when a populated member is unavailable for link issuance', async () 
   apiMock.findExperiences.mockResolvedValue([
     { ...experience, userFrom: null },
   ]);
-  render(<AdminExperienceChanges />);
+  renderWithQueries(<AdminExperienceChanges />);
 
   fireEvent.change(screen.getByLabelText('Member username'), {
     target: { value: 'fictional-author' },
@@ -207,7 +208,7 @@ it('shows an error when search, link issuance, or review fails', async () => {
   apiMock.issueLink.mockRejectedValueOnce(new Error('link failed'));
   apiMock.decide.mockRejectedValueOnce(new Error('review failed'));
   apiMock.listRequests.mockRejectedValueOnce(new Error('refresh unavailable'));
-  render(<AdminExperienceChanges />);
+  renderWithQueries(<AdminExperienceChanges />);
 
   expect(await screen.findByText('Unknown member')).toBeInTheDocument();
   expect(
@@ -235,7 +236,7 @@ it('shows an error when search, link issuance, or review fails', async () => {
 
 it('shows a load error when the review queue is unavailable', async () => {
   apiMock.listRequests.mockRejectedValueOnce(new Error('unavailable'));
-  render(<AdminExperienceChanges />);
+  renderWithQueries(<AdminExperienceChanges />);
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Could not load change requests',
   );
@@ -266,7 +267,7 @@ it('copies an issued link and shows empty proposed feedback', async () => {
     path: '/change?secret=example',
     expiresAt: '2026-10-20T00:00:00.000Z',
   });
-  render(<AdminExperienceChanges />);
+  renderWithQueries(<AdminExperienceChanges />);
 
   expect(await screen.findByText('Feedback: (none)')).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Member username'), {
@@ -293,7 +294,7 @@ it('explains when a support member cannot change their own profile', async () =>
   apiMock.findExperiences.mockResolvedValueOnce([
     { ...experience, canIssue: false },
   ]);
-  render(<AdminExperienceChanges />);
+  renderWithQueries(<AdminExperienceChanges />);
   expect(
     await screen.findByText(
       'Support members cannot change Experiences on their own profile.',
@@ -323,7 +324,7 @@ it('explains when approval needs another reviewer while allowing rejection', asy
   apiMock.listRequests.mockResolvedValueOnce([
     editRequest({ canApprove: false }),
   ]);
-  render(<AdminExperienceChanges />);
+  renderWithQueries(<AdminExperienceChanges />);
   expect(
     await screen.findByText(
       'Approval requires another support team member or an administrator.',
@@ -362,7 +363,7 @@ it('refreshes an uncertain approval, preserves originals and only offers finishi
       response: { data: { message: 'Temporary write failure.' } },
     })
     .mockResolvedValueOnce({ _id: 'request-1', status: 'approved' });
-  render(<AdminExperienceChanges />);
+  renderWithQueries(<AdminExperienceChanges />);
   fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Temporary write failure.',

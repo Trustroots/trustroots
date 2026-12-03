@@ -1,6 +1,7 @@
 import { Alert } from '@trustroots/ui/Alert';
 import { Button } from '@trustroots/ui/Button';
-import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import React from 'react';
 import httpClient from '@trustroots/core/http-client';
 import type { EmailQueueSnapshot } from '../../shared/email-queue.mts';
 import AdminHeader from './AdminHeader.component';
@@ -66,27 +67,22 @@ function QueueHealth({ snapshot }: { snapshot: EmailQueueSnapshot }) {
 }
 
 export default function AdminEmail() {
-  const [refresh, setRefresh] = useState(0);
-  const [snapshot, setSnapshot] = useState<EmailQueueSnapshot | null>(null);
-  const [error, setError] = useState(false);
-  const loading = !snapshot && !error;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    httpClient
-      .get<EmailQueueSnapshot>('/api/admin/email/queue-health', {
-        signal: controller.signal,
-      })
-      .then(
-        ({ data }) => {
-          if (!controller.signal.aborted) setSnapshot(data);
-        },
-        () => {
-          if (!controller.signal.aborted) setError(true);
-        },
-      );
-    return () => controller.abort();
-  }, [refresh]);
+  const {
+    data: snapshot,
+    isError: error,
+    isFetching: loading,
+    refetch,
+  } = useQuery({
+    queryKey: ['admin-email-queue-health'],
+    queryFn: async ({ signal }) =>
+      (
+        await httpClient.get<EmailQueueSnapshot>(
+          '/api/admin/email/queue-health',
+          { signal },
+        )
+      ).data,
+    retry: false,
+  });
 
   return (
     <>
@@ -104,21 +100,17 @@ export default function AdminEmail() {
             type="button"
             variant="outline"
             disabled={loading}
-            onClick={() => {
-              setSnapshot(null);
-              setError(false);
-              setRefresh(value => value + 1);
-            }}
+            onClick={() => void refetch()}
           >
             Refresh queue health
           </Button>
           {loading && <p role="status">Loading email queue health…</p>}
-          {error && (
+          {!loading && error && (
             <Alert intent="danger" role="alert">
               Could not load email queue health.
             </Alert>
           )}
-          {snapshot && <QueueHealth snapshot={snapshot} />}
+          {!loading && snapshot && <QueueHealth snapshot={snapshot} />}
         </section>
       </main>
     </>

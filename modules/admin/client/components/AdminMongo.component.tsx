@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import React, { useState } from 'react';
 import { Button } from '@trustroots/ui/Button';
 import httpClient from '@trustroots/core/http-client';
 import {
@@ -48,28 +49,23 @@ function migrationContext(
 }
 
 export default function AdminMongo() {
-  const [refresh, setRefresh] = useState(0);
-  const [snapshot, setSnapshot] = useState<MongoDiagnosticsSnapshot | null>(
-    null,
-  );
-  const [error, setError] = useState(false);
-  const loading = !snapshot && !error;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    httpClient
-      .get<MongoDiagnosticsSnapshot>(
-        refresh ? '/api/admin/mongo?liveJobs=true' : '/api/admin/mongo',
-        { signal: controller.signal },
-      )
-      .then(
-        ({ data }) => setSnapshot(data),
-        () => {
-          if (!controller.signal.aborted) setError(true);
-        },
-      );
-    return () => controller.abort();
-  }, [refresh]);
+  const [liveJobs, setLiveJobs] = useState(false);
+  const {
+    data: snapshot,
+    isError: error,
+    isFetching: loading,
+    refetch,
+  } = useQuery({
+    queryKey: ['admin-mongo', liveJobs],
+    queryFn: async ({ signal }) =>
+      (
+        await httpClient.get<MongoDiagnosticsSnapshot>(
+          liveJobs ? '/api/admin/mongo?liveJobs=true' : '/api/admin/mongo',
+          { signal },
+        )
+      ).data,
+    retry: false,
+  });
 
   return (
     <>
@@ -79,21 +75,17 @@ export default function AdminMongo() {
         <Button
           type="button"
           disabled={loading}
-          onClick={() => {
-            setSnapshot(null);
-            setError(false);
-            setRefresh(value => value + 1);
-          }}
+          onClick={() => (liveJobs ? void refetch() : setLiveJobs(true))}
         >
           Refresh snapshot
         </Button>
         {loading && <p role="status">Loading MongoDB diagnostics…</p>}
-        {error && (
+        {!loading && error && (
           <p role="alert">
             Could not load MongoDB diagnostics. Try refreshing the snapshot.
           </p>
         )}
-        {snapshot && (
+        {!loading && snapshot && (
           <>
             <p>
               Snapshot{' '}
