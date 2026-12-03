@@ -161,7 +161,9 @@ it('handles individual selection, cancel, uncertain sends and paging without ass
   await waitFor(() =>
     expect(mocked.getRecoveryDay).toHaveBeenLastCalledWith('2026-10-30', 2),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Previous candidates' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Previous candidates' }),
+  );
   await waitFor(() =>
     expect(mocked.getRecoveryDay).toHaveBeenLastCalledWith('2026-10-30', 1),
   );
