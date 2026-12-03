@@ -26,6 +26,7 @@ async function profileStatus(publicKey: string) {
           eoseTimeout: 2 * relayTimeout,
           onevent(event) {
             try {
+              // Stryker disable next-line OptionalChaining: without it, null content throws and the catch also records no match
               matchingProfile =
                 // Stryker disable next-line OptionalChaining: without it, null content throws and the catch also records no match
                 JSON.parse(event.content)?.nip05 ===
