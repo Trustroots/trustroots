@@ -1,4 +1,4 @@
-import { removePendingContacts } from '../../../../layers/server/user-account.mts';
+import { services as memberServices } from '../../../../layers/server/member-services.mts';
 import type { RemovePendingContacts } from '../../server/services/user-contacts.server.contract.mts';
 import importedDependency0 from './../../../core/server/services/error.server.service.mts';
 import mongoose from 'mongoose';
@@ -53,7 +53,7 @@ const failed = message(
 async function call(
   handler: keyof BlockController,
   req: BlockRequest,
-  removePending = removePendingContacts,
+  removePending = memberServices.removePendingContacts,
 ) {
   const logged: unknown[][] = [];
   const controller = (

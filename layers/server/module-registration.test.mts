@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import { globSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { getModuleFiles } from './module-registration.mts';
+import {
+  getModelFiles,
+  modules,
+  routeModules,
+} from './module-registration.mts';
 
 const root = new URL('../../', import.meta.url);
 
@@ -12,20 +17,26 @@ function discover(pattern: string) {
     .map(file => fileURLToPath(new URL(file, root)));
 }
 
-test('server entries include every model and configuration file in startup order', () => {
+test('registers every server module definition', () => {
   assert.deepEqual(
-    getModuleFiles('models'),
-    discover('modules/*/server/models/**/*.{cjs,cts,mts}'),
-  );
-  assert.deepEqual(
-    getModuleFiles('config'),
-    discover('modules/*/server/config/*.mts'),
+    modules.map(({ directory }) => directory),
+    discover('modules/*/server/index.mts').map(file => dirname(file)),
   );
 });
 
-test('server entries include every route registrar and put the core catch-all last', () => {
-  assert.deepEqual(getModuleFiles('routes'), [
-    ...discover('modules/!(core)/server/routes/**/*.{cjs,cts,mts}'),
-    ...discover('modules/core/server/routes/**/*.{cjs,cts,mts}'),
-  ]);
+test('loads every model file in startup order', () => {
+  assert.deepEqual(
+    getModelFiles(),
+    discover('modules/*/server/models/**/*.{cjs,cts,mts}'),
+  );
+});
+
+test('registers catch-all routes after every other module', () => {
+  assert.deepEqual(
+    routeModules.map(({ directory }) => directory),
+    [
+      ...discover('modules/!(core)/server/index.mts'),
+      ...discover('modules/core/server/index.mts'),
+    ].map(file => dirname(file)),
+  );
 });

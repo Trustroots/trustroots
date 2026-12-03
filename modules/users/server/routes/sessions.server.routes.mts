@@ -1,3 +1,4 @@
+import type { Express } from 'express';
 import {
   requireMember,
   list,
@@ -17,7 +18,8 @@ interface RouteApp {
   route(path: string): RouteChain;
 }
 
-export default function routes(app: RouteApp) {
+export default function routes(expressApp: Express) {
+  const app = expressApp as unknown as RouteApp;
   app
     .route('/api/auth/sessions')
     .all(requireMember)

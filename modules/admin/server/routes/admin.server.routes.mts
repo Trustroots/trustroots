@@ -15,6 +15,7 @@ import adminAcquisitionStories from './../controllers/admin.acquisition-stories.
 import adminAuditLog from './../controllers/admin.audit-log.server.controller.mts';
 import adminMessages from './../controllers/admin.messages.server.controller.mts';
 import adminNewsletter from './../controllers/admin.newsletter.server.controller.mts';
+import type { Express } from 'express';
 import adminPolicy from './../policies/admin.server.policy.mts';
 import {
   featureNote,
@@ -72,10 +73,11 @@ interface RouteApp {
 const privileged = [adminPolicy.isAllowed, requireAdminElevation];
 
 const registerRoutes = (
-  app: RouteApp,
+  expressApp: Express,
   accountCleanup: UserAccountCleanup,
   findPublicNip05Usernames: FindPublicNip05Usernames,
 ): void => {
+  const app = expressApp as unknown as RouteApp;
   app
     .route('/api/admin/nostr/service-profile')
     .all(adminPolicy.isAllowed)

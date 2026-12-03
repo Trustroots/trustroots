@@ -1,4 +1,4 @@
-import { userAccountServices } from '../../../../../layers/server/user-account.mts';
+import { services as memberServices } from '../../../../../layers/server/member-services.mts';
 import sinon from 'sinon';
 import assert from 'node:assert/strict';
 import 'should';
@@ -96,7 +96,7 @@ function loadController({
   sinon.stub(controller, 'writtenMessages').resolves(messages);
   sinon.stub(controller, 'writtenExperiences').resolves(experiences);
   const offersStub = sinon
-    .stub(userAccountServices, 'readOwnedOffers')
+    .stub(memberServices, 'readOwnedOffers')
     .resolves(offers);
   if (offersError) offersStub.rejects(offersError);
   return controller;
@@ -210,7 +210,7 @@ describe('Member data export controller', () => {
       const next = sinon.stub();
 
       await loaded.download(
-        userAccountServices,
+        memberServices,
         { user } as never,
         response as never,
         next,
@@ -248,7 +248,7 @@ describe('Member data export controller', () => {
     });
     const response = mockResponse();
     await loaded.download(
-      userAccountServices,
+      memberServices,
       { user } as never,
       response as never,
       sinon.stub() as never,
@@ -317,7 +317,7 @@ describe('Member data export controller', () => {
     });
     const first = mockResponse();
     await loaded.download(
-      userAccountServices,
+      memberServices,
       { user } as never,
       first as never,
       sinon.stub() as never,
@@ -327,7 +327,7 @@ describe('Member data export controller', () => {
       list.reverse();
     const second = mockResponse();
     await loaded.download(
-      userAccountServices,
+      memberServices,
       { user } as never,
       second as never,
       sinon.stub() as never,
@@ -367,7 +367,7 @@ describe('Member data export controller', () => {
     const response = mockResponse();
     const next = sinon.stub();
     await loaded.download(
-      userAccountServices,
+      memberServices,
       { user } as never,
       response as never,
       next,
@@ -414,7 +414,7 @@ describe('Member data export controller', () => {
     const response = mockResponse();
 
     await controller.download(
-      userAccountServices,
+      memberServices,
       { user: { ...user } } as never,
       response as never,
       sinon.stub() as never,
@@ -496,7 +496,7 @@ describe('Member data export controller', () => {
     const response = mockResponse();
 
     await controller.download(
-      userAccountServices,
+      memberServices,
       { user: { ...user } } as never,
       response as never,
       sinon.stub() as never,
@@ -617,11 +617,11 @@ describe('Member data export controller', () => {
       .returns(experienceQuery.query);
 
     const messages = await controller.writtenMessages(
-      userAccountServices.readWrittenMessages,
+      memberServices.readWrittenMessages,
       user._id,
     );
     const experiences = await controller.writtenExperiences(
-      userAccountServices.readWrittenExperiences,
+      memberServices.readWrittenExperiences,
       user._id,
     );
 
@@ -728,7 +728,7 @@ describe('Member data export controller', () => {
     ]);
     const find = sinon.stub(offerModel, 'find').returns(offerQuery.query);
 
-    const offers = await userAccountServices.readOwnedOffers(user._id);
+    const offers = await memberServices.readOwnedOffers(user._id);
 
     find.calledOnce.should.be.true();
     find.firstCall.args.should.deepEqual([{ user: user._id }]);
@@ -766,7 +766,7 @@ describe('Member data export controller', () => {
     });
 
     await controller.download(
-      userAccountServices,
+      memberServices,
       { user: { ...user } } as never,
       mockResponse() as never,
       next,
@@ -785,7 +785,7 @@ describe('Member data export controller', () => {
     });
 
     await controller.download(
-      userAccountServices,
+      memberServices,
       { user: { ...user } } as never,
       mockResponse() as never,
       next,
@@ -804,7 +804,7 @@ describe('Member data export controller', () => {
     });
 
     await controller.download(
-      userAccountServices,
+      memberServices,
       { user: { ...user } } as never,
       mockResponse() as never,
       next,
@@ -827,7 +827,7 @@ describe('Member data export controller', () => {
       });
 
       await controller.download(
-        userAccountServices,
+        memberServices,
         { user: { ...user } } as never,
         mockResponse() as never,
         next,

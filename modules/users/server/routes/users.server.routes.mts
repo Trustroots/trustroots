@@ -2,7 +2,7 @@ import {
   showUnsubscribe,
   unsubscribe,
 } from '../controllers/users.notification-email.server.controller.mts';
-import type { Response } from 'express';
+import type { Express, Response } from 'express';
 import { unsubscribePath } from '../../../core/server/services/notification-email-envelope.server.service.mts';
 import usersPolicy from './../policies/users.server.policy.mts';
 import userProfile from './../controllers/users.profile.server.controller.mts';
@@ -44,7 +44,8 @@ interface RouteApplication {
   param(name: string, handler: RouteHandler): void;
 }
 
-export default function (app: RouteApplication, services: UserAccountServices) {
+export default function (expressApp: Express, services: UserAccountServices) {
+  const app = expressApp as unknown as RouteApplication;
   app
     .route(unsubscribePath + '/:token')
     .get(showUnsubscribe)

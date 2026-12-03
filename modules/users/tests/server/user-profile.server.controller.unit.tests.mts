@@ -1,5 +1,4 @@
-import { userAccountServices } from '../../../../layers/server/user-account.mts';
-import { userMessaging } from '../../../../layers/server/user-messaging.mts';
+import { services as memberServices } from '../../../../layers/server/member-services.mts';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
@@ -274,7 +273,7 @@ describe('Profile controller unit tests', () => {
       await userDoc.save();
       const { res } = await runHandler(res =>
         profileController.removeProfile(
-          userAccountServices,
+          memberServices,
           { user: { _id: saved._id }, params: { token: 'valid-remove-token' } },
           res,
         ),
@@ -310,7 +309,7 @@ describe('Profile controller unit tests', () => {
         logs,
         error,
         accountCleanup: {
-          ...userAccountServices,
+          ...memberServices,
           removeOwnedOffers: done('offers'),
           removeAllContacts: done('contacts'),
         },
@@ -386,7 +385,7 @@ describe('Profile controller unit tests', () => {
           (await findUser(saved._id)) as unknown as Parameters<
             typeof deleteUserAccount
           >[0],
-          userAccountServices,
+          memberServices,
           true,
         );
         if (suspended)
@@ -1170,7 +1169,7 @@ describe('Profile controller unit tests', () => {
   describe('removeProfile', () => {
     it('responds with 403 without a user', async () => {
       const { res } = await runHandler(res =>
-        profileController.removeProfile(userAccountServices, {}, res),
+        profileController.removeProfile(memberServices, {}, res),
       );
       res.statusCode.should.equal(403);
     });
@@ -1200,7 +1199,7 @@ describe('Profile controller unit tests', () => {
         const stats = await recordStats();
         const { res } = await runHandler(res =>
           profileController.removeProfile(
-            userAccountServices,
+            memberServices,
             { user: { _id: saved._id }, params: { token } },
             res,
           ),
@@ -1227,7 +1226,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.removeProfile(
-          userAccountServices,
+          memberServices,
           {
             user: { _id: saved._id },
             params: { token: 'valid-remove-token' },
@@ -1260,7 +1259,7 @@ describe('Profile controller unit tests', () => {
         .callsArgWith(1, new Error('messages failed'));
       const { res } = await runHandler(res =>
         profileController.removeProfile(
-          { ...userAccountServices, clearMessageNotifications },
+          { ...memberServices, clearMessageNotifications },
           {
             user: { _id: saved._id },
             params: { token: 'valid-remove-token' },
@@ -1291,7 +1290,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         controller.removeProfile(
-          userAccountServices,
+          memberServices,
           {
             user: { _id: saved._id },
             params: { token: 'fictional-remove-token' },
@@ -1318,7 +1317,7 @@ describe('Profile controller unit tests', () => {
       const { res } = await runHandler(res =>
         profileController.removeProfile(
           {
-            ...userAccountServices,
+            ...memberServices,
             updateCircleCount: (
               _id: unknown,
               _change: number,
@@ -1337,7 +1336,7 @@ describe('Profile controller unit tests', () => {
       sinon.stub(User, 'findOne').rejects(new Error('Lookup unavailable'));
       const { res } = await runHandler(res =>
         profileController.removeProfile(
-          userAccountServices,
+          memberServices,
           {
             user: { _id: new mongoose.Types.ObjectId() },
             params: { token: 'sample-token' },
@@ -1569,7 +1568,7 @@ describe('Profile controller unit tests', () => {
     it('responds with 403 without a user', async () => {
       const { res } = await runHandler((res, next) =>
         profileController.userByUsername(
-          userMessaging.readReplyStats,
+          memberServices.readReplyStats,
           {},
           res,
           next,
@@ -1583,7 +1582,7 @@ describe('Profile controller unit tests', () => {
       it(`responds with 400 for the username ${JSON.stringify(username)}`, async () => {
         const { res } = await runHandler((res, next) =>
           profileController.userByUsername(
-            userMessaging.readReplyStats,
+            memberServices.readReplyStats,
             { user: {} },
             res,
             next,
@@ -1601,7 +1600,7 @@ describe('Profile controller unit tests', () => {
       const [viewer] = await utils.saveUsers(utils.generateUsers(1));
       const { res } = await runHandler((res, next) =>
         profileController.userByUsername(
-          userMessaging.readReplyStats,
+          memberServices.readReplyStats,
           { user: { _id: viewer._id, roles: ['user'] } },
           res,
           next,
@@ -1621,7 +1620,7 @@ describe('Profile controller unit tests', () => {
         );
       const { res } = await runHandler((res, next) =>
         profileController.userByUsername(
-          userMessaging.readReplyStats,
+          memberServices.readReplyStats,
           { user: { _id: viewer._id, roles: ['user'] } },
           res,
           next,
@@ -1640,7 +1639,7 @@ describe('Profile controller unit tests', () => {
 
       const { nextCalled } = await runHandler((res, next) =>
         profileController.userByUsername(
-          userMessaging.readReplyStats,
+          memberServices.readReplyStats,
           { user: { _id: viewer._id, roles: ['user'] } },
           res,
           next,
@@ -1660,7 +1659,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler((res, next) =>
         profileController.userByUsername(
-          userMessaging.readReplyStats,
+          memberServices.readReplyStats,
           {
             user: { _id: viewer._id, roles: ['user'], blocked: [] },
           },
@@ -1681,7 +1680,7 @@ describe('Profile controller unit tests', () => {
 
       const { nextCalled, nextArg } = await runHandler((res, next) =>
         controller.userByUsername(
-          userMessaging.readReplyStats,
+          memberServices.readReplyStats,
           { user: { roles: ['user'] } },
           res,
           next,
@@ -1719,7 +1718,7 @@ describe('Profile controller unit tests', () => {
     it('does not continue middleware after a missing profile response', async () => {
       const { res, nextCalled } = await runHandler((res, next) =>
         profileController.userByUsername(
-          userMessaging.readReplyStats,
+          memberServices.readReplyStats,
           { user: { roles: ['user'] } },
           res,
           next,
@@ -1875,7 +1874,7 @@ describe('Profile controller unit tests', () => {
       it(`${action} responds with 403 without a user`, async () => {
         const { res } = await runHandler(res =>
           profileController[action](
-            userAccountServices.updateCircleCount,
+            memberServices.updateCircleCount,
             { params: { tribeId: 'x' } },
             res,
           ),
@@ -1887,7 +1886,7 @@ describe('Profile controller unit tests', () => {
         const [saved] = await utils.saveUsers(utils.generateUsers(1));
         const { res } = await runHandler(res =>
           profileController[action](
-            userAccountServices.updateCircleCount,
+            memberServices.updateCircleCount,
             {
               user: { _id: saved._id, member: [] },
               params: { tribeId: 'bad' },
@@ -1908,7 +1907,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.joinTribe(
-          userAccountServices.updateCircleCount,
+          memberServices.updateCircleCount,
           {
             user: userDoc,
             params: { tribeId: tribe._id.toString() },
@@ -1929,7 +1928,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.leaveTribe(
-          userAccountServices.updateCircleCount,
+          memberServices.updateCircleCount,
           {
             user: userDoc,
             params: { tribeId: tribe._id.toString() },
@@ -1945,7 +1944,7 @@ describe('Profile controller unit tests', () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       const { res } = await runHandler(res =>
         profileController.leaveTribe(
-          userAccountServices.updateCircleCount,
+          memberServices.updateCircleCount,
           {
             user: { _id: saved._id, member: [] },
             params: { tribeId: tribe._id.toString() },
@@ -1971,7 +1970,7 @@ describe('Profile controller unit tests', () => {
         const user = await findUser(saved._id);
         const { res } = await runHandler(res =>
           profileController[action](
-            userAccountServices.updateCircleCount,
+            memberServices.updateCircleCount,
             { user, params: { tribeId: changed._id.toString() } },
             res,
           ),
@@ -1995,7 +1994,7 @@ describe('Profile controller unit tests', () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       const { res } = await runHandler(res =>
         profileController.joinTribe(
-          userAccountServices.updateCircleCount,
+          memberServices.updateCircleCount,
           {
             // A legacy account without a membership list is not a member.
             user: { _id: saved._id },
@@ -2017,7 +2016,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.joinTribe(
-          userAccountServices.updateCircleCount,
+          memberServices.updateCircleCount,
           {
             user: userDoc,
             params: { tribeId: tribe._id.toString() },
@@ -2048,7 +2047,7 @@ describe('Profile controller unit tests', () => {
 
         const { res } = await runHandler(res =>
           profileController.joinTribe(
-            userAccountServices.updateCircleCount,
+            memberServices.updateCircleCount,
             {
               user: userDoc,
               params: { tribeId: tribe._id.toString() },
@@ -2076,7 +2075,7 @@ describe('Profile controller unit tests', () => {
       const userDoc = await findUser(saved._id);
       const { res } = await runHandler(res =>
         profileController.joinTribe(
-          userAccountServices.updateCircleCount,
+          memberServices.updateCircleCount,
           {
             user: userDoc,
             params: { tribeId: String(tribe._id) },
@@ -2105,7 +2104,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.leaveTribe(
-          userAccountServices.updateCircleCount,
+          memberServices.updateCircleCount,
           {
             user: userDoc,
             params: { tribeId: tribe._id.toString() },
@@ -2140,7 +2139,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.joinTribe(
-          userAccountServices.updateCircleCount,
+          memberServices.updateCircleCount,
           {
             user: userDoc,
             params: { tribeId: tribe._id.toString() },
@@ -2172,7 +2171,7 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await runHandler(res =>
         profileController.leaveTribe(
-          userAccountServices.updateCircleCount,
+          memberServices.updateCircleCount,
           {
             user: userDoc,
             params: { tribeId: tribe._id.toString() },
@@ -2561,7 +2560,7 @@ describe('Profile controller unit tests', () => {
   describe('search middleware', () => {
     const searchMembers = profileController.search.bind(
       null,
-      userAccountServices.findSearchConnectionIds,
+      memberServices.findSearchConnectionIds,
     );
 
     it('calls next when no search query is provided', async () => {

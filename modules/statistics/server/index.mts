@@ -1,4 +1,8 @@
-export default {
+import { defineServerModule } from '../../core/server/server-module.mts';
+
+export default defineServerModule({
   directory: import.meta.dirname,
-  routes: true,
-};
+  registerRoutes: async app => {
+    (await import('./routes/statistics.server.routes.mts')).default(app);
+  },
+});
