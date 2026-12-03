@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderWithQueries as render } from '@/testutils/client/query.testutil';
 
 import '@/config/client/i18n';
 import ReferenceThread from '@/modules/references-thread/client/components/ReferenceThread';

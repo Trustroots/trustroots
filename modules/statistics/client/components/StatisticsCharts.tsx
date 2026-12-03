@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { getCharts } from '../api/statistics.api';
-import type { PublicCharts } from '../../shared/public-charts.mts';
 import Stat from './Stat';
 
 function BarTable({
@@ -54,20 +54,16 @@ function BarTable({
 
 export default function StatisticsCharts() {
   const { t } = useTranslation('statistics');
-  const [charts, setCharts] = useState<PublicCharts | null>();
-  useEffect(() => {
-    getCharts().then(
-      ({ data }) => setCharts(data),
-      () => setCharts(null),
-    );
-  }, []);
+  const { data: charts, isError } = useQuery({
+    queryKey: ['statistics-charts'],
+    queryFn: async () => (await getCharts()).data,
+    retry: false,
+  });
 
   if (!charts) {
     return (
       <p role="status">
-        {charts === null
-          ? t('Chart data is unavailable.')
-          : t('Loading charts…')}
+        {isError ? t('Chart data is unavailable.') : t('Loading charts…')}
       </p>
     );
   }
