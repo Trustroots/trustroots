@@ -38,6 +38,7 @@ interface ThreadRequest {
 interface HttpResponse {
   status(code: number): HttpResponse;
   send(body: unknown): unknown;
+  json(body: unknown): unknown;
 }
 
 const Thread = mongoose.model<ThreadRecord>('Thread');
@@ -176,7 +177,7 @@ export const getThreads = async (
         },
       },
     ]).exec();
-    return res.send(threads);
+    return res.json(threads);
   } catch (err) {
     return errorService.sendBadRequest(res, err);
   }
