@@ -13,7 +13,11 @@ import userExport from './../controllers/users.export.server.controller.mts';
 import unifiedPush from './../controllers/users.unified-push.server.controller.mts';
 import { challenge } from '../controllers/users.nostr.server.controller.mts';
 import targetedRequestLimit from '../../../core/server/middleware/targeted-request-limit.server.middleware.mts';
-import type { UserAccountServices } from '../services/user-account.server.contract.mts';
+import type { MemberDataProvider } from '../../../core/server/server-module.mts';
+import type {
+  FindSearchConnectionIds,
+  ReadReplyStats,
+} from '../controllers/users.profile.server.contracts.mts';
 import userMfa from './../controllers/users.mfa.server.controller.mts';
 import { list as listUserActivity } from '../controllers/users.activity.server.controller.mts';
 
@@ -44,7 +48,13 @@ interface RouteApplication {
   param(name: string, handler: RouteHandler): void;
 }
 
-export default function (expressApp: Express, services: UserAccountServices) {
+export interface UsersRouteServices {
+  findSearchConnectionIds: FindSearchConnectionIds;
+  readReplyStats: ReadReplyStats;
+  memberData: readonly MemberDataProvider[];
+}
+
+export default function (expressApp: Express, services: UsersRouteServices) {
   const app = expressApp as unknown as RouteApplication;
   app
     .route(unsubscribePath + '/:token')
@@ -79,7 +89,7 @@ export default function (expressApp: Express, services: UserAccountServices) {
   app
     .route('/api/users/remove/:token')
     .all(usersPolicy.isAllowed)
-    .delete(userProfile.removeProfile.bind(null, services));
+    .delete(userProfile.removeProfile.bind(null, services.memberData));
   app
     .route('/api/users/export')
     .all(usersPolicy.isAllowed)
@@ -107,11 +117,6 @@ export default function (expressApp: Express, services: UserAccountServices) {
     .route('/api/users/memberships')
     .all(usersPolicy.isAllowed)
     .get(userProfile.getUserMemberships);
-  app
-    .route('/api/users/memberships/:tribeId')
-    .all(usersPolicy.isAllowed)
-    .post(userProfile.joinTribe.bind(null, services.updateCircleCount))
-    .delete(userProfile.leaveTribe.bind(null, services.updateCircleCount));
   app
     .route('/api/users/push/registrations')
     .all(usersPolicy.isAllowed)

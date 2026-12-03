@@ -1,4 +1,4 @@
-import { services as memberServices } from '../../../../layers/server/member-services.mts';
+import { memberData } from '../../../../layers/server/module-registration.mts';
 import * as controller from '../../server/controllers/admin.user-deletion.server.controller.mts';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
@@ -32,14 +32,14 @@ function response(): TestResponse {
 describe('Admin user deletion controller unit tests', () => {
   it('rejects unauthorised direct controller requests', async () => {
     const res = response();
-    await controller.deleteMember(memberServices, {}, res);
+    await controller.deleteMember(memberData, {}, res);
     res.statusCode.should.equal(403);
   });
 
   it('rejects an administrator request without a body', async () => {
     const res = response();
     await controller.deleteMember(
-      memberServices,
+      memberData,
       { user: { _id: 'admin-id', roles: ['admin'] } },
       res,
     );
@@ -80,7 +80,7 @@ describe('Admin user deletion controller with stored members', () => {
     user: { _id: string; roles: string[] } | null = admin,
   ) {
     const res = response();
-    await controller.deleteMember(memberServices, { user, body } as never, res);
+    await controller.deleteMember(memberData, { user, body } as never, res);
     return { statusCode: res.statusCode, body: res.body };
   }
   function payload(overrides: Record<string, unknown> = {}) {

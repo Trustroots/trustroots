@@ -1,5 +1,5 @@
 import { services as memberServices } from '../../../../layers/server/member-services.mts';
-import type { RemovePendingContacts } from '../../server/services/user-contacts.server.contract.mts';
+import type { RemovePendingContacts } from '../../server/controllers/users.block.server.controller.mts';
 import importedDependency0 from './../../../core/server/services/error.server.service.mts';
 import mongoose from 'mongoose';
 import mockModule from './../../../../testutils/server/mock-module.mts';

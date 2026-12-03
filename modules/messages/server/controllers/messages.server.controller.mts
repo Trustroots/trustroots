@@ -206,7 +206,6 @@ interface ControllerResponse {
 }
 
 type ControllerNext = (error?: unknown) => void;
-type ErrorCallback = (error: Error | null) => void;
 
 interface MessagesController {
   inbox(req: ControllerRequest, res: ControllerResponse): unknown;
@@ -222,10 +221,6 @@ interface MessagesController {
   markRead(req: ControllerRequest, res: ControllerResponse): unknown;
   messagesCount(req: ControllerRequest, res: ControllerResponse): unknown;
   sync(req: ControllerRequest, res: ControllerResponse): unknown;
-  markAllMessagesToUserNotified(
-    userId: string | Types.ObjectId,
-    callback: ErrorCallback,
-  ): void;
   preview(req: ControllerRequest, res: ControllerResponse): unknown;
   sanitizeMessages<Message extends { content: string }>(
     messages?: Message[] | null,
@@ -1009,17 +1004,6 @@ service.sync = function (req, res) {
   );
 };
 
-/**
- * Mark all the messages of which the user with given userId is receiver notified (notificationCount: 2)
- * @param {string} userId
- * @param {function} callback - function (?error) {}
- */
-service.markAllMessagesToUserNotified = function (userId, callback) {
-  Message.updateMany(
-    { userTo: userId },
-    { $set: { notificationCount: 2 } },
-  ).then(() => callback(null), callback);
-};
 /** Format a draft without saving it or touching conversation state. */
 service.preview = function (req, res) {
   if (!req.user) {
@@ -1036,7 +1020,6 @@ service.preview = function (req, res) {
 };
 const preview = service.preview;
 const inbox = service.inbox;
-const markAllMessagesToUserNotified = service.markAllMessagesToUserNotified;
 const markRead = service.markRead;
 const messagesCount = service.messagesCount;
 const sanitizeMessagesExport = service.sanitizeMessages;
@@ -1048,7 +1031,6 @@ const threadByUser = service.threadByUser;
 export {
   preview,
   inbox,
-  markAllMessagesToUserNotified,
   markRead,
   messagesCount,
   sanitizeMessagesExport as sanitizeMessages,

@@ -159,12 +159,6 @@ const service = {} as {
     next: Next,
     slug: string,
   ): void;
-  updateCount(
-    id: string | Types.ObjectId,
-    difference: number | string,
-    returnUpdated: boolean,
-    callback: (error: Error | null, tribe?: TribeRecord | null) => void,
-  ): void;
 };
 
 const Tribe = mongoose.model<TribeRecord>('Tribe');
@@ -571,28 +565,11 @@ service.tribeBySlug = function (req, res, next, slug) {
     );
 };
 
-/** Update cached member count for a tribe. */
-service.updateCount = function (id, difference, returnUpdated, callback) {
-  Tribe.findByIdAndUpdate(
-    id,
-    { $inc: { count: parseInt(String(difference)) } },
-    { new: Boolean(returnUpdated) },
-  ).then(tribe => callback(null, tribe), callback);
-};
-
 const getTribe = service.getTribe;
 const listMembers = service.listMembers;
 const listConnections = service.listConnections;
 const listTribes = service.listTribes;
 const tribeBySlug = service.tribeBySlug;
-const updateCount = service.updateCount;
 /** @esmNamed */
-export {
-  getTribe,
-  listMembers,
-  listConnections,
-  listTribes,
-  tribeBySlug,
-  updateCount,
-};
+export { getTribe, listMembers, listConnections, listTribes, tribeBySlug };
 export default service;

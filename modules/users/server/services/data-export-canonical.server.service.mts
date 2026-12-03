@@ -181,6 +181,32 @@ function digestPayload(payload: SignedPayload) {
   return { sections, root };
 }
 
+interface ExportMember {
+  [field: string]: unknown;
+  _id?: unknown;
+  username?: unknown;
+  displayName?: unknown;
+}
+
+function isExportMember(value: unknown): value is ExportMember {
+  // Stryker disable next-line ConditionalExpression: `value !== null` is redundant because selectMember returns early for a falsy member; this also ignores the line's other ConditionalExpression mutants, which the function-valued userTo test would kill
+  return typeof value === 'object' && value !== null;
+}
+
+function selectMember(member: unknown): unknown {
+  const record = isExportMember(member) ? member : undefined;
+  if (!member || !record?._id) {
+    return member || null;
+  }
+  return {
+    _id: record._id,
+    ...(record.username === undefined ? {} : { username: record.username }),
+    ...(record.displayName === undefined
+      ? {}
+      : { displayName: record.displayName }),
+  };
+}
+
 export type { SectionName, SignedPayload };
 export {
   ATTESTATION_KIND,
@@ -191,6 +217,7 @@ export {
   buildSignedPayload,
   canonicalise,
   digestPayload,
+  selectMember,
   sha256Hex,
   toPlainJson,
 };
