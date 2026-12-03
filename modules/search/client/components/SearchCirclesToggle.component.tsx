@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@trustroots/ui/Button';
 
@@ -32,27 +33,13 @@ export default function SearchCirclesToggle({
   onMyCirclesChange,
 }: SearchCirclesToggleProps) {
   const { t } = useTranslation('search');
-  const [circles, setCircles] = useState<SearchCircle[] | null>(null);
-  const [catalogue, setCatalogue] = useState<SearchCircle[]>([]);
-  const loadCircles = onMyCirclesChange ? loadJoinedCircles : readCircles;
-
-  useEffect(() => {
-    let isMounted = true;
-
-    loadCircles()
-      .then(result => {
-        if (isMounted) {
-          setCircles(result || []);
-        }
-      })
-      .catch(() => {
-        // Keep circle choices hidden when loading fails.
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [loadCircles]);
+  const joinedOnly = Boolean(onMyCirclesChange);
+  const { data: circles = null } = useQuery({
+    queryKey: ['search-circles', joinedOnly],
+    queryFn: async (): Promise<SearchCircle[]> =>
+      (await (joinedOnly ? loadJoinedCircles() : readCircles())) || [],
+    retry: false,
+  });
 
   const circleIds = circles?.map(circle => circle._id) ?? [];
   const unjoinedSelection =
@@ -61,22 +48,12 @@ export default function SearchCirclesToggle({
       : [];
   const hasUnjoinedSelection = unjoinedSelection.length > 0;
 
-  useEffect(() => {
-    if (!hasUnjoinedSelection) return;
-
-    let isMounted = true;
-    readCircles({ limit: 0 })
-      .then(result => {
-        if (isMounted) setCatalogue(result || []);
-      })
-      .catch(() => {
-        // The active filter remains removable when its name is unavailable.
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [hasUnjoinedSelection]);
+  const { data: catalogue = [] } = useQuery({
+    queryKey: ['search-circles-catalogue'],
+    queryFn: () => readCircles({ limit: 0 }),
+    enabled: hasUnjoinedSelection,
+    retry: false,
+  });
 
   if (!circles) {
     return null;

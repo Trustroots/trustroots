@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { listFeaturedNostrNotes } from '@/modules/core/client/api/featured-nostr-notes.api';
 import FeaturedNostrNoteContent from '@/modules/core/client/components/FeaturedNostrNote.component';
@@ -12,15 +13,13 @@ export default function HomeFeaturedNostrNotes({
 }) {
   const { t: rawT } = useTranslation('pages');
   const t = rawT as unknown as PageTranslator;
-  const [fetchedNotes, setFetchedNotes] = useState<FeaturedNostrNote[]>([]);
+  const { data: fetchedNotes = [] } = useQuery({
+    queryKey: ['featured-nostr-notes'],
+    queryFn: ({ signal }) => listFeaturedNostrNotes(signal),
+    enabled: initialNotes === undefined,
+    retry: false,
+  });
   const notes = initialNotes ?? fetchedNotes;
-
-  useEffect(() => {
-    if (initialNotes !== undefined) return;
-    const controller = new AbortController();
-    listFeaturedNostrNotes(controller.signal).then(setFetchedNotes, () => {});
-    return () => controller.abort();
-  }, [initialNotes]);
 
   if (!notes.length) return null;
 

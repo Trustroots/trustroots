@@ -1,11 +1,6 @@
 import React, { type ComponentProps } from 'react';
-import {
-  act,
-  fireEvent,
-  render as rtlRender,
-  screen,
-  within,
-} from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import '@/config/client/i18n';
 import NavigationLoggedIn from '@/apps/web/src/components/NavigationLoggedIn';
@@ -19,8 +14,8 @@ import { fakeAnalytics } from '@/testutils/client/analytics.testutil';
 const analytics = fakeAnalytics();
 const render = (
   ui: React.ReactElement,
-  options?: Parameters<typeof rtlRender>[1],
-) => rtlRender(ui, { wrapper: analytics.wrapper, ...options });
+  options?: Parameters<typeof renderWithQueries>[1],
+) => renderWithQueries(ui, { wrapper: analytics.wrapper, ...options });
 
 vi.mock('@trustroots/core/auth', async () =>
   (await import('@/testutils/client/auth.testutil')).mockAuthModule(),
