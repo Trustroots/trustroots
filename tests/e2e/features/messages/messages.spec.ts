@@ -9,6 +9,7 @@ import { ObjectId } from 'mongodb';
 import {
   SEEDED_CONVERSATIONS,
   SEEDED_MEMBERS,
+  SEEDED_RELATIONSHIP_MEMBERS,
   SEEDED_SHADOW,
   SEEDED_SHADOW_MESSAGE,
   createIsolatedContext,
@@ -54,6 +55,23 @@ test.describe('seeded message flows', () => {
       page.getByText(
         'Do you find messages from this person to be polite, respectful and in the spirit of Trustroots?',
       ),
+    ).toBeVisible();
+  });
+
+  test('shows the other member’s living location in the conversation summary', async ({
+    page,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'messages.thread-open', [
+      'The conversation summary shows the other member’s living location.',
+    ]);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/messages/${SEEDED_RELATIONSHIP_MEMBERS.alice.username}`);
+
+    await expect(
+      page.locator('.monkeybox').getByText('Lives in Fictional home', {
+        exact: true,
+      }),
     ).toBeVisible();
   });
 

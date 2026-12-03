@@ -2770,6 +2770,7 @@ const features = [
       'Thread view opens from inbox.',
       'Thread view shows seeded replies.',
       'Thread can be opened by username or userId route/query.',
+      'The conversation summary shows the other member’s living location.',
     ],
     relatedSpecs: [
       spec('messages.spec.js', 'thread view shows the seeded reply'),
