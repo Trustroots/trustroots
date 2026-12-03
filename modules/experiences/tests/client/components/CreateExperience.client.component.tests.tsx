@@ -191,16 +191,18 @@ describe('<CreateExperience />', () => {
 
     fireEvent.click(getAllByText('Save experience')[0]);
 
-    expect(mockedExperiencesApi.create).toHaveBeenCalledWith({
-      interactions: {
-        met: false,
-        guest: true,
-        host: false,
-      },
-      recommend: 'yes',
-      feedbackPublic: 'they made a tasty pie',
-      userTo: userTo._id,
-    });
+    await waitFor(() =>
+      expect(mockedExperiencesApi.create).toHaveBeenCalledWith({
+        interactions: {
+          met: false,
+          guest: true,
+          host: false,
+        },
+        recommend: 'yes',
+        feedbackPublic: 'they made a tasty pie',
+        userTo: userTo._id,
+      }),
+    );
 
     const successMessage = await waitFor(() =>
       getByText('Thank you for sharing your experience!').closest('div')!,
@@ -269,16 +271,18 @@ describe('<CreateExperience />', () => {
 
     fireEvent.click(getAllByText('Save experience')[0]);
 
-    expect(mockedExperiencesApi.create).toHaveBeenCalledWith({
-      interactions: {
-        met: false,
-        guest: true,
-        host: false,
-      },
-      recommend: 'no',
-      feedbackPublic: '',
-      userTo: userTo._id,
-    });
+    await waitFor(() =>
+      expect(mockedExperiencesApi.create).toHaveBeenCalledWith({
+        interactions: {
+          met: false,
+          guest: true,
+          host: false,
+        },
+        recommend: 'no',
+        feedbackPublic: '',
+        userTo: userTo._id,
+      }),
+    );
 
     await waitFor(() =>
       expect(mockedSupportApi.reportMember).toHaveBeenCalledWith(
@@ -367,12 +371,14 @@ describe('<CreateExperience />', () => {
 
     fireEvent.click(getAllByText('Save experience')[0]);
 
-    expect(mockedExperiencesApi.create).toHaveBeenCalledWith({
-      interactions: { met: true, host: false, guest: false },
-      recommend: 'yes',
-      feedbackPublic: '',
-      userTo: userTo._id,
-    });
+    await waitFor(() =>
+      expect(mockedExperiencesApi.create).toHaveBeenCalledWith({
+        interactions: { met: true, host: false, guest: false },
+        recommend: 'yes',
+        feedbackPublic: '',
+        userTo: userTo._id,
+      }),
+    );
     expect(
       await findByText('Thank you for sharing your experience!'),
     ).toBeInTheDocument();
@@ -680,7 +686,9 @@ describe('<CreateExperience />', () => {
     );
     await fillExperience();
     fireEvent.click(screen.getAllByText('Save experience')[0]);
-    expect(screen.getByText('Saving your experience…')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Saving your experience…'),
+    ).toBeInTheDocument();
     expect(
       screen.getByLabelText(/Leave your public feedback here/),
     ).toBeDisabled();

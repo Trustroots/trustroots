@@ -1,7 +1,8 @@
 // External dependencies
 import { useTranslation } from 'react-i18next';
 import { Button } from '@trustroots/ui/Button';
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 
 // Internal dependencies
 import { read as readExperiences } from '../api/experiences.api';
@@ -20,6 +21,20 @@ const NoContentWithChildren = NoContent as unknown as React.ComponentType<{
 
 export type ExperienceAction = { href: string; label: string };
 
+const noExperiences = {
+  publicExperiences: [] as Experience[],
+  pendingExperiences: [] as Experience[],
+};
+
+function splitExperiences(experiences: Experience[]) {
+  return {
+    publicExperiences: experiences.filter(experience => experience.public),
+    pendingExperiences: experiences
+      .filter(experience => !experience.public)
+      .reverse(),
+  };
+}
+
 /**
  * List of user's experiences
  */
@@ -35,39 +50,13 @@ export default function ListExperiences({
   const { t } = useTranslation('experiences') as {
     t: (key: string, options?: Record<string, unknown>) => string;
   };
-  const [publicExperiences, setPublicExperiences] = useState<Experience[]>([]);
-  const [pendingExperiences, setPendingExperiences] = useState<Experience[]>(
-    [],
-  );
-  const [isLoading, setIsLoading] = useState(true);
-
-  async function fetchExperiences() {
-    setIsLoading(true);
-    try {
-      const experiences = await readExperiences({
-        userTo: profile._id,
-      });
-
-      const publicExperiences = experiences.filter(
-        experience => experience.public,
-      );
-      setPublicExperiences(publicExperiences);
-
-      const pendingNewestFirst = experiences.filter(
-        experience => !experience.public,
-      );
-
-      const pendingOldestFirst = [...pendingNewestFirst].reverse();
-      setPendingExperiences(pendingOldestFirst);
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  // Load experiences from api
-  useEffect(() => {
-    fetchExperiences();
-  }, [profile]);
+  const { data, isPending: isLoading } = useQuery({
+    queryKey: ['experiences-received', profile._id],
+    queryFn: () => readExperiences({ userTo: profile._id }),
+    select: splitExperiences,
+    retry: false,
+  });
+  const { publicExperiences, pendingExperiences } = data ?? noExperiences;
 
   if (isLoading) {
     return <LoadingIndicator />;

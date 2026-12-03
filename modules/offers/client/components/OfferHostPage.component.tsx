@@ -7,6 +7,7 @@ import {
   useSearch,
 } from '@tanstack/react-router';
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Alert } from '@trustroots/ui/Alert';
 import { Button } from '@trustroots/ui/Button';
 import { ButtonGroup } from '@trustroots/ui/ButtonGroup';
@@ -65,62 +66,45 @@ export default function OfferHostPage({ user }: HostPageProps) {
   const routeParams = useSearch({ strict: false });
   const fromMeet = routeParams.from === 'meet';
   const { hash, pathname, searchStr } = useLocation();
-  const [offer, setOffer] = useState<HostOffer>(defaultHostOffer());
-  const [saved, setSaved] = useState(offer);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [loadError, setLoadError] = useState(false);
+  const [blankOffer] = useState(defaultHostOffer);
+  const loadQuery = useQuery({
+    queryKey: ['host-offer', user._id, fromMeet, routeParams.status],
+    queryFn: async () => {
+      const offers = await getOffers(user._id, 'host');
+      const nextOffer: HostOffer = offers?.[0]
+        ? { ...defaultHostOffer(), ...offers[0], type: 'host' }
+        : defaultHostOffer();
 
-  const [saveError, setSaveError] = useState(false);
-  const createAttempted = useRef(false);
+      if (!hasHostingLocation(nextOffer.location)) nextOffer.location = null;
 
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadOffer() {
-      setIsLoading(true);
-      setLoadError(false);
-
-      try {
-        const offers = await getOffers(user._id, 'host');
-        const nextOffer: HostOffer = offers?.[0]
-          ? { ...defaultHostOffer(), ...offers[0], type: 'host' }
-          : defaultHostOffer();
-
-        if (!hasHostingLocation(nextOffer.location)) nextOffer.location = null;
-
-        if (!offers?.length) {
-          if (fromMeet) nextOffer.status = 'no';
-          else if (
-            routeParams.status === 'yes' ||
-            routeParams.status === 'maybe' ||
-            routeParams.status === 'no'
-          ) {
-            nextOffer.status = routeParams.status;
-          }
-        }
-
-        if (isMounted) {
-          setSaved(nextOffer);
-          setOffer(nextOffer);
-        }
-      } catch {
-        if (isMounted) {
-          setLoadError(true);
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
+      if (!offers?.length) {
+        if (fromMeet) nextOffer.status = 'no';
+        else if (
+          routeParams.status === 'yes' ||
+          routeParams.status === 'maybe' ||
+          routeParams.status === 'no'
+        ) {
+          nextOffer.status = routeParams.status;
         }
       }
-    }
-
-    loadOffer();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [fromMeet, routeParams.status, user._id]);
+      return nextOffer;
+    },
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const isLoading = loadQuery.isPending;
+  const loadError = loadQuery.isError;
+  const loaded = loadQuery.data ?? blankOffer;
+  const [draft, setDraft] = useState<HostOffer>();
+  const [savedOffer, setSaved] = useState<HostOffer>();
+  const offer = draft ?? loaded;
+  const saved = savedOffer ?? loaded;
+  const setOffer = (change: (current: HostOffer) => HostOffer) =>
+    setDraft(current => change(current ?? loaded));
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const createAttempted = useRef(false);
 
   useEffect(() => {
     if (!isLoading && !loadError && HOST_SECTIONS.has(hash)) {

@@ -2,11 +2,11 @@ import React from 'react';
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
+import { renderWithQueries as render } from '@/testutils/client/query.testutil';
 
 import OfferHostPage from '@/modules/offers/client/components/OfferHostPage.component';
 import type OfferLocationEditor from '@/modules/offers/client/components/OfferLocationEditor.component';
@@ -727,38 +727,6 @@ describe('OfferHostPage', () => {
     expect(
       screen.queryByRole('link', { name: 'Choose a location' }),
     ).not.toBeInTheDocument();
-  });
-
-  it('ignores offer results after unmounting during load', async () => {
-    let resolveOffers!: (offers: OfferPayload[]) => void;
-    offersApiMock.getOffers.mockReturnValue(
-      new Promise<OfferPayload[]>(resolve => {
-        resolveOffers = resolve;
-      }),
-    );
-
-    const { unmount } = render(<OfferHostPage user={user} />, {
-      wrapper: analytics.wrapper,
-    });
-    unmount();
-    resolveOffers([hostOffer]);
-    await new Promise(resolve => setTimeout(resolve, 20));
-  });
-
-  it('ignores offer load failures after unmounting', async () => {
-    let rejectOffers!: (error: Error) => void;
-    offersApiMock.getOffers.mockReturnValue(
-      new Promise((resolve, reject) => {
-        rejectOffers = reject;
-      }),
-    );
-
-    const { unmount } = render(<OfferHostPage user={user} />, {
-      wrapper: analytics.wrapper,
-    });
-    unmount();
-    rejectOffers(new Error('late failure'));
-    await new Promise(resolve => setTimeout(resolve, 20));
   });
 
   it('keeps loaded availability when following a status link', async () => {

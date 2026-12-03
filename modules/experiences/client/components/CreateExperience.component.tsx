@@ -3,6 +3,7 @@ import { Button } from '@trustroots/ui/Button';
 import { Tab, Tabs, TabsList, TabsPanel } from '@trustroots/ui/Tabs';
 import { useTranslation } from 'react-i18next';
 import React, { useState, useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { match } from 'ts-pattern';
 
 // Internal dependencies
@@ -65,142 +66,47 @@ function ExperienceForm({
   const [met, setMet] = useState(false);
   const [host, setHostedThem] = useState(false);
   const [guest, setHostedMe] = useState(false);
-  const [recommend, setRecommend] = useState<ExperienceRecommendation | null>(
-    null,
-  );
+  const [recommendChoice, setRecommend] = useState<
+    ExperienceRecommendation | null | undefined
+  >();
   const [report, setReport] = useState(false);
   const [reportMessage, setReportMessage] = useState('');
   const [feedbackPublic, setFeedbackPublic] = useState('');
   const [step, setStep] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isDuplicate, setIsDuplicate] = useState(false);
-  const [isSubmitted, setIsSubmitted] = useState(false);
-  const [isPublic, setIsPublic] = useState(false);
-  const [sharedOnTime, setSharedOnTime] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [loadAttempt, setLoadAttempt] = useState(0);
-  const [submitError, setSubmitError] = useState('');
-  const [reportError, setReportError] = useState(false);
-  const [isReported, setIsReported] = useState(false);
-  const [isReporting, setIsReporting] = useState(false);
-
-  useEffect(() => {
-    if (
-      pendingDraft ||
-      isLoading ||
-      loadError ||
-      isDuplicate ||
-      isSubmitted ||
-      userFrom._id === userTo._id
-    )
-      return;
-    const hasDraft =
-      met || host || guest || feedbackPublic || (sharedOnTime && recommend);
-    setStorageAvailable(
-      hasDraft
-        ? saveDraft(key, { met, host, guest, recommend, feedbackPublic })
-        : removeDraft(key),
-    );
-  }, [
-    key,
-    met,
-    host,
-    guest,
-    recommend,
-    feedbackPublic,
-    pendingDraft,
-    isLoading,
-    loadError,
-    isDuplicate,
-    isSubmitted,
-    userFrom._id,
-    userTo._id,
-    sharedOnTime,
-  ]);
-
-  const restoreDraft = () => {
-    // This handler is only rendered while a draft is pending.
-    const draft = pendingDraft as NonNullable<typeof pendingDraft>;
-    setMet(draft.met);
-    setHostedThem(draft.host);
-    setHostedMe(draft.guest);
-    if (sharedOnTime) setRecommend(draft.recommend);
-    setFeedbackPublic(draft.feedbackPublic);
-    setPendingDraft(null);
-  };
-
-  useEffect(() => {
-    (async () => {
-      setIsLoading(true);
-      setLoadError(false);
-      try {
-        const experience = await experiencesApi.readMine({
-          userWith: userTo._id,
-        });
-        if (experience) {
-          const authorId =
-            typeof experience.userFrom === 'string'
-              ? experience.userFrom
-              : experience.userFrom?._id;
-          if (authorId === userFrom._id || !!experience.response) {
-            removeDraft(key);
-            setIsDuplicate(true);
-          } else {
-            setIsDuplicate(false);
-            setSharedOnTime(!experience.public);
-            setRecommend('yes');
-          }
-        }
-      } catch {
-        setLoadError(true);
-      } finally {
-        setIsLoading(false);
-      }
-    })();
-  }, [userFrom, userTo, loadAttempt, key]);
-
-  const handleChangeInteraction = (
-    interactionType: keyof ExperienceInteractions,
-  ) =>
-    match(interactionType)
-      .with('met', () => setMet(met => !met))
-      .with('host', () => setHostedThem(host => !host))
-      .with('guest', () => setHostedMe(guest => !guest))
-      .exhaustive();
-
-  const submitReport = async () => {
-    setIsReporting(true);
-    setReportError(false);
-    try {
-      await supportApi.reportMember(userTo, reportMessage);
-      setIsReported(true);
-    } catch {
-      setReportError(true);
-    } finally {
-      setIsReporting(false);
-    }
-  };
-
-  const handleRetryReport = async () => {
-    await submitReport();
-  };
-
-  const handleSubmit = async () => {
-    setIsSubmitting(true);
-    setSubmitError('');
-
-    const experience = {
-      interactions: { met, host, guest },
-      recommend,
-      feedbackPublic,
-    };
-
-    try {
+  const queryClient = useQueryClient();
+  const mineKey = ['experience-mine', userTo._id];
+  const mineQuery = useQuery({
+    queryKey: mineKey,
+    queryFn: () => experiencesApi.readMine({ userWith: userTo._id }),
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const isLoading = mineQuery.isPending;
+  const loadError = mineQuery.isError;
+  const mine = mineQuery.data;
+  const mineAuthorId =
+    typeof mine?.userFrom === 'string' ? mine.userFrom : mine?.userFrom?._id;
+  const isDuplicate =
+    !!mine && (mineAuthorId === userFrom._id || !!mine.response);
+  const sharedOnTime = !mine?.public;
+  const recommend =
+    recommendChoice === undefined
+      ? mine && !isDuplicate
+        ? 'yes'
+        : null
+      : recommendChoice;
+  const sendReport = useMutation({
+    mutationFn: () => supportApi.reportMember(userTo, reportMessage),
+  });
+  const submit = useMutation({
+    mutationFn: async () => {
       let savedExperience: Experience | ExperienceMine | null;
       try {
         savedExperience = await experiencesApi.create({
-          ...experience,
+          interactions: { met, host, guest },
+          recommend,
+          feedbackPublic,
           userTo: userTo._id,
         });
       } catch (error) {
@@ -223,30 +129,90 @@ function ExperienceForm({
       if (!savedExperience) {
         throw new Error('The experience response was empty.');
       }
-      setIsPublic(savedExperience.public);
+      return savedExperience;
+    },
+    onSuccess: () => {
       removeDraft(key);
-      setIsSubmitted(true);
       if (recommend === 'no' && report) {
-        void submitReport();
+        sendReport.mutate();
       }
-    } catch (error) {
-      const apiError = readApiError(error);
-      const details = apiError.data.details;
-      const feedbackPublicError =
-        typeof details === 'object' && details !== null
-          ? (details as Record<string, unknown>).feedbackPublic
-          : undefined;
-      setSubmitError(
-        feedbackPublicError === 'toolong'
-          ? t('Your feedback is too long. Please shorten it and try again.')
-          : t(
-              'We could not save your experience. Your text is still here. Please try again.',
-            ),
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+    },
+  });
+  const isSubmitting = submit.isPending;
+
+  useEffect(() => {
+    if (
+      pendingDraft ||
+      isLoading ||
+      loadError ||
+      isDuplicate ||
+      submit.isSuccess ||
+      userFrom._id === userTo._id
+    )
+      return;
+    const hasDraft =
+      met || host || guest || feedbackPublic || (sharedOnTime && recommend);
+    setStorageAvailable(
+      hasDraft
+        ? saveDraft(key, { met, host, guest, recommend, feedbackPublic })
+        : removeDraft(key),
+    );
+  }, [
+    key,
+    met,
+    host,
+    guest,
+    recommend,
+    feedbackPublic,
+    pendingDraft,
+    isLoading,
+    loadError,
+    isDuplicate,
+    submit.isSuccess,
+    userFrom._id,
+    userTo._id,
+    sharedOnTime,
+  ]);
+
+  const restoreDraft = () => {
+    // This handler is only rendered while a draft is pending.
+    const draft = pendingDraft as NonNullable<typeof pendingDraft>;
+    setMet(draft.met);
+    setHostedThem(draft.host);
+    setHostedMe(draft.guest);
+    if (sharedOnTime) setRecommend(draft.recommend);
+    setFeedbackPublic(draft.feedbackPublic);
+    setPendingDraft(null);
   };
+
+  useEffect(() => {
+    if (isDuplicate) removeDraft(key);
+  }, [isDuplicate, key]);
+
+  const handleChangeInteraction = (
+    interactionType: keyof ExperienceInteractions,
+  ) =>
+    match(interactionType)
+      .with('met', () => setMet(met => !met))
+      .with('host', () => setHostedThem(host => !host))
+      .with('guest', () => setHostedMe(guest => !guest))
+      .exhaustive();
+
+  const feedbackPublicError = submit.isError
+    ? (
+        readApiError(submit.error).data.details as
+          | { feedbackPublic?: unknown }
+          | null
+          | undefined
+      )?.feedbackPublic
+    : undefined;
+  const submitError = !submit.isError
+    ? ''
+    : feedbackPublicError === 'toolong'
+      ? t('Your feedback is too long. Please shorten it and try again.')
+      : t(
+          'We could not save your experience. Your text is still here. Please try again.',
+        );
 
   const primaryInteraction = (guest && 'guest') || (host && 'host') || 'met';
 
@@ -279,7 +245,7 @@ function ExperienceForm({
       report={report}
       onChangeFeedback={feedback => {
         setFeedbackPublic(feedback);
-        setSubmitError('');
+        submit.reset();
       }}
       maximumLength={maximumLength}
     />
@@ -353,7 +319,7 @@ function ExperienceForm({
         <Button
           intent="primary"
           type="button"
-          onClick={() => setLoadAttempt(attempt => attempt + 1)}
+          onClick={() => void queryClient.resetQueries({ queryKey: mineKey })}
         >
           {t('Try again')}
         </Button>
@@ -365,20 +331,20 @@ function ExperienceForm({
     return <DuplicateInfo username={userTo.username} />;
   }
 
-  if (isSubmitted) {
+  if (submit.isSuccess) {
     return (
       <div>
         <SubmittedInfo
-          isPublic={isPublic}
-          isReported={isReported}
+          isPublic={submit.data.public}
+          isReported={sendReport.isSuccess}
           name={userTo.displayName}
           username={userTo.username}
         />
         <p role="status">{t('Your experience has been saved.')}</p>
-        {isReporting && (
+        {sendReport.isPending && (
           <p role="status">{t('Sending your private report…')}</p>
         )}
-        {reportError && (
+        {sendReport.isError && (
           <Alert intent="warning" role="alert">
             <p>
               {t(
@@ -388,8 +354,8 @@ function ExperienceForm({
             <Button
               intent="primary"
               type="button"
-              disabled={isReporting}
-              onClick={handleRetryReport}
+              disabled={sendReport.isPending}
+              onClick={() => sendReport.mutate()}
             >
               {t('Retry private report')}
             </Button>
@@ -463,7 +429,7 @@ function ExperienceForm({
           disabledReason={nextStepError}
           onBack={() => setStep(step => step - 1)}
           onNext={() => setStep(step => step + 1)}
-          onSubmit={handleSubmit}
+          onSubmit={() => submit.mutate()}
           submitLabel={isSubmitting ? t('Saving…') : t('Save experience')}
         />
       </fieldset>
