@@ -344,6 +344,10 @@ const UserSchema = new Schema<
     trim: true,
     set: setPlainTextField,
   },
+  mastodonProfileUrl: {
+    type: String,
+    trim: true,
+  },
   // Hitchwiki Maps username
   extSitesHitchwikiMaps: {
     type: String,

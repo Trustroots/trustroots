@@ -62,6 +62,7 @@ export const profileQueryFields = [
   'extSitesCS',
   'extSitesWS',
   'extSitesServas',
+  'mastodonProfileUrl',
   'extSitesHitchwikiMaps',
   'extSitesHitchwiki',
   'nostrNpub',
@@ -112,6 +113,9 @@ export function selectProfileUpdateFields(
       : {}),
     ...(Object.hasOwn(body, 'extSitesServas')
       ? { extSitesServas: body.extSitesServas }
+      : {}),
+    ...(Object.hasOwn(body, 'mastodonProfileUrl')
+      ? { mastodonProfileUrl: body.mastodonProfileUrl }
       : {}),
     ...(Object.hasOwn(body, 'extSitesHitchwikiMaps')
       ? { extSitesHitchwikiMaps: body.extSitesHitchwikiMaps }
@@ -191,6 +195,7 @@ export function selectProfileResponse<Id, Timestamp>(
     extSitesCS: profile.extSitesCS,
     extSitesWS: profile.extSitesWS,
     extSitesServas: profile.extSitesServas,
+    mastodonProfileUrl: profile.mastodonProfileUrl,
     extSitesHitchwikiMaps: profile.extSitesHitchwikiMaps,
     extSitesHitchwiki: profile.extSitesHitchwiki,
     nostrNpub: profile.nostrNpub,
