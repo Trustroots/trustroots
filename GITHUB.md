@@ -49,4 +49,4 @@ These reports do not fail the build, so keep an eye on the numbers yourself: spl
 
 ## What stays out of the repository
 
-Tooling for coding assistants and local agent harnesses (session state, plans, scratch notes, local worktrees, per-user settings) does not belong in pull requests. Keep it in your own checkout or global configuration, not in the repository. The existing shared files (`AGENTS.md` and the short pointer files that refer to it) are the exception; change guidance there rather than adding new assistant-specific files. Worktrees go under `.worktrees/`, which is gitignored.
+Tooling for coding assistants and local agent harnesses (session state, plans, scratch notes, local worktrees, per-user settings) does not belong in pull requests. Keep it in your own checkout or global configuration, not in the repository. The shared guidance files (the root and scoped `AGENTS.md` files, their `CLAUDE.md` symlinks and the short pointer files that refer to them) are the exception; change guidance there rather than adding new assistant-specific files. Worktrees go under `.worktrees/`, which is gitignored.

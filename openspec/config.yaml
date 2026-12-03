@@ -2,7 +2,7 @@ schema: spec-driven
 
 context: |
   Trustroots is a community networking web application.
-  Tech stack: Node.js 24, Express, MongoDB/Mongoose, React, and npm.
+  Tech stack: Node.js 24, Express, MongoDB/Mongoose, React, and pnpm.
   The repository is an active long-lived codebase; make focused, compatible
   changes and follow the existing module structure and coding conventions.
   User-facing text uses British spelling. Do not change established code
