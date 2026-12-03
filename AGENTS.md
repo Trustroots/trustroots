@@ -1,192 +1,87 @@
-This is the canonical AI coding guideline file for this repository. `CLAUDE.md`
-is a symlink to it; keep other assistant-specific files, such as `.cursorrules`,
-as short pointers back to this file so the project guidance does not drift.
+# Trustroots agent guide
 
-## Commands
+`CLAUDE.md` files are symlinks to the `AGENTS.md` next to them. Directories with their own rules have a scoped `AGENTS.md`: [packages/ui](packages/ui/AGENTS.md), [tests/e2e](tests/e2e/AGENTS.md), [apps/android](apps/android/AGENTS.md) and [apps/ios](apps/ios/AGENTS.md).
 
-This repository uses pnpm (the version is pinned in `packageManager`) and Node 24; npm is no longer supported. Run `pnpm install` after switching branches.
+## Start here
 
-- `pnpm check`: lint, typecheck and client unit tests. Run it before every commit; it needs no database.
-- `pnpm lint:boundaries` and `pnpm lint:boundaries:test`: check shared package production imports and reject production module imports into layers/apps, then run the guard regressions. These also run as part of `pnpm lint` and CI; affected checks run the guard before module tasks.
-- `pnpm lint`, `pnpm typecheck`, `pnpm test:client`: the three parts of `pnpm check` on their own. `pnpm lint` runs the boundary guards, oxlint (`oxlint.config.ts`) and the oxfmt format check (`oxfmt.config.ts`).
-- `pnpm check:affected`: For changes confined to module workspace packages, Turborepo runs lint and client tests for affected modules and their dependents, then the repository-wide typecheck. Changes outside those packages (including `apps/web`) or unavailable Git comparison fall back to full `pnpm check`. Compares committed, staged, unstaged and non-ignored untracked changes against the merge base with `origin/main` (override with `TURBO_SCM_BASE`). Each module is a workspace package, so `pnpm --filter @trustroots/<module> run lint` (also `test:client`, `test:server`) works on one module. After changing links between modules, run `pnpm modules:update-baseline` and `pnpm modules:update-packages`. CI still runs the full suite. Run `pnpm test:affected` for the affected-check runner's regression tests.
-- `pnpm test:server`: the Vitest/Supertest suite. It needs MongoDB on localhost:27017. For selected files use `pnpm test:server:files modules/foo/tests/server/bar.tests.js`.
-- `pnpm test:e2e`: the Playwright end-to-end suite.
-- `pnpm test:coverage` and `pnpm coverage:check`: coverage runs and the comparison against `tooling/baselines/coverage.json`.
-- `pnpm test:mutation:server` and `pnpm mutation:check`: Stryker mutation runs and the comparison against the floors in `tooling/baselines/mutation.json`.
-- `pnpm build`: the production client build.
-- `pnpm reformat-files <files>`: format the given files with oxfmt.
+- pnpm (pinned in `packageManager`) and Node 24; npm is not supported. Run `pnpm install` after switching branches.
+- Before every commit: `pnpm check:affected`. It falls back to the full `pnpm check` (lint, typecheck, client tests) when a change reaches outside module packages.
+- Server tests need MongoDB. `pnpm test:server:codex` starts a throwaway one in Docker; with a local MongoDB use `pnpm test:server`, or `pnpm test:server:files <files>` for selected files.
+- One module at a time: `pnpm --filter @trustroots/<module> run lint` (also `test:client`, `test:server`).
+- E2E: `pnpm test:e2e`. Production client build: `pnpm build`. Format: `pnpm reformat-files <files>`.
+- Find the current numbers (test counts, coverage, mutation floors) in the code and in `tooling/baselines/`, not in this file.
 
-This project is under active development again (no longer in maintenance mode),
-so improvements, refactors, and cleanups are welcome where they add value.
+## Map
 
-Shared production code in `packages/*` may import its own files, external dependencies,
-and other shared packages declared with `workspace:*` in dependencies,
-optionalDependencies or peerDependencies. It may not import application configuration,
-modules, layers, apps or tooling. Integration test files are outside this source rule.
+| Path                   | Owns                                                                                             | Must not                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| `modules/<name>/`      | One feature, as a workspace package: `client/`, `server/`, `shared/` and `tests/{client,server}` | Import another module, a layer or an app        |
+| `layers/server/`       | Server composition: registers the modules and passes one module's services into another          | Hold feature logic                              |
+| `apps/web/src/`          | The web app shell: TanStack routes, router, providers                                            | Hold feature components                         |
+| `packages/*`           | Shared code with no feature knowledge (`ui`, `logger`, `locales`, `emails`, …)                   | Import config, modules, layers, apps or tooling |
+| `apps/*`               | Native and side apps (`android`, `ios`, `shared` Kotlin, `nostranslation`)                       | Be imported by layers                           |
+| `tooling/`             | Boundary guards, baselines, Stryker and tsconfig projects                                        |                                                 |
+| `openspec/`            | Living specs (`specs/`) and proposed changes (`changes/`)                                        |                                                 |
 
-Production source in `modules/*/{client,server,shared}` may not import `layers/*`
-or `apps/*`; composition layers consume feature modules. Existing module graph
-and manifest checks continue to govern links between modules.
+`routeTree.gen.ts` is generated: never edit it by hand.
 
-Avoid unnecessary re-exports. Import directly from the owning file and update
-consumers when moving code. Keep a compatibility re-export only when a concrete
-consumer or public API still needs the old path, and explain why it is needed.
+## Separation of concerns
 
-Components in `packages/ui` have no dead variants: every variant, intent, size
-and flag value a component supports must be used somewhere in app code. When a
-change removes the last use of a value, remove the value from the component
-too. App code picks a component's look through these props, not through
-hand-written class names. Each value appears in the component's Storybook
-stories; see `packages/ui/README.md`.
+- Route files only wire: path, title, guard, component. The component lives in its module. Example: [admin.audit-log.tsx](apps/web/src/routes/admin.audit-log.tsx).
+- A module that needs another module's code declares a contract and receives the implementation from the server layer. Example: [user-account.mts](layers/server/user-account.mts) fulfils [user-account.server.contract.mts](modules/users/server/services/user-account.server.contract.mts).
+- Code two modules both need belongs in a package, or in `core` if it is app infrastructure, not in either module.
+- Controllers handle HTTP; queries and rules go in the module's `services/`, access rules in `policies/`.
+- Keep the module structure. Don't add a link between modules without a reason you can state in the PR.
 
-Use prefixed Tailwind utilities for new or migrated web component styles. Use
-shared UI components and their existing props where appropriate. Component-scoped
-stylesheets, including CSS Modules and colocated CSS or Less, are prohibited.
-Existing global and vendor stylesheets can still be used. Use React style props
-for values that depend on runtime data.
+## Recipes
 
-When a change touches CSS or Less, move those styles out of Less instead of
-adding to or extending it: into a component in `packages/ui/src/components`
-(add one, or a variant to an existing one, when the look repeats) or into
-`tw:` Tailwind classNames on the element. Join conditional classes with `cn`
-from `@trustroots/ui/cn` (`packages/ui/src/lib/cn.ts`). Theme tokens live in
-`packages/ui/src/globals.css`, and the web client's Tailwind entry is
-`config/client/styles/tailwind.css`.
+These describe where things go; copy the neighbouring files for the exact shape.
 
-When editing a React class component, convert it to a function component:
-hooks instead of state and lifecycle methods, with the same props and
-behaviour.
+**Add a page.** Add a file route in the web app's `routes/` directory with `createFileRoute`, set `staticData.title`, and guard it with `requireAuth` or `requireRole(...)` from [route-options.tsx](apps/web/src/route-options.tsx). Put the component in its module. Add or extend an e2e spec.
 
-Use ts-pattern's `match()` to branch on a union, enum or status instead of
-`switch`, nested ternaries or `if`/`else` chains. End with `.exhaustive()`
-when the cases are closed, so adding a case fails the typecheck. For example,
-`getRecommend` in `modules/experiences/client/components/create-experience/Feedback.tsx`:
+**Add an API endpoint.** Add the route to the module's `server/routes/`, its access rule to `server/policies/`, and the handler to a controller that calls a service. Answer errors with the `errorService` helpers (`sendNotFound`, `sendForbidden`, `sendBadRequest`) from [error.server.service.mts](modules/core/server/services/error.server.service.mts). Let async handlers throw: Express 5 passes rejections to the error handler, so don't wrap them in `try`/`catch` only to send a 500. The module's server definition (`server/index.mts`) registers its routes.
 
-```tsx
-// Before
-switch (recommendCode) {
-  case 'yes':
-    return t('Did you enjoy their cooking? singing?');
-  case 'no':
-    return report
-      ? t('Did you not like their cooking? singing?')
-      : t('Did you not enjoy their cooking? singing?');
-  case 'unknown':
-    return t('Did you maybe enjoy their cooking? singing?');
-  default:
-    return undefined;
-}
+**Add a model.** Put it in the module's `server/models/`; the module's server definition loads it. Don't look up another module's model with `mongoose.model('X')`: receive what you need from the server layer.
 
-// After
-return match(recommendCode)
-  .with('yes', () => t('Did you enjoy their cooking? singing?'))
-  .with('no', () =>
-    report
-      ? t('Did you not like their cooking? singing?')
-      : t('Did you not enjoy their cooking? singing?'),
-  )
-  .with('unknown', () => t('Did you maybe enjoy their cooking? singing?'))
-  .with(P.nullish, () => undefined)
-  .exhaustive(() => undefined);
-```
+**Fetch data in the client.** Call the API through the shared http client (`@trustroots/core/http-client`) and its data helpers, and load with `useQuery`/`useMutation` from TanStack Query instead of `useState` + `useEffect`. Example: [languages.api.ts](modules/core/client/api/languages.api.ts).
 
-Use tables for overviews when they make information easier to compare, with
-coloured status dots where useful. Include text labels so meaning does not
-depend on colour alone.
+**Add a UI component.** Reuse a component from `@trustroots/ui` or add a variant to one; add a new component there when a look repeats. See [packages/ui/AGENTS.md](packages/ui/AGENTS.md).
 
-For date/time range forms, display and accept `yyyy-mm-dd hh:mm` using the
-24-hour clock, with the time zone stated explicitly. Do not rely on native
-`datetime-local` controls when an exact display format is required: browsers
-localise them. For historical diagnostic ranges, clamp future dates to now,
-show the adjusted values, and validate the resulting range before submission.
+**Add an e2e test.** See [tests/e2e/AGENTS.md](tests/e2e/AGENTS.md).
 
-Use OpenSpec for new functionality, breaking behaviour changes, and material
-architectural changes. Create and validate a proposal in `openspec/changes/`
-before implementation, then archive it and update the relevant living specs in
-`openspec/specs/` when the work is complete. Small bug fixes, formatting,
-comments, configuration-only changes, and non-breaking dependency updates do
-not require a proposal.
+## Enforced by CI
 
-Keep test fixtures, regression cases, and example payloads anonymous. When
-turning a public bug report or security disclosure (including a GitHub issue)
-into a test, preserve only what is needed to reproduce the behaviour and
-replace names, usernames, email addresses, locations, IDs, message content,
-and other identifying data with fictional values.
+| Gate                                 | Command                                            | Baseline                                                                                                                                             |
+| ------------------------------------ | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Package, layer and module boundaries | `pnpm lint:boundaries`                             |                                                                                                                                                      |
+| Links between modules                | `pnpm lint:modules`                                | `tooling/baselines/module-graph.json`; update with `pnpm modules:update-baseline` and `pnpm modules:update-packages`, and explain the link in the PR |
+| Lint and format                      | `pnpm lint` (oxlint, oxfmt)                        | `oxlint.config.ts`, `oxfmt.config.ts`                                                                                                                |
+| Types                                | `pnpm typecheck`                                   |                                                                                                                                                      |
+| Client and server coverage           | `pnpm test:coverage`, `pnpm coverage:check`        | `tooling/baselines/coverage.json`                                                                                                                    |
+| Server mutation score                | `pnpm test:mutation:server`, `pnpm mutation:check` | `tooling/baselines/mutation.json`; see [docs/mutation-testing.md](docs/mutation-testing.md)                                                          |
 
-Never publish security vulnerability details, Dependabot alert information, or
-the security motivation for a change in public PRs, issues, comments, commit
-messages, release notes, or other public-facing text. Keep that context private
-and describe dependency updates neutrally in public.
+Coverage is complete; keep it that way. Coverage only shows the code ran, so write tests that assert on behaviour and kill mutants. Don't lower a baseline or floor without a reason you state in the PR.
 
-Prefer git worktrees for parallel, exploratory, or potentially disruptive work.
-Create them under `.worktrees/` inside this repository so they remain within
-the workspace boundary.
+## Conventions
 
-When an independent operation needs a permission prompt, delegate that bounded
-operation to a sub-agent when possible so the primary agent can continue useful
-work. Do not use delegation to bypass a permission decision that must be made by
-the user.
+- Branch on a union, enum or status with ts-pattern `match()`, ending in `.exhaustive()` when the cases are closed, instead of `switch`, nested ternaries or `if`/`else` chains. Example: `getRecommend` in [Feedback.tsx](modules/experiences/client/components/create-experience/Feedback.tsx).
+- Build UI from `@trustroots/ui` components and their props, not one-off markup or hand-written class names for a look the component offers.
+- Style with `tw:`-prefixed Tailwind classes, joined with `cn` from `@trustroots/ui/cn`. Don't add Less: when you touch a Less rule, move it into a `tw:` class or a `packages/ui` component. No component-scoped stylesheets (CSS Modules, colocated CSS or Less). Use React style props only for runtime values. Theme tokens are in [globals.css](packages/ui/src/globals.css).
+- Write function components with hooks. When you edit a class component, convert it, keeping its props and behaviour.
+- Import from the owning file. Keep a re-export only when a concrete consumer needs the old path, and say why.
+- Date/time range forms show and accept `yyyy-mm-dd hh:mm`, 24-hour, with the time zone stated; don't use native `datetime-local`. Clamp historical ranges to now, show the adjusted values, and validate before submitting.
+- New client tests: `*.tests.tsx` or `*.tests.ts`; don't rename existing `.tests.js` files just for the extension.
+- New functionality gets at least one e2e test. Don't remove an e2e test without replacing its coverage.
+- British spelling in new text; leave code identifiers, CSS properties, URLs and third-party names as they are.
+- Keep fixtures, regression cases and example payloads anonymous: replace names, usernames, emails, locations, IDs and message content from real reports with fictional values.
+- Never use the Couchsurfing logo; show Couchsurfing profile references as text.
+- Use tables for overviews, with coloured status dots plus text labels where useful.
 
-Both server and client test coverage are currently at 100%; keep them at this
-level. Do not lower coverage thresholds or baselines without a clear reason.
-Coverage only says the tests run the code, so the server suite also has a
-Stryker mutation gate: on pull requests CI mutates the server code your
-changes can affect (changed source, and the module of any changed server test)
-and fails if the score is below the floor in `tooling/baselines/mutation.json`.
-Write tests that assert on behaviour so they kill mutants. Do not lower a
-mutation floor without a clear reason. See `docs/mutation-testing.md`.
+## Process
 
-Try not to reduce the number of end-to-end tests. The current baseline on main
-is 167 e2e tests; if removing one, replace it with equivalent coverage unless
-there is an explicit reason not to.
-
-When adding new functionality, add at least one end-to-end test for it unless
-there is a clear reason that e2e coverage is not appropriate.
-
-When a pull request changes the UI, show the changed sections in it. In the
-e2e spec that covers the change (extend one or add one), call
-`captureSection(locator, name)` from `tests/e2e/support/fixtures.mts` on the
-changed component or area, not the whole page, once for each state worth
-seeing, such as desktop and mobile. Check the images locally, then add the
-`screenshots` label; the E2E screenshots workflow runs the changed specs
-against the PR and its base branch and posts each shot as a before/after/diff table
-in a PR comment that each push updates. It only runs for
-branches in this repository, not forks.
-
-```sh
-TRUSTROOTS_E2E_SCREENSHOTS=true pnpm test:e2e tests/e2e/features/<area>/<name>.spec.ts  # images in tmp/screenshots/
-gh pr edit <number> --add-label screenshots
-```
-
-Client unit tests may stay as `*.tests.js`; most of the suite still uses that
-form. Prefer `*.tests.tsx` for new or heavily edited client tests when TypeScript
-helps (typed fixtures, component props, stricter mocks), and `*.tests.ts` for
-non-JSX unit tests. Do not rename large numbers of existing `.tests.js` files
-only to change the extension. Vitest already matches `.tests.{js,jsx,ts,tsx}`, and
-`tooling/tsconfig/tests.json` typechecks only `.ts` / `.tsx` client tests.
-
-Use British spelling for any new text (for example decentralisation, organisation,
-licence, emphasise). Do not change US spellings in code identifiers, CSS
-properties, URLs, or third-party names.
-
-Never use or reintroduce the Couchsurfing (CS) logo. Display Couchsurfing profile
-references as text only.
-
-Links between `modules/*` (imports and `mongoose.model('X')` lookups of another
-module's models) are recorded in `tooling/baselines/module-graph.json`, and CI fails when
-they differ from it. Do not add a link from one module to another without a
-reason you can state in the PR. If one is intended, run
-`pnpm run modules:update-baseline` and explain it in the PR; after removing one,
-run the same command to lock in the improvement.
-
-For how we work on GitHub (draft pull requests, rebasing instead of merging `main`, squash-merging, CI checks, keeping pull requests small, and keeping agent tooling out of the repo), see [GITHUB.md](GITHUB.md).
-
-### Merging as an agent
-
-When asked to merge a pull request onto `main`:
-
-- **Always wait for required CI to pass.** Do not merge on red or while checks are still running. Do not use admin bypass, `bypass_rules`, or similar to skip CI or status checks.
-- **Do not block on a human review** when the user wants the change on `main` without waiting for another reviewer. Bypassing the review requirement (or using an admin merge path that only skips review) is fine in that case.
-- Prefer **squash-merge**, matching [GITHUB.md](GITHUB.md).
-- If CI fails after a push meant for merge, fix it (or say why the failure is unrelated) and only merge once green again.
+- Pull requests: follow [GITHUB.md](GITHUB.md) (drafts, rebasing, CI checks, squash-merging, small PRs, worktrees under `.worktrees/`).
+- OpenSpec for new functionality, breaking behaviour changes and material architecture changes: create and validate a proposal in `openspec/changes/` before implementing; when done, apply its deltas to `openspec/specs/` and archive it. Bug fixes, formatting, configuration and non-breaking dependency updates need none.
+- UI changes: show the changed sections in the PR with `captureSection` screenshots (see [tests/e2e/AGENTS.md](tests/e2e/AGENTS.md)).
+- Never publish security vulnerability details, Dependabot alert information or the security reason for a change in public PRs, issues, comments, commit messages or release notes. Describe dependency updates neutrally.
+- When an independent operation needs a permission prompt, delegate that bounded operation to a sub-agent so you can keep working; never use delegation to sidestep a decision the user must make.
+- Merging as an agent: wait for required CI to pass, and never merge on red or bypass status checks. You may skip waiting for a human review when the user wants the change on `main` without one. Squash-merge. If CI fails after a push meant for merge, fix it or say why it is unrelated, then merge once green.
