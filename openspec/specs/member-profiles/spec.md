@@ -376,12 +376,24 @@ follow the existing visibility rules for external contact details.
 
 - **WHEN** a member enters a supported Mastodon profile URL
 - **THEN** the editor offers a link to open the entered profile
-- **AND** after saving, the URL persists and appears in the member's profile sidebar
+- **AND** after successful verification and saving, the URL persists and appears in the member's profile sidebar
+
+#### Scenario: Check an instance and account before saving
+
+- **WHEN** a member adds or changes a Mastodon URL
+- **THEN** the system checks the host's public Mastodon software metadata and matches the public ActivityPub account to the submitted profile URL
+- **AND** the requests use fixed HTTPS endpoints on a public destination, with limits on redirects, time, size and concurrency
+
+#### Scenario: Preserve the saved profile on verification failure
+
+- **WHEN** the instance or profile cannot be confirmed
+- **THEN** the system explains that it could not verify the Mastodon profile and preserves the saved link
+- **AND** an omitted or unchanged link requires no remote check during other edits
 
 #### Scenario: Clear a Mastodon profile link
 
 - **WHEN** a member saves an empty Mastodon field
-- **THEN** the Mastodon link is removed from the sidebar
+- **THEN** the Mastodon link is removed from the sidebar without a remote check
 
 #### Scenario: Reject invalid profile URLs
 
