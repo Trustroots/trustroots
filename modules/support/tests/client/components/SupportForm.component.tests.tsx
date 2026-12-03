@@ -1,10 +1,6 @@
 import React from 'react';
-import {
-  render as rtlRender,
-  screen,
-  fireEvent,
-  waitFor,
-} from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import '@/config/client/i18n';
 import SupportForm from '@/modules/support/client/components/SupportForm';
@@ -14,7 +10,7 @@ import { VOLUNTEERING_DISCLAIMER } from '@/modules/support/shared/volunteering-c
 
 let analytics = fakeAnalytics();
 const render = (ui: React.ReactElement) =>
-  rtlRender(ui, { wrapper: analytics.wrapper });
+  renderWithQueries(ui, { wrapper: analytics.wrapper });
 
 const sendMock = vi.mocked(send);
 const supportUser: NonNullable<
@@ -394,7 +390,9 @@ describe('<SupportForm />', () => {
       target: { value: 'Please help.' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-    expect(screen.getByLabelText('What can we help with?')).toBeDisabled();
+    await waitFor(() =>
+      expect(screen.getByLabelText('What can we help with?')).toBeDisabled(),
+    );
     finishSending({});
     expect(
       await screen.findByText(/Thanks for getting in touch!/),
