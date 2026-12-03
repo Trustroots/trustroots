@@ -11,6 +11,7 @@ import { rememberOutreachSource } from '@trustroots/analytics/client';
 
 import { useLanguagesQuery } from '@/modules/core/client/api/languages.api';
 import MemberIdentity from '@/modules/users/client/components/MemberIdentity';
+import type { PublicProfile } from '@/modules/users/shared/profile';
 import CityHostControls, { type CityResults } from './CityHostControls';
 import type {
   MeetingStatus,
@@ -69,6 +70,7 @@ interface SearchSidebarResultsProps {
   cityResults?: CityResults;
   isLoadingOffer?: boolean;
   offer?: SearchResultOffer | null;
+  offerActivity?: Pick<PublicProfile, 'seen' | 'replyRate'>;
   offers?: SearchResultOffer[];
   onOfferSelect?: (offer: SearchResultOffer) => void;
   onBackToOffers?: () => void;
@@ -230,6 +232,7 @@ export default function SearchSidebarResults({
   cityResults,
   isLoadingOffer,
   offer,
+  offerActivity,
   offers = [],
   onOfferSelect = () => {},
   onBackToOffers = () => {},
@@ -238,6 +241,8 @@ export default function SearchSidebarResults({
 }: SearchSidebarResultsProps) {
   const { t } = useTranslation('offers');
   const { t: tContacts } = useTranslation('contacts');
+  const { t: tUsers } = useTranslation('users');
+  const { seen, replyRate } = offerActivity ?? {};
   /* istanbul ignore next -- the language query always returns its cache object. */
   const languageQuery = useLanguagesQuery() as {
     data?: Record<string, string>;
@@ -465,6 +470,16 @@ export default function SearchSidebarResults({
                 >
                   {offer.user.gender}.
                 </span>
+              )}
+              {seen && (
+                <div>
+                  {tUsers('Online {{ date, fromNow }}', {
+                    date: new Date(seen),
+                  })}
+                </div>
+              )}
+              {replyRate && (
+                <div>{tUsers('Reply rate {{replyRate}}.', { replyRate })}</div>
               )}
             </div>
             {offer.user.tagline && offer.type !== 'meet' && (

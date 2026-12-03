@@ -19,6 +19,7 @@ import type SearchMap from '@/modules/search/client/components/SearchMap.compone
 import * as locationApiModule from '@/modules/core/client/api/location.api';
 import * as tribesApiModule from '@/modules/tribes/client/api/tribes.api';
 import * as offersApiModule from '@/modules/offers/client/api/offers.api';
+import { fetch as fetchProfile } from '@/modules/users/client/api/users.api';
 import type { SearchResultOffer } from '@/modules/search/client/components/SearchSidebarResults.component';
 import type { TribeSummary } from '@/modules/tribes/client/api/tribes.api';
 import type { MapPoint } from '@/modules/core/client/utils/location';
@@ -75,6 +76,7 @@ vi.mock('@tanstack/react-router', async () =>
 vi.mock('@/modules/core/client/api/location.api');
 vi.mock('@/modules/tribes/client/api/tribes.api');
 vi.mock('@/modules/offers/client/api/offers.api');
+vi.mock('@/modules/users/client/api/users.api');
 
 vi.mock('@/modules/core/client/hooks/use-debounced-callback', async () => {
   const React = await vi.importActual<typeof import('react')>('react');
@@ -297,6 +299,11 @@ describe('<SearchPage />', () => {
     locationApi.locatePlace.mockReturnValue(null);
     tribesApi.get.mockResolvedValue(sampleTribe('circle-1', 'sample-circle'));
     offersApi.getOffer.mockResolvedValue(mockOffer);
+    vi.mocked(fetchProfile).mockResolvedValue({
+      _id: 'host-id',
+      displayName: 'Host Person',
+      username: 'hoster',
+    });
 
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,
@@ -327,6 +334,7 @@ describe('<SearchPage />', () => {
       name: /open hosting offer from host person/i,
     });
     expect(offersApi.getOffer).toHaveBeenCalledWith(mockOffer._id);
+    expect(fetchProfile).not.toHaveBeenCalled();
 
     fireEvent.click(resultButton);
     expect(
@@ -342,6 +350,63 @@ describe('<SearchPage />', () => {
       ).toHaveFocus(),
     );
     expect(offersApi.getOffer).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows profile activity in the selected offer and omits it if the profile is unavailable', async () => {
+    const activeProfile = {
+      _id: 'host-id',
+      displayName: 'Host Person',
+      username: 'hoster',
+      seen: new Date(Date.now() - 3_600_000).toISOString(),
+      replyRate: '0%',
+    };
+    vi.mocked(fetchProfile)
+      .mockResolvedValueOnce(activeProfile)
+      .mockRejectedValueOnce(new Error('Profile unavailable'));
+    const secondOffer = {
+      ...mockOffer,
+      _id: 'offer-2',
+      user: {
+        ...mockOffer.user,
+        displayName: 'Another Host',
+        username: 'other-host',
+      },
+    };
+    offersApi.getOffer.mockImplementation(async id =>
+      id === secondOffer._id ? secondOffer : mockOffer,
+    );
+
+    renderSearchPage();
+    openResultsWithVisibleOfferIds([mockOffer._id, secondOffer._id]);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: /open hosting offer from host person/i,
+      }),
+    );
+
+    const details = await screen.findByRole('link', { name: /host person/i });
+    expect(await within(details).findByText(/^Online /)).toBeVisible();
+    expect(within(details).getByText('Reply rate 0%.')).toBeVisible();
+    expect(fetchProfile).toHaveBeenCalledWith('hoster');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to results' }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: /open hosting offer from another host/i,
+      }),
+    );
+    await waitFor(() =>
+      expect(fetchProfile).toHaveBeenCalledWith('other-host'),
+    );
+    const otherDetails = await screen.findByRole('link', {
+      name: /other-host/i,
+    });
+    expect(
+      within(otherDetails).queryByText(/^Online /),
+    ).not.toBeInTheDocument();
+    expect(
+      within(otherDetails).queryByText(/^Reply rate /),
+    ).not.toBeInTheDocument();
   });
 
   it('shows only the shared contacts from the current map results when opening a cached result', async () => {
