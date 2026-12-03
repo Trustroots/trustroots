@@ -145,7 +145,11 @@ export default function AdminMessages() {
           : resolveLegacyId(member2Value, isSupport),
       ]);
       if (!member1 || !member2) {
-        return { messages: [], referenceThreads: [], canonicalSearch: undefined };
+        return {
+          messages: [],
+          referenceThreads: [],
+          canonicalSearch: undefined,
+        };
       }
 
       const result: AdminMessage[] | MessagesResponse = await getMessages(

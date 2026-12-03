@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithQueries } from '@/testutils/client/query.testutil';
 import AdminSignupReviewRules from '../../../client/components/AdminSignupReviewRules';
 import http from '@trustroots/core/http-client';

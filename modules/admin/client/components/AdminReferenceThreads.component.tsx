@@ -1,5 +1,6 @@
 // External dependencies
-import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import React from 'react';
 import { Badge } from '@trustroots/ui/Badge';
 
 import * as api from '../api/admin-reference-threads.api';
@@ -10,11 +11,7 @@ import {
   getAdminDateTimeAttribute,
 } from '../utils/admin-date';
 import { getAdminMessagesHref } from '../utils/member-url';
-import type {
-  ReferenceThread,
-  ReferenceUserOrId,
-  TopNegativeRecipient,
-} from '../api/admin-reference-threads.api';
+import type { ReferenceUserOrId } from '../api/admin-reference-threads.api';
 
 function ReferenceUser({ user }: { user?: ReferenceUserOrId }) {
   if (user && typeof user !== 'string') {
@@ -27,33 +24,25 @@ function ReferenceUser({ user }: { user?: ReferenceUserOrId }) {
  * Lists threads that received negative references
  */
 export default function AdminReferenceThreads() {
-  const [isFetching, setIsFetching] = useState(false);
-  const [referenceThreads, setReferenceThreads] = useState<ReferenceThread[]>(
-    [],
-  );
-  const [topNegativeRecipients, setTopNegativeRecipients] = useState<
-    TopNegativeRecipient[]
-  >([]);
-
-  async function fetchReferenceThreads() {
-    setIsFetching(true);
-    try {
+  const {
+    data: { referenceThreads, topNegativeRecipients } = {
+      referenceThreads: [],
+      topNegativeRecipients: [],
+    },
+    isFetching,
+  } = useQuery({
+    queryKey: ['admin-reference-threads'],
+    queryFn: async () => {
       const results = await api.getReferenceThreads();
-      setReferenceThreads(Array.isArray(results) ? results : results.items);
-      setTopNegativeRecipients(
-        Array.isArray(results) ? [] : results.topNegativeRecipients || [],
-      );
-    } catch {
-      // eslint-disable-next-line no-console
-      console.log(`Could not load reference threads`);
-    } finally {
-      setIsFetching(false);
-    }
-  }
-
-  useEffect(() => {
-    fetchReferenceThreads();
-  }, []);
+      return {
+        referenceThreads: Array.isArray(results) ? results : results.items,
+        topNegativeRecipients: Array.isArray(results)
+          ? []
+          : results.topNegativeRecipients || [],
+      };
+    },
+    retry: false,
+  });
 
   return (
     <>

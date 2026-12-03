@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { renderWithQueries } from '@/testutils/client/query.testutil';
 import FlaggedMembers from '../../../client/components/FlaggedMembers.component';
 import * as api from '../../../client/api/support.api';

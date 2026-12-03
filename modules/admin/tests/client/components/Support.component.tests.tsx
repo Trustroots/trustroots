@@ -1,5 +1,11 @@
 import React from 'react';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { renderWithQueries } from '@/testutils/client/query.testutil';
 import SupportInbox, {
   SupportMemberPage,
@@ -632,7 +638,18 @@ test('searches for members on the dedicated support page', async () => {
   fireEvent.change(screen.getByLabelText('Name, username or email'), {
     target: { value: 'fictional' },
   });
+  let finishSearch!: (members: (typeof member)[]) => void;
+  load.mockReturnValueOnce(
+    new Promise(resolve => {
+      finishSearch = resolve;
+    }),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Search members' }));
+  expect(await within(search).findByRole('status')).toHaveTextContent(
+    'Searching…',
+  );
+  expect(screen.getByRole('button', { name: 'Search members' })).toBeDisabled();
+  finishSearch([member]);
   expect(
     await within(search).findByRole('link', {
       name: 'fictional-target (Fictional Member)',
@@ -723,9 +740,16 @@ test('confirms support moderation and refreshes the account status', async () =>
   load.mockResolvedValue({ ...member, roles: ['user'] });
   const changeRole = vi.mocked(setUserRole);
   changeRole.mockRejectedValueOnce(new Error('Could not save'));
-  changeRole.mockImplementationOnce(async () => {
-    load.mockResolvedValue({ ...member, roles: ['user', 'suspended'] });
-  });
+  let finishSuspension!: () => void;
+  changeRole.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        finishSuspension = () => {
+          load.mockResolvedValue({ ...member, roles: ['user', 'suspended'] });
+          resolve(undefined);
+        };
+      }),
+  );
   renderWithQueries(<SupportMemberPage id={member.username} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Shadowban' }));
   let dialog = within(await screen.findByRole('dialog'));
@@ -738,6 +762,10 @@ test('confirms support moderation and refreshes the account status', async () =>
     'Could not update the account status',
   );
   fireEvent.click(dialog.getByRole('button', { name: 'Suspend' }));
+  expect(
+    await dialog.findByRole('button', { name: 'Updating…' }),
+  ).toBeDisabled();
+  finishSuspension();
   expect(await screen.findByText('suspended')).toBeVisible();
   await waitFor(() =>
     expect(
@@ -1000,7 +1028,11 @@ test('requires explicit confirmation before retrying uncertain delivery', async 
   expect(confirm).toHaveBeenCalled();
   expect(retryReply).not.toHaveBeenCalled();
   confirm.mockReturnValue(true);
+  retryReply.mockReturnValueOnce(new Promise(() => {}));
   fireEvent.click(screen.getByRole('button', { name: 'Retry delivery' }));
+  expect(
+    await screen.findByRole('button', { name: 'Retrying…' }),
+  ).toBeDisabled();
   await waitFor(() =>
     expect(retryReply).toHaveBeenCalledWith(
       'report-1',

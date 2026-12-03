@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithQueries } from '@/testutils/client/query.testutil';
 import {
   NetworkConnectionSearchPage,
@@ -20,16 +20,6 @@ vi.mock('@/modules/admin/client/api/network-connections.api', () => ({
 
 const getMemberNetworkConnections = vi.mocked(api.getMemberNetworkConnections);
 const searchNetworkConnections = vi.mocked(api.searchNetworkConnections);
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
-}
 
 const memberPage = {
   current: [
@@ -128,7 +118,9 @@ test('shows an empty history and a load error', async () => {
     page: 1,
     hasNextPage: false,
   });
-  const view = renderWithQueries(<NetworkConnectionsPanel memberId="member-empty" />);
+  const view = renderWithQueries(
+    <NetworkConnectionsPanel memberId="member-empty" />,
+  );
   expect(await screen.findByText('No connection history.')).toBeInTheDocument();
   view.unmount();
   getMemberNetworkConnections.mockRejectedValueOnce(new Error('offline'));

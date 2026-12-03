@@ -1,5 +1,11 @@
 import React from 'react';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import AdminUsernameChanges from '@/modules/admin/client/components/AdminUsernameChanges.component';

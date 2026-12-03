@@ -243,8 +243,7 @@ function Conversation({
     }: {
       item: SupportConversationItem;
       confirmUncertain: boolean;
-    }) =>
-      api.retryReply(id, item._id, newIdempotencyKey(), confirmUncertain),
+    }) => api.retryReply(id, item._id, newIdempotencyKey(), confirmUncertain),
     onSuccess: (updated, { item }) => {
       updateItems(current =>
         current.map(message => (message._id === item._id ? updated : message)),

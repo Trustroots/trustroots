@@ -1,5 +1,12 @@
 import React from 'react';
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { renderWithQueries } from '@/testutils/client/query.testutil';
 import AdminGravatar from '@/modules/admin/client/components/AdminGravatar.component';
 import * as api from '@/modules/admin/client/api/gravatar.api';

@@ -1,7 +1,8 @@
 import { Input } from '@trustroots/ui/Input';
 import { Select } from '@trustroots/ui/Select';
 import { useAuth } from '@trustroots/core/auth';
-import React, { useMemo, useState, useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useMemo, useState } from 'react';
 import { Badge } from '@trustroots/ui/Badge';
 
 // Internal dependencies
@@ -184,7 +185,14 @@ export default function AdminAcquisitionStories() {
   const isAdmin = hasRole('admin');
   const isGreeter = hasRole('welcome-team');
   const publicProfile = !isAdmin;
-  const [stories, setStories] = useState<AcquisitionStory[]>([]);
+  const queryClient = useQueryClient();
+  const storiesKey = ['admin-acquisition-stories'];
+  const { data: stories = [], isPending: isLoading } = useQuery({
+    queryKey: storiesKey,
+    queryFn: async (): Promise<AcquisitionStory[]> =>
+      (await getAcquisitionStories()) || [],
+    retry: false,
+  });
   const [sendingConfirmationIds, setSendingConfirmationIds] = useState<
     Set<string>
   >(() => new Set());
@@ -194,7 +202,6 @@ export default function AdminAcquisitionStories() {
   const [flagRequests, setFlagRequests] = useState<
     Record<string, 'pending' | 'failed' | undefined>
   >({});
-  const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const searchTerm = search.trim().toLowerCase();
   const [unassignedOnly, setUnassignedOnly] = useState(true);
@@ -204,16 +211,6 @@ export default function AdminAcquisitionStories() {
     column: 'created',
     direction: 'descending',
   });
-
-  useEffect(() => {
-    async function loadAcquisitionStories() {
-      const acquisitionStories = await getAcquisitionStories();
-      setStories(acquisitionStories || []);
-      setIsLoading(false);
-    }
-
-    loadAcquisitionStories();
-  }, []);
 
   const sortedStories = useMemo(() => {
     const direction = sort.direction === 'ascending' ? 1 : -1;
@@ -263,8 +260,8 @@ export default function AdminAcquisitionStories() {
     setFlagRequests(current => ({ ...current, [story._id]: 'pending' }));
     try {
       await flagAcquisitionStoryMember(story._id);
-      setStories(current =>
-        current.map(candidate =>
+      queryClient.setQueryData<AcquisitionStory[]>(storiesKey, current =>
+        current?.map(candidate =>
           candidate._id === story._id
             ? { ...candidate, flagged: true }
             : candidate,

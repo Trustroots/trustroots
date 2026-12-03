@@ -1,5 +1,6 @@
 import React, { type ChangeEvent, type KeyboardEvent } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import AdminNotes from '@/modules/admin/client/components/AdminNotes';
 import * as notesApi from '@/modules/admin/client/api/admin-notes.api';
@@ -75,7 +76,7 @@ describe('<AdminNotes />', () => {
   it('loads and renders existing notes', async () => {
     mockedNotesApi.listNotes.mockResolvedValueOnce([makeNote()]);
 
-    render(<AdminNotes id={userId} />);
+    renderWithQueries(<AdminNotes id={userId} />);
 
     expect(
       screen.getByRole('heading', { name: 'Safety notes about user' }),
@@ -97,7 +98,7 @@ describe('<AdminNotes />', () => {
       .mockResolvedValueOnce([makeNote({ note: '<p>Fresh note</p>' })]);
     mockedNotesApi.addNote.mockResolvedValueOnce({});
 
-    render(<AdminNotes id={userId} />);
+    renderWithQueries(<AdminNotes id={userId} />);
 
     await waitFor(() =>
       expect(mockedNotesApi.listNotes).toHaveBeenCalledTimes(1),
@@ -124,7 +125,7 @@ describe('<AdminNotes />', () => {
     mockedNotesApi.listNotes.mockResolvedValue([]);
     mockedNotesApi.addNote.mockRejectedValueOnce(new Error('write failed'));
 
-    render(<AdminNotes id={userId} />);
+    renderWithQueries(<AdminNotes id={userId} />);
 
     await waitFor(() =>
       expect(mockedNotesApi.listNotes).toHaveBeenCalledTimes(1),
@@ -142,20 +143,16 @@ describe('<AdminNotes />', () => {
     expect(mockedNotesApi.listNotes).toHaveBeenCalledTimes(2);
   });
 
-  it('logs failed note loads and leaves the editor usable', async () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  it('leaves the editor usable when notes cannot be loaded', async () => {
     mockedNotesApi.listNotes.mockRejectedValueOnce(new Error('load failed'));
 
-    render(<AdminNotes id={userId} />);
+    renderWithQueries(<AdminNotes id={userId} />);
 
+    expect(screen.getByText('Loading notes...')).toBeVisible();
     await waitFor(() =>
-      expect(log).toHaveBeenCalledWith(
-        `Could not load safety notes for user ${userId}`,
-      ),
+      expect(screen.queryByText('Loading notes...')).not.toBeInTheDocument(),
     );
     expect(screen.getByRole('button', { name: 'Save note' })).toBeDisabled();
     expect(screen.getByLabelText('Write a note')).toBeInTheDocument();
-
-    log.mockRestore();
   });
 });

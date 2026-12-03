@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import AdminStaffBlockers from '@/modules/admin/client/components/AdminStaffBlockers.component';
 import { getStaffBlockers } from '@/modules/admin/client/api/staff-blockers.api';
 import type { StaffBlocker } from '@/modules/admin/shared/staff-blockers';
@@ -31,7 +32,7 @@ it('shows a loading message while waiting for the support list', () => {
     new Promise<StaffBlocker[]>(() => {}),
   );
 
-  render(<AdminStaffBlockers />);
+  renderWithQueries(<AdminStaffBlockers />);
 
   expect(screen.getByText('Loading members…')).toBeInTheDocument();
 });
@@ -52,7 +53,7 @@ it('shows the members who blocked the signed-in Greeter', async () => {
     },
   ]);
 
-  render(<AdminStaffBlockers />);
+  renderWithQueries(<AdminStaffBlockers />);
 
   expect(
     await screen.findByText('Sample Member (@sample-member)'),
@@ -74,7 +75,7 @@ it('groups blockers by staff account for administrators and omits empty groups',
     { _id: 'staff-3', username: 'no-blockers', blockedBy: [] },
   ]);
 
-  render(<AdminStaffBlockers />);
+  renderWithQueries(<AdminStaffBlockers />);
 
   expect(
     await screen.findByRole('heading', {
@@ -120,7 +121,7 @@ it.each([
       { _id: 'staff-1', username: 'staff', blockedBy: [] },
     ]);
 
-    render(<AdminStaffBlockers />);
+    renderWithQueries(<AdminStaffBlockers />);
 
     expect(await screen.findByText(message)).toBeInTheDocument();
   },
@@ -130,7 +131,7 @@ it('shows a load error instead of reporting an empty blocker list', async () => 
   setViewer(null);
   mockedGetStaffBlockers.mockRejectedValueOnce(new Error('Unavailable'));
 
-  render(<AdminStaffBlockers />);
+  renderWithQueries(<AdminStaffBlockers />);
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Could not load members.',

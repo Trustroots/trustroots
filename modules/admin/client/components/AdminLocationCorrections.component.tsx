@@ -1,9 +1,5 @@
 import { Textarea } from '@trustroots/ui/Textarea';
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useRef, useState } from 'react';
 import {
   Modal,
@@ -61,8 +57,9 @@ export default function AdminLocationCorrections() {
       sendLocationCorrection(candidate.userId, candidate.key, content),
     onMutate: () => setSendError(''),
     onSuccess: (result, candidate) => {
-      queryClient.setQueryData<LocationCorrectionCandidate[]>(queryKey, current =>
-        current?.filter(item => item.userId !== candidate.userId),
+      queryClient.setQueryData<LocationCorrectionCandidate[]>(
+        queryKey,
+        current => current?.filter(item => item.userId !== candidate.userId),
       );
       setNotice(
         result.sent
