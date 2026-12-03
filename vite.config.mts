@@ -108,7 +108,7 @@ function startPlugins() {
 
   return (
     tanstackStart({
-      srcDirectory: 'layers/shell/client',
+      srcDirectory: 'apps/web/src',
       router: {
         entry: 'start-router.tsx',
         basepath: '/',

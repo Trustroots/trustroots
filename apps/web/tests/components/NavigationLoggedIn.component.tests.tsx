@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react';
 
 import '@/config/client/i18n';
-import NavigationLoggedIn from '@/layers/shell/client/components/NavigationLoggedIn';
+import NavigationLoggedIn from '@/apps/web/src/components/NavigationLoggedIn';
 import {
   listMemberships,
   type MembershipUpdate,

@@ -9,7 +9,7 @@ export default mergeConfig(
     test: {
       include: [
         'modules/*/tests/client/**/*.tests.{js,jsx,ts,tsx}',
-        'layers/shell/tests/**/*.tests.{ts,tsx}',
+        'apps/web/tests/**/*.tests.{ts,tsx}',
       ],
       environment: 'jsdom',
       // Match the Jest default the tests were written against.
@@ -20,7 +20,7 @@ export default mergeConfig(
         provider: 'v8',
         include: [
           'modules/*/client/**/*.{ts,tsx}',
-          'layers/shell/client/**/*.{ts,tsx}',
+          'apps/web/src/**/*.{ts,tsx}',
           'packages/analytics/client/**/*.{ts,tsx}',
           'packages/relative-time/*.mts',
           'packages/ui/src/**/*.{ts,tsx}',

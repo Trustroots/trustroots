@@ -3,9 +3,9 @@ import { act } from 'react-dom/test-utils';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import '@/config/client/i18n';
-import AppHeader from '@/layers/shell/client/components/AppHeader.component';
-import type NavigationLoggedIn from '@/layers/shell/client/components/NavigationLoggedIn';
-import type NavigationLoggedOut from '@/layers/shell/client/components/NavigationLoggedOut';
+import AppHeader from '@/apps/web/src/components/AppHeader.component';
+import type NavigationLoggedIn from '@/apps/web/src/components/NavigationLoggedIn';
+import type NavigationLoggedOut from '@/apps/web/src/components/NavigationLoggedOut';
 
 type LoggedInProps = React.ComponentProps<typeof NavigationLoggedIn>;
 type LoggedOutProps = React.ComponentProps<typeof NavigationLoggedOut>;
@@ -15,7 +15,7 @@ vi.mock('@tanstack/react-router', async () =>
     await import('@/testutils/client/router-location.testutil')
   ).mockRouterModule(),
 );
-vi.mock('@/layers/shell/client/components/NavigationLoggedIn', async () => {
+vi.mock('@/apps/web/src/components/NavigationLoggedIn', async () => {
   const React = await vi.importActual<typeof import('react')>('react');
 
   function MockNavigationLoggedIn({ currentPath, user }: LoggedInProps) {
@@ -29,7 +29,7 @@ vi.mock('@/layers/shell/client/components/NavigationLoggedIn', async () => {
   return { default: MockNavigationLoggedIn };
 });
 
-vi.mock('@/layers/shell/client/components/NavigationLoggedOut', async () => {
+vi.mock('@/apps/web/src/components/NavigationLoggedOut', async () => {
   const React = await vi.importActual<typeof import('react')>('react');
 
   function MockNavigationLoggedOut({ currentPath }: LoggedOutProps) {

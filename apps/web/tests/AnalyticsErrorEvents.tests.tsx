@@ -2,7 +2,7 @@ import React from 'react';
 import { render } from '@testing-library/react';
 import type { AxiosAdapter } from 'axios';
 
-import { AnalyticsErrorEvents } from '@/layers/shell/client/AnalyticsErrorEvents';
+import { AnalyticsErrorEvents } from '@/apps/web/src/AnalyticsErrorEvents';
 import httpClient from '@trustroots/core/http-client';
 import { fakeAnalytics } from '@/testutils/client/analytics.testutil';
 

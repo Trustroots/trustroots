@@ -3,7 +3,7 @@ import { defineConfig } from 'i18next-cli';
 export default defineConfig({
   locales: ['en'],
   extract: {
-    input: ['modules/**/*.{js,ts,tsx}', 'layers/shell/**/*.{js,ts,tsx}'],
+    input: ['modules/**/*.{js,ts,tsx}', 'apps/web/src/**/*.{js,ts,tsx}'],
     output: 'public/locales/{{language}}/{{namespace}}.json',
     nsSeparator: false,
     keySeparator: false,

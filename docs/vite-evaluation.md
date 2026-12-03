@@ -16,9 +16,9 @@ its own module; otherwise Bootstrap's later focus rules override app styles of
 equal specificity.
 
 The client builds with the TanStack Start Vite plugin in SPA mode. Start
-generates the route tree, `layers/shell/client/routeTree.gen.ts`, from the
-files in `layers/shell/client/routes/`. Start's router
-entry, `layers/shell/client/start-router.tsx`, gives the browser the app routes
+generates the route tree, `apps/web/src/routeTree.gen.ts`, from the
+files in `apps/web/src/routes/`. Start's router
+entry, `apps/web/src/start-router.tsx`, gives the browser the app routes
 and gives Start's server bundle only the document shell, so browser-only page
 modules are never imported in Node. Outside development, `server.js` serves
 through Start's built server, `build/start-server/server.js`: Start answers
