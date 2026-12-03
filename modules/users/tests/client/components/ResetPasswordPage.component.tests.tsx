@@ -1,7 +1,7 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { renderWithProviders } from '@/testutils/client/render.testutil';
 import ResetPasswordPage from '@/modules/users/client/components/ResetPasswordPage.component';
 import * as authApi from '@/modules/users/client/api/auth.api';
 import { useAuth } from '@trustroots/core/auth';
@@ -38,20 +38,12 @@ describe('ResetPasswordPage', () => {
   });
 
   function renderPage() {
-    return render(
-      <AppProviders
-        analyticsTracker={analytics.tracker}
-        bootstrapData={{
-          env: 'test',
-          isNativeMobileApp: false,
-          settings: {},
-          title: 'Trustroots',
-          user: null,
-        }}
-      >
+    return renderWithProviders(
+      <>
         <ResetPasswordPage />
         <SignedInUsername />
-      </AppProviders>,
+      </>,
+      { analyticsTracker: analytics.tracker },
     );
   }
 

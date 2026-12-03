@@ -7,7 +7,10 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
-      include: ['modules/*/tests/client/**/*.tests.{js,jsx,ts,tsx}'],
+      include: [
+        'modules/*/tests/client/**/*.tests.{js,jsx,ts,tsx}',
+        'layers/shell/tests/**/*.tests.{ts,tsx}',
+      ],
       environment: 'jsdom',
       // Match the Jest default the tests were written against.
       environmentOptions: { jsdom: { url: 'http://localhost/' } },
@@ -17,7 +20,7 @@ export default mergeConfig(
         provider: 'v8',
         include: [
           'modules/*/client/**/*.{ts,tsx}',
-          'layers/shell/**/*.{ts,tsx}',
+          'layers/shell/client/**/*.{ts,tsx}',
           'packages/analytics/client/**/*.{ts,tsx}',
           'packages/relative-time/*.mts',
           'packages/ui/src/**/*.{ts,tsx}',

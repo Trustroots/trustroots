@@ -1,7 +1,7 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { renderWithProviders } from '@/testutils/client/render.testutil';
 import ProfileEditAbout from '@/modules/users/client/components/ProfileEditAbout.component';
 import * as usersApi from '@/modules/users/client/api/users.api';
 import type TrEditor from '@/modules/core/client/components/TrEditor';
@@ -110,20 +110,10 @@ function renderPage(
     displayName: user.displayName,
   };
 
-  return render(
-    <AppProviders
-      analyticsTracker={analytics.tracker}
-      bootstrapData={{
-        env: 'test',
-        isNativeMobileApp: false,
-        settings,
-        title: 'Trustroots',
-        user: profile,
-      }}
-    >
-      <ProfileEditAbout user={profile} />
-    </AppProviders>,
-  );
+  return renderWithProviders(<ProfileEditAbout user={profile} />, {
+    analyticsTracker: analytics.tracker,
+    bootstrapData: { settings, user: profile },
+  });
 }
 
 describe('ProfileEditAbout', () => {

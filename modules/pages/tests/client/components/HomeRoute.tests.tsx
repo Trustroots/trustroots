@@ -1,6 +1,6 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react';
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { act, screen } from '@testing-library/react';
+import { renderWithProviders } from '@/testutils/client/render.testutil';
 import HomeRoute from '@/modules/pages/client/components/HomeRoute';
 import { broadcastClientEvent } from '@/modules/core/client/services/client-runtime';
 
@@ -13,18 +13,12 @@ vi.mock('@/modules/pages/client/components/Home.component', async () => {
 });
 
 it('passes bootstrap data and tracks all displayed photos', () => {
-  const { unmount } = render(
-    <AppProviders
-      bootstrapData={{
-        title: 'Trustroots',
-        user: null,
-        settings: { build: { shortCommit: 'abc123' } },
-        isNativeMobileApp: true,
-      }}
-    >
-      <HomeRoute user={null} />
-    </AppProviders>,
-  );
+  const { unmount } = renderWithProviders(<HomeRoute user={null} />, {
+    bootstrapData: {
+      settings: { build: { shortCommit: 'abc123' } },
+      isNativeMobileApp: true,
+    },
+  });
   expect(screen.getByRole('status')).toHaveTextContent('abc123');
   expect(screen.getByRole('status')).toHaveTextContent(
     '"isNativeMobileApp":true',

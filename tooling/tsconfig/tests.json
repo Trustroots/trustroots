@@ -6,6 +6,8 @@
   "include": [
     "../../modules/*/tests/client/**/*.ts",
     "../../modules/*/tests/client/**/*.tsx",
+    "../../layers/shell/tests/**/*.ts",
+    "../../layers/shell/tests/**/*.tsx",
     "../../testutils/client/**/*.ts",
     "../../testutils/common/**/*.d.ts",
     "../../modules/*/client/**/*.d.ts"
