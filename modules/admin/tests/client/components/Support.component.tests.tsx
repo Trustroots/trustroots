@@ -1,12 +1,6 @@
 import React from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import SupportInbox, {
   SupportMemberPage,
   SupportMemberSearchPage,
@@ -191,7 +185,7 @@ test('renders paginated outgoing messages and retries a failed review load', asy
       windowEnd,
       items: [],
     });
-  render(<SupportMessageReviewPage id="review-1" />);
+  renderWithQueries(<SupportMessageReviewPage id="review-1" />);
   expect(await screen.findByRole('alert')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByText('Fictional message')).toBeVisible();
@@ -232,7 +226,7 @@ test('reviews repeat groups with counts, pagination and retry', async () => {
     })
     .mockResolvedValueOnce({ ...emptyPage, page: 2 });
 
-  render(<SupportMessageReviewPage id="review-1" />);
+  renderWithQueries(<SupportMessageReviewPage id="review-1" />);
   await screen.findByText('No outgoing messages found.');
   fireEvent.click(screen.getByRole('button', { name: 'Repeated messages' }));
   const repeats = within(
@@ -308,7 +302,7 @@ test('triages a report and opens the investigation views, including repeats afte
       };
     return { items: [report], hasMore: true };
   });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -410,7 +404,7 @@ test('shows linked account roles and renders support dates in UTC', async () => 
       return { ...member, username: 'renamed-current-target' };
     return { items: [report], hasMore: false };
   });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -460,7 +454,7 @@ test('links the original request sender to their admin user page', async () => {
     if (path === '/api/admin/support/report-1') return { ...report, username };
     return { items: [report], hasMore: false };
   });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -501,7 +495,7 @@ test('retries failed case status and falls back to the reporter id link', async 
     return { items: [{ ...report, username: undefined }], hasMore: false };
   });
 
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /reporter@example\.test · Report a member/,
@@ -549,7 +543,7 @@ test('retries failed case status and falls back to the reporter id link', async 
 test('canonicalizes legacy member IDs and ignores a stale member response', async () => {
   window.history.pushState({}, '', '/admin/support/member/legacy-id');
   load.mockResolvedValue({ ...member, _id: 'legacy-id' });
-  render(<SupportMemberPage id="legacy-id" />);
+  renderWithQueries(<SupportMemberPage id="legacy-id" />);
   await screen.findByText('Notes for legacy-id');
   await waitFor(() =>
     expect(window.location.pathname).toBe(
@@ -565,7 +559,7 @@ test('canonicalizes legacy member IDs and ignores a stale member response', asyn
       }),
   );
   window.history.pushState({}, '', '/admin/support/member/stale-id');
-  const view = render(<SupportMemberPage id="stale-id" />);
+  const view = renderWithQueries(<SupportMemberPage id="stale-id" />);
   view.unmount();
   window.history.pushState({}, '', '/admin/support');
   await act(async () => {
@@ -597,7 +591,7 @@ test('handles missing verified member linkage', async () => {
       hasMore: false,
     };
   });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   const queue = screen.getByRole('region', { name: 'Request queue' });
   const queueItem = await within(queue).findByRole('button', {
     name: /reporter@example.test · Report a member/,
@@ -630,7 +624,7 @@ test('searches for members on the dedicated support page', async () => {
     if (path.startsWith('/api/admin/support-members')) return [member];
     return { items: [], hasMore: false };
   });
-  render(<SupportMemberSearchPage />);
+  renderWithQueries(<SupportMemberSearchPage />);
   expect(
     screen.getByRole('heading', { name: 'Member search', level: 1 }),
   ).toBeInTheDocument();
@@ -664,7 +658,7 @@ test('searches for members on the dedicated support page', async () => {
 
 test('shows recoverable inbox and investigation failures and failed status changes', async () => {
   load.mockRejectedValue(new Error('Unavailable'));
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   await screen.findByRole('alert');
   load.mockImplementation(async path => {
     if (path.includes('/messages')) throw new Error('Unavailable');
@@ -691,14 +685,14 @@ test('shows recoverable inbox and investigation failures and failed status chang
 
 test('renders empty inbox and request detail errors without stale content', async () => {
   load.mockResolvedValue({ items: [], hasMore: false });
-  const view = render(<SupportInbox />);
+  const view = renderWithQueries(<SupportInbox />);
   await screen.findByText('No support requests match these filters.');
   view.unmount();
   load.mockImplementation(async path => {
     if (path === '/api/admin/support/report-1') throw new Error('Unavailable');
     return { items: [report], hasMore: false };
   });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -710,7 +704,7 @@ test('renders empty inbox and request detail errors without stale content', asyn
 test('shows safe restricted account information and member notes', async () => {
   setViewer({ roles: ['admin'] });
   load.mockResolvedValue(member);
-  render(<SupportMemberPage id="target-1" />);
+  renderWithQueries(<SupportMemberPage id="target-1" />);
   await screen.findByRole('heading', {
     name: 'fictional-target (Fictional Member)',
   });
@@ -732,7 +726,7 @@ test('confirms support moderation and refreshes the account status', async () =>
   changeRole.mockImplementationOnce(async () => {
     load.mockResolvedValue({ ...member, roles: ['user', 'suspended'] });
   });
-  render(<SupportMemberPage id={member.username} />);
+  renderWithQueries(<SupportMemberPage id={member.username} />);
   fireEvent.click(await screen.findByRole('button', { name: 'Shadowban' }));
   let dialog = within(await screen.findByRole('dialog'));
   fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
@@ -745,15 +739,17 @@ test('confirms support moderation and refreshes the account status', async () =>
   );
   fireEvent.click(dialog.getByRole('button', { name: 'Suspend' }));
   expect(await screen.findByText('suspended')).toBeVisible();
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('group', { name: 'Moderation actions', hidden: true }),
+    ).not.toBeInTheDocument(),
+  );
   expect(changeRole).toHaveBeenLastCalledWith(member._id, 'suspended', 'add');
-  expect(
-    screen.queryByRole('group', { name: 'Moderation actions' }),
-  ).not.toBeInTheDocument();
 });
 
 test('handles deleted accounts and missing optional member fields', async () => {
   load.mockRejectedValue(new Error('Not found'));
-  const view = render(<SupportMemberPage id="missing" />);
+  const view = renderWithQueries(<SupportMemberPage id="missing" />);
   await screen.findByRole('alert');
   view.unmount();
   load.mockResolvedValue({
@@ -761,24 +757,9 @@ test('handles deleted accounts and missing optional member fields', async () => 
     languages: undefined,
     pendingDeletion: false,
   });
-  render(<SupportMemberPage id="target-1" />);
+  renderWithQueries(<SupportMemberPage id="target-1" />);
   await screen.findByText('Notes for target-1');
   expect(screen.queryByText('Pending deletion')).not.toBeInTheDocument();
-});
-
-test('ignores a failed request after unmounting', async () => {
-  let rejectRequest: (reason: Error) => void = () => {};
-  load.mockImplementation(
-    () =>
-      new Promise((resolve, reject) => {
-        rejectRequest = reject;
-      }),
-  );
-  const view = render(<SupportMemberPage id="target-1" />);
-  view.unmount();
-  await act(async () => {
-    rejectRequest(new Error('Late failure'));
-  });
 });
 
 test('pages backwards and shows published experiences', async () => {
@@ -800,7 +781,7 @@ test('pages backwards and shows published experiences', async () => {
       };
     return { items: [report], hasMore: true };
   });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   await screen.findByRole('button', {
     name: /fictional-reporter · Report a member/,
   });
@@ -831,7 +812,7 @@ test('keeps a linked reported account visible when its original username is abse
       return { ...report, reportMember: undefined };
     return { items: [report], hasMore: false };
   });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -869,7 +850,7 @@ test('deep-links a request while retaining all active filters and count ranges',
       },
     };
   });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
 
   await screen.findByText('Showing 51–51 of 52 matching requests (104 total)');
   expect(screen.getByText('Fictional queue subject')).toBeInTheDocument();
@@ -939,7 +920,7 @@ test('keeps a failed reply draft, then shows queued text and attachment notices'
     ],
   });
   sendReply.mockRejectedValueOnce(new Error('Temporary network failure'));
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -1007,7 +988,7 @@ test('requires explicit confirmation before retrying uncertain delivery', async 
     ],
   });
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -1040,7 +1021,7 @@ test('loads a direct request URL with legacy status and normalises an invalid pa
     if (path === '/api/admin/support/report-1') return report;
     return { items: [report], hasMore: false };
   });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   await screen.findByText(report.message);
   expect(load).toHaveBeenCalledWith('/api/admin/support?status=solved&page=1');
   expect(document.getElementById('support-status')).toHaveValue('solved');
@@ -1064,7 +1045,7 @@ test('keeps a malformed request path from crashing the inbox', async () => {
     if (path === '/api/admin/support/%E0%A4%A') return report;
     return { items: [report], hasMore: false };
   });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   // The path matches no route, so the inbox opens without a selected request.
   await waitFor(() =>
     expect(load).toHaveBeenCalledWith(
@@ -1096,7 +1077,7 @@ test('recovers a failed conversation load and pages through chronological messag
         },
       ],
     }));
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -1124,7 +1105,7 @@ test('debounces a literal search into the URL', async () => {
     matchingTotal: 0,
     statusCounts: {},
   }));
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.change(screen.getByLabelText('Search requests'), {
     target: { value: 'literal.* text' },
   });
@@ -1193,7 +1174,7 @@ test('replaces a duplicate idempotent reply and reports retry failures', async (
     deliveryState: 'queued',
   });
   retryReply.mockRejectedValueOnce(new Error('Unavailable'));
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -1263,7 +1244,7 @@ test('updates a failed reply after a successful retry and leaves other messages'
     createdAt: report.sent,
     deliveryState: 'queued',
   });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -1289,54 +1270,6 @@ test('updates a failed reply after a successful retry and leaves other messages'
   );
 });
 
-test('ignores conversation results after the selected request unmounts', async () => {
-  load.mockImplementation(async path => {
-    if (path === '/api/admin/support/report-1') return report;
-    return { items: [report], hasMore: false };
-  });
-  let resolveConversation: (value: {
-    items: [];
-    page: number;
-    hasMore: boolean;
-  }) => void = () => {};
-  loadConversation.mockImplementationOnce(
-    () =>
-      new Promise(resolve => {
-        resolveConversation = resolve;
-      }),
-  );
-  const view = render(<SupportInbox />);
-  fireEvent.click(
-    await screen.findByRole('button', {
-      name: /fictional-reporter · Report a member/,
-    }),
-  );
-  await screen.findByText('Loading conversation…');
-  view.unmount();
-  await act(async () => {
-    resolveConversation({ items: [], page: 1, hasMore: false });
-  });
-
-  let rejectConversation: (error: Error) => void = () => {};
-  loadConversation.mockImplementationOnce(
-    () =>
-      new Promise((_, reject) => {
-        rejectConversation = reject;
-      }),
-  );
-  const nextView = render(<SupportInbox />);
-  fireEvent.click(
-    await screen.findByRole('button', {
-      name: /fictional-reporter · Report a member/,
-    }),
-  );
-  await screen.findByText('Loading conversation…');
-  nextView.unmount();
-  await act(async () => {
-    rejectConversation(new Error('Late failure'));
-  });
-});
-
 test('uses a fallback idempotency key when crypto UUIDs are unavailable', async () => {
   load.mockImplementation(async path => {
     if (path === '/api/admin/support/report-1') return report;
@@ -1351,7 +1284,7 @@ test('uses a fallback idempotency key when crypto UUIDs are unavailable', async 
     value: {},
   });
   try {
-    render(<SupportInbox />);
+    renderWithQueries(<SupportInbox />);
     fireEvent.click(
       await screen.findByRole('button', {
         name: /fictional-reporter · Report a member/,
@@ -1387,7 +1320,7 @@ test('does not submit an empty or already-sending reply', async () => {
         resolveReply = resolve;
       }),
   );
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -1422,7 +1355,7 @@ test('shows an empty thread and appends a newly queued message', async () => {
     return { items: [report], hasMore: false };
   });
   loadConversation.mockResolvedValue({ items: [], page: 1, hasMore: false });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -1470,7 +1403,7 @@ test('collapses quoted text without dropping it and refreshes stored messages', 
     page: 1,
     hasMore: false,
   });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -1500,22 +1433,6 @@ test('collapses quoted text without dropping it and refreshes stored messages', 
   await waitFor(() => expect(loadConversation).toHaveBeenCalledTimes(2));
 });
 
-test('ignores a failed queue request that settles after unmount', async () => {
-  let rejectQueue: (error: Error) => void = () => {};
-  listRequests.mockImplementationOnce(
-    () =>
-      new Promise((_, reject) => {
-        rejectQueue = reject;
-      }),
-  );
-  const view = render(<SupportInbox />);
-  await screen.findByText('Loading…');
-  view.unmount();
-  await act(async () => {
-    rejectQueue(new Error('Late failure'));
-  });
-});
-
 test('decodes support entities once and keeps decoded markup inert', async () => {
   const body =
     'A &quot;fictional topic&quot; &amp; &#39;reply&#39; &#x1F642; &lt;img src=x onerror=alert(1)&gt; <b>plain</b> &amp;quot;';
@@ -1535,7 +1452,7 @@ test('decodes support entities once and keeps decoded markup inert', async () =>
     if (path === '/api/admin/support/report-1') return report;
     return { items: [report], hasMore: false };
   });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   fireEvent.click(
     await screen.findByRole('button', {
       name: /fictional-reporter · Report a member/,
@@ -1559,7 +1476,7 @@ test('filters from every status count while preserving search and category and r
     '/admin/support?category=other&q=fictional&page=3',
   );
   load.mockResolvedValue({ items: [], hasMore: false });
-  render(<SupportInbox />);
+  renderWithQueries(<SupportInbox />);
   for (const [label, status] of [
     ['New', 'new'],
     ['Open', 'open'],
@@ -1594,7 +1511,7 @@ test('filters from every status count while preserving search and category and r
 test('updates the support profile status after flagging and unflagging', async () => {
   load.mockResolvedValue({ ...member, roles: ['user'] });
   vi.mocked(api.setMemberFlag).mockResolvedValue(undefined);
-  render(<SupportMemberPage id="target-1" />);
+  renderWithQueries(<SupportMemberPage id="target-1" />);
   fireEvent.click(
     await screen.findByRole('button', { name: 'Flag for follow-up' }),
   );

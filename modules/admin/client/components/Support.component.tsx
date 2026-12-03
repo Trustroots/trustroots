@@ -3,6 +3,12 @@ import { Select } from '@trustroots/ui/Select';
 import { Input } from '@trustroots/ui/Input';
 import MemberFlag from './MemberFlag.component';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import React, { useEffect, useState } from 'react';
 import { plainText } from '../../../core/client/utils/filters';
 import AdminHeader from './AdminHeader.component';
@@ -27,7 +33,6 @@ import type {
   RepeatedMessageReview,
   SupportMember,
   SupportConversationItem,
-  SupportQueueResponse,
   SupportRequest,
 } from '../api/support.api';
 import { Button } from '@trustroots/ui/Button';
@@ -184,59 +189,42 @@ function Conversation({
   requesterUsername?: string;
   onChange: () => void;
 }) {
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [items, setItems] = useState<SupportConversationItem[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-  const [revision, setRevision] = useState(0);
+  const conversationKey = ['support-conversation', id, page];
+  const conversation = useQuery({
+    queryKey: conversationKey,
+    queryFn: async () => {
+      const result = await api.loadConversation(id, page);
+      return { items: chronological(result.items), hasMore: result.hasMore };
+    },
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+  const items = conversation.data?.items ?? [];
+  const hasMore = conversation.data?.hasMore ?? false;
+  const loading = conversation.isFetching;
+  const failed = conversation.isError;
   const [draft, setDraft] = useState('');
   const [lastAttempt, setLastAttempt] = useState<{
     body: string;
     idempotencyKey: string;
   } | null>(null);
-  const [sending, setSending] = useState(false);
-  const [sendFailed, setSendFailed] = useState(false);
-  const [retrying, setRetrying] = useState<string | null>(null);
-  const [retryFailed, setRetryFailed] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setFailed(false);
-    api
-      .loadConversation(id, page)
-      .then(result => {
-        if (active) {
-          setItems(chronological(result.items));
-          setHasMore(result.hasMore);
-        }
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [id, page, revision]);
+  function updateItems(
+    update: (current: SupportConversationItem[]) => SupportConversationItem[],
+  ) {
+    queryClient.setQueryData<typeof conversation.data>(
+      conversationKey,
+      current => current && { ...current, items: update(current.items) },
+    );
+  }
 
-  async function submitReply(event: React.FormEvent) {
-    event.preventDefault();
-    const body = draft.trim();
-    if (!body || sending) return;
-    setSending(true);
-    setSendFailed(false);
-    const idempotencyKey =
-      lastAttempt?.body === body
-        ? lastAttempt.idempotencyKey
-        : newIdempotencyKey();
-    setLastAttempt({ body, idempotencyKey });
-    try {
-      const message = await api.sendReply(id, body, idempotencyKey);
-      setItems(current =>
+  const sendReply = useMutation({
+    mutationFn: (attempt: { body: string; idempotencyKey: string }) =>
+      api.sendReply(id, attempt.body, attempt.idempotencyKey),
+    onSuccess: message => {
+      updateItems(current =>
         chronological(
           current.some(item => item._id === message._id)
             ? current.map(item => (item._id === message._id ? message : item))
@@ -246,14 +234,46 @@ function Conversation({
       setDraft('');
       setLastAttempt(null);
       onChange();
-    } catch {
-      setSendFailed(true);
-    } finally {
-      setSending(false);
-    }
+    },
+  });
+  const retryDelivery = useMutation({
+    mutationFn: ({
+      item,
+      confirmUncertain,
+    }: {
+      item: SupportConversationItem;
+      confirmUncertain: boolean;
+    }) =>
+      api.retryReply(id, item._id, newIdempotencyKey(), confirmUncertain),
+    onSuccess: (updated, { item }) => {
+      updateItems(current =>
+        current.map(message => (message._id === item._id ? updated : message)),
+      );
+      onChange();
+    },
+  });
+  const sending = sendReply.isPending;
+  const sendFailed = sendReply.isError;
+  const retryingId = retryDelivery.variables?.item._id;
+  const retrying = retryDelivery.isPending ? retryingId : null;
+  const retryFailed = retryDelivery.isError ? retryingId : null;
+
+  function submitReply(event: React.FormEvent) {
+    event.preventDefault();
+    const body = draft.trim();
+    if (!body || sending) return;
+    const attempt = {
+      body,
+      idempotencyKey:
+        lastAttempt?.body === body
+          ? lastAttempt.idempotencyKey
+          : newIdempotencyKey(),
+    };
+    setLastAttempt(attempt);
+    sendReply.mutate(attempt);
   }
 
-  async function retry(item: SupportConversationItem) {
+  function retry(item: SupportConversationItem) {
     const confirmUncertain = item.deliveryState === 'uncertain';
     if (
       confirmUncertain &&
@@ -263,24 +283,7 @@ function Conversation({
     ) {
       return;
     }
-    setRetrying(item._id);
-    setRetryFailed(null);
-    try {
-      const updated = await api.retryReply(
-        id,
-        item._id,
-        newIdempotencyKey(),
-        confirmUncertain,
-      );
-      setItems(current =>
-        current.map(message => (message._id === item._id ? updated : message)),
-      );
-      onChange();
-    } catch {
-      setRetryFailed(item._id);
-    } finally {
-      setRetrying(null);
-    }
+    retryDelivery.mutate({ item, confirmUncertain });
   }
 
   return (
@@ -297,7 +300,7 @@ function Conversation({
           type="button"
           disabled={loading}
           onClick={() => {
-            setRevision(value => value + 1);
+            void conversation.refetch();
             onChange();
           }}
         >
@@ -311,7 +314,7 @@ function Conversation({
       {failed && (
         <div role="alert">
           <p>Unable to load the conversation. Please try again.</p>
-          <Button onClick={() => setRevision(v => v + 1)}>Retry</Button>
+          <Button onClick={() => void conversation.refetch()}>Retry</Button>
         </div>
       )}
       {!loading && !failed && items.length === 0 && <p>No messages yet.</p>}
@@ -383,7 +386,7 @@ function Conversation({
                         <Button
                           variant="link"
                           disabled={retrying === item._id}
-                          onClick={() => void retry(item)}
+                          onClick={() => retry(item)}
                         >
                           {retrying === item._id
                             ? 'Retrying…'
@@ -449,30 +452,18 @@ function Conversation({
 }
 
 function useResource<T>(path: string) {
-  const [data, setData] = useState<T | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [revision, setRevision] = useState(0);
-  useEffect(() => {
-    let active = true;
-    setData(null);
-    setFailed(false);
-    api
-      .load<T>(path)
-      .then(value => {
-        if (active) setData(value);
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [path, revision]);
+  const queryClient = useQueryClient();
+  const queryKey = ['support-resource', path];
+  const { data, isError, refetch } = useQuery({
+    queryKey,
+    queryFn: () => api.load<T>(path),
+    retry: false,
+  });
   return {
-    data,
-    setData,
-    failed,
-    reload: () => setRevision(value => value + 1),
+    data: data ?? null,
+    setData: (value: T) => queryClient.setQueryData(queryKey, value),
+    failed: isError,
+    reload: () => void refetch(),
   };
 }
 
@@ -786,27 +777,20 @@ function RequestDetails({
   const [kind, setKind] = useState<
     'messages' | 'experiences' | 'repeated' | null
   >(null);
-  const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const statusChange = useMutation({
+    mutationFn: (nextStatus: SupportStatus) => api.setStatus(id, nextStatus),
+    onSuccess: () => {
+      reload();
+      onChange();
+    },
+  });
+  const saving = statusChange.isPending;
+  const saveFailed = statusChange.isError;
   if (!report) return <ResourceState failed={failed} />;
   const status = normaliseSupportStatus(report.status);
 
-  async function toggleStatus() {
-    const nextStatus: SupportStatus = status === 'solved' ? 'open' : 'solved';
-    await changeStatus(nextStatus);
-  }
-  async function changeStatus(status: SupportStatus) {
-    setSaving(true);
-    setSaveFailed(false);
-    try {
-      await api.setStatus(id, status);
-      reload();
-      onChange();
-    } catch {
-      setSaveFailed(true);
-    } finally {
-      setSaving(false);
-    }
+  function toggleStatus() {
+    statusChange.mutate(status === 'solved' ? 'open' : 'solved');
   }
   const linked =
     report.category === 'reportMember' && report.user && report.reportedUser;
@@ -878,7 +862,7 @@ function RequestDetails({
           value={status}
           disabled={saving}
           onChange={event =>
-            void changeStatus(event.target.value as SupportStatus)
+            statusChange.mutate(event.target.value as SupportStatus)
           }
         >
           {SUPPORT_STATUSES.map(value => (
@@ -993,27 +977,21 @@ function RequestDetails({
 
 function MemberSearch() {
   const [search, setSearch] = useState('');
-  const [members, setMembers] = useState<SupportMember[]>([]);
-  const [failed, setFailed] = useState(false);
-  const [searched, setSearched] = useState(false);
-  const [pending, setPending] = useState(false);
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setFailed(false);
-    setSearched(false);
-    setMembers([]);
-    setPending(true);
-    try {
+  const memberSearch = useMutation({
+    mutationFn: async (query: string) => {
       const results = await api.load<SupportMember[]>(
-        `/api/admin/support-members?search=${encodeURIComponent(search)}`,
+        `/api/admin/support-members?search=${encodeURIComponent(query)}`,
       );
-      setMembers(Array.isArray(results) ? results : []);
-      setSearched(true);
-    } catch {
-      setFailed(true);
-    } finally {
-      setPending(false);
-    }
+      return Array.isArray(results) ? results : [];
+    },
+  });
+  const members = memberSearch.data ?? [];
+  const failed = memberSearch.isError;
+  const searched = memberSearch.isSuccess;
+  const pending = memberSearch.isPending;
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    memberSearch.mutate(search);
   }
   return (
     <section
@@ -1072,27 +1050,21 @@ function SupportModerationActions({
   onChanged: () => void;
 }) {
   const [role, setRole] = useState<'shadowban' | 'suspended' | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const addRole = useMutation({
+    mutationFn: (roleToAdd: NonNullable<typeof role>) =>
+      setUserRole(member._id, roleToAdd, 'add'),
+    onSuccess: () => {
+      setRole(null);
+      onChanged();
+    },
+  });
+  const saving = addRole.isPending;
+  const failed = addRole.isError;
   const label = role === 'suspended' ? 'Suspend' : 'Shadowban';
 
   function close() {
-    setFailed(false);
+    addRole.reset();
     setRole(null);
-  }
-
-  async function confirm(roleToAdd: NonNullable<typeof role>) {
-    setSaving(true);
-    setFailed(false);
-    try {
-      await setUserRole(member._id, roleToAdd, 'add');
-      setRole(null);
-      onChanged();
-    } catch {
-      setFailed(true);
-    } finally {
-      setSaving(false);
-    }
   }
 
   return (
@@ -1131,7 +1103,7 @@ function SupportModerationActions({
             <Button
               intent="danger"
               disabled={saving}
-              onClick={() => void confirm(role)}
+              onClick={() => addRole.mutate(role)}
             >
               {saving ? 'Updating…' : label}
             </Button>
@@ -1192,7 +1164,7 @@ export function SupportMemberPage({ id }: { id: string }) {
             <UserState user={member} />
             {canModerate && (
               <SupportModerationActions
-                key={member._id}
+                key={`moderation-${member._id}`}
                 member={member}
                 onChanged={reload}
               />
@@ -1239,10 +1211,29 @@ export default function SupportInbox() {
   );
   const navigate = useNavigate();
   const [searchDraft, setSearchDraft] = useState(location.q);
-  const [data, setData] = useState<SupportQueueResponse | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [revision, setRevision] = useState(0);
+  const {
+    data,
+    isError: failed,
+    refetch,
+  } = useQuery({
+    queryKey: [
+      'support-requests',
+      location.status,
+      location.category,
+      location.page,
+      location.q,
+    ],
+    queryFn: () =>
+      api.listRequests({
+        status: location.status,
+        category: location.category || undefined,
+        page: location.page,
+        q: location.q || undefined,
+      }),
+    retry: false,
+  });
   const selected = location.requestId;
+  const reloadQueue = () => void refetch();
 
   useEffect(() => {
     if (searchDraft === location.q) return undefined;
@@ -1251,28 +1242,6 @@ export default function SupportInbox() {
     }, 300);
     return () => window.clearTimeout(timer);
   }, [location.q, searchDraft]);
-
-  useEffect(() => {
-    let active = true;
-    setData(null);
-    setFailed(false);
-    api
-      .listRequests({
-        status: location.status,
-        category: location.category || undefined,
-        page: location.page,
-        q: location.q || undefined,
-      })
-      .then(value => {
-        if (active) setData(value);
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [location.status, location.category, location.page, location.q, revision]);
 
   function updateLocation(patch: Partial<InboxLocation>, replace = false) {
     const next = { ...location, ...patch };
@@ -1284,10 +1253,6 @@ export default function SupportInbox() {
         ? '/admin/support/requests/$requestId'
         : '/admin/support',
     });
-  }
-
-  function reloadQueue() {
-    setRevision(value => value + 1);
   }
 
   const start = data?.items.length ? (data.page - 1) * 50 + 1 : 0;
