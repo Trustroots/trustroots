@@ -10,11 +10,11 @@ import {
 } from '@testing-library/react';
 
 import '@/config/client/i18n';
-import ReactApp from '@/layers/shell/client/ReactApp';
-import { createAppRouter } from '@/layers/shell/client/router';
-import { Route as rootRoute } from '@/layers/shell/client/routes/__root';
-import { Route as RulesRoute } from '@/layers/shell/client/routes/rules';
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import ReactApp from '@/apps/web/src/ReactApp';
+import { createAppRouter } from '@/apps/web/src/router';
+import { Route as rootRoute } from '@/apps/web/src/routes/__root';
+import { Route as RulesRoute } from '@/apps/web/src/routes/rules';
+import { AppProviders } from '@/apps/web/src/AppProviders';
 import type { BootstrapData } from '@trustroots/core/app-context';
 import * as usersApi from '@/modules/users/client/api/users.api';
 import * as messagesApi from '@/modules/messages/client/api/messages.api';
@@ -214,7 +214,7 @@ vi.mock(
   },
 );
 
-vi.mock('@/layers/shell/client/components/AppHeader.component', async () => {
+vi.mock('@/apps/web/src/components/AppHeader.component', async () => {
   const React = await vi.importActual<typeof import('react')>('react');
 
   function MockAppHeader({ user }: { user?: AuthUser | null }) {
@@ -224,7 +224,7 @@ vi.mock('@/layers/shell/client/components/AppHeader.component', async () => {
   return { default: MockAppHeader };
 });
 
-vi.mock('@/layers/shell/client/ReactFooter', async () => {
+vi.mock('@/apps/web/src/ReactFooter', async () => {
   const React = await vi.importActual<typeof import('react')>('react');
 
   function MockReactFooter() {

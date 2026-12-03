@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 function check(t: TestContext, source: string): SpawnSyncReturns<string> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'internal-links-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const shell = path.join(root, 'layers/shell/client');
+  const shell = path.join(root, 'apps/web/src');
   const routes = path.join(shell, 'routes');
   fs.mkdirSync(routes, { recursive: true });
   fs.writeFileSync(

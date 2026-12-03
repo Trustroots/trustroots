@@ -1,7 +1,7 @@
 import '@/config/client/i18n';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import LegacyAndroidUpgradeNotice from '@/layers/shell/client/components/LegacyAndroidUpgradeNotice';
+import LegacyAndroidUpgradeNotice from '@/apps/web/src/components/LegacyAndroidUpgradeNotice';
 
 function signalReady() {
   document.dispatchEvent(

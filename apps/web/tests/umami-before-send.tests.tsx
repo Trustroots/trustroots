@@ -9,8 +9,8 @@ import {
   type UmamiPayload,
 } from '@trustroots/analytics/client';
 
-import { routeTemplate } from '@/layers/shell/client/route-options';
-import { createAppRouter } from '@/layers/shell/client/router';
+import { routeTemplate } from '@/apps/web/src/route-options';
+import { createAppRouter } from '@/apps/web/src/router';
 
 const router = createAppRouter();
 const templateFor = (pathname: string) => routeTemplate(router, pathname);

@@ -167,7 +167,7 @@ function clientFiles(directory: string): string[] {
 }
 
 const routeIds = new Map<string, Set<string>>();
-for (const file of clientFiles(path.join(root, 'layers/shell/client/routes'))) {
+for (const file of clientFiles(path.join(root, 'apps/web/src/routes'))) {
   const routeFile = readSource(file);
   let routePath: string | undefined;
   let files: string[] = [];
@@ -210,7 +210,7 @@ function matchRoutePath(pathname: string): string | undefined {
 }
 
 const errors: string[] = [];
-const shellFile = path.join(root, 'layers/shell/client/ReactAppShell.tsx');
+const shellFile = path.join(root, 'apps/web/src/ReactAppShell.tsx');
 const shellIds = fs.existsSync(shellFile)
   ? readSource(shellFile).ids
   : new Set();

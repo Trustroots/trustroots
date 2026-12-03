@@ -33,7 +33,7 @@
         // TanStack Start's client and router entries, named in
         // vite.config.mts relative to its srcDirectory.
         "config/vite/react-main.tsx",
-        "layers/shell/client/start-router.tsx",
+        "apps/web/src/start-router.tsx",
         // Playwright's setup project matches this with a regular expression,
         // which Knip can't expand.
         "tests/e2e/setup/auth.setup.mts",
