@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import Daily from '@/modules/admin/client/components/SparkpostDaily.component';
 import * as api from '@/modules/admin/client/api/sparkpost.api';
 vi.mock('@/modules/admin/client/api/sparkpost.api');
@@ -51,7 +52,7 @@ it('groups message events across pages and links the recipient account', async (
       capped: false,
       events: [{ ...event, type: 'delivery' }],
     });
-  render(<Daily date="2026-10-30" />);
+  renderWithQueries(<Daily date="2026-10-30" />);
   fireEvent.click(
     await screen.findByRole('button', { name: 'Load more events' }),
   );
@@ -66,7 +67,7 @@ it('selects all displayed eligible events, reviews recipients and reports queue 
   mocked.sendRecovery.mockResolvedValue({
     results: [{ key: candidate.key, status: 'Queued for delivery' }],
   });
-  render(<Daily date="2026-10-30" />);
+  renderWithQueries(<Daily date="2026-10-30" />);
   fireEvent.click(
     await screen.findByLabelText('Select all eligible events on this page'),
   );
@@ -96,7 +97,7 @@ it('keeps completed recoveries unselectable and handles request errors visibly',
     more: true,
     candidates: [{ ...candidate, status: 'queued' }],
   });
-  render(<Daily date="2026-10-30" />);
+  renderWithQueries(<Daily date="2026-10-30" />);
   await screen.findByText('queued');
   expect(
     screen.getByLabelText('Select all eligible events on this page'),
@@ -133,7 +134,7 @@ it('handles individual selection, cancel, uncertain sends and paging without ass
     candidates: [candidate],
   });
   mocked.sendRecovery.mockRejectedValue(new Error('uncertain'));
-  render(<Daily date="2026-10-30" />);
+  renderWithQueries(<Daily date="2026-10-30" />);
   await screen.findByText('No unique current account match');
   expect(screen.getAllByText('Not supplied').length).toBeGreaterThan(0);
   const select = screen.getByLabelText(
@@ -167,58 +168,22 @@ it('handles individual selection, cancel, uncertain sends and paging without ass
 });
 it('shows failed candidate loads', async () => {
   mocked.getRecoveryDay.mockRejectedValue(new Error('failed'));
-  render(<Daily date="2026-10-30" />);
+  renderWithQueries(<Daily date="2026-10-30" />);
   await screen.findByText('Could not load recovery candidates.');
 });
-
-it.each(['resolve', 'reject'] as const)(
-  'ignores late %s after leaving the day',
-  async outcome => {
-    let finishEvents!: (
-      value: import('@/modules/admin/shared/sparkpost').SparkpostEvents,
-    ) => void;
-    let failEvents!: (error: Error) => void;
-    let finishDay!: (
-      value: import('@/modules/admin/shared/sparkpost').RecoveryDay,
-    ) => void;
-    let failDay!: (error: Error) => void;
-    mocked.getSparkpostEvents.mockReturnValue(
-      new Promise((yes, no) => {
-        finishEvents = yes;
-        failEvents = no;
-      }),
-    );
-    mocked.getRecoveryDay.mockReturnValue(
-      new Promise((yes, no) => {
-        finishDay = yes;
-        failDay = no;
-      }),
-    );
-    const view = render(<Daily date="2026-10-30" />);
-    view.unmount();
-    if (outcome === 'resolve') {
-      finishEvents({ date: '2026-10-30', capped: false, events: [] });
-      finishDay({ page: 1, more: false, candidates: [] });
-    } else {
-      failEvents(new Error('late'));
-      failDay(new Error('late'));
-    }
-    await Promise.resolve();
-  },
-);
 it('shows an empty application page and preserves an unexpected result identifier', async () => {
   mocked.getRecoveryDay.mockResolvedValueOnce({
     page: 1,
     more: false,
     candidates: [],
   });
-  const view = render(<Daily date="2026-10-30" />);
+  const view = renderWithQueries(<Daily date="2026-10-30" />);
   await screen.findByText('No eligible application events on this page.');
   view.unmount();
   mocked.sendRecovery.mockResolvedValue({
     results: [{ key: 'unexpected-result', status: 'Skipped' }],
   });
-  render(<Daily date="2026-10-30" />);
+  renderWithQueries(<Daily date="2026-10-30" />);
   fireEvent.click(
     await screen.findByLabelText('Select all eligible events on this page'),
   );

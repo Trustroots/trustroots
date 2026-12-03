@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import React, { useState } from 'react';
 import { Button } from '@trustroots/ui/Button';
 import { load, type Page, type SupportMember } from '../api/support.api';
 import AdminHeader from './AdminHeader.component';
@@ -10,23 +11,14 @@ type FlaggedMember = Pick<
 
 export default function FlaggedMembers() {
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<Page<FlaggedMember> | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let active = true;
-    setData(null);
-    setFailed(false);
-    load<Page<FlaggedMember>>(`/api/admin/support-flagged-members?page=${page}`)
-      .then(result => {
-        if (active) setData(result);
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [page]);
+  const { data, isError: failed } = useQuery({
+    queryKey: ['admin-flagged-members', page],
+    queryFn: () =>
+      load<Page<FlaggedMember>>(
+        `/api/admin/support-flagged-members?page=${page}`,
+      ),
+    retry: false,
+  });
   return (
     <>
       <AdminHeader />
