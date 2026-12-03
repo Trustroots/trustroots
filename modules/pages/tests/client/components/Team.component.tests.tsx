@@ -1,5 +1,6 @@
 import React, { type PropsWithChildren } from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import '@/config/client/i18n';
 import Team from '@/modules/pages/client/components/Team.component';
@@ -37,7 +38,7 @@ describe('<Team />', () => {
       ],
     });
 
-    render(<Team user={loggedInUser} />);
+    renderWithQueries(<Team user={loggedInUser} />);
 
     expect(await screen.findByRole('link', { name: /Alex/ })).toHaveAttribute(
       'href',
@@ -65,7 +66,7 @@ describe('<Team />', () => {
     );
     getVolunteersMock.mockReturnValueOnce(pending);
 
-    render(<Team user={loggedInUser} />);
+    renderWithQueries(<Team user={loggedInUser} />);
 
     expect(await screen.findByText('Wait a moment…')).toBeInTheDocument();
 
@@ -85,7 +86,7 @@ describe('<Team />', () => {
   it('shows a join button for logged-out visitors', async () => {
     getVolunteersMock.mockResolvedValueOnce({ volunteers: [], alumni: [] });
 
-    render(<Team user={null} />);
+    renderWithQueries(<Team user={null} />);
 
     await waitFor(() => expect(getVolunteersMock).toHaveBeenCalled());
 
@@ -100,7 +101,7 @@ describe('<Team />', () => {
       alumni: [{ _id: 'alumni-2', username: 'sample-alumnus' }],
     });
 
-    render(<Team user={null} />);
+    renderWithQueries(<Team user={null} />);
 
     expect(
       await screen.findByRole('link', { name: /sample-helper/ }),

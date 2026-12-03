@@ -3,34 +3,25 @@ import { Trans, useTranslation } from 'react-i18next';
 import { Button } from '@trustroots/ui/Button';
 import { ButtonGroup } from '@trustroots/ui/ButtonGroup';
 import type { PageTranslator, PageUser } from '../types';
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 
 // Internal dependencies
-import { getVolunteers, type Volunteer } from '../api/volunteers.api';
+import { getVolunteers } from '../api/volunteers.api';
 import ManifestoBoard from './ManifestoBoard.component';
 import LoadingIndicator from '@/modules/core/client/components/LoadingIndicator';
 
 export default function Team({ user }: { user?: PageUser | null }) {
   const { t: rawT } = useTranslation('pages');
   const t = rawT as unknown as PageTranslator;
-  const [isFetching, setIsFetching] = useState(false);
-  const [volunteers, setVolunteers] = useState<Volunteer[]>([]);
-  const [alumni, setAlumni] = useState<Volunteer[]>([]);
-
-  async function fetchVolunteers() {
-    setIsFetching(true);
-    try {
-      const { volunteers, alumni } = await getVolunteers();
-      setVolunteers(volunteers);
-      setAlumni(alumni);
-    } finally {
-      setIsFetching(false);
-    }
-  }
-
-  useEffect(() => {
-    fetchVolunteers();
-  }, []);
+  const {
+    data: { volunteers, alumni } = { volunteers: [], alumni: [] },
+    isFetching,
+  } = useQuery({
+    queryKey: ['team-volunteers'],
+    queryFn: getVolunteers,
+    retry: false,
+  });
 
   return (
     <>
