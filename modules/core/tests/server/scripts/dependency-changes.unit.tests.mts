@@ -53,6 +53,60 @@ interface WorkflowJob {
   steps: WorkflowStep[];
 }
 
+/**
+ * Creates a Git repository holding one commit per entry (a `null` file
+ * content deletes the file) and returns the commit SHAs in order. A single
+ * fast-import run keeps this to two Git processes: spawning one per commit
+ * step made these tests slow enough to time out on busy CI runners.
+ */
+function fixtureRepository(commits: Record<string, string | null>[]) {
+  const directory = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'fictional-dependency-git-'),
+  );
+  const marks = path.join(directory, '.git', 'fixture-marks');
+  const git = (args: string[], input?: string) =>
+    execFileSync('git', args, {
+      cwd: directory,
+      input,
+      env: {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: os.devNull,
+        GIT_CONFIG_NOSYSTEM: '1',
+      },
+    });
+  git(['init', '-q', '-b', 'main']);
+  git(
+    ['fast-import', '--quiet', `--export-marks=${marks}`],
+    commits
+      .map(
+        (files, index) =>
+          `commit refs/heads/main\nmark :${index + 1}\n` +
+          'committer Fixture Member <fixture@example.test> 1780000000 +0000\n' +
+          'data 7\nFixture\n' +
+          Object.entries(files)
+            .map(([name, content]) =>
+              content === null
+                ? `D ${name}\n`
+                : `M 100644 inline ${name}\ndata ${Buffer.byteLength(content)}\n${content}\n`,
+            )
+            .join('') +
+          '\n',
+      )
+      .join(''),
+  );
+  const shas = Object.fromEntries(
+    fs
+      .readFileSync(marks, 'utf8')
+      .trim()
+      .split('\n')
+      .map(line => line.split(' ')),
+  );
+  return {
+    directory,
+    shas: commits.map((_files, index) => shas[`:${index + 1}`] as string),
+  };
+}
+
 describe('PR dependency summaries', () => {
   const before = {
     manifest: {
@@ -190,54 +244,24 @@ describe('PR dependency summaries', () => {
     }
   });
   it('compares commits with missing manifest and lockfile inventories', () => {
-    const directory = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'fictional-dependency-git-'),
-    );
-    const git = (args: string[]) =>
-      execFileSync('git', args, {
-        cwd: directory,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      }).trim();
-    try {
-      git(['init', '-b', 'main']);
-      fs.writeFileSync(
-        path.join(directory, 'README.md'),
-        'Fixture repository\n',
-      );
-      const commit = () => {
-        git(['add', '.']);
-        git([
-          '-c',
-          'user.name=Fixture Member',
-          '-c',
-          'user.email=fixture@example.test',
-          'commit',
-          '-m',
-          'Fixture',
-        ]);
-        return git(['rev-parse', 'HEAD']);
-      };
-      const base = commit();
-      fs.writeFileSync(
-        path.join(directory, 'package.json'),
-        JSON.stringify({ dependencies: { fictional: '1' } }),
-      );
-      fs.writeFileSync(
-        path.join(directory, 'package-lock.json'),
-        JSON.stringify({
+    const { directory, shas } = fixtureRepository([
+      { 'README.md': 'Fixture repository\n' },
+      {
+        'package.json': JSON.stringify({ dependencies: { fictional: '1' } }),
+        'package-lock.json': JSON.stringify({
           packages: { 'node_modules/fictional': { version: '1' } },
         }),
-      );
-      const head = commit();
+      },
+      { 'package.json': null, 'package-lock.json': null },
+    ]);
+    const [base, head, removed] = shas;
+    try {
       assert.strictEqual(
         collectDependencyChanges(base, head, directory)[0].added,
         1,
       );
-      fs.unlinkSync(path.join(directory, 'package.json'));
-      fs.unlinkSync(path.join(directory, 'package-lock.json'));
       assert.strictEqual(
-        collectDependencyChanges(head, commit(), directory)[2].removed,
+        collectDependencyChanges(head, removed, directory)[2].removed,
         1,
       );
       assert.throws(
@@ -289,48 +313,24 @@ describe('PR dependency summaries', () => {
     );
   });
   it('reads resolved entries from a pnpm lockfile and treats version changes as updates', () => {
-    const directory = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'fictional-pnpm-git-'),
-    );
-    const git = (args: string[]) =>
-      execFileSync('git', args, {
-        cwd: directory,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      }).trim();
-    const commit = () => {
-      git(['add', '.']);
-      git([
-        '-c',
-        'user.name=Fixture Member',
-        '-c',
-        'user.email=fixture@example.test',
-        'commit',
-        '-m',
-        'Fixture',
-      ]);
-      return git(['rev-parse', 'HEAD']);
-    };
     const lockfile = (packages: string) =>
       `lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n      fictional:\n        specifier: 1.0.0\n        version: 1.0.0\n\npackages:\n\n${packages}\nsnapshots:\n\n  fictional@1.0.0: {}\n`;
-    try {
-      git(['init', '-b', 'main']);
-      fs.writeFileSync(
-        path.join(directory, 'pnpm-lock.yaml'),
-        lockfile(
+    const { directory, shas } = fixtureRepository([
+      {
+        'pnpm-lock.yaml': lockfile(
           "  fictional@1.0.0:\n    resolution: {integrity: sha512-x}\n\n  '@example/scoped@2.0.0':\n    resolution: {integrity: sha512-y}\n",
         ),
-      );
-      const base = commit();
-      fs.writeFileSync(
-        path.join(directory, 'pnpm-lock.yaml'),
-        lockfile(
+      },
+      {
+        'pnpm-lock.yaml': lockfile(
           "  fictional@1.0.0:\n    resolution: {integrity: sha512-x}\n\n  fictional@2.0.0:\n    resolution: {integrity: sha512-z}\n\n  '@example/scoped@2.0.0':\n    resolution: {integrity: sha512-y}\n\n  added@1.0.0:\n    resolution: {integrity: sha512-w}\n",
         ),
-      );
+      },
+    ]);
+    try {
       const [, , resolved] = collectDependencyChanges(
-        base,
-        commit(),
+        shas[0],
+        shas[1],
         directory,
       ) as DependencyGroup[];
       assert.deepStrictEqual(
@@ -348,7 +348,6 @@ describe('PR dependency summaries', () => {
       fs.rmSync(directory, { recursive: true, force: true });
     }
   });
-
   it('inventories the real packages in a pnpm virtual store once, ignoring symlinks', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fictional-pnpm-'));
     try {
