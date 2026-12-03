@@ -2417,8 +2417,6 @@ describe('Profile controller unit tests', () => {
       profile.extSitesCS = 'fictional-member';
       profile.extSitesCouchers = 'fictional-member';
       profile.extSitesWS = 'fictional-member';
-      profile.mastodonProfileUrl =
-        'https://social.example.org/@fictional_member';
       profile.extSitesServas = 'household/fictional-host';
       profile.extSitesHitchwikiMaps = 'fictional-hiker';
       profile.extSitesHitchwiki = 'fictional-editor';
@@ -2439,7 +2437,6 @@ describe('Profile controller unit tests', () => {
       (sanitized.extSitesCS === undefined).should.be.true();
       (sanitized.extSitesCouchers === undefined).should.be.true();
       (sanitized.extSitesWS === undefined).should.be.true();
-      (sanitized.mastodonProfileUrl === undefined).should.be.true();
       (sanitized.extSitesServas === undefined).should.be.true();
       (sanitized.extSitesHitchwikiMaps === undefined).should.be.true();
       (sanitized.extSitesHitchwiki === undefined).should.be.true();

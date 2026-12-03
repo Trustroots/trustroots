@@ -10,6 +10,10 @@ import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import { finalizeEvent, getPublicKey, nip19 } from 'nostr-tools';
 
 import assert from 'node:assert/strict';
+import {
+  mastodonProfileResponses,
+  stubMastodonRemote,
+} from '../fixtures/mastodon-remote.testutil.mts';
 
 type UserRecord =
   import('../../../../testutils/server/model-contracts.mts').UserRecord;
@@ -207,24 +211,48 @@ describe('User profile CRUD tests', function () {
     const profilePath = '/api/users/' + user.username;
     await agent.post('/api/auth/signin').send(credentials).expect(200);
 
-    const saved = await agent
-      .put('/api/users')
-      .send({
-        mastodonProfileUrl: '  ' + mastodonProfileUrl + '  ',
-      })
-      .expect(200);
-    assert.equal(saved.body.mastodonProfileUrl, mastodonProfileUrl);
+    const remote = stubMastodonRemote(...mastodonProfileResponses(), {
+      status: 404,
+    });
+    try {
+      const saved = await agent
+        .put('/api/users')
+        .send({ mastodonProfileUrl: '  ' + mastodonProfileUrl + '  ' })
+        .expect(200);
+      assert.equal(saved.body.mastodonProfileUrl, mastodonProfileUrl);
 
-    const unrelated = await agent
-      .put('/api/users')
-      .send({ tagline: 'Fictional tagline' })
-      .expect(200);
-    assert.equal(unrelated.body.mastodonProfileUrl, mastodonProfileUrl);
-    for (const invalid of [42, mastodonProfileUrl + '/123']) {
+      const unrelated = await agent
+        .put('/api/users')
+        .send({ tagline: 'Fictional tagline' })
+        .expect(200);
+      assert.equal(unrelated.body.mastodonProfileUrl, mastodonProfileUrl);
+      await agent.put('/api/users').send({ mastodonProfileUrl }).expect(200);
+      sinon.assert.calledTwice(remote.get);
+
       await agent
         .put('/api/users')
-        .send({ mastodonProfileUrl: invalid })
-        .expect(400);
+        .send({
+          mastodonProfileUrl: 'https://other.example.org/@fictional_member',
+          tagline: 'This change must also be rejected',
+        })
+        .expect(400)
+        .expect({
+          message:
+            'We could not verify this Mastodon profile. Check the URL and try again.',
+        });
+      for (const invalid of [42, mastodonProfileUrl + '/123']) {
+        await agent
+          .put('/api/users')
+          .send({ mastodonProfileUrl: invalid })
+          .expect(400)
+          .expect({
+            message:
+              'Enter a Mastodon profile URL like https://social.example.org/@username.',
+          });
+      }
+      sinon.assert.calledThrice(remote.get);
+    } finally {
+      remote.restore();
     }
 
     const viewer = request.agent(app);
@@ -237,13 +265,19 @@ describe('User profile CRUD tests', function () {
       .expect(200);
     const viewed = await viewer.get(profilePath).expect(200);
     assert.equal(viewed.body.mastodonProfileUrl, mastodonProfileUrl);
+    assert.equal(viewed.body.tagline, 'Fictional tagline');
+
+    user2.roles = ['user', 'shadowban'];
+    await user2.save();
+    const restricted = await viewer.get(profilePath).expect(200);
+    assert.equal(restricted.body.mastodonProfileUrl, undefined);
 
     const cleared = await agent
       .put('/api/users')
       .send({ mastodonProfileUrl: '' })
       .expect(200);
     assert.equal(cleared.body.mastodonProfileUrl, '');
-    const viewedAfterClear = await viewer.get(profilePath).expect(200);
+    const viewedAfterClear = await agent.get(profilePath).expect(200);
     assert.equal(viewedAfterClear.body.mastodonProfileUrl, '');
   });
 

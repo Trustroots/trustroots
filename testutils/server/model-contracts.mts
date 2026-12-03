@@ -49,7 +49,6 @@ export interface UserRecord {
   extSitesCS?: string;
   extSitesWS?: string;
   extSitesServas?: string;
-  mastodonProfileUrl?: string;
   extSitesHitchwikiMaps?: string;
   extSitesHitchwiki?: string;
   avatarSource?: string;

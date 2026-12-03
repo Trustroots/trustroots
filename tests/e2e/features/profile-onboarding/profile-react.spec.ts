@@ -560,26 +560,33 @@ test('a member can save and clear Hitchwiki and Hitchwiki Maps links independent
   }
 });
 
-test('member saves, views and clears a Mastodon profile link', async ({
+test('member can view and clear a saved Mastodon profile link after a verification failure', async ({
   page,
   request,
 }, testInfo) => {
   annotateFeature(testInfo, 'profile.edit-networks', [
     'Networks edit form is reachable.',
   ]);
-  const member = SEEDED_MEMBERS[0];
+  const member = createUser();
+  await registerViaApi(request, member);
   const url = 'https://social.example.org/@fictional_member';
+  await updateUserByUsername(member.username, {
+    $set: { mastodonProfileUrl: url },
+  });
   await signInViaApi(page, request, member);
   await page.goto('/profile/edit/networks');
   const field = page.getByLabel('Mastodon profile URL');
   const save = page.getByRole('button', { name: 'Save', exact: true });
   const status = page.getByRole('status');
-  await field.fill(url);
+  await expect(field).toHaveValue(url);
   await expect(
     page.getByRole('link', { name: 'Open profile' }),
   ).toHaveAttribute('href', url);
+  await field.fill('https://127.0.0.1/@fictional_member');
   await save.click();
-  await expect(status).toHaveText('Hospitality networks updated.');
+  await expect(status).toHaveText(
+    'We could not verify this Mastodon profile. Check the URL and try again.',
+  );
   await page.reload();
   await expect(field).toHaveValue(url);
 

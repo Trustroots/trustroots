@@ -38,6 +38,7 @@ import {
   proofError,
 } from '../services/nostr-proof.server.service.mts';
 import { normaliseMastodonProfileUrl } from '../../shared/mastodon-profile.ts';
+import { verifyMastodonProfile } from '../services/mastodon-profile.server.service.mts';
 import validator from 'validator';
 import type {
   ProfilePayload,
@@ -148,15 +149,16 @@ service.update = function (req, res) {
       message: 'Please enter a valid email address.',
     });
   }
-  if (Object.hasOwn(req.body, 'mastodonProfileUrl')) {
-    const url = normaliseMastodonProfileUrl(req.body.mastodonProfileUrl);
-    if (url === undefined) {
+  const hasMastodonUpdate = Object.hasOwn(req.body, 'mastodonProfileUrl');
+  const mastodonUrl = normaliseMastodonProfileUrl(req.body.mastodonProfileUrl);
+  if (hasMastodonUpdate) {
+    if (mastodonUrl === undefined) {
       return res.status(400).send({
         message:
           'Enter a Mastodon profile URL like https://social.example.org/@username.',
       });
     }
-    req.body.mastodonProfileUrl = url;
+    req.body.mastodonProfileUrl = mastodonUrl;
   }
   let authenticatedUser = req.user;
   if (
@@ -288,6 +290,18 @@ service.update = function (req, res) {
   }
 
   async function updateProfile(): Promise<void> {
+    if (
+      mastodonUrl &&
+      mastodonUrl !== authenticatedUser.mastodonProfileUrl &&
+      !(await verifyMastodonProfile(mastodonUrl))
+    ) {
+      res.status(400).send({
+        message:
+          'We could not verify this Mastodon profile. Check the URL and try again.',
+      });
+      return;
+    }
+
     if (requestedEmail && requestedEmail !== authenticatedUser.email) {
       // Stryker disable MethodExpression,ArrowFunction: Mongoose lowercases email and emailTemporary filters itself (lowercase: true), and a failed lookup resolving to undefined instead of null still finds no other member
       const emailUser = await User.findOne(
