@@ -1,6 +1,7 @@
 import { Textarea } from '@trustroots/ui/Textarea';
 import { Input } from '@trustroots/ui/Input';
-import React, { useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useRef, useState } from 'react';
 import { Button } from '@trustroots/ui/Button';
 import {
   Modal,
@@ -65,33 +66,23 @@ interface ServiceProfileStatus {
 }
 
 function NostrServiceProfile() {
-  const [publishing, setPublishing] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
-  const [checks, setChecks] = useState<{
-    service: ServiceProfileStatus | null;
-    nip05: string;
-    checkedAt: Date;
-  }>();
-  const [checking, setChecking] = useState(true);
-  const [refresh, setRefresh] = useState(0);
-
-  function refreshStatus() {
-    setChecking(true);
-    setRefresh(previous => previous + 1);
-  }
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const options = { signal: controller.signal, timeout: 12_000 };
-    void Promise.allSettled([
-      http.get<ServiceProfileStatus>(serviceProfileUrl, options),
-      http.get<{ names?: { _?: string } }>(
-        '/.well-known/nostr.json?name=_',
-        options,
-      ),
-    ]).then(([serviceResult, nip05Result]) => {
-      if (controller.signal.aborted) return;
+  const {
+    data: checks,
+    isFetching: checking,
+    refetch,
+  } = useQuery({
+    queryKey: ['admin-nostr-service-profile'],
+    queryFn: async ({ signal }) => {
+      const options = { signal, timeout: 12_000 };
+      const [serviceResult, nip05Result] = await Promise.allSettled([
+        http.get<ServiceProfileStatus>(serviceProfileUrl, options),
+        http.get<{ names?: { _?: string } }>(
+          '/.well-known/nostr.json?name=_',
+          options,
+        ),
+      ]);
       const service =
         serviceResult.status === 'fulfilled' ? serviceResult.value.data : null;
       let nip05 = 'Lookup failed';
@@ -107,21 +98,18 @@ function NostrServiceProfile() {
               : 'Does not match the signing key';
         }
       }
-      setChecks({ service, nip05, checkedAt: new Date() });
-      setChecking(false);
-    });
-    return () => controller.abort();
-  }, [refresh]);
-
-  async function publish() {
-    setPublishing(true);
-    setStatus('');
-    setError('');
-    try {
-      await http.post(serviceProfileUrl);
+      return { service, nip05, checkedAt: new Date() };
+    },
+    retry: false,
+  });
+  const refreshStatus = () => void refetch();
+  const publishProfile = useMutation({
+    mutationFn: () => http.post(serviceProfileUrl),
+    onSuccess: () => {
       setStatus('Trustroots profile published.');
       refreshStatus();
-    } catch (cause) {
+    },
+    onError: cause => {
       const response = getErrorResponse(cause);
       const reference = response?.data?.ray_id ?? response?.headers?.['cf-ray'];
       const fallback =
@@ -134,10 +122,9 @@ function NostrServiceProfile() {
           ? `${message} Request reference ${reference}.`
           : message,
       );
-    } finally {
-      setPublishing(false);
-    }
-  }
+    },
+  });
+  const publishing = publishProfile.isPending;
 
   return (
     <section aria-labelledby="nostr-service-profile">
@@ -196,7 +183,11 @@ function NostrServiceProfile() {
       <Button
         type="button"
         disabled={publishing}
-        onClick={() => void publish()}
+        onClick={() => {
+          setStatus('');
+          setError('');
+          publishProfile.mutate();
+        }}
       >
         {publishing ? 'Publishing…' : 'Publish Trustroots profile'}
       </Button>
@@ -207,7 +198,17 @@ function NostrServiceProfile() {
 }
 
 export default function AdminNostr() {
-  const [notes, setNotes] = useState<FeaturedNostrNote[] | null>(null);
+  const queryClient = useQueryClient();
+  const notesKey = ['admin-featured-nostr-notes'];
+  const notesQuery = useQuery({
+    queryKey: notesKey,
+    queryFn: ({ signal }) => listFeaturedNostrNotes(signal),
+    retry: false,
+    staleTime: Infinity,
+  });
+  const notes = notesQuery.data ?? null;
+  const setNotes = (next: FeaturedNostrNote[]) =>
+    queryClient.setQueryData(notesKey, next);
   const [reference, setReference] = useState('');
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<FeaturedNostrNote | null>(null);
@@ -220,19 +221,12 @@ export default function AdminNostr() {
     null,
   );
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [actionError, setError] = useState('');
+  const error =
+    actionError || (notesQuery.isError ? 'Could not load featured notes.' : '');
   const [status, setStatus] = useState('');
   const [deletion, setDeletion] = useState<PendingDeletion | null>(null);
   const featuredNotes = notes ?? [];
-
-  useEffect(() => {
-    const controller = new AbortController();
-    listFeaturedNostrNotes(controller.signal).then(setNotes, () => {
-      if (!controller.signal.aborted)
-        setError('Could not load featured notes.');
-    });
-    return () => controller.abort();
-  }, []);
 
   function recordFeaturedNote(note: FeaturedNostrNote) {
     const next = [...featuredNotes];

@@ -3,10 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithQueries } from '@/testutils/client/query.testutil';
 import AdminAuditLog from '@/modules/admin/client/components/AdminAuditLog.component';
 import * as api from '@/modules/admin/client/api/audit-log.api';
-import type {
-  AdminAuditLogEntry,
-  AuditActor,
-} from '@/modules/admin/client/api/audit-log.api';
+import type { AdminAuditLogEntry } from '@/modules/admin/client/api/audit-log.api';
 
 vi.mock('@trustroots/core/auth', async () =>
   (await import('@/testutils/client/auth.testutil')).mockAuthModule(),

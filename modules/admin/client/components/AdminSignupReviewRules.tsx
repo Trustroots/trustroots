@@ -1,10 +1,6 @@
 import { Select } from '@trustroots/ui/Select';
 import { Input } from '@trustroots/ui/Input';
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { api, getErrorMessage } from '@trustroots/core/http-client';
 import { Button } from '@trustroots/ui/Button';

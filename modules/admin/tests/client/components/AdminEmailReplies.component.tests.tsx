@@ -41,7 +41,9 @@ it('checks the mailbox on demand and distinguishes missing configuration, failur
 
   checkMailbox();
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Check mailbox' })).toBeDisabled(),
+    expect(
+      screen.getByRole('button', { name: 'Check mailbox' }),
+    ).toBeDisabled(),
   );
   finishFirst({ data: { status: 'unconfigured' } });
   expect(

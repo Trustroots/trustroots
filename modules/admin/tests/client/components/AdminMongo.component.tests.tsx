@@ -1,5 +1,11 @@
 import React from 'react';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { renderWithQueries } from '@/testutils/client/query.testutil';
 import httpClient from '@trustroots/core/http-client';
 import AdminMongo from '@/modules/admin/client/components/AdminMongo.component';
@@ -165,6 +171,13 @@ it('retries after a failed request and distinguishes unavailable storage from em
     screen.getByRole('cell', { name: /^Unavailable$/ }),
   ).toBeInTheDocument();
   expect(get).toHaveBeenCalledTimes(2);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh snapshot' }));
+  await waitFor(() => expect(get).toHaveBeenCalledTimes(3));
+  expect(get).toHaveBeenLastCalledWith(
+    '/api/admin/mongo?liveJobs=true',
+    expect.anything(),
+  );
 });
 
 it('shows each job state and uses zero for states absent from the snapshot', async () => {

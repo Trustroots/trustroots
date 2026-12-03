@@ -23,7 +23,9 @@ export default function SignupRecovery({
     mutationFn: async (keys: string[]) => {
       const outcomes: RecoveryResult[] = [];
       const days = new Map<string, string[]>();
-      for (const row of data!.candidates.filter(row => keys.includes(row.key))) {
+      for (const row of data!.candidates.filter(row =>
+        keys.includes(row.key),
+      )) {
         const date = row.created!.slice(0, 10);
         days.set(date, [...(days.get(date) || []), row.key]);
       }
@@ -166,7 +168,11 @@ export default function SignupRecovery({
                 </li>
               ))}
           </ul>
-          <Button intent="primary" disabled={sending} onClick={() => recover.mutate(selected)}>
+          <Button
+            intent="primary"
+            disabled={sending}
+            onClick={() => recover.mutate(selected)}
+          >
             Queue confirmation emails
           </Button>{' '}
           <button disabled={sending} onClick={() => setReview(false)}>

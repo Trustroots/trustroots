@@ -3,12 +3,12 @@ import React from 'react';
 import {
   act,
   fireEvent,
-  render,
   renderHook,
   screen,
   within,
   waitFor,
 } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import { useNavigate } from '@tanstack/react-router';
 import MemberAdmin, {
@@ -217,7 +217,7 @@ function submitMemberSearch(value: string) {
 
 describe('<AdminUser />', () => {
   it('omits an information table when it has no visible rows', () => {
-    const { container } = render(<InfoTable rows={[]} />);
+    const { container } = renderWithQueries(<InfoTable rows={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -263,7 +263,7 @@ describe('<AdminUser />', () => {
   });
 
   it('keeps role actions unavailable before a profile loads', () => {
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     expect(
       screen.queryByRole('button', { name: 'Suspend' }),
@@ -283,7 +283,7 @@ describe('<AdminUser />', () => {
       }),
     );
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     expect(screen.getByLabelText('Member username, email or ID')).toHaveValue(
       '',
@@ -457,7 +457,7 @@ describe('<AdminUser />', () => {
         },
       }),
     );
-    render(<AdminUser username="alice" />);
+    renderWithQueries(<AdminUser username="alice" />);
     const received = within(
       await screen.findByRole('region', { name: 'Experiences received' }),
     );
@@ -491,7 +491,7 @@ describe('<AdminUser />', () => {
 
   it('shows zero experience counts when the member response has no experience statistics', async () => {
     mockedUsersApi.getUserByUsername.mockResolvedValueOnce(makeReportCard());
-    render(<AdminUser username="alice" />);
+    renderWithQueries(<AdminUser username="alice" />);
     await screen.findByRole('heading', { name: 'alice: Alice Example' });
     for (const title of ['Experiences received', 'Experiences written']) {
       const card = within(screen.getByRole('region', { name: title }));
@@ -520,7 +520,7 @@ describe('<AdminUser />', () => {
     );
 
     window.history.pushState({}, '', `/admin/user?id=${userId}`);
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     await screen.findByRole('heading', { name: 'alice' });
     expect(
@@ -578,7 +578,7 @@ describe('<AdminUser />', () => {
       }),
     );
     window.history.pushState({}, '', `/admin/user?id=${userId}`);
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     await screen.findByRole('heading', { name: 'alice' });
     expect(screen.getByRole('link', { name: 'Greeter' })).toHaveAttribute(
@@ -636,7 +636,7 @@ describe('<AdminUser />', () => {
         }),
       );
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     expect(
       await screen.findByRole('link', { name: 'alice (Alice Example)' }),
@@ -702,7 +702,7 @@ describe('<AdminUser />', () => {
     );
 
     window.history.pushState({}, '', `/admin/user?id=${userId}`);
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     expect(
       await screen.findByRole('heading', { name: 'alice' }),
@@ -745,7 +745,7 @@ describe('<AdminUser />', () => {
         cleanupIncomplete,
       });
       window.history.pushState({}, '', `/admin/user?id=${userId}`);
-      render(<AdminUser />);
+      renderWithQueries(<AdminUser />);
       await screen.findByRole('heading', { name: 'alice' });
       fireEvent.click(screen.getByRole('button', { name: 'Delete member' }));
       const dialog = screen.getByRole('dialog');
@@ -802,7 +802,7 @@ describe('<AdminUser />', () => {
       }),
     );
     mockedUsersApi.deleteMember.mockReturnValueOnce(new Promise(() => {}));
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch(userId);
 
     fireEvent.click(
@@ -828,7 +828,7 @@ describe('<AdminUser />', () => {
   });
 
   it('does not offer deletion before loading a suspended member', () => {
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     expect(
       screen.queryByRole('button', { name: 'Delete member' }),
@@ -840,7 +840,7 @@ describe('<AdminUser />', () => {
     mockedUsersApi.getUser.mockResolvedValueOnce(
       makeReportCard({ profile: { _id: userId, roles: ['suspended'] } }),
     );
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch(userId);
 
     fireEvent.click(
@@ -863,7 +863,7 @@ describe('<AdminUser />', () => {
       }),
     );
     window.history.pushState({}, '', `/admin/user?id=${userId}`);
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     await screen.findByRole('heading', { name: 'alice' });
     fireEvent.click(screen.getByRole('button', { name: 'Delete member' }));
     const dialog = screen.getByRole('dialog');
@@ -899,7 +899,7 @@ describe('<AdminUser />', () => {
       }),
     );
     window.history.pushState({}, '', `/admin/user?id=${userId}`);
-    render(
+    renderWithQueries(
       <AdminUser
         viewer={viewerId ? ({ _id: viewerId } as never) : undefined}
       />,
@@ -919,7 +919,7 @@ describe('<AdminUser />', () => {
     );
     mockedUsersApi.deleteMember.mockRejectedValueOnce(new Error('failed'));
     window.history.pushState({}, '', `/admin/user?id=${userId}`);
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     await screen.findByRole('heading', { name: 'alice' });
     fireEvent.click(screen.getByRole('button', { name: 'Delete member' }));
     const dialog = screen.getByRole('dialog');
@@ -994,7 +994,7 @@ describe('<AdminUser />', () => {
     );
 
     window.history.pushState({}, '', `/admin/user?id=${userId}`);
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     expect(
       await screen.findByRole('link', { name: 'Potential related accounts' }),
@@ -1021,7 +1021,7 @@ describe('<AdminUser />', () => {
   it('updates the URL while typing and queries valid member ids', async () => {
     mockedUsersApi.getUser.mockResolvedValueOnce(makeReportCard());
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     const input = screen.getByLabelText('Member username, email or ID');
 
@@ -1046,7 +1046,7 @@ describe('<AdminUser />', () => {
       makeMemberList([{ _id: 'not-a-mongo-id', username: 'alice' }]),
     );
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     await act(async () => submitMemberSearch('alice'));
 
     expect(mockedUsersApi.searchUsers).toHaveBeenCalledWith(
@@ -1068,7 +1068,7 @@ describe('<AdminUser />', () => {
     );
     mockedUsersApi.getUser.mockResolvedValueOnce(makeReportCard());
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     expect(screen.getByLabelText('Member username, email or ID')).toHaveValue(
       'alice',
@@ -1091,7 +1091,7 @@ describe('<AdminUser />', () => {
         profile: { _id: userId, roles: ['user'], username: 'alex' },
       }),
     );
-    render(<AdminUser username="alex" />);
+    renderWithQueries(<AdminUser username="alex" />);
     await screen.findByRole('heading', { name: 'alex' });
     expect(mockedUsersApi.getUserByUsername).toHaveBeenCalledWith('alex');
     expect(mockedUsersApi.searchUsers).not.toHaveBeenCalled();
@@ -1112,7 +1112,7 @@ describe('<AdminUser />', () => {
         profile: { _id: userId, roles: ['user'], username: 'alex', nostrNpub },
       }),
     );
-    render(<AdminUser username="alex" />);
+    renderWithQueries(<AdminUser username="alex" />);
     await screen.findByRole('heading', { name: 'alex' });
 
     if (nostrNpub) {
@@ -1136,7 +1136,7 @@ describe('<AdminUser />', () => {
         },
       }),
     );
-    render(
+    renderWithQueries(
       <AdminUser
         username="alex"
         viewer={{ _id: 'admin-1', roles: ['admin'], public: true }}
@@ -1167,7 +1167,7 @@ describe('<AdminUser />', () => {
       }),
     );
 
-    render(
+    renderWithQueries(
       <AdminUser
         username="alex"
         viewer={{ _id: 'admin-1', roles: ['admin'], public: true }}
@@ -1204,7 +1204,7 @@ describe('<AdminUser />', () => {
           },
         }),
       );
-      render(<AdminUser username="alex" />);
+      renderWithQueries(<AdminUser username="alex" />);
 
       expect(
         await screen.findByRole('row', {
@@ -1226,7 +1226,7 @@ describe('<AdminUser />', () => {
       new Error('Not found'),
     );
 
-    render(<AdminUser username="missing-member" />);
+    renderWithQueries(<AdminUser username="missing-member" />);
 
     expect(
       await screen.findByText('No matching members found.'),
@@ -1236,7 +1236,7 @@ describe('<AdminUser />', () => {
   });
 
   it('submits short queries without querying the API', () => {
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     const input = screen.getByLabelText('Member username, email or ID');
     fireEvent.change(input, { target: { value: 'ab' } });
@@ -1259,7 +1259,7 @@ describe('<AdminUser />', () => {
     );
     mockedUsersApi.getUser.mockResolvedValueOnce(makeReportCard());
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     submitMemberSearch('alice');
 
@@ -1292,7 +1292,7 @@ describe('<AdminUser />', () => {
     );
     mockedUsersApi.getUser.mockResolvedValueOnce(makeReportCard());
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     submitMemberSearch('ALICE@EXAMPLE.ORG');
 
@@ -1339,7 +1339,7 @@ describe('<AdminUser />', () => {
       ]),
     );
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     submitMemberSearch('alice');
 
@@ -1392,7 +1392,7 @@ describe('<AdminUser />', () => {
         }),
       );
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch('alice similar');
     expect(
       await screen.findByRole('link', {
@@ -1457,7 +1457,7 @@ describe('<AdminUser />', () => {
       }),
     );
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     submitMemberSearch('suspended-example');
 
@@ -1483,7 +1483,7 @@ describe('<AdminUser />', () => {
   it('shows an empty state when no users match', async () => {
     mockedUsersApi.searchUsers.mockResolvedValueOnce(makeMemberList([]));
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     submitMemberSearch('missing');
 
@@ -1566,7 +1566,7 @@ describe('<AdminUser />', () => {
       }),
     );
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     submitMemberSearch(userId);
 
@@ -1626,7 +1626,7 @@ describe('<AdminUser />', () => {
         }),
       );
 
-    const { unmount } = render(<AdminUser />);
+    const { unmount } = renderWithQueries(<AdminUser />);
 
     submitMemberSearch(userId);
 
@@ -1641,7 +1641,7 @@ describe('<AdminUser />', () => {
 
     unmount();
     window.history.pushState({}, '', '/');
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch(userId);
 
     await waitFor(() =>
@@ -1684,7 +1684,7 @@ describe('<AdminUser />', () => {
     );
     mockedUsersApi.setUserRole.mockResolvedValueOnce({});
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     submitMemberSearch(userId);
 
@@ -1713,7 +1713,7 @@ describe('<AdminUser />', () => {
       makeReportCard({ profile: { _id: userId, username: 'river', roles } }),
     );
     mockedUsersApi.setUserRole.mockResolvedValue({});
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch(userId);
     const label = action === 'remove' ? 'Remove greeter' : 'Make greeter';
     fireEvent.click(await screen.findByRole('button', { name: label }));
@@ -1735,7 +1735,7 @@ describe('<AdminUser />', () => {
       makeReportCard({ profile: { _id: userId, username: 'river', roles } }),
     );
     mockedUsersApi.setUserRole.mockResolvedValue({});
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch(userId);
     fireEvent.click(
       await screen.findByRole('button', {
@@ -1775,7 +1775,7 @@ describe('<AdminUser />', () => {
         .mockResolvedValueOnce(shadowbanned)
         .mockResolvedValueOnce(restored);
       mockedUsersApi.setUserRole.mockResolvedValueOnce({});
-      render(<AdminUser />);
+      renderWithQueries(<AdminUser />);
       submitMemberSearch(userId);
 
       const unshadowban = await screen.findByRole('button', {
@@ -1818,7 +1818,7 @@ describe('<AdminUser />', () => {
         },
       }),
     );
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch(userId);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Unshadowban' }));
@@ -1837,7 +1837,7 @@ describe('<AdminUser />', () => {
       }),
     );
     mockedUsersApi.setUserRole.mockRejectedValueOnce(new Error('Unavailable'));
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch(userId);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Unshadowban' }));
@@ -1859,7 +1859,7 @@ describe('<AdminUser />', () => {
       }),
     );
     mockedUsersApi.setUserRole.mockRejectedValueOnce(new Error('Unavailable'));
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch(userId);
     fireEvent.click(
       await screen.findByRole('button', { name: 'Make greeter' }),
@@ -1884,7 +1884,7 @@ describe('<AdminUser />', () => {
       )
       .mockRejectedValueOnce(new Error('Unavailable'));
     mockedUsersApi.setUserRole.mockResolvedValueOnce({});
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch(userId);
     fireEvent.click(
       await screen.findByRole('button', { name: 'Make greeter' }),
@@ -1906,7 +1906,7 @@ describe('<AdminUser />', () => {
         profile: { _id: userId, username: 'river', roles: ['user'] },
       }),
     );
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch(userId);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Shadow ban' }));
@@ -1926,7 +1926,7 @@ describe('<AdminUser />', () => {
     mockedUsersApi.getUser.mockResolvedValueOnce(
       makeReportCard({ profile: { _id: userId, roles: ['user'] } }),
     );
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch(userId);
     fireEvent.click(await screen.findByRole('button', { name: 'Suspend' }));
     expect(screen.getByRole('dialog')).toHaveTextContent(
@@ -1946,7 +1946,7 @@ describe('<AdminUser />', () => {
         finishRoleChange = resolve;
       }),
     );
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch(userId);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Suspend' }));
@@ -1986,7 +1986,7 @@ describe('<AdminUser />', () => {
       }),
     );
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
 
     submitMemberSearch(userId);
 
@@ -2014,7 +2014,7 @@ describe('<AdminUser />', () => {
         }),
       );
 
-      render(<AdminUser />);
+      renderWithQueries(<AdminUser />);
       submitMemberSearch(userId);
       fireEvent.click(await screen.findByRole('button', { name: label }));
 
@@ -2036,7 +2036,7 @@ describe('<AdminUser />', () => {
     );
     mockedUsersApi.setUserRole.mockResolvedValueOnce({});
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     submitMemberSearch(userId);
     fireEvent.click(await screen.findByRole('button', { name: label }));
 
@@ -2072,7 +2072,7 @@ it('shows Unsuspend only for suspended members and refreshes after success', asy
     message: 'Member unsuspended.',
   });
   mockedUsersApi.getUser.mockResolvedValueOnce(restored);
-  render(<AdminUser username="fictional-member" />);
+  renderWithQueries(<AdminUser username="fictional-member" />);
   fireEvent.click(await screen.findByRole('button', { name: 'Unsuspend' }));
   fireEvent.change(screen.getByLabelText('Administrator reason'), {
     target: { value: 'Reviewed fictional suspension.' },
@@ -2095,7 +2095,7 @@ it('updates the admin profile flag and links to the role list', async () => {
   mockedUsersApi.getUserByUsername.mockResolvedValueOnce(makeReportCard());
   vi.mocked(supportApi.setMemberFlag).mockResolvedValue(undefined);
   window.history.pushState({}, '', '/admin/user/alice');
-  render(<AdminUser username="alice" />);
+  renderWithQueries(<AdminUser username="alice" />);
   fireEvent.click(
     await screen.findByRole('button', { name: 'Flag for follow-up' }),
   );

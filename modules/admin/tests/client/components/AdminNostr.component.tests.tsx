@@ -1,6 +1,13 @@
 import type { Event } from 'nostr-tools';
 import React from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import AdminNostr from '@/modules/admin/client/components/AdminNostr.component';
 import {
   featureNostrNote,
@@ -47,12 +54,15 @@ afterEach(() => {
 it('publishes the service profile and lets an administrator retry a relay failure', async () => {
   listNotes.mockResolvedValue([]);
   const post = vi.spyOn(http, 'post');
+  let failFirst!: (reason: unknown) => void;
   post
-    .mockRejectedValueOnce({
-      response: { data: { message: 'Relay unavailable.' } },
-    })
+    .mockReturnValueOnce(
+      new Promise((_, reject) => {
+        failFirst = reject;
+      }),
+    )
     .mockResolvedValueOnce({ data: {} });
-  render(<AdminNostr />);
+  renderWithQueries(<AdminNostr />);
   await screen.findByText('No featured notes.');
 
   const profile = within(
@@ -62,7 +72,8 @@ it('publishes the service profile and lets an administrator retry a relay failur
     name: 'Publish Trustroots profile',
   });
   fireEvent.click(publish);
-  expect(publish).toBeDisabled();
+  await waitFor(() => expect(publish).toBeDisabled());
+  failFirst({ response: { data: { message: 'Relay unavailable.' } } });
   expect(await profile.findByRole('alert')).toHaveTextContent(
     'Relay unavailable.',
   );
@@ -92,7 +103,7 @@ it('shows the public key and refreshes the NIP-05 and relay checks', async () =>
   vi.spyOn(http, 'post').mockRejectedValue({
     response: { status: 502, data: { ray_id: 'sample-ray-id' } },
   });
-  render(<AdminNostr />);
+  renderWithQueries(<AdminNostr />);
   const region = within(
     screen.getByRole('region', { name: 'Trustroots service identity' }),
   );
@@ -121,7 +132,7 @@ it('shows when the status checks cannot be completed', async () => {
     .mockRejectedValueOnce(new Error('Lookup unavailable'))
     .mockRejectedValueOnce(new Error('Status unavailable'))
     .mockResolvedValueOnce({ data: { names: { _: 'ab'.repeat(32) } } });
-  render(<AdminNostr />);
+  renderWithQueries(<AdminNostr />);
   const region = within(
     screen.getByRole('region', { name: 'Trustroots service identity' }),
   );
@@ -155,7 +166,7 @@ it('inserts a web link into selected text and retries a revision without publish
   revise
     .mockRejectedValueOnce(new Error('Service unavailable.'))
     .mockResolvedValue({ ...note, content });
-  render(<AdminNostr />);
+  renderWithQueries(<AdminNostr />);
   const input = screen.getByRole<HTMLTextAreaElement>('textbox', {
     name: 'Note text',
   });
@@ -202,7 +213,7 @@ it('inserts a web link into selected text and retries a revision without publish
 
 it('discards link fields when the link dialog is dismissed without replacing the draft', async () => {
   listNotes.mockResolvedValue([]);
-  render(<AdminNostr />);
+  renderWithQueries(<AdminNostr />);
   await screen.findByText('No featured notes.');
   const draft = screen.getByRole('textbox', { name: 'Note text' });
   fireEvent.change(draft, { target: { value: 'One fictional line.' } });
@@ -242,7 +253,7 @@ it('keeps the draft and retries each failed step with the same signed event', as
   save
     .mockRejectedValueOnce(new Error('Service unavailable.'))
     .mockResolvedValue(note);
-  render(<AdminNostr />);
+  renderWithQueries(<AdminNostr />);
   await screen.findByText('No featured notes.');
 
   const input = screen.getByRole('textbox', { name: 'Note text' });
@@ -287,7 +298,7 @@ it('features a note once and removes it from the list', async () => {
   listNotes.mockResolvedValue([]);
   featureNote.mockResolvedValue(note);
   removeNote.mockResolvedValue(undefined);
-  render(<AdminNostr />);
+  renderWithQueries(<AdminNostr />);
   expect(screen.getByRole('status')).toHaveTextContent(
     'Loading featured notes',
   );
@@ -323,7 +334,7 @@ it('reports lookup and removal failures', async () => {
   removeNote.mockRejectedValue({
     response: { data: { message: 'Removal failed.' } },
   });
-  render(<AdminNostr />);
+  renderWithQueries(<AdminNostr />);
   await screen.findByText(note.content);
   for (const message of ['Relay unavailable.', 'Could not feature the note.']) {
     fireEvent.change(screen.getByLabelText('Nostr note link or event ID'), {
@@ -339,7 +350,7 @@ it('reports lookup and removal failures', async () => {
 
 it('reports a load failure', async () => {
   listNotes.mockRejectedValue(new Error('Offline'));
-  render(<AdminNostr />);
+  renderWithQueries(<AdminNostr />);
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Could not load featured notes.',
   );
@@ -352,7 +363,7 @@ it('aborts the list request when leaving the page', async () => {
       reject = fail;
     }),
   );
-  const view = render(<AdminNostr />);
+  const view = renderWithQueries(<AdminNostr />);
   view.unmount();
   await act(async () => reject(new Error('Cancelled')));
   expect(listNotes.mock.calls[0][0]?.aborted).toBe(true);
@@ -367,7 +378,7 @@ it('confirms a Nostr deletion and retries the local save without publishing twic
     .mockRejectedValueOnce(new Error('Relay unavailable.'))
     .mockResolvedValueOnce(signed);
   record.mockRejectedValueOnce(undefined).mockResolvedValueOnce(undefined);
-  render(<AdminNostr />);
+  renderWithQueries(<AdminNostr />);
   const trigger = await screen.findByRole('button', {
     name: 'Request Nostr deletion',
   });

@@ -1,11 +1,6 @@
 import React from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import AdminNewsletter from '@/modules/admin/client/components/AdminNewsletter.component';
 import * as newsletterApi from '@/modules/admin/client/api/newsletter.api';
@@ -52,7 +47,7 @@ describe('<AdminNewsletter />', () => {
   });
 
   it('renders the newsletter split form', () => {
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     expect(screen.getByText('Newsletter subscribers')).toBeInTheDocument();
     expect(
@@ -80,7 +75,7 @@ describe('<AdminNewsletter />', () => {
     mockedNewsletterApi.previewNewsletterAudience.mockResolvedValueOnce({
       count: 2,
     });
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.change(screen.getByLabelText('Location name'), {
       target: { value: 'Berlin' },
@@ -124,7 +119,7 @@ describe('<AdminNewsletter />', () => {
     mockedNewsletterApi.previewNewsletterAudience.mockResolvedValueOnce({
       count: 2,
     });
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     const location = screen.getByLabelText('Location name');
     const latitude = screen.getByLabelText('Latitude');
@@ -167,7 +162,7 @@ describe('<AdminNewsletter />', () => {
     mockedNewsletterApi.previewNewsletterAudience.mockResolvedValueOnce({
       count: 3,
     });
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.click(screen.getByLabelText('Hosting location'));
     fireEvent.change(screen.getByLabelText('Location name'), {
@@ -199,7 +194,7 @@ describe('<AdminNewsletter />', () => {
     mockedNewsletterApi.previewNewsletterAudience.mockResolvedValueOnce({
       count: 4,
     });
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.click(screen.getByLabelText('Living location'));
     fireEvent.click(screen.getByLabelText('Origin location'));
@@ -252,7 +247,7 @@ describe('<AdminNewsletter />', () => {
             resolveThird = resolve;
           }),
       );
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.click(screen.getByLabelText('Hosting location'));
     fireEvent.change(screen.getByLabelText('Location name'), {
@@ -310,7 +305,7 @@ describe('<AdminNewsletter />', () => {
       mockedTribesApi.read,
       [null],
     );
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     await waitFor(() =>
       expect(mockedTribesApi.read).toHaveBeenCalledWith({ limit: 500 }),
@@ -330,7 +325,7 @@ describe('<AdminNewsletter />', () => {
     mockedNewsletterApi.getNewsletterAudienceCsv.mockResolvedValueOnce(
       'Email Address,First Name,Last Name\nmember@example.com,Example,Member',
     );
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.click(screen.getByLabelText('Hosting location'));
     fireEvent.change(screen.getByLabelText('Location name'), {
@@ -363,7 +358,7 @@ describe('<AdminNewsletter />', () => {
     mockedNewsletterApi.previewNewsletterAudience.mockResolvedValueOnce({
       count: 0,
     });
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.click(screen.getByLabelText('Hosting location'));
     fireEvent.change(screen.getByLabelText('Location name'), {
@@ -389,7 +384,7 @@ describe('<AdminNewsletter />', () => {
       })
       .mockRejectedValueOnce(new Error('Network issue'))
       .mockRejectedValueOnce({ response: { data: {} } });
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.click(screen.getByLabelText('Living location'));
     fireEvent.click(screen.getByLabelText('Origin location'));
@@ -417,7 +412,7 @@ describe('<AdminNewsletter />', () => {
     mockedNewsletterApi.getNewsletterAudienceCsv.mockRejectedValueOnce(
       new Error('Network issue'),
     );
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     expect(
       await screen.findByText(
@@ -439,7 +434,7 @@ describe('<AdminNewsletter />', () => {
   });
 
   it('shows an error when submitting without selecting a file', async () => {
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Check recipients' }));
 
@@ -455,7 +450,7 @@ describe('<AdminNewsletter />', () => {
     mockedNewsletterApi.getNewsletterSubscribersCsv.mockResolvedValueOnce(
       'Email Address,First Name,Last Name\nalice@example.com,Alice,Example',
     );
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Export all subscribers CSV' }),
@@ -471,7 +466,7 @@ describe('<AdminNewsletter />', () => {
   });
 
   it('validates circle export input', async () => {
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Export circle subscribers CSV' }),
@@ -487,7 +482,7 @@ describe('<AdminNewsletter />', () => {
     mockedNewsletterApi.getNewsletterCircleSubscribersCsv.mockResolvedValueOnce(
       'Email Address,First Name,Last Name\nalice@example.com,Alice,Example',
     );
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.change(screen.getByLabelText('Circle ID'), {
       target: { value: '5fbab4f7fed63c7ed73276d3' },
@@ -523,7 +518,7 @@ describe('<AdminNewsletter />', () => {
       },
     );
 
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.change(
       screen.getByLabelText('Recipient file (CSV, JSONL, or NDJSON)'),
@@ -570,7 +565,7 @@ describe('<AdminNewsletter />', () => {
         type: 'application/x-ndjson',
       },
     );
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.change(
       screen.getByLabelText('Recipient file (CSV, JSONL, or NDJSON)'),
@@ -602,7 +597,7 @@ describe('<AdminNewsletter />', () => {
       type: 'text/plain',
     });
 
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.change(
       screen.getByLabelText('Recipient file (CSV, JSONL, or NDJSON)'),
@@ -627,7 +622,7 @@ describe('<AdminNewsletter />', () => {
       },
     );
 
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.change(
       screen.getByLabelText('Recipient file (CSV, JSONL, or NDJSON)'),
@@ -652,7 +647,7 @@ describe('<AdminNewsletter />', () => {
         type: 'text/csv',
       },
     );
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.change(
       screen.getByLabelText('Recipient file (CSV, JSONL, or NDJSON)'),
@@ -684,7 +679,7 @@ describe('<AdminNewsletter />', () => {
         },
       },
     });
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Export all subscribers CSV' }),
@@ -697,7 +692,7 @@ describe('<AdminNewsletter />', () => {
     mockedNewsletterApi.getNewsletterSubscribersCsv.mockRejectedValueOnce(
       new Error('Network issue'),
     );
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Export all subscribers CSV' }),
@@ -712,7 +707,7 @@ describe('<AdminNewsletter />', () => {
     mockedNewsletterApi.getNewsletterCircleSubscribersCsv.mockRejectedValueOnce(
       new Error('Network issue'),
     );
-    render(<AdminNewsletter />);
+    renderWithQueries(<AdminNewsletter />);
 
     fireEvent.change(screen.getByLabelText('Circle ID'), {
       target: { value: '5fbab4f7fed63c7ed73276d3' },

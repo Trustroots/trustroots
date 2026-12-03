@@ -1,6 +1,7 @@
 import { Input } from '@trustroots/ui/Input';
 import { Select } from '@trustroots/ui/Select';
 // External dependencies
+import { useMutation, useQuery } from '@tanstack/react-query';
 import React, {
   useCallback,
   useEffect,
@@ -124,43 +125,57 @@ export default function AdminNewsletter() {
       radiusKm: '50',
       sources: ['from', 'hosting', 'living'],
     });
-  const [circles, setCircles] = useState<CircleChoice[]>([]);
-  const [circlesErrorMessage, setCirclesErrorMessage] = useState<string | null>(
-    null,
-  );
+  const { data: circles = [], isError: circlesFailed } = useQuery({
+    queryKey: ['admin-newsletter-circles'],
+    queryFn: async () =>
+      // The JavaScript API's implementation accepts options, though its
+      // JSDoc currently describes the argument as a number.
+      ((await (readCircles as unknown as ReadCircles)({
+        limit: 500,
+      })) || []) as CircleChoice[],
+    retry: false,
+  });
   const [circleId, setCircleId] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [exportErrorMessage, setExportErrorMessage] = useState<string | null>(
     null,
   );
-  const [isExportingAll, setIsExportingAll] = useState(false);
-  const [isExportingCircle, setIsExportingCircle] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
-  const [result, setResult] = useState<SplitResult | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const audiencePreviewRequestId = useRef(0);
   const audiencePreviewTimer = useRef<
     ReturnType<typeof setTimeout> | undefined
   >(undefined);
 
-  useEffect(() => {
-    async function loadCircles() {
-      try {
-        // The JavaScript API's implementation accepts options, though its
-        // JSDoc currently describes the argument as a number.
-        const circleChoices = await (readCircles as unknown as ReadCircles)({
-          limit: 500,
-        });
-        setCircles(circleChoices || []);
-      } catch {
-        setCirclesErrorMessage(
-          'Could not load circles. Location filters are still available.',
-        );
-      }
-    }
-
-    loadCircles();
-  }, []);
+  const split = useMutation({
+    mutationFn: (file: File): Promise<SplitResult> =>
+      splitNewsletterSubscribers(file),
+    onError: error =>
+      setErrorMessage(
+        getErrorMessage(
+          error,
+          'Could not split newsletter subscribers from this recipient file.',
+        ),
+      ),
+  });
+  const result = split.data ?? null;
+  const isUploading = split.isPending;
+  const exportCsv = useMutation({
+    mutationFn: async ({
+      filename,
+      load,
+    }: {
+      filename: string;
+      load: () => Promise<string>;
+      failure: string;
+    }) => triggerCsvDownload(filename, await load()),
+    onError: (error, { failure }) =>
+      setExportErrorMessage(getErrorMessage(error, failure)),
+  });
+  const exportingFile = exportCsv.isPending
+    ? exportCsv.variables.filename
+    : undefined;
+  const isExportingAll = exportingFile === ALL_SUBSCRIBERS_FILE_NAME;
+  const isExportingCircle = Boolean(exportingFile) && !isExportingAll;
 
   const refreshAudienceCount = useCallback(
     async (criteria: NewsletterAudienceCriteria) => {
@@ -259,7 +274,7 @@ export default function AdminNewsletter() {
     }
   }
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!selectedFile) {
@@ -267,49 +282,27 @@ export default function AdminNewsletter() {
       return;
     }
 
-    setIsUploading(true);
     setErrorMessage(null);
-
-    try {
-      const splitResult: SplitResult =
-        await splitNewsletterSubscribers(selectedFile);
-      setResult(splitResult);
-    } catch (error) {
-      const message = getErrorMessage(
-        error,
-        'Could not split newsletter subscribers from this recipient file.',
-      );
-      setErrorMessage(message);
-      setResult(null);
-    } finally {
-      setIsUploading(false);
-    }
+    split.mutate(selectedFile);
   }
 
   function onFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] || null;
     setSelectedFile(file || null);
-    setResult(null);
+    split.reset();
     setErrorMessage(null);
   }
 
-  async function onExportAll() {
+  function onExportAll() {
     setExportErrorMessage(null);
-    setIsExportingAll(true);
-
-    try {
-      const csv = await getNewsletterSubscribersCsv();
-      triggerCsvDownload(ALL_SUBSCRIBERS_FILE_NAME, csv);
-    } catch (error) {
-      setExportErrorMessage(
-        getErrorMessage(error, 'Could not export newsletter subscribers.'),
-      );
-    } finally {
-      setIsExportingAll(false);
-    }
+    exportCsv.mutate({
+      filename: ALL_SUBSCRIBERS_FILE_NAME,
+      load: getNewsletterSubscribersCsv,
+      failure: 'Could not export newsletter subscribers.',
+    });
   }
 
-  async function onExportCircle(event: FormEvent<HTMLFormElement>) {
+  function onExportCircle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedCircleId = circleId.trim();
 
@@ -319,24 +312,11 @@ export default function AdminNewsletter() {
     }
 
     setExportErrorMessage(null);
-    setIsExportingCircle(true);
-
-    try {
-      const csv = await getNewsletterCircleSubscribersCsv(trimmedCircleId);
-      triggerCsvDownload(
-        `${CIRCLE_SUBSCRIBERS_FILE_PREFIX}${trimmedCircleId}.csv`,
-        csv,
-      );
-    } catch (error) {
-      setExportErrorMessage(
-        getErrorMessage(
-          error,
-          'Could not export newsletter subscribers for this circle.',
-        ),
-      );
-    } finally {
-      setIsExportingCircle(false);
-    }
+    exportCsv.mutate({
+      filename: `${CIRCLE_SUBSCRIBERS_FILE_PREFIX}${trimmedCircleId}.csv`,
+      load: () => getNewsletterCircleSubscribersCsv(trimmedCircleId),
+      failure: 'Could not export newsletter subscribers for this circle.',
+    });
   }
 
   const usesTextLocation =
@@ -478,8 +458,10 @@ export default function AdminNewsletter() {
             </p>
           </div>
 
-          {circlesErrorMessage && (
-            <p className="text-warning">{circlesErrorMessage}</p>
+          {circlesFailed && (
+            <p className="text-warning">
+              Could not load circles. Location filters are still available.
+            </p>
           )}
           {audienceErrorMessage && (
             <p className="text-danger">{audienceErrorMessage}</p>

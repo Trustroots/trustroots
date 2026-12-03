@@ -1,6 +1,6 @@
 import React from 'react';
 import { AxiosError } from 'axios';
-import { act, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import AdminMessages from '@/modules/admin/client/components/AdminMessages.component';
