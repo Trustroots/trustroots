@@ -1,11 +1,11 @@
 import { Select } from '@trustroots/ui/Select';
-import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import React, { useState } from 'react';
 
 import {
   getAuditLog,
   getAuditLogActors,
   type AdminAuditLogEntry,
-  type AuditActor,
   type AuditLogFilters,
 } from '../api/audit-log.api';
 import AdminHeader from './AdminHeader.component';
@@ -38,54 +38,26 @@ function requestSummary(item: AdminAuditLogEntry) {
 }
 
 export default function AdminAuditLog() {
-  const [auditLog, setAuditLog] = useState<AdminAuditLogEntry[]>([]);
-  const [actors, setActors] = useState<AuditActor[]>([]);
   const [filters, setFilters] = useState<AuditLogFilters>({
     username: '',
     team: '',
     action: '',
     hideOwn: true,
   });
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
-  const [actorsError, setActorsError] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    getAuditLogActors()
-      .then(users => {
-        if (!cancelled) setActors(users);
-      })
-      .catch(() => {
-        if (!cancelled) setActorsError(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(false);
-    getAuditLog(filters)
-      .then(items => {
-        if (!cancelled) {
-          setAuditLog(items);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError(true);
-          setAuditLog([]);
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [filters]);
+  const { data: actors = [], isError: actorsError } = useQuery({
+    queryKey: ['admin-audit-log-actors'],
+    queryFn: getAuditLogActors,
+    retry: false,
+  });
+  const {
+    data: auditLog = [],
+    isPending: loading,
+    isError: error,
+  } = useQuery({
+    queryKey: ['admin-audit-log', filters],
+    queryFn: () => getAuditLog(filters),
+    retry: false,
+  });
 
   return (
     <>

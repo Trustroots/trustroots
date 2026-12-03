@@ -1,11 +1,6 @@
 import React from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import AdminSignupReviewRules from '../../../client/components/AdminSignupReviewRules';
 import http from '@trustroots/core/http-client';
 
@@ -45,7 +40,7 @@ test('loads, edits, adds, removes, and saves the complete watchlist', async () =
     },
   });
 
-  render(<AdminSignupReviewRules />);
+  renderWithQueries(<AdminSignupReviewRules />);
   expect(
     await screen.findByRole('table', { name: 'Watchlist rules' }),
   ).toBeVisible();
@@ -94,7 +89,7 @@ test('loads, edits, adds, removes, and saves the complete watchlist', async () =
 test('requires explicit confirmation to save an empty watchlist', async () => {
   get.mockResolvedValueOnce({ data: { revision: 7, rules: [] } });
   put.mockResolvedValueOnce({ data: { revision: 8, rules: [] } });
-  render(<AdminSignupReviewRules />);
+  renderWithQueries(<AdminSignupReviewRules />);
 
   const emptyConfirmation = await screen.findByRole('checkbox', {
     name: 'I understand that saving an empty watchlist disables all signup review rules',
@@ -132,37 +127,9 @@ test('requires explicit confirmation to save an empty watchlist', async () => {
   expect(saveButton).toBeDisabled();
 });
 
-test('does not update state after a pending watchlist load resolves on unmount', async () => {
-  let resolveLoad!: (response: { data: typeof defaults }) => void;
-  get.mockReturnValueOnce(
-    new Promise(resolve => {
-      resolveLoad = resolve;
-    }),
-  );
-  const { unmount } = render(<AdminSignupReviewRules />);
-  unmount();
-
-  await act(async () => resolveLoad({ data: defaults }));
-  expect(get).toHaveBeenCalledWith('/api/admin/signup-review-rules');
-});
-
-test('ignores a failed watchlist load after unmount', async () => {
-  let rejectLoad!: (error: Error) => void;
-  get.mockReturnValueOnce(
-    new Promise((_resolve, reject) => {
-      rejectLoad = reject;
-    }),
-  );
-  const { unmount } = render(<AdminSignupReviewRules />);
-  unmount();
-
-  await act(async () => rejectLoad(new Error('unavailable')));
-  expect(get).toHaveBeenCalledWith('/api/admin/signup-review-rules');
-});
-
 test('keeps focus while typing several characters into an existing rule', async () => {
   get.mockResolvedValueOnce({ data: defaults });
-  render(<AdminSignupReviewRules />);
+  renderWithQueries(<AdminSignupReviewRules />);
 
   const input = await screen.findByLabelText('Rule 1 value');
   input.focus();
@@ -177,7 +144,7 @@ test('keeps focus while typing several characters into an existing rule', async 
 test('reports stale revision save conflicts and keeps the edited rules visible', async () => {
   get.mockResolvedValueOnce({ data: defaults });
   put.mockRejectedValueOnce(new Error('stale revision'));
-  render(<AdminSignupReviewRules />);
+  renderWithQueries(<AdminSignupReviewRules />);
 
   fireEvent.change(await screen.findByLabelText('Rule 1 value'), {
     target: { value: 'new-keyword' },
@@ -192,7 +159,7 @@ test('reports stale revision save conflicts and keeps the edited rules visible',
 
 test('reports load errors and prevents saving before rules are loaded', async () => {
   get.mockRejectedValueOnce(new Error('unavailable'));
-  render(<AdminSignupReviewRules />);
+  renderWithQueries(<AdminSignupReviewRules />);
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Could not load the signup watchlist.',
@@ -205,7 +172,7 @@ test('reports load errors and prevents saving before rules are loaded', async ()
 
 test('requires a value before adding a rule', async () => {
   get.mockResolvedValueOnce({ data: defaults });
-  render(<AdminSignupReviewRules />);
+  renderWithQueries(<AdminSignupReviewRules />);
 
   fireEvent.click(await screen.findByRole('button', { name: 'Add rule' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(

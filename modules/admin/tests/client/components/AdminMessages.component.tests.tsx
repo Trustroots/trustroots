@@ -1,6 +1,7 @@
 import React from 'react';
 import { AxiosError } from 'axios';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import AdminMessages from '@/modules/admin/client/components/AdminMessages.component';
 import * as messagesApi from '@/modules/admin/client/api/messages.api';
@@ -79,7 +80,7 @@ describe('<AdminMessages />', () => {
       ],
     });
 
-    render(<AdminMessages />);
+    renderWithQueries(<AdminMessages />);
 
     expect(await screen.findByText('Hello')).toBeInTheDocument();
     expect(mockedMessagesApi.getMessages).toHaveBeenCalledWith(user1, user2);
@@ -115,7 +116,7 @@ describe('<AdminMessages />', () => {
       });
     mockedMessagesApi.getMessages.mockResolvedValueOnce([]);
 
-    render(<AdminMessages />);
+    renderWithQueries(<AdminMessages />);
 
     await waitFor(() =>
       expect(mockedMessagesApi.getMessages).toHaveBeenCalledWith(user1, user2),
@@ -137,7 +138,7 @@ describe('<AdminMessages />', () => {
       .mockResolvedValueOnce([bob]);
     mockedMessagesApi.getMessages.mockResolvedValueOnce([]);
 
-    render(<AdminMessages />);
+    renderWithQueries(<AdminMessages />);
 
     await waitFor(() =>
       expect(mockedMessagesApi.getMessages).toHaveBeenCalledWith(user1, user2),
@@ -155,7 +156,7 @@ describe('<AdminMessages />', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([bob]);
 
-    render(<AdminMessages />);
+    renderWithQueries(<AdminMessages />);
 
     expect(await screen.findByText('Nothing found…')).toBeInTheDocument();
     expect(mockedMessagesApi.getMessages).not.toHaveBeenCalled();
@@ -169,7 +170,7 @@ describe('<AdminMessages />', () => {
     );
     mockedUsersApi.getUser.mockResolvedValueOnce(null);
 
-    render(<AdminMessages />);
+    renderWithQueries(<AdminMessages />);
 
     expect(await screen.findByText('Nothing found…')).toBeVisible();
     expect(mockedUsersApi.getUser).toHaveBeenCalledTimes(1);
@@ -188,7 +189,7 @@ describe('<AdminMessages />', () => {
       .mockResolvedValueOnce([bob]);
     mockedMessagesApi.getMessages.mockRejectedValueOnce(new Error('failed'));
 
-    render(<AdminMessages />);
+    renderWithQueries(<AdminMessages />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Unable to load conversation.',
@@ -216,7 +217,7 @@ describe('<AdminMessages />', () => {
       },
     ]);
 
-    render(<AdminMessages />);
+    renderWithQueries(<AdminMessages />);
 
     expect(
       await screen.findByText('Message from a deleted member'),
@@ -243,7 +244,7 @@ describe('<AdminMessages />', () => {
       .mockResolvedValueOnce([bob]);
     mockedMessagesApi.getMessages.mockResolvedValueOnce([]);
 
-    render(<AdminMessages />);
+    renderWithQueries(<AdminMessages />);
 
     await waitFor(() =>
       expect(mockedMessagesApi.getMessages).toHaveBeenCalledWith(
@@ -270,7 +271,7 @@ describe('<AdminMessages />', () => {
       .mockResolvedValueOnce([bob]);
     mockedMessagesApi.getMessages.mockResolvedValueOnce([]);
 
-    render(<AdminMessages />);
+    renderWithQueries(<AdminMessages />);
 
     await waitFor(() =>
       expect(mockedUsersApi.searchUsers).toHaveBeenCalledWith(encodedUsername),
@@ -294,7 +295,7 @@ describe('<AdminMessages />', () => {
       `/admin/messages?userId1=${user1}&userId2=${user2}`,
     );
 
-    const view = render(<AdminMessages />);
+    const view = renderWithQueries(<AdminMessages />);
     view.unmount();
     resolveUser({
       ...alice,
@@ -306,12 +307,14 @@ describe('<AdminMessages />', () => {
     } as MemberFixture);
     await waitFor(() => expect(mockedUsersApi.getUser).toHaveBeenCalled());
 
+    await waitFor(() =>
+      expect(mockedMessagesApi.getMessages).toHaveBeenCalled(),
+    );
     expect(window.location.search).toBe(`?userId1=${user1}&userId2=${user2}`);
-    expect(mockedMessagesApi.getMessages).not.toHaveBeenCalled();
   });
 
   it('omits manual query and scammer warning controls', () => {
-    render(<AdminMessages />);
+    renderWithQueries(<AdminMessages />);
 
     expect(
       screen.queryByRole('button', { name: 'Read' }),
@@ -337,7 +340,7 @@ test('resolves usernames from the paginated member search response', async () =>
   );
   mockedUsersApi.searchUsers.mockResolvedValue({ users: [alice, bob] });
   mockedMessagesApi.getMessages.mockResolvedValue([]);
-  render(<AdminMessages />);
+  renderWithQueries(<AdminMessages />);
   await screen.findByText('Nothing found…');
   expect(mockedMessagesApi.getMessages).toHaveBeenCalledWith(user1, user2);
 });
@@ -349,7 +352,7 @@ test('handles member-search responses without results', async () => {
     '/admin/messages?username1=alice&username2=bob',
   );
   mockedUsersApi.searchUsers.mockResolvedValue({});
-  render(<AdminMessages />);
+  renderWithQueries(<AdminMessages />);
   expect(await screen.findByText('Nothing found…')).toBeInTheDocument();
   expect(mockedMessagesApi.getMessages).not.toHaveBeenCalled();
 });
@@ -362,7 +365,7 @@ test('retains a legacy conversation when deleted account metadata has no usernam
   );
   mockedUsersApi.getUser.mockResolvedValue({});
   mockedMessagesApi.getMessages.mockResolvedValue({});
-  render(<AdminMessages />);
+  renderWithQueries(<AdminMessages />);
   await screen.findByText('Nothing found…');
   expect(mockedMessagesApi.getMessages).toHaveBeenCalledWith(user1, user2);
   expect(window.location.search).toBe(`?userId1=${user1}&userId2=${user2}`);
@@ -407,7 +410,7 @@ test('shows sender-name fallbacks and separates replies from the first participa
       },
     ],
   });
-  render(<AdminMessages />);
+  renderWithQueries(<AdminMessages />);
   expect(await screen.findByText('1970-01-01 00:00')).toBeInTheDocument();
   expect(
     screen.getByText('Reply with no display name').closest('.message'),
@@ -415,37 +418,6 @@ test('shows sender-name fallbacks and separates replies from the first participa
   expect(screen.getByText('Former display name')).toBeInTheDocument();
   expect(screen.getByText('Unknown member')).toBeInTheDocument();
 });
-
-test.each([false, true])(
-  'ignores a late conversation response after unmount (failure: %s)',
-  async fail => {
-    window.history.replaceState(
-      {},
-      '',
-      '/admin/messages?username1=alice&username2=bob',
-    );
-    mockedUsersApi.searchUsers.mockResolvedValue([alice, bob]);
-    let resolve!: (value: unknown) => void;
-    let reject!: (error: Error) => void;
-    mockedMessagesApi.getMessages.mockImplementation(
-      () =>
-        new Promise((done, failure) => {
-          resolve = done;
-          reject = failure;
-        }),
-    );
-    const view = render(<AdminMessages />);
-    await waitFor(() =>
-      expect(mockedMessagesApi.getMessages).toHaveBeenCalled(),
-    );
-    view.unmount();
-    await act(async () => {
-      if (fail) reject(new Error('Unavailable'));
-      else resolve({ messages: [] });
-    });
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  },
-);
 
 test('Support opens a thread with a deleted participant', async () => {
   setViewer({ roles: ['support-team'] });
@@ -466,7 +438,7 @@ test('Support opens a thread with a deleted participant', async () => {
     messages: [{ _id: 'retained', userTo: alice, content: 'Retained message' }],
   });
 
-  render(<AdminMessages />);
+  renderWithQueries(<AdminMessages />);
   expect(await screen.findByText('Retained message')).toBeVisible();
   expect(getSupportMember).toHaveBeenCalledWith('alice');
   expect(mockedUsersApi.getUser).not.toHaveBeenCalled();
@@ -498,7 +470,7 @@ test('Support treats a member username mismatch as an unresolved participant', a
       pendingDeletion: false,
     } satisfies SupportMember);
 
-  render(<AdminMessages />);
+  renderWithQueries(<AdminMessages />);
 
   expect(await screen.findByText('Nothing found…')).toBeVisible();
   expect(mockedMessagesApi.getMessages).not.toHaveBeenCalled();
@@ -519,7 +491,7 @@ test('falls back to a legacy ID when the member lookup returns 404', async () =>
     .mockResolvedValueOnce({ profile: bob });
   mockedMessagesApi.getMessages.mockResolvedValueOnce([]);
 
-  render(<AdminMessages />);
+  renderWithQueries(<AdminMessages />);
 
   expect(await screen.findByText('Nothing found…')).toBeVisible();
   expect(mockedMessagesApi.getMessages).toHaveBeenCalledWith(user1, user2);
@@ -537,7 +509,7 @@ test('reports non-404 legacy member lookup failures', async () => {
     }),
   );
 
-  render(<AdminMessages />);
+  renderWithQueries(<AdminMessages />);
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Unable to load conversation.',

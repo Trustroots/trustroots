@@ -1,7 +1,12 @@
 import { Select } from '@trustroots/ui/Select';
 import { Input } from '@trustroots/ui/Input';
-import React, { useEffect, useState } from 'react';
-import http, { api, getErrorMessage } from '@trustroots/core/http-client';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import React, { useState } from 'react';
+import { api, getErrorMessage } from '@trustroots/core/http-client';
 import { Button } from '@trustroots/ui/Button';
 import AdminHeader from './AdminHeader.component';
 
@@ -18,93 +23,83 @@ interface RulesResponse {
 const endpoint = '/api/admin/signup-review-rules';
 
 export default function AdminSignupReviewRules() {
-  const [revision, setRevision] = useState<number | null>(null);
-  const [rules, setRules] = useState<Rule[]>([]);
+  const queryClient = useQueryClient();
+  const queryKey = ['admin-signup-review-rules'];
+  const {
+    data,
+    isPending: loading,
+    error: loadError,
+  } = useQuery({
+    queryKey,
+    queryFn: () => api.get<RulesResponse>(endpoint),
+    retry: false,
+    staleTime: Infinity,
+  });
+  const [draft, setDraft] = useState<Rule[] | null>(null);
   const [newKind, setNewKind] = useState<RuleKind>('keyword');
   const [newValue, setNewValue] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
   const [saved, setSaved] = useState(false);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    http
-      .get<RulesResponse>(endpoint)
-      .then(({ data }) => {
-        if (!active) return;
-        setRevision(data.revision);
-        setRules(data.rules);
-        setConfirmEmpty(false);
-      })
-      .catch(cause => {
-        if (active)
-          setError(
-            getErrorMessage(cause, 'Could not load the signup watchlist.'),
-          );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  function updateRule(index: number, update: Partial<Rule>) {
-    setRules(current =>
-      current.map((rule, row) =>
-        row === index ? { ...rule, ...update } : rule,
+  const rules = draft ?? data?.rules ?? [];
+  const revision = data?.revision ?? null;
+  const error =
+    actionError ||
+    (loadError
+      ? getErrorMessage(loadError, 'Could not load the signup watchlist.')
+      : '');
+  const save = useMutation({
+    mutationFn: (currentRevision: number) =>
+      api.put<RulesResponse>(endpoint, {
+        revision: currentRevision,
+        rules: rules.map(rule => ({ ...rule, value: rule.value.trim() })),
+        ...(rules.length === 0 && confirmEmpty ? { confirmEmpty: true } : {}),
+      }),
+    onMutate: () => {
+      setActionError('');
+      setSaved(false);
+    },
+    onSuccess: result => {
+      queryClient.setQueryData(queryKey, result);
+      setDraft(null);
+      setConfirmEmpty(false);
+      setSaved(true);
+    },
+    onError: cause =>
+      setActionError(
+        getErrorMessage(
+          cause,
+          'Could not save the signup watchlist. It may have changed; reload and review the latest rules.',
+        ),
       ),
-    );
+  });
+  const saving = save.isPending;
+
+  function editRules(nextRules: Rule[]) {
+    setDraft(nextRules);
     setSaved(false);
     setConfirmEmpty(false);
+  }
+
+  function updateRule(index: number, update: Partial<Rule>) {
+    editRules(
+      rules.map((rule, row) => (row === index ? { ...rule, ...update } : rule)),
+    );
   }
 
   function addRule() {
     const value = newValue.trim();
     if (!value) {
-      setError('Enter a value for the rule.');
+      setActionError('Enter a value for the rule.');
       return;
     }
-    setRules(current => [...current, { kind: newKind, value }]);
+    editRules([...rules, { kind: newKind, value }]);
     setNewValue('');
-    setError('');
-    setSaved(false);
-    setConfirmEmpty(false);
+    setActionError('');
   }
 
   function removeRule(index: number) {
-    setRules(current => current.filter((_, row) => row !== index));
-    setSaved(false);
-    setConfirmEmpty(false);
-  }
-
-  async function saveRules(currentRevision: number) {
-    setSaving(true);
-    setError('');
-    setSaved(false);
-    try {
-      const data = await api.put<RulesResponse>(endpoint, {
-        revision: currentRevision,
-        rules: rules.map(rule => ({ ...rule, value: rule.value.trim() })),
-        ...(rules.length === 0 && confirmEmpty ? { confirmEmpty: true } : {}),
-      });
-      setRevision(data.revision);
-      setRules(data.rules);
-      setConfirmEmpty(false);
-      setSaved(true);
-    } catch (cause) {
-      setError(
-        getErrorMessage(
-          cause,
-          'Could not save the signup watchlist. It may have changed; reload and review the latest rules.',
-        ),
-      );
-    } finally {
-      setSaving(false);
-    }
+    editRules(rules.filter((_, row) => row !== index));
   }
 
   return (
@@ -240,7 +235,7 @@ export default function AdminSignupReviewRules() {
             <Button
               type="button"
               disabled={saving || (rules.length === 0 && !confirmEmpty)}
-              onClick={() => void saveRules(revision)}
+              onClick={() => save.mutate(revision)}
             >
               {saving ? 'Saving…' : 'Save rules'}
             </Button>

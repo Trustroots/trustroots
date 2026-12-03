@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useEffect } from 'react';
 import { Button } from '@trustroots/ui/Button';
-import type { GravatarPhotoCheck } from '../../shared/gravatar-photo-check.mts';
 import {
   getGravatarPhotoCheck,
   startGravatarPhotoCheck,
@@ -12,60 +12,37 @@ export default function AdminGravatarPhotoCheck({
 }: {
   onCleanupFinished: () => void;
 }) {
-  const [check, setCheck] = useState<GravatarPhotoCheck | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [starting, setStarting] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  const [startError, setStartError] = useState(false);
+  const queryClient = useQueryClient();
+  const queryKey = ['admin-gravatar-photo-check'];
+  const {
+    data: check,
+    isPending: loading,
+    isError: loadError,
+  } = useQuery({
+    queryKey,
+    queryFn: getGravatarPhotoCheck,
+    refetchInterval: ({ state }) =>
+      state.status === 'error'
+        ? 5000
+        : state.data?.state === 'running'
+          ? 2000
+          : false,
+    retry: false,
+  });
+  const start = useMutation({
+    mutationFn: (cleanup: boolean) =>
+      cleanup ? startGravatarPhotoCheck(true) : startGravatarPhotoCheck(),
+    onSuccess: result => queryClient.setQueryData(queryKey, result),
+    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+  });
 
   useEffect(() => {
-    if (starting) return;
-    let active = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    async function refresh() {
-      const result = await getGravatarPhotoCheck().catch(() => undefined);
-      if (!active) return;
-
-      if (result === undefined) {
-        setLoadError(true);
-        timer = setTimeout(refresh, 5000);
-        return;
-      }
-      setCheck(result);
-      if (result?.state === 'running') {
-        timer = setTimeout(refresh, 2000);
-      } else if (result?.retired) {
-        onCleanupFinished();
-      }
-      setLoadError(false);
-      setLoading(false);
+    if (check?.state !== 'running' && check?.retired) {
+      onCleanupFinished();
     }
+  }, [check, onCleanupFinished]);
 
-    void refresh();
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [starting, onCleanupFinished]);
-
-  const busy = loading || starting || check?.state === 'running';
-
-  async function start(cleanup = false) {
-    setStarting(true);
-    setStartError(false);
-    try {
-      setCheck(
-        cleanup
-          ? await startGravatarPhotoCheck(true)
-          : await startGravatarPhotoCheck(),
-      );
-    } catch {
-      setStartError(true);
-    } finally {
-      setStarting(false);
-    }
-  }
+  const busy = loading || start.isPending || check?.state === 'running';
 
   return (
     <section aria-labelledby="gravatar-photo-check">
@@ -75,16 +52,16 @@ export default function AdminGravatarPhotoCheck({
         may take a while. Cleanup switches accounts to no photo when Gravatar
         confirms the image is missing.
       </p>
-      <Button type="button" onClick={() => void start()} disabled={busy}>
+      <Button type="button" onClick={() => start.mutate(false)} disabled={busy}>
         Check Gravatar photos
       </Button>{' '}
-      <Button type="button" onClick={() => void start(true)} disabled={busy}>
+      <Button type="button" onClick={() => start.mutate(true)} disabled={busy}>
         Switch missing Gravatars to no photo
       </Button>
       {loadError && (
         <p role="alert">Could not load photo check results. Retrying…</p>
       )}
-      {startError && <p role="alert">Could not start the photo check.</p>}
+      {start.isError && <p role="alert">Could not start the photo check.</p>}
       {check && (
         <>
           <p role="status">

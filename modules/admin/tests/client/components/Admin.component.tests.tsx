@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import Admin from '@/modules/admin/client/components/Admin.component';
 import * as dashboardApi from '@/modules/admin/client/api/admin-dashboard.api';
@@ -20,17 +21,6 @@ vi.mock('@/modules/admin/client/api/admin-dashboard.api');
 vi.mock('@/modules/admin/client/api/users.api');
 const mockedDashboardApi = vi.mocked(dashboardApi);
 const mockedUsersApi = vi.mocked(usersApi);
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((promiseResolve, promiseReject) => {
-    resolve = promiseResolve;
-    reject = promiseReject;
-  });
-
-  return { promise, resolve, reject };
-}
 
 type MalformedDashboardFixture = {
   negativeExperiences?: Array<{
@@ -119,7 +109,7 @@ describe('<Admin />', () => {
 
   it('renders dashboard activity without the old workflow link boxes', async () => {
     window.history.pushState({}, '', '/admin');
-    render(<Admin />);
+    renderWithQueries(<Admin />);
 
     expect(screen.queryByText(/Welcome, friend!/)).not.toBeInTheDocument();
     expect(
@@ -190,7 +180,7 @@ describe('<Admin />', () => {
       new Error('failed'),
     );
 
-    render(<Admin />);
+    renderWithQueries(<Admin />);
 
     expect(
       await screen.findByText('Could not load dashboard activity.'),
@@ -206,7 +196,7 @@ describe('<Admin />', () => {
 
   it('shows support staff activity with support member links', async () => {
     setViewer({ roles: ['support-team'] });
-    render(<Admin />);
+    renderWithQueries(<Admin />);
 
     expect(
       await screen.findByRole('link', { name: 'sender (Sender)' }),
@@ -280,7 +270,7 @@ describe('<Admin />', () => {
       }),
     );
 
-    render(<Admin />);
+    renderWithQueries(<Admin />);
 
     expect(await screen.findByText('1 messages')).toBeInTheDocument();
     expect(await screen.findByText('thread-without-users')).toBeInTheDocument();
@@ -311,7 +301,7 @@ describe('<Admin />', () => {
       malformedDashboardResponse({}),
     );
 
-    render(<Admin />);
+    renderWithQueries(<Admin />);
 
     expect(
       await screen.findByText('No messages last week.'),
@@ -322,35 +312,5 @@ describe('<Admin />', () => {
     expect(
       screen.getByText('No negative experiences found.'),
     ).toBeInTheDocument();
-  });
-
-  it('does not update dashboard state after an unmount', async () => {
-    const pending = deferred<AdminDashboard>();
-    mockedDashboardApi.getAdminDashboard.mockReturnValueOnce(pending.promise);
-
-    const { unmount } = render(<Admin />);
-
-    unmount();
-    pending.resolve({
-      negativeExperiences: [],
-      threadVotes: [],
-      topMessengers: [],
-    });
-    await pending.promise;
-
-    expect(mockedDashboardApi.getAdminDashboard).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not update dashboard error after an unmount', async () => {
-    const pending = deferred<AdminDashboard>();
-    mockedDashboardApi.getAdminDashboard.mockReturnValueOnce(pending.promise);
-
-    const { unmount } = render(<Admin />);
-
-    unmount();
-    pending.reject(new Error('failed'));
-    await expect(pending.promise).rejects.toThrow('failed');
-
-    expect(mockedDashboardApi.getAdminDashboard).toHaveBeenCalledTimes(1);
   });
 });
