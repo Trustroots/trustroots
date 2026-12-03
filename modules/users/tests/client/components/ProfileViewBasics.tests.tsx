@@ -59,6 +59,23 @@ describe('<ProfileViewBasics />', () => {
     },
   );
 
+  it('shows Mastodon when it is the only network and removes it when cleared', () => {
+    const mastodonProfileUrl = 'https://social.example.org/@fictional_member';
+    const { rerender } = render(
+      <ProfileViewBasics profile={makeProfile({ mastodonProfileUrl })} />,
+    );
+    const link = screen.getByRole('link', { name: 'Mastodon' });
+    expect(link).toHaveAttribute('href', mastodonProfileUrl);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    rerender(
+      <ProfileViewBasics profile={makeProfile({ mastodonProfileUrl: '' })} />,
+    );
+    expect(
+      screen.queryByRole('link', { name: 'Mastodon' }),
+    ).not.toBeInTheDocument();
+  });
+
   it.each(['household/fictional-host', 'address/fictional-host'])(
     'renders Servas as the only network and removes it when cleared: %s',
     path => {

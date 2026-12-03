@@ -560,6 +560,42 @@ test('a member can save and clear Hitchwiki and Hitchwiki Maps links independent
   }
 });
 
+test('member saves, views and clears a Mastodon profile link', async ({
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'profile.edit-networks', [
+    'Networks edit form is reachable.',
+  ]);
+  const member = SEEDED_MEMBERS[0];
+  const url = 'https://social.example.org/@fictional_member';
+  await signInViaApi(page, request, member);
+  await page.goto('/profile/edit/networks');
+  const field = page.getByLabel('Mastodon profile URL');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  const status = page.getByRole('status');
+  await field.fill(url);
+  await expect(
+    page.getByRole('link', { name: 'Open profile' }),
+  ).toHaveAttribute('href', url);
+  await save.click();
+  await expect(status).toHaveText('Hospitality networks updated.');
+  await page.reload();
+  await expect(field).toHaveValue(url);
+
+  const profilePath = '/profile/' + member.username;
+  const mastodon = page.getByRole('link', { name: 'Mastodon', exact: true });
+  await page.goto(profilePath);
+  await expect(mastodon).toHaveAttribute('href', url);
+
+  await page.goto('/profile/edit/networks');
+  await field.fill('');
+  await save.click();
+  await expect(status).toHaveText('Hospitality networks updated.');
+  await page.goto(profilePath);
+  await expect(mastodon).toHaveCount(0);
+});
+
 for (const path of ['household/fictional-host', 'address/fictional-host']) {
   test(`member saves, views and clears a Servas profile link: ${path}`, async ({
     page,

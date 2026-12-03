@@ -202,6 +202,51 @@ describe('User profile CRUD tests', function () {
       upstream.restore();
     }
   });
+  it('saves, preserves and clears a Mastodon profile URL through the profile API', async () => {
+    const mastodonProfileUrl = 'https://social.example.org/@fictional_member';
+    const profilePath = '/api/users/' + user.username;
+    await agent.post('/api/auth/signin').send(credentials).expect(200);
+
+    const saved = await agent
+      .put('/api/users')
+      .send({
+        mastodonProfileUrl: '  ' + mastodonProfileUrl + '  ',
+      })
+      .expect(200);
+    assert.equal(saved.body.mastodonProfileUrl, mastodonProfileUrl);
+
+    const unrelated = await agent
+      .put('/api/users')
+      .send({ tagline: 'Fictional tagline' })
+      .expect(200);
+    assert.equal(unrelated.body.mastodonProfileUrl, mastodonProfileUrl);
+    for (const invalid of [42, mastodonProfileUrl + '/123']) {
+      await agent
+        .put('/api/users')
+        .send({ mastodonProfileUrl: invalid })
+        .expect(400);
+    }
+
+    const viewer = request.agent(app);
+    await viewer
+      .post('/api/auth/signin')
+      .send({
+        username: user2.username,
+        password: _user2.password,
+      })
+      .expect(200);
+    const viewed = await viewer.get(profilePath).expect(200);
+    assert.equal(viewed.body.mastodonProfileUrl, mastodonProfileUrl);
+
+    const cleared = await agent
+      .put('/api/users')
+      .send({ mastodonProfileUrl: '' })
+      .expect(200);
+    assert.equal(cleared.body.mastodonProfileUrl, '');
+    const viewedAfterClear = await viewer.get(profilePath).expect(200);
+    assert.equal(viewedAfterClear.body.mastodonProfileUrl, '');
+  });
+
   it('should be able to get own user details successfully even when profile is still non-public', function (done) {
     agent
       .post('/api/auth/signin')

@@ -100,6 +100,39 @@ function renderPage(overrides: Partial<UserProfile> = {}) {
 }
 
 describe('ProfileEditNetworks', () => {
+  it('only previews and saves a supported Mastodon profile URL', async () => {
+    const url = 'https://social.example.org/@fictional_member';
+    renderPage();
+    const field = screen.getByLabelText('Mastodon profile URL');
+    const save = screen.getByRole('button', { name: 'Save' });
+
+    fireEvent.change(field, { target: { value: url + '/123' } });
+    expect(
+      screen.queryByRole('link', { name: 'Open profile' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(save);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Enter a Mastodon profile URL like https://social.example.org/@username.',
+    );
+    expect(mockedUsersApi.update).not.toHaveBeenCalled();
+
+    mockedUsersApi.update.mockResolvedValue({
+      ...user,
+      mastodonProfileUrl: url,
+    });
+    fireEvent.change(field, { target: { value: '  ' + url + '  ' } });
+    expect(screen.getByRole('link', { name: 'Open profile' })).toHaveAttribute(
+      'href',
+      url,
+    );
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(mockedUsersApi.update).toHaveBeenCalledWith(
+        expect.objectContaining({ mastodonProfileUrl: url }),
+      ),
+    );
+  });
+
   it.each(['fictional hiker', ''])(
     'saves the Hitchwiki Maps username %j',
     async username => {

@@ -183,6 +183,22 @@ export default function ProfileViewBasics({
               )
             );
           })}
+        {profile.mastodonProfileUrl && (
+          <li className="social-profile">
+            <i
+              className="social-profile-icon icon-fw icon-lg icon-link"
+              aria-hidden="true"
+            />
+            <a
+              target="_blank"
+              rel="noopener noreferrer"
+              className="social-profile-handle"
+              href={profile.mastodonProfileUrl}
+            >
+              Mastodon
+            </a>
+          </li>
+        )}
         {/* Couchers.org */}
         {profile.extSitesCouchers && (
           <li className="social-profile" title="Couchers.org">
@@ -328,6 +344,7 @@ export default function ProfileViewBasics({
         profile.extSitesCS ||
         profile.extSitesWS ||
         profile.extSitesServas ||
+        profile.mastodonProfileUrl ||
         profile.extSitesHitchwiki ||
         profile.extSitesHitchwikiMaps) &&
         renderSocialNetworks(profile)}

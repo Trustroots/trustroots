@@ -37,6 +37,7 @@ import {
   normaliseNpub,
   proofError,
 } from '../services/nostr-proof.server.service.mts';
+import { normaliseMastodonProfileUrl } from '../../shared/mastodon-profile.ts';
 import validator from 'validator';
 import type {
   ProfilePayload,
@@ -146,6 +147,16 @@ service.update = function (req, res) {
     return res.status(400).send({
       message: 'Please enter a valid email address.',
     });
+  }
+  if (Object.hasOwn(req.body, 'mastodonProfileUrl')) {
+    const url = normaliseMastodonProfileUrl(req.body.mastodonProfileUrl);
+    if (url === undefined) {
+      return res.status(400).send({
+        message:
+          'Enter a Mastodon profile URL like https://social.example.org/@username.',
+      });
+    }
+    req.body.mastodonProfileUrl = url;
   }
   let authenticatedUser = req.user;
   if (
@@ -1040,6 +1051,7 @@ function sanitizeProfile(
     delete profile.extSitesCouchers;
     delete profile.extSitesWS;
     delete profile.extSitesServas;
+    delete profile.mastodonProfileUrl;
     delete profile.extSitesHitchwikiMaps;
     delete profile.extSitesHitchwiki;
     delete profile.nostrNpub;
