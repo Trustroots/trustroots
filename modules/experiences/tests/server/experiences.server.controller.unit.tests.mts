@@ -60,21 +60,21 @@ function deferredResponse<Body = null>(): DeferredResponse<Body> {
 }
 
 describe('Experiences controller unit tests', () => {
-  it('passes reply recipient lookup failures to the error handler', async () => {
+  it('rejects with reply recipient lookup failures', async () => {
     const error = new Error('lookup failed');
     sinon.stub(mongoose.model('User'), 'findOne').throws(error);
-    const next = sinon.spy();
-    await experiencesController.readReplyRecipient(
-      {
-        user: { _id: new mongoose.Types.ObjectId() },
-        body: {},
-        query: {},
-        params: { recipientUsername: 'example-member' },
-      },
-      deferredResponse(),
-      next,
-    );
-    sinon.assert.calledOnceWithExactly(next, error);
+    await Promise.resolve(
+      experiencesController.readReplyRecipient(
+        {
+          user: { _id: new mongoose.Types.ObjectId() },
+          body: {},
+          query: {},
+          params: { recipientUsername: 'example-member' },
+        },
+        deferredResponse(),
+        () => {},
+      ),
+    ).should.be.rejectedWith(error);
   });
   afterEach(() => {
     sinon.restore();
@@ -244,7 +244,7 @@ describe('Experiences controller unit tests', () => {
       ).$match.userId.$nin.should.deepEqual([selfId]);
     });
 
-    it('passes database errors to next', async () => {
+    it('rejects with database errors', async () => {
       const [user] = await utils.saveUsersWithCachedPasswords(
         utils.generateUsersWithSharedPassword(1, { public: true }),
       );
@@ -253,18 +253,13 @@ describe('Experiences controller unit tests', () => {
         exec: () => Promise.reject(error),
       } as unknown as ReturnType<typeof Experience.distinct>);
 
-      const nextArg = await new Promise<Error>((resolve, reject) => {
+      await Promise.resolve(
         experiencesController.getSuggestion(
           { user, body: {}, query: {}, params: {} },
           deferredResponse(),
-          (err: unknown) => {
-            if (err instanceof Error) resolve(err);
-            else reject(new Error('Expected an Error from next'));
-          },
-        );
-      });
-
-      nextArg.should.equal(error);
+          () => {},
+        ),
+      ).should.be.rejectedWith(error);
     });
   });
 });

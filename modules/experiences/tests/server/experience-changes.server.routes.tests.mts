@@ -843,16 +843,18 @@ describe('Experience change requests', () => {
     next.firstCall.args[0].should.be.instanceof(TypeError);
 
     next.resetHistory();
-    await adminChanges.issueLink(
-      {
-        params: { id: String(experience._id) },
-        body: undefined,
-        query: {},
-        user: authorIdentity(),
-      },
-      response,
-      next,
-    );
+    await adminChanges
+      .issueLink(
+        {
+          params: { id: String(experience._id) },
+          body: undefined,
+          query: {},
+          user: authorIdentity(),
+        },
+        response,
+        next,
+      )
+      .catch(next);
     next.calledOnce.should.equal(true);
     next.firstCall.args[0].should.be.instanceof(TypeError);
   });
@@ -861,16 +863,18 @@ describe('Experience change requests', () => {
     const next = sinon.spy();
     const { response, statusSpy, jsonSpy } = createTestResponse();
 
-    await adminChanges.issueLink(
-      {
-        params: { id: 'invalid' },
-        query: {},
-        body: null,
-        user: authorIdentity(),
-      },
-      response,
-      next,
-    );
+    await adminChanges
+      .issueLink(
+        {
+          params: { id: 'invalid' },
+          query: {},
+          body: null,
+          user: authorIdentity(),
+        },
+        response,
+        next,
+      )
+      .catch(next);
     statusSpy.calledWith(400).should.equal(true);
     jsonSpy
       .calledWith({ message: 'Invalid Experience or member.' })
@@ -879,16 +883,18 @@ describe('Experience change requests', () => {
 
     statusSpy.resetHistory();
     jsonSpy.resetHistory();
-    await adminChanges.decide(
-      {
-        params: { id: 'invalid' },
-        query: {},
-        body: null,
-        user: authorIdentity(),
-      },
-      response,
-      next,
-    );
+    await adminChanges
+      .decide(
+        {
+          params: { id: 'invalid' },
+          query: {},
+          body: null,
+          user: authorIdentity(),
+        },
+        response,
+        next,
+      )
+      .catch(next);
     statusSpy.calledWith(400).should.equal(true);
     jsonSpy
       .calledWith({ message: 'Invalid review decision.' })
@@ -987,16 +993,12 @@ describe('Experience change requests', () => {
       user: authorIdentity(),
       get: () => undefined,
     };
-    await memberChanges.readAccess(
-      memberRequest,
-      createTestResponse().response,
-      next,
-    );
-    await memberChanges.readMine(
-      memberRequest,
-      createTestResponse().response,
-      next,
-    );
+    await memberChanges
+      .readAccess(memberRequest, createTestResponse().response, next)
+      .catch(next);
+    await memberChanges
+      .readMine(memberRequest, createTestResponse().response, next)
+      .catch(next);
     await memberChanges.submit(
       memberRequest,
       createTestResponse().response,
@@ -1007,52 +1009,60 @@ describe('Experience change requests', () => {
     sinon.restore();
 
     sinon.stub(User, 'findOne').throws(error);
-    await adminChanges.findExperiences(
-      {
-        params: {},
-        query: { username: 'fictional' },
-        body: undefined,
-        user: authorIdentity(),
-      } satisfies AdminFindRequest,
-      createTestResponse().response,
-      next,
-    );
+    await adminChanges
+      .findExperiences(
+        {
+          params: {},
+          query: { username: 'fictional' },
+          body: undefined,
+          user: authorIdentity(),
+        } satisfies AdminFindRequest,
+        createTestResponse().response,
+        next,
+      )
+      .catch(next);
     sinon.restore();
     sinon.stub(Experience, 'findOne').throws(error);
-    await adminChanges.issueLink(
-      {
-        params: { id: String(experience._id) },
-        body: { memberId: String(author._id) },
-        query: {},
-        user: authorIdentity(),
-      } satisfies AdminIssueRequest,
-      createTestResponse().response,
-      next,
-    );
+    await adminChanges
+      .issueLink(
+        {
+          params: { id: String(experience._id) },
+          body: { memberId: String(author._id) },
+          query: {},
+          user: authorIdentity(),
+        } satisfies AdminIssueRequest,
+        createTestResponse().response,
+        next,
+      )
+      .catch(next);
     sinon.restore();
     sinon.stub(ExperienceChangeRequest, 'find').throws(error);
-    await adminChanges.listRequests(
-      {
-        params: {},
-        query: {},
-        body: undefined,
-        user: authorIdentity(),
-      } satisfies AdminListRequest,
-      createTestResponse().response,
-      next,
-    );
+    await adminChanges
+      .listRequests(
+        {
+          params: {},
+          query: {},
+          body: undefined,
+          user: authorIdentity(),
+        } satisfies AdminListRequest,
+        createTestResponse().response,
+        next,
+      )
+      .catch(next);
     sinon.restore();
     sinon.stub(ExperienceChangeRequest, 'findOne').throws(error);
-    await adminChanges.decide(
-      {
-        params: { id: String(experience._id) },
-        body: { decision: 'approve' },
-        query: {},
-        user: authorIdentity(),
-      } satisfies AdminDecisionRequest,
-      createTestResponse().response,
-      next,
-    );
+    await adminChanges
+      .decide(
+        {
+          params: { id: String(experience._id) },
+          body: { decision: 'approve' },
+          query: {},
+          user: authorIdentity(),
+        } satisfies AdminDecisionRequest,
+        createTestResponse().response,
+        next,
+      )
+      .catch(next);
     next.callCount.should.equal(7);
     next.alwaysCalledWithExactly(error).should.equal(true);
   });

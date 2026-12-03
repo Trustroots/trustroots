@@ -74,7 +74,9 @@ describe('Mobile authentication throttle', function () {
       .stub(MobileAuthenticationAttempt, 'deleteOne')
       .returns(queryResult(error));
 
-    mobileAuthenticationThrottle.signin(request(), response(), next);
+    void mobileAuthenticationThrottle
+      .signin(request(), response(), next)
+      .catch(next);
     await new Promise(resolve => setImmediate(resolve));
 
     sinon.assert.calledOnceWithExactly(next, error);
@@ -90,7 +92,9 @@ describe('Mobile authentication throttle', function () {
       .onSecondCall()
       .returns(queryResult(null, { count: 1 }));
 
-    mobileAuthenticationThrottle.signin(request(null), response(), next);
+    void mobileAuthenticationThrottle
+      .signin(request(null), response(), next)
+      .catch(next);
     await new Promise(resolve => setImmediate(resolve));
 
     sinon.assert.calledOnceWithExactly(next);
@@ -104,7 +108,9 @@ describe('Mobile authentication throttle', function () {
       .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
       .returns(queryResult(error));
 
-    mobileAuthenticationThrottle.signin(request(), response(), next);
+    void mobileAuthenticationThrottle
+      .signin(request(), response(), next)
+      .catch(next);
     await new Promise(resolve => setImmediate(resolve));
 
     sinon.assert.calledOnceWithExactly(next, error);
@@ -124,7 +130,9 @@ describe('Mobile authentication throttle', function () {
     increment.onSecondCall().returns(queryResult(null, { count: 1 }));
     increment.onThirdCall().returns(queryResult(null, { count: 1 }));
 
-    mobileAuthenticationThrottle.signin(request(), response(), next);
+    void mobileAuthenticationThrottle
+      .signin(request(), response(), next)
+      .catch(next);
     await new Promise(resolve => setImmediate(resolve));
 
     sinon.assert.calledThrice(increment);
@@ -139,7 +147,9 @@ describe('Mobile authentication throttle', function () {
       .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
       .returns(queryResult(null, null));
 
-    mobileAuthenticationThrottle.signin(request(), response(), next);
+    void mobileAuthenticationThrottle
+      .signin(request(), response(), next)
+      .catch(next);
     await new Promise(resolve => setImmediate(resolve));
 
     sinon.assert.calledOnce(next);
@@ -158,7 +168,7 @@ describe('Mobile authentication throttle', function () {
       }),
     );
 
-    mobileAuthenticationThrottle.signin(request(), res, next);
+    void mobileAuthenticationThrottle.signin(request(), res, next).catch(next);
     await new Promise(resolve => setImmediate(resolve));
 
     res.statusCode.should.equal(429);
@@ -177,7 +187,7 @@ describe('Mobile authentication throttle', function () {
       .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
       .returns(queryResult(null, { count: 1 }));
 
-    mobileAuthenticationThrottle.signin(request(), res, next);
+    void mobileAuthenticationThrottle.signin(request(), res, next).catch(next);
     await new Promise(resolve => setImmediate(resolve));
     res.statusCode = 200;
     res.emit('finish');
@@ -194,7 +204,7 @@ describe('Mobile authentication throttle', function () {
       .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
       .returns(queryResult(null, { count: 1 }));
 
-    mobileAuthenticationThrottle.signin(request(), res, next);
+    void mobileAuthenticationThrottle.signin(request(), res, next).catch(next);
     await new Promise(resolve => setImmediate(resolve));
     res.statusCode = 401;
     res.emit('finish');
@@ -214,7 +224,9 @@ describe('Mobile authentication throttle', function () {
     const req = request();
     req.body.refreshToken = 'a'.repeat(64);
 
-    mobileAuthenticationThrottle.refresh(req, response(), next);
+    void mobileAuthenticationThrottle
+      .refresh(req, response(), next)
+      .catch(next);
     await new Promise(resolve => setImmediate(resolve));
 
     sinon.assert.calledTwice(increment);
@@ -228,7 +240,9 @@ describe('Mobile authentication throttle', function () {
       .stub(MobileAuthenticationAttempt, 'deleteOne')
       .returns(queryResult(error));
 
-    mobileAuthenticationThrottle.refresh(request(), response(), next);
+    void mobileAuthenticationThrottle
+      .refresh(request(), response(), next)
+      .catch(next);
     await new Promise(resolve => setImmediate(resolve));
 
     sinon.assert.calledOnceWithExactly(next, error);
@@ -241,7 +255,9 @@ describe('Mobile authentication throttle', function () {
       .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
       .returns(queryResult(null, { count: 1 }));
 
-    mobileAuthenticationThrottle.refresh(request(), response(), next);
+    void mobileAuthenticationThrottle
+      .refresh(request(), response(), next)
+      .catch(next);
     await new Promise(resolve => setImmediate(resolve));
 
     sinon.assert.calledOnceWithExactly(next);

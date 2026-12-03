@@ -197,29 +197,25 @@ service.readReferenceThreadById = async function (req, res, next, userToId) {
   if (!isValidObjectId(userToId)) {
     return errorService.sendInvalidId(res);
   }
-  try {
-    const referenceThread = await ReferenceThread.findOne({
-      userTo: userToId,
-      userFrom: req.user._id,
-    })
-      .sort('-created')
-      .exec();
-    if (referenceThread) {
-      req.referenceThread = referenceThread;
-      return next();
-    }
-
-    const message = await Message.findOne({
-      userFrom: userToId,
-      userTo: req.user._id,
-    }).exec();
-    return res.status(404).send({
-      message: errorService.getErrorMessageByKey('not-found'),
-      allowCreatingReference: Boolean(message),
-    });
-  } catch (error: unknown) {
-    return next(error);
+  const referenceThread = await ReferenceThread.findOne({
+    userTo: userToId,
+    userFrom: req.user._id,
+  })
+    .sort('-created')
+    .exec();
+  if (referenceThread) {
+    req.referenceThread = referenceThread;
+    return next();
   }
+
+  const message = await Message.findOne({
+    userFrom: userToId,
+    userTo: req.user._id,
+  }).exec();
+  return res.status(404).send({
+    message: errorService.getErrorMessageByKey('not-found'),
+    allowCreatingReference: Boolean(message),
+  });
 };
 const createReferenceThread = service.createReferenceThread;
 const readReferenceThread = service.readReferenceThread;

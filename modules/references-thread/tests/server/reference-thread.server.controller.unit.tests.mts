@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import referenceController from './../../server/controllers/reference-thread.server.controller.mts';
@@ -273,7 +274,7 @@ describe('Reference thread controller unit tests', () => {
       });
     });
 
-    it('passes message lookup errors to next when no reference exists', async () => {
+    it('rejects with message lookup errors when no reference exists', async () => {
       const [author, other] = await utils.saveUsersWithCachedPasswords(
         utils.generateUsersWithSharedPassword(2, { public: true }),
       );
@@ -303,23 +304,17 @@ describe('Reference thread controller unit tests', () => {
         exec: () => Promise.reject(new Error('message lookup failed')),
       });
 
-      let nextArg: unknown;
-      await new Promise<void>(resolve => {
-        controller.readReferenceThreadById(
-          { user: author },
-          deferredResponse(),
-          err => {
-            nextArg = err;
-            resolve();
-          },
-          other._id.toString(),
-        );
-      });
-
-      if (!(nextArg instanceof Error))
-        throw new Error('Expected a callback error');
-      nextArg.should.be.Error();
-      nextArg.message.should.equal('message lookup failed');
+      await assert.rejects(
+        Promise.resolve(
+          controller.readReferenceThreadById(
+            { user: author },
+            deferredResponse(),
+            () => {},
+            other._id.toString(),
+          ),
+        ),
+        { message: 'message lookup failed' },
+      );
     });
   });
 

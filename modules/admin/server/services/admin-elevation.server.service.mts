@@ -82,29 +82,23 @@ export async function confirmAdminPassword(
   res: ElevationResponse,
   next: NextFunction,
 ) {
-  try {
-    if (
-      typeof req.body?.password !== 'string' ||
-      !req.body.password ||
-      req.body.password.length > 1024
-    ) {
-      return res.status(400).json({ message: 'Enter your current password.' });
-    }
-    const user = await mongoose
-      .model<UserServerRecord, UserServerModel>('User')
-      .findById(req.user._id);
-    if (!user || !(await user.authenticate(req.body.password))) {
-      return res
-        .status(400)
-        .json({ message: 'Current password is incorrect.' });
-    }
-    if ((user.authVersion || 0) !== (req.user.authVersion || 0)) {
-      return res.status(403).json({ message: 'Sign in again.' });
-    }
-    return next();
-  } catch (error) {
-    return next(error);
+  if (
+    typeof req.body?.password !== 'string' ||
+    !req.body.password ||
+    req.body.password.length > 1024
+  ) {
+    return res.status(400).json({ message: 'Enter your current password.' });
   }
+  const user = await mongoose
+    .model<UserServerRecord, UserServerModel>('User')
+    .findById(req.user._id);
+  if (!user || !(await user.authenticate(req.body.password))) {
+    return res.status(400).json({ message: 'Current password is incorrect.' });
+  }
+  if ((user.authVersion || 0) !== (req.user.authVersion || 0)) {
+    return res.status(403).json({ message: 'Sign in again.' });
+  }
+  return next();
 }
 
 export async function confirmAdminPasskey(

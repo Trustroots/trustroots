@@ -60,11 +60,13 @@ describe('Mobile credential versions and persistence failures', function () {
     const verify = sinon.stub(passwordHashing, 'verifyPassword').rejects(error);
     const next = sinon.stub();
 
-    await mobileAuthentication.signin(
-      { body: { username: 'examplemember', password: 'a'.repeat(1025) } },
-      response(),
-      next,
-    );
+    await mobileAuthentication
+      .signin(
+        { body: { username: 'examplemember', password: 'a'.repeat(1025) } },
+        response(),
+        next,
+      )
+      .catch(next);
 
     sinon.assert.calledOnceWithExactly(verify, '', null, null);
     sinon.assert.calledOnceWithExactly(next, error);
@@ -266,11 +268,13 @@ describe('Mobile authentication controller error branches', function () {
     const next = sinon.stub();
     sinon.stub(User, 'findOne').rejects(error);
 
-    await mobileAuthentication.signin(
-      { body: { username: 'example_member', password: 'secret' } },
-      response(),
-      next,
-    );
+    await mobileAuthentication
+      .signin(
+        { body: { username: 'example_member', password: 'secret' } },
+        response(),
+        next,
+      )
+      .catch(next);
 
     sinon.assert.calledOnceWithExactly(next, error);
   });
@@ -324,11 +328,13 @@ describe('Mobile authentication controller error branches', function () {
     sinon.stub(User, 'findOne').resolves(activeMember);
     sinon.stub(mobileSession, 'create').callsArgWith(1, error, null);
 
-    await mobileAuthentication.signin(
-      { body: { username: 'example_member', password: 'secret' } },
-      response(),
-      next,
-    );
+    await mobileAuthentication
+      .signin(
+        { body: { username: 'example_member', password: 'secret' } },
+        response(),
+        next,
+      )
+      .catch(next);
 
     sinon.assert.calledOnceWithExactly(next, error);
   });

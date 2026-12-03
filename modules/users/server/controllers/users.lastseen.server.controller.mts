@@ -32,11 +32,11 @@ function getClientIpAddress(req: Request): string | undefined {
 /**
  * When user is logged in, update her last seen to Now in database
  */
-const updateLastSeen = function (
+const updateLastSeen = async function (
   req: LastSeenRequest,
   _res: Response,
   next: NextFunction,
-): void {
+): Promise<void> {
   // is user logged in?
   if (req.user) {
     // has enough time passed since the last update?
@@ -59,9 +59,8 @@ const updateLastSeen = function (
       if (hasChangedIpHash) {
         update.lastIpHash = clientIpHash;
       }
-      User.findByIdAndUpdate(req.user.id, update).then(function () {
-        next();
-      }, next);
+      await User.findByIdAndUpdate(req.user.id, update);
+      next();
     } else {
       return next();
     }

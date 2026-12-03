@@ -265,8 +265,31 @@ describe('Service: error', function () {
 
     it('sends a plain message for the default content type', function () {
       const res = mockResponse();
-      errorService.errorResponse(new Error('Boom'), {}, res);
+      errorService.errorResponse(
+        Object.assign(new Error('Boom'), { status: 409 }),
+        {},
+        res,
+      );
       responseBody(res).should.equal('Boom');
+    });
+
+    it('answers an unexpected error with its validation message, not its text', function () {
+      const res = mockResponse('application/json');
+      errorService.errorResponse(
+        Object.assign(new Error('E11000 duplicate key'), {
+          errors: { email: { message: 'Email is taken.' } },
+        }),
+        {},
+        res,
+      );
+      statusCode(res).should.equal(500);
+      jsonBody(res).message.should.equal('Email is taken.');
+    });
+
+    it('answers an unexpected error without validation details with the default message', function () {
+      const res = mockResponse('application/json');
+      errorService.errorResponse(new Error('connection refused'), {}, res);
+      jsonBody(res).message.should.startWith('Snap! Something went wrong.');
     });
 
     it('includes the error object in development mode', function () {
