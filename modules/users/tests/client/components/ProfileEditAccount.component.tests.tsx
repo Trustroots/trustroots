@@ -1,7 +1,7 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { renderWithProviders } from '@/testutils/client/render.testutil';
 import ProfileEditAccount from '@/modules/users/client/components/ProfileEditAccount.component';
 import * as usersApi from '@/modules/users/client/api/users.api';
 import type { UserProfile } from '@/modules/users/client/types';
@@ -66,20 +66,10 @@ const user: UserProfile = {
 };
 
 function renderUser(profile: UserProfile) {
-  return render(
-    <AppProviders
-      analyticsTracker={analytics.tracker}
-      bootstrapData={{
-        env: 'test',
-        isNativeMobileApp: false,
-        settings: {},
-        title: 'Trustroots',
-        user: profile,
-      }}
-    >
-      <ProfileEditAccount user={profile} />
-    </AppProviders>,
-  );
+  return renderWithProviders(<ProfileEditAccount user={profile} />, {
+    analyticsTracker: analytics.tracker,
+    bootstrapData: { user: profile },
+  });
 }
 
 function renderPage(overrides: Partial<UserProfile> = {}) {

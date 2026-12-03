@@ -3,16 +3,10 @@ import { memberCircles } from '@/modules/tribes/client/member-circles';
 import React from 'react';
 import { profileContacts } from '@/modules/contacts/client/profile-contacts';
 import { readOutreachSource } from '@trustroots/analytics/client';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
 import '@/config/client/i18n';
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { renderWithProviders } from '@/testutils/client/render.testutil';
 import MemberProfilePage from '@/modules/users/client/components/ProfilePage.component';
 import * as usersApi from '@/modules/users/client/api/users.api';
 import * as contactsApi from '@/modules/contacts/client/api/contacts.api';
@@ -263,24 +257,14 @@ function renderPage(
 ) {
   window.history.pushState({}, '', path);
 
-  return render(
-    <AppProviders
-      analyticsTracker={analytics.tracker}
-      bootstrapData={{
-        env: 'test',
-        isNativeMobileApp: false,
-        settings,
-        title: 'Trustroots',
-        user,
-      }}
-    >
-      <ProfilePage
-        circles={memberCircles}
-        embedded={options.embedded}
-        profileUsername={options.profileUsername}
-        user={user}
-      />
-    </AppProviders>,
+  return renderWithProviders(
+    <ProfilePage
+      circles={memberCircles}
+      embedded={options.embedded}
+      profileUsername={options.profileUsername}
+      user={user}
+    />,
+    { analyticsTracker: analytics.tracker, bootstrapData: { settings, user } },
   );
 }
 
@@ -728,36 +712,28 @@ describe('ProfilePage', () => {
 
   it('renders experience tabs when references are enabled', async () => {
     window.history.pushState({}, '', '/profile/bob/experiences');
-    render(
-      <AppProviders
-        analyticsTracker={analytics.tracker}
-        bootstrapData={{
-          env: 'test',
-          isNativeMobileApp: false,
+    renderWithProviders(
+      <ProfilePage circles={memberCircles} user={authUser} />,
+      {
+        analyticsTracker: analytics.tracker,
+        bootstrapData: {
           settings: { profileMinimumLength: 140, referencesEnabled: true },
-          title: 'Trustroots',
           user: authUser,
-        }}
-      >
-        <ProfilePage circles={memberCircles} user={authUser} />
-      </AppProviders>,
+        },
+      },
     );
     expect(await screen.findByText('Experiences list')).toBeVisible();
 
     window.history.pushState({}, '', '/profile/bob/experiences/new');
-    render(
-      <AppProviders
-        analyticsTracker={analytics.tracker}
-        bootstrapData={{
-          env: 'test',
-          isNativeMobileApp: false,
+    renderWithProviders(
+      <ProfilePage circles={memberCircles} user={authUser} />,
+      {
+        analyticsTracker: analytics.tracker,
+        bootstrapData: {
           settings: { profileMinimumLength: 140, referencesEnabled: true },
-          title: 'Trustroots',
           user: authUser,
-        }}
-      >
-        <ProfilePage circles={memberCircles} user={authUser} />
-      </AppProviders>,
+        },
+      },
     );
     expect(await screen.findByText('New experience form')).toBeVisible();
   });

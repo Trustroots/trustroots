@@ -1,13 +1,12 @@
 import React from 'react';
 import {
   cleanup,
-  render as renderComponent,
   fireEvent,
   waitFor,
   waitForElementToBeRemoved,
   screen,
 } from '@testing-library/react';
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { renderWithProviders as render } from '@/testutils/client/render.testutil';
 
 import * as experiencesApi from '@/modules/experiences/client/api/experiences.api';
 import * as supportApi from '@/modules/support/client/api/support.api';
@@ -29,9 +28,6 @@ type ExperienceMineFixture = Omit<Partial<ExperienceMine>, 'response'> & {
 
 vi.mock('@/modules/experiences/client/api/experiences.api');
 vi.mock('@/modules/support/client/api/support.api');
-
-const render = (component: React.ReactNode) =>
-  renderComponent(<AppProviders>{component}</AppProviders>);
 
 function mockReadMineOnce(result: ExperienceMineFixture | [] | null) {
   // Some retry/error cases deliberately keep incomplete legacy API payloads.

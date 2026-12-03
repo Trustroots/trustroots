@@ -221,7 +221,11 @@ export default defineConfig({
       },
     },
     {
-      files: ['modules/*/tests/client/**', 'testutils/client/**'],
+      files: [
+        'modules/*/tests/client/**',
+        'layers/shell/tests/**',
+        'testutils/client/**',
+      ],
       globals: { ...vitestGlobals, L: 'writable' },
     },
     {
@@ -240,7 +244,7 @@ export default defineConfig({
       // eslint-plugin-jsx-a11y's recommended preset
       files: [
         'modules/*/client/**/*.{js,ts,tsx}',
-        'layers/shell/**/*.{js,ts,tsx}',
+        'layers/shell/client/**/*.{js,ts,tsx}',
         'packages/analytics/client/**/*.tsx',
         'packages/ui/**/*.{js,ts,tsx}',
       ],
