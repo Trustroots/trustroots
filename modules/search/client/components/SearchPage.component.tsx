@@ -108,7 +108,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
   });
   const filters =
     urlFilters ??
-    (legacyTribe && legacyTribe.slug === routeParams.tribe
+    (legacyTribe
       ? { ...initialFilters, tribes: [legacyTribe.id] }
       : initialFilters);
   const [bounds, setBounds] = useState<Partial<SearchMapBounds>>({});
