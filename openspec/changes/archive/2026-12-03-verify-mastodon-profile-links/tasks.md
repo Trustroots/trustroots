@@ -1,6 +1,6 @@
 ## 1. Verification
 
-- [x] 1.1 Verify instance metadata and actor data with bounded outbound HTTPS.
+- [x] 1.1 Verify instance metadata and WebFinger data with bounded outbound HTTPS.
 - [x] 1.2 Require verification on new or changed profile URLs.
 
 ## 2. Tests

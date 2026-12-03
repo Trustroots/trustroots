@@ -6,7 +6,7 @@ or missing account.
 ## What Changes
 
 - Confirm new or changed links against the instance's Mastodon software metadata
-  and public ActivityPub account data before saving.
+  and public WebFinger data before saving.
 - Limit verification to public HTTPS destinations and fixed read-only endpoints,
   with bounded concurrency, duration and response size.
 - Preserve the saved link if a check fails. Other edits and clearing a link

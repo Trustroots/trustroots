@@ -14,10 +14,9 @@ let pendingVerifications = 0;
 const mastodonSoftware = z.object({
   software: z.object({ name: z.literal('mastodon') }),
 });
-const publicActor = z.object({
-  id: z.string(),
-  preferredUsername: z.string(),
-  url: z.string(),
+const publicAccount = z.object({
+  subject: z.string(),
+  links: z.array(z.object({ rel: z.string(), href: z.string().optional() })),
 });
 
 function isPublicAddress(address: string) {
@@ -114,20 +113,31 @@ export async function verifyMastodonProfile(
     const username = pathname.endsWith('/')
       ? pathname.slice(2, -1)
       : pathname.slice(2);
-    const actorPath = '/users/' + username;
-    const actor = publicActor.parse(
+    const query = new URLSearchParams({
+      resource: 'acct:' + username + '@' + hostname,
+    });
+    const account = publicAccount.parse(
       await readJson(
         destination,
         address,
-        actorPath,
-        'application/activity+json',
+        '/.well-known/webfinger?' + query.toString(),
+        'application/jrd+json',
         signal,
       ),
     );
+    const profile = (origin + '/@' + username).toLowerCase();
+    const [subjectName, subjectDomain, extra] = account.subject
+      .toLowerCase()
+      .split('@');
     return (
-      actor.preferredUsername.toLowerCase() === username.toLowerCase() &&
-      actor.id.toLowerCase() === (origin + actorPath).toLowerCase() &&
-      actor.url.toLowerCase() === (origin + '/@' + username).toLowerCase()
+      subjectName === 'acct:' + username.toLowerCase() &&
+      Boolean(subjectDomain) &&
+      extra === undefined &&
+      account.links.some(
+        ({ rel, href }) =>
+          rel === 'http://webfinger.net/rel/profile-page' &&
+          href?.toLowerCase() === profile,
+      )
     );
   } catch {
     return false;
