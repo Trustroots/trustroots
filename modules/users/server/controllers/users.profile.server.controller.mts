@@ -1294,7 +1294,7 @@ service.updateTribeJoinReason = async function (req, res) {
   }
 
   const user = await User.findOneAndUpdate(
-    { _id: req.user._id, 'member.tribe': tribeId },
+    { _id: req.user._id, 'member.tribe': new mongoose.Types.ObjectId(tribeId) },
     reason
       ? { $set: { 'member.$.joinReason': reason } }
       : { $unset: { 'member.$.joinReason': '' } },
