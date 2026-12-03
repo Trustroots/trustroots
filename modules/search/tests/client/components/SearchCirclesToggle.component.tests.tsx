@@ -1,5 +1,6 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
@@ -50,7 +51,7 @@ describe('SearchCirclesToggle', () => {
       { _id: 'cyclists', slug: 'cyclists', label: 'Cyclists', count: 2 },
     ]);
 
-    render(
+    renderWithQueries(
       <SearchCirclesToggle onChange={onChange} selectedTribeIds={['hikers']} />,
     );
 
@@ -65,7 +66,7 @@ describe('SearchCirclesToggle', () => {
   it('handles an empty catalogue response', async () => {
     Reflect.apply(readMock.mockResolvedValue, readMock, [null]);
 
-    const { container } = render(
+    const { container } = renderWithQueries(
       <SearchCirclesToggle onChange={onChange} selectedTribeIds={[]} />,
     );
     await act(async () => {});
@@ -79,7 +80,7 @@ describe('SearchCirclesToggle', () => {
       { _id: 'other-circle', slug: 'other-circle', label: 'Sailors', count: 2 },
     ]);
 
-    const { rerender } = render(
+    const { rerender } = renderWithQueries(
       <SearchCirclesToggle
         {...props}
         selectedTribeIds={['cyclists', 'other-circle']}
@@ -126,7 +127,9 @@ describe('SearchCirclesToggle', () => {
   it('lets members remove an active filter when its circle name cannot load', async () => {
     listMembershipsMock.mockResolvedValue(memberships);
     readMock.mockRejectedValue(new Error('network'));
-    render(<SearchCirclesToggle {...props} selectedTribeIds={['missing']} />);
+    renderWithQueries(
+      <SearchCirclesToggle {...props} selectedTribeIds={['missing']} />,
+    );
 
     fireEvent.click(
       await screen.findByRole('button', {
@@ -139,7 +142,9 @@ describe('SearchCirclesToggle', () => {
   it('handles an empty catalogue response for an unjoined circle', async () => {
     listMembershipsMock.mockResolvedValue(memberships);
     Reflect.apply(readMock.mockResolvedValue, readMock, [null]);
-    render(<SearchCirclesToggle {...props} selectedTribeIds={['missing']} />);
+    renderWithQueries(
+      <SearchCirclesToggle {...props} selectedTribeIds={['missing']} />,
+    );
 
     expect(
       await screen.findByRole('button', {
@@ -156,7 +161,7 @@ describe('SearchCirclesToggle', () => {
         resolveCatalogue = resolve;
       }),
     );
-    const { unmount } = render(
+    const { unmount } = renderWithQueries(
       <SearchCirclesToggle {...props} selectedTribeIds={['missing']} />,
     );
     await screen.findByRole('button', {
@@ -177,7 +182,9 @@ describe('SearchCirclesToggle', () => {
         [response],
       );
 
-      render(<SearchCirclesToggle {...props} selectedTribeIds={[]} />);
+      renderWithQueries(
+        <SearchCirclesToggle {...props} selectedTribeIds={[]} />,
+      );
 
       expect(
         await screen.findByRole('link', {
@@ -196,7 +203,7 @@ describe('SearchCirclesToggle', () => {
       }),
     );
 
-    const { container } = render(
+    const { container } = renderWithQueries(
       <SearchCirclesToggle {...props} selectedTribeIds={[]} />,
     );
     expect(container).toBeEmptyDOMElement();
@@ -213,7 +220,7 @@ describe('SearchCirclesToggle', () => {
       }),
     );
 
-    const { unmount } = render(
+    const { unmount } = renderWithQueries(
       <SearchCirclesToggle {...props} selectedTribeIds={[]} />,
     );
     unmount();

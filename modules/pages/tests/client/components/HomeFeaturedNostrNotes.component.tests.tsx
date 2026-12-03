@@ -1,5 +1,6 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import '@/config/client/i18n';
 import http from '@trustroots/core/http-client';
 import HomeFeaturedNostrNotes from '@/modules/pages/client/components/HomeFeaturedNostrNotes.component';
@@ -22,7 +23,7 @@ it('links safe Markdown and displays the author username as plain text', async (
     publishedAt: '2026-11-01T12:00:00.000Z',
   };
   const get = vi.spyOn(http, 'get').mockResolvedValue({ data: [note] });
-  const { container, unmount } = render(<HomeFeaturedNostrNotes />);
+  const { container } = renderWithQueries(<HomeFeaturedNostrNotes />);
   expect(
     await screen.findByRole('heading', { name: 'Trustroots updates' }),
   ).toBeVisible();
@@ -53,8 +54,14 @@ it('links safe Markdown and displays the author username as plain text', async (
   expect(get).toHaveBeenCalledWith('/api/nostr/featured-notes', {
     signal: expect.any(AbortSignal),
   });
+});
+
+it('cancels the request when unmounted before it settles', () => {
+  const get = vi.spyOn(http, 'get').mockReturnValue(new Promise(() => {}));
+  const { unmount } = renderWithQueries(<HomeFeaturedNostrNotes />);
+  const { signal } = get.mock.calls[0][1]!;
   unmount();
-  expect(get.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  expect(signal?.aborted).toBe(true);
 });
 
 it('shows only the date when the author has no public username', async () => {
@@ -64,7 +71,7 @@ it('shows only the date when the author has no public username', async () => {
     npub: 'npub1unlinked',
     publishedAt: '2026-11-01T12:00:00.000Z',
   };
-  render(<HomeFeaturedNostrNotes initialNotes={[note]} />);
+  renderWithQueries(<HomeFeaturedNostrNotes initialNotes={[note]} />);
 
   expect(await screen.findByRole('article')).toHaveTextContent(
     /An update from an unlinked author\.\s*2026-11-01$/,
@@ -77,7 +84,7 @@ it('shows only the date when the author has no public username', async () => {
 
 it('omits the section if the notes cannot be loaded', async () => {
   vi.spyOn(http, 'get').mockRejectedValue(new Error('Offline'));
-  const { container } = render(<HomeFeaturedNostrNotes />);
+  const { container } = renderWithQueries(<HomeFeaturedNostrNotes />);
   await act(async () => {});
   expect(container).toBeEmptyDOMElement();
 });

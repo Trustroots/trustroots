@@ -1,33 +1,23 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@trustroots/ui/Button';
 import { useTranslation } from 'react-i18next';
 import LoadingIndicator from '@/modules/core/client/components/LoadingIndicator';
 import type { PageTranslator, PageUser } from '../types';
-import { getGreeters, type Greeter } from '../api/greeters.api';
+import { getGreeters } from '../api/greeters.api';
 
 export default function Greeters({ user }: { user?: PageUser | null }) {
   const { t: rawT } = useTranslation('pages');
   const t = rawT as unknown as PageTranslator;
-  const [greeters, setGreeters] = useState<Greeter[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
-
-  useEffect(() => {
-    let isCurrent = true;
-    getGreeters()
-      .then(({ greeters }) => {
-        if (isCurrent) setGreeters(greeters);
-      })
-      .catch(() => {
-        if (isCurrent) setHasError(true);
-      })
-      .finally(() => {
-        if (isCurrent) setIsLoading(false);
-      });
-    return () => {
-      isCurrent = false;
-    };
-  }, []);
+  const {
+    data: { greeters } = { greeters: [] },
+    isPending: isLoading,
+    isError: hasError,
+  } = useQuery({
+    queryKey: ['greeters'],
+    queryFn: getGreeters,
+    retry: false,
+  });
 
   return (
     <section className="tw:page-container container-spacer">

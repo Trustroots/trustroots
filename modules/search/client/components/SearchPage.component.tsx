@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@trustroots/ui/Button';
 import { ButtonGroup } from '@trustroots/ui/ButtonGroup';
 
@@ -95,10 +96,16 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     () => readSearchFiltersParam(routeParams.filters),
     [routeParams.filters],
   );
-  const [legacyTribe, setLegacyTribe] = useState<{
-    slug: string;
-    id: string;
-  }>();
+  const legacyTribeSlug = urlFilters ? undefined : routeParams.tribe;
+  const { data: legacyTribe } = useQuery({
+    queryKey: ['search-legacy-tribe', legacyTribeSlug],
+    queryFn: async () => {
+      const tribe = await getCircle(legacyTribeSlug!);
+      return tribe?._id ? { slug: legacyTribeSlug!, id: tribe._id } : null;
+    },
+    enabled: Boolean(legacyTribeSlug),
+    retry: false,
+  });
   const filters =
     urlFilters ??
     (legacyTribe && legacyTribe.slug === routeParams.tribe
@@ -464,26 +471,6 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
       urlFilters,
     ],
   );
-
-  useEffect(() => {
-    const slug = routeParams.tribe;
-    if (!slug || urlFilters) return;
-    let isMounted = true;
-
-    void getCircle(slug)
-      .then(tribe => {
-        if (isMounted && tribe?._id) {
-          setLegacyTribe({ slug, id: tribe._id });
-        }
-      })
-      .catch(() => {
-        // Ignore invalid tribe slugs.
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [routeParams.tribe, urlFilters]);
 
   useEffect(() => {
     const locallySelected = locallySelectedPlaceRef.current;
