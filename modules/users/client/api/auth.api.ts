@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 import { solveSigninChallenge } from '../utils/signin-challenge';
 import type { SignupExperience } from '../../shared/signup-experience';
 
@@ -39,8 +39,7 @@ export async function signin(
   credentials: SigninCredentials,
 ): Promise<AuthenticatedUser | MfaChallenge> {
   try {
-    const { data } = await axios.post('/api/auth/signin', credentials);
-    return data;
+    return await api.post('/api/auth/signin', credentials);
   } catch (error) {
     const response = (
       error as {
@@ -55,29 +54,25 @@ export async function signin(
     const signinProof = await solveSigninChallenge(
       response.data.signinChallenge,
     );
-    const { data } = await axios.post('/api/auth/signin', {
+    return await api.post('/api/auth/signin', {
       ...credentials,
       signinProof,
     });
-    return data;
   }
 }
 
 export async function verifyMfa(code: string): Promise<AuthenticatedUser> {
-  const { data } = await axios.post('/api/auth/mfa/verify', { code });
-  return data;
+  return api.post('/api/auth/mfa/verify', { code });
 }
 
 export async function signup(
   credentials: SignupCredentials,
 ): Promise<AuthenticatedUser> {
-  const { data } = await axios.post('/api/auth/signup', credentials);
-  return data;
+  return api.post('/api/auth/signup', credentials);
 }
 
 export async function getSession(): Promise<{ userId: string | null }> {
-  const { data } = await axios.get('/api/auth/session', { timeout: 10000 });
-  return data;
+  return api.get('/api/auth/session', { timeout: 10000 });
 }
 
 export interface SignupValidationResponse {
@@ -93,8 +88,7 @@ export interface SignupValidationResponse {
 export async function validateSignup(
   payload: Partial<SignupCredentials>,
 ): Promise<SignupValidationResponse> {
-  const { data } = await axios.post('/api/auth/signup/validate', payload);
-  return data;
+  return api.post('/api/auth/signup/validate', payload);
 }
 
 export type ConfirmEmailResponse = {
@@ -110,45 +104,36 @@ export interface EmailConfirmationDetails {
 export async function cancelEmailChange(
   token: string,
 ): Promise<{ currentEmail: string }> {
-  const { data } = await axios.post(`/api/auth/confirm-email/${token}/cancel`);
-  return data;
+  return api.post(`/api/auth/confirm-email/${token}/cancel`);
 }
 
 export async function getEmailConfirmationDetails(
   token: string,
 ): Promise<EmailConfirmationDetails> {
-  const { data } = await axios.get(`/api/auth/confirm-email/${token}/details`);
-  return data;
+  return api.get(`/api/auth/confirm-email/${token}/details`);
 }
 
 export async function confirmEmail(
   token: string,
 ): Promise<ConfirmEmailResponse> {
-  const { data } = await axios.post(`/api/auth/confirm-email/${token}`);
-  return data;
+  return api.post(`/api/auth/confirm-email/${token}`);
 }
 
 export async function forgotPassword(credentials: {
   username: string;
 }): Promise<{ message: string }> {
-  const { data } = await axios.post('/api/auth/forgot', credentials);
-  return data;
+  return api.post('/api/auth/forgot', credentials);
 }
 
 export async function resetPassword(
   token: string,
   passwordDetails: PasswordDetails,
 ): Promise<AuthenticatedUser | MfaChallenge> {
-  const { data } = await axios.post(
-    `/api/auth/reset/${token}`,
-    passwordDetails,
-  );
-  return data;
+  return api.post(`/api/auth/reset/${token}`, passwordDetails);
 }
 
 export async function removeProfile(token: string): Promise<unknown> {
-  const { data } = await axios.delete(`/api/users/remove/${token}`, {
+  return api.delete(`/api/users/remove/${token}`, {
     data: { token },
   });
-  return data;
 }

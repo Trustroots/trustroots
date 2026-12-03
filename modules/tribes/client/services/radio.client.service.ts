@@ -1,6 +1,6 @@
 import type { Event, Filter } from 'nostr-tools';
 import { Relay } from 'nostr-tools/relay';
-import http from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 import catalogue from './radio-catalogue.json';
 
 export const RADIO_RELAYS = [
@@ -21,12 +21,12 @@ export async function fetchRadioAuthorUsernames(
       .slice(index, index + 100)
       .forEach(key => query.append('pubkey', key));
     batches.push(
-      http
+      api
         .get<{ usernames?: Record<string, string> }>(
           `/api/nostr/author-visibility?${query}`,
           { signal },
         )
-        .then(({ data }) => data.usernames),
+        .then(({ usernames }) => usernames),
     );
   }
   return Object.assign({}, ...(await Promise.all(batches)));

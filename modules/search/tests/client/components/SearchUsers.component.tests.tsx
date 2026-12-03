@@ -13,7 +13,7 @@ import SearchUsers from '@/modules/search/client/components/SearchUsers.componen
 import type { MemberSearchFilters } from '@/modules/users/client/api/search-users.api';
 import type { UserProfile } from '@/modules/users/client/types';
 
-type MockSearchResponse = { data: UserProfile[] | null };
+type MockSearchResponse = UserProfile[] | null;
 const mockSearchUsers =
   vi.fn<
     (
@@ -111,16 +111,14 @@ describe('<SearchUsers />', () => {
   });
 
   it('submits a member search and renders user results', async () => {
-    mockSearchUsers.mockResolvedValueOnce({
-      data: [
-        {
-          _id: 'user-1',
-          avatarSource: 'none',
-          displayName: 'Alice Example',
-          username: 'alice',
-        },
-      ],
-    });
+    mockSearchUsers.mockResolvedValueOnce([
+      {
+        _id: 'user-1',
+        avatarSource: 'none',
+        displayName: 'Alice Example',
+        username: 'alice',
+      },
+    ]);
 
     renderSearch();
 
@@ -147,7 +145,7 @@ describe('<SearchUsers />', () => {
 
   it('runs an initial search from the URL search parameter', async () => {
     window.history.pushState({}, 'Search', '/search/members?search=traveler');
-    mockSearchUsers.mockResolvedValueOnce({ data: [] });
+    mockSearchUsers.mockResolvedValueOnce([]);
 
     renderSearch();
 
@@ -164,7 +162,7 @@ describe('<SearchUsers />', () => {
   });
 
   it('shows empty results when the search response has no users array', async () => {
-    mockSearchUsers.mockResolvedValueOnce({ data: null });
+    mockSearchUsers.mockResolvedValueOnce(null);
 
     renderSearch();
 
@@ -192,16 +190,14 @@ describe('<SearchUsers />', () => {
   });
 
   it('clears the current query and rendered results', async () => {
-    mockSearchUsers.mockResolvedValueOnce({
-      data: [
-        {
-          _id: 'user-1',
-          avatarSource: 'none',
-          displayName: 'Alice Example',
-          username: 'alice',
-        },
-      ],
-    });
+    mockSearchUsers.mockResolvedValueOnce([
+      {
+        _id: 'user-1',
+        avatarSource: 'none',
+        displayName: 'Alice Example',
+        username: 'alice',
+      },
+    ]);
 
     renderSearch();
 
@@ -225,16 +221,14 @@ describe('<SearchUsers />', () => {
   it('announces a failed search and retries accessibly', async () => {
     mockSearchUsers
       .mockRejectedValueOnce(new Error('Search failed'))
-      .mockResolvedValueOnce({
-        data: [
-          {
-            _id: 'user-1',
-            avatarSource: 'none',
-            displayName: 'Alice Example',
-            username: 'alice',
-          },
-        ],
-      });
+      .mockResolvedValueOnce([
+        {
+          _id: 'user-1',
+          avatarSource: 'none',
+          displayName: 'Alice Example',
+          username: 'alice',
+        },
+      ]);
 
     renderSearch();
 
@@ -258,7 +252,7 @@ describe('<SearchUsers />', () => {
 
 it('searches again when the connections filter changes after a completed search', async () => {
   window.history.pushState({}, 'Search', '/search/members');
-  mockSearchUsers.mockResolvedValue({ data: [] });
+  mockSearchUsers.mockResolvedValue([]);
   renderSearch();
 
   const contacts = screen.getByRole('checkbox', {
@@ -285,7 +279,7 @@ it('searches again when the connections filter changes after a completed search'
 
 it('shares the submitted query and filters while preserving the existing URL state', async () => {
   window.history.pushState({}, '', '/search/members?source=map#location');
-  mockSearchUsers.mockResolvedValue({ data: [] });
+  mockSearchUsers.mockResolvedValue([]);
   renderSearch();
 
   const input = screen.getByRole('textbox', { name: 'Search members' });
@@ -356,7 +350,7 @@ it('restores the query and filters when navigating through search history', asyn
     '',
     '/search/members?search=Exampleville&types=meet&connectionsOnly=true',
   );
-  mockSearchUsers.mockResolvedValue({ data: [] });
+  mockSearchUsers.mockResolvedValue([]);
   renderSearch();
   const meetings = screen.getByRole('checkbox', { name: 'Meetings' });
   expect(meetings).toBeChecked();

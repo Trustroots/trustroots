@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import axios, { api } from '@trustroots/core/http-client';
 
 export interface AdminAuditLogEntry {
   _id: string;
@@ -35,6 +35,5 @@ export async function getAuditLog(
 }
 
 export async function getAuditLogActors(): Promise<AuditActor[]> {
-  const { data } = await axios.get('/api/admin/audit-log/actors');
-  return data;
+  return api.get('/api/admin/audit-log/actors');
 }

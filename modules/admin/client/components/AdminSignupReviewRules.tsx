@@ -1,7 +1,7 @@
 import { Select } from '@trustroots/ui/Select';
 import { Input } from '@trustroots/ui/Input';
 import React, { useEffect, useState } from 'react';
-import http, { getErrorMessage } from '@trustroots/core/http-client';
+import http, { api, getErrorMessage } from '@trustroots/core/http-client';
 import { Button } from '@trustroots/ui/Button';
 import AdminHeader from './AdminHeader.component';
 
@@ -86,7 +86,7 @@ export default function AdminSignupReviewRules() {
     setError('');
     setSaved(false);
     try {
-      const { data } = await http.put<RulesResponse>(endpoint, {
+      const data = await api.put<RulesResponse>(endpoint, {
         revision: currentRevision,
         rules: rules.map(rule => ({ ...rule, value: rule.value.trim() })),
         ...(rules.length === 0 && confirmEmpty ? { confirmEmpty: true } : {}),

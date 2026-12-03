@@ -1,6 +1,7 @@
 import { AxiosHeaders, type AxiosAdapter } from 'axios';
 
 import httpClient, {
+  api,
   describeRequestFailure,
   getErrorMessage,
   getErrorResponse,
@@ -37,6 +38,31 @@ describe('shared module HTTP client', () => {
       timeout: 30000,
     });
   });
+
+  it.each(['get', 'delete', 'post', 'put', 'patch'] as const)(
+    'resolves api.%s to the response body',
+    async method => {
+      const adapter = vi.fn<
+        (...args: Parameters<AxiosAdapter>) => ReturnType<AxiosAdapter>
+      >(async config => ({
+        config,
+        data: { method: config.method, body: config.data ?? null },
+        headers: new AxiosHeaders(),
+        status: 200,
+        statusText: 'OK',
+      }));
+      const withBody =
+        method === 'post' || method === 'put' || method === 'patch';
+      const request = withBody
+        ? api[method]('/api/example', { sent: true }, { adapter })
+        : api[method]('/api/example', { adapter });
+
+      await expect(request).resolves.toEqual({
+        method,
+        body: withBody ? '{"sent":true}' : null,
+      });
+    },
+  );
 
   it('honours AbortSignal cancellation', async () => {
     const controller = new AbortController();

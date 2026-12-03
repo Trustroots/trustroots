@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import axios, { api } from '@trustroots/core/http-client';
 import { nextPageParams } from './pagination';
 import type {
   MarkMessagesReadRequest,
@@ -80,7 +80,7 @@ export async function unreadCount(): Promise<number> {
 
 export async function previewMessage(content: string): Promise<string> {
   const payload: PreviewMessageRequest = { content };
-  const { data } = await axios.post<PreviewMessageResponse>(
+  const data = await api.post<PreviewMessageResponse>(
     '/api/messages-preview',
     payload,
   );

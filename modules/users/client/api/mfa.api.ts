@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 export interface MfaStatus {
   enabled: boolean;
@@ -15,17 +15,15 @@ export interface MfaRecoveryCodes {
 }
 
 export async function getMfaStatus(): Promise<MfaStatus> {
-  const { data } = await axios.get('/api/users/mfa');
-  return data;
+  return api.get('/api/users/mfa');
 }
 
 export async function beginMfaEnrollment(
   currentPassword: string,
 ): Promise<MfaSetup> {
-  const { data } = await axios.post('/api/users/mfa/enrol', {
+  return api.post('/api/users/mfa/enrol', {
     currentPassword,
   });
-  return data;
 }
 
 export async function verifyMfaEnrollment(
@@ -33,28 +31,25 @@ export async function verifyMfaEnrollment(
 ): Promise<
   MfaRecoveryCodes & { enabled: true; user: Record<string, unknown> }
 > {
-  const { data } = await axios.post('/api/users/mfa/enrol/verify', { code });
-  return data;
+  return api.post('/api/users/mfa/enrol/verify', { code });
 }
 
 export async function regenerateMfaRecoveryCodes(
   currentPassword: string,
   code: string,
 ): Promise<MfaRecoveryCodes> {
-  const { data } = await axios.post('/api/users/mfa/recovery-codes', {
+  return api.post('/api/users/mfa/recovery-codes', {
     currentPassword,
     code,
   });
-  return data;
 }
 
 export async function disableMfa(
   currentPassword: string,
   code: string,
 ): Promise<{ enabled: false }> {
-  const { data } = await axios.post('/api/users/mfa/disable', {
+  return api.post('/api/users/mfa/disable', {
     currentPassword,
     code,
   });
-  return data;
 }

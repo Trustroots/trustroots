@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 export type ReferenceUserOrId =
   | string
@@ -25,6 +25,6 @@ export interface ReferenceThreadsResponse {
 export async function getReferenceThreads(): Promise<
   ReferenceThread[] | ReferenceThreadsResponse
 > {
-  const { data } = await axios.get('/api/admin/reference-threads');
+  const data = await api.get('/api/admin/reference-threads');
   return data as ReferenceThread[] | ReferenceThreadsResponse;
 }

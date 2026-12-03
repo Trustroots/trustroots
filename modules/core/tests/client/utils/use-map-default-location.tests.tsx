@@ -1,14 +1,15 @@
+import axios from 'axios';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import useMapDefaultLocation, {
   useRequestMapDefaultLocation,
 } from '@/modules/core/client/utils/use-map-default-location';
 
-const mockGet = vi.fn();
+const mockGet = vi.mocked(axios.get);
 let mockUser: { _id: string } | null;
-vi.mock('@trustroots/core/http-client', () => ({
-  __esModule: true,
-  default: { get: (...args: unknown[]) => mockGet(...args) },
-}));
+vi.mock(
+  'axios',
+  async () => await import('@/modules/core/tests/client/api/axios.mock'),
+);
 vi.mock('@trustroots/core/auth', () => ({
   useAuth: () => ({ user: mockUser }),
 }));

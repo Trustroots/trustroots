@@ -7,7 +7,7 @@ import {
   type VerifiedEvent,
 } from 'nostr-tools';
 import { Relay } from 'nostr-tools/relay';
-import http from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 import { withAuthenticatedNostrRelay } from '../../../core/shared/nostr-authenticated-relay.mts';
 import type { NostrEventSigner } from './nostr-proof.client';
 
@@ -59,7 +59,7 @@ export async function publishNostrProfile(
   const key = nip19.decode(user.nostrNpub);
   if (key.type !== 'npub') throw new Error('Expected a Nostr public key.');
   const username = user.username.toLowerCase();
-  const { data } = await http.get<{ names: Record<string, string> }>(
+  const data = await api.get<{ names: Record<string, string> }>(
     '/.well-known/nostr.json',
     { params: { name: username }, signal, timeout: METADATA_LOOKUP_TIMEOUT },
   );

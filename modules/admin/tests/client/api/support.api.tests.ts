@@ -9,9 +9,10 @@ import {
   setStatus,
   setMemberFlag,
 } from '../../../client/api/support.api';
-vi.mock('@trustroots/core/http-client', () => ({
-  default: { get: vi.fn(), patch: vi.fn(), post: vi.fn() },
-}));
+vi.mock(
+  'axios',
+  async () => await import('@/modules/core/tests/client/api/axios.mock'),
+);
 test('loads support information and updates request status', async () => {
   vi.mocked(http.get).mockResolvedValue({ data: { items: [] } });
   expect(await load('/api/admin/support')).toEqual({ items: [] });

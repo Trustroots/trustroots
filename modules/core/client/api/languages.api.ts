@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import axios from './http-client';
+import { api } from './http-client';
 
 const languageOptionSchema = z.object({
   value: z.string(),
@@ -24,7 +24,7 @@ type LanguageResult<Format extends LanguageFormat> = z.infer<
 const getLanguages = async <Format extends LanguageFormat>({
   format,
 }: LanguagesOptions<Format>): Promise<LanguageResult<Format>> => {
-  const { data } = await axios.get<unknown>(`/api/languages?format=${format}`);
+  const data = await api.get<unknown>(`/api/languages?format=${format}`);
   const result = languageResponseSchemas[format].safeParse(data);
   if (!result.success) {
     throw new Error(`Invalid language response for format "${format}"`);

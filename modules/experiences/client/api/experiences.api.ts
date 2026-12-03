@@ -1,4 +1,4 @@
-import axios, { getErrorResponse } from '@trustroots/core/http-client';
+import { api, getErrorResponse } from '@trustroots/core/http-client';
 import type {
   Experience,
   ExperienceMine,
@@ -24,10 +24,9 @@ export async function readReplyRecipient(
 ): Promise<
   ExperienceUser & { displayName: string; ownExperience?: ExperienceMine }
 > {
-  const { data } = await axios.get<
+  return api.get<
     ExperienceUser & { displayName: string; ownExperience?: ExperienceMine }
   >(`/api/experiences/reply-recipient/${encodeURIComponent(username)}`);
-  return data;
 }
 
 /**
@@ -38,11 +37,7 @@ export async function readReplyRecipient(
 export async function create(
   experience: CreateExperienceRequest,
 ): Promise<ExperienceMine> {
-  const { data: responseExperience } = await axios.post<ExperienceMine>(
-    '/api/experiences',
-    experience,
-  );
-  return responseExperience;
+  return api.post<ExperienceMine>('/api/experiences', experience);
 }
 
 /**
@@ -56,13 +51,9 @@ export async function read({
   userTo,
   view,
 }: UserTarget): Promise<Experience[]> {
-  const { data: experiences } = await axios.get<Experience[]>(
-    '/api/experiences',
-    {
-      params: view ? { userTo, view } : { userTo },
-    },
-  );
-  return experiences;
+  return api.get<Experience[]>('/api/experiences', {
+    params: view ? { userTo, view } : { userTo },
+  });
 }
 
 /**
@@ -82,13 +73,9 @@ export async function readMine({
 }: UserWith): Promise<ExperienceMine | null> {
   const params = { userWith };
   try {
-    const { data: experience } = await axios.get<ExperienceMine>(
-      '/api/my-experience',
-      {
-        params,
-      },
-    );
-    return experience;
+    return await api.get<ExperienceMine>('/api/my-experience', {
+      params,
+    });
   } catch (err: unknown) {
     if (getErrorResponse(err)?.status === 404) {
       return null;
@@ -107,11 +94,9 @@ export async function readMine({
 export async function getCount(userTo: string): Promise<ExperienceCount> {
   try {
     const params: ExperienceCountRequest = { userTo };
-    const { data } = await axios.get<ExperienceCount>(
-      '/api/experiences/count',
-      { params },
-    );
-    return data;
+    return await api.get<ExperienceCount>('/api/experiences/count', {
+      params,
+    });
   } catch {
     return { count: 0 };
   }
@@ -124,6 +109,5 @@ export async function getCount(userTo: string): Promise<ExperienceCount> {
  * @returns {object|null} a minimal public member profile or null
  */
 export async function getSuggestion(): Promise<Record<string, unknown> | null> {
-  const { data } = await axios.get('/api/experiences/suggestion');
-  return data;
+  return api.get('/api/experiences/suggestion');
 }

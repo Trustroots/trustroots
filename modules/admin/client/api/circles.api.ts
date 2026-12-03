@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 export type CircleOrganiser = {
   _id: string;
@@ -22,8 +22,7 @@ export type AdminCircle = {
 };
 
 export async function getCircles(): Promise<AdminCircle[]> {
-  const { data } = await axios.get<AdminCircle[]>('/api/admin/circles');
-  return data;
+  return api.get<AdminCircle[]>('/api/admin/circles');
 }
 
 const editableFields = [
@@ -59,6 +58,6 @@ export async function saveCircle(
     ? `/api/admin/circles/${circle._id}`
     : '/api/admin/circles';
   const method = circle._id ? 'put' : 'post';
-  const { data } = await axios[method]<AdminCircle>(url, payload);
+  const data = await api[method]<AdminCircle>(url, payload);
   return organisers === undefined ? data : { ...data, organisers };
 }

@@ -4,7 +4,10 @@ import {
   getGravatarUsage,
   startGravatarPhotoCheck,
 } from '@/modules/admin/client/api/gravatar.api';
-vi.mock('@trustroots/core/http-client');
+vi.mock(
+  'axios',
+  async () => await import('@/modules/core/tests/client/api/axios.mock'),
+);
 it('requests the selected page of Gravatar members', async () => {
   const data = {
     accounts: 0,

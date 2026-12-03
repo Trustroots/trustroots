@@ -1,4 +1,4 @@
-import http from '@trustroots/core/http-client';
+import http, { api } from '@trustroots/core/http-client';
 import type { SupportStatus } from '../../../support/shared/statuses';
 
 export interface SupportRequest {
@@ -106,8 +106,7 @@ export interface RepeatedMessageReview extends Page<{
   windowEnd: string;
 }
 export async function load<T>(path: string): Promise<T> {
-  const { data } = await http.get<T>(path);
-  return data;
+  return api.get<T>(path);
 }
 export function getSupportMember(identifier: string) {
   return load<SupportMember>(
@@ -140,11 +139,10 @@ export async function sendReply(
   body: string,
   idempotencyKey: string,
 ) {
-  const { data } = await http.post<SupportConversationItem>(
+  return api.post<SupportConversationItem>(
     `/api/admin/support/${encodeURIComponent(id)}/replies`,
     { body, idempotencyKey },
   );
-  return data;
 }
 
 export async function retryReply(
@@ -153,11 +151,10 @@ export async function retryReply(
   idempotencyKey: string,
   confirmUncertain = false,
 ) {
-  const { data } = await http.post<SupportConversationItem>(
+  return api.post<SupportConversationItem>(
     `/api/admin/support/${encodeURIComponent(id)}/replies/${encodeURIComponent(messageId)}/retry`,
     { idempotencyKey, ...(confirmUncertain ? { confirmUncertain: true } : {}) },
   );
-  return data;
 }
 
 export async function setMemberFlag(
