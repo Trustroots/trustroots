@@ -1,4 +1,5 @@
 import AccountLogo from './AccountLogo';
+import { useMutation } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { Button } from '@trustroots/ui/Button';
@@ -27,36 +28,37 @@ export default function ResetPasswordPage() {
     newPassword: '',
     verifyPassword: '',
   });
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-    setIsLoading(true);
-
-    if (passwordDetails.newPassword !== passwordDetails.verifyPassword) {
-      setError('Passwords do not match.');
-      setIsLoading(false);
-      return;
-    }
-
-    try {
-      const user = await authApi.resetPassword(token, passwordDetails);
-
+  const [mismatch, setMismatch] = useState(false);
+  const {
+    mutate: resetPassword,
+    isIdle,
+    isError,
+    error: requestError,
+  } = useMutation({
+    mutationFn: () => authApi.resetPassword(token, passwordDetails),
+    onSuccess: user => {
       if (!('mfaRequired' in user)) setUser(user);
       track('password_reset_completed');
       void navigate({ to: '/password/reset/success' });
-    } catch (requestError: unknown) {
+    },
+    onError: requestError =>
       track('password_reset_failed', {
         reason: passwordResetFailureReason(requestError),
-      });
-      setError(
-        readApiError(requestError).message ||
-          'We could not confirm whether your password was changed. Try signing in with your new password before requesting another reset.',
-      );
-      setIsLoading(false);
-    }
+      }),
+  });
+  const isLoading = !isIdle && !isError;
+  const error = mismatch
+    ? 'Passwords do not match.'
+    : requestError &&
+      (readApiError(requestError).message ||
+        'We could not confirm whether your password was changed. Try signing in with your new password before requesting another reset.');
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const doMatch =
+      passwordDetails.newPassword === passwordDetails.verifyPassword;
+    setMismatch(!doMatch);
+    if (doMatch) resetPassword();
   }
 
   return (

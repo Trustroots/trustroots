@@ -6,6 +6,7 @@ import ProfileEditAccount from '@/modules/users/client/components/ProfileEditAcc
 import * as usersApi from '@/modules/users/client/api/users.api';
 import type { UserProfile } from '@/modules/users/client/types';
 import { malformedFixture } from '@/testutils/client/malformed-fixtures';
+import { deferred } from '@/testutils/client/deferred.testutil';
 import { fakeAnalytics } from '@/testutils/client/analytics.testutil';
 
 const analytics = fakeAnalytics();
@@ -119,14 +120,16 @@ describe('ProfileEditAccount', () => {
     ).not.toBeInTheDocument();
   });
   it('cancels a pending change and removes the pending actions', async () => {
-    vi.mocked(usersApi.cancelEmailChange).mockResolvedValue({
-      currentEmail: user.email!,
-    });
+    const cancellation = deferred<{ currentEmail: string }>();
+    vi.mocked(usersApi.cancelEmailChange).mockReturnValue(cancellation.promise);
     renderPage({ public: true, emailTemporary: 'pending@example.org' });
     fireEvent.click(
       screen.getByRole('button', { name: 'Cancel email change' }),
     );
-    expect(screen.getByRole('button', { name: 'Cancelling…' })).toBeDisabled();
+    expect(
+      await screen.findByRole('button', { name: 'Cancelling…' }),
+    ).toBeDisabled();
+    cancellation.resolve({ currentEmail: user.email! });
     expect(
       await screen.findByText(
         'Email change cancelled. Your current email address is still active.',

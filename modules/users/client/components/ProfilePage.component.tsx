@@ -75,15 +75,9 @@ function resolvedContactList(
   });
 }
 
-async function loadContactList(
-  list: ProfileContacts['list'],
-  profileId: string,
-) {
-  return list(profileId).then(
-    contacts => ({ contacts: resolvedContactList(contacts), failed: false }),
-    () => ({ contacts: resolvedContactList([]), failed: true }),
-  );
-}
+const unresolvedContacts: ProfileContactList = Object.assign([], {
+  $resolved: false,
+});
 
 const ReportMemberButton = ReportMember as unknown as React.ComponentType<{
   username: string;
@@ -304,7 +298,6 @@ export default function ProfilePage<AuthoredExperience>({
   const { setUser } = useAuth() as { setUser: (user: UserProfile) => void };
   const { track } = useAnalytics();
   const viewedProfileId = useRef<string | null>(null);
-  const contactsRequestVersion = useRef(0);
   const browserPath = useLocation({ select: location => location.pathname });
   const routeParams = useParams({ strict: false });
   const username = profileUsername || routeParams.username;
@@ -315,11 +308,6 @@ export default function ProfilePage<AuthoredExperience>({
   const { profileMinimumLength = 140, referencesEnabled = false } =
     useSettings();
 
-  const [contact, setContact] = useState<ContactState>({ $resolved: false });
-  const [contacts, setContacts] = useState<ProfileContactList>(
-    Object.assign([], { $resolved: false }),
-  );
-  const [contactsLoadFailed, setContactsLoadFailed] = useState(false);
   const [showRemoveModal, setShowRemoveModal] = useState(false);
 
   const tab = getProfileViewTab(currentPath, username);
@@ -407,44 +395,65 @@ export default function ProfilePage<AuthoredExperience>({
     t,
     viewedMemberId,
   ]);
+  const contactsKey = useMemo(
+    () => ['profile-contacts', viewedMemberId, authUser?._id],
+    [viewedMemberId, authUser?._id],
+  );
+  const { data: contactData } = useQuery({
+    queryKey: contactsKey,
+    enabled: Boolean(viewedMemberId) && !experienceOnly,
+    queryFn: async () => {
+      const [loadedContact, loadedContacts] = await Promise.all([
+        isSelf || !authUser?._id
+          ? null
+          : contactFeatures.getByUserId(viewedMemberId).catch(() => null),
+        contactFeatures.list(viewedMemberId).then(
+          entries => ({ entries, failed: false }),
+          () => ({ entries: [], failed: true }),
+        ),
+      ]);
+      return { contact: loadedContact, ...loadedContacts };
+    },
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  const contact = useMemo<ContactState>(
+    () =>
+      contactData
+        ? normalizeContact(contactData.contact)
+        : { $resolved: false },
+    [contactData],
+  );
+  const contacts = useMemo(
+    () =>
+      contactData
+        ? resolvedContactList(contactData.entries)
+        : unresolvedContacts,
+    [contactData],
+  );
+  const contactsLoadFailed = Boolean(contactData?.failed);
   const isLoading =
     isPending || Boolean(profile?._id && !experienceOnly && !contact.$resolved);
 
-  const removeContact = useCallback((removedContact: ProfileContact) => {
-    setContacts(previousContacts => {
-      const nextContacts = [...previousContacts];
-      const index = nextContacts.findIndex(
-        item => item._id === removedContact._id,
-      );
-
-      if (index !== -1) {
-        nextContacts.splice(index, 1);
-      }
-
-      return Object.assign(nextContacts, {
-        $resolved: true,
-        length: nextContacts.length,
-      });
-    });
-
-    setContact(previousContact => {
-      if (previousContact?._id !== removedContact._id) {
-        return previousContact;
-      }
-
-      return { $resolved: true };
-    });
-  }, []);
-
-  async function retryContacts(profileId: string) {
-    const requestVersion = ++contactsRequestVersion.current;
-    setContactsLoadFailed(false);
-    setContacts(Object.assign([], { $resolved: false }));
-    const result = await loadContactList(contactFeatures.list, profileId);
-    if (requestVersion !== contactsRequestVersion.current) return;
-    setContacts(result.contacts);
-    setContactsLoadFailed(result.failed);
-  }
+  const removeContact = useCallback(
+    (removedContact: ProfileContact) =>
+      queryClient.setQueryData<typeof contactData>(
+        contactsKey,
+        previous =>
+          previous && {
+            ...previous,
+            contact:
+              previous.contact?._id === removedContact._id
+                ? null
+                : previous.contact,
+            entries: previous.entries.filter(
+              item => item._id !== removedContact._id,
+            ),
+          },
+      ),
+    [queryClient, contactsKey],
+  );
 
   useEffect(() => {
     if (embedded) {
@@ -459,41 +468,16 @@ export default function ProfilePage<AuthoredExperience>({
   }, [currentPath, embedded, username]);
 
   useEffect(() => {
-    const profileId = profile?._id;
-    contactsRequestVersion.current++;
-    setContact({ $resolved: false });
-    setContacts(Object.assign([], { $resolved: false }));
-    setContactsLoadFailed(false);
-    if (!profileId || experienceOnly) {
-      return undefined;
-    }
-
-    let isMounted = true;
-    const viewingOwnProfile = profileId === authUser?._id;
     // Count each profile once while this page stays mounted.
-    if (viewedProfileId.current !== profileId) {
-      viewedProfileId.current = profileId;
-      track('profile_viewed', { own: viewingOwnProfile ? 'yes' : 'no' });
+    if (
+      viewedMemberId &&
+      !experienceOnly &&
+      viewedProfileId.current !== viewedMemberId
+    ) {
+      viewedProfileId.current = viewedMemberId;
+      track('profile_viewed', { own: isSelf ? 'yes' : 'no' });
     }
-    void Promise.all([
-      viewingOwnProfile || !authUser?._id
-        ? Promise.resolve(null)
-        : contactFeatures.getByUserId(profileId).catch(() => null),
-      loadContactList(contactFeatures.list, profileId),
-    ]).then(([loadedContact, loadedContactsResult]) => {
-      if (!isMounted) {
-        return;
-      }
-      setContact(normalizeContact(loadedContact));
-      setContactsLoadFailed(loadedContactsResult.failed);
-      setContacts(loadedContactsResult.contacts);
-    });
-
-    return () => {
-      isMounted = false;
-      contactsRequestVersion.current++;
-    };
-  }, [profile?._id, experienceOnly, authUser?._id, contactFeatures]);
+  }, [viewedMemberId, experienceOnly, isSelf, track]);
 
   const handleMembershipUpdated = (data: { user?: UserProfile } | null) => {
     if (data?.user) {
@@ -538,7 +522,9 @@ export default function ProfilePage<AuthoredExperience>({
             contacts={contacts}
             onContactRemoved={removeContact}
             loadFailed={contactsLoadFailed}
-            onRetry={() => retryContacts(profile._id)}
+            onRetry={() =>
+              void queryClient.resetQueries({ queryKey: contactsKey })
+            }
           />
         );
       case 'tribes':

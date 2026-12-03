@@ -102,14 +102,18 @@ describe('ConfirmEmailPage', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Cancel email change' }),
     );
-    expect(screen.getByRole('button', { name: 'Cancelling…' })).toBeDisabled();
+    expect(
+      await screen.findByRole('button', { name: 'Cancelling…' }),
+    ).toBeDisabled();
     expect(
       screen.getByRole('button', { name: 'Confirm email change' }),
     ).toBeDisabled();
     fireEvent.submit(screen.getByRole('form', { name: 'Email confirmation' }));
     expect(mockedAuthApi.confirmEmail).not.toHaveBeenCalled();
     await act(async () => fail(new Error('offline')));
-    expect(screen.getByRole('alert')).toHaveTextContent('Unable to cancel');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Unable to cancel',
+    );
     expect(
       screen.getByRole('button', { name: 'Cancel email change' }),
     ).toBeEnabled();
@@ -200,7 +204,9 @@ describe('ConfirmEmailPage', () => {
     );
     renderPage();
     fireEvent.click(await confirmButton());
-    expect(screen.getByRole('button', { name: 'Confirming…' })).toBeDisabled();
+    expect(
+      await screen.findByRole('button', { name: 'Confirming…' }),
+    ).toBeDisabled();
     fireEvent.submit(screen.getByRole('form', { name: 'Email confirmation' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirming…' }));
     expect(mockedAuthApi.confirmEmail).toHaveBeenCalledTimes(1);

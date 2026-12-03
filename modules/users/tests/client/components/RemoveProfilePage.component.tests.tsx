@@ -1,15 +1,14 @@
 import React from 'react';
-import { fireEvent, render as rtlRender, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import RemoveProfilePage from '@/modules/users/client/components/RemoveProfilePage.component';
 import * as authApi from '@/modules/users/client/api/auth.api';
 import { fakeAnalytics } from '@/testutils/client/analytics.testutil';
 
 const analytics = fakeAnalytics();
-const render = (
-  ui: React.ReactElement,
-  options?: Parameters<typeof rtlRender>[1],
-) => rtlRender(ui, { wrapper: analytics.wrapper, ...options });
+const render = (ui: React.ReactElement) =>
+  renderWithQueries(ui, { wrapper: analytics.wrapper });
 
 type BoardProps = { children?: React.ReactNode };
 
@@ -40,14 +39,20 @@ describe('RemoveProfilePage', () => {
   });
 
   it('shows success after the profile is removed', async () => {
-    removeProfile.mockResolvedValue({ message: 'Removed.' });
+    let resolveRemoval!: (result: { message: string }) => void;
+    removeProfile.mockReturnValue(
+      new Promise(resolve => {
+        resolveRemoval = resolve;
+      }),
+    );
 
     render(<RemoveProfilePage />);
     fireEvent.click(
       screen.getByRole('button', { name: 'Permanently delete my account' }),
     );
 
-    expect(screen.getByTestId('loading-indicator')).toBeInTheDocument();
+    expect(await screen.findByTestId('loading-indicator')).toBeInTheDocument();
+    resolveRemoval({ message: 'Removed.' });
 
     expect(
       await screen.findByText('Your profile was removed.'),
@@ -72,43 +77,6 @@ describe('RemoveProfilePage', () => {
     ).toHaveAttribute('href', '/profile/edit/account#remove');
     expect(analytics.track).not.toHaveBeenCalled();
     expect(analytics.track).not.toHaveBeenCalledWith('account_removed');
-  });
-
-  it('ignores a successful removal response after unmounting', async () => {
-    type RemovalResult = Awaited<ReturnType<typeof authApi.removeProfile>>;
-    let resolveRemoval!: (result: RemovalResult) => void;
-    removeProfile.mockReturnValue(
-      new Promise<RemovalResult>(resolve => {
-        resolveRemoval = resolve;
-      }),
-    );
-
-    const { unmount } = render(<RemoveProfilePage />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Permanently delete my account' }),
-    );
-    unmount();
-    resolveRemoval({ message: 'Removed.' });
-    await new Promise(resolve => setTimeout(resolve, 0));
-  });
-
-  it('ignores a removal failure after unmounting', async () => {
-    let rejectRemoval!: (reason: unknown) => void;
-    removeProfile.mockReturnValue(
-      new Promise<Awaited<ReturnType<typeof authApi.removeProfile>>>(
-        (resolve, reject) => {
-          rejectRemoval = reject;
-        },
-      ),
-    );
-
-    const { unmount } = render(<RemoveProfilePage />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Permanently delete my account' }),
-    );
-    unmount();
-    rejectRemoval(new Error('late failure'));
-    await new Promise(resolve => setTimeout(resolve, 0));
   });
 });
 

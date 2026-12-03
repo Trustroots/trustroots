@@ -1,64 +1,57 @@
-import React, { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useState } from 'react';
 import { Button } from '@trustroots/ui/Button';
 import { Input } from '@trustroots/ui/Input';
 import * as api from '../api/passkeys.api';
 import { readApiError } from '../utils/api-error';
 
 export default function PasskeySettings() {
-  const [keys, setKeys] = useState<api.MemberPasskey[]>([]);
+  const queryClient = useQueryClient();
+  const queryKey = ['member-passkeys'];
+  const { data: keys = [], error: loadError } = useQuery({
+    queryKey,
+    queryFn: api.getPasskeys,
+    retry: false,
+  });
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [label, setLabel] = useState('');
-  const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    api
-      .getPasskeys()
-      .then(result => {
-        if (active) setKeys(result);
-      })
-      .catch(reason => {
-        if (active) {
-          setError(readApiError(reason).message || 'Could not load passkeys.');
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  async function run(action: () => Promise<void>, success: string) {
-    setBusy(true);
-    setError('');
-    setMessage('');
-    try {
-      await action();
+  const {
+    mutate: run,
+    isPending: busy,
+    error: runError,
+  } = useMutation({
+    mutationFn: ({
+      action,
+    }: {
+      action: () => Promise<void>;
+      success: string;
+    }) => action(),
+    onMutate: () => setMessage(''),
+    onSuccess: async (_, { success }) => {
       setPassword('');
       setCode('');
       setLabel('');
-      setKeys(await api.getPasskeys());
+      await queryClient.fetchQuery({ queryKey, queryFn: api.getPasskeys });
       setMessage(success);
-    } catch (reason: unknown) {
-      setError(
-        readApiError(reason).message ||
-          (reason instanceof Error
-            ? reason.message
-            : 'Passkey request was not completed.'),
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
+    },
+  });
+  const error = runError
+    ? readApiError(runError).message ||
+      (runError instanceof Error
+        ? runError.message
+        : 'Passkey request was not completed.')
+    : loadError
+      ? readApiError(loadError).message || 'Could not load passkeys.'
+      : '';
 
   function add(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void run(
-      () => api.registerPasskey(password, code, label),
-      'Passkey added.',
-    );
+    run({
+      action: () => api.registerPasskey(password, code, label),
+      success: 'Passkey added.',
+    });
   }
 
   return (
@@ -137,10 +130,10 @@ export default function PasskeySettings() {
                 type="button"
                 disabled={busy || !password || !code}
                 onClick={() =>
-                  void run(
-                    () => api.removePasskey(key.id, password, code),
-                    'Passkey removed.',
-                  )
+                  run({
+                    action: () => api.removePasskey(key.id, password, code),
+                    success: 'Passkey removed.',
+                  })
                 }
                 aria-label={'Remove passkey ' + key.label}
               >

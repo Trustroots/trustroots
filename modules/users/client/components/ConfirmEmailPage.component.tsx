@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { Button } from '@trustroots/ui/Button';
@@ -20,84 +21,47 @@ export default function ConfirmEmailPage() {
   const { token } = useParams({ strict: false });
   const navigate = useNavigate();
   const { track } = useAnalytics();
-  const [details, setDetails] =
-    useState<authApi.EmailConfirmationDetails | null>(null);
-  const [success, setSuccess] = useState(false);
-  const [mfaRequired, setMfaRequired] = useState(false);
-  const [error, setError] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isCancelling, setIsCancelling] = useState(false);
-  const [cancelledEmail, setCancelledEmail] = useState<string | null>(null);
-  const [cancelError, setCancelError] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    setDetails(null);
-    setError(false);
-    setSuccess(false);
-    setMfaRequired(false);
-    setCancelledEmail(null);
-    setCancelError(false);
-    if (!token) {
-      setError(true);
-      return;
-    }
-    authApi.getEmailConfirmationDetails(token).then(
-      result => {
-        if (active) setDetails(result);
-      },
-      () => {
-        if (active) setError(true);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [token]);
-
-  async function handleConfirmEmail(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (isLoading || isCancelling) return;
-    setIsLoading(true);
-    try {
-      const response = await authApi.confirmEmail(token);
+  const { data: details, isError: detailsFailed } = useQuery({
+    queryKey: ['email-confirmation', token],
+    queryFn: () => authApi.getEmailConfirmationDetails(token),
+    enabled: !!token,
+    retry: false,
+    staleTime: Infinity,
+  });
+  const confirm = useMutation({
+    mutationFn: () => authApi.confirmEmail(token),
+    onSuccess: response => {
       track('email_confirmed', {
         kind: response.profileMadePublic ? 'signup' : 'change',
       });
       if (response.mfaRequired) {
         setUser(null);
-        setMfaRequired(true);
-        setSuccess(true);
         return;
       }
-
       setUser(response.user);
-      if (response.profileMadePublic) {
-        void navigate({ to: '/welcome' });
-        return;
-      }
-      setSuccess(true);
-    } catch (error: unknown) {
+      if (response.profileMadePublic) void navigate({ to: '/welcome' });
+    },
+    onError: (cause: unknown) =>
       track('email_confirm_failed', {
-        reason: emailConfirmFailureReason(error),
-      });
-      setError(true);
-    } finally {
-      setIsLoading(false);
-    }
-  }
+        reason: emailConfirmFailureReason(cause),
+      }),
+  });
+  const cancel = useMutation({
+    mutationFn: () => authApi.cancelEmailChange(token),
+  });
+  const mfaRequired = !!confirm.data?.mfaRequired;
+  const success =
+    !!confirm.data && (mfaRequired || !confirm.data.profileMadePublic);
+  const error = !token || detailsFailed || confirm.isError;
+  const isLoading = confirm.isPending;
+  const isCancelling = cancel.isPending;
+  const cancelledEmail = cancel.data?.currentEmail;
+  const cancelError = cancel.isError;
 
-  async function handleCancelEmailChange() {
-    setIsCancelling(true);
-    setCancelError(false);
-    try {
-      const result = await authApi.cancelEmailChange(token);
-      setCancelledEmail(result.currentEmail);
-    } catch {
-      setCancelError(true);
-    } finally {
-      setIsCancelling(false);
-    }
+  function handleConfirmEmail(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (isLoading || isCancelling) return;
+    confirm.mutate();
   }
 
   return (
@@ -237,7 +201,7 @@ export default function ConfirmEmailPage() {
                 type="button"
                 className="tw:mt-3 tw:w-full"
                 disabled={isLoading || isCancelling}
-                onClick={handleCancelEmailChange}
+                onClick={() => cancel.mutate()}
               >
                 {isCancelling ? 'Cancelling…' : 'Cancel email change'}
               </Button>

@@ -1,5 +1,6 @@
 import React, { act } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import '@testing-library/jest-dom/vitest';
 
 import AccountActivity from '@/modules/users/client/components/AccountActivity.component';
@@ -46,7 +47,7 @@ describe('AccountActivity', () => {
     });
 
     await act(async () => {
-      render(<AccountActivity />);
+      renderWithQueries(<AccountActivity />);
     });
     expect(await screen.findByText('New session started')).toBeInTheDocument();
     expect(screen.getByText('A session was signed out')).toBeInTheDocument();
@@ -74,7 +75,7 @@ describe('AccountActivity', () => {
 
   it('distinguishes an empty history from an unavailable history', async () => {
     await act(async () => {
-      render(<AccountActivity />);
+      renderWithQueries(<AccountActivity />);
     });
     expect(
       await screen.findByText('No recent account activity.'),
@@ -98,7 +99,7 @@ describe('AccountActivity', () => {
       });
       mockedAxios.get.mockImplementationOnce(() => staleRequest as never);
       await act(async () => {
-        render(<AccountActivity />);
+        renderWithQueries(<AccountActivity />);
       });
       await act(async () => {
         fireEvent.click(
@@ -161,15 +162,16 @@ describe('AccountActivity', () => {
       );
 
     await act(async () => {
-      render(<AccountActivity />);
+      renderWithQueries(<AccountActivity />);
     });
     await screen.findByText('Password changed');
     const loadMore = screen.getByRole('button', { name: 'Load more activity' });
     fireEvent.click(loadMore);
-    expect(
-      screen.getByRole('button', { name: 'Loading activity…' }),
-    ).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Loading activity…' }));
+    const loading = await screen.findByRole('button', {
+      name: 'Loading activity…',
+    });
+    expect(loading).toBeDisabled();
+    fireEvent.click(loading);
     expect(mockedAxios.get).toHaveBeenCalledTimes(2);
     await act(async () => {
       resolveNextPage?.({
@@ -207,7 +209,7 @@ describe('AccountActivity', () => {
     mockedAxios.get.mockRejectedValueOnce(new Error('unavailable'));
     let unmount: () => void = () => undefined;
     await act(async () => {
-      ({ unmount } = render(<AccountActivity />));
+      ({ unmount } = renderWithQueries(<AccountActivity />));
     });
     await screen.findByText('Email address changed');
     fireEvent.click(screen.getByRole('button', { name: 'Load more activity' }));

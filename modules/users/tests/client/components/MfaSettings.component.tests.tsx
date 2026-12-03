@@ -1,15 +1,9 @@
 import React from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import MfaSettings from '@/modules/users/client/components/MfaSettings.component';
 import * as api from '@/modules/users/client/api/mfa.api';
-import { deferred } from '@/testutils/client/deferred.testutil';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 const mockSetUser = vi.fn();
 
@@ -41,7 +35,7 @@ describe('MfaSettings', () => {
       recoveryCodes: ['RECOVERYCODE1', 'RECOVERYCODE2'],
       user: { _id: 'fictional-user' },
     });
-    render(<MfaSettings />);
+    renderWithQueries(<MfaSettings />);
 
     await screen.findByText(/Add an authenticator app/);
     fireEvent.change(screen.getByLabelText('Confirm your password'), {
@@ -71,7 +65,7 @@ describe('MfaSettings', () => {
 
   it('shows a useful error when settings cannot load or setup fails', async () => {
     mfaApi.getMfaStatus.mockRejectedValueOnce(new Error('offline'));
-    render(<MfaSettings />);
+    renderWithQueries(<MfaSettings />);
     expect(
       await screen.findByText('Could not load authenticator settings.'),
     ).toBeInTheDocument();
@@ -82,32 +76,10 @@ describe('MfaSettings', () => {
     mfaApi.getMfaStatus.mockRejectedValueOnce({
       response: { data: { message } },
     });
-    render(<MfaSettings />);
+    renderWithQueries(<MfaSettings />);
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
     expect(
       screen.queryByText('Loading authenticator settings...'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('ignores settings results after the component unmounts', async () => {
-    const status = deferred<api.MfaStatus>();
-    mfaApi.getMfaStatus.mockReturnValue(status.promise);
-    const { unmount } = render(<MfaSettings />);
-    unmount();
-    status.resolve({ enabled: false, recoveryCodesRemaining: 0 });
-    await Promise.resolve();
-  });
-
-  it('ignores a settings failure after the component unmounts', async () => {
-    const status = deferred<api.MfaStatus>();
-    mfaApi.getMfaStatus.mockReturnValue(status.promise);
-    const { unmount } = render(<MfaSettings />);
-    unmount();
-    await act(async () => {
-      status.reject(new Error('offline'));
-    });
-    expect(
-      screen.queryByText('Could not load authenticator settings.'),
     ).not.toBeInTheDocument();
   });
 
@@ -115,7 +87,7 @@ describe('MfaSettings', () => {
     mfaApi.beginMfaEnrollment.mockRejectedValue({
       response: { data: { message: 'Password confirmation failed.' } },
     });
-    render(<MfaSettings />);
+    renderWithQueries(<MfaSettings />);
     await screen.findByText(/Add an authenticator app/);
     fireEvent.change(screen.getByLabelText('Confirm your password'), {
       target: { value: 'wrong' },
@@ -155,7 +127,7 @@ describe('MfaSettings', () => {
     mfaApi.regenerateMfaRecoveryCodes.mockResolvedValue({
       recoveryCodes: ['NEWCODE12345'],
     });
-    render(<MfaSettings />);
+    renderWithQueries(<MfaSettings />);
 
     await screen.findByText('Recovery codes:');
     fireEvent.change(screen.getByLabelText('Current password'), {
@@ -185,7 +157,7 @@ describe('MfaSettings', () => {
     mfaApi.regenerateMfaRecoveryCodes.mockRejectedValue({
       response: { data: { message: 'Password confirmation failed.' } },
     });
-    render(<MfaSettings />);
+    renderWithQueries(<MfaSettings />);
 
     await screen.findByText('Recovery codes:');
     fireEvent.change(screen.getByLabelText('Current password'), {
@@ -217,7 +189,7 @@ describe('MfaSettings', () => {
       recoveryCodesRemaining: 2,
     });
     mfaApi.disableMfa.mockResolvedValue({ enabled: false });
-    render(<MfaSettings />);
+    renderWithQueries(<MfaSettings />);
 
     await screen.findByText('Recovery codes:');
     fireEvent.change(screen.getByLabelText('Confirm your password'), {
@@ -248,7 +220,7 @@ describe('MfaSettings', () => {
     mfaApi.disableMfa.mockRejectedValue({
       response: { data: { message: 'Authenticator code is invalid.' } },
     });
-    render(<MfaSettings />);
+    renderWithQueries(<MfaSettings />);
 
     await screen.findByText('Recovery codes:');
     fireEvent.change(screen.getByLabelText('Confirm your password'), {
