@@ -69,9 +69,7 @@ const service = {} as {
  */
 service.receiveBatch = function (req, res) {
   if (!Array.isArray(req.body) || !req.body.length) {
-    return res.status(400).send({
-      message: errorService.getErrorMessageByKey('bad-request'),
-    });
+    return errorService.sendBadRequest(res);
   }
 
   Promise.all(

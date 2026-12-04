@@ -450,7 +450,6 @@ describe('Avatar controller unit tests', () => {
       unlinkFails?: boolean;
       queueFull?: boolean;
       saveError?: unknown;
-      saveMessage?: string;
       lookup?: [Error | null, string | null];
       removeFails?: boolean;
     }
@@ -487,11 +486,6 @@ describe('Avatar controller unit tests', () => {
               throw Object.assign(failure, { code: 'EACCES' });
             },
           },
-        };
-      }
-      if (c.saveMessage !== undefined) {
-        stubs['./../../../core/server/services/error.server.service.mts'] = {
-          getErrorMessage: () => c.saveMessage,
         };
       }
       const user: UploadUser = {
@@ -567,17 +561,19 @@ describe('Avatar controller unit tests', () => {
         },
       ],
       [
-        'logs a failed version cleanup and falls back to a save message',
+        'logs a failed version cleanup and falls back to the default message',
         {
           previous: OLD,
           saveError: failure,
-          saveMessage: '',
           removeFails: true,
         },
         {
           response: [
             400,
-            { message: 'Failed to save the new avatar version.' },
+            {
+              message:
+                'Snap! Something went wrong. If this keeps happening, please contact us.',
+            },
           ],
           logged: [log('failed to clean up unpublished avatar version.')],
           removed: [NEW],

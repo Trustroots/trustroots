@@ -1,9 +1,7 @@
 /**
  * Module dependencies.
  */
-import errorService, {
-  type ValidationFailure,
-} from './../../../core/server/services/error.server.service.mts';
+import errorService from './../../../core/server/services/error.server.service.mts';
 import log from '@trustroots/logger';
 import mongoose, { type Types } from 'mongoose';
 import { getClientIpAddress } from '../../../core/server/services/client-ip.server.service.mts';
@@ -186,9 +184,7 @@ export const list = async (
       .exec();
     return res.json(items || []);
   } catch (err: unknown) {
-    return res.status(400).send({
-      message: errorService.getErrorMessage(err as ValidationFailure),
-    });
+    return errorService.sendBadRequest(res, err);
   }
 };
 /**
@@ -207,9 +203,7 @@ export const actors = async (
       .lean();
     return res.send(users);
   } catch (err: unknown) {
-    return res.status(400).send({
-      message: errorService.getErrorMessage(err as ValidationFailure),
-    });
+    return errorService.sendBadRequest(res, err);
   }
 };
 

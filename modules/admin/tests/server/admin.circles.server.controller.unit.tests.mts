@@ -149,7 +149,8 @@ describe('Admin circles controller', () => {
           sharp,
           '../../../../config/config': config,
           '../../../core/server/services/error.server.service': {
-            getErrorMessage: (err: Error) => err.message,
+            sendBadRequest: (res: MockResponse, err: Error) =>
+              res.status(400).send({ message: err.message }),
           },
           '../../../core/server/services/file-upload.service': { uploadFile },
         },

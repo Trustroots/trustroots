@@ -61,17 +61,13 @@ async function confirmPassword(user: MfaMember, password: unknown) {
 
 function currentMember(req: MfaRequest, res: ControllerResponse) {
   if (req.user) return req.user;
-  res.status(403).send({
-    message: errorService.getErrorMessageByKey('forbidden'),
-  });
+  errorService.sendForbidden(res);
   return null;
 }
 
 function forbidUnlessAdmin(user: MfaMember, res: ControllerResponse) {
   if (mfaService.isPrivileged(user)) return true;
-  res.status(403).send({
-    message: errorService.getErrorMessageByKey('forbidden'),
-  });
+  errorService.sendForbidden(res);
   return false;
 }
 

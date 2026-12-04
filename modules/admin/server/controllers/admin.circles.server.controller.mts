@@ -7,9 +7,7 @@ import sharp from 'sharp';
 
 import config from '../../../../config/config.mts';
 import log from '@trustroots/logger';
-import errorService, {
-  type ValidationFailure,
-} from '../../../core/server/services/error.server.service.mts';
+import errorService from '../../../core/server/services/error.server.service.mts';
 import { uploadFile } from '../../../core/server/services/file-upload.service.mts';
 
 import type { TribeRecord } from '../../../tribes/server/models/tribe.server.model.mts';
@@ -383,9 +381,7 @@ function sendError(res: CircleResponse, err: unknown) {
       error: err,
     });
   }
-  return res
-    .status(400)
-    .send({ message: errorService.getErrorMessage(err as ValidationFailure) });
+  return errorService.sendBadRequest(res, err);
 }
 
 async function saveCircle(

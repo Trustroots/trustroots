@@ -39,6 +39,8 @@ type ErrorService = {
   sendBadRequest(response: MockResponse, error?: ErrorPayload): MockResponse;
   sendNotFound(response: MockResponse): MockResponse;
   sendForbidden(response: MockResponse): MockResponse;
+  sendUnprocessableEntity(response: MockResponse): MockResponse;
+  sendUnsupportedMediaType(response: MockResponse): MockResponse;
 };
 
 const errorService = errorServiceModule as unknown as ErrorService;
@@ -119,6 +121,8 @@ describe('Service: error', function () {
       'sendBadRequest',
       'sendNotFound',
       'sendForbidden',
+      'sendUnprocessableEntity',
+      'sendUnsupportedMediaType',
     ]);
     fresh
       .getErrorMessageByKey()
@@ -320,6 +324,24 @@ describe('Service: error', function () {
       jsonBody(res).message.should.equal(
         errorService.getErrorMessageByKey('forbidden'),
       );
+    });
+  });
+
+  describe('sendUnprocessableEntity', function () {
+    it('responds with 422 and the unprocessable-entity message', function () {
+      const res = mockResponse();
+      errorService.sendUnprocessableEntity(res);
+      statusCode(res).should.equal(422);
+      jsonBody(res).message.should.equal('Unprocessable Entity.');
+    });
+  });
+
+  describe('sendUnsupportedMediaType', function () {
+    it('responds with 415 and the unsupported-media-type message', function () {
+      const res = mockResponse();
+      errorService.sendUnsupportedMediaType(res);
+      statusCode(res).should.equal(415);
+      jsonBody(res).message.should.equal('Unsupported Media Type.');
     });
   });
 });

@@ -1,6 +1,7 @@
 import { hashIpAddress } from '../../../core/server/services/ip-hash.server.service.mts';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
+import winston from 'winston';
 import adminAuditLog from './../../server/controllers/admin.audit-log.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import should from 'should';
@@ -121,8 +122,77 @@ describe('Admin audit log controller unit tests', () => {
     return utils.clearDatabase();
   });
 
+  it('records only allowlisted thread ids for Support and everything for admins', async () => {
+    const saved: Array<{ route: string; body: Record<string, unknown> }> = [];
+    sinon.stub(AuditLog.prototype, 'save').callsFake(function (
+      this: InstanceType<AuditLogModel>,
+    ) {
+      saved.push({ route: this.route, body: this.body });
+      return Promise.resolve(this);
+    });
+    const [a, b, c] = Array.from({ length: 3 }, () =>
+      new mongoose.Types.ObjectId().toString(),
+    );
+    const inspect = (
+      path: string,
+      body: Record<string, unknown>,
+      extra: { roles?: string[]; userIdFromUsername?: mongoose.Types.ObjectId },
+    ) =>
+      new Promise<void>(resolve =>
+        adminAuditLog.recordThreadInspection(
+          {
+            body,
+            params: {},
+            query: {},
+            route: { path },
+            user: { _id: new mongoose.Types.ObjectId(), roles: extra.roles },
+            userIdFromUsername: extra.userIdFromUsername,
+            get: () => null,
+            ip: '127.0.0.1',
+          },
+          mockResponse(),
+          () => resolve(),
+        ),
+      );
+    const support = { roles: ['support-team'] };
+
+    await inspect(
+      '/api/admin/threads',
+      { userId: a, note: 'kept' },
+      {
+        roles: ['admin'],
+      },
+    );
+    await inspect('/api/admin/threads', { userId: a, user1: b }, support);
+    await inspect('/api/admin/messages', { user1: a, user2: b, userId: c }, {});
+    await inspect(
+      '/api/admin/messages',
+      { user1: [a], user2: `x${b}` },
+      support,
+    );
+    await inspect('/api/admin/messages', { user1: `${a}x` }, support);
+    await inspect(
+      '/api/admin/threads',
+      {},
+      {
+        ...support,
+        userIdFromUsername: new mongoose.Types.ObjectId(c),
+      },
+    );
+
+    saved.should.deepEqual([
+      { route: '/api/admin/threads', body: { userId: a, note: 'kept' } },
+      { route: '/api/admin/threads', body: { userId: a } },
+      { route: '/api/admin/messages', body: { user1: a, user2: b } },
+      { route: '/api/admin/messages', body: {} },
+      { route: '/api/admin/messages', body: {} },
+      { route: '/api/admin/threads', body: { userId: c } },
+    ]);
+  });
+
   it('blocks Support thread reads when the audit write fails', async () => {
     sinon.stub(AuditLog.prototype, 'save').rejects(new Error('save failed'));
+    const logged = sinon.stub(winston, 'log');
     const res = mockResponse();
     const next = sinon.spy();
     adminAuditLog.recordThreadInspection(
@@ -138,8 +208,18 @@ describe('Admin audit log controller unit tests', () => {
       res,
       next,
     );
-    (await res.waitForResponse()).statusCode.should.equal(500);
+    const response = await res.waitForResponse();
+    response.statusCode.should.equal(500);
+    should(response.body).deepEqual({
+      message: 'Unable to record thread access.',
+    });
     next.called.should.be.false();
+    const [level, message, meta] = logged.lastCall.args as unknown[];
+    should([level, message, Object.keys(meta as object)]).deepEqual([
+      'error',
+      'Failed storing thread inspection audit entry.',
+      ['error'],
+    ]);
   });
 
   describe('record', () => {

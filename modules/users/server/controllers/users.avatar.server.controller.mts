@@ -36,9 +36,7 @@ const avatarUploadField = (
   next: AvatarNext,
 ) => {
   if (!req.user) {
-    return res.status(403).send({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   }
   const validImageMimeTypes = [
     'image/gif',
@@ -119,11 +117,7 @@ const avatarUpload = (req: AvatarUploadRequest, res: AvatarResponse): void => {
           removeTemporaryUpload(req.file.path),
           removeVersionAfterSaveFailure(processedAvatar),
         ]);
-        return res.status(400).send({
-          message:
-            errorService.getErrorMessage(error as Error) ||
-            'Failed to save the new avatar version.',
-        });
+        return errorService.sendBadRequest(res, error);
       }
       await removeTemporaryUpload(req.file.path);
       try {
@@ -347,16 +341,12 @@ const userForAvatarByUserId = async (
   userId: string,
 ): Promise<unknown> => {
   if (!req.user) {
-    return res.status(403).send({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   }
 
   // Not a valid ObjectId
   if (!mongoose.Types.ObjectId.isValid(userId)) {
-    return res.status(400).send({
-      message: errorService.getErrorMessageByKey('invalid-id'),
-    });
+    return errorService.sendInvalidId(res);
   }
   const fields = [
     'avatarSource',
