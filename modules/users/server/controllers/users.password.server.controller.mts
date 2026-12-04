@@ -165,13 +165,14 @@ service.forgot = function (req, res) {
  * Reset password GET from email token
  */
 service.validateResetToken = async function (req, res) {
+  // Stryker disable ArrowFunction: !user treats undefined and null alike
   const user = await User.findOne({
     resetPasswordToken: matchToken(String(req.params.token)),
     resetPasswordExpires: {
       $gt: Date.now(),
     },
-    // Stryker disable next-line ArrowFunction: !user treats undefined and null alike
   }).catch(() => null);
+  // Stryker restore ArrowFunction
   if (!user) {
     return res.redirect('/password/reset/invalid');
   }
