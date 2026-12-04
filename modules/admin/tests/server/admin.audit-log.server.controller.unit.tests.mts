@@ -142,6 +142,133 @@ describe('Admin audit log controller unit tests', () => {
     next.called.should.be.false();
   });
 
+  describe('recordThreadInspection', () => {
+    const id = () => new mongoose.Types.ObjectId().toString();
+
+    async function inspect(
+      request: {
+        path: string;
+        body?: Record<string, unknown>;
+        roles?: string[];
+        userIdFromUsername?: mongoose.Types.ObjectId;
+      },
+      res: unknown = {},
+    ) {
+      const userId = new mongoose.Types.ObjectId();
+      await new Promise<void>((resolve, reject) => {
+        adminAuditLog.recordThreadInspection(
+          {
+            body: request.body,
+            params: {},
+            query: {},
+            route: { path: request.path },
+            user: {
+              _id: userId,
+              ...(request.roles && { roles: request.roles }),
+            },
+            ...(request.userIdFromUsername && {
+              userIdFromUsername: request.userIdFromUsername,
+            }),
+            get: () => null,
+            ip: '127.0.0.1',
+          } as never,
+          res as never,
+          (error?: Error | null) => (error ? reject(error) : resolve()),
+        );
+      });
+      return AuditLog.find({ user: userId }).lean().exec();
+    }
+
+    it('keeps only well-formed user ids from the fields of each route', async () => {
+      const [userId, user1, user2] = [id(), id(), id()];
+      const [threads] = await inspect({
+        path: '/api/admin/threads',
+        roles: ['support-team'],
+        body: { userId, user1, note: 'dropped' },
+      });
+      should(threads!.body).deepEqual({ userId });
+      threads!.route.should.equal('/api/admin/threads');
+
+      const [messages] = await inspect({
+        path: '/api/admin/messages',
+        roles: ['support-team'],
+        body: { userId, user1, user2 },
+      });
+      should(messages!.body).deepEqual({ user1, user2 });
+
+      const [invalid] = await inspect({
+        path: '/api/admin/messages',
+        roles: ['support-team'],
+        body: { user1: `x${user1}`, user2: `${user2}x` },
+      });
+      // Mongoose does not store an empty body.
+      should.not.exist(invalid!.body);
+
+      const [notString] = await inspect({
+        path: '/api/admin/threads',
+        roles: ['support-team'],
+        // Stringifies to a well-formed id, but is not a string.
+        body: { userId: [userId] },
+      });
+      // Mongoose does not store an empty body.
+      should.not.exist(notString!.body);
+    });
+
+    it('records members without roles and the id resolved from a username', async () => {
+      const resolved = new mongoose.Types.ObjectId();
+      const [item] = await inspect({
+        path: '/api/admin/threads',
+        userIdFromUsername: resolved,
+      });
+      should(item!.body).deepEqual({ userId: resolved.toString() });
+    });
+
+    it('records the full request for admins', async () => {
+      const [item] = await inspect({
+        path: '/api/admin/threads',
+        roles: ['admin'],
+        body: { userId: 'not-an-id', note: 'kept' },
+      });
+      should(item!.body).deepEqual({ userId: 'not-an-id', note: 'kept' });
+      item!.ipHash.should.equal(hashIpAddress('127.0.0.1'));
+    });
+
+    it('logs a failed save and answers with a message', async () => {
+      const logged: unknown[][] = [];
+      const { default: controller } = await mockModule<{
+        default: Pick<AuditLogController, 'recordThreadInspection'>;
+      }>(
+        new URL(
+          './../../server/controllers/admin.audit-log.server.controller.mts',
+          import.meta.url,
+        ),
+        { '@trustroots/logger': (...args: unknown[]) => logged.push(args) },
+      );
+      const error = new Error('save failed');
+      sinon.stub(AuditLog.prototype, 'save').rejects(error);
+      const res = mockResponse();
+      controller.recordThreadInspection(
+        {
+          body: {},
+          params: {},
+          query: {},
+          route: { path: '/api/admin/threads' },
+          user: { _id: new mongoose.Types.ObjectId(), roles: ['support-team'] },
+          get: () => null,
+          ip: '127.0.0.1',
+        },
+        res,
+        () => {},
+      );
+      should((await res.waitForResponse()).body).deepEqual({
+        message: 'Unable to record thread access.',
+      });
+      should(logged).deepEqual([
+        ['error', 'Failed storing thread inspection audit entry.', { error }],
+      ]);
+    });
+  });
+
   describe('record', () => {
     it('stores audit log entries and continues the middleware chain', async () => {
       const [user] = await utils.saveUsers(utils.generateUsers(1));

@@ -111,7 +111,17 @@ describe('Admin messages controller unit tests', () => {
   });
 
   it('rejects invalid user ids', async () => {
-    for (const user1 of [undefined, '', 'bad-id', {}]) {
+    const id = new mongoose.Types.ObjectId().toString();
+    // An array holding an id stringifies to it, but is not a string.
+    for (const user1 of [
+      undefined,
+      '',
+      'bad-id',
+      {},
+      `x${id}`,
+      `${id}x`,
+      [id],
+    ]) {
       const res = mockResponse();
       adminMessages.getMessages(
         {

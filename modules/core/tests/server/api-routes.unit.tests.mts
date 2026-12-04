@@ -1,8 +1,5 @@
 import { findDiscoveryOfferLocations } from '../../../offers/server/services/discovery-offers.server.service.mts';
-import {
-  removePendingContacts,
-  userAccountServices,
-} from '../../../../layers/server/user-account.mts';
+import { services as memberServices } from '../../../../layers/server/member-services.mts';
 import assert from 'assert';
 import sinon from 'sinon';
 import proxyquire from './../../../../testutils/server/mock-module.mts';
@@ -592,7 +589,7 @@ describe('API route registrations', () => {
           limits,
         '../policies/users.server.policy': policy,
       },
-      userAccountServices,
+      memberServices,
     );
     assert.strictEqual(routes.length, 25);
 
@@ -657,7 +654,7 @@ describe('API route registrations', () => {
         '../controllers/users.block.server.controller': { ...block, blockUser },
         '../policies/users.server.policy': policy,
       },
-      removePendingContacts,
+      memberServices.removePendingContacts,
     );
 
     assertHandlers(routeByPath(routes, '/api/blocked-users').get, [
@@ -670,7 +667,7 @@ describe('API route registrations', () => {
     puts[0]!(req, res);
     sinon.assert.calledOnceWithExactly(
       blockUser,
-      removePendingContacts,
+      memberServices.removePendingContacts,
       req,
       res,
     );
@@ -691,7 +688,7 @@ describe('API route registrations', () => {
       import('../../server/middleware/targeted-request-limit.server.middleware.mts'),
     ]);
     const { app, routes } = createAppRecorder();
-    memberSessionRoutes(app);
+    (memberSessionRoutes as RouteRegistrar)(app);
 
     assert.deepStrictEqual(
       routeByPath(routes, '/api/auth/sessions').all.concat(
@@ -824,7 +821,7 @@ describe('API route registrations', () => {
         '../../../core/server/middleware/targeted-request-limit.server.middleware':
           limits,
       },
-      userAccountServices,
+      memberServices,
       async () => new Map(),
     );
 
