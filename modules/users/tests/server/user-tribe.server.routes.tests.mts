@@ -121,16 +121,23 @@ describe('User tribe memberships CRUD tests', function () {
       .patch(url)
       .send({ joinReason: '  To meet other walkers.  ' })
       .expect(200);
+    should(membershipResponse(updated).message).equal(
+      'Circle join reason saved.',
+    );
     should(membershipResponse(updated).user.member[0]).containEql({
       joinReason: 'To meet other walkers.',
       since: since.toISOString(),
     });
 
-    await agent.patch(url).send({}).expect(400);
+    await agent.patch(url).send({}).expect(400, {
+      message: 'Please use a single line of up to 160 characters.',
+    });
     await agent
       .patch(url)
       .send({ joinReason: 'Line one\nLine two' })
-      .expect(400);
+      .expect(400, {
+        message: 'Please use a single line of up to 160 characters.',
+      });
     const reloaded = await User.findById(user._id).orFail();
     should(reloaded.member?.[0].joinReason).equal('To meet other walkers.');
 
@@ -146,7 +153,7 @@ describe('User tribe memberships CRUD tests', function () {
     await agent
       .patch('/api/users/memberships/' + nonMemberId)
       .send({ joinReason: 'To meet people.' })
-      .expect(409);
+      .expect(409, { message: 'You are not a member of this tribe.' });
     await agent
       .patch('/api/users/memberships/invalid')
       .send({ joinReason: 'To meet people.' })

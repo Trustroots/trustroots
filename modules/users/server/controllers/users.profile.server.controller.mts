@@ -1297,7 +1297,7 @@ service.updateTribeJoinReason = async function (req, res) {
     { _id: req.user._id, 'member.tribe': new mongoose.Types.ObjectId(tribeId) },
     reason
       ? { $set: { 'member.$.joinReason': reason } }
-      : { $unset: { 'member.$.joinReason': '' } },
+      : { $unset: { 'member.$.joinReason': 1 } },
     { returnDocument: 'after' },
   )
     .populate(publicMemberTribePopulateOptions())
