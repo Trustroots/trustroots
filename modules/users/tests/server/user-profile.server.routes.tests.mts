@@ -281,6 +281,67 @@ describe('User profile CRUD tests', function () {
     assert.equal(viewedAfterClear.body.mastodonProfileUrl, '');
   });
 
+  it('saves, preserves, redacts and clears Matrix and Signal contacts through the profile API', async () => {
+    const matrixUserId = '@alice:example.org';
+    const signalUsername = 'alice.42';
+    const profilePath = '/api/users/' + user.username;
+    await agent.post('/api/auth/signin').send(credentials).expect(200);
+
+    const saved = await agent
+      .put('/api/users')
+      .send({
+        matrixUserId: '  ' + matrixUserId + '  ',
+        signalUsername: '  ' + signalUsername + '  ',
+      })
+      .expect(200);
+    assert.equal(saved.body.matrixUserId, matrixUserId);
+    assert.equal(saved.body.signalUsername, signalUsername);
+
+    const unrelated = await agent
+      .put('/api/users')
+      .send({ tagline: 'Fictional tagline' })
+      .expect(200);
+    assert.equal(unrelated.body.matrixUserId, matrixUserId);
+    assert.equal(unrelated.body.signalUsername, signalUsername);
+
+    await agent
+      .put('/api/users')
+      .send({ matrixUserId: '#room:example.org', signalUsername: '' })
+      .expect(400, { message: 'Enter a Matrix ID like @alice:example.org.' });
+    await agent
+      .put('/api/users')
+      .send({ matrixUserId: '', signalUsername: '+15555550100' })
+      .expect(400, { message: 'Enter a Signal username like alice.42.' });
+
+    const viewer = request.agent(app);
+    await viewer
+      .post('/api/auth/signin')
+      .send({ username: user2.username, password: _user2.password })
+      .expect(200);
+    const viewed = await viewer.get(profilePath).expect(200);
+    assert.equal(viewed.body.matrixUserId, matrixUserId);
+    assert.equal(viewed.body.signalUsername, signalUsername);
+
+    user2.roles = ['user', 'shadowban'];
+    await user2.save();
+    const restricted = await viewer.get(profilePath).expect(200);
+    assert.equal(Object.hasOwn(restricted.body, 'matrixUserId'), false);
+    assert.equal(Object.hasOwn(restricted.body, 'signalUsername'), false);
+
+    const matrixCleared = await agent
+      .put('/api/users')
+      .send({ matrixUserId: '' })
+      .expect(200);
+    assert.equal(matrixCleared.body.matrixUserId, '');
+    assert.equal(matrixCleared.body.signalUsername, signalUsername);
+    const signalCleared = await agent
+      .put('/api/users')
+      .send({ signalUsername: '' })
+      .expect(200);
+    assert.equal(signalCleared.body.matrixUserId, '');
+    assert.equal(signalCleared.body.signalUsername, '');
+  });
+
   it('should be able to get own user details successfully even when profile is still non-public', function (done) {
     agent
       .post('/api/auth/signin')
