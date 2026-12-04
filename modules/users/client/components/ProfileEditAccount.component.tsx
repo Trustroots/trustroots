@@ -89,6 +89,7 @@ export default function ProfileEditAccount({ user }: ProfileEditAccountProps) {
     queryFn: getProfileRemovalStatus,
     retry: false,
     staleTime: Infinity,
+    refetchOnMount: 'always',
   });
   const removalPending = !!removalStatus?.pending;
   const removalText =

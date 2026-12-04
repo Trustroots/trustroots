@@ -205,6 +205,7 @@ export default function AdminNostr() {
     queryFn: ({ signal }) => listFeaturedNostrNotes(signal),
     retry: false,
     staleTime: Infinity,
+    refetchOnMount: 'always',
   });
   const notes = notesQuery.data ?? null;
   const setNotes = (next: FeaturedNostrNote[]) =>

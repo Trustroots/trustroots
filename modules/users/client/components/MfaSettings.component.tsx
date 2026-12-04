@@ -19,6 +19,7 @@ export default function MfaSettings({
     queryFn: mfaApi.getMfaStatus,
     retry: false,
     staleTime: Infinity,
+    refetchOnMount: 'always',
   });
   const [currentPassword, setCurrentPassword] = useState('');
   const [code, setCode] = useState('');
