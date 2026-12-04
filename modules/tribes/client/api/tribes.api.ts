@@ -71,10 +71,7 @@ export async function updateJoinReason(
   tribeId: string,
   joinReason: string,
 ): Promise<MembershipUpdate> {
-  const { data } = await axios.patch(`/api/users/memberships/${tribeId}`, {
-    joinReason,
-  });
-  return data;
+  return api.patch(`/api/users/memberships/${tribeId}`, { joinReason });
 }
 
 export async function leave(tribeId: string): Promise<MembershipUpdate> {
