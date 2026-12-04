@@ -11,4 +11,4 @@
 - [x] Client unit tests for the moved shell and the changed module tests.
 - [x] Production build emits the same files under `public/assets`.
 - [x] Production image starts (`scripts/ci/check-production-startup.sh`).
-- [ ] Existing end-to-end suite passes in CI.
+- [x] Existing end-to-end suite passes in CI.
