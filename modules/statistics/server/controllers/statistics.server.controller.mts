@@ -902,10 +902,10 @@ export const getRecentActivityStatistics = function (
  * Get all statistics
  * @esmNamed
  */
-export const getPublicStatistics = function (
+export const getPublicStatistics = async function (
   req: StatisticsRequest,
   res: JsonResponse<PublicStatistics>,
-): JsonResponse<PublicStatistics> | void {
+): Promise<JsonResponse<PublicStatistics> | void> {
   const PUBLIC_STATISTICS_CACHE_SECONDS = 60 * 60;
   if (publicStatisticsCache && publicStatisticsCache.expiresAt > Date.now()) {
     return res
@@ -922,7 +922,7 @@ export const getPublicStatistics = function (
     messageInteractions: {},
   };
   req.statistics = state;
-  async function collect(): Promise<void> {
+  try {
     state.total = (await promisify(statisticsService.getUsersCount)())!;
     for (const network of [
       'bewelcome',
@@ -980,13 +980,12 @@ export const getPublicStatistics = function (
         `public, max-age=${PUBLIC_STATISTICS_CACHE_SECONDS}`,
       )
       .json(statistics);
-  }
-  collect().catch(err => {
+  } catch (err) {
     res
       .header('Cache-Control', 'no-store')
       .status(400)
-      .send({ message: errorMessage(err) });
-  });
+      .send({ message: errorMessage(err as Error) });
+  }
 };
 
 /**

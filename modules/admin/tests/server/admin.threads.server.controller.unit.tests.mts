@@ -11,6 +11,7 @@ type ControllerResponse = {
   body: unknown;
   status(code: number): ControllerResponse;
   send(body: unknown): ControllerResponse;
+  json(body: unknown): ControllerResponse;
   waitForResponse(): Promise<ControllerResponse>;
 };
 
@@ -19,6 +20,11 @@ function mockResponse(): ControllerResponse {
   const promise = new Promise<ControllerResponse>(resolve => {
     resolveResponse = resolve;
   });
+  const respond = (body: unknown) => {
+    res.body = body;
+    resolveResponse(res);
+    return res;
+  };
   const res: ControllerResponse = {
     statusCode: 200,
     body: null,
@@ -26,11 +32,8 @@ function mockResponse(): ControllerResponse {
       res.statusCode = code;
       return res;
     },
-    send(body) {
-      res.body = body;
-      resolveResponse(res);
-      return res;
-    },
+    send: respond,
+    json: respond,
     waitForResponse: () => promise,
   };
   return res;

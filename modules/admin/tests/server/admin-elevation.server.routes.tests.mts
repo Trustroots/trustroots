@@ -15,6 +15,7 @@ import {
   confirmAdminPassword,
   elevationLifetimeMs,
   isAdminElevated,
+  requireAdminElevation,
 } from '../../server/services/admin-elevation.server.service.mts';
 
 describe('Admin elevation route tests', () => {
@@ -45,6 +46,57 @@ describe('Admin elevation route tests', () => {
     assert.equal(isAdminElevated({ adminElevatedAt: Infinity }, now), false);
     assert.equal(isAdminElevated({ adminElevatedAt: now - 1199 }, now), true);
     assert.equal(isAdminElevated({ adminElevatedAt: now - 1200 }, now), false);
+  });
+
+  it('counts elevation confirmed at this instant and ignores sign-in without MFA', () => {
+    sinon.stub(config, 'adminElevation').value({ lifetimeMs: 1200 });
+    const now = 100000;
+    assert.equal(isAdminElevated({ adminElevatedAt: now }, now), true);
+    assert.equal(isAdminElevated({ browserSigninAt: now }, now), false);
+    assert.equal(isAdminElevated(undefined, now, true), false);
+  });
+
+  it('offers passkey renewal only to MFA-verified members on a configured site', () => {
+    const answer = (user?: {
+      mfaEnabled?: boolean;
+      $locals?: { mfaVerified?: boolean };
+    }) => {
+      let body: { passkeySupported?: boolean } | undefined;
+      const res = {
+        set: () => res,
+        vary: () => res,
+        status: () => res,
+        json: (sent: typeof body) => {
+          body = sent;
+          return res;
+        },
+      };
+      requireAdminElevation({ session: {}, user }, res, () =>
+        assert.fail('An unelevated member was let through'),
+      );
+      return body?.passkeySupported;
+    };
+    const verified = { mfaEnabled: true, $locals: { mfaVerified: true } };
+    sinon
+      .stub(config, 'passkeys')
+      .value({ rpId: 'trustroots.test', origins: ['https://trustroots.test'] });
+    assert.equal(answer(verified), true);
+    assert.equal(answer(undefined), false);
+    assert.equal(answer({ mfaEnabled: true }), false);
+    assert.equal(
+      answer({ mfaEnabled: false, $locals: { mfaVerified: true } }),
+      false,
+    );
+    sinon.restore();
+    sinon
+      .stub(config, 'passkeys')
+      .value({ rpId: 'trustroots.test', origins: [] });
+    assert.equal(answer(verified), false);
+    sinon.restore();
+    sinon
+      .stub(config, 'passkeys')
+      .value({ rpId: '', origins: ['https://trustroots.test'] });
+    assert.equal(answer(verified), false);
   });
 
   it('counts completed MFA sign-in only during the elevation window', () => {
@@ -294,7 +346,7 @@ describe('Admin elevation route tests', () => {
     sinon.assert.calledOnceWithExactly(next);
   });
 
-  it('forwards account lookup errors while confirming the password', async () => {
+  it('rejects with account lookup errors while confirming the password', async () => {
     const res = {
       status() {
         return this;
@@ -303,14 +355,13 @@ describe('Admin elevation route tests', () => {
         return this;
       },
     };
-    let nextError: unknown;
-    await confirmAdminPassword(
-      { body: { password: 'Password123!' }, user: { _id: 'not-an-id' } },
-      res,
-      error => {
-        nextError = error;
-      },
+    await assert.rejects(
+      confirmAdminPassword(
+        { body: { password: 'Password123!' }, user: { _id: 'not-an-id' } },
+        res,
+        () => {},
+      ),
+      Error,
     );
-    assert(nextError instanceof Error);
   });
 });
