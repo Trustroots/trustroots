@@ -1,5 +1,9 @@
-import { restrictedMessagingRoles } from '../../../core/server/services/user-roles.server.service.mts';
-import type { PipelineStage } from 'mongoose';
+import {
+  hasRestrictedMessagingRole,
+  restrictedMessagingRoles,
+} from '../../../core/server/services/user-roles.server.service.mts';
+import mongoose, { type PipelineStage, type Types } from 'mongoose';
+import type { UserServerRecord } from '../models/user.server.types.mts';
 
 type ProjectionValue = 0 | 1 | string;
 type Projection = Record<string, ProjectionValue>;
@@ -138,6 +142,21 @@ function visibleUserLookupStages({
       },
     },
   ];
+}
+
+export async function visibleMeetingMemberIds(
+  viewer: { _id: Types.ObjectId; blocked?: Types.ObjectId[]; roles?: string[] },
+  candidateIds: Types.ObjectId[],
+): Promise<Set<string>> {
+  if (hasRestrictedMessagingRole(viewer)) return new Set();
+  const members = await mongoose
+    .model<UserServerRecord>('User')
+    .distinct('_id', {
+      _id: { $in: candidateIds, $nin: viewer.blocked ?? [] },
+      roles: { $nin: restrictedMessagingRoles },
+      blocked: { $ne: viewer._id },
+    });
+  return new Set(members.map(String));
 }
 
 const service = {

@@ -19,6 +19,7 @@ import BlockedMemberBanner from '@/modules/users/client/components/BlockedMember
 import ThreadReply from '@/modules/messages/client/components/ThreadReply';
 import ActivateProfileNotice from '@/modules/users/client/components/ActivateProfileNotice.component';
 import ThreadMessages from '@/modules/messages/client/components/ThreadMessages';
+import MeetingCheckbox from './MeetingCheckbox';
 import QuickReply from '@/modules/messages/client/components/QuickReply';
 import Flashcard from '@/modules/messages/client/components/Flashcard';
 import LoadingIndicator from '@/modules/core/client/components/LoadingIndicator';
@@ -114,7 +115,10 @@ type ThreadCurrentUser = MessageUser & {
 type ThreadProps = {
   user: ThreadCurrentUser;
   profileMinimumLength: number;
-  ReferencePanel: React.ComponentType<{ userToId: string }>;
+  ReferencePanel: React.ComponentType<{
+    userToId: string;
+    compact?: boolean;
+  }>;
   MemberMap?: React.ComponentType<{ memberId: string }>;
 };
 
@@ -394,6 +398,26 @@ export default function Thread({
     );
   }
 
+  const safetyReminder = !userHasReplied && showReply && <SafetyReminder />;
+  const conversationSections = otherUser && messages.length > 0 && (
+    <>
+      <section
+        aria-label={t('Message feedback')}
+        className="panel panel-default tw:m-0 tw:p-3 tw:text-start tw:empty:hidden"
+      >
+        <ReferencePanel userToId={otherUser._id} compact />
+      </section>
+      {!removed && (
+        <section
+          aria-label={t('Meeting status')}
+          className="panel panel-default tw:m-0 tw:p-3 tw:text-start tw:empty:hidden"
+        >
+          <MeetingCheckbox key={cacheKey} memberId={otherUser._id} />
+        </section>
+      )}
+    </>
+  );
+
   return (
     <section className="tw:page-container container-spacer">
       <div className="tw:grid-row">
@@ -431,9 +455,19 @@ export default function Thread({
                   messages={messages}
                   profileMinimumLength={profileMinimumLength}
                   onFetchMore={fetchMoreData}
+                  footer={
+                    isExtraSmall && (
+                      <>
+                        {safetyReminder}
+                        <div className="tw:my-1 tw:grid tw:gap-1.5 tw:empty:hidden">
+                          {conversationSections}
+                        </div>
+                      </>
+                    )
+                  }
                 />
               )}
-              {!userHasReplied && showReply && <SafetyReminder />}
+              {(!isExtraSmall || !messages.length) && safetyReminder}
               {!isBlocked && showQuickReply && (
                 <QuickReply
                   onSend={content => sendMessage(content, 'quick_reply')}
@@ -464,7 +498,7 @@ export default function Thread({
           )}
         </div>
         {otherUser && !isExtraSmall && !removed && (
-          <div className="tw:sm:grid-col-3 text-center">
+          <div className="tw:sm:grid-col-3 tw:flex tw:flex-col tw:items-stretch tw:gap-3 text-center">
             <QueryClientProvider client={queryClient}>
               <Monkeybox
                 user={
@@ -479,14 +513,14 @@ export default function Thread({
                 )}
               </Monkeybox>
             </QueryClientProvider>
-            {messages.length > 0 && <ReferencePanel userToId={otherUser._id} />}
-            <ReportMember username={otherUser.username as string} />
-            <br />
-            <br />
-            <BlockMember
-              username={otherUser.username as string}
-              isBlocked={isBlocked}
-            />
+            {conversationSections}
+            <div className="tw:flex tw:flex-col tw:gap-3">
+              <ReportMember username={otherUser.username as string} />
+              <BlockMember
+                username={otherUser.username as string}
+                isBlocked={isBlocked}
+              />
+            </div>
           </div>
         )}
       </div>

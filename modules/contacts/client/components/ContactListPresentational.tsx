@@ -125,6 +125,13 @@ export default function ContactListPresentational({
             ),
         )
       }
+      <p className="tw:mt-4 tw:text-sm tw:text-muted">
+        {
+          t(
+            'The “Met in real life” badge appears when both members confirm, including when both have published that they met.',
+          ) as string
+        }
+      </p>
     </div>
   );
 }

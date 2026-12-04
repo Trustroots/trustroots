@@ -631,6 +631,9 @@ importers:
       '@trustroots/core':
         specifier: workspace:*
         version: link:../core
+      '@trustroots/experiences':
+        specifier: workspace:*
+        version: link:../experiences
       '@trustroots/stats':
         specifier: workspace:*
         version: link:../stats

@@ -39,6 +39,19 @@ describe('<ReferenceThread />', () => {
     expect(mockedGet).toHaveBeenCalledWith('user-1');
   });
 
+  it('uses compact spacing when embedded in a conversation', async () => {
+    mockedGet.mockResolvedValueOnce({
+      reference: 'yes',
+      created: new Date('2020-01-01T00:00:00.000Z'),
+    });
+
+    const { container } = render(<ReferenceThread userToId="user-1" compact />);
+
+    expect(await screen.findByText('Change')).toBeInTheDocument();
+    expect(container.querySelector('.tw\\:p-0')).toBeInTheDocument();
+    expect(container.querySelector('.panel-body')).not.toBeInTheDocument();
+  });
+
   it('renders an existing answer without a creation timestamp', async () => {
     mockedGet.mockResolvedValueOnce(answerWithoutTimestamp());
 
@@ -56,13 +69,15 @@ describe('<ReferenceThread />', () => {
 
     render(<ReferenceThread userToId="user-1" />);
 
-    expect((await screen.findByText('No')).closest('p')).toHaveClass(
+    expect((await screen.findByText('No')).closest('span')).toHaveClass(
       'text-danger',
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
 
-    expect(screen.getByText(/in the spirit of Trustroots/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Have their messages felt kind and respectful?'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Yes' })).toBeInTheDocument();
   });
 
@@ -72,7 +87,7 @@ describe('<ReferenceThread />', () => {
     render(<ReferenceThread userToId="user-1" />);
 
     expect(
-      await screen.findByText(/in the spirit of Trustroots/),
+      await screen.findByText('Have their messages felt kind and respectful?'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'No' })).toBeInTheDocument();
   });
@@ -85,7 +100,7 @@ describe('<ReferenceThread />', () => {
     render(<ReferenceThread userToId="user-1" />);
 
     expect(
-      await screen.findByText(/in the spirit of Trustroots/),
+      await screen.findByText('Have their messages felt kind and respectful?'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Yes' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'No' })).toBeInTheDocument();
@@ -133,7 +148,7 @@ describe('<ReferenceThread />', () => {
       expect(mockedSend).toHaveBeenCalledWith('no', 'user-1'),
     );
     expect(await screen.findByText('Change')).toBeInTheDocument();
-    expect(screen.getByText('No').closest('p')).toHaveClass('text-danger');
+    expect(screen.getByText('No').closest('span')).toHaveClass('text-danger');
   });
 
   it('uses the fallback deny state for a 404 without response details', async () => {

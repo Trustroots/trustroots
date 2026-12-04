@@ -17,7 +17,13 @@ import {
 import userRolesService from '../../../core/server/services/user-roles.server.service.mts';
 import statService from '../../../stats/server/services/stats.server.service.mts';
 import paginationService from '../../../core/server/services/pagination.server.service.mts';
-import userMiniService from '../../../users/server/services/user-mini.server.service.mts';
+import userMiniService, {
+  visibleMeetingMemberIds,
+} from '../../../users/server/services/user-mini.server.service.mts';
+import {
+  setMetInRealLife,
+  effectiveMetInRealLife,
+} from '../services/met-in-real-life.server.service.mts';
 import type {
   MessageMember,
   MessagePayload,
@@ -110,6 +116,7 @@ interface MessageEndpointModel {
     ) => void,
   ): void;
   updateMany(query: object, update: object): Promise<unknown>;
+  exists(query: object): Promise<unknown>;
 }
 interface ThreadEndpointModel {
   new (record?: Partial<ThreadEndpointRecord>): ThreadEndpointDocument;
@@ -148,6 +155,8 @@ interface ControllerRequest {
   headers?: Record<string, string | string[] | undefined>;
   ip?: string;
   messages?: object[];
+  method?: string;
+  params?: Record<string, string | string[] | undefined>;
 }
 
 function authenticatedUser(req: ControllerRequest): MessageUser | undefined {
@@ -188,6 +197,7 @@ type MessageResponseBody =
     }
   | { unread: number }
   | { content: string }
+  | { metInRealLife: boolean }
   | ReturnType<typeof prepareMarkReadResponse>;
 type ClientThreadSummary = MessageThreadSummary<
   Types.ObjectId | string,
@@ -227,6 +237,10 @@ interface MessagesController {
     callback: ErrorCallback,
   ): void;
   preview(req: ControllerRequest, res: ControllerResponse): unknown;
+  metInRealLife(
+    req: ControllerRequest,
+    res: ControllerResponse,
+  ): Promise<unknown>;
   sanitizeMessages<Message extends { content: string }>(
     messages?: Message[] | null,
   ): Message[];
@@ -730,6 +744,65 @@ service.thread = function (req, res) {
   res.json(messages.map(prepareMessageResponse));
 };
 
+function conversationQuery(
+  user: MessageUser,
+  otherUserId: string | Types.ObjectId,
+) {
+  return excludeBlockedUsers(
+    {
+      $or: [
+        { userFrom: user._id, userTo: otherUserId },
+        {
+          userFrom: otherUserId,
+          userTo: user._id,
+          shadowHidden: { $ne: true },
+        },
+      ],
+    },
+    user,
+  );
+}
+
+/** Read or update the authenticated member's private conversation marker. */
+service.metInRealLife = async function (req, res) {
+  const user = authenticatedUser(req);
+  const otherUserId = req.params?.conversationUserId;
+  if (!user) {
+    return errorService.sendForbidden(res);
+  }
+  if (
+    typeof otherUserId !== 'string' ||
+    !mongoose.Types.ObjectId.isValid(otherUserId)
+  ) {
+    return errorService.sendInvalidId(res);
+  }
+  const otherUserObjectId = new mongoose.Types.ObjectId(otherUserId);
+
+  const hasConversation = await Message.exists(
+    conversationQuery(user, otherUserObjectId),
+  );
+  if (
+    !hasConversation ||
+    !(await visibleMeetingMemberIds(user, [otherUserObjectId])).has(
+      String(otherUserObjectId),
+    )
+  ) {
+    return res.status(404).send({ message: 'Conversation not found.' });
+  }
+
+  if (req.method === 'PUT') {
+    const value = req.body?.metInRealLife;
+    if (typeof value !== 'boolean') {
+      return res
+        .status(400)
+        .send({ message: 'metInRealLife must be a boolean.' });
+    }
+    await setMetInRealLife(user._id, otherUserObjectId, value);
+  }
+
+  return res.json(await effectiveMetInRealLife(user._id, otherUserObjectId));
+};
+
 /**
  * Thread middleware
  */
@@ -755,24 +828,7 @@ service.threadByUser = function (
 
   const query = req.query!;
   Message.paginate(
-    excludeBlockedUsers(
-      {
-        $or: [
-          {
-            userFrom: user._id,
-            userTo: userId,
-          },
-          {
-            userTo: user._id,
-            userFrom: userId,
-            shadowHidden: {
-              $ne: true,
-            },
-          },
-        ],
-      },
-      user,
-    ),
+    conversationQuery(user, userId),
     {
       page: query.page || 1,
       limit: query.limit || 20,
@@ -1044,6 +1100,7 @@ const send = service.send;
 const sync = service.sync;
 const thread = service.thread;
 const threadByUser = service.threadByUser;
+const metInRealLife = service.metInRealLife;
 /** @esmNamed */
 export {
   preview,
@@ -1056,5 +1113,6 @@ export {
   sync,
   thread,
   threadByUser,
+  metInRealLife,
 };
 export default service;

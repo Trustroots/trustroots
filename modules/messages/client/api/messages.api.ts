@@ -16,6 +16,11 @@ export type MessageUser = MessageMember;
 export type Message = MessagePayload;
 export type { MessageThreadSummary };
 
+export type MeetingStatus = {
+  confirmedByMe: boolean;
+  metInRealLife: boolean;
+};
+
 export type RequestParams = Record<
   string,
   string | string[] | number | boolean | undefined
@@ -66,6 +71,23 @@ export async function sendMessage(
 export async function markRead(messageIds: string[]): Promise<void> {
   const payload: MarkMessagesReadRequest = { messageIds };
   await axios.post<MarkMessagesReadResponse>('/api/messages-read', payload);
+}
+
+export async function fetchMetInRealLife(userId: string) {
+  const { data } = await axios.get<MeetingStatus>(
+    `/api/messages/${userId}/met-in-real-life`,
+  );
+  return data;
+}
+
+export async function setMetInRealLife(userId: string, metInRealLife: boolean) {
+  const { data } = await axios.put<MeetingStatus>(
+    `/api/messages/${userId}/met-in-real-life`,
+    {
+      metInRealLife,
+    },
+  );
+  return data;
 }
 
 export async function unreadCount(): Promise<number> {

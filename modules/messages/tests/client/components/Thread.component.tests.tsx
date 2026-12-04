@@ -48,6 +48,8 @@ const api = {
   users: { fetch: vi.mocked(usersAPI.fetch) },
   messages: {
     fetchMessages: vi.mocked(messagesAPI.fetchMessages),
+    fetchMetInRealLife: vi.mocked(messagesAPI.fetchMetInRealLife),
+    setMetInRealLife: vi.mocked(messagesAPI.setMetInRealLife),
     sendMessage: vi.mocked(messagesAPI.sendMessage),
     markRead: vi.mocked(messagesAPI.markRead),
   },
@@ -148,11 +150,21 @@ beforeEach(() => {
   analytics = fakeAnalytics();
   api.users.fetch.mockReset();
   api.messages.fetchMessages.mockReset();
+  api.messages.fetchMetInRealLife.mockReset();
+  api.messages.setMetInRealLife.mockReset();
   api.messages.sendMessage.mockReset();
   api.messages.markRead.mockReset();
 
   api.users.fetch.mockResolvedValue(otherUser);
   api.messages.fetchMessages.mockResolvedValue({ messages: [] });
+  api.messages.fetchMetInRealLife.mockResolvedValue({
+    confirmedByMe: false,
+    metInRealLife: false,
+  });
+  api.messages.setMetInRealLife.mockResolvedValue({
+    confirmedByMe: true,
+    metInRealLife: false,
+  });
   api.messages.markRead.mockResolvedValue();
 });
 
@@ -177,6 +189,129 @@ describe('<Thread>', () => {
       username: otherUser.username,
     };
     showThread(routeParams);
+  });
+
+  it('allows the member to confirm and withdraw their own answer', async () => {
+    api.messages.fetchMessages.mockResolvedValueOnce({
+      messages: [createMessage(otherUser)],
+    });
+    render(<Thread user={me} profileMinimumLength={0} />);
+    const checkbox = await screen.findByRole('checkbox', {
+      name: 'Met in real life?',
+    });
+    await waitFor(() => expect(checkbox).toBeEnabled());
+    fireEvent.click(checkbox);
+    const confirmation = await screen.findByRole('dialog', {
+      name: 'Confirm that you’ve met?',
+    });
+    expect(checkbox).not.toBeChecked();
+    expect(api.messages.setMetInRealLife).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(confirmation).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(checkbox).not.toBeChecked();
+    expect(api.messages.setMetInRealLife).not.toHaveBeenCalled();
+
+    fireEvent.click(checkbox);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Confirm meeting' }),
+    );
+    expect(
+      await screen.findByText('Awaiting their confirmation'),
+    ).toBeVisible();
+    expect(api.messages.setMetInRealLife).toHaveBeenCalledWith(
+      otherUser._id,
+      true,
+    );
+    expect(checkbox).toBeChecked();
+    api.messages.setMetInRealLife.mockResolvedValueOnce({
+      confirmedByMe: false,
+      metInRealLife: false,
+    });
+    fireEvent.click(checkbox);
+    expect(checkbox).toBeChecked();
+    const withdrawal = await screen.findByRole('dialog', {
+      name: 'Withdraw your confirmation?',
+    });
+    fireEvent.click(
+      within(withdrawal).getByRole('button', { name: 'Withdraw confirmation' }),
+    );
+    await waitFor(() => expect(checkbox).not.toBeChecked());
+    expect(api.messages.setMetInRealLife).toHaveBeenLastCalledWith(
+      otherUser._id,
+      false,
+    );
+  });
+
+  it('does not show the checkbox for a conversation with no messages', async () => {
+    render(<Thread user={me} profileMinimumLength={0} />);
+
+    await waitFor(() => expect(api.messages.fetchMessages).toHaveBeenCalled());
+    expect(
+      screen.queryByRole('checkbox', { name: 'Met in real life?' }),
+    ).toBeNull();
+    expect(api.messages.fetchMetInRealLife).not.toHaveBeenCalled();
+  });
+
+  it.each([403, 404])(
+    'hides an unavailable meeting control (%i)',
+    async status => {
+      api.messages.fetchMessages.mockResolvedValue({
+        messages: [createMessage(otherUser)],
+      });
+      api.messages.fetchMetInRealLife.mockRejectedValueOnce({
+        response: { status },
+      });
+      render(<Thread user={me} profileMinimumLength={0} />);
+      const section = await screen.findByRole('region', {
+        name: 'Meeting status',
+      });
+      await waitFor(() => expect(section).toBeEmptyDOMElement());
+      expect(screen.queryByText('Failed to load meeting status.')).toBeNull();
+    },
+  );
+
+  it('offers retry when the private meeting status cannot be loaded', async () => {
+    api.messages.fetchMessages.mockResolvedValueOnce({
+      messages: [createMessage(otherUser)],
+    });
+    api.messages.fetchMetInRealLife.mockRejectedValueOnce(new Error('offline'));
+
+    render(<Thread user={me} profileMinimumLength={0} />);
+
+    expect(
+      await screen.findByText('Failed to load meeting status.'),
+    ).toBeVisible();
+    api.messages.fetchMetInRealLife.mockResolvedValueOnce({
+      confirmedByMe: true,
+      metInRealLife: true,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Met in real life')).toBeVisible();
+    expect(
+      screen.getByRole('checkbox', { name: 'Met in real life?' }),
+    ).toBeChecked();
+  });
+
+  it('restores the checkbox when saving the private status fails', async () => {
+    api.messages.fetchMessages.mockResolvedValueOnce({
+      messages: [createMessage(otherUser)],
+    });
+    api.messages.setMetInRealLife.mockRejectedValueOnce(new Error('offline'));
+
+    render(<Thread user={me} profileMinimumLength={0} />);
+    const checkbox = await screen.findByRole('checkbox', {
+      name: 'Met in real life?',
+    });
+    await waitFor(() => expect(checkbox).toBeEnabled());
+    fireEvent.click(checkbox);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Confirm meeting' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not save your change',
+    );
+    expect(checkbox).not.toBeChecked();
   });
 
   afterEach(() => {

@@ -2,7 +2,9 @@ import type { Express, RequestHandler, RequestParamHandler } from 'express';
 
 import targetedRequestLimit from '../../../core/server/middleware/targeted-request-limit.server.middleware.mts';
 import contactsPolicy from './../policies/contacts.server.policy.mts';
-import contacts from './../controllers/contacts.server.controller.mts';
+import contacts, {
+  type EffectiveMetInRealLifeForPairs,
+} from './../controllers/contacts.server.controller.mts';
 
 type MiddlewareCallback = (...args: never[]) => unknown;
 
@@ -17,7 +19,10 @@ const parameterHandler = <T extends MiddlewareCallback>(
 /**
  * Module dependencies.
  */
-function register(app: Express) {
+function register(
+  app: Express,
+  effectiveMetInRealLifeForPairs: EffectiveMetInRealLifeForPairs,
+) {
   app
     .route('/api/contact')
     .all(routeHandler(contactsPolicy.isAllowed))
@@ -49,7 +54,18 @@ function register(app: Express) {
     .get(routeHandler(contacts.filterByCommon), routeHandler(contacts.list));
 
   // Finish by binding middlewares
-  app.param('listUserId', parameterHandler(contacts.contactListByUser));
+  app.param(
+    'listUserId',
+    parameterHandler((req, res, next, id) =>
+      contacts.contactListByUser(
+        req,
+        res,
+        next,
+        id,
+        effectiveMetInRealLifeForPairs,
+      ),
+    ),
+  );
   app.param('contactId', parameterHandler(contacts.contactById));
   app.param('contactUserId', parameterHandler(contacts.contactByUserId));
 }
