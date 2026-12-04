@@ -74,37 +74,42 @@ function fixtureRepository(commits: Record<string, string | null>[]) {
         GIT_CONFIG_NOSYSTEM: '1',
       },
     });
-  git(['init', '-q', '-b', 'main']);
-  git(
-    ['fast-import', '--quiet', `--export-marks=${marks}`],
-    commits
-      .map(
-        (files, index) =>
-          `commit refs/heads/main\nmark :${index + 1}\n` +
-          'committer Fixture Member <fixture@example.test> 1780000000 +0000\n' +
-          'data 7\nFixture\n' +
-          Object.entries(files)
-            .map(([name, content]) =>
-              content === null
-                ? `D ${name}\n`
-                : `M 100644 inline ${name}\ndata ${Buffer.byteLength(content)}\n${content}\n`,
-            )
-            .join('') +
-          '\n',
-      )
-      .join(''),
-  );
-  const shas = Object.fromEntries(
-    fs
-      .readFileSync(marks, 'utf8')
-      .trim()
-      .split('\n')
-      .map(line => line.split(' ')),
-  );
-  return {
-    directory,
-    shas: commits.map((_files, index) => shas[`:${index + 1}`] as string),
-  };
+  try {
+    git(['init', '-q', '-b', 'main']);
+    git(
+      ['fast-import', '--quiet', `--export-marks=${marks}`],
+      commits
+        .map(
+          (files, index) =>
+            `commit refs/heads/main\nmark :${index + 1}\n` +
+            'committer Fixture Member <fixture@example.test> 1780000000 +0000\n' +
+            'data 7\nFixture\n' +
+            Object.entries(files)
+              .map(([name, content]) =>
+                content === null
+                  ? `D ${name}\n`
+                  : `M 100644 inline ${name}\ndata ${Buffer.byteLength(content)}\n${content}\n`,
+              )
+              .join('') +
+            '\n',
+        )
+        .join(''),
+    );
+    const shas = Object.fromEntries(
+      fs
+        .readFileSync(marks, 'utf8')
+        .trim()
+        .split('\n')
+        .map(line => line.split(' ')),
+    );
+    return {
+      directory,
+      shas: commits.map((_files, index) => shas[`:${index + 1}`] as string),
+    };
+  } catch (error) {
+    fs.rmSync(directory, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 describe('PR dependency summaries', () => {
