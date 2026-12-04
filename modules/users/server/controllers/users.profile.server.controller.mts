@@ -1174,8 +1174,11 @@ function normaliseJoinReason(value: unknown): string | undefined | null {
   return reason;
 }
 
-const invalidJoinReasonMessage =
-  'Please use a single line of up to 160 characters.';
+function sendInvalidJoinReason(res: ProfileResponse) {
+  return res.status(400).send({
+    message: 'Please use a single line of up to 160 characters.',
+  });
+}
 
 function changeTribeMembership(
   updateCircleCount: UpdateCircleCount,
@@ -1206,9 +1209,7 @@ function changeTribeMembership(
     ? normaliseJoinReason(req.body?.joinReason)
     : undefined;
   if (joinReason === null) {
-    return res.status(400).send({
-      message: invalidJoinReasonMessage,
-    });
+    return sendInvalidJoinReason(res);
   }
   async function change(): Promise<void> {
     const tribe = await new Promise<CircleCountRecord | null | undefined>(
@@ -1290,7 +1291,7 @@ service.updateTribeJoinReason = async function (req, res) {
   }
   const reason = normaliseJoinReason(req.body?.joinReason);
   if (reason == null) {
-    return res.status(400).send({ message: invalidJoinReasonMessage });
+    return sendInvalidJoinReason(res);
   }
 
   const user = await User.findOneAndUpdate(
