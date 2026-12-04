@@ -481,7 +481,7 @@ SHALL NOT offer new Facebook, GitHub, or Twitter connections.
 - **WHEN** a member connected a social provider before the feature was removed
 - **THEN** the system retains their stored provider data
 - **AND** continues to support a selected Facebook avatar
-- **AND** shows the legacy connection below Save in account settings
+- **AND** shows the legacy connection below Save on the networks edit page
 - **AND** lets them delete the stored provider data
 
 ### Requirement: Finish-signup reminder delivery
