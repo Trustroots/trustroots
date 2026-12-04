@@ -175,11 +175,11 @@ export function errorResponse(
 
   // Do content negotiation and return a message
   return res.status(err.status || 500).format({
-    'text/html'() {
-      res.sendFile('500.html', { root: errorViewsDirectory });
-    },
     'application/json'() {
       res.json(errorResponse);
+    },
+    'text/html'() {
+      res.sendFile('500.html', { root: errorViewsDirectory });
     },
     default() {
       res.send(errorResponse.message);
