@@ -27,6 +27,7 @@ export default function ConfirmEmailPage() {
     enabled: !!token,
     retry: false,
     staleTime: Infinity,
+    refetchOnMount: 'always',
   });
   const confirm = useMutation({
     mutationFn: () => authApi.confirmEmail(token),

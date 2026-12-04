@@ -37,7 +37,10 @@ const user = {
   email: details.newEmail,
 };
 
-function renderPage(member: AuthUser | null = null) {
+function renderPage(
+  member: AuthUser | null = null,
+  page: React.ReactNode = <ConfirmEmailPage />,
+) {
   return render(
     <AppProviders
       analyticsTracker={analytics.tracker}
@@ -49,7 +52,7 @@ function renderPage(member: AuthUser | null = null) {
         user: member,
       }}
     >
-      <ConfirmEmailPage />
+      {page}
     </AppProviders>,
   );
 }
@@ -244,6 +247,30 @@ describe('ConfirmEmailPage', () => {
     renderPage();
     expect(await screen.findByRole('alert')).toBeVisible();
     expect(mockedAuthApi.getEmailConfirmationDetails).not.toHaveBeenCalled();
+  });
+
+  it('revalidates the link when the page is opened again', async () => {
+    function Reopenable() {
+      const [open, setOpen] = React.useState(true);
+      return (
+        <>
+          <button onClick={() => setOpen(!open)}>Toggle page</button>
+          {open && <ConfirmEmailPage />}
+        </>
+      );
+    }
+    renderPage(null, <Reopenable />);
+    await confirmButton();
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle page' }));
+    mockedAuthApi.getEmailConfirmationDetails.mockRejectedValue(
+      new Error('consumed'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle page' }));
+
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Confirm email change' }),
+    ).not.toBeInTheDocument();
   });
 
   it.each(['resolve', 'reject'])(

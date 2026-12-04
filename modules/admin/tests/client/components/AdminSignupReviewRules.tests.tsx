@@ -1,4 +1,5 @@
 import React from 'react';
+import { QueryClient } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithQueries } from '@/testutils/client/query.testutil';
 import AdminSignupReviewRules from '../../../client/components/AdminSignupReviewRules';
@@ -179,4 +180,28 @@ test('requires a value before adding a rule', async () => {
     'Enter a value for the rule.',
   );
   expect(screen.getAllByLabelText(/Rule \d+ value/)).toHaveLength(3);
+});
+
+test('loads the latest revision when the editor is opened again', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  get.mockResolvedValueOnce({ data: defaults });
+  const first = renderWithQueries(<AdminSignupReviewRules />, { client });
+  expect(await screen.findByDisplayValue('support')).toBeVisible();
+  first.unmount();
+  get.mockResolvedValueOnce({
+    data: { revision: 4, rules: [{ kind: 'keyword', value: 'updated' }] },
+  });
+  put.mockResolvedValueOnce({ data: { revision: 5, rules: [] } });
+  renderWithQueries(<AdminSignupReviewRules />, { client });
+
+  expect(await screen.findByDisplayValue('updated')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Save rules' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/api/admin/signup-review-rules', {
+      revision: 4,
+      rules: [{ kind: 'keyword', value: 'updated' }],
+    }),
+  );
 });

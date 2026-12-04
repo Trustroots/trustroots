@@ -30,6 +30,7 @@ export default function AdminSignupReviewRules() {
     queryFn: () => api.get<RulesResponse>(endpoint),
     retry: false,
     staleTime: Infinity,
+    refetchOnMount: 'always',
   });
   const [draft, setDraft] = useState<Rule[] | null>(null);
   const [newKind, setNewKind] = useState<RuleKind>('keyword');
