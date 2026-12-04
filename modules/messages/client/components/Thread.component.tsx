@@ -115,6 +115,7 @@ type ThreadProps = {
   user: ThreadCurrentUser;
   profileMinimumLength: number;
   ReferencePanel: React.ComponentType<{ userToId: string }>;
+  MemberMap?: React.ComponentType<{ memberId: string }>;
 };
 
 /** Counts, once per showing, that the reply form is hidden from the member. */
@@ -130,6 +131,7 @@ export default function Thread({
   user,
   profileMinimumLength,
   ReferencePanel,
+  MemberMap,
 }: ThreadProps) {
   const { t } = useTranslation('messages');
   const { track } = useAnalytics();
@@ -471,7 +473,11 @@ export default function Thread({
                 otherUser={
                   user as React.ComponentProps<typeof Monkeybox>['otherUser']
                 }
-              />
+              >
+                {MemberMap && !isBlocked && otherUser._id !== user._id && (
+                  <MemberMap memberId={otherUser._id} />
+                )}
+              </Monkeybox>
             </QueryClientProvider>
             {messages.length > 0 && <ReferencePanel userToId={otherUser._id} />}
             <ReportMember username={otherUser.username as string} />

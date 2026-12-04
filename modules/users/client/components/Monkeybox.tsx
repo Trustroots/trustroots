@@ -62,9 +62,11 @@ function TribesInCommon({
 export default function Monkeybox({
   user,
   otherUser,
+  children,
 }: {
   user: MonkeyboxProfile;
   otherUser: MonkeyboxProfile;
+  children?: React.ReactNode;
 }) {
   const { t } = useTranslation('users') as {
     t: (key: string, options?: Record<string, unknown>) => string;
@@ -84,6 +86,7 @@ export default function Monkeybox({
             {t('Lives in {{locationLiving}}', { locationLiving })}
           </p>
         )}
+        {children}
         <TribesInCommon user={user} otherUser={otherUser} />
         {user.languages.length > 0 && (
           <div className="monkeybox-section">

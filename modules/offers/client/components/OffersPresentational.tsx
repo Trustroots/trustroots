@@ -11,10 +11,8 @@ import MeetingAvailabilityControl from './MeetingAvailabilityControl';
 import type { MeetingStatus } from '../../shared/offer';
 import OfferStatusButton from './OfferStatusButton';
 import { hasHostingLocation } from './offerEdit.helpers';
-import lazyMap from '@/modules/core/client/components/lazyMap';
+import ProfileOfferMap from './ProfileOfferMap';
 import RichText from '@/modules/core/client/components/RichText';
-
-const OfferLocation = lazyMap(() => import('./OfferLocation.component'));
 
 interface OffersPresentationalProps {
   isOwnOffer: boolean;
@@ -207,29 +205,7 @@ export default function OffersPresentational({
             {/* Hosting: no */}
             {!isHosting && renderHostingNo()}
           </div>
-          {(isHosting ||
-            offer.meetingStatus === 'yes' ||
-            offer.meetingStatus === 'maybe') &&
-            offer.location?.length === 2 && (
-              <div className="offer-location-section">
-                <div className="offer-location-heading">
-                  <span>
-                    {isHosting
-                      ? t('Approximate hosting location')
-                      : t('Approximate meeting location')}
-                  </span>
-                  {isOwnOffer && (
-                    <a href="/offer/host#location">{t('Edit location')}</a>
-                  )}
-                </div>
-                <OfferLocation
-                  height={220}
-                  location={offer.location}
-                  offerStatus={isHosting ? offer.status : 'yes'}
-                  offerType={isHosting ? 'host' : 'meet'}
-                />
-              </div>
-            )}
+          <ProfileOfferMap offer={offer} canEdit={isOwnOffer} />
         </div>
       </>
     );
