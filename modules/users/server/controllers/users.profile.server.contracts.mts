@@ -79,7 +79,7 @@ export interface SanitizedProfileRecord {
 
 interface ProfileMembershipResponse {
   message: string;
-  tribe: Partial<
+  tribe?: Partial<
     import('../../shared/profile.js').ProfileTribe<
       import('mongoose').Types.ObjectId
     >
@@ -170,6 +170,7 @@ export interface UserProfileController {
     req: ProfileRequest,
     res: ProfileResponse,
   ): unknown;
+  updateTribeJoinReason(req: ProfileRequest, res: ProfileResponse): unknown;
   getUserMemberships(req: ProfileRequest, res: ProfileResponse): unknown;
   removePushRegistration(req: ProfileRequest, res: ProfileResponse): unknown;
   addPushRegistration(req: ProfileRequest, res: ProfileResponse): unknown;

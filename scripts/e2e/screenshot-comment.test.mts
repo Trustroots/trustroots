@@ -33,6 +33,7 @@ test('shows before, after and diff, with dashes for new shots', () => {
       'chromium-Card.url': 'http://localhost/`card`',
       'chromium-New_section.png': 'new',
       'chromium-Same.png': 'old',
+      'chromium-Same.url': 'http://localhost/same',
       'chromium-Taller.png': 'new',
     }),
     diffDir: shots({
@@ -75,7 +76,20 @@ test('shows before, after and diff, with dashes for new shots', () => {
   );
   assert.ok(
     body.includes(
-      `| ${img('diff', 'chromium-Same', 'chromium-Same.png')}<br>no change |`,
+      [
+        '<details>',
+        '<summary>chromium-Same (no change)</summary>',
+        '',
+        'URL: `http://localhost/same`',
+        '',
+        '| Before | After | Diff |',
+        '| --- | --- | --- |',
+        `| ${img('before', 'chromium-Same', 'chromium-Same.png')} | ${img('after', 'chromium-Same', 'chromium-Same.png')} | ${img('diff', 'chromium-Same', 'chromium-Same.png')}<br>no change |`,
+        '',
+        '</details>',
+        '',
+        '### chromium-Taller',
+      ].join('\n'),
     ),
   );
   assert.ok(

@@ -137,11 +137,23 @@ export default function JoinButton({
   const [isUpdating, setIsUpdating] = useState(false);
   const [isWritingReason, setIsWritingReason] = useState(false);
   const [joinReason, setJoinReason] = useState('');
-  const [joinFailed, setJoinFailed] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const reasonId = useId();
 
   const isMemberInitial = (user?.memberIds || []).includes(tribe._id);
   const [isMember, setIsMember] = useState(isMemberInitial);
+  const [savedReason, setSavedReason] = useState(
+    () =>
+      user?.member?.find(
+        ({ tribe: circle }) => String(circle?._id ?? circle) === tribe._id,
+      )?.joinReason || '',
+  );
+
+  function openReasonDialog(reason: string) {
+    setJoinReason(reason);
+    setSaveFailed(false);
+    setIsWritingReason(true);
+  }
 
   /**
    * Handle joining or leaving of a tribe
@@ -152,43 +164,43 @@ export default function JoinButton({
     if (isMember) {
       setIsLeaving(true);
     } else if (user && source === 'circle_page') {
-      setJoinReason('');
-      setJoinFailed(false);
-      setIsWritingReason(true);
+      openReasonDialog('');
     } else {
-      await joinWithReason('');
+      await submitMembership('');
     }
   }
 
-  async function joinWithReason(reason = joinReason) {
-    setJoinFailed(false);
+  async function submitMembership(reason = joinReason) {
+    setSaveFailed(false);
     const trimmedReason = reason.trim();
-    // updating starts
     setIsUpdating(true);
 
-    // join
     let data: MembershipUpdate;
     try {
-      data = trimmedReason
-        ? await api.join(tribe._id, { joinReason: trimmedReason })
-        : await api.join(tribe._id);
+      if (isMember) {
+        data = await api.updateJoinReason(tribe._id, trimmedReason);
+      } else {
+        data = trimmedReason
+          ? await api.join(tribe._id, { joinReason: trimmedReason })
+          : await api.join(tribe._id);
+      }
     } catch {
-      setJoinFailed(true);
+      setSaveFailed(true);
       setIsUpdating(false);
       return;
     }
     setIsWritingReason(false);
-    track('circle_joined', { source });
-    // update the membership locally
-    setIsMember(true);
+    setSavedReason(trimmedReason);
+    if (!isMember) {
+      track('circle_joined', { source });
+      setIsMember(true);
+    }
 
-    // updating finished
     setIsUpdating(false);
-    // tell the ancestor components that the membership was updated
     onUpdated?.(data);
   }
 
-  function handleCancelJoin() {
+  function handleCancelReason() {
     setIsWritingReason(false);
   }
 
@@ -209,8 +221,8 @@ export default function JoinButton({
     setIsUpdating(false);
     setIsLeaving(false);
     setIsMember(false);
+    setSavedReason('');
     track('circle_left', { source });
-    // tell the ancestor components that the membership was updated
     onUpdated?.(data);
   }
 
@@ -221,21 +233,27 @@ export default function JoinButton({
   return (
     <>
       {isWritingReason && (
-        <Modal open onClose={handleCancelJoin}>
+        <Modal open onClose={handleCancelReason}>
           <form
             onSubmit={event => {
               event.preventDefault();
-              void joinWithReason();
+              void submitMembership();
             }}
           >
             <ModalHeader>
               <ModalTitle>
-                {t('Join {{label}}', { label: tribe.label })}
+                {isMember
+                  ? t('Your reason for joining {{label}}', {
+                      label: tribe.label,
+                    })
+                  : t('Join {{label}}', { label: tribe.label })}
               </ModalTitle>
             </ModalHeader>
             <ModalBody>
               <label htmlFor={reasonId}>
-                {t('Why would you like to join? (optional)')}
+                {isMember
+                  ? t('Why did you join? (optional)')
+                  : t('Why would you like to join? (optional)')}
               </label>
               <Input
                 id={reasonId}
@@ -251,18 +269,20 @@ export default function JoinButton({
                   'Signed-in members who can view your profile can read this.',
                 )}
               </p>
-              {joinFailed && (
+              {saveFailed && (
                 <p role="alert">
-                  {t('Could not join the circle. Please try again.')}
+                  {isMember
+                    ? t('Could not save your reason. Please try again.')
+                    : t('Could not join the circle. Please try again.')}
                 </p>
               )}
             </ModalBody>
             <ModalFooter>
-              <Button type="button" onClick={handleCancelJoin}>
+              <Button type="button" onClick={handleCancelReason}>
                 {t('Cancel')}
               </Button>
               <Button type="submit" intent="primary" disabled={isUpdating}>
-                {t('Join circle')}
+                {isMember ? t('Save reason') : t('Join circle')}
               </Button>
             </ModalFooter>
           </form>
@@ -282,6 +302,15 @@ export default function JoinButton({
         {...rest}
         onToggle={handleToggleMembership}
       />
+      {isMember && source === 'circle_page' && (
+        <Button
+          type="button"
+          disabled={isUpdating}
+          onClick={() => openReasonDialog(savedReason)}
+        >
+          {savedReason ? t('Edit join reason') : t('Add join reason')}
+        </Button>
+      )}
     </>
   );
 }

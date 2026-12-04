@@ -67,6 +67,7 @@ describe('Users policy unit tests', () => {
       'user DELETE /api/users/accounts/:provider',
       'user GET /api/users/memberships',
       'user POST /api/users/memberships/:tribeId',
+      'user PATCH /api/users/memberships/:tribeId',
       'user DELETE /api/users/memberships/:tribeId',
       'user GET /api/users/export',
       'user GET /api/users/activity',

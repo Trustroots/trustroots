@@ -67,6 +67,13 @@ export async function join(
   );
 }
 
+export async function updateJoinReason(
+  tribeId: string,
+  joinReason: string,
+): Promise<MembershipUpdate> {
+  return api.patch(`/api/users/memberships/${tribeId}`, { joinReason });
+}
+
 export async function leave(tribeId: string): Promise<MembershipUpdate> {
   return api.delete(`/api/users/memberships/${tribeId}`);
 }

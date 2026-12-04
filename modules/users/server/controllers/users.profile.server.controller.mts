@@ -1160,7 +1160,7 @@ service.sanitizeOwnProfile = function (
 
 type TribeMembershipAction = 'join' | 'leave';
 
-/** Validate and normalise the optional reason captured when joining a circle. */
+/** Validate and normalise a circle membership reason. */
 function normaliseJoinReason(value: unknown): string | undefined | null {
   if (value === undefined) return undefined;
   if (typeof value !== 'string') return null;
@@ -1172,6 +1172,12 @@ function normaliseJoinReason(value: unknown): string | undefined | null {
     return null;
   }
   return reason;
+}
+
+function sendInvalidJoinReason(res: ProfileResponse) {
+  return res.status(400).send({
+    message: 'Please use a single line of up to 160 characters.',
+  });
 }
 
 function changeTribeMembership(
@@ -1203,9 +1209,7 @@ function changeTribeMembership(
     ? normaliseJoinReason(req.body?.joinReason)
     : undefined;
   if (joinReason === null) {
-    return res.status(400).send({
-      message: 'Please use a single line of up to 160 characters.',
-    });
+    return sendInvalidJoinReason(res);
   }
   async function change(): Promise<void> {
     const tribe = await new Promise<CircleCountRecord | null | undefined>(
@@ -1274,6 +1278,40 @@ function changeTribeMembership(
 /** Join tribe. */
 service.joinTribe = function (updateCircleCount, req, res) {
   return changeTribeMembership(updateCircleCount, req, res, 'join');
+};
+
+/** Update only the authenticated member's reason for this circle. */
+service.updateTribeJoinReason = async function (req, res) {
+  if (!req.user) {
+    return errorService.sendForbidden(res);
+  }
+  const tribeId = req.params.tribeId;
+  if (!tribeId || !mongoose.Types.ObjectId.isValid(tribeId)) {
+    return errorService.sendInvalidId(res);
+  }
+  const reason = normaliseJoinReason(req.body?.joinReason);
+  if (reason == null) {
+    return sendInvalidJoinReason(res);
+  }
+
+  const user = await User.findOneAndUpdate(
+    { _id: req.user._id, 'member.tribe': new mongoose.Types.ObjectId(tribeId) },
+    reason
+      ? { $set: { 'member.$.joinReason': reason } }
+      : { $unset: { 'member.$.joinReason': 1 } },
+    { returnDocument: 'after' },
+  )
+    .populate(publicMemberTribePopulateOptions())
+    .exec();
+  if (!user) {
+    return res.status(409).send({
+      message: 'You are not a member of this tribe.',
+    });
+  }
+  return res.send({
+    message: 'Circle join reason saved.',
+    user: service.sanitizeOwnProfile(user),
+  });
 };
 
 /** Leave tribe. */

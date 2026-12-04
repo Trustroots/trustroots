@@ -41,7 +41,7 @@ function makeUser(overrides: Partial<MonkeyboxUser> = {}): MonkeyboxUser {
     username: 'alice',
     displayName: 'Alice Example',
     languages: ['en'],
-    member: [{ tribe }],
+    member: [{ tribe, joinReason: 'To meet fellow travellers.' }],
     memberIds: [],
     ...overrides,
   };
@@ -72,6 +72,7 @@ describe('<Monkeybox />', () => {
     expect(screen.getByText('Languages')).toBeInTheDocument();
     expect(screen.getByText('language-en')).toBeInTheDocument();
     expect(screen.getByText('Circles in common')).toBeInTheDocument();
+    expect(screen.getByText('To meet fellow travellers.')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Hitchhikers' })).toHaveAttribute(
       'href',
       '/circles/hitchhikers',

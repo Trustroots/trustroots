@@ -1,11 +1,14 @@
+import { cn } from '@trustroots/ui/cn';
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TribeMembership } from '../types';
 
 export default function TribesInCommon({
+  className,
   memberships = [],
   memberIds = [],
 }: {
+  className?: string;
   memberships?: TribeMembership[];
   memberIds?: string[];
 }) {
@@ -27,9 +30,9 @@ export default function TribesInCommon({
   }
 
   return (
-    <div className="profile-tribes-common">
+    <div className={cn('profile-tribes-common', className)}>
       <h4>{t('Circles in common')}</h4>
-      <ul className="list-inline">
+      <ul className="list-unstyled">
         {commonMemberships.map(membership => (
           <li key={membership.tribe._id}>
             <a
@@ -38,6 +41,9 @@ export default function TribesInCommon({
             >
               {membership.tribe.label}
             </a>
+            {membership.joinReason && (
+              <p className="tw:wrap-anywhere">{membership.joinReason}</p>
+            )}
           </li>
         ))}
       </ul>

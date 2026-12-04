@@ -61,17 +61,31 @@ export function buildScreenshotComment({
     const image = (side: string) =>
       `<img width="300" alt="${name} ${side}" src="${baseUrl}/${side}/${encodeURIComponent(file)}">`;
     const urlPath = path.join(afterDir, file.replace(/\.png$/, '.url'));
-    lines.push('', `### ${name}`);
-    if (fs.existsSync(urlPath))
-      lines.push(
-        '',
-        `URL: \`${fs.readFileSync(urlPath, 'utf8').replace(/`/g, '%60')}\``,
-      );
     const diff = diffs[file];
     const size =
       diff && diff.before.join() !== diff.after.join()
         ? `, size ${diff.before.join('×')} → ${diff.after.join('×')}`
         : '';
+    const hasBefore = before.has(file);
+    const unchanged = hasBefore && diff?.changed === 0 && !size;
+    if (unchanged) {
+      const summaryName = name
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
+      lines.push(
+        '',
+        '<details>',
+        `<summary>${summaryName} (no change)</summary>`,
+      );
+    } else {
+      lines.push('', `### ${name}`);
+    }
+    if (fs.existsSync(urlPath))
+      lines.push(
+        '',
+        `URL: \`${fs.readFileSync(urlPath, 'utf8').replace(/`/g, '%60')}\``,
+      );
     const change = !diff
       ? '—'
       : `${image('diff')}<br>${diff.changed === 0 ? 'no change' : `${(diff.changed * 100).toFixed(2)}% of pixels changed`}${size}`;
@@ -79,8 +93,9 @@ export function buildScreenshotComment({
       '',
       '| Before | After | Diff |',
       '| --- | --- | --- |',
-      `| ${before.has(file) ? image('before') : '—'} | ${image('after')} | ${change} |`,
+      `| ${hasBefore ? image('before') : '—'} | ${image('after')} | ${change} |`,
     );
+    if (unchanged) lines.push('', '</details>');
   }
   return `${lines.join('\n')}\n`;
 }

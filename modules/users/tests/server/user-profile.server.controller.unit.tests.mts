@@ -2007,6 +2007,30 @@ describe('Profile controller unit tests', () => {
       res.statusCode.should.equal(400);
     });
 
+    it('rejects updating a join reason without an authenticated user', async () => {
+      const { res } = await runHandler(res =>
+        profileController.updateTribeJoinReason({ params: {} }, res),
+      );
+      res.statusCode.should.equal(403);
+    });
+
+    it('rejects updating a join reason when the request body is absent', async () => {
+      const [saved] = await utils.saveUsers(utils.generateUsers(1));
+      const { res } = await runHandler(res =>
+        profileController.updateTribeJoinReason(
+          {
+            user: { _id: saved._id },
+            params: { tribeId: new mongoose.Types.ObjectId().toString() },
+          },
+          res,
+        ),
+      );
+      res.statusCode.should.equal(400);
+      responseString(res, 'message').should.equal(
+        'Please use a single line of up to 160 characters.',
+      );
+    });
+
     it('joinTribe saves a trimmed reason at the 160-character limit', async () => {
       const tribe = await new Tribe({ label: 'Join Tribe' }).save();
       const reason = 'x'.repeat(160);
