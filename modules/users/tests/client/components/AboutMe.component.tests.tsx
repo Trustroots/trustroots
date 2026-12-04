@@ -1,5 +1,6 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import '@/config/client/i18n';
 import { read as readCircles } from '@/modules/tribes/client/api/tribes.api';
@@ -22,7 +23,7 @@ describe('<AboutMe readCircles={readCirclesMock} />', () => {
   afterEach(() => readCirclesMock.mockReset());
 
   it('renders the profile description without the completion prompt', () => {
-    render(
+    renderWithQueries(
       <AboutMe
         readCircles={readCirclesMock}
         isSelf
@@ -49,7 +50,7 @@ describe('<AboutMe readCircles={readCirclesMock} />', () => {
     readCirclesMock.mockResolvedValue(
       slugs.map(slug => ({ _id: slug, slug, label: slug, count: 0 })),
     );
-    render(
+    renderWithQueries(
       <AboutMe
         readCircles={readCirclesMock}
         isSelf={false}
@@ -91,7 +92,7 @@ describe('<AboutMe readCircles={readCirclesMock} />', () => {
         count: 0,
       })),
     );
-    render(
+    renderWithQueries(
       <AboutMe
         readCircles={readCirclesMock}
         isSelf={false}
@@ -112,7 +113,7 @@ describe('<AboutMe readCircles={readCirclesMock} />', () => {
   it('keeps hashtags readable if the circle directory is unavailable', async () => {
     readCirclesMock.mockRejectedValue(new Error('Directory unavailable'));
     await act(async () => {
-      render(
+      renderWithQueries(
         <AboutMe
           readCircles={readCirclesMock}
           isSelf={false}
@@ -125,41 +126,8 @@ describe('<AboutMe readCircles={readCirclesMock} />', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('ignores directory results after the description stops containing hashtags', async () => {
-    let resolveCircles!: (
-      circles: Awaited<ReturnType<typeof readCircles>>,
-    ) => void;
-    readCirclesMock.mockReturnValue(
-      new Promise(resolve => {
-        resolveCircles = resolve;
-      }),
-    );
-    const { rerender } = render(
-      <AboutMe
-        readCircles={readCirclesMock}
-        isSelf={false}
-        profile={{ description: '<p>#hackers</p>' }}
-        profileMinimumLength={20}
-      />,
-    );
-    rerender(
-      <AboutMe
-        readCircles={readCirclesMock}
-        isSelf={false}
-        profile={describedProfile}
-        profileMinimumLength={20}
-      />,
-    );
-    await act(async () => {
-      resolveCircles([
-        { _id: 'hackers', slug: 'hackers', label: 'Hackers', count: 0 },
-      ]);
-    });
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
-  });
-
   it('shows the empty description placeholder', () => {
-    render(
+    renderWithQueries(
       <AboutMe
         readCircles={readCirclesMock}
         isSelf
@@ -176,7 +144,7 @@ describe('<AboutMe readCircles={readCirclesMock} />', () => {
   });
 
   it('reminds the current member that a short description limits messaging', () => {
-    render(
+    renderWithQueries(
       <AboutMe
         readCircles={readCirclesMock}
         isSelf
@@ -196,7 +164,7 @@ describe('<AboutMe readCircles={readCirclesMock} />', () => {
 
   it("does not prompt visitors to fill someone else's profile", () => {
     const profile: AboutMeProfile = {};
-    render(
+    renderWithQueries(
       <AboutMe
         readCircles={readCirclesMock}
         isSelf={false}

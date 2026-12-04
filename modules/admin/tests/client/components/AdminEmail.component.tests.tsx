@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import React from 'react';
 import AdminEmail from '@/modules/admin/client/components/AdminEmail.component';
 import httpClient from '@trustroots/core/http-client';
@@ -39,7 +40,7 @@ it('shows queue health and refreshes the readings', async () => {
     },
   });
 
-  render(<AdminEmail />);
+  renderWithQueries(<AdminEmail />);
   expect(screen.getByRole('status')).toHaveTextContent('Loading');
   expect(
     await screen.findByRole('row', { name: 'Worker heartbeat Healthy' }),
@@ -62,7 +63,7 @@ it('shows queue health and refreshes the readings', async () => {
 
 it('keeps SparkPost available when the queue request fails', async () => {
   get.mockRejectedValue(new Error('Unavailable'));
-  render(<AdminEmail />);
+  renderWithQueries(<AdminEmail />);
 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Could not load email queue health.',
@@ -80,7 +81,7 @@ it('aborts an outstanding request when leaving the overview', () => {
       resolve = done;
     }),
   );
-  const { unmount } = render(<AdminEmail />);
+  const { unmount } = renderWithQueries(<AdminEmail />);
   const signal = get.mock.calls[0][1]?.signal;
   unmount();
   expect(signal?.aborted).toBe(true);
@@ -94,7 +95,7 @@ it('ignores a rejection from an aborted request', () => {
       reject = fail;
     }),
   );
-  const { unmount } = render(<AdminEmail />);
+  const { unmount } = renderWithQueries(<AdminEmail />);
   unmount();
   reject(new Error('Aborted'));
 });

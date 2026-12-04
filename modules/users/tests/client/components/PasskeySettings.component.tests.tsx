@@ -1,6 +1,7 @@
 import React from 'react';
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import PasskeySettings from '../../../client/components/PasskeySettings.component';
 import * as api from '../../../client/api/passkeys.api';
 
@@ -24,7 +25,7 @@ describe('Staff passkey settings', () => {
     });
   }
   it('loads member credentials and adds a named passkey', async () => {
-    render(<PasskeySettings />);
+    renderWithQueries(<PasskeySettings />);
     await screen.findByText('Laptop');
     credentials();
     fireEvent.change(screen.getByLabelText('Passkey name'), {
@@ -43,7 +44,7 @@ describe('Staff passkey settings', () => {
     );
   });
   it('requires credentials to remove a passkey', async () => {
-    render(<PasskeySettings />);
+    renderWithQueries(<PasskeySettings />);
     const remove = await screen.findByRole('button', {
       name: 'Remove passkey Laptop',
     });
@@ -62,7 +63,7 @@ describe('Staff passkey settings', () => {
     mocked.registerPasskey.mockRejectedValueOnce({
       response: { data: { message: 'Try another device.' } },
     });
-    render(<PasskeySettings />);
+    renderWithQueries(<PasskeySettings />);
     await screen.findByText('Could not load passkeys.');
     credentials();
     fireEvent.change(screen.getByLabelText('Passkey name'), {
@@ -84,32 +85,7 @@ describe('Staff passkey settings', () => {
     mocked.getPasskeys.mockRejectedValueOnce({
       response: { data: { message } },
     });
-    render(<PasskeySettings />);
+    renderWithQueries(<PasskeySettings />);
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
-  });
-
-  it('does not update an unmounted component after a late load', async () => {
-    let resolve!: (value: api.MemberPasskey[]) => void;
-    mocked.getPasskeys.mockReturnValue(
-      new Promise(done => {
-        resolve = done;
-      }),
-    );
-    const view = render(<PasskeySettings />);
-    view.unmount();
-    resolve([]);
-    await waitFor(() => expect(mocked.getPasskeys).toHaveBeenCalledTimes(1));
-  });
-  it('does not update an unmounted component after a late failure', async () => {
-    let reject!: (error: Error) => void;
-    mocked.getPasskeys.mockReturnValue(
-      new Promise((resolve, fail) => {
-        reject = fail;
-      }),
-    );
-    const view = render(<PasskeySettings />);
-    view.unmount();
-    reject(new Error('Unavailable'));
-    await waitFor(() => expect(mocked.getPasskeys).toHaveBeenCalledTimes(1));
   });
 });

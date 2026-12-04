@@ -1,6 +1,7 @@
 import type { Mocked } from 'vitest';
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries as render } from '@/testutils/client/query.testutil';
 
 import '@/config/client/i18n';
 import ContactConfirmPage from '@/modules/contacts/client/components/ContactConfirmPage.component';
@@ -168,31 +169,22 @@ describe('ContactConfirmPage', () => {
     ).toBeVisible();
   });
 
-  it('ignores a contact response after unmounting', async () => {
-    let resolveContact!: (value: ContactConfirmation) => void;
-    contactsApiMock.getByContactId.mockReturnValue(
+  it('disables the button while the confirmation is pending', async () => {
+    let resolveConfirm!: (contact: ContactConfirmation) => void;
+    contactsApiMock.confirm.mockReturnValue(
       new Promise(resolve => {
-        resolveContact = resolve;
+        resolveConfirm = resolve;
       }),
     );
+    render(<ContactConfirmPage user={user} />);
 
-    const { unmount } = render(<ContactConfirmPage user={user} />);
-    unmount();
-    resolveContact(pendingContact);
-    await new Promise(resolve => setTimeout(resolve, 0));
-  });
-
-  it('ignores a load failure after unmounting', async () => {
-    let rejectContact!: (reason?: unknown) => void;
-    contactsApiMock.getByContactId.mockReturnValue(
-      new Promise((resolve, reject) => {
-        rejectContact = reject;
-      }),
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Confirm contact' }),
     );
-
-    const { unmount } = render(<ContactConfirmPage user={user} />);
-    unmount();
-    rejectContact(new Error('late failure'));
-    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(
+      await screen.findByRole('button', { name: 'Wait a moment…' }),
+    ).toBeDisabled();
+    resolveConfirm({} as ContactConfirmation);
+    expect(await screen.findByText('You two are now connected!')).toBeVisible();
   });
 });

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@trustroots/ui/Button';
 import { useTranslation } from 'react-i18next';
 
@@ -108,48 +109,16 @@ export default function CircleMemberDiscovery({ circle, user }: Props) {
   const { t } = useTranslation('circles') as {
     t: (key: string) => string;
   };
-  const [sections, setSections] = useState(EMPTY_SECTIONS);
-  const [isLoading, setIsLoading] = useState(true);
-  const [hasError, setHasError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let isMounted = true;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    let finishRetryWait = () => {};
-    setIsLoading(true);
-    setHasError(false);
-    setSections(EMPTY_SECTIONS);
-
-    async function loadMembers() {
-      try {
-        let groups: CircleMemberGroups;
-        try {
-          groups = await tribesApi.listMembers(circle.slug);
-        } catch (error) {
-          if (!isMounted || !isTransientError(error)) throw error;
-          await new Promise<void>(resolve => {
-            finishRetryWait = resolve;
-            retryTimer = setTimeout(resolve, TRANSIENT_RETRY_DELAY_MS);
-          });
-          if (!isMounted) return;
-          groups = await tribesApi.listMembers(circle.slug);
-        }
-        if (isMounted) setSections(withoutDuplicates(groups));
-      } catch {
-        if (isMounted) setHasError(true);
-      } finally {
-        if (isMounted) setIsLoading(false);
-      }
-    }
-
-    void loadMembers();
-    return () => {
-      isMounted = false;
-      clearTimeout(retryTimer);
-      finishRetryWait();
-    };
-  }, [circle.slug, user._id, attempt]);
+  const membersQuery = useQuery({
+    queryKey: ['circle-members', circle.slug, user._id],
+    queryFn: async () =>
+      withoutDuplicates(await tribesApi.listMembers(circle.slug)),
+    retry: (failureCount, error) => failureCount < 1 && isTransientError(error),
+    retryDelay: TRANSIENT_RETRY_DELAY_MS,
+  });
+  const sections = membersQuery.data ?? EMPTY_SECTIONS;
+  const isLoading = membersQuery.isFetching && !membersQuery.data;
+  const hasError = membersQuery.isError;
 
   return (
     <div className="circle-member-discovery tw:page-container">
@@ -187,10 +156,7 @@ export default function CircleMemberDiscovery({ circle, user }: Props) {
           heading={t('Circle members unavailable')}
           description={t('Could not load circle members. Please try again.')}
           action={
-            <Button
-              type="button"
-              onClick={() => setAttempt(value => value + 1)}
-            >
+            <Button type="button" onClick={() => void membersQuery.refetch()}>
               {t('Try again')}
             </Button>
           }

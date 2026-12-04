@@ -1,5 +1,6 @@
 import React, { act } from 'react';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import '@/config/client/i18n';
 import Greeters from '@/modules/pages/client/components/Greeters.component';
 import {
@@ -31,7 +32,7 @@ describe('<Greeters />', () => {
   it('renders the current public roster and member avatars', async () => {
     mockedGetGreeters.mockResolvedValueOnce(roster);
 
-    render(<Greeters user={signedInUser} />);
+    renderWithQueries(<Greeters user={signedInUser} />);
 
     expect(
       await screen.findByRole('link', { name: /Greeter One/ }),
@@ -49,7 +50,7 @@ describe('<Greeters />', () => {
   it('uses the fallback avatar when the visitor is signed out', async () => {
     mockedGetGreeters.mockResolvedValueOnce(roster);
 
-    render(<Greeters user={null} />);
+    renderWithQueries(<Greeters user={null} />);
 
     expect(
       await screen.findByRole('img', { name: 'Greeter One' }),
@@ -61,7 +62,7 @@ describe('<Greeters />', () => {
       greeters: [{ ...greeter, displayName: '' }],
     });
 
-    render(<Greeters user={null} />);
+    renderWithQueries(<Greeters user={null} />);
 
     expect(
       await screen.findByRole('img', { name: 'greeter-one' }),
@@ -79,7 +80,7 @@ describe('<Greeters />', () => {
       }),
     );
 
-    render(<Greeters user={null} />);
+    renderWithQueries(<Greeters user={null} />);
 
     expect(await screen.findByText('Wait a moment…')).toBeInTheDocument();
     resolveRoster({ greeters: [] });
@@ -91,7 +92,7 @@ describe('<Greeters />', () => {
   it('shows an error state when the roster cannot be loaded', async () => {
     mockedGetGreeters.mockRejectedValueOnce(new Error('request failed'));
 
-    render(<Greeters user={null} />);
+    renderWithQueries(<Greeters user={null} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Greeters could not be loaded. Please try again later.',
@@ -106,7 +107,7 @@ describe('<Greeters />', () => {
       }),
     );
 
-    const { unmount } = render(<Greeters user={null} />);
+    const { unmount } = renderWithQueries(<Greeters user={null} />);
     unmount();
 
     await act(async () => {
@@ -124,7 +125,7 @@ describe('<Greeters />', () => {
       }),
     );
 
-    const { unmount } = render(<Greeters user={null} />);
+    const { unmount } = renderWithQueries(<Greeters user={null} />);
     unmount();
 
     await act(async () => {

@@ -276,7 +276,7 @@ describe('ContactAddPage', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
   });
 
-  it('ignores contact creation failures after unmounting', async () => {
+  it('disables the form while the contact request is pending', async () => {
     let rejectCreation!: (error: unknown) => void;
     createContactMock.mockReturnValue(
       new Promise<Awaited<ReturnType<typeof contactsApi.create>>>(
@@ -285,14 +285,19 @@ describe('ContactAddPage', () => {
         },
       ),
     );
-    const { unmount } = renderContactAddPage();
+    renderContactAddPage();
 
     await screen.findByRole('heading', {
       name: 'Edit message for Bob Example:',
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add contact' }));
-    unmount();
+    expect(
+      await screen.findByRole('button', { name: 'Wait a moment…' }),
+    ).toBeDisabled();
     rejectCreation(new Error('late failure'));
-    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(
+      await screen.findByText('Something went wrong. Try again.'),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add contact' })).toBeEnabled();
   });
 });

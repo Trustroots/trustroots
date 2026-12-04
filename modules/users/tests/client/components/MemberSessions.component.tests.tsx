@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import MemberSessions from '@/modules/users/client/components/MemberSessions.component';
 import axios from '@trustroots/core/http-client';
@@ -42,7 +43,7 @@ describe('MemberSessions', () => {
   });
 
   it('shows the current and other sessions and confirms a selected sign-out', async () => {
-    render(<MemberSessions />);
+    renderWithQueries(<MemberSessions />);
 
     expect(await screen.findByText(/This session/)).toBeInTheDocument();
     expect(screen.getByText(/Another session/)).toBeInTheDocument();
@@ -66,7 +67,7 @@ describe('MemberSessions', () => {
 
   it('reports session list failures', async () => {
     mockedAxios.get.mockRejectedValue(new Error('unavailable'));
-    render(<MemberSessions />);
+    renderWithQueries(<MemberSessions />);
 
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Could not load your sessions.',
@@ -75,7 +76,7 @@ describe('MemberSessions', () => {
 
   it('reports mutation failures without discarding the password', async () => {
     mockedAxios.delete.mockRejectedValue(new Error('incorrect password'));
-    render(<MemberSessions />);
+    renderWithQueries(<MemberSessions />);
     await screen.findByText(/This session/);
     fireEvent.change(screen.getByLabelText('Password for session changes'), {
       target: { value: 'wrong-password' },
@@ -93,7 +94,7 @@ describe('MemberSessions', () => {
   });
 
   it('redirects to sign-in after signing out the current session', async () => {
-    render(<MemberSessions />);
+    renderWithQueries(<MemberSessions />);
     await screen.findByText(/This session/);
     fireEvent.change(screen.getByLabelText('Password for session changes'), {
       target: { value: 'ExamplePassword123!' },
@@ -111,7 +112,7 @@ describe('MemberSessions', () => {
   });
 
   it('redirects to sign-in after signing out everywhere', async () => {
-    render(<MemberSessions />);
+    renderWithQueries(<MemberSessions />);
     await screen.findByText(/This session/);
     fireEvent.change(screen.getByLabelText('Password for session changes'), {
       target: { value: 'ExamplePassword123!' },

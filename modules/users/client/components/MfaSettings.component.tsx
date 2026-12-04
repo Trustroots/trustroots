@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useState } from 'react';
 import { Button } from '@trustroots/ui/Button';
 import { Input } from '@trustroots/ui/Input';
 import { useAuth } from '@trustroots/core/auth';
@@ -11,69 +12,55 @@ export default function MfaSettings({
   onSignedOut?: () => void;
 }) {
   const { setUser } = useAuth();
-  const [status, setStatus] = useState<mfaApi.MfaStatus | null>(null);
+  const queryClient = useQueryClient();
+  const statusKey = ['mfa-status'];
+  const { data: status = null, error: loadError } = useQuery({
+    queryKey: statusKey,
+    queryFn: mfaApi.getMfaStatus,
+    retry: false,
+    staleTime: Infinity,
+    refetchOnMount: 'always',
+  });
   const [currentPassword, setCurrentPassword] = useState('');
   const [code, setCode] = useState('');
   const [setup, setSetup] = useState<mfaApi.MfaSetup | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([]);
   const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    mfaApi
-      .getMfaStatus()
-      .then(result => {
-        if (active) setStatus(result);
-      })
-      .catch(reason => {
-        if (active) {
-          setError(
-            readApiError(reason).message ||
-              'Could not load authenticator settings.',
-          );
-        }
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  function showError(reason: unknown) {
-    setError(readApiError(reason).message || 'Something went wrong.');
-    setMessage('');
-  }
-
-  async function handleBegin(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      setSetup(await mfaApi.beginMfaEnrollment(currentPassword));
+  const [actionError, setActionError] = useState('');
+  const error =
+    actionError ||
+    (loadError
+      ? readApiError(loadError).message ||
+        'Could not load authenticator settings.'
+      : '');
+  const shared = {
+    onMutate: () => setActionError(''),
+    onError: (reason: unknown) => {
+      setActionError(readApiError(reason).message || 'Something went wrong.');
+      setMessage('');
+    },
+  };
+  const enabledStatus = (codes: string[]) =>
+    queryClient.setQueryData(statusKey, {
+      enabled: true,
+      recoveryCodesRemaining: codes.length,
+    });
+  const begin = useMutation({
+    ...shared,
+    mutationFn: () => mfaApi.beginMfaEnrollment(currentPassword),
+    onSuccess: result => {
+      setSetup(result);
       setMessage(
         'Add this authenticator to your app, then enter its current code.',
       );
       setCurrentPassword('');
-    } catch (reason: unknown) {
-      showError(reason);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleVerifyEnrollment(
-    event: React.FormEvent<HTMLFormElement>,
-  ) {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      const result = await mfaApi.verifyMfaEnrollment(code);
-      setStatus({
-        enabled: true,
-        recoveryCodesRemaining: result.recoveryCodes.length,
-      });
+    },
+  });
+  const verify = useMutation({
+    ...shared,
+    mutationFn: () => mfaApi.verifyMfaEnrollment(code),
+    onSuccess: result => {
+      enabledStatus(result.recoveryCodes);
       setRecoveryCodes(result.recoveryCodes);
       setSetup(null);
       setCode('');
@@ -81,52 +68,38 @@ export default function MfaSettings({
         'Authenticator MFA is enabled. Save these recovery codes somewhere safe.',
       );
       setUser(previous => ({ ...previous, ...result.user }));
-    } catch (reason: unknown) {
-      showError(reason);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleRecoveryCodes(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      const result = await mfaApi.regenerateMfaRecoveryCodes(
-        currentPassword,
-        code,
-      );
+    },
+  });
+  const regenerate = useMutation({
+    ...shared,
+    mutationFn: () => mfaApi.regenerateMfaRecoveryCodes(currentPassword, code),
+    onSuccess: result => {
       setRecoveryCodes(result.recoveryCodes);
-      setStatus({
-        enabled: true,
-        recoveryCodesRemaining: result.recoveryCodes.length,
-      });
+      enabledStatus(result.recoveryCodes);
       setCurrentPassword('');
       setCode('');
       setMessage(
         'New recovery codes created. Previous codes are no longer valid.',
       );
-    } catch (reason: unknown) {
-      showError(reason);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleDisable(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      await mfaApi.disableMfa(currentPassword, code);
+    },
+  });
+  const disable = useMutation({
+    ...shared,
+    mutationFn: () => mfaApi.disableMfa(currentPassword, code),
+    onSuccess: () => {
       setUser(null);
       onSignedOut();
-    } catch (reason: unknown) {
-      showError(reason);
-      setBusy(false);
-    }
-  }
+    },
+  });
+  const busy =
+    [begin, verify, regenerate, disable].some(({ isPending }) => isPending) ||
+    disable.isSuccess;
+
+  const submit =
+    (mutate: () => void) => (event: React.FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      mutate();
+    };
 
   return (
     <section
@@ -176,7 +149,7 @@ export default function MfaSettings({
             </p>
             <form
               className="tw:flex tw:w-full tw:max-w-lg tw:flex-col tw:gap-4"
-              onSubmit={handleRecoveryCodes}
+              onSubmit={submit(regenerate.mutate)}
               autoComplete="off"
             >
               <div className="tw:flex tw:flex-col tw:gap-1">
@@ -214,7 +187,7 @@ export default function MfaSettings({
             <hr />
             <form
               className="tw:flex tw:w-full tw:max-w-lg tw:flex-col tw:gap-4"
-              onSubmit={handleDisable}
+              onSubmit={submit(disable.mutate)}
               autoComplete="off"
             >
               <div className="tw:flex tw:flex-col tw:gap-1">
@@ -264,7 +237,7 @@ export default function MfaSettings({
             </p>
             <form
               className="tw:flex tw:w-full tw:max-w-lg tw:flex-col tw:gap-4"
-              onSubmit={handleVerifyEnrollment}
+              onSubmit={submit(verify.mutate)}
               autoComplete="off"
             >
               <div className="tw:flex tw:flex-col tw:gap-1">
@@ -292,7 +265,7 @@ export default function MfaSettings({
         ) : (
           <form
             className="tw:flex tw:w-full tw:max-w-lg tw:flex-col tw:gap-4"
-            onSubmit={handleBegin}
+            onSubmit={submit(begin.mutate)}
             autoComplete="off"
           >
             <p>

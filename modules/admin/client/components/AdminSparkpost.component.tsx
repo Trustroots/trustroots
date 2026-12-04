@@ -1,7 +1,8 @@
 import { Input } from '@trustroots/ui/Input';
 import SignupRecovery from './SignupRecovery.component';
 import SparkpostDaily from './SparkpostDaily.component';
-import React, { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import React, { useState } from 'react';
 import AdminHeader from './AdminHeader.component';
 import AdminEmailNavigation from './AdminEmailNavigation.component';
 import {
@@ -24,35 +25,13 @@ function parseDateTime(value: string): number | null {
     : null;
 }
 
-function useResult<T>(load: () => Promise<T>) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    let active = true;
-    setData(null);
-    setError(false);
-    load().then(
-      result => {
-        if (active) setData(result);
-      },
-      () => {
-        if (active) setError(true);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [load]);
-  return { data, error };
-}
-
 function Preview({ window }: { window: { from: string; to: string } }) {
   const [showAccounts, setShowAccounts] = useState(false);
-  const load = useCallback(
-    () => getSparkpostPreview(window.from, window.to),
-    [window],
-  );
-  const { data, error } = useResult(load);
+  const { data, isError: error } = useQuery({
+    queryKey: ['admin-sparkpost-preview', window],
+    queryFn: () => getSparkpostPreview(window.from, window.to),
+    retry: false,
+  });
   if (error)
     return (
       <p role="alert">
@@ -164,8 +143,11 @@ export default function AdminSparkpost() {
   const [window, setWindow] = useState<{ from: string; to: string } | null>(
     null,
   );
-  const load = useCallback(() => getSparkpostOverview(days), [days]);
-  const { data, error } = useResult(load);
+  const { data, isError: error } = useQuery({
+    queryKey: ['admin-sparkpost-overview', days],
+    queryFn: () => getSparkpostOverview(days),
+    retry: false,
+  });
   return (
     <>
       <AdminHeader />

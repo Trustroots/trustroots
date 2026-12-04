@@ -1,6 +1,7 @@
 import RichText from '@/modules/core/client/components/RichText';
 // External dependencies
-import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import React, { useState } from 'react';
 
 import * as api from '../api/admin-notes.api';
 import TrEditor from '@/modules/core/client/components/TrEditor';
@@ -35,26 +36,16 @@ export default function AdminNotes({
   id: string;
   refreshToken?: number;
 }) {
-  const [isFetching, setIsFetching] = useState(false);
-  const [notes, setNotes] = useState<AdminNote[]>([]);
+  const {
+    data: notes = [],
+    isFetching,
+    refetch,
+  } = useQuery({
+    queryKey: ['admin-notes', id, refreshToken],
+    queryFn: (): Promise<AdminNote[]> => api.listNotes(id),
+    retry: false,
+  });
   const [newNote, setNewNote] = useState('');
-
-  async function fetchNotes() {
-    setIsFetching(true);
-    try {
-      const notes = await api.listNotes(id);
-      setNotes(notes);
-    } catch {
-      // eslint-disable-next-line no-console
-      console.log(`Could not load safety notes for user ${id}`);
-    } finally {
-      setIsFetching(false);
-    }
-  }
-
-  useEffect(() => {
-    fetchNotes();
-  }, [id, refreshToken]);
 
   const addNote = async () => {
     try {
@@ -66,7 +57,7 @@ export default function AdminNotes({
       alert(`Could not write safety notes for user ${id}`);
     } finally {
       setNewNote('');
-      fetchNotes();
+      void refetch();
     }
   };
 

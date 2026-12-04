@@ -1,9 +1,10 @@
 // External dependencies
 import { useTranslation } from 'react-i18next';
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 
 // Internal dependencies
-import { get, type StatisticsResponse } from '../api/statistics.api';
+import { get } from '../api/statistics.api';
 import { getSuggestion } from '@/modules/experiences/client/api/experiences.api';
 import { getProfileExperiencesPath } from '@trustroots/core/navigation-links';
 import { getNetworkName } from '@/modules/users/client/utils/networks';
@@ -42,9 +43,20 @@ export default function Statistics({
     key: string,
     options?: Record<string, unknown>,
   ) => string;
-  const [statistics, setStatistics] = useState<StatisticsResponse | null>(null);
-  const [experienceSuggestion, setExperienceSuggestion] =
-    useState<ExperienceSuggestion | null>(null);
+  const { data: statistics } = useQuery({
+    queryKey: ['statistics'],
+    queryFn: async () => (await get()).data,
+    retry: false,
+  });
+  const { data: experienceSuggestion } = useQuery({
+    queryKey: ['statistics-experience-suggestion'],
+    queryFn: () =>
+      (
+        getSuggestion as unknown as () => Promise<ExperienceSuggestion | null>
+      )().catch(() => null),
+    enabled: isAuthenticated,
+    retry: false,
+  });
 
   const numberFormat = (number?: number) =>
     number ? new Intl.NumberFormat().format(number) : 0;
@@ -73,21 +85,6 @@ export default function Statistics({
     recentMessageInteractionStatistics.positive,
     recentMessageInteractionStatistics.negative,
   );
-
-  useEffect(() => {
-    const loadStatistics = async () => {
-      const loadSuggestion =
-        getSuggestion as unknown as () => Promise<ExperienceSuggestion | null>;
-      const [{ data }, suggestion] = await Promise.all([
-        get(),
-        isAuthenticated ? loadSuggestion().catch(() => null) : null,
-      ]);
-      setStatistics(data);
-      setExperienceSuggestion(suggestion);
-    };
-
-    loadStatistics();
-  }, [isAuthenticated]);
 
   return (
     <>

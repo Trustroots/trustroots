@@ -1,6 +1,7 @@
 import type { MockedFunction } from 'vitest';
 import React, { type PropsWithChildren } from 'react';
-import { act, render as rtlRender, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import http from '@trustroots/core/http-client';
 import { deferred } from '@/testutils/client/deferred.testutil';
 
@@ -16,8 +17,8 @@ import { fakeAnalytics } from '@/testutils/client/analytics.testutil';
 const analytics = fakeAnalytics();
 const render = (
   ui: React.ReactElement,
-  options?: Parameters<typeof rtlRender>[1],
-) => rtlRender(ui, { wrapper: analytics.wrapper, ...options });
+  options?: Parameters<typeof renderWithQueries>[1],
+) => renderWithQueries(ui, { wrapper: analytics.wrapper, ...options });
 
 vi.mock('@tanstack/react-router', async () =>
   (
@@ -123,14 +124,18 @@ describe('<Home />', () => {
       const get = vi
         .spyOn(http, 'get')
         .mockResolvedValueOnce({ data: { hasRegistration } });
-      await act(async () => {
-        render(
-          <Home user={{ username: 'member', messageEmailFrequency: 'off' }} />,
-        );
-      });
-      if (hasRegistration) expect(notificationLink()).toBeNull();
-      else
-        expect(notificationLink()).toHaveAttribute(
+      render(
+        <Home user={{ username: 'member', messageEmailFrequency: 'off' }} />,
+      );
+      if (hasRegistration) {
+        await waitFor(() => expect(get).toHaveBeenCalled());
+        expect(notificationLink()).toBeNull();
+      } else
+        expect(
+          await screen.findByRole('link', {
+            name: 'Turn on message notifications',
+          }),
+        ).toHaveAttribute(
           'href',
           '/profile/edit/account#message-notifications',
         );
@@ -284,7 +289,7 @@ describe('<Home />', () => {
         circle('circle-3', 'musicians', 'Musicians'),
       ]),
     );
-    expect(screen.getByText('Hitchhikers')).toBeInTheDocument();
+    expect(await screen.findByText('Hitchhikers')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Circles' })).toBe(intro);
     expect(mockReadCircles).toHaveBeenCalledWith({ limit: 3 });
   });
@@ -410,9 +415,8 @@ describe('<Home />', () => {
         }}
       />,
     );
-    await act(async () => {});
     const feed = container.querySelector('.home-member-feed');
-    expect(feed).toHaveAttribute('aria-busy', 'false');
+    await waitFor(() => expect(feed).toHaveAttribute('aria-busy', 'false'));
     expect(feed).toBeEmptyDOMElement();
   });
 

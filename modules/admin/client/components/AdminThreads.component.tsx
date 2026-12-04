@@ -1,5 +1,6 @@
 import { Select } from '@trustroots/ui/Select';
 import { Button } from '@trustroots/ui/Button';
+import { useQuery } from '@tanstack/react-query';
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Badge } from '@trustroots/ui/Badge';
@@ -94,59 +95,50 @@ export default function AdminThreads() {
       ? value
       : '';
   });
-  const [username, setUsername] = useState(params.username || '');
-  const [threads, setThreads] = useState<AdminThread[]>([]);
   const [sort, setSort] = useState<{
     column: (typeof sortColumns)[number];
     direction: 'ascending' | 'descending';
   } | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
   const requestedUsername = params.username;
   const legacyId = params.userId;
+  const legacyMember = useQuery({
+    queryKey: ['admin-threads-legacy-member', legacyId, isSupport],
+    queryFn: async () => {
+      if (!isMongoObjectId(legacyId)) throw new Error('Invalid member.');
+      const name = isSupport
+        ? (await getSupportMember(legacyId!)).username
+        : (await getUser(legacyId!)).profile?.username;
+      if (!name) throw new Error('Member not found.');
+      return name;
+    },
+    enabled: !requestedUsername && Boolean(legacyId),
+    retry: false,
+  });
+  const threadsQuery = useQuery({
+    queryKey: ['admin-threads', requestedUsername],
+    queryFn: async () =>
+      (await getThreads({ username: requestedUsername! })) || [],
+    enabled: Boolean(requestedUsername),
+    retry: false,
+  });
+  const threads: AdminThread[] = threadsQuery.data ?? [];
+  const username = requestedUsername || legacyMember.data || '';
+  const loading = legacyMember.isLoading || threadsQuery.isLoading;
+  const failed = legacyMember.isError || threadsQuery.isError;
 
   useEffect(() => {
-    if (!requestedUsername && !legacyId) return;
-    let active = true;
-    setLoading(true);
-    setFailed(false);
-    async function load() {
-      try {
-        let name = requestedUsername;
-        if (!name) {
-          if (!isMongoObjectId(legacyId)) throw new Error('Invalid member.');
-          name = isSupport
-            ? (await getSupportMember(legacyId!)).username
-            : (await getUser(legacyId!)).profile?.username;
-          if (!name) throw new Error('Member not found.');
-          if (!active) return;
-          void navigate({
-            hash: true,
-            replace: true,
-            search: (search: Record<string, string>) => ({
-              ...search,
-              userId: undefined,
-              username: name,
-            }),
-            to: '/admin/threads',
-          });
-        }
-        const result = await getThreads({ username: name });
-        if (active) {
-          setUsername(name);
-          setThreads(result || []);
-        }
-      } catch {
-        if (active) setFailed(true);
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [requestedUsername, legacyId, isSupport]);
+    if (!legacyMember.data) return;
+    void navigate({
+      hash: true,
+      replace: true,
+      search: (search: Record<string, string>) => ({
+        ...search,
+        userId: undefined,
+        username: legacyMember.data,
+      }),
+      to: '/admin/threads',
+    });
+  }, [legacyMember.data, navigate]);
 
   const filteredThreads = threads.filter(thread => {
     if (!voteFilter) return true;

@@ -3,11 +3,11 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import AdminGravatar from '@/modules/admin/client/components/AdminGravatar.component';
 import * as api from '@/modules/admin/client/api/gravatar.api';
 
@@ -38,7 +38,7 @@ afterEach(() => {
 
 it('shows the count, measurement time, member links and pagination', async () => {
   getUsage.mockResolvedValueOnce(usage);
-  render(<AdminGravatar />);
+  renderWithQueries(<AdminGravatar />);
   expect(screen.getByRole('status')).toHaveTextContent(
     'Loading Gravatar usage',
   );
@@ -71,7 +71,7 @@ it('shows the count, measurement time, member links and pagination', async () =>
 });
 it('sorts from page one and preserves the sort on subsequent pages', async () => {
   getUsage.mockResolvedValueOnce({ ...usage, page: 2 });
-  render(<AdminGravatar />);
+  renderWithQueries(<AdminGravatar />);
   await screen.findByText('Page 2');
   const lastSeen = screen.getByRole('button', { name: 'Last seen (UTC)' });
   getUsage.mockResolvedValueOnce(usage);
@@ -125,7 +125,7 @@ it('shows an empty state for zero accounts', async () => {
     members: [],
     hasNextPage: false,
   });
-  render(<AdminGravatar />);
+  renderWithQueries(<AdminGravatar />);
   expect(
     await screen.findByText('No Gravatar members on this page.'),
   ).toBeVisible();
@@ -133,26 +133,10 @@ it('shows an empty state for zero accounts', async () => {
 });
 it('shows a load failure', async () => {
   getUsage.mockRejectedValue(new Error('unavailable'));
-  render(<AdminGravatar />);
+  renderWithQueries(<AdminGravatar />);
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Could not load Gravatar usage.',
   );
-});
-it.each(['resolve', 'reject'])('ignores %s after unmount', async outcome => {
-  let resolve!: (result: api.GravatarUsage) => void;
-  let reject!: (error: Error) => void;
-  getUsage.mockReturnValue(
-    new Promise((yes, no) => {
-      resolve = yes;
-      reject = no;
-    }),
-  );
-  const view = render(<AdminGravatar />);
-  view.unmount();
-  await act(async () => {
-    if (outcome === 'resolve') resolve(usage);
-    else reject(new Error('unavailable'));
-  });
 });
 
 it('starts a photo check and displays the result', async () => {
@@ -171,7 +155,7 @@ it('starts a photo check and displays the result', async () => {
     finishedAt: '2026-11-06T12:05:00.000Z',
     counts,
   });
-  render(<AdminGravatar />);
+  renderWithQueries(<AdminGravatar />);
   const button = screen.getByRole('button', { name: 'Check Gravatar photos' });
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);
@@ -200,7 +184,7 @@ it('retries loading the photo check and shows when a running check stops early',
         counts,
       });
 
-    render(<AdminGravatar />);
+    renderWithQueries(<AdminGravatar />);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not load photo check results. Retrying…',
     );
@@ -242,7 +226,7 @@ it('starts cleanup explicitly and refreshes the usage total after changes', asyn
     counts: { available: 3, unavailable: 3, inconclusive: 1 },
     retired: 2,
   });
-  render(<AdminGravatar />);
+  renderWithQueries(<AdminGravatar />);
   const button = screen.getByRole('button', {
     name: 'Switch missing Gravatars to no photo',
   });
@@ -261,7 +245,7 @@ it('shows a start error and lets the administrator try again', async () => {
     new Error('Offline'),
   );
 
-  render(<AdminGravatar />);
+  renderWithQueries(<AdminGravatar />);
   const button = screen.getByRole('button', { name: 'Check Gravatar photos' });
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);

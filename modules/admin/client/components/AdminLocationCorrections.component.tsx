@@ -1,5 +1,6 @@
 import { Textarea } from '@trustroots/ui/Textarea';
-import React, { useEffect, useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useRef, useState } from 'react';
 import {
   Modal,
   ModalBody,
@@ -35,82 +36,72 @@ function initialMessage(candidate: LocationCorrectionCandidate): string {
 }
 
 export default function AdminLocationCorrections() {
-  const [candidates, setCandidates] = useState<LocationCorrectionCandidate[]>(
-    [],
-  );
+  const queryClient = useQueryClient();
+  const queryKey = ['admin-location-corrections'];
+  const {
+    data: candidates = [],
+    isPending: isLoading,
+    isError,
+  } = useQuery({ queryKey, queryFn: getLocationCorrections, retry: false });
   const [selected, setSelected] = useState<LocationCorrectionCandidate | null>(
     null,
   );
   const [content, setContent] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSending, setIsSending] = useState(false);
-  const [error, setError] = useState('');
+  const [sendError, setSendError] = useState('');
   const [notice, setNotice] = useState('');
   const messageRef = useRef<HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    let mounted = true;
-    getLocationCorrections()
-      .then((data: LocationCorrectionCandidate[]) => {
-        if (mounted) setCandidates(data);
-      })
-      .catch(() => {
-        if (mounted) setError('Could not load location corrections.');
-      })
-      .finally(() => {
-        if (mounted) setIsLoading(false);
-      });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  function review(candidate: LocationCorrectionCandidate) {
-    setSelected(candidate);
-    setContent(initialMessage(candidate));
-    setError('');
-    setNotice('');
-  }
-
-  async function send(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selected || !content.trim() || isSending) return;
-    setIsSending(true);
-    setError('');
-    try {
-      const result = await sendLocationCorrection(
-        selected.userId,
-        selected.key,
-        content,
-      );
-      setCandidates(current =>
-        current.filter(item => item.userId !== selected.userId),
+  const error =
+    sendError || (isError ? 'Could not load location corrections.' : '');
+  const sendCorrection = useMutation({
+    mutationFn: (candidate: LocationCorrectionCandidate) =>
+      sendLocationCorrection(candidate.userId, candidate.key, content),
+    onMutate: () => setSendError(''),
+    onSuccess: (result, candidate) => {
+      queryClient.setQueryData<LocationCorrectionCandidate[]>(
+        queryKey,
+        current => current?.filter(item => item.userId !== candidate.userId),
       );
       setNotice(
         result.sent
-          ? `Message sent to ${selected.displayName || selected.username}.`
+          ? `Message sent to ${candidate.displayName || candidate.username}.`
           : `${
-              selected.displayName || selected.username
+              candidate.displayName || candidate.username
             } has already been contacted.`,
       );
       setSelected(null);
       setContent('');
-    } catch (sendError: unknown) {
-      const response = getErrorResponse(sendError);
+    },
+    onError: async (requestError: unknown) => {
+      const response = getErrorResponse(requestError);
       if (response?.status === 409) {
         try {
-          setCandidates(await getLocationCorrections());
+          await queryClient.fetchQuery({
+            queryKey,
+            queryFn: getLocationCorrections,
+          });
           setSelected(null);
           setContent('');
         } catch {
-          setError('Could not refresh location corrections.');
+          setSendError('Could not refresh location corrections.');
           return;
         }
       }
-      setError(response?.data?.message || 'Could not send the message.');
-    } finally {
-      setIsSending(false);
-    }
+      setSendError(response?.data?.message || 'Could not send the message.');
+    },
+  });
+  const isSending = sendCorrection.isPending;
+
+  function review(candidate: LocationCorrectionCandidate) {
+    setSelected(candidate);
+    setContent(initialMessage(candidate));
+    setSendError('');
+    setNotice('');
+  }
+
+  function send(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || !content.trim() || isSending) return;
+    sendCorrection.mutate(selected);
   }
 
   return (

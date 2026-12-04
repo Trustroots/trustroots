@@ -983,6 +983,18 @@ describe('<SearchPage />', () => {
     expect(JSON.parse(searchMapProps.filters).tribes).toEqual([]);
   });
 
+  it('ignores a legacy circle lookup without a circle id', async () => {
+    window.history.pushState({}, '', '/search?tribe=unknown-circle');
+    tribesApi.get.mockResolvedValue(sampleTribe('', 'unknown-circle'));
+
+    renderSearchPage();
+
+    await waitFor(() =>
+      expect(tribesApi.get).toHaveBeenCalledWith('unknown-circle'),
+    );
+    expect(JSON.parse(searchMapProps.filters).tribes).toEqual([]);
+  });
+
   it('prioritises a shared offer over the shared place viewport', async () => {
     const offerId = '665100000000000000000001';
     window.history.pushState(

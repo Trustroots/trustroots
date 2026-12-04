@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries as render } from '@/testutils/client/query.testutil';
 
 import ExperienceChangePage from '@/modules/experiences/client/components/ExperienceChangePage';
 import * as api from '@/modules/experiences/client/api/experience-changes.api';
@@ -172,19 +173,6 @@ it('handles a missing secret and unavailable status or submission', async () => 
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Could not submit your request.',
   );
-});
-
-it('discards access results after leaving the page', async () => {
-  let resolveAccess!: (value: ExperienceChangeAccess) => void;
-  apiMock.readAccess.mockReturnValueOnce(
-    new Promise(resolve => {
-      resolveAccess = resolve;
-    }),
-  );
-  const { unmount } = render(<ExperienceChangePage id="experience-1" />);
-  unmount();
-  resolveAccess(experience);
-  await waitFor(() => expect(apiMock.readAccess).toHaveBeenCalledTimes(1));
 });
 
 it('explains processing and hides new submission controls', async () => {

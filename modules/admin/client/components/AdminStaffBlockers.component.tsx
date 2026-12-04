@@ -1,20 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import React from 'react';
 import AdminHeader from './AdminHeader.component';
 import { getAdminUserHref } from '@/modules/core/client/utils/admin-member-link';
 import { getStaffBlockers } from '../api/staff-blockers.api';
 import { useAuth } from '@trustroots/core/auth';
-import type { StaffBlocker } from '../../shared/staff-blockers';
 
 export default function AdminStaffBlockers() {
-  const [staff, setStaff] = useState<StaffBlocker[] | null>(null);
-  const [hasError, setHasError] = useState(false);
+  const { data: staff, isError: hasError } = useQuery({
+    queryKey: ['admin-staff-blockers'],
+    queryFn: getStaffBlockers,
+    retry: false,
+  });
   const isAdmin = useAuth().hasRole('admin');
-
-  useEffect(() => {
-    getStaffBlockers()
-      .then(setStaff)
-      .catch(() => setHasError(true));
-  }, []);
 
   return (
     <>
@@ -28,7 +25,7 @@ export default function AdminStaffBlockers() {
         )}
         {hasError ? (
           <p role="alert">Could not load members. Please try again later.</p>
-        ) : staff === null ? (
+        ) : !staff ? (
           <p>Loading members…</p>
         ) : staff.every(member => member.blockedBy.length === 0) ? (
           <p>

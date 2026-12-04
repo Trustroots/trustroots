@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import '@/config/client/i18n';
 import AdminAcquisitionStories from '@/modules/admin/client/components/AdminAcquisitionStories.component';
@@ -125,7 +126,7 @@ describe('<AdminAcquisitionStories />', () => {
         }),
       );
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
     const flag = await screen.findByRole('button', {
       name: 'Flag river-member for follow-up',
     });
@@ -169,7 +170,7 @@ describe('<AdminAcquisitionStories />', () => {
       }),
       storyFixture({ _id: '2', username: 'hill-member', public: true }),
     ]);
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
 
     const email = await screen.findByText('river+signup@example.test');
     expect(
@@ -209,7 +210,7 @@ describe('<AdminAcquisitionStories />', () => {
           public: true,
         }),
       ]);
-      render(<AdminAcquisitionStories />);
+      renderWithQueries(<AdminAcquisitionStories />);
 
       await screen.findByText('river-member');
       expect(
@@ -253,7 +254,7 @@ describe('<AdminAcquisitionStories />', () => {
         },
         { _id: 'older-id', username: 'older-member' },
       ]);
-      render(<AdminAcquisitionStories />);
+      renderWithQueries(<AdminAcquisitionStories />);
       fireEvent.change(
         screen.getByRole('combobox', { name: 'Profile visibility' }),
         { target: { value: 'all' } },
@@ -307,7 +308,7 @@ describe('<AdminAcquisitionStories />', () => {
         storyFixture({ _id: 'brook-id', username: 'brook', public: true }),
       ]);
 
-      render(<AdminAcquisitionStories />);
+      renderWithQueries(<AdminAcquisitionStories />);
       await screen.findByRole('table');
       const checkbox = screen.getByRole('checkbox', {
         name: 'Unassigned only',
@@ -347,7 +348,7 @@ describe('<AdminAcquisitionStories />', () => {
       },
     ]);
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
     const checkbox = screen.getByRole('checkbox', { name: 'Unassigned only' });
     expect(
       await screen.findByText('No unassigned acquisition stories found.'),
@@ -374,7 +375,7 @@ describe('<AdminAcquisitionStories />', () => {
       { _id: 'hidden-id', username: 'hidden-member', public: false },
     ]);
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
     await screen.findByRole('table');
 
     const visibility = screen.getByRole('combobox', {
@@ -408,7 +409,7 @@ describe('<AdminAcquisitionStories />', () => {
       { _id: 'visible-id', username: 'visible-member', public: true },
     ]);
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
     await screen.findByRole('table');
     fireEvent.change(
       screen.getByRole('combobox', { name: 'Profile visibility' }),
@@ -451,7 +452,7 @@ describe('<AdminAcquisitionStories />', () => {
           ],
         },
       ]);
-      render(<AdminAcquisitionStories />);
+      renderWithQueries(<AdminAcquisitionStories />);
       expect(
         await screen.findByRole('link', { name: 'river' }),
       ).toHaveAttribute('href', '/profile/river');
@@ -487,7 +488,7 @@ describe('<AdminAcquisitionStories />', () => {
       },
     ]);
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
 
     expect(screen.getByRole('alertdialog')).toHaveTextContent('Wait a moment');
     expect(
@@ -534,7 +535,7 @@ describe('<AdminAcquisitionStories />', () => {
       null,
     );
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
 
     expect(
       await screen.findByText('No acquisition stories found.'),
@@ -562,7 +563,7 @@ describe('<AdminAcquisitionStories />', () => {
       },
     ]);
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
 
     expect(await screen.findByText('No date story.')).toBeInTheDocument();
     expect(screen.getByText('Invalid date story.')).toBeInTheDocument();
@@ -580,7 +581,7 @@ describe('<AdminAcquisitionStories />', () => {
       },
     ]);
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
 
     await screen.findByRole('table');
     const list = screen.getByRole('table').querySelector('tbody ul')!;
@@ -615,7 +616,7 @@ describe('<AdminAcquisitionStories />', () => {
         },
       ]);
 
-      render(<AdminAcquisitionStories />);
+      renderWithQueries(<AdminAcquisitionStories />);
 
       await screen.findByRole('table');
       const list = screen.getByRole('table').querySelector('tbody ul')!;
@@ -639,7 +640,7 @@ describe('<AdminAcquisitionStories />', () => {
         },
       ]);
 
-      render(<AdminAcquisitionStories />);
+      renderWithQueries(<AdminAcquisitionStories />);
 
       expect(await screen.findByText('Not specified')).toBeInTheDocument();
     },
@@ -661,7 +662,7 @@ describe('<AdminAcquisitionStories />', () => {
       },
     ]);
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Unassigned only' }));
 
     expect(
@@ -692,7 +693,7 @@ describe('<AdminAcquisitionStories />', () => {
       { _id: '555555555555555555555555', username: 'unassigned', public: true },
     ]);
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Unassigned only' }));
 
     const welcomerLink = await screen.findByRole('link', { name: 'welcomer' });
@@ -717,7 +718,7 @@ describe('<AdminAcquisitionStories />', () => {
       },
     ]);
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
 
     expect(
       await screen.findByRole('link', { name: 'casey' }),
@@ -747,7 +748,7 @@ describe('<AdminAcquisitionStories />', () => {
       }),
     );
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
     fireEvent.change(
       screen.getByRole('combobox', { name: 'Profile visibility' }),
       { target: { value: 'all' } },
@@ -809,7 +810,7 @@ describe('<AdminAcquisitionStories />', () => {
       { response: { data: { message: 'Could not send this confirmation.' } } },
     );
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
     fireEvent.change(
       screen.getByRole('combobox', { name: 'Profile visibility' }),
       { target: { value: 'hidden' } },
@@ -846,7 +847,7 @@ describe('<AdminAcquisitionStories />', () => {
       .mockResolvedValueOnce({ message: '' })
       .mockRejectedValueOnce(new Error('network failure'));
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
     fireEvent.change(
       screen.getByRole('combobox', { name: 'Profile visibility' }),
       { target: { value: 'hidden' } },
@@ -895,7 +896,7 @@ describe('<AdminAcquisitionStories />', () => {
       },
     ]);
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
     fireEvent.change(
       screen.getByRole('combobox', { name: 'Profile visibility' }),
       { target: { value: 'all' } },
@@ -952,7 +953,7 @@ describe('<AdminAcquisitionStories />', () => {
       { _id: '222222222222222222222222', username: 'unassigned', public: true },
     ]);
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Unassigned only' }));
     await screen.findByText('Unassigned');
 
@@ -979,7 +980,7 @@ describe('<AdminAcquisitionStories />', () => {
       },
     ]);
 
-    render(<AdminAcquisitionStories />);
+    renderWithQueries(<AdminAcquisitionStories />);
     fireEvent.change(
       screen.getByRole('combobox', { name: 'Profile visibility' }),
       { target: { value: 'hidden' } },

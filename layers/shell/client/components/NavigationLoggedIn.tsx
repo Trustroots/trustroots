@@ -1,6 +1,7 @@
 // External dependencies
 import { useTranslation } from 'react-i18next';
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { NavigationDropdown } from '@trustroots/ui/NavigationDropdown';
 
 // Internal dependencies
@@ -14,10 +15,7 @@ import UnreadCount from '@/modules/messages/client/components/UnreadCount.compon
 import Icon from '@/modules/core/client/components/Icon';
 import MenuItem from './NavigationMenuItem';
 import SubMenuList from './NavigationSubMenuList';
-import {
-  listMemberships,
-  type TribeSummary,
-} from '@/modules/tribes/client/api/tribes.api';
+import { listMemberships } from '@/modules/tribes/client/api/tribes.api';
 
 type Props = {
   currentPath: string;
@@ -29,24 +27,12 @@ export default function NavigationLoggedIn({ currentPath, user }: Props) {
   const { track } = useAnalytics();
   const trackNav = (item: NavigationItem) => () =>
     track('navigation_clicked', { surface: 'top', item });
-  const [memberships, setMemberships] = useState<TribeSummary[]>([]);
-  useEffect(() => {
-    let active = true;
-    setMemberships([]);
-    listMemberships().then(
-      result => {
-        if (active) {
-          setMemberships(result.flatMap(({ tribe }) => (tribe ? [tribe] : [])));
-        }
-      },
-      () => {
-        // Keep the primary Circles link available if shortcuts cannot be loaded.
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [user._id, user.member]);
+  const { data: memberships = [] } = useQuery({
+    queryKey: ['navigation-memberships', user._id, user.member],
+    queryFn: async () =>
+      (await listMemberships()).flatMap(({ tribe }) => (tribe ? [tribe] : [])),
+    retry: false,
+  });
   const circles = [...memberships]
     .sort(
       (left, right) =>

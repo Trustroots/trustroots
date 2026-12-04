@@ -2,11 +2,11 @@ import React from 'react';
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import AdminUsernameChanges from '@/modules/admin/client/components/AdminUsernameChanges.component';
 import * as api from '@/modules/admin/client/api/username-changes.api';
@@ -53,7 +53,7 @@ describe('<AdminUsernameChanges />', () => {
       pageResult([recordedChange]),
     );
 
-    render(<AdminUsernameChanges />);
+    renderWithQueries(<AdminUsernameChanges />);
 
     const table = await screen.findByRole('table', {
       name: 'Username changes',
@@ -90,7 +90,7 @@ describe('<AdminUsernameChanges />', () => {
     );
     window.history.pushState({}, '', '/admin/username-changes?range=all');
 
-    render(<AdminUsernameChanges />);
+    renderWithQueries(<AdminUsernameChanges />);
 
     const table = await screen.findByRole('table', {
       name: 'Username changes',
@@ -111,7 +111,7 @@ describe('<AdminUsernameChanges />', () => {
       .mockResolvedValueOnce(pageResult([recordedChange], true))
       .mockResolvedValueOnce(pageResult([recordedChange], false, 'all'));
 
-    render(<AdminUsernameChanges />);
+    renderWithQueries(<AdminUsernameChanges />);
     await screen.findByRole('link', { name: 'sample-member (Sample Member)' });
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await waitFor(() =>
@@ -140,7 +140,7 @@ describe('<AdminUsernameChanges />', () => {
       .mockResolvedValueOnce(pageResult([]))
       .mockResolvedValueOnce(pageResult([]));
 
-    render(<AdminUsernameChanges />);
+    renderWithQueries(<AdminUsernameChanges />);
     expect(await screen.findByText('Nothing found…')).toBeVisible();
 
     fireEvent.change(screen.getByLabelText('Date range'), {
@@ -171,7 +171,7 @@ describe('<AdminUsernameChanges />', () => {
         ]),
       );
 
-    render(<AdminUsernameChanges />);
+    renderWithQueries(<AdminUsernameChanges />);
     fireEvent.change(screen.getByLabelText('Date range'), {
       target: { value: 'all' },
     });
@@ -208,7 +208,7 @@ describe('<AdminUsernameChanges />', () => {
         ]),
       );
 
-    render(<AdminUsernameChanges />);
+    renderWithQueries(<AdminUsernameChanges />);
     fireEvent.change(screen.getByLabelText('Date range'), {
       target: { value: 'all' },
     });
@@ -245,7 +245,7 @@ describe('<AdminUsernameChanges />', () => {
       ]),
     );
 
-    render(<AdminUsernameChanges />);
+    renderWithQueries(<AdminUsernameChanges />);
 
     const table = await screen.findByRole('table', {
       name: 'Username changes',
@@ -256,12 +256,12 @@ describe('<AdminUsernameChanges />', () => {
 
   it('shows an empty state and a request error', async () => {
     mockedApi.getUsernameChanges.mockResolvedValueOnce(pageResult([]));
-    const emptyView = render(<AdminUsernameChanges />);
+    const emptyView = renderWithQueries(<AdminUsernameChanges />);
     expect(await screen.findByText('Nothing found…')).toBeVisible();
     emptyView.unmount();
 
     mockedApi.getUsernameChanges.mockRejectedValueOnce(new Error('failed'));
-    render(<AdminUsernameChanges />);
+    renderWithQueries(<AdminUsernameChanges />);
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not load username change history.',
     );
