@@ -38,6 +38,10 @@ import {
   proofError,
 } from '../services/nostr-proof.server.service.mts';
 import { normaliseMastodonProfileUrl } from '../../shared/mastodon-profile.ts';
+import {
+  normaliseMatrixUserId,
+  normaliseSignalUsername,
+} from '../../shared/profile-contacts.ts';
 import { verifyMastodonProfile } from '../services/mastodon-profile.server.service.mts';
 import validator from 'validator';
 import type {
@@ -149,6 +153,28 @@ service.update = function (req, res) {
       message: 'Please enter a valid email address.',
     });
   }
+  for (const [field, normalise, message] of [
+    [
+      'matrixUserId',
+      normaliseMatrixUserId,
+      'Enter a Matrix ID like @alice:example.org.',
+    ],
+    [
+      'signalUsername',
+      normaliseSignalUsername,
+      'Enter a Signal username like alice.42.',
+    ],
+  ] as const) {
+    if (!Object.hasOwn(req.body, field)) continue;
+
+    const value = normalise(req.body[field]);
+    if (value === undefined) {
+      return res.status(400).send({ message });
+    }
+
+    req.body[field] = value;
+  }
+
   const hasMastodonUpdate = Object.hasOwn(req.body, 'mastodonProfileUrl');
   const mastodonUrl = normaliseMastodonProfileUrl(req.body.mastodonProfileUrl);
   if (hasMastodonUpdate) {
@@ -1066,6 +1092,8 @@ function sanitizeProfile(
     delete profile.extSitesWS;
     delete profile.extSitesServas;
     delete profile.mastodonProfileUrl;
+    delete profile.matrixUserId;
+    delete profile.signalUsername;
     delete profile.extSitesHitchwikiMaps;
     delete profile.extSitesHitchwiki;
     delete profile.nostrNpub;

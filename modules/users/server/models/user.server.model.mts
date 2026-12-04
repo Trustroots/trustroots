@@ -348,6 +348,14 @@ const UserSchema = new Schema<
     type: String,
     trim: true,
   },
+  matrixUserId: {
+    type: String,
+    trim: true,
+  },
+  signalUsername: {
+    type: String,
+    trim: true,
+  },
   // Hitchwiki Maps username
   extSitesHitchwikiMaps: {
     type: String,

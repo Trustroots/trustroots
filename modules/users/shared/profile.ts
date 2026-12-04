@@ -72,6 +72,8 @@ export interface PublicProfile<Id = string, Timestamp = string> {
   extSitesWS?: string;
   extSitesServas?: string;
   mastodonProfileUrl?: string;
+  matrixUserId?: string;
+  signalUsername?: string;
   extSitesHitchwikiMaps?: string;
   extSitesHitchwiki?: string;
   nostrNpub?: string;
@@ -156,6 +158,8 @@ export interface UpdateProfileRequest {
   extSitesWS?: string;
   extSitesServas?: string;
   mastodonProfileUrl?: string;
+  matrixUserId?: string;
+  signalUsername?: string;
   extSitesHitchwikiMaps?: string;
   extSitesHitchwiki?: string;
   nostrNpub?: string;

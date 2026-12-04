@@ -21,6 +21,11 @@ import { saveFailureReason, useAnalytics } from '@trustroots/analytics/client';
 import { useAuth } from '@trustroots/core/auth';
 import type { UserProfile } from '../types';
 import { normaliseMastodonProfileUrl } from '../../shared/mastodon-profile.ts';
+import {
+  matrixProfileLink,
+  normaliseMatrixUserId,
+  normaliseSignalUsername,
+} from '../../shared/profile-contacts.ts';
 import { readApiError } from '../utils/api-error';
 import {
   couchsurfingProfileLink,
@@ -83,6 +88,10 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
 
   const mastodonProfileUrl = normaliseMastodonProfileUrl(
     draftUser.mastodonProfileUrl ?? '',
+  );
+  const matrixUserId = normaliseMatrixUserId(draftUser.matrixUserId ?? '');
+  const signalUsername = normaliseSignalUsername(
+    draftUser.signalUsername ?? '',
   );
 
   function updateDraft(changes: Partial<UserProfile>) {
@@ -155,6 +164,15 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
       return;
     }
 
+    if (matrixUserId === undefined) {
+      setStatusMessage(t('Enter a Matrix ID like @alice:example.org.'));
+      return;
+    }
+    if (signalUsername === undefined) {
+      setStatusMessage(t('Enter a Signal username like alice.42.'));
+      return;
+    }
+
     setStatusMessage('');
     let didSave = false;
     await runNetworkOperation(
@@ -173,6 +191,14 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
               draftUser.mastodonProfileUrl === user.mastodonProfileUrl
                 ? undefined
                 : mastodonProfileUrl,
+            matrixUserId:
+              draftUser.matrixUserId === user.matrixUserId
+                ? undefined
+                : matrixUserId,
+            signalUsername:
+              draftUser.signalUsername === user.signalUsername
+                ? undefined
+                : signalUsername,
             extSitesHitchwikiMaps: draftUser.extSitesHitchwikiMaps,
             extSitesHitchwiki: draftUser.extSitesHitchwiki,
           });
@@ -534,6 +560,41 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
                     {t('Open profile')}
                   </a>
                 )}
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="matrixUserId">{t('Matrix ID')}</label>
+                <Input
+                  id="matrixUserId"
+                  type="text"
+                  placeholder="@alice:example.org"
+                  value={draftUser.matrixUserId ?? ''}
+                  onChange={event =>
+                    updateDraft({ matrixUserId: event.target.value })
+                  }
+                />
+                {matrixUserId && (
+                  <a
+                    href={matrixProfileLink(matrixUserId)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t('Open Matrix profile')}
+                  </a>
+                )}
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="signalUsername">{t('Signal username')}</label>
+                <Input
+                  id="signalUsername"
+                  type="text"
+                  placeholder="alice.42"
+                  value={draftUser.signalUsername ?? ''}
+                  onChange={event =>
+                    updateDraft({ signalUsername: event.target.value })
+                  }
+                />
               </div>
 
               <div className="extsites">

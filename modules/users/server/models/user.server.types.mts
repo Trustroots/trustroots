@@ -53,6 +53,8 @@ export interface UserServerRecord {
   extSitesWS?: string;
   extSitesServas?: string;
   mastodonProfileUrl?: string;
+  matrixUserId?: string;
+  signalUsername?: string;
   extSitesHitchwikiMaps?: string;
   extSitesHitchwiki?: string;
   nostrNpub?: string;
