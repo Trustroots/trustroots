@@ -428,3 +428,35 @@ The native iOS inbox SHALL offer a Search action after a successful load with no
 - **WHEN** a member opens the native iOS inbox and it loads successfully with no conversations
 - **THEN** the inbox displays a Search button
 - **AND** selecting the button opens the Search tab
+
+### Requirement: Conversation member location
+
+The desktop conversation summary SHALL show the other member's profile location
+where they live, when available, and omit it when blank.
+
+#### Scenario: Other member has a profile location
+
+- **WHEN** a member opens a conversation on desktop and the other member has
+  specified where they live on their profile
+- **THEN** the conversation summary displays the other member's location
+
+#### Scenario: Other member has no profile location
+
+- **WHEN** a member opens a conversation on desktop and the other member has
+  left their living location blank
+- **THEN** the conversation summary omits the location
+
+### Requirement: Conversation member offer map
+
+The desktop conversation summary SHALL show the same approximate hosting or meeting area as the other member's profile when available to the viewer.
+
+#### Scenario: An offer area is available
+
+- **WHEN** a member with a public profile opens a desktop conversation with another member they have not blocked
+- **AND** the other member's offer provides a location and allows hosting or meeting
+- **THEN** the summary displays the profile offer map with the appropriate approximate location label
+
+#### Scenario: An offer area is unavailable
+
+- **WHEN** the other member's offer provides no visible hosting or meeting area
+- **THEN** the summary omits the map and continues to display any living-location text

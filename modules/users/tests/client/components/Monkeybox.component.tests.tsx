@@ -48,7 +48,7 @@ function makeUser(overrides: Partial<MonkeyboxUser> = {}): MonkeyboxUser {
 }
 
 describe('<Monkeybox />', () => {
-  it('renders the user, languages, and tribes in common', () => {
+  it('renders the user, living location, languages, and tribes in common', () => {
     const otherUser: MonkeyboxUser = {
       _id: 'bob',
       username: 'bob',
@@ -58,11 +58,17 @@ describe('<Monkeybox />', () => {
       languages: [],
     };
 
-    render(<Monkeybox user={makeUser()} otherUser={otherUser} />);
+    render(
+      <Monkeybox
+        user={makeUser({ locationLiving: 'Example Harbour' })}
+        otherUser={otherUser}
+      />,
+    );
 
     expect(
       screen.getByRole('link', { name: /^Alice Example\s*@alice$/ }),
     ).toHaveAttribute('href', '/profile/alice');
+    expect(screen.getByText('Lives in Example Harbour')).toBeInTheDocument();
     expect(screen.getByText('Languages')).toBeInTheDocument();
     expect(screen.getByText('language-en')).toBeInTheDocument();
     expect(screen.getByText('Circles in common')).toBeInTheDocument();
@@ -72,24 +78,32 @@ describe('<Monkeybox />', () => {
     );
   });
 
-  it('hides tribes in common and languages when there are none', () => {
-    const otherUser: MonkeyboxUser = {
-      _id: 'charlie',
-      username: 'charlie',
-      displayName: 'Charlie Example',
-      memberIds: [],
-      member: [],
-      languages: [],
-    };
+  it.each([undefined, '   '])(
+    'hides absent details when the living location is %j',
+    locationLiving => {
+      const otherUser: MonkeyboxUser = {
+        _id: 'charlie',
+        username: 'charlie',
+        displayName: 'Charlie Example',
+        memberIds: [],
+        member: [],
+        languages: [],
+      };
 
-    render(
-      <Monkeybox
-        user={makeUser({ languages: [], member: [{ tribe }] })}
-        otherUser={otherUser}
-      />,
-    );
+      render(
+        <Monkeybox
+          user={makeUser({
+            languages: [],
+            member: [{ tribe }],
+            locationLiving,
+          })}
+          otherUser={otherUser}
+        />,
+      );
 
-    expect(screen.queryByText('Circles in common')).not.toBeInTheDocument();
-    expect(screen.queryByText('Languages')).not.toBeInTheDocument();
-  });
+      expect(screen.queryByText('Circles in common')).not.toBeInTheDocument();
+      expect(screen.queryByText('Languages')).not.toBeInTheDocument();
+      expect(screen.queryByText(/Lives in/)).not.toBeInTheDocument();
+    },
+  );
 });

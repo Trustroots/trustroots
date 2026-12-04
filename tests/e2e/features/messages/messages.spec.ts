@@ -1,14 +1,17 @@
 import {
   expectPresent,
+  captureSection,
   annotateFeature,
   test,
   expect,
 } from '../../support/fixtures.mts';
 import { ObjectId } from 'mongodb';
+import { prepareRasterMap } from '../../support/maps.mts';
 
 import {
   SEEDED_CONVERSATIONS,
   SEEDED_MEMBERS,
+  SEEDED_RELATIONSHIP_MEMBERS,
   SEEDED_SHADOW,
   SEEDED_SHADOW_MESSAGE,
   createIsolatedContext,
@@ -55,6 +58,38 @@ test.describe('seeded message flows', () => {
         'Do you find messages from this person to be polite, respectful and in the spirit of Trustroots?',
       ),
     ).toBeVisible();
+  });
+
+  test('shows the other member’s living location and offer map in the conversation summary', async ({
+    page,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'messages.thread-open', [
+      'The conversation summary shows the other member’s living location.',
+      'The conversation summary displays the other member’s approximate offer map.',
+    ]);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await prepareRasterMap(page);
+    await page.goto(`/messages/${SEEDED_RELATIONSHIP_MEMBERS.alice.username}`);
+
+    const summary = page.locator('.monkeybox');
+    await expect(summary).toBeVisible();
+    try {
+      await expect(
+        summary.getByText('Lives in Fictional home', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        summary.getByText('Approximate hosting location'),
+      ).toBeVisible();
+      const map = summary.locator('.offer-location');
+      await expect(map.locator('.leaflet-overlay-pane path')).toBeVisible();
+    } finally {
+      // The screenshot workflow runs this test against the base branch too.
+      await captureSection(summary, 'conversation-member-location');
+    }
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(summary).toHaveCount(0);
   });
 
   test('inbox lists the seeded conversation with Portland Host', async ({

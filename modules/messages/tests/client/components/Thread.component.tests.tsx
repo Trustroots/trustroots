@@ -80,8 +80,12 @@ vi.mock('@/modules/core/client/hooks/use-media-query', async () => ({
 }));
 vi.mock('@/modules/users/client/components/Monkeybox', () => {
   return {
-    default: function MockMonkeybox() {
-      return <div data-testid="monkeybox" />;
+    default: function MockMonkeybox({
+      children,
+    }: {
+      children?: React.ReactNode;
+    }) {
+      return <div data-testid="monkeybox">{children}</div>;
     },
   };
 });
@@ -792,6 +796,29 @@ describe('<Thread>', () => {
       expect.anything(),
     );
   });
+
+  it.each([
+    ['public viewer', me, otherUser, true],
+    ['blocked member', { ...me, blocked: [otherUser._id] }, otherUser, false],
+    ['the viewer', me, { ...otherUser, _id: me._id }, false],
+  ] satisfies [string, typeof me, UserProfile, boolean][])(
+    'gates the sidebar map for %s',
+    async (_label, viewer, member, showMap) => {
+      mockIsExtraSmall = false;
+      api.users.fetch.mockResolvedValue(member);
+      const MemberMap = ({ memberId }: { memberId: string }) => (
+        <div>Map for {memberId}</div>
+      );
+
+      render(
+        <Thread user={viewer} profileMinimumLength={0} MemberMap={MemberMap} />,
+      );
+
+      const summary = await screen.findByTestId('monkeybox');
+      const map = within(summary).queryByText(`Map for ${member._id}`);
+      expect(Boolean(map)).toBe(showMap);
+    },
+  );
 
   it('shows sidebar actions and references on wider screens', async () => {
     mockIsExtraSmall = false;

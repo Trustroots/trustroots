@@ -72,6 +72,7 @@
   "Languages": "Languages",
   "Last name (optional)": "Last name (optional)",
   "Lives in <2>{{locationLiving}}</2>": "Lives in <2>{{locationLiving}}</2>",
+  "Lives in {{locationLiving}}": "Lives in {{locationLiving}}",
   "Male": "Male",
   "Map search": "Map search",
   "Member has not written description about themself.": "Member has not written description about themself.",
