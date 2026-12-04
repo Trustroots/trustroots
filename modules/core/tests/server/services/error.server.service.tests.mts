@@ -1,3 +1,5 @@
+import express from 'express';
+import request from 'supertest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import errorServiceModule from './../../../server/services/error.server.service.mts';
@@ -253,6 +255,23 @@ describe('Service: error', function () {
 
       process.env.NODE_ENV = originalEnv;
       should(jsonBody(res).error).be.undefined();
+    });
+
+    it('answers JSON to clients that accept any type, HTML only when asked for it', async function () {
+      const app = express();
+      app.get('/fail', () => {
+        throw Object.assign(new Error('Boom'), { status: 409 });
+      });
+      app.use(errorServiceModule.errorResponse);
+
+      const anyType = await request(app).get('/fail').set('Accept', '*/*');
+      anyType.status.should.equal(409);
+      anyType.type.should.equal('application/json');
+      anyType.body.should.eql({ message: 'Boom' });
+      const page = await request(app)
+        .get('/fail')
+        .set('Accept', 'text/html,*/*;q=0.8');
+      page.type.should.equal('text/html');
     });
 
     it('sends the static error page for text/html requests', function () {
