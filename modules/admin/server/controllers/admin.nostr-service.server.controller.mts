@@ -6,11 +6,13 @@ import {
   trustrootsNostrServiceIdentifier,
 } from '../../../core/server/services/nostr-service-signer.server.mts';
 
-const relayUrl = 'wss://relay.trustroots.org';
+function openRelay() {
+  return new Relay('wss://relay.trustroots.org');
+}
 const relayTimeout = 5_000;
 
 async function profileStatus(publicKey: string) {
-  const relay = new Relay(relayUrl, { enableReconnect: false });
+  const relay = openRelay();
   try {
     await relay.connect({ timeout: relayTimeout });
     return await new Promise<'published' | 'missing' | 'unavailable'>(
@@ -27,7 +29,7 @@ async function profileStatus(publicKey: string) {
           onevent(event) {
             try {
               matchingProfile =
-                JSON.parse(event.content)?.nip05 ===
+                JSON.parse(event.content).nip05 ===
                 trustrootsNostrServiceIdentifier;
             } catch {
               matchingProfile = false;
@@ -67,21 +69,18 @@ export const publishServiceProfile: RequestHandler = async (req, res) => {
     return;
   }
 
-  const relay = new Relay(relayUrl, { enableReconnect: false });
-  let message = 'The server could not sign the Nostr service profile.';
-  let status = 500;
+  const event = signer.sign({
+    kind: 0,
+    created_at: Math.floor(Date.now() / 1000),
+    tags: [],
+    content: JSON.stringify({
+      name: 'Trustroots',
+      nip05: trustrootsNostrServiceIdentifier,
+    }),
+  });
+  const relay = openRelay();
+  let message = 'The server could not connect to relay.trustroots.org.';
   try {
-    const event = signer.sign({
-      kind: 0,
-      created_at: Math.floor(Date.now() / 1000),
-      tags: [],
-      content: JSON.stringify({
-        name: 'Trustroots',
-        nip05: trustrootsNostrServiceIdentifier,
-      }),
-    });
-    status = 502;
-    message = 'The server could not connect to relay.trustroots.org.';
     await relay.connect({ timeout: relayTimeout });
     message =
       'The relay did not confirm publication. Refresh status to check for the profile.';
@@ -89,7 +88,7 @@ export const publishServiceProfile: RequestHandler = async (req, res) => {
     res.json({ id: event.id });
   } catch (error) {
     log('error', message, { rayId: req.get('cf-ray'), error });
-    res.status(status).json({ message });
+    res.status(502).json({ message });
   } finally {
     relay.close();
   }

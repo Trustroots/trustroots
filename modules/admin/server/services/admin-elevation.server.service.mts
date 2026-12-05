@@ -42,6 +42,7 @@ export function isAdminElevated(
 ) {
   const cutoff = now - elevationLifetimeMs();
   const withinWindow = (timestamp: number | undefined) =>
+    // Stryker disable next-line ConditionalExpression: undefined is never greater than the cutoff, so the type check only narrows for TypeScript
     typeof timestamp === 'number' && timestamp > cutoff && timestamp <= now;
   return (
     withinWindow(session?.adminElevatedAt) ||

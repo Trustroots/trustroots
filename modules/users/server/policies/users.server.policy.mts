@@ -82,9 +82,7 @@ function isAllowed(req: UsersRequest, res: PolicyResponse, next: PolicyNext) {
     req.user &&
     !req.profile._id.equals(req.user._id)
   ) {
-    return res.status(404).json({
-      message: errorService.getErrorMessageByKey('not-found'),
-    });
+    return errorService.sendNotFound(res);
   }
 
   // No profile browsing for non-public users
@@ -96,9 +94,7 @@ function isAllowed(req: UsersRequest, res: PolicyResponse, next: PolicyNext) {
     !req.user.public &&
     !req.profile._id.equals(req.user._id)
   ) {
-    return res.status(403).json({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   }
   return authoriseRoute(req, res, next);
 }

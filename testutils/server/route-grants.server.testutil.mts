@@ -32,7 +32,7 @@ export function policyResponse(): PolicyResponseDouble {
       res.statusCode = code;
       return res;
     },
-    json(body) {
+    send(body) {
       res.body = body;
       return res;
     },

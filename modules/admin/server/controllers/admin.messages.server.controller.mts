@@ -276,9 +276,7 @@ export const getMessages = async (
       user => typeof user === 'string' && /^[a-f\d]{24}$/i.test(user),
     )
   ) {
-    return res.status(400).send({
-      message: errorService.getErrorMessageByKey('invalid-id'),
-    });
+    return errorService.sendInvalidId(res);
   }
   try {
     const messages = await findPairRecords<MessageRecord>(

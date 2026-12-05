@@ -21,9 +21,7 @@ const authoriseRoute = createRouteAuthorisation({
 function isAllowed(req: PolicyRequest, res: PolicyResponse, next: PolicyNext) {
   // No messages feature for un-published users
   if (req.user && req.user.public !== true) {
-    return res.status(403).json({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   }
   return authoriseRoute(req, res, next);
 }

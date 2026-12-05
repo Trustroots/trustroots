@@ -301,9 +301,7 @@ service.reset = async function (req, res) {
 service.changePassword = function (req, res) {
   const requestUser = req.user;
   if (!requestUser) {
-    return res.status(403).send({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   }
   const userId = requestUser.id;
   const hasVerifiedMfa = requestUser.$locals?.mfaVerified === true;

@@ -29,8 +29,6 @@ export function createRouteAuthorisation(grants: RouteGrants) {
     if (isRouteAllowed(grants, req)) {
       return next();
     }
-    return res.status(403).json({
-      message: errorService.getErrorMessageByKey('forbidden'),
-    });
+    return errorService.sendForbidden(res);
   };
 }
