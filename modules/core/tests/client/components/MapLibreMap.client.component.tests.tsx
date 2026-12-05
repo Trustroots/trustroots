@@ -1,6 +1,7 @@
 import React, { createRef } from 'react';
 import { act, render, screen } from '@testing-library/react';
 import type ReactMapGL from '@vis.gl/react-maplibre';
+import type { IControl, Map as MapLibre } from 'maplibre-gl';
 
 import MapLibreMap from '@/modules/core/client/components/Map/MapLibreMap';
 import type {
@@ -18,6 +19,8 @@ const mockSource = {
   getClusterExpansionZoom: vi.fn(),
   getClusterLeaves: vi.fn(),
 };
+const mockUseControl = vi.fn<(create: () => IControl) => void>();
+const mockAttributionOnRemove = vi.fn();
 const mockMap = {
   getCenter: () => ({ lat: 51, lng: 11 }),
   getZoom: vi.fn(() => 5),
@@ -58,8 +61,22 @@ vi.mock('@vis.gl/react-maplibre', () => ({
   Popup: ({ children }: { children: React.ReactNode }) => (
     <div role="dialog">{children}</div>
   ),
+  useControl: (create: () => IControl) => mockUseControl(create),
 }));
-vi.mock('maplibre-gl', () => ({ setWorkerUrl: vi.fn() }));
+vi.mock('maplibre-gl', () => ({
+  setWorkerUrl: vi.fn(),
+  AttributionControl: class {
+    onAdd() {
+      const credits = document.createElement('details');
+      credits.className = 'maplibregl-ctrl maplibregl-ctrl-attrib';
+      credits.open = true;
+      credits.textContent = 'Map credits';
+      return credits;
+    }
+
+    onRemove = mockAttributionOnRemove;
+  },
+}));
 vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?url', () => ({
   default: 'worker.js',
 }));
@@ -115,6 +132,23 @@ beforeEach(() => {
 });
 
 describe('<MapLibreMap />', () => {
+  it('initialises the attribution disclosure closed and removes it with the control', () => {
+    const { container } = renderMap();
+    expect(glProps.attributionControl).toBe(false);
+    const control = mockUseControl.mock.calls[0][0]();
+    const map = mockMap as unknown as MapLibre;
+    const disclosure = control.onAdd(map);
+    container.append(disclosure);
+
+    expect(disclosure).not.toHaveAttribute('open');
+    expect(screen.getByLabelText('Map attribution')).toBeInTheDocument();
+    expect(disclosure).toHaveTextContent('Map credits');
+
+    control.onRemove(map);
+    expect(mockAttributionOnRemove).toHaveBeenCalledOnce();
+    expect(disclosure).not.toBeInTheDocument();
+  });
+
   it('reports the loaded camera and disables rotation', () => {
     const onLoad = vi.fn();
     renderMap({ onLoad, worldBounds: true, minZoom: 1 });
@@ -352,7 +386,7 @@ describe('<MapLibreMap />', () => {
     rerender(<MapLibreMap view={view} scrollZoom={false} />);
     expect(glProps.scrollZoom).toBe(false);
     expect(wheel({ ctrlKey: true, deltaY: -50 }).defaultPrevented).toBe(false);
-    expect(surface).toHaveClass('tw:map-scale');
+    expect(surface).toHaveClass('tw:map-controls');
   });
 
   it('draws clustered points with a cluster count font from the style', () => {
