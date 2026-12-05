@@ -1,4 +1,7 @@
 import type { Express } from 'express';
+import type { ReadDiscoveryOfferLocations } from '../../../tribes/server/controllers/tribes.server.controller.mts';
+import type { UserAccountServices } from '../../../users/server/services/user-account.server.contract.mts';
+import type { RemovePendingContacts } from '../../../users/server/services/user-contacts.server.contract.mts';
 const mobileAuthentication = require('../controllers/mobile-authentication.server.controller.cts');
 const browserHandoff = require('../controllers/mobile-browser-handoff.server.controller.cts');
 const mobileMfa: import('../controllers/mobile-mfa.server.controller.cts').MobileMfaController = require('../controllers/mobile-mfa.server.controller.cts');
@@ -50,18 +53,21 @@ const userAvatar =
 const unifiedPush =
   require('../../../users/server/controllers/users.unified-push.server.controller.mts').default;
 
-interface MobileRouteDependencies {
-  findOfferConnections: (...args: unknown[]) => unknown;
-  readReplyStats: (...args: unknown[]) => unknown;
-  readDiscoveryOfferLocations: (...args: unknown[]) => unknown;
-  findSearchConnectionIds: (...args: unknown[]) => unknown;
-  removePendingContacts: (...args: unknown[]) => unknown;
-}
+export type MobileRouteDependencies = Pick<
+  UserAccountServices,
+  'readReplyStats' | 'findSearchConnectionIds'
+> & {
+  readDiscoveryOfferLocations: ReadDiscoveryOfferLocations;
+  removePendingContacts: RemovePendingContacts;
+};
+export type RegisterMobileRoutes = (
+  app: Express,
+  dependencies: MobileRouteDependencies,
+) => void;
 
 module.exports = function (
   app: Express,
   {
-    findOfferConnections,
     readReplyStats,
     readDiscoveryOfferLocations,
     findSearchConnectionIds,
@@ -265,7 +271,7 @@ module.exports = function (
       mobileAuthentication.prepareResource,
       resourcePolicy(offersPolicy.isAllowed, '/api/offers'),
       getOfferSearchLimit(app),
-      offers.createListHandler(findOfferConnections),
+      offers.createListHandler(findSearchConnectionIds),
     )
     .post(
       mobileAuthentication.authenticate,
