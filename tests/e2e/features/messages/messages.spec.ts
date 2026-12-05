@@ -47,7 +47,15 @@ test.describe('seeded message flows', () => {
     await page.goto('/messages');
     await expect(page.locator('#tr-react-root')).toBeVisible();
 
-    await page.goto(`/messages/${SEEDED_MEMBERS[1].username}`);
+    const threadPath = `/messages/${SEEDED_MEMBERS[1].username}`;
+    await page
+      .locator('.threadlist-thread')
+      .getByRole('link')
+      .filter({
+        hasText: `@${SEEDED_MEMBERS[1].username}`,
+      })
+      .click();
+    await expect(page).toHaveURL(threadPath);
     await expect(page.getByRole('note')).toContainText(
       'Asking for payment breaks our community rules. Never share credit card details with other members. We discourage hosts and guests from requesting ID or passports. If you agree to a check, do it in person and avoid making or keeping digital copies.',
     );

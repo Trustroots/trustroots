@@ -2639,7 +2639,7 @@ const features = [
         }),
         clientRoute(
           'messageThread',
-          '/messages/:username?userId',
+          '/messages/:username',
           source.messagesClient,
           {
             requiresAuth: true,

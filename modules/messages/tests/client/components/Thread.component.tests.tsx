@@ -596,18 +596,13 @@ describe('<Thread>', () => {
     ).toHaveAttribute('href', '/rules');
   });
 
-  it('shows removed user note when user has been deleted and userId exists', async () => {
+  it('shows removed user note when opening the inbox link for a deleted member', async () => {
+    const deletedMemberId = '0123456789abcdef01234567';
     routeParams = {
-      username: otherUser.username,
-      userId: otherUser._id,
+      username: `~${deletedMemberId}`,
     };
     showThread(routeParams);
 
-    api.users.fetch.mockRejectedValueOnce({
-      response: {
-        status: 404,
-      },
-    });
     api.messages.fetchMessages.mockResolvedValueOnce({ messages: [] });
 
     render(<Thread user={me} profileMinimumLength={0} />);
@@ -617,6 +612,8 @@ describe('<Thread>', () => {
         screen.getByText('Member is not available anymore.'),
       ).toBeInTheDocument(),
     );
+    expect(api.users.fetch).not.toHaveBeenCalled();
+    expect(api.messages.fetchMessages).toHaveBeenCalledWith(deletedMemberId);
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
   });
 
