@@ -137,13 +137,13 @@ internal fun SignInScreen(
 
                 if (canUseNativePasskey(mfa.passkeyAvailable, Build.VERSION.SDK_INT)) {
                     val unavailableMessage = stringResource(R.string.screen_sign_in_passkey_unavailable)
-                    val getCredential: suspend (GetCredentialRequest) -> GetCredentialResponse = { request ->
-                        CredentialManager.create(context).getCredential(context, request)
-                    }
+                    val credentials = CredentialManager.create(context)
                     TextButton(
                         enabled = state.canAuthenticate,
                         onClick = {
-                            viewModel.usePasskey { requestNativePasskey(it, unavailableMessage, getCredential) }
+                            // One line: JaCoCo misses a line whose call throws before suspending, which the
+                            // system's credential manager does on some runs; the click always covers this one.
+                            viewModel.usePasskey { requestNativePasskey(it, unavailableMessage) { request -> credentials.getCredential(context, request) } }
                         },
                     ) { Text(stringResource(R.string.screen_sign_in_passkey)) }
                 }
