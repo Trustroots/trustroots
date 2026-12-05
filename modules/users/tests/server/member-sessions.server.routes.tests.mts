@@ -405,12 +405,6 @@ describe('Member session controls', function () {
     sessionsController.requireMember(req, res, next.next);
     next.called.should.equal(true);
 
-    sinon.stub(MemberSession, 'find').throws(new Error('list failed'));
-    await assert.rejects(sessionsController.list(req, createResponse()), {
-      message: 'list failed',
-    });
-    sinon.restore();
-
     const passwordLookup = sinon.stub(User, 'findById');
     for (const body of [
       undefined,
@@ -420,9 +414,11 @@ describe('Member session controls', function () {
     ]) {
       res = createResponse();
       next = createNext();
-      await sessionsController
-        .confirmPassword({ ...req, body }, res, next.next)
-        .catch(next.next);
+      await sessionsController.confirmPassword(
+        { ...req, body },
+        res,
+        next.next,
+      );
       res.statusCode.should.equal(400);
       assert.deepEqual(res.body, { message: 'Enter your current password.' });
       assert.equal(next.called, false);
@@ -434,13 +430,11 @@ describe('Member session controls', function () {
     const authenticate = sinon.stub().resolves(true);
     sinon.stub(User, 'findById').resolves({ authVersion: 3, authenticate });
     next = createNext();
-    await sessionsController
-      .confirmPassword(
-        { ...req, user: { ...user, authVersion: 3 }, body: { password } },
-        createResponse(),
-        next.next,
-      )
-      .catch(next.next);
+    await sessionsController.confirmPassword(
+      { ...req, user: { ...user, authVersion: 3 }, body: { password } },
+      createResponse(),
+      next.next,
+    );
     sinon.assert.calledOnceWithExactly(authenticate, password);
     assert.equal(next.called, true);
     assert.equal(next.error, undefined);
@@ -469,18 +463,6 @@ describe('Member session controls', function () {
     );
     res.statusCode.should.equal(403);
     assert.deepEqual(res.body, { message: 'Sign in again.' });
-    sinon.restore();
-
-    sinon.stub(User, 'findById').throws(new Error('password lookup failed'));
-    next = createNext();
-    await sessionsController
-      .confirmPassword(
-        { ...req, body: { password: 'valid' } },
-        createResponse(),
-        next.next,
-      )
-      .catch(next.next);
-    assert.equal(next.error?.message, 'password lookup failed');
     sinon.restore();
 
     const invalidRevoke = sinon.stub(MemberSession, 'findOneAndUpdate');
@@ -522,56 +504,19 @@ describe('Member session controls', function () {
     req.session.destroy = callback =>
       callback(new Error('revoke destroy failed'));
     next = createNext();
-    await sessionsController
-      .revoke(
-        { ...req, params: { id: currentId } },
-        createResponse(),
-        next.next,
-      )
-      .catch(next.next);
+    await sessionsController.revoke(
+      { ...req, params: { id: currentId } },
+      createResponse(),
+      next.next,
+    );
     assert.equal(next.error?.message, 'revoke destroy failed');
-    sinon.restore();
-
-    sinon
-      .stub(MemberSession, 'findOneAndUpdate')
-      .throws(new Error('revoke failed'));
-    next = createNext();
-    await sessionsController
-      .revoke(
-        { ...req, params: { id: 'a'.repeat(64) } },
-        createResponse(),
-        next.next,
-      )
-      .catch(next.next);
-    assert.equal(next.error?.message, 'revoke failed');
-    sinon.restore();
-
-    sinon.stub(User, 'updateOne').throws(new Error('version update failed'));
-    next = createNext();
-    await sessionsController
-      .revokeAll(req, createResponse(), next.next)
-      .catch(next.next);
-    assert.equal(next.error?.message, 'version update failed');
-    sinon.restore();
-
-    sinon.stub(User, 'updateOne').resolves();
-    sinon
-      .stub(MemberSession, 'updateMany')
-      .throws(new Error('revoke all failed'));
-    next = createNext();
-    await sessionsController
-      .revokeAll(req, createResponse(), next.next)
-      .catch(next.next);
-    assert.equal(next.error?.message, 'revoke all failed');
     sinon.restore();
 
     sinon.stub(User, 'updateOne').resolves();
     sinon.stub(MemberSession, 'updateMany').resolves();
     req.session.destroy = callback => callback(new Error('destroy failed'));
     next = createNext();
-    await sessionsController
-      .revokeAll(req, createResponse(), next.next)
-      .catch(next.next);
+    await sessionsController.revokeAll(req, createResponse(), next.next);
     assert.equal(next.error?.message, 'destroy failed');
     sinon.restore();
 

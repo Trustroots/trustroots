@@ -113,11 +113,9 @@ interface JsonResponse<Body> {
   json(body: Body | ErrorResponse): this;
 }
 
-type Next = (error?: unknown) => void;
 type Handler<Success> = (
   request: AuthenticatedRequest,
   response: JsonResponse<Success | ErrorResponse>,
-  next: Next,
 ) => Promise<unknown>;
 
 const Experience = mongoose.model<ExperienceRecord>('Experience');

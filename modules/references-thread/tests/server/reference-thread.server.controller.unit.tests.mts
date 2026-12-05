@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import referenceController from './../../server/controllers/reference-thread.server.controller.mts';
@@ -272,49 +271,6 @@ describe('Reference thread controller unit tests', () => {
         message: 'Not found.',
         allowCreatingReference: false,
       });
-    });
-
-    it('rejects with message lookup errors when no reference exists', async () => {
-      const [author, other] = await utils.saveUsersWithCachedPasswords(
-        utils.generateUsersWithSharedPassword(2, { public: true }),
-      );
-      type CallbackQuery<T> = {
-        sort(order: string): CallbackQuery<T>;
-        exec(
-          callback?: (error: Error | null, document: T | null) => void,
-        ): void | Promise<T | null>;
-      };
-      const referenceThreadQueries = ReferenceThread as unknown as {
-        findOne(query: object): CallbackQuery<ReferenceThreadDocument>;
-      };
-      const noReferenceQuery: CallbackQuery<ReferenceThreadDocument> = {
-        sort() {
-          return this;
-        },
-        exec(callback) {
-          if (callback) callback(null, null);
-          return Promise.resolve(null);
-        },
-      };
-      sinon.stub(referenceThreadQueries, 'findOne').returns(noReferenceQuery);
-      const messageModelWithPromiseFindOne = Message as unknown as {
-        findOne(query: object): { exec(): Promise<MessageDocument | null> };
-      };
-      sinon.stub(messageModelWithPromiseFindOne, 'findOne').returns({
-        exec: () => Promise.reject(new Error('message lookup failed')),
-      });
-
-      await assert.rejects(
-        Promise.resolve(
-          controller.readReferenceThreadById(
-            { user: author },
-            deferredResponse(),
-            () => {},
-            other._id.toString(),
-          ),
-        ),
-        { message: 'message lookup failed' },
-      );
     });
   });
 

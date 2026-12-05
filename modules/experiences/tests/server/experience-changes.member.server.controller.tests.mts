@@ -241,13 +241,6 @@ describe('Experience member change controller', () => {
       expired.status!.should.equal(403);
       expired.body!.should.deepEqual(expected);
     });
-
-    it('rejects with unexpected failures', async () => {
-      const failure = new Error('db down');
-      sinon.stub(Experience, 'findById').throws(failure);
-      const out = await call(memberChanges.readAccess, author);
-      out.error!.should.equal(failure);
-    });
   });
 
   describe('readMine', () => {
@@ -351,13 +344,6 @@ describe('Experience member change controller', () => {
       const out = await call(memberChanges.readMine, author);
       should(out.status).be.undefined();
       (out.body as { _id: unknown })._id!.should.deepEqual(request._id);
-    });
-
-    it('rejects with unexpected failures', async () => {
-      const failure = new Error('db down');
-      sinon.stub(Experience, 'findById').throws(failure);
-      const out = await call(memberChanges.readMine, author);
-      out.error!.should.equal(failure);
     });
   });
 

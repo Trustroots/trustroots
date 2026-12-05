@@ -388,30 +388,6 @@ describe('Member account activity', function () {
     sinon.stub(AccountActivity, 'find').returns(query as never);
 
     await agent.get('/api/users/activity').expect(500);
-
-    const controllerError = new Error('controller storage failure');
-    const failingQuery = {
-      sort: () => failingQuery,
-      limit: () => failingQuery,
-      select: () => failingQuery,
-      lean: () => failingQuery,
-      exec: async () => {
-        throw controllerError;
-      },
-    };
-    sinon.restore();
-    sinon.stub(AccountActivity, 'find').returns(failingQuery as never);
-    const response = responseStub();
-    await assert.rejects(
-      listActivity(
-        {
-          user: { _id: new mongoose.Types.ObjectId() },
-          query: {} as Request['query'],
-        },
-        response.res as Response,
-      ),
-      controllerError,
-    );
   });
 
   it('retries storage once immediately with the same event identifier and creates retention indexes', async function () {

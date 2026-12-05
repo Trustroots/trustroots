@@ -139,11 +139,6 @@ function isValidObjectId(value: unknown): value is ObjectIdInput {
   return mongoose.Types.ObjectId.isValid(value as ObjectIdInput);
 }
 
-function sendBadRequest(res: ContactResponse, error: unknown) {
-  // The legacy error service accepts raw rejection values; keep them unchanged.
-  return errorService.sendBadRequest(res, error as Error);
-}
-
 /**
  * Add a contact
  */
@@ -228,7 +223,7 @@ async function createContact(req: AddContactRequest, res: ContactResponse) {
     });
   } catch (error: unknown) {
     if (contact) await contact.deleteOne().catch(() => undefined);
-    return sendBadRequest(res, error);
+    return errorService.sendBadRequest(res, error);
   }
 }
 
@@ -241,7 +236,7 @@ service.remove = async function (req, res) {
     await contact.deleteOne();
     return res.status(200).send({ message: 'Contact removed.' });
   } catch (error: unknown) {
-    return sendBadRequest(res, error);
+    return errorService.sendBadRequest(res, error);
   }
 };
 
@@ -293,7 +288,7 @@ service.confirm = async function (req, res) {
     await contact.save();
     return res.json(contact);
   } catch (error: unknown) {
-    return sendBadRequest(res, error);
+    return errorService.sendBadRequest(res, error);
   }
 };
 

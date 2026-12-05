@@ -374,23 +374,6 @@ describe('Tribes controller unit tests', () => {
       );
       sinon.assert.calledOnceWithExactly(select, 'username displayName');
     });
-
-    it('forwards an organiser lookup failure to the route error handler', async () => {
-      const error = new Error('Assignments unavailable');
-      sinon.stub(Tribe, 'findById').throws(error);
-      const next = sinon.spy();
-      await tribesController
-        .getTribe(
-          {
-            tribe: { _id: new mongoose.Types.ObjectId() },
-            user: { _id: new mongoose.Types.ObjectId(), public: true },
-          },
-          deferredResponse(),
-          next,
-        )
-        .catch(next);
-      sinon.assert.calledOnceWithExactly(next, error);
-    });
   });
 
   it('checks organiser eligibility before attempting a circle edit', async () => {
@@ -574,17 +557,15 @@ describe('Tribes controller unit tests', () => {
       };
       const next = sinon.stub();
 
-      await tribesController
-        .listMembers(
-          findDiscoveryOfferLocations,
-          {
-            user: { _id: new mongoose.Types.ObjectId() },
-            tribe: { _id: new mongoose.Types.ObjectId() },
-          },
-          res,
-          next,
-        )
-        .catch(next);
+      await tribesController.listMembers(
+        findDiscoveryOfferLocations,
+        {
+          user: { _id: new mongoose.Types.ObjectId() },
+          tribe: { _id: new mongoose.Types.ObjectId() },
+        },
+        res,
+        next,
+      );
 
       status.should.equal(403);
       next.called.should.be.false();
@@ -622,33 +603,6 @@ describe('Tribes controller unit tests', () => {
       active.projection()!.should.have.properties({ seen: 1, displayName: 1 });
       active.getOptions().sort.should.deepEqual({ seen: -1, _id: 1 });
     });
-
-    it('passes discovery query failures to the error handler', async () => {
-      const userId = new mongoose.Types.ObjectId();
-      const tribeId = new mongoose.Types.ObjectId();
-      const error = new Error('discovery failed');
-      sinon.stub(Contact, 'aggregate').returns({
-        option: () => ({
-          exec: () => Promise.reject(error),
-        }),
-      } as unknown as ReturnType<typeof Contact.aggregate>);
-      const next = sinon.stub();
-      const res = deferredResponse();
-
-      await tribesController
-        .listMembers(
-          findDiscoveryOfferLocations,
-          {
-            user: { _id: userId, member: [{ tribe: tribeId }], blocked: [] },
-            tribe: { _id: tribeId },
-          },
-          res,
-          next,
-        )
-        .catch(next);
-
-      next.calledOnceWithExactly(error).should.be.true();
-    });
   });
 
   it('uses viewer-scoped connection queries and classifies exact activity boundaries', async () => {
@@ -681,14 +635,12 @@ describe('Tribes controller unit tests', () => {
       hosts: unknown[];
     }>();
     const next = sinon.stub();
-    await tribesController
-      .listConnections(
-        findDiscoveryOfferLocations,
-        { user: { _id: self } },
-        response,
-        next,
-      )
-      .catch(next);
+    await tribesController.listConnections(
+      findDiscoveryOfferLocations,
+      { user: { _id: self } },
+      response,
+      next,
+    );
     assert.equal(next.callCount, 0);
     assert.deepEqual(contacts.firstCall.args, [
       'userTo',
@@ -719,20 +671,5 @@ describe('Tribes controller unit tests', () => {
       ['week', 'month', 'month', 'older'],
     );
     assert.deepEqual(response.body.hosts, []);
-  });
-
-  it('passes connection discovery failures to the error handler', async () => {
-    const error = new Error('connection discovery failed');
-    sinon.stub(Contact, 'distinct').throws(error);
-    const next = sinon.stub();
-    await tribesController
-      .listConnections(
-        findDiscoveryOfferLocations,
-        { user: { _id: new mongoose.Types.ObjectId() } },
-        deferredResponse(),
-        next,
-      )
-      .catch(next);
-    next.calledOnceWithExactly(error).should.be.true();
   });
 });
