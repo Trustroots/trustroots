@@ -128,7 +128,6 @@ test.describe.serial('message action feature coverage', () => {
 
     test(`${layout} members can preview, edit and send a formatted draft`, async ({
       page,
-      request,
     }, testInfo) => {
       annotateFeature(testInfo, 'messages.draft-preview', [
         'Members can preview and edit a formatted draft without sending it.',
@@ -136,11 +135,7 @@ test.describe.serial('message action feature coverage', () => {
         'Preview follows message link rules on desktop and mobile.',
       ]);
       await page.setViewportSize(viewport);
-      const recipientId = await fetchUserIdByUsername(
-        request,
-        portland.username,
-      );
-      await page.goto(`/messages/${portland.username}?userId=${recipientId}`);
+      await page.goto(`/messages/${portland.username}`);
       const editor = page.locator('#message-reply-content');
       await dragComposer(page, layout, 200);
       const selectedHeight = await page
@@ -233,7 +228,7 @@ test.describe.serial('message action feature coverage', () => {
     ]);
 
     const portlandId = await fetchUserIdByUsername(request, portland.username);
-    await page.goto(`/messages/${portland.username}?userId=${portlandId}`);
+    await page.goto(`/messages/${portland.username}`);
     await expect(page.locator('#message-reply-content')).toBeVisible();
 
     const empty = await page.request.post('/api/messages', {
@@ -264,16 +259,14 @@ test.describe.serial('message action feature coverage', () => {
 
   test('members can send replies from the thread composer', async ({
     page,
-    request,
   }, testInfo) => {
     annotateFeature(testInfo, 'messages.reply-send', [
       'Reply composer is visible in an existing thread.',
       'Sending a reply appends it to the thread.',
     ]);
 
-    const portlandId = await fetchUserIdByUsername(request, portland.username);
     const replyText = `E2E composer reply ${Date.now()}`;
-    await page.goto(`/messages/${portland.username}?userId=${portlandId}`);
+    await page.goto(`/messages/${portland.username}`);
 
     const editor = page.locator('#message-reply-content');
     await expect(editor).toBeVisible();
@@ -314,7 +307,6 @@ test.describe.serial('message action feature coverage', () => {
   for (const shortcut of ['Control+Enter', 'Meta+Enter']) {
     test(`desktop reply editor keeps focus after sending with ${shortcut}`, async ({
       page,
-      request,
     }, testInfo) => {
       annotateFeature(testInfo, 'messages.reply-focus', [
         'The desktop reply editor receives focus when a conversation opens.',
@@ -322,11 +314,7 @@ test.describe.serial('message action feature coverage', () => {
       ]);
 
       await page.setViewportSize({ width: 1280, height: 800 });
-      const recipientId = await fetchUserIdByUsername(
-        request,
-        portland.username,
-      );
-      await page.goto(`/messages/${portland.username}?userId=${recipientId}`);
+      await page.goto(`/messages/${portland.username}`);
       const editor = page.locator('#message-reply-content');
       await expect(editor).toBeFocused();
 
@@ -492,17 +480,15 @@ test.describe.serial('message action feature coverage', () => {
 
   test('reply composer preserves a multiline caret and composed characters', async ({
     page,
-    request,
   }, testInfo) => {
     annotateFeature(testInfo, 'messages.reply-send', [
       'Editing an earlier line does not move or reorder the reply text.',
       'Reply text retains characters entered through an input composition.',
     ]);
 
-    const portlandId = await fetchUserIdByUsername(request, portland.username);
     await assertReplyComposerCaretAndComposition(
       page,
-      `/messages/${portland.username}?userId=${portlandId}`,
+      `/messages/${portland.username}`,
     );
   });
 

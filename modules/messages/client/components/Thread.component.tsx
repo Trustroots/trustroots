@@ -250,22 +250,26 @@ export default function Thread({
     try {
       setIsFetching(true);
       let otherUser: MessageUser;
-      let userRemoved = false;
-      try {
-        otherUser = await api.users.fetch(username);
-      } catch (error) {
-        const apiError = error as { response?: { status?: number } };
-        if (apiError.response?.status === 404) {
-          if (userId !== undefined) {
-            otherUser = createFakeUserObject(userId);
-            userRemoved = true;
-          } else {
+      const removedMemberId = /^~([a-f\d]{24})$/i.exec(username)?.[1];
+      let userRemoved = Boolean(removedMemberId);
+      if (removedMemberId) {
+        otherUser = createFakeUserObject(removedMemberId);
+      } else {
+        try {
+          otherUser = await api.users.fetch(username);
+        } catch (error) {
+          const apiError = error as { response?: { status?: number } };
+          if (apiError.response?.status !== 404) {
+            setFailedToLoad(true);
+            return;
+          }
+          // Old inbox URLs carried the member ID in the query string.
+          if (!userId) {
             setDoesNotExist(true);
             return;
           }
-        } else {
-          setFailedToLoad(true);
-          return;
+          otherUser = createFakeUserObject(userId);
+          userRemoved = true;
         }
       }
       setRemoved(userRemoved);
