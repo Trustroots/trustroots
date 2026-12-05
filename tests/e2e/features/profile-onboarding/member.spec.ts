@@ -529,7 +529,6 @@ test.describe('confirmed member flows', () => {
 
   test('inbox thread opens the conversation view', async ({
     page,
-    request,
   }, testInfo) => {
     annotateFeature(testInfo, 'messages.thread-open', [
       'Thread view opens from inbox.',
@@ -537,14 +536,10 @@ test.describe('confirmed member flows', () => {
       'Thread can be opened by username or userId route/query.',
     ]);
 
-    const portlandId = await fetchUserIdByUsername(request, portland.username);
-
     await page.goto('/messages');
     await page.getByRole('link', { name: /portland host/i }).click();
 
-    await expect(page).toHaveURL(
-      new RegExp(`/messages/${portland.username}\\?userId=${portlandId}`),
-    );
+    await expect(page).toHaveURL(`/messages/${portland.username}`);
     await expect(page.getByText(/yes, happy to host you!/i)).toBeVisible();
   });
 
