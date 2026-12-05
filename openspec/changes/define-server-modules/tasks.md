@@ -1,0 +1,2 @@
+- [x] Give every module a typed server definition.
+- [x] Make the registry iterate the definitions.

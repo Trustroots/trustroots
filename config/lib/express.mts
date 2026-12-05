@@ -34,7 +34,7 @@ interface ExpressSetup {
   initViewEngine(app: Express): void;
   initSession(app: Express, connection: Connection): void;
   initLastSeen(app: Express): Promise<void>;
-  initModulesConfiguration(app: Express, db?: Connection): Promise<void>;
+  initModulesConfiguration(app: Express): Promise<void>;
   initSecurityHeaders(app: Express): void;
   initModulesClientRoutes(app: Express): void;
   denyAvatarStagingRequests(
