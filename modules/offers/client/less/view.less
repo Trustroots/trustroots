@@ -39,11 +39,14 @@
   height: 300px;
 }
 
-// Keep expanded map credits compact on the small conversation map.
-.monkeybox .offer-location .maplibregl-ctrl-attrib {
-  font-size: 10px;
-  line-height: 12px;
-  text-align: left;
+.monkeybox .offer-location {
+  --map-zoom-right: 10px;
+
+  .maplibregl-ctrl-attrib {
+    font-size: 10px;
+    line-height: 12px;
+    text-align: left;
+  }
 }
 
 .offer-restrictions {

@@ -11,7 +11,7 @@ export default function MapNavigationControl() {
 
   return (
     <div
-      className="tw:absolute tw:top-2.5 tw:right-[45px] tw:z-5"
+      className="tw:absolute tw:top-2.5 tw:right-[var(--map-zoom-right,45px)] tw:z-5"
       role="presentation"
       onMouseDown={event => event.stopPropagation()}
       onDoubleClick={event => event.stopPropagation()}
