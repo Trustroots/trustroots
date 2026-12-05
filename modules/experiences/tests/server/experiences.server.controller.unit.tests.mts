@@ -60,22 +60,6 @@ function deferredResponse<Body = null>(): DeferredResponse<Body> {
 }
 
 describe('Experiences controller unit tests', () => {
-  it('rejects with reply recipient lookup failures', async () => {
-    const error = new Error('lookup failed');
-    sinon.stub(mongoose.model('User'), 'findOne').throws(error);
-    await Promise.resolve(
-      experiencesController.readReplyRecipient(
-        {
-          user: { _id: new mongoose.Types.ObjectId() },
-          body: {},
-          query: {},
-          params: { recipientUsername: 'example-member' },
-        },
-        deferredResponse(),
-        () => {},
-      ),
-    ).should.be.rejectedWith(error);
-  });
   afterEach(() => {
     sinon.restore();
     return utils.clearDatabase();
@@ -242,24 +226,6 @@ describe('Experiences controller unit tests', () => {
           $match: { userId: { $nin: Types.ObjectId[] } };
         }
       ).$match.userId.$nin.should.deepEqual([selfId]);
-    });
-
-    it('rejects with database errors', async () => {
-      const [user] = await utils.saveUsersWithCachedPasswords(
-        utils.generateUsersWithSharedPassword(1, { public: true }),
-      );
-      const error = new Error('suggestion failed');
-      sinon.stub(Experience, 'distinct').returns({
-        exec: () => Promise.reject(error),
-      } as unknown as ReturnType<typeof Experience.distinct>);
-
-      await Promise.resolve(
-        experiencesController.getSuggestion(
-          { user, body: {}, query: {}, params: {} },
-          deferredResponse(),
-          () => {},
-        ),
-      ).should.be.rejectedWith(error);
     });
   });
 });

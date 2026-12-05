@@ -84,13 +84,10 @@ function throttle(
         },
         { new: true, setDefaultsOnInsert: true, upsert },
       );
-    let attempt: Attempt | null;
-    try {
-      attempt = await increment(true);
-    } catch (error) {
-      if ((error as DatabaseError).code !== 11000) throw error;
-      attempt = await increment(false);
-    }
+    const attempt = await increment(true).catch((error: DatabaseError) => {
+      if (error.code !== 11000) throw error;
+      return increment(false);
+    });
     if (!attempt) {
       throw new Error('Authentication attempt was not recorded.');
     }

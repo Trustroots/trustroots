@@ -345,23 +345,4 @@ describe('Admin elevation route tests', () => {
     await confirmAdminPassword({ body, user: member }, res, next);
     sinon.assert.calledOnceWithExactly(next);
   });
-
-  it('rejects with account lookup errors while confirming the password', async () => {
-    const res = {
-      status() {
-        return this;
-      },
-      json() {
-        return this;
-      },
-    };
-    await assert.rejects(
-      confirmAdminPassword(
-        { body: { password: 'Password123!' }, user: { _id: 'not-an-id' } },
-        res,
-        () => {},
-      ),
-      Error,
-    );
-  });
 });

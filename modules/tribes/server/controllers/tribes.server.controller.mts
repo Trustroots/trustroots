@@ -195,25 +195,23 @@ service.listTribes = async function (req, res) {
     : parseInt(String(queryParams.limit), 10) || 0;
   const query = visibleTribesQuery(req);
 
-  let docs;
-  let total;
   try {
-    docs = await Tribe.find(query)
+    const docs = await Tribe.find(query)
       .select(publicTribeFields)
       .sort(sort)
       .limit(limit)
       .skip((page - 1) * limit)
       .exec();
-    total = await Tribe.countDocuments(query);
+    const total = await Tribe.countDocuments(query);
+    const pages = Math.ceil(total / limit);
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: setLinkHeader repeats the same page < pageCount check itself, so calling it on the last page (or with NaN pages) sets no header either way
+    if (pages > page) {
+      paginationService.setLinkHeader(req, res, pages, { relative: true });
+    }
+    res.json(docs);
   } catch (error) {
-    return errorService.sendBadRequest(res, error);
+    errorService.sendBadRequest(res, error);
   }
-  const pages = Math.ceil(total / limit);
-  // Stryker disable next-line ConditionalExpression,EqualityOperator: setLinkHeader repeats the same page < pageCount check itself, so calling it on the last page (or with NaN pages) sets no header either way
-  if (pages > page) {
-    paginationService.setLinkHeader(req, res, pages, { relative: true });
-  }
-  res.json(docs);
 };
 
 /** Return the circle with the organiser profiles visible to this viewer. */

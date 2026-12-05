@@ -68,11 +68,6 @@ function isValidObjectId(value: unknown): value is ObjectIdInput {
   return mongoose.Types.ObjectId.isValid(value as ObjectIdInput);
 }
 
-function sendBadRequest(res: ReferenceResponse, error: unknown) {
-  // The legacy error service accepts raw rejection values; keep them unchanged.
-  return errorService.sendBadRequest(res, error as Error);
-}
-
 /**
  * Create a new thread reference
  */
@@ -175,7 +170,7 @@ service.createReferenceThread = async function (req, res) {
       () => {},
     );
   } catch (error: unknown) {
-    return sendBadRequest(res, error);
+    return errorService.sendBadRequest(res, error);
   }
 };
 

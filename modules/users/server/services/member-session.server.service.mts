@@ -81,6 +81,12 @@ export async function checkMemberSession(
     // Simultaneous first requests can race to create the same session record.
     if ((error as { code?: number }).code !== 11000) throw error;
   }
+  const endSession = () =>
+    req.session.destroy(error => {
+      if (error) return next(error);
+      (req as Partial<MemberBrowserRequest>).user = undefined;
+      return next();
+    });
   const record = await Session.findById(id);
   if (!record) return next(new Error('Member session record disappeared.'));
   if (
@@ -90,11 +96,7 @@ export async function checkMemberSession(
     expiresAt.getTime() <= now ||
     record.lastSeenAt.getTime() + lifetimes.idle <= now
   ) {
-    return req.session.destroy(error => {
-      if (error) return next(error);
-      (req as Partial<MemberBrowserRequest>).user = undefined;
-      return next();
-    });
+    return endSession();
   }
   if (record.lastSeenAt.getTime() + 60000 <= now) {
     const updated = await Session.findOneAndUpdate(
@@ -110,11 +112,7 @@ export async function checkMemberSession(
     );
     // A concurrent revocation must take effect for this request as well.
     if (!updated) {
-      return req.session.destroy(error => {
-        if (error) return next(error);
-        (req as Partial<MemberBrowserRequest>).user = undefined;
-        return next();
-      });
+      return endSession();
     }
   }
   return next();

@@ -199,11 +199,6 @@ function isOfferStatus(value: string): value is OfferStatus {
   return ['yes', 'maybe', 'no'].indexOf(value) !== -1;
 }
 
-function errorMessage(error: Error): string {
-  // The JavaScript error service always returns its default string when a
-  // validation error does not carry a message; its inferred JS type is wider.
-  return errorService.getErrorMessage(error) as string;
-}
 /** @esmNamed */
 export const clearPublicStatisticsCache = function (): void {
   publicStatisticsCache = undefined;
@@ -984,7 +979,7 @@ export const getPublicStatistics = async function (
     res
       .header('Cache-Control', 'no-store')
       .status(400)
-      .send({ message: errorMessage(err as Error) });
+      .send({ message: errorService.getErrorMessage(err as Error) });
   }
 };
 

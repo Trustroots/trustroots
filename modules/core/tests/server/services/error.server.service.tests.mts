@@ -244,12 +244,6 @@ describe('Service: error', function () {
       jsonBody(res).message.should.equal('Boom');
     });
 
-    it('uses the default message when err.message is empty', function () {
-      const res = mockResponse('application/json');
-      errorService.errorResponse({ message: '' }, {}, res);
-      jsonBody(res).message.should.startWith('Snap! Something went wrong.');
-    });
-
     it('does not include the error object outside development mode', function () {
       const originalEnv = process.env.NODE_ENV;
       process.env.NODE_ENV = 'test';

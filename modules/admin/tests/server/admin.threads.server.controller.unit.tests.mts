@@ -2,42 +2,10 @@ import mongoose from 'mongoose';
 import sinon from 'sinon';
 import adminThreads from './../../server/controllers/admin.threads.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
+import { deferredResponse } from '../../../../testutils/server/response.server.testutil.mts';
 import 'should';
 
 const Thread = mongoose.model('Thread');
-
-type ControllerResponse = {
-  statusCode: number;
-  body: unknown;
-  status(code: number): ControllerResponse;
-  send(body: unknown): ControllerResponse;
-  json(body: unknown): ControllerResponse;
-  waitForResponse(): Promise<ControllerResponse>;
-};
-
-function mockResponse(): ControllerResponse {
-  let resolveResponse!: (response: ControllerResponse) => void;
-  const promise = new Promise<ControllerResponse>(resolve => {
-    resolveResponse = resolve;
-  });
-  const respond = (body: unknown) => {
-    res.body = body;
-    resolveResponse(res);
-    return res;
-  };
-  const res: ControllerResponse = {
-    statusCode: 200,
-    body: null,
-    status(code) {
-      res.statusCode = code;
-      return res;
-    },
-    send: respond,
-    json: respond,
-    waitForResponse: () => promise,
-  };
-  return res;
-}
 
 describe('Admin threads controller unit tests', () => {
   afterEach(() => {
@@ -46,7 +14,7 @@ describe('Admin threads controller unit tests', () => {
 
   it('rejects a missing body and ids that are neither text nor ObjectIds', async () => {
     for (const req of [{}, { body: { userId: new Uint8Array(12) } }]) {
-      const res = mockResponse();
+      const res = deferredResponse();
       await adminThreads.getThreads(req, res);
       const response = await res.waitForResponse();
       response.statusCode.should.equal(400);
@@ -63,7 +31,7 @@ describe('Admin threads controller unit tests', () => {
       .stub(Thread, 'aggregate')
       .returns(query as unknown as ReturnType<typeof Thread.aggregate>);
 
-    const res = mockResponse();
+    const res = deferredResponse();
     adminThreads.getThreads(
       { body: { userId: new mongoose.Types.ObjectId().toString() } },
       res,
@@ -103,7 +71,7 @@ describe('Admin threads controller unit tests', () => {
         ].map(({ date, ...message }) => ({ ...message, created: date })),
       );
 
-      const res = mockResponse();
+      const res = deferredResponse();
       adminThreads.getThreads({ body: { userId: user.toString() } }, res);
       const response = await res.waitForResponse();
 
@@ -135,7 +103,7 @@ describe('Admin threads controller unit tests', () => {
         { userFrom: partner, userTo: new mongoose.Types.ObjectId() },
       ]);
 
-      const res = mockResponse();
+      const res = deferredResponse();
       adminThreads.getThreads(
         { user: {}, userIdFromUsername: user.toString() },
         res,
