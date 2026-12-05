@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 
 import '@/config/client/i18n';
-import NavigationLoggedOut from '@/layers/shell/client/components/NavigationLoggedOut';
+import NavigationLoggedOut from '@/apps/web/src/components/NavigationLoggedOut';
 import type LanguageSwitch from '@/modules/core/client/components/LanguageSwitch';
 
 vi.mock('@/modules/core/client/components/LanguageSwitch', async () => {

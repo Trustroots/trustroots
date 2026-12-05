@@ -7,12 +7,9 @@ import {
   createAppRouter,
   parseLegacySearch,
   stringifyLegacySearch,
-} from '@/layers/shell/client/router';
-import {
-  matchAppRoute,
-  type RouteChrome,
-} from '@/layers/shell/client/route-options';
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+} from '@/apps/web/src/router';
+import { matchAppRoute, type RouteChrome } from '@/apps/web/src/route-options';
+import { AppProviders } from '@/apps/web/src/AppProviders';
 
 type UserRouteProps = { user?: AuthUser | null };
 type MembershipRouteProps = UserRouteProps & {

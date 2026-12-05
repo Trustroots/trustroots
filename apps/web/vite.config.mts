@@ -8,13 +8,13 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vite';
 
-import config from './config/config.mts';
-import clientAliases from './config/client/aliases.mts';
-import { rtlStylesheetPlugin } from './config/vite/rtl-stylesheet.mts';
+import config from '../../config/config.mts';
+import clientAliases from '../../config/client/aliases.mts';
+import { rtlStylesheetPlugin } from './vite/rtl-stylesheet.mts';
 
 const require = createRequire(import.meta.url);
 const { aliases, commonJsAliases } = clientAliases;
-const root = fileURLToPath(new URL('.', import.meta.url));
+const root = fileURLToPath(new URL('../..', import.meta.url));
 const apiTarget = process.env.TRUSTROOTS_API_URL || 'http://localhost:3001';
 const port = Number(process.env.PORT) || 3000;
 
@@ -108,12 +108,12 @@ function startPlugins() {
 
   return (
     tanstackStart({
-      srcDirectory: 'layers/shell/client',
+      srcDirectory: 'apps/web/src',
       router: {
         entry: 'start-router.tsx',
         basepath: '/',
       },
-      client: { entry: '../../../config/vite/react-main.tsx' },
+      client: { entry: 'react-main.tsx' },
       // Prerendered to public/assets/_shell.html, which Express serves.
       spa: { enabled: true, maskPath: '/assets/' },
     })

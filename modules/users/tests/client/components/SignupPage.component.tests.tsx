@@ -1,14 +1,8 @@
 import { memberCircles } from '@/modules/tribes/client/member-circles';
 import React from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { renderWithProviders } from '@/testutils/client/render.testutil';
 import SignupPage from '@/modules/users/client/components/SignupPage.component';
 import * as authApi from '@/modules/users/client/api/auth.api';
 import * as tribesApi from '@/modules/tribes/client/api/tribes.api';
@@ -97,20 +91,12 @@ describe('SignupPage', () => {
   }
 
   function renderPage({ user = null }: { user?: AuthUser | null } = {}) {
-    return render(
-      <AppProviders
-        analyticsTracker={analytics.tracker}
-        bootstrapData={{
-          env: 'test',
-          isNativeMobileApp: false,
-          settings: {},
-          title: 'Trustroots',
-          user,
-        }}
-      >
+    return renderWithProviders(
+      <>
         <SignupPage circles={memberCircles} />
         <CaptureSignedInUser />
-      </AppProviders>,
+      </>,
+      { analyticsTracker: analytics.tracker, bootstrapData: { user } },
     );
   }
 

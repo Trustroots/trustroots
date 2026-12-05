@@ -2,7 +2,7 @@ import React from 'react';
 import type { Decorator, Preview } from '@storybook/react-vite';
 
 // Render stories with the web application styles and design tokens.
-import '../../../config/vite/load-styles.ts';
+import '../../../apps/web/src/load-styles.ts';
 
 /** Sets the writing direction, so logical properties can be checked in RTL. */
 const withDirection: Decorator = (Story, { globals }) => {

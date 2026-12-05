@@ -1,4 +1,4 @@
-import { getClientNavigationTarget } from '@/layers/shell/client/shell-helpers';
+import { getClientNavigationTarget } from '@/apps/web/src/shell-helpers';
 
 type NavigationClick = Pick<
   MouseEvent,

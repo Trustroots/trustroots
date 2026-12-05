@@ -2,13 +2,10 @@ import React from 'react';
 import { RouterProvider } from '@tanstack/react-router';
 import { renderToString } from 'react-dom/server';
 
-import ShellDocument from '@/layers/shell/client/ShellDocument';
+import ShellDocument from '@/apps/web/src/ShellDocument';
 // Load the real route tree during module setup, before the test timer starts.
-import '@/layers/shell/client/router';
-import {
-  createStartRouter,
-  getRouter,
-} from '@/layers/shell/client/start-router';
+import '@/apps/web/src/router';
+import { createStartRouter, getRouter } from '@/apps/web/src/start-router';
 
 describe('TanStack Start router entry', () => {
   it('gives the server only the shell document, for every path', async () => {

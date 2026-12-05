@@ -5,7 +5,7 @@
 @import '@trustroots/ui/globals.css';
 
 @source '../../../modules';
-@source '../../../layers/shell';
+@source '../../../apps/web/src';
 
 @utility page-container {
   @apply tw:mx-auto tw:w-full tw:px-3 tw:sm:max-w-[750px] tw:md:max-w-[970px] tw:lg:max-w-[1170px];

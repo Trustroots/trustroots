@@ -18,10 +18,7 @@ const { createMemoryHistory, createRootRoute, createRoute, createRouter } =
   );
 
 // Match the app's route paths without loading their page modules.
-const routeTreeSource = readFileSync(
-  'layers/shell/client/routeTree.gen.ts',
-  'utf8',
-);
+const routeTreeSource = readFileSync('apps/web/src/routeTree.gen.ts', 'utf8');
 const routePaths = [
   .../interface FileRoutesByTo \{([^}]*)\}/
     .exec(routeTreeSource)![1]!

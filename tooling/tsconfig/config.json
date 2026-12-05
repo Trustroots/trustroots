@@ -3,7 +3,8 @@
   "include": [
     "../../*.cts",
     "../../i18next.config.ts",
-    "../../vite.config.mts",
+    "../../apps/web/vite.config.mts",
+    "../../apps/web/vite/*.mts",
     "../../vitest.server.config.mts",
     "../../stryker.*.config.mts",
     "../../tooling/stryker/ignore-export-names.mts",
@@ -13,6 +14,6 @@
   "exclude": [
     "../../node_modules",
     "../../config/**/*.test.mts",
-    "../../config/vite/react-main.tsx"
+    "../../apps/web/vite/*.test.mts"
   ]
 }

@@ -4,9 +4,9 @@ import { hydrateStart } from '@tanstack/react-start/client';
 import { startUmamiTracker } from '@trustroots/analytics/client';
 
 import '@/config/client/i18n';
-import ReactApp from '@/layers/shell/client/ReactApp';
-import { AppProviders } from '@/layers/shell/client/AppProviders';
-import { routeTemplate } from '@/layers/shell/client/route-options';
+import ReactApp from './ReactApp';
+import { AppProviders } from './AppProviders';
+import { routeTemplate } from './route-options';
 import { enable as enableVisibilityWatching } from '@/modules/messages/client/services/visibility.client.service';
 import { enable as enableFaviconUpdater } from '@/modules/messages/client/services/messages-count-favicon-updater.client.service';
 

@@ -41,7 +41,8 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
   pnpm install --frozen-lockfile
 
 # Copy code into the container
-COPY tsconfig.json vite.config.mts server.js worker.mjs ./
+COPY tsconfig.json server.js worker.mjs ./
+COPY apps/web apps/web
 COPY bin bin
 COPY config config
 COPY layers layers

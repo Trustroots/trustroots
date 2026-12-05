@@ -1,13 +1,7 @@
 import React from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { renderWithProviders } from '@/testutils/client/render.testutil';
 import ConfirmEmailPage from '@/modules/users/client/components/ConfirmEmailPage.component';
 import * as authApi from '@/modules/users/client/api/auth.api';
 import * as clientRuntime from '@/modules/core/client/services/client-runtime';
@@ -38,20 +32,10 @@ const user = {
 };
 
 function renderPage(member: AuthUser | null = null) {
-  return render(
-    <AppProviders
-      analyticsTracker={analytics.tracker}
-      bootstrapData={{
-        env: 'test',
-        isNativeMobileApp: false,
-        settings: {},
-        title: 'Trustroots',
-        user: member,
-      }}
-    >
-      <ConfirmEmailPage />
-    </AppProviders>,
-  );
+  return renderWithProviders(<ConfirmEmailPage />, {
+    analyticsTracker: analytics.tracker,
+    bootstrapData: { user: member },
+  });
 }
 
 async function confirmButton(name = 'Confirm email change') {

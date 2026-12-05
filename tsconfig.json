@@ -19,11 +19,8 @@
   },
   "include": [
     "config/client/i18n.ts",
-    "config/vite/load-module-styles.ts",
-    "config/vite/load-styles.ts",
-    "config/vite/react-main.tsx",
-    "layers/shell/**/*.ts",
-    "layers/shell/**/*.tsx",
+    "apps/web/src/**/*.ts",
+    "apps/web/src/**/*.tsx",
     "packages/analytics/client/**/*.ts",
     "packages/analytics/client/**/*.tsx",
     "packages/analytics/shared/**/*.ts",

@@ -8,7 +8,8 @@
     "pnpm-lock.yaml",
     "tsconfig.json",
     "tooling/tsconfig/**",
-    "vite.config.mts",
+    "apps/web/vite.config.mts",
+    "apps/web/vite/**",
     "vitest.client.config.mts",
     "config/**",
     "testutils/**"

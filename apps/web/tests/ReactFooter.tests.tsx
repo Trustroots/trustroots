@@ -1,7 +1,7 @@
 import React from 'react';
 import { render as rtlRender, screen } from '@testing-library/react';
 
-import ReactFooter from '@/layers/shell/client/ReactFooter';
+import ReactFooter from '@/apps/web/src/ReactFooter';
 import { fakeAnalytics } from '@/testutils/client/analytics.testutil';
 
 const analytics = fakeAnalytics();
