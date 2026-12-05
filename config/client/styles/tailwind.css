@@ -40,14 +40,50 @@
   inset-inline-end: calc(100% * --value(integer) / 12);
 }
 
-/* The map libraries set the width from the current projection. */
-@utility map-scale {
+@utility map-controls {
+  /* The map libraries set the width from the current projection. */
   & :is(.leaflet-control-scale-line, .maplibregl-ctrl-scale) {
-    @apply tw:pointer-events-none! tw:relative tw:rounded-md tw:border-0! tw:bg-white/80! tw:backdrop-blur-[2px] tw:px-0! tw:pt-0.5! tw:pb-2! tw:text-center tw:text-xs! tw:font-semibold tw:tabular-nums tw:text-emerald-950! tw:shadow-[0_0_0_4px_#ffffffcc,0_3px_9px_3px_#052e1633];
+    @apply tw:pointer-events-none! tw:relative tw:rounded-sm tw:border-0! tw:bg-white/50! tw:px-0! tw:pt-0.5! tw:pb-1.5! tw:text-center tw:text-[10px]! tw:font-semibold tw:tabular-nums tw:text-emerald-950!;
 
     &::after {
       content: '';
-      @apply tw:absolute tw:inset-x-0 tw:bottom-0.5 tw:h-1 tw:border-x tw:border-b-2 tw:border-current;
+      @apply tw:absolute tw:inset-x-0 tw:bottom-0.5 tw:h-0.5 tw:border-x tw:border-b tw:border-current;
     }
+  }
+
+  &
+    :is(
+      .leaflet-control-zoom a,
+      .maplibregl-ctrl-group button,
+      .map-attribution > summary
+    ) {
+    @apply tw:box-border tw:size-6!;
+  }
+
+  & .leaflet-control-zoom a {
+    @apply tw:text-lg! tw:leading-6!;
+  }
+
+  & .map-attribution > summary {
+    @apply tw:float-right tw:grid tw:cursor-pointer tw:place-items-center tw:rounded-full tw:bg-white tw:text-black;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    & > span {
+      @apply tw:grid tw:size-3.5 tw:place-items-center tw:rounded-full tw:bg-black tw:text-[10px] tw:leading-none tw:font-bold tw:text-white;
+    }
+  }
+
+  &
+    .map-attribution
+    > :is(.maplibregl-ctrl-attrib, .leaflet-control-attribution) {
+    @apply tw:mr-7! tw:rounded-sm tw:bg-white/90! tw:px-1.5!;
+  }
+
+  & .map-attribution:not([open]) > :not(summary),
+  & .map-attribution .maplibregl-ctrl-attrib-button {
+    display: none;
   }
 }

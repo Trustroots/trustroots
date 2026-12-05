@@ -26,6 +26,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { cn } from '@trustroots/ui/cn';
 
 import { MAP_STYLE } from './constants';
+import MapLibreAttributionControl from './MapLibreAttributionControl';
 import MapNavigationControl from './MapNavigationControl';
 import MapScaleControl from './MapScaleControl';
 import usePageWheel from './use-page-wheel';
@@ -227,7 +228,7 @@ export default function MapLibreMap(props: MapProps) {
   return (
     <div
       ref={surfaceRef}
-      className={cn(props.className, 'tw:map-scale')}
+      className={cn(props.className, 'tw:map-controls')}
       aria-hidden={props['aria-hidden']}
       style={props.style}
       data-map-latitude={settled.latitude}
@@ -237,6 +238,7 @@ export default function MapLibreMap(props: MapProps) {
       <ReactMapGL
         ref={attachMap}
         reuseMaps
+        attributionControl={false}
         dragRotate={false}
         mapStyle={MAP_STYLE}
         initialViewState={view}
@@ -282,6 +284,7 @@ export default function MapLibreMap(props: MapProps) {
       >
         <MapNavigationControl />
         <MapScaleControl />
+        <MapLibreAttributionControl />
         {layers.map(layer => (
           <Source
             key={layer.id}

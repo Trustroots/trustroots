@@ -434,11 +434,26 @@ test.describe('rendered search map feature coverage', () => {
     const map = page.locator('.search-map');
     const scale = map.locator('.maplibregl-ctrl-scale');
     await expect(scale).toHaveText(/^\d+\s(km|m)$/);
+    const attribution = map.getByLabel('Map attribution');
+    const zoomIn = map.getByRole('button', { name: 'Zoom in', exact: true });
+    const credits = map
+      .locator('.map-attribution')
+      .getByText('MapLibre', { exact: true });
+    await expect(attribution).toBeVisible();
+    await expect(zoomIn).toHaveCSS('width', '24px');
+    await expect(attribution).toHaveCSS('width', '24px');
+    await expect(credits).toBeHidden();
+    await attribution.hover();
+    await expect(credits).toBeHidden();
+    await attribution.click();
+    await expect(credits).toBeVisible();
+    await attribution.press('Enter');
+    await expect(credits).toBeHidden();
     await captureSection(map, 'map-distance-scale-desktop');
     const initialScale = await scale.innerText();
     const initialZoom = await readMapZoom(page);
     expectPresent(initialZoom, 'initial map zoom should be stored');
-    await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+    await zoomIn.click();
     await expect.poll(() => readMapZoom(page)).toBeCloseTo(initialZoom + 1, 4);
     await expect(scale).not.toHaveText(initialScale);
     await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
@@ -464,6 +479,12 @@ test.describe('rendered search map feature coverage', () => {
     await expect(map.locator('.leaflet-container')).toBeVisible();
     await expect(page.locator('.maplibregl-canvas')).toHaveCount(0);
     await expect(map.locator('.leaflet-control-scale-line')).toBeVisible();
+    const credits = map
+      .locator('.map-attribution')
+      .getByText('OpenStreetMap', { exact: true });
+    await expect(credits).toBeHidden();
+    await map.getByLabel('Map attribution').click();
+    await expect(credits).toBeVisible();
     const initialZoom = await readMapZoom(page);
     expectPresent(initialZoom);
     await map.getByRole('button', { name: 'Zoom in' }).click();

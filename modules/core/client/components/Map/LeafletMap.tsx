@@ -10,9 +10,11 @@ import React, {
 } from 'react';
 import { createPortal } from 'react-dom';
 import Supercluster, { type ClusterProperties } from 'supercluster';
+import { useTranslation } from 'react-i18next';
 import { cn } from '@trustroots/ui/cn';
 
 import { RASTER_TILES } from './constants';
+import createAttributionDisclosure from './createAttributionDisclosure';
 import {
   AREA_RADIUS_METRES,
   MIN_AREA_CIRCLE_ZOOM,
@@ -88,6 +90,7 @@ function usePinElements(
 
 export default function LeafletMap(props: MapProps) {
   const { view, layers = [], scrollZoom = true } = props;
+  const { t } = useTranslation('core');
   const containerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<L.Map>();
   const [settled, setSettled] = useState(view);
@@ -114,7 +117,17 @@ export default function LeafletMap(props: MapProps) {
       maxBoundsViscosity: 1,
     }).setView([view.latitude, view.longitude], view.zoom + ZOOM_OFFSET);
     L.control.zoom({ position: 'topright' }).addTo(created);
-    L.control.scale({ imperial: false }).addTo(created);
+    L.control.scale({ imperial: false, maxWidth: 72 }).addTo(created);
+    const attribution = created.attributionControl.getContainer()!;
+    const corner = attribution.parentElement!;
+    attribution.classList.remove('leaflet-control');
+    const disclosure = createAttributionDisclosure(
+      attribution,
+      t('Map attribution'),
+    );
+    disclosure.classList.add('leaflet-control');
+    L.DomEvent.disableClickPropagation(disclosure);
+    corner.append(disclosure);
     L.tileLayer(RASTER_TILES.url, {
       attribution: RASTER_TILES.attribution,
       maxZoom: 19,
@@ -353,7 +366,7 @@ export default function LeafletMap(props: MapProps) {
 
   return (
     <div
-      className={cn(props.className, 'tw:relative tw:map-scale')}
+      className={cn(props.className, 'tw:relative tw:map-controls')}
       aria-hidden={props['aria-hidden']}
       style={props.style}
       data-map-latitude={settled.latitude}

@@ -23,7 +23,7 @@ describe('<MapScaleControl />', () => {
     expect(mockScaleControl).toHaveBeenCalledWith(
       expect.objectContaining({
         unit: 'metric',
-        maxWidth: 100,
+        maxWidth: 72,
         position: 'bottom-left',
       }),
     );
