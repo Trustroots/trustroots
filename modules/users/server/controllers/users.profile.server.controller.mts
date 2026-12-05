@@ -132,7 +132,7 @@ service.recordSafetyPageVisit = async function (req, res) {
 /**
  * Update user profile
  */
-service.update = function (req, res) {
+service.update = async function (req, res) {
   if (!req.user) {
     return errorService.sendForbidden(res);
   }
@@ -315,7 +315,7 @@ service.update = function (req, res) {
     return res.status(400).send({ message: 'Invalid email preferences.' });
   }
 
-  async function updateProfile(): Promise<void> {
+  try {
     if (
       mastodonUrl &&
       mastodonUrl !== authenticatedUser.mastodonProfileUrl &&
@@ -473,14 +473,15 @@ service.update = function (req, res) {
       });
     }
     res.json(service.sanitizeProfile(user, authenticatedUser));
+  } catch (err) {
+    errorService.sendBadRequest(res, err);
   }
-  updateProfile().catch(err => errorService.sendBadRequest(res, err));
 };
 
 /**
  * Initialize profile removal
  */
-service.initializeRemoveProfile = function (req, res) {
+service.initializeRemoveProfile = async function (req, res) {
   if (!req.user) {
     return errorService.sendForbidden(res);
   }
@@ -496,7 +497,7 @@ service.initializeRemoveProfile = function (req, res) {
         'Oops! Something went wrong. Please get in touch with support at trustroots.org/support',
     });
   }
-  async function requestRemoval(): Promise<void> {
+  try {
     const buffer = await new Promise<Buffer>((resolve, reject) => {
       crypto.randomBytes(20, (err, buffer) =>
         err ? reject(err) : resolve(buffer),
@@ -543,10 +544,9 @@ service.initializeRemoveProfile = function (req, res) {
         },
       );
     });
+  } catch {
+    res.status(400).send({ message: 'Removing your profile failed.' });
   }
-  requestRemoval().catch(() =>
-    res.status(400).send({ message: 'Removing your profile failed.' }),
-  );
 };
 
 /** Return only the current member's pending deletion status. */
@@ -587,7 +587,7 @@ service.cancelProfileRemoval = async function (req, res) {
 /**
  * Remove profile DELETE from email token
  */
-service.removeProfile = function (accountCleanup, req, res) {
+service.removeProfile = async function (accountCleanup, req, res) {
   if (!req.user) {
     return errorService.sendForbidden(res);
   }
@@ -601,7 +601,7 @@ service.removeProfile = function (accountCleanup, req, res) {
       },
     );
   }
-  async function remove(): Promise<void> {
+  try {
     // Stryker disable ArrowFunction: undefined and null both mean no matching token
     const user = await User.findOne({
       _id: authenticatedUser._id,
@@ -615,8 +615,9 @@ service.removeProfile = function (accountCleanup, req, res) {
     }
     await deleteUserAccount(user, accountCleanup);
     report('removed', 'Your profile has been removed.');
+  } catch {
+    report('failed', 'Removing your profile failed.', true);
   }
-  remove().catch(() => report('failed', 'Removing your profile failed.', true));
 };
 
 /** Shared cleanup for self-service removal and confirmed admin deletion. */
@@ -804,7 +805,7 @@ function createBlockingUserFilter(loggedUser: UserServerDocument) {
 /**
  * Mini profile middleware
  */
-service.userMiniByID = function (req, res, next, userId) {
+service.userMiniByID = async function (req, res, next, userId) {
   // Not a valid ObjectId
   if (!mongoose.Types.ObjectId.isValid(userId)) {
     return errorService.sendInvalidId(res);
@@ -818,35 +819,36 @@ service.userMiniByID = function (req, res, next, userId) {
     miniLookup && typeof miniLookup.exec === 'function'
       ? miniLookup.exec()
       : miniLookup;
-  Promise.resolve(miniPending).then(
-    function (profile) {
-      // Something went wrong or no profile
-      if (!profile) {
-        return errorService.sendNotFound(res);
-      }
-      const { isAdmin, isOwnProfile, isBannedProfile, isBlocked, hasBlocked } =
-        classifyPermission(req.user, profile);
-      // Not own profile, and not public, or suspended, or shadowbanned user
-      if (
-        !isAdmin &&
-        !isOwnProfile &&
-        (!profile.public || isBannedProfile || isBlocked || hasBlocked)
-      ) {
-        return errorService.sendNotFound(res);
-      }
-      req.profile = profile;
-      next();
-    },
-    function () {
-      return errorService.sendNotFound(res);
-    },
-  );
+  // Stryker disable next-line ArrowFunction: undefined and null both answer not found
+  const profile = await Promise.resolve(miniPending).catch(() => null);
+  // Something went wrong or no profile
+  if (!profile) {
+    return errorService.sendNotFound(res);
+  }
+  const { isAdmin, isOwnProfile, isBannedProfile, isBlocked, hasBlocked } =
+    classifyPermission(req.user, profile);
+  // Not own profile, and not public, or suspended, or shadowbanned user
+  if (
+    !isAdmin &&
+    !isOwnProfile &&
+    (!profile.public || isBannedProfile || isBlocked || hasBlocked)
+  ) {
+    return errorService.sendNotFound(res);
+  }
+  req.profile = profile;
+  next();
 };
 
 /**
  * Profile middleware
  */
-service.userByUsername = function (readReplyStats, req, res, next, username) {
+service.userByUsername = async function (
+  readReplyStats,
+  req,
+  res,
+  next,
+  username,
+) {
   // Require user
   if (!req.user) {
     return errorService.sendForbidden(res);
@@ -863,69 +865,63 @@ service.userByUsername = function (readReplyStats, req, res, next, username) {
       message: 'Valid username required.',
     });
   }
-  async function readProfile(): Promise<void> {
-    const profileLookup = User.findOne(
-      {
-        // Stryker disable next-line MethodExpression: Mongoose lowercases username filters itself (lowercase: true)
-        username: username.toLowerCase(),
-      },
-      service.userProfileFields + ' roles public blocked email',
-    );
-    const populatedProfile =
-      profileLookup && typeof profileLookup.populate === 'function'
-        ? profileLookup.populate(publicMemberTribePopulateOptions())
-        : profileLookup;
-    const profilePending =
-      // Stryker disable next-line ConditionalExpression,StringLiteral: a Mongoose query is thenable, so Promise.resolve settles it like exec() does
-      populatedProfile && typeof populatedProfile.exec === 'function'
-        ? populatedProfile.exec()
-        : populatedProfile;
-    // Stryker disable next-line ArrowFunction: undefined and null both answer not found
-    const profile = await Promise.resolve(profilePending).catch(() => null);
-    if (!profile) {
-      res
-        .status(404)
-        .send({ message: errorService.getErrorMessageByKey('not-found') });
-      return;
-    }
-    const { isAdmin, isOwnProfile, isBannedProfile, isBlocked } =
-      classifyPermission(authenticatedUser, profile);
-    if (
-      !isAdmin &&
-      !isOwnProfile &&
-      (isBlocked ||
-        ((!profile.public || isBannedProfile) && !isSupportProfileRead(req)))
-    ) {
-      res
-        .status(404)
-        .send({ message: errorService.getErrorMessageByKey('not-found') });
-      return;
-    }
-    const sanitizedProfile = service.sanitizeProfile(
-      profile,
-      authenticatedUser,
-    )!;
-    sanitizedProfile.nostrAddress = getPublicNip05Address(
-      profile,
-      sanitizedProfile.nostrNpub,
-    );
-    // The email selection is only used to check NIP-05 eligibility.
-    Reflect.deleteProperty(sanitizedProfile, 'email');
-    req.profile = sanitizedProfile;
-    await new Promise<void>(resolve => {
-      readReplyStats(profile._id, Date.now(), (err, stats) => {
-        // Stryker disable next-line ConditionalExpression: the stats service passes no stats with an error, and picking from undefined assigns nothing
-        if (!err)
-          Object.assign(
-            sanitizedProfile,
-            pick(stats!, ['replyRate', 'replyTime']),
-          );
-        resolve();
-      });
-    });
-    next();
+  const profileLookup = User.findOne(
+    {
+      // Stryker disable next-line MethodExpression: Mongoose lowercases username filters itself (lowercase: true)
+      username: username.toLowerCase(),
+    },
+    service.userProfileFields + ' roles public blocked email',
+  );
+  const populatedProfile =
+    profileLookup && typeof profileLookup.populate === 'function'
+      ? profileLookup.populate(publicMemberTribePopulateOptions())
+      : profileLookup;
+  const profilePending =
+    // Stryker disable next-line ConditionalExpression,StringLiteral: a Mongoose query is thenable, so Promise.resolve settles it like exec() does
+    populatedProfile && typeof populatedProfile.exec === 'function'
+      ? populatedProfile.exec()
+      : populatedProfile;
+  // Stryker disable next-line ArrowFunction: undefined and null both answer not found
+  const profile = await Promise.resolve(profilePending).catch(() => null);
+  if (!profile) {
+    res
+      .status(404)
+      .send({ message: errorService.getErrorMessageByKey('not-found') });
+    return;
   }
-  readProfile().catch(next);
+  const { isAdmin, isOwnProfile, isBannedProfile, isBlocked } =
+    classifyPermission(authenticatedUser, profile);
+  if (
+    !isAdmin &&
+    !isOwnProfile &&
+    (isBlocked ||
+      ((!profile.public || isBannedProfile) && !isSupportProfileRead(req)))
+  ) {
+    res
+      .status(404)
+      .send({ message: errorService.getErrorMessageByKey('not-found') });
+    return;
+  }
+  const sanitizedProfile = service.sanitizeProfile(profile, authenticatedUser)!;
+  sanitizedProfile.nostrAddress = getPublicNip05Address(
+    profile,
+    sanitizedProfile.nostrNpub,
+  );
+  // The email selection is only used to check NIP-05 eligibility.
+  Reflect.deleteProperty(sanitizedProfile, 'email');
+  req.profile = sanitizedProfile;
+  await new Promise<void>(resolve => {
+    readReplyStats(profile._id, Date.now(), (err, stats) => {
+      // Stryker disable next-line ConditionalExpression: the stats service passes no stats with an error, and picking from undefined assigns nothing
+      if (!err)
+        Object.assign(
+          sanitizedProfile,
+          pick(stats!, ['replyRate', 'replyTime']),
+        );
+      resolve();
+    });
+  });
+  next();
 };
 
 /**
@@ -1180,7 +1176,7 @@ function sendInvalidJoinReason(res: ProfileResponse) {
   });
 }
 
-function changeTribeMembership(
+async function changeTribeMembership(
   updateCircleCount: UpdateCircleCount,
   req: ProfileRequest,
   res: ProfileResponse,
@@ -1211,7 +1207,7 @@ function changeTribeMembership(
   if (joinReason === null) {
     return sendInvalidJoinReason(res);
   }
-  async function change(): Promise<void> {
+  try {
     const tribe = await new Promise<CircleCountRecord | null | undefined>(
       resolve => {
         updateCircleCount(tribeId!, isJoining ? 1 : -1, true, (_err, tribe) => {
@@ -1267,12 +1263,11 @@ function changeTribeMembership(
         });
       },
     );
-  }
-  change().catch(() =>
+  } catch {
     res.status(400).send({
       message: isJoining ? 'Failed to join tribe.' : 'Failed to leave tribe.',
-    }),
-  );
+    });
+  }
 }
 
 /** Join tribe. */
@@ -1323,30 +1318,28 @@ service.leaveTribe = function (updateCircleCount, req, res) {
 /**
  * Get user's tribes
  */
-service.getUserMemberships = function (req, res) {
+service.getUserMemberships = async function (req, res) {
   if (!req.user) {
     return errorService.sendForbidden(res);
   }
-  // Stryker disable next-line StringLiteral: the projection only narrows the lookup; the response only reads member
-  User.findById(req.user._id, 'member')
-    .populate(publicMemberTribePopulateOptions())
-    .exec()
-    .then(
-      function (profile: UserServerDocument | null) {
-        return res.send(profile!.member || []);
-      },
-      function () {
-        return res.status(400).send({
-          message: 'Failed to get list of tribes.',
-        });
-      },
-    );
+  let profile: UserServerDocument | null;
+  try {
+    // Stryker disable next-line StringLiteral: the projection only narrows the lookup; the response only reads member
+    profile = await User.findById(req.user._id, 'member')
+      .populate(publicMemberTribePopulateOptions())
+      .exec();
+  } catch {
+    return res.status(400).send({
+      message: 'Failed to get list of tribes.',
+    });
+  }
+  return res.send(profile!.member || []);
 };
 
 /**
  * Remove push registration
  */
-service.removePushRegistration = function (req, res) {
+service.removePushRegistration = async function (req, res) {
   if (!req.user) {
     return errorService.sendForbidden(res);
   }
@@ -1359,30 +1352,27 @@ service.removePushRegistration = function (req, res) {
       },
     },
   };
-  // Stryker disable next-line ObjectLiteral: the sanitized response omits push registrations and Mongoose ignores safe, so the returned version does not matter
-  User.findByIdAndUpdate(user._id, query, {
-    // Stryker disable next-line BooleanLiteral: Mongoose ignores the legacy safe option
-    safe: true,
-    // @link http://stackoverflow.com/a/4975054/1984644
-    // Stryker disable next-line BooleanLiteral: the sanitized response omits push registrations, so the pre-update document answers the same
-    new: true, // get the updated document in return
-  })
-    .exec()
-    .then(
-      function (user: UserServerDocument | null) {
-        return res.send({
-          message: 'Removed registration.',
-          user: service.sanitizeOwnProfile(user),
-        });
-      },
-      function (err: Error) {
-        return res.status(400).send({
-          message:
-            errorService.getErrorMessage(err) ||
-            'Failed to remove registration, please try again.',
-        });
-      },
-    );
+  let updated: UserServerDocument | null;
+  try {
+    // Stryker disable next-line ObjectLiteral: the sanitized response omits push registrations and Mongoose ignores safe, so the returned version does not matter
+    updated = await User.findByIdAndUpdate(user._id, query, {
+      // Stryker disable next-line BooleanLiteral: Mongoose ignores the legacy safe option
+      safe: true,
+      // @link http://stackoverflow.com/a/4975054/1984644
+      // Stryker disable next-line BooleanLiteral: the sanitized response omits push registrations, so the pre-update document answers the same
+      new: true, // get the updated document in return
+    }).exec();
+  } catch (err) {
+    return res.status(400).send({
+      message:
+        errorService.getErrorMessage(err as Error) ||
+        'Failed to remove registration, please try again.',
+    });
+  }
+  return res.send({
+    message: 'Removed registration.',
+    user: service.sanitizeOwnProfile(updated),
+  });
 };
 
 /**
@@ -1536,11 +1526,7 @@ service.search = async function (findSearchConnectionIds, req, res, next) {
 
   let connectionIds: mongoose.Types.ObjectId[] | undefined;
   if (req.query.connectionsOnly === 'true') {
-    try {
-      connectionIds = await findSearchConnectionIds(user._id);
-    } catch (error) {
-      return next(error);
-    }
+    connectionIds = await findSearchConnectionIds(user._id);
   }
 
   const memberMatch = {
@@ -1584,33 +1570,27 @@ service.search = async function (findSearchConnectionIds, req, res, next) {
   );
   const offerStages = getMemberSearchOfferStages(req.query, user);
   if (offerStages.length) {
-    try {
-      const users = await User.aggregate<Omit<UserServerRecord, 'blocked'>>([
-        { $match: { ...memberMatch, blocked: { $ne: user._id } } },
-        ...offerStages,
-        { $sort: { score: { $meta: 'textScore' } } },
-        { $skip: req.skip },
-        { $limit: limit },
-        {
-          $project: {
-            ...Object.fromEntries(
-              service.userSearchProfileFields
-                .split(' ')
-                .map(field => [field, 1]),
-            ),
-            score: { $meta: 'textScore' },
-          },
+    const users = await User.aggregate<Omit<UserServerRecord, 'blocked'>>([
+      { $match: { ...memberMatch, blocked: { $ne: user._id } } },
+      ...offerStages,
+      { $sort: { score: { $meta: 'textScore' } } },
+      { $skip: req.skip },
+      { $limit: limit },
+      {
+        $project: {
+          ...Object.fromEntries(
+            service.userSearchProfileFields.split(' ').map(field => [field, 1]),
+          ),
+          score: { $meta: 'textScore' },
         },
-      ])
-        .option({ maxTimeMS: 2000 })
-        .exec();
-      return res.json(users);
-    } catch (error) {
-      return next(error);
-    }
+      },
+    ])
+      .option({ maxTimeMS: 2000 })
+      .exec();
+    return res.json(users);
   }
 
-  User.find(memberMatch, {
+  const users = await User.find(memberMatch, {
     score: {
       $meta: 'textScore',
     },
@@ -1627,17 +1607,10 @@ service.search = async function (findSearchConnectionIds, req, res, next) {
     // skip to the page, automatically handles invalid page number
     .skip(req.skip)
     .maxTimeMS(2000)
-    .exec()
-    .then(
-      function (users) {
-        /** filter ones that have blocked me */
-        const filterFnc = createBlockingUserFilter(req.user!);
-        return res.send(filterFnc(users));
-      },
-      function (err) {
-        return next(err);
-      },
-    );
+    .exec();
+  /** filter ones that have blocked me */
+  const filterFnc = createBlockingUserFilter(req.user!);
+  return res.send(filterFnc(users));
 };
 export default service;
 /** @esmNamed */

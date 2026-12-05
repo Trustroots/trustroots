@@ -1,7 +1,6 @@
 /** Public roster of current Trustroots greeters. */
 import mongoose from 'mongoose';
 import type { Request, Response } from 'express';
-import errorService from './../../../core/server/services/error.server.service.mts';
 import type { UserServerRecord } from '../../../users/server/models/user.server.types.mts';
 
 interface Greeter {
@@ -10,34 +9,28 @@ interface Greeter {
   displayName?: string;
 }
 
-type GreeterResponse = { greeters: Greeter[] } | { message: string };
+type GreeterResponse = { greeters: Greeter[] };
 const User = mongoose.model<UserServerRecord>('User');
 
 /** @esmNamed */
-export const list = (
+export const list = async (
   _req: Pick<Request, never>,
   res: Response<GreeterResponse>,
-): void => {
-  User.find<Pick<UserServerRecord, '_id' | 'username' | 'displayName'>>({
+): Promise<void> => {
+  const users = await User.find<
+    Pick<UserServerRecord, '_id' | 'username' | 'displayName'>
+  >({
     public: true,
     roles: { $all: ['welcome-team'], $nin: ['suspended', 'shadowban'] },
   })
     .select('username displayName')
     .sort('displayName username')
-    .limit(500)
-    .then(
-      users => {
-        res.send({
-          greeters: users.map(({ _id, username, displayName }) => ({
-            _id,
-            username,
-            displayName,
-          })),
-        });
-      },
-      err =>
-        res.status(500).send({
-          message: errorService.getErrorMessage(err),
-        }),
-    );
+    .limit(500);
+  res.send({
+    greeters: users.map(({ _id, username, displayName }) => ({
+      _id,
+      username,
+      displayName,
+    })),
+  });
 };

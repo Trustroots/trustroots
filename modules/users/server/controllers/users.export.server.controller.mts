@@ -78,7 +78,6 @@ interface UserExportService {
     >,
     req: ExportRequest,
     res: Response,
-    next: NextFunction,
   ): Promise<void>;
   buildExportFilename(username: unknown, exportedAt: Date): string;
   circlesFromProfile(profile: unknown): ExportRecord[];
@@ -245,18 +244,20 @@ function invokeMiddleware<
       send,
       json: send,
     };
-    middleware(
-      req,
-      response as Response,
-      error => {
-        if (error) {
-          reject(error);
-        } else {
-          resolve();
-        }
-      },
-      value,
-    );
+    Promise.resolve(
+      middleware(
+        req,
+        response as Response,
+        error => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve();
+          }
+        },
+        value,
+      ),
+    ).catch(reject);
   });
 }
 
@@ -264,59 +265,54 @@ service.download = async function (
   services,
   req: ExportRequest,
   res: Response,
-  next: NextFunction,
 ): Promise<void> {
-  try {
-    await invokeMiddleware(
-      profiles.userByUsername.bind(null, services.readReplyStats),
-      req,
-      req.user.username,
+  await invokeMiddleware(
+    profiles.userByUsername.bind(null, services.readReplyStats),
+    req,
+    req.user.username,
+  );
+  await invokeMiddleware(services.loadExportContacts, req, req.user._id);
+  const profile = req.profile || {};
+  const [messages, experiences, hostingOffers] = await Promise.all([
+    service.writtenMessages(services.readWrittenMessages, req.user._id),
+    service.writtenExperiences(services.readWrittenExperiences, req.user._id),
+    services.readOwnedOffers(req.user._id),
+  ]);
+  const exportedAt = new Date();
+  const body = canonical.buildSignedPayload({
+    profile,
+    circles: circlesFromProfile(profile),
+    contacts: (req.contacts || []).map(
+      ({ _id, confirmed, created, userFrom, userTo, user }) => ({
+        _id,
+        confirmed,
+        created,
+        userFrom,
+        userTo,
+        user: {
+          _id: user._id,
+          username: user.username,
+          displayName: user.displayName,
+        },
+      }),
+    ),
+    hostingOffers,
+    messages,
+    experiences,
+  });
+  const signature = signing.signPayload(body, {
+    username: req.user.username,
+  });
+  if (!signature) {
+    log(
+      'warn',
+      'Serving an unsigned export because no usable signing key is configured.',
     );
-    await invokeMiddleware(services.loadExportContacts, req, req.user._id);
-    const profile = req.profile || {};
-    const [messages, experiences, hostingOffers] = await Promise.all([
-      service.writtenMessages(services.readWrittenMessages, req.user._id),
-      service.writtenExperiences(services.readWrittenExperiences, req.user._id),
-      services.readOwnedOffers(req.user._id),
-    ]);
-    const exportedAt = new Date();
-    const body = canonical.buildSignedPayload({
-      profile,
-      circles: circlesFromProfile(profile),
-      contacts: (req.contacts || []).map(
-        ({ _id, confirmed, created, userFrom, userTo, user }) => ({
-          _id,
-          confirmed,
-          created,
-          userFrom,
-          userTo,
-          user: {
-            _id: user._id,
-            username: user.username,
-            displayName: user.displayName,
-          },
-        }),
-      ),
-      hostingOffers,
-      messages,
-      experiences,
-    });
-    const signature = signing.signPayload(body, {
-      username: req.user.username,
-    });
-    if (!signature) {
-      log(
-        'warn',
-        'Serving an unsigned export because no usable signing key is configured.',
-      );
-    }
-    res
-      .type('application/json')
-      .attachment(buildExportFilename(req.user.username, exportedAt))
-      .send({ ...body, exportedAt: exportedAt.toISOString(), signature });
-  } catch (error) {
-    next(error);
   }
+  res
+    .type('application/json')
+    .attachment(buildExportFilename(req.user.username, exportedAt))
+    .send({ ...body, exportedAt: exportedAt.toISOString(), signature });
 };
 service.buildExportFilename = buildExportFilename;
 service.circlesFromProfile = circlesFromProfile;

@@ -67,33 +67,34 @@ const service = {} as {
  *
  * @todo Prevent processing duplicate batches.
  */
-service.receiveBatch = function (req, res) {
+service.receiveBatch = async function (req, res) {
   if (!Array.isArray(req.body) || !req.body.length) {
     return res.status(400).send({
       message: errorService.getErrorMessageByKey('bad-request'),
     });
   }
 
-  Promise.all(
-    req.body.map(async (event: SparkpostEvent) => {
-      await new Promise<void>((resolve, reject) => {
-        service.processUnsubscribe(event, error => {
-          if (error) reject(error);
-          else resolve();
+  try {
+    await Promise.all(
+      req.body.map(async (event: SparkpostEvent) => {
+        await new Promise<void>((resolve, reject) => {
+          service.processUnsubscribe(event, error => {
+            if (error) reject(error);
+            else resolve();
+          });
         });
-      });
-      // Metrics are best effort; newsletter consent must be persisted first.
-      await new Promise<void>(resolve => {
-        service.processAndSendMetrics(event, () => resolve());
-      });
-    }),
-  ).then(
-    () => res.status(200).end(),
-    () =>
-      res.status(503).send({
-        message: 'Could not process SparkPost unsubscribe events.',
+        // Metrics are best effort; newsletter consent must be persisted first.
+        await new Promise<void>(resolve => {
+          service.processAndSendMetrics(event, () => resolve());
+        });
       }),
-  );
+    );
+  } catch {
+    return res.status(503).send({
+      message: 'Could not process SparkPost unsubscribe events.',
+    });
+  }
+  return res.status(200).end();
 };
 
 /** Persist newsletter opt-outs before acknowledging the provider's batch. */
