@@ -1,4 +1,4 @@
-import { getBootstrapData } from '@/layers/shell/client/bootstrap';
+import { getBootstrapData } from '@/apps/web/src/bootstrap';
 
 describe('React app bootstrap data', () => {
   const bootstrapKeys = [

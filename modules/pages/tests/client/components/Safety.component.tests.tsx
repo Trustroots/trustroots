@@ -2,9 +2,9 @@ import React, { type PropsWithChildren } from 'react';
 import { render, screen } from '@testing-library/react';
 
 import '@/config/client/i18n';
-import { Route } from '@/layers/shell/client/routes/safety';
 import { useAuth } from '@trustroots/core/auth';
 import Safety from '@/modules/pages/client/components/Safety.component';
+import { SafetyPage } from '@/modules/pages/client/route-views';
 import { recordSafetyPageVisit } from '@/modules/users/client/api/users.api';
 
 vi.mock('@trustroots/core/auth', () => ({ useAuth: vi.fn() }));
@@ -101,8 +101,6 @@ describe('<Safety />', () => {
 });
 
 describe('Safety route visit recording', () => {
-  const SafetyPage = Route.options.component!;
-
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(recordSafetyPageVisit).mockResolvedValue(undefined);

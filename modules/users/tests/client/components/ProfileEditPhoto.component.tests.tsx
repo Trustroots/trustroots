@@ -1,13 +1,7 @@
 import React from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { renderWithProviders } from '@/testutils/client/render.testutil';
 import ProfileEditPhoto from '@/modules/users/client/components/ProfileEditPhoto.component';
 import * as usersApi from '@/modules/users/client/api/users.api';
 import type Avatar from '@/modules/users/client/components/Avatar.component';
@@ -58,20 +52,13 @@ function renderPage(overrides: Partial<UserProfile> = {}) {
     displayName: user.displayName,
   };
 
-  return render(
-    <AppProviders
-      analyticsTracker={analytics.tracker}
-      bootstrapData={{
-        env: 'test',
-        isNativeMobileApp: false,
-        settings: { maxUploadSize: 5 * 1024 * 1024 },
-        title: 'Trustroots',
-        user: profile,
-      }}
-    >
-      <ProfileEditPhoto user={profile} />
-    </AppProviders>,
-  );
+  return renderWithProviders(<ProfileEditPhoto user={profile} />, {
+    analyticsTracker: analytics.tracker,
+    bootstrapData: {
+      settings: { maxUploadSize: 5 * 1024 * 1024 },
+      user: profile,
+    },
+  });
 }
 
 function getFileInput(container: ParentNode = document): HTMLInputElement {

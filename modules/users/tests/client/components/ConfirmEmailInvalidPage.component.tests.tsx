@@ -1,24 +1,14 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { renderWithProviders } from '@/testutils/client/render.testutil';
 import ConfirmEmailInvalidPage from '@/modules/users/client/components/ConfirmEmailInvalidPage.component';
 import type { AuthUser } from '@trustroots/core/auth';
 
 function renderPage(user: AuthUser | null) {
-  return render(
-    <AppProviders
-      bootstrapData={{
-        env: 'test',
-        isNativeMobileApp: false,
-        settings: {},
-        title: 'Trustroots',
-        user,
-      }}
-    >
-      <ConfirmEmailInvalidPage />
-    </AppProviders>,
-  );
+  return renderWithProviders(<ConfirmEmailInvalidPage />, {
+    bootstrapData: { user },
+  });
 }
 
 describe('ConfirmEmailInvalidPage', () => {

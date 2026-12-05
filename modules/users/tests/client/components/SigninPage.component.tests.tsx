@@ -1,7 +1,7 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { renderWithProviders } from '@/testutils/client/render.testutil';
 import SigninPage from '@/modules/users/client/components/SigninPage.component';
 import * as authApi from '@/modules/users/client/api/auth.api';
 import { fakeAnalytics } from '@/testutils/client/analytics.testutil';
@@ -39,20 +39,10 @@ const getSession = vi.mocked(authApi.getSession);
 const analytics = fakeAnalytics();
 
 function renderPage(user: { _id: string; username: string } | null = null) {
-  return render(
-    <AppProviders
-      analyticsTracker={analytics.tracker}
-      bootstrapData={{
-        env: 'test',
-        isNativeMobileApp: false,
-        settings: {},
-        title: 'Trustroots',
-        user,
-      }}
-    >
-      <SigninPage />
-    </AppProviders>,
-  );
+  return renderWithProviders(<SigninPage />, {
+    analyticsTracker: analytics.tracker,
+    bootstrapData: { user },
+  });
 }
 
 describe('SigninPage', () => {

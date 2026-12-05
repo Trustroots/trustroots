@@ -395,8 +395,8 @@ Feature modules that own a stateful `client/route-views.tsx` file SHALL expose i
 #### Scenario: Existing caller imports the previous path
 
 - **WHEN** an existing repository caller of the previous core route-helper path is migrated
-- **THEN** they reference `layers/shell/client/routes` directly
-- **AND** no production module needs to import that composition layer
+- **THEN** they reference `apps/web/src/routes` directly
+- **AND** no production module needs to import the web app
 
 #### Scenario: Shell composes a feature route view
 
@@ -440,7 +440,7 @@ The guard SHALL inspect static imports, re-exports, import types, CommonJS impor
 
 ### Requirement: Feature runtime interfaces are independent of shell composition
 
-Feature production modules SHALL obtain bootstrap settings/context hooks and the browser navigation primitive from core-owned implementations without importing `layers/shell`. The shell SHALL compose those interfaces with authentication and query providers while owning window bootstrap reading, routing and layout.
+Feature production modules SHALL obtain bootstrap settings/context hooks and the browser navigation primitive from core-owned implementations without importing `apps/web`. The web app SHALL compose those interfaces with authentication and query providers while owning window bootstrap reading, routing and layout.
 
 Current repository consumers and tooling references SHALL import implementation owners directly. Obsolete core-to-shell re-export files SHALL be removed after their consumers are migrated. State identity, navigation behaviour, client coverage and existing browser journeys SHALL be preserved.
 
@@ -582,7 +582,7 @@ The repository SHALL lint JavaScript and TypeScript with oxlint and format suppo
 
 ### Requirement: Tiered workspace layout
 
-The repository SHALL use pnpm workspaces for feature modules and shared packages. Production imports across the `apps/*`, `layers/*`, `modules/*` and `packages/*` tiers SHALL follow the existing boundary rules. The server and shell layers SHALL compose feature modules. Shared packages SHALL declare dependencies on other shared workspace packages. The web deployment entry points may stay at the repository root.
+The repository SHALL use pnpm workspaces for feature modules and shared packages. Production imports across the `apps/*`, `layers/*`, `modules/*` and `packages/*` tiers SHALL follow the existing boundary rules. The server layer SHALL compose feature modules for the server, and `apps/web` SHALL compose them for the web client: its TanStack Start routes, router, providers and layout live in `apps/web/src`, next to the web build config. Shared packages SHALL declare dependencies on other shared workspace packages. The web server and worker entry points may stay at the repository root.
 
 #### Scenario: Package imports a higher tier
 
@@ -593,6 +593,11 @@ The repository SHALL use pnpm workspaces for feature modules and shared packages
 
 - **WHEN** a module imports another module that is not listed as a `workspace:*` dependency in its `package.json`
 - **THEN** the module graph or manifest check fails in CI
+
+#### Scenario: Module test needs the app's providers
+
+- **WHEN** a module component test needs bootstrap, analytics, query or auth context
+- **THEN** it renders through `renderWithProviders` from `testutils/client` without importing `apps/web`
 
 ### Requirement: Module dependencies are declared and ratcheted
 
@@ -614,7 +619,7 @@ The repository SHALL provide a command that runs lint and client tests for chang
 
 #### Scenario: Contributor changes shell composition or root files
 
-- **WHEN** a contributor changes a file outside recognised module workspace packages, including `layers/shell`
+- **WHEN** a contributor changes a file outside recognised module workspace packages, including `apps/web`
 - **THEN** the affected-only command runs full `pnpm check` and explains the fallback
 
 #### Scenario: Comparison history is unavailable

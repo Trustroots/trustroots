@@ -1,8 +1,8 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import NavigationMenuItem from '@/layers/shell/client/components/NavigationMenuItem';
-import NavigationSubMenuList from '@/layers/shell/client/components/NavigationSubMenuList';
+import NavigationMenuItem from '@/apps/web/src/components/NavigationMenuItem';
+import NavigationSubMenuList from '@/apps/web/src/components/NavigationSubMenuList';
 
 type NavigationSubMenu = React.ComponentProps<
   typeof NavigationSubMenuList

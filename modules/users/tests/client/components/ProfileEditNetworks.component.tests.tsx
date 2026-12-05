@@ -1,13 +1,7 @@
 import React from 'react';
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { renderWithProviders } from '@/testutils/client/render.testutil';
 import ProfileEditNetworks from '@/modules/users/client/components/ProfileEditNetworks.component';
 import * as usersApi from '@/modules/users/client/api/users.api';
 import {
@@ -83,20 +77,10 @@ const user: UserProfile = {
 function renderPage(overrides: Partial<UserProfile> = {}) {
   const profile = { ...user, ...overrides };
 
-  return render(
-    <AppProviders
-      analyticsTracker={analytics.tracker}
-      bootstrapData={{
-        env: 'test',
-        isNativeMobileApp: false,
-        settings: {},
-        title: 'Trustroots',
-        user: profile,
-      }}
-    >
-      <ProfileEditNetworks user={profile} />
-    </AppProviders>,
-  );
+  return renderWithProviders(<ProfileEditNetworks user={profile} />, {
+    analyticsTracker: analytics.tracker,
+    bootstrapData: { user: profile },
+  });
 }
 
 describe('ProfileEditNetworks', () => {
