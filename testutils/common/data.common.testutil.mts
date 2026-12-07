@@ -154,12 +154,15 @@ function generateValidUsername(): string {
   return username.length >= 3 ? username : `member${suffix}`.slice(0, 34);
 }
 
+let fixtureEmails = 0;
+
 function generateBaseUser(): Omit<UserFixture, '_id'> {
   return {
     username: generateValidUsername(),
     firstName: faker.person.firstName(),
     lastName: faker.person.lastName(),
-    email: faker.internet.email(),
+    // Random addresses repeat often enough to hit the unique index in CI.
+    email: faker.internet.email().replace('@', `.${++fixtureEmails}@`),
     languages: [],
   };
 }
