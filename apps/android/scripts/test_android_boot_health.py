@@ -124,6 +124,29 @@ elif args[:3] == ['shell', 'dumpsys', 'window']:
         self.assertNotIn("reboot\n", self.calls.read_text())
         self.assertTrue((self.diagnostics / "window.txt").exists())
 
+    def test_fresh_emulator_retry_reboots_once_instead_of_requesting_another(self):
+        output = self.root / "step-output"
+        self.environment["ANDROID_BOOT_RETRY_OUTPUT"] = str(output)
+        self.environment["ANDROID_EMULATOR_ATTEMPT"] = "retry"
+        result = self.run_gate("systemui")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertTrue(self.command_marker.exists())
+        self.assertEqual(1, self.calls.read_text().splitlines().count("reboot"))
+        self.assertFalse(output.exists())
+
+    def test_fresh_emulator_retry_still_fails_when_the_launcher_anr_returns(self):
+        output = self.root / "step-output"
+        self.environment["ANDROID_BOOT_RETRY_OUTPUT"] = str(output)
+        self.environment["ANDROID_EMULATOR_ATTEMPT"] = "retry"
+        self.adb.write_text(self.adb.read_text().replace(" and not rebooted", ""))
+        self.adb.chmod(0o755)
+        result = self.run_gate("systemui")
+        self.assertEqual(1, result.returncode)
+        self.assertFalse(self.command_marker.exists())
+        self.assertEqual(1, self.calls.read_text().splitlines().count("reboot"))
+        self.assertFalse(output.exists())
+        self.assertIn("returned after the single recovery reboot", result.stderr)
+
     def test_ci_does_not_request_a_retry_for_instrumentation_failure(self):
         output = self.root / "step-output"
         self.environment["ANDROID_BOOT_RETRY_OUTPUT"] = str(output)

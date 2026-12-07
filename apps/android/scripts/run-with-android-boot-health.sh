@@ -72,7 +72,11 @@ else
 fi
 
 if [[ "$health" == boot-ui ]]; then
-  if [[ -n "${ANDROID_BOOT_RETRY_OUTPUT:-}" ]]; then
+  # The first CI attempt asks for one fresh emulator. That retry is the last
+  # attempt CI will start. The API 36 default image repeats the launcher ANR
+  # (the unlock key arrives before the home screen has focus), so the retry
+  # must reboot this emulator once instead of requesting another that never starts.
+  if [[ -n "${ANDROID_BOOT_RETRY_OUTPUT:-}" && "${ANDROID_EMULATOR_ATTEMPT:-}" != retry ]]; then
     printf 'retry_fresh_emulator=true\n' >> "$ANDROID_BOOT_RETRY_OUTPUT"
     fail_with_diagnostics 1 'A boot-time Android System UI or launcher ANR was detected before tests.'
   fi
