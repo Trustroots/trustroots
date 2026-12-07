@@ -641,6 +641,31 @@ test.describe('rendered search map feature coverage', () => {
     await captureSection(container, 'leaflet-map-mobile');
   });
 
+  test('opening a map pin shows when the member was last online and their reply rate', async ({
+    page,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'search.map', [
+      'Selecting a pin shows the member’s last-seen information and reply rate.',
+    ]);
+    await page.route('**/api/users/e2e-seeded-berlin', route =>
+      route.fulfill({
+        json: {
+          _id: '665000000000000000000001',
+          username: 'e2e-seeded-berlin',
+          displayName: 'Berlin Host',
+          seen: new Date(Date.now() - 3_600_000).toISOString(),
+          replyRate: '75%',
+        },
+      }),
+    );
+    await page.goto('/search');
+    await expectCentreHostPinPreservesZoom(page);
+
+    const offer = page.getByRole('link', { name: /Berlin Host/ });
+    await expect(offer.getByText(/^Online /)).toBeVisible();
+    await expect(offer.getByText('Reply rate 75%.')).toBeVisible();
+  });
+
   test('search map recentres after selecting a city on mobile', async ({
     page,
   }, testInfo) => {

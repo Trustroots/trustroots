@@ -6,6 +6,7 @@ import React, {
   useState,
 } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { Button } from '@trustroots/ui/Button';
 import { ButtonGroup } from '@trustroots/ui/ButtonGroup';
 
@@ -25,6 +26,7 @@ import {
 import useCityHosts from '../hooks/use-city-hosts';
 import type { SearchResultOffer } from './SearchSidebarResults.component';
 import { get as getCircle } from '@/modules/tribes/client/api/tribes.api';
+import { fetch as fetchProfile } from '@/modules/users/client/api/users.api';
 import {
   fetchLocationSuggestions,
   locatePlace,
@@ -141,6 +143,20 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     parseLocationQuery(routeParams.location),
   );
   const onlineInPast6Months = filters.seen?.months === 6;
+  const selectedMember = offer?.user.username;
+  const { data: offerActivity } = useQuery({
+    queryKey: ['profile', selectedMember, 'map-activity', user?._id],
+    queryFn:
+      isUserPublic && isSidebarOpen && !isLoadingOffer && selectedMember
+        ? async () => {
+            const { seen, replyRate } = await fetchProfile(selectedMember);
+            return { seen, replyRate };
+          }
+        : skipToken,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
 
   const cityFilters = JSON.stringify({
     tribes: filters.tribes,
@@ -699,6 +715,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
             filters={filters}
             isLoadingOffer={isLoadingOffer}
             offer={offer}
+            offerActivity={offerActivity}
             offers={visibleOffers}
             onOfferSelect={selectedOffer => {
               const properties = visibleOfferProperties.current.find(

@@ -14,6 +14,7 @@ type SearchSidebarResultsPassthrough = Pick<
   | 'isLoadingOffer'
   | 'isLoadingOffers'
   | 'offer'
+  | 'offerActivity'
   | 'offers'
   | 'onBackToOffers'
   | 'onCloseSidebar'
