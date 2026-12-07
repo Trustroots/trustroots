@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 import type {
   AdminExperienceChangeDecision,
@@ -11,38 +11,34 @@ import type {
 export async function findExperiences(
   username: string,
 ): Promise<AdminExperienceChangeSearchExperience[]> {
-  const { data } = await axios.get<AdminExperienceChangeSearchExperience[]>(
+  return api.get<AdminExperienceChangeSearchExperience[]>(
     '/api/admin/experiences',
     { params: { username } },
   );
-  return data;
 }
 
 export async function issueLink(
   id: string,
   memberId: string,
 ): Promise<AdminExperienceChangeLink> {
-  const { data } = await axios.post<AdminExperienceChangeLink>(
+  return api.post<AdminExperienceChangeLink>(
     `/api/admin/experiences/${id}/change-links`,
     { memberId },
   );
-  return data;
 }
 
 export async function listRequests(): Promise<AdminExperienceChangeRequest[]> {
-  const { data } = await axios.get<AdminExperienceChangeRequest[]>(
+  return api.get<AdminExperienceChangeRequest[]>(
     '/api/admin/experience-change-requests',
   );
-  return data;
 }
 
 export async function decide(
   id: string,
   decision: AdminExperienceChangeDecision,
 ): Promise<AdminExperienceChangeDecisionResult> {
-  const { data } = await axios.post<AdminExperienceChangeDecisionResult>(
+  return api.post<AdminExperienceChangeDecisionResult>(
     `/api/admin/experience-change-requests/${id}/decision`,
     { decision },
   );
-  return data;
 }

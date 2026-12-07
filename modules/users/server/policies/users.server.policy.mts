@@ -37,7 +37,7 @@ const authoriseRoute = createRouteAuthorisation({
   '/api/users/passkeys/:id': { user: ['delete'] },
   '/api/users/accounts/:provider': { user: ['delete'] },
   '/api/users/memberships': { user: read },
-  '/api/users/memberships/:tribeId': { user: ['post', 'delete'] },
+  '/api/users/memberships/:tribeId': { user: ['post', 'patch', 'delete'] },
   '/api/users/push/registrations': { user: ['post'] },
   '/api/users/push/registrations/:token': { user: ['delete'] },
   '/api/users/unified-push': { user: ['get', 'post', 'delete'] },

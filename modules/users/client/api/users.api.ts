@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import axios, { api } from '@trustroots/core/http-client';
 import type {
   MiniProfile,
   OwnProfile,
@@ -14,10 +14,10 @@ export async function recordSafetyPageVisit(): Promise<void> {
 }
 
 export async function nostrChallenge(nostrNpub: string) {
-  const { data } = await axios.post<{
+  const { event } = await api.post<{
     event: import('nostr-tools').EventTemplate;
   }>('/api/users/nostr/challenge', { nostrNpub });
-  return data.event;
+  return event;
 }
 
 export interface PasswordChangeResult {
@@ -35,26 +35,20 @@ export interface ChangePasswordInput {
 }
 
 export async function update(data: UserUpdate): Promise<OwnProfile> {
-  const { data: user } = await axios.put<OwnProfile>('/api/users', data);
-  return user;
+  return api.put<OwnProfile>('/api/users', data);
 }
 
 export async function fetch(
   username: string,
 ): Promise<PublicProfile | OwnProfile> {
   // 404 is a removed, blocked or unknown member; profiles and threads show that.
-  const { data: user } = await axios.get<PublicProfile | OwnProfile>(
-    `/api/users/${username}`,
-    { expectedStatuses: [404] },
-  );
-  return user;
+  return api.get<PublicProfile | OwnProfile>(`/api/users/${username}`, {
+    expectedStatuses: [404],
+  });
 }
 
 export async function fetchMini(userId: string): Promise<MiniProfile> {
-  const { data: user } = await axios.get<MiniProfile>(
-    `/api/users/mini/${userId}`,
-  );
-  return user;
+  return api.get<MiniProfile>(`/api/users/mini/${userId}`);
 }
 
 export async function uploadAvatar(file: File): Promise<void> {
@@ -70,12 +64,11 @@ export async function changePassword({
   newPassword,
   verifyPassword,
 }: ChangePasswordInput): Promise<PasswordChangeResult> {
-  const { data } = await axios.post('/api/users/password', {
+  return api.post('/api/users/password', {
     currentPassword,
     newPassword,
     verifyPassword,
   });
-  return data;
 }
 
 export async function resendEmailConfirmation(): Promise<void> {
@@ -85,24 +78,19 @@ export async function resendEmailConfirmation(): Promise<void> {
 export async function cancelEmailChange(
   newEmail: string,
 ): Promise<{ currentEmail: string }> {
-  const { data } = await axios.post('/api/auth/cancel-email-change', {
+  return api.post('/api/auth/cancel-email-change', {
     newEmail,
   });
-  return data;
 }
 
 export async function removeProfile(): Promise<ProfileRemovalResult> {
-  const { data } = await axios.delete('/api/users');
-  return data;
+  return api.delete('/api/users');
 }
 
 export async function removeSocialAccount(
   provider: string,
 ): Promise<ClientOwnProfile> {
-  const { data } = await axios.delete<ClientOwnProfile>(
-    `/api/users/accounts/${provider}`,
-  );
-  return data;
+  return api.delete<ClientOwnProfile>(`/api/users/accounts/${provider}`);
 }
 
 export interface ProfileRemovalStatus {
@@ -110,15 +98,9 @@ export interface ProfileRemovalStatus {
 }
 
 export async function getProfileRemovalStatus(): Promise<ProfileRemovalStatus> {
-  const { data } = await axios.get<ProfileRemovalStatus>(
-    '/api/users/removal/pending',
-  );
-  return data;
+  return api.get<ProfileRemovalStatus>('/api/users/removal/pending');
 }
 
 export async function cancelProfileRemoval(): Promise<ProfileRemovalStatus> {
-  const { data } = await axios.delete<ProfileRemovalStatus>(
-    '/api/users/removal/pending',
-  );
-  return data;
+  return api.delete<ProfileRemovalStatus>('/api/users/removal/pending');
 }

@@ -428,3 +428,101 @@ The native iOS inbox SHALL offer a Search action after a successful load with no
 - **WHEN** a member opens the native iOS inbox and it loads successfully with no conversations
 - **THEN** the inbox displays a Search button
 - **AND** selecting the button opens the Search tab
+
+### Requirement: Conversation member location
+
+The desktop conversation summary SHALL show the other member's profile location
+where they live, when available, and omit it when blank.
+
+#### Scenario: Other member has a profile location
+
+- **WHEN** a member opens a conversation on desktop and the other member has
+  specified where they live on their profile
+- **THEN** the conversation summary displays the other member's location
+
+#### Scenario: Other member has no profile location
+
+- **WHEN** a member opens a conversation on desktop and the other member has
+  left their living location blank
+- **THEN** the conversation summary omits the location
+
+### Requirement: Conversation member offer map
+
+The desktop conversation summary SHALL show the same approximate hosting or meeting area as the other member's profile when available to the viewer.
+
+#### Scenario: An offer area is available
+
+- **WHEN** a member with a public profile opens a desktop conversation with another member they have not blocked
+- **AND** the other member's offer provides a location and allows hosting or meeting
+- **THEN** the summary displays the profile offer map with the appropriate approximate location label
+
+#### Scenario: An offer area is unavailable
+
+- **WHEN** the other member's offer provides no visible hosting or meeting area
+- **THEN** the summary omits the map and continues to display any living-location text
+
+### Requirement: Shared relationship meeting answers
+
+The conversation SHALL accept a confirmation or withdrawal from each participant independently. An explicit answer belongs to that participant. When both participants have a published, non-removed Experience recording that they met, each Experience counts as its author's confirmation until they explicitly set an answer. One Experience on its own does not confirm either participant. Hosting or being hosted, without both recording met, does not confirm a meeting. The conversation and both participants’ contact lists SHALL show the meeting badge only once both have confirmed.
+
+#### Scenario: Both members published that they met
+
+- **WHEN** both participants have a published Experience recording met, and neither has set an explicit answer
+- **THEN** both see the meeting badge
+
+#### Scenario: Only one member published that they met
+
+- **WHEN** only one participant has a published Experience recording met
+- **AND** the other participant confirms in the conversation
+- **THEN** the meeting badge stays hidden
+- **AND** the Experience author is not treated as having confirmed
+
+#### Scenario: Member recognises a contact
+
+- **WHEN** each participant has explicitly confirmed
+- **THEN** both see the meeting badge
+
+#### Scenario: Member gives private message feedback
+
+- **WHEN** either member gives feedback on message tone
+- **THEN** the interface explains that only the author, admins and support can see that answer
+
+#### Scenario: Non-participant access
+
+- **WHEN** a member without a conversation requests or updates the confirmation for that pair
+- **THEN** the API rejects the request
+
+#### Scenario: Another member views the relationship
+
+- **WHEN** a third party opens a participant’s contact list
+- **THEN** the mutual meeting badge is visible if the viewer and both participants are unrestricted and neither participant has a block in either direction with the viewer. Pending confirmations remain private.
+
+#### Scenario: An Experience does not record a mutual meeting
+
+- **WHEN** a meeting Experience is unpublished, removed, or does not record met
+- **THEN** it does not count towards either participant’s confirmation
+
+#### Scenario: Either member withdraws
+
+- **WHEN** a member withdraws an answer
+- **THEN** the shared badge disappears, their peer retains their own answer, and either member can confirm again
+
+### Requirement: Confirm meeting checkbox changes
+
+The web conversation SHALL ask members to confirm a change when they check or uncheck the meeting checkbox. It SHALL retain the existing answer until the member confirms the change.
+
+#### Scenario: Member checks or unchecks the meeting checkbox
+
+- **WHEN** a member toggles the meeting checkbox
+- **THEN** a dialog asks them to confirm the proposed change
+- **AND** the conversation saves the change only if the member confirms
+
+#### Scenario: Member dismisses the meeting dialog
+
+- **WHEN** a member cancels or dismisses the confirmation dialog
+- **THEN** the checkbox retains its previous value and no change is saved
+
+#### Scenario: Only one member has confirmed
+
+- **WHEN** a member has confirmed and the other participant has yet to confirm
+- **THEN** the conversation tells the confirming member that it is awaiting the other participant’s confirmation

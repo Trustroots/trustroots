@@ -23,6 +23,8 @@ import type {
 const User = mongoose.model('User') as unknown as UserModel;
 const Message = mongoose.model('Message') as MessageModel;
 const Thread = mongoose.model('Thread') as ThreadModel;
+const Experience = mongoose.model('Experience');
+const Relationship = mongoose.model('Relationship');
 
 /**
  * Globals
@@ -325,6 +327,10 @@ describe('Message CRUD tests', function () {
       agent.get('/api/messages').expect(200),
       agent.get('/api/messages-count').expect(200),
     ]);
+    await agent
+      .get('/api/messages/' + userFromId + '/met-in-real-life')
+      .expect(404)
+      .expect({ message: 'Conversation not found.' });
     threadResponse.body.should.be.empty();
     inboxResponse.body.should.be.empty();
     unreadResponse.body.unread.should.equal(0);
@@ -1408,5 +1414,141 @@ describe('Message CRUD tests', function () {
         throw saveErr;
       },
     );
+  });
+
+  it('keeps the real-life meeting checkbox private to each participant', async function () {
+    await agent.post('/api/auth/signin').send(credentials).expect(200);
+    await agent.get('/api/messages/not-an-id/met-in-real-life').expect(400);
+    await agent
+      .get(
+        '/api/messages/' + new mongoose.Types.ObjectId() + '/met-in-real-life',
+      )
+      .expect(404);
+    await agent.post('/api/messages').send(message).expect(200);
+
+    const markerUrl = '/api/messages/' + userToId + '/met-in-real-life';
+    await agent
+      .get(markerUrl)
+      .expect(200)
+      .expect({ confirmedByMe: false, metInRealLife: false });
+    const confirmMeeting = () =>
+      agent.put(markerUrl).send({ metInRealLife: true });
+    const [firstMember, secondMember] = [userFromId, userToId]
+      .map(String)
+      .sort();
+    const pair = { firstMember, secondMember };
+
+    const update = sinon
+      .stub(Relationship, 'updateOne')
+      .throws(new Error('Write unavailable'));
+    try {
+      await confirmMeeting().expect(500);
+      should(await Relationship.countDocuments(pair)).equal(0);
+    } finally {
+      update.restore();
+    }
+
+    const confirmSuccessfully = () =>
+      confirmMeeting()
+        .expect(200)
+        .expect({ confirmedByMe: true, metInRealLife: false });
+    await Promise.all([confirmSuccessfully(), confirmSuccessfully()]);
+    const indexes = await Relationship.collection.indexes();
+    should(
+      indexes.find(index => index.name === 'firstMember_1_secondMember_1')
+        ?.unique,
+    ).equal(true);
+    should(await Relationship.countDocuments(pair)).equal(1);
+    await agent
+      .get(markerUrl)
+      .expect(200)
+      .expect({ confirmedByMe: true, metInRealLife: false });
+    await agent
+      .put('/api/messages/' + userToId + '/met-in-real-life')
+      .send({ metInRealLife: 'yes' })
+      .expect(400)
+      .expect({ message: 'metInRealLife must be a boolean.' });
+    await agent
+      .put('/api/messages/' + userToId + '/met-in-real-life')
+      .send({ metInRealLife: false })
+      .expect(200)
+      .expect({ confirmedByMe: false, metInRealLife: false });
+
+    const recipientAgent: TestAgent = request.agent(app);
+    await recipientAgent
+      .post('/api/auth/signin')
+      .send({ username: userTo.username, password: 'password123' })
+      .expect(200);
+    await recipientAgent
+      .get('/api/messages/' + userFromId + '/met-in-real-life')
+      .expect(200)
+      .expect({ confirmedByMe: false, metInRealLife: false });
+  });
+  it('withholds the meeting status when the other participant blocks the viewer', async () => {
+    await agent.post('/api/auth/signin').send(credentials).expect(200);
+    await agent.post('/api/messages').send(message).expect(200);
+    await User.updateOne({ _id: userToId }, { blocked: [userFromId] });
+    const url = '/api/messages/' + userToId + '/met-in-real-life';
+    await agent.get(url).expect(404);
+    await agent.put(url).send({ metInRealLife: true }).expect(404);
+  });
+  it('counts a meeting when both members published that they met', async () => {
+    await agent.post('/api/auth/signin').send(credentials).expect(200);
+    await agent.post('/api/messages').send(message).expect(200);
+    await Experience.create({
+      userFrom: userFromId,
+      userTo: userToId,
+      public: true,
+      interactions: { met: true, guest: false, host: false },
+      recommend: 'unknown',
+    });
+
+    await agent
+      .get('/api/messages/' + userToId + '/met-in-real-life')
+      .expect(200)
+      .expect({ confirmedByMe: false, metInRealLife: false });
+    const recipient = request.agent(app);
+    await recipient
+      .post('/api/auth/signin')
+      .send({ username: userTo.username, password: 'password123' })
+      .expect(200);
+    const url = '/api/messages/' + userFromId + '/met-in-real-life';
+    await recipient
+      .get(url)
+      .expect(200)
+      .expect({ confirmedByMe: false, metInRealLife: false });
+    await recipient
+      .put(url)
+      .send({ metInRealLife: true, user: userFromId })
+      .expect(200)
+      .expect({ confirmedByMe: true, metInRealLife: false });
+    await agent
+      .get('/api/messages/' + userToId + '/met-in-real-life')
+      .expect(200)
+      .expect({ confirmedByMe: false, metInRealLife: false });
+    await Experience.create({
+      userFrom: userToId,
+      userTo: userFromId,
+      public: true,
+      interactions: { met: true, guest: false, host: false },
+      recommend: 'unknown',
+    });
+    await agent
+      .get('/api/messages/' + userToId + '/met-in-real-life')
+      .expect(200)
+      .expect({ confirmedByMe: true, metInRealLife: true });
+    await recipient
+      .get(url)
+      .expect(200)
+      .expect({ confirmedByMe: true, metInRealLife: true });
+    await agent
+      .put('/api/messages/' + userToId + '/met-in-real-life')
+      .send({ metInRealLife: false })
+      .expect(200)
+      .expect({ confirmedByMe: false, metInRealLife: false });
+    await recipient
+      .get(url)
+      .expect(200)
+      .expect({ confirmedByMe: true, metInRealLife: false });
   });
 });

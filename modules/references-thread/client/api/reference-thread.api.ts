@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 export interface ReferenceThreadData {
   reference: 'yes' | 'no';
@@ -11,17 +11,15 @@ export interface ReferenceAnswer {
 }
 
 export async function get(userTo: string): Promise<ReferenceThreadData | null> {
-  const { data } = await axios.get(`/api/references-thread/${userTo}`);
-  return data;
+  return api.get(`/api/references-thread/${userTo}`);
 }
 
 export async function send(
   answer: 'yes' | 'no',
   userTo: string,
 ): Promise<unknown> {
-  const { data } = await axios.post(`/api/references-thread`, {
+  return api.post(`/api/references-thread`, {
     reference: answer,
     userTo,
   });
-  return data;
 }

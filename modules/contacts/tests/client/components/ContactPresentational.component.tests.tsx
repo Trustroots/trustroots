@@ -27,7 +27,7 @@ describe('<ContactPresentational />', () => {
   it('renders contact name and locations', () => {
     render(
       <ContactPresentational
-        contact={makeContact()}
+        contact={makeContact({ metInRealLife: true })}
         situation="confirmed"
         onClickRemove={() => {}}
       />,
@@ -38,6 +38,7 @@ describe('<ContactPresentational />', () => {
       '/profile/alice',
     );
     expect(screen.getByText('@alice')).toBeVisible();
+    expect(screen.getByText('Met in real life')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Helsinki' })).toHaveAttribute(
       'href',
       '/search?location=Helsinki',
@@ -62,6 +63,7 @@ describe('<ContactPresentational />', () => {
       screen.getByText('Contact request sent and pending.'),
     ).toBeInTheDocument();
     expect(screen.getByText('Revoke Request')).toBeInTheDocument();
+    expect(screen.queryByText('Met in real life')).toBeNull();
   });
 
   it('shows confirm and decline actions for a request the user received', () => {

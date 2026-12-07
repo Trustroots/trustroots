@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 import type {
   ExperienceChangeAccess,
@@ -13,20 +13,17 @@ export async function readAccess(
   id: string,
   secret: string,
 ): Promise<ExperienceChangeAccess> {
-  const { data } = await axios.get<ExperienceChangeAccess>(
-    `${base(id)}/change-access`,
-    { headers: { 'X-Experience-Change-Secret': secret } },
-  );
-  return data;
+  return api.get<ExperienceChangeAccess>(`${base(id)}/change-access`, {
+    headers: { 'X-Experience-Change-Secret': secret },
+  });
 }
 
 export async function readMine(
   id: string,
 ): Promise<ExperienceChangeRequestSummary | null> {
-  const { data } = await axios.get<ExperienceChangeRequestSummary | null>(
+  return api.get<ExperienceChangeRequestSummary | null>(
     `${base(id)}/change-requests/mine`,
   );
-  return data;
 }
 
 export async function submit(
@@ -34,10 +31,9 @@ export async function submit(
   secret: string,
   request: ExperienceChangeSubmission,
 ): Promise<ExperienceChangeSubmissionResult> {
-  const { data } = await axios.post<ExperienceChangeSubmissionResult>(
+  return api.post<ExperienceChangeSubmissionResult>(
     `${base(id)}/change-requests`,
     request,
     { headers: { 'X-Experience-Change-Secret': secret } },
   );
-  return data;
 }

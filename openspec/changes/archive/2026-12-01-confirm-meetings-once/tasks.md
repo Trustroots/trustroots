@@ -1,0 +1,4 @@
+- [x] Enforce one-time confirmation and recognise permitted Experience records.
+- [x] Show the meeting indicator in the thread and the viewer’s contact list.
+- [x] Keep feedback accessible on desktop and mobile.
+- [x] Verify persistence, privacy and the browser flows.

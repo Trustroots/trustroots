@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 import type { AccountActivityPage } from '../../shared/account-activity.js';
 
 export type {
@@ -10,8 +10,7 @@ export type {
 export async function getAccountActivity(
   cursor?: string,
 ): Promise<AccountActivityPage> {
-  const { data } = await axios.get<AccountActivityPage>('/api/users/activity', {
+  return api.get<AccountActivityPage>('/api/users/activity', {
     params: cursor ? { cursor } : undefined,
   });
-  return data;
 }

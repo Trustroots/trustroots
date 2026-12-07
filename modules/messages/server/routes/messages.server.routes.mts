@@ -13,6 +13,11 @@ function register(app: Application): void {
     .all(messagesPolicy.isAllowed)
     .get(messages.thread);
   app
+    .route('/api/messages/:conversationUserId/met-in-real-life')
+    .all(messagesPolicy.isAllowed)
+    .get(messages.metInRealLife)
+    .put(messages.metInRealLife);
+  app
     .route('/api/messages-read')
     .all(messagesPolicy.isAllowed)
     .post(messages.markRead);

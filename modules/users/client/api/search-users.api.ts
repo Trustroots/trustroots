@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 export interface MemberSearchFilters {
   connectionsOnly?: boolean;
@@ -12,7 +12,7 @@ export interface MemberSearchFilters {
 export async function searchUsers(
   query: string,
   filters: MemberSearchFilters | boolean = false,
-): Promise<import('axios').AxiosResponse> {
+) {
   const {
     connectionsOnly,
     types,
@@ -29,7 +29,7 @@ export async function searchUsers(
   if (tribes?.length) params.set('tribes', tribes.join(','));
   if (languages?.length) params.set('languages', languages.join(','));
   const filterQuery = params.toString();
-  return await axios.get(
+  return api.get(
     `/api/users?search=${encodeURIComponent(query)}${filterQuery ? '&' + filterQuery : ''}`,
     {
       timeout: 10000,

@@ -25,7 +25,7 @@ describe('search-users api', () => {
     const result = response([{ _id: 'user-1' }]);
     axiosMock.get.mockResolvedValueOnce(result);
 
-    await expect(searchUsers('alice')).resolves.toBe(result);
+    await expect(searchUsers('alice')).resolves.toBe(result.data);
     expect(axiosMock.get).toHaveBeenCalledWith('/api/users?search=alice', {
       timeout: 10000,
     });

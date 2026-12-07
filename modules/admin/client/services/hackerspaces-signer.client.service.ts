@@ -1,5 +1,5 @@
 import { nip19 } from 'nostr-tools';
-import http from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 
 export interface SigningIdentity {
   publicKey: string;
@@ -20,7 +20,7 @@ export async function fetchSigningIdentity(
     npub: displayNostrKey(publicKey),
   };
   try {
-    const { data } = await http.get('/api/admin/hackerspaces/signer', {
+    const data = await api.get('/api/admin/hackerspaces/signer', {
       params: { publicKey },
     });
     if (typeof data.nip05 === 'string') identity.nip05 = data.nip05;

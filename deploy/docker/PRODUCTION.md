@@ -43,6 +43,17 @@ docker build \
   -t ghcr.io/trustrootsops/trustroots:latest
 ```
 
+## Conversation meeting confirmations
+
+Build the unique member-pair index from the production Compose directory before
+serving traffic on a new deployment.
+
+```bash
+docker compose exec -T webapp node ./bin/db-maintenance/ensure-indexes.mts Relationship
+```
+
+The web app also ensures the index before the first confirmation write.
+
 ## Nostr service identity
 
 The Nostr service identity uses `TRUSTROOTS_NOSTR_SERVICE_NSEC` in the webapp

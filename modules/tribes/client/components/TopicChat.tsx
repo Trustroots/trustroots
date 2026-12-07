@@ -4,7 +4,7 @@ import type { Event } from 'nostr-tools';
 import { Button } from '@trustroots/ui/Button';
 import { Input } from '@trustroots/ui/Input';
 import { useTranslation } from 'react-i18next';
-import http from '@trustroots/core/http-client';
+import { api } from '@trustroots/core/http-client';
 import type { UserProfile } from '@/modules/users/client/types';
 import { MAX_CHAT_LENGTH, type ChatRoom } from '../../shared/circle-chat';
 import useCircleProfileUsernames from '../hooks/useCircleProfileUsernames';
@@ -58,8 +58,7 @@ export default function TopicChat({
   const chat = useQuery({
     queryKey,
     enabled: canUseChat,
-    queryFn: async ({ signal }) =>
-      (await http.get<ChatSnapshot>(url, { signal })).data,
+    queryFn: ({ signal }) => api.get<ChatSnapshot>(url, { signal }),
     refetchInterval: 10_000,
     retry: false,
   });
@@ -80,7 +79,7 @@ export default function TopicChat({
     setSending(true);
     setSendError(false);
     try {
-      const { data: posted } = await http.post<Event>(url, {
+      const posted = await api.post<Event>(url, {
         content,
         channel,
       });

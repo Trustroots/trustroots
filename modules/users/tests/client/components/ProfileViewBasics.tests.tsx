@@ -59,6 +59,49 @@ describe('<ProfileViewBasics />', () => {
     },
   );
 
+  it('shows Mastodon when it is the only network and removes it when cleared', () => {
+    const mastodonProfileUrl = 'https://social.example.org/@fictional_member';
+    const { rerender } = render(
+      <ProfileViewBasics profile={makeProfile({ mastodonProfileUrl })} />,
+    );
+    const link = screen.getByRole('link', { name: 'Mastodon' });
+    expect(link).toHaveAttribute('href', mastodonProfileUrl);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    rerender(
+      <ProfileViewBasics profile={makeProfile({ mastodonProfileUrl: '' })} />,
+    );
+    expect(
+      screen.queryByRole('link', { name: 'Mastodon' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders Matrix as a link and Signal as plain text, including when either is the only contact', () => {
+    const matrixUserId = '@alice:example.org';
+    const signalUsername = 'alice.42';
+    const { rerender } = render(
+      <ProfileViewBasics profile={makeProfile({ matrixUserId })} />,
+    );
+    const link = screen.getByRole('link', {
+      name: 'Matrix: @alice:example.org',
+    });
+    expect(link).toHaveAttribute(
+      'href',
+      'https://matrix.to/#/%40alice%3Aexample.org',
+    );
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+
+    rerender(<ProfileViewBasics profile={makeProfile({ signalUsername })} />);
+    const signal = screen.getByText('Signal: alice.42');
+    expect(signal).toBeVisible();
+    expect(signal.closest('a')).toBeNull();
+    expect(link).not.toBeInTheDocument();
+
+    rerender(<ProfileViewBasics profile={makeProfile()} />);
+    expect(signal).not.toBeInTheDocument();
+  });
+
   it.each(['household/fictional-host', 'address/fictional-host'])(
     'renders Servas as the only network and removes it when cleared: %s',
     path => {

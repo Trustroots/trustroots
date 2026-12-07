@@ -100,4 +100,22 @@ export function getErrorMessage(error: unknown, fallback: string): string {
   return response?.data?.message || fallback;
 }
 
+type Data = AxiosResponse['data'];
+const data = async <T>(response: Promise<AxiosResponse<T>>) =>
+  (await response).data;
+
+/** The client's requests, resolving to the response body. */
+export const api = {
+  get: <T = Data>(...args: Parameters<typeof httpClient.get>) =>
+    data(httpClient.get<T>(...args)),
+  delete: <T = Data>(...args: Parameters<typeof httpClient.delete>) =>
+    data(httpClient.delete<T>(...args)),
+  post: <T = Data>(...args: Parameters<typeof httpClient.post>) =>
+    data(httpClient.post<T>(...args)),
+  put: <T = Data>(...args: Parameters<typeof httpClient.put>) =>
+    data(httpClient.put<T>(...args)),
+  patch: <T = Data>(...args: Parameters<typeof httpClient.patch>) =>
+    data(httpClient.patch<T>(...args)),
+};
+
 export default httpClient;

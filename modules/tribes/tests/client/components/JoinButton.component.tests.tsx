@@ -12,6 +12,7 @@ import '@/config/client/i18n';
 import JoinButton from '@/modules/tribes/client/components/JoinButton';
 import {
   join,
+  updateJoinReason,
   leave,
   type MembershipUpdate,
   type TribeSummary,
@@ -133,6 +134,87 @@ describe('<JoinButton />', () => {
       await screen.findByRole('button', { name: 'Leave circle' }),
     ).toBeVisible();
   });
+
+  it('lets an existing member add, retry and clear their reason', async () => {
+    const onUpdated = vi.fn();
+    const updateMock = vi.mocked(updateJoinReason);
+    const updated = { user: { ...user, memberIds: [tribe._id] } };
+    updateMock
+      .mockRejectedValueOnce(new Error('Save failed'))
+      .mockResolvedValue(updated);
+    render(
+      <JoinButton
+        source="circle_page"
+        tribe={tribe}
+        user={updated.user}
+        onUpdated={onUpdated}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add join reason' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.change(dialog.getByRole('textbox'), {
+      target: { value: '  To share local routes.  ' },
+    });
+    const save = dialog.getByRole('button', { name: 'Save reason' });
+    fireEvent.click(save);
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'Could not save your reason. Please try again.',
+    );
+    fireEvent.click(save);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Edit join reason' }),
+    );
+    const reopened = within(screen.getByRole('dialog'));
+    expect(reopened.getByRole('textbox')).toHaveValue('To share local routes.');
+    fireEvent.change(reopened.getByRole('textbox'), { target: { value: '' } });
+    fireEvent.click(reopened.getByRole('button', { name: 'Save reason' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Add join reason' }),
+    ).toBeVisible();
+    expect(updateMock).toHaveBeenNthCalledWith(
+      2,
+      tribe._id,
+      'To share local routes.',
+    );
+    expect(updateMock).toHaveBeenNthCalledWith(3, tribe._id, '');
+    expect(onUpdated).toHaveBeenCalledWith(updated);
+    expect(joinMock).not.toHaveBeenCalled();
+    expect(leaveMock).not.toHaveBeenCalled();
+    expect(analytics.track).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { description: 'populated', membershipCircle: tribe },
+    {
+      description: 'ID-only',
+      // The signed-in profile can contain an ID before its circles are populated.
+      membershipCircle: tribe._id as unknown as TribeSummary,
+    },
+  ])(
+    'prefills a reason from a $description membership',
+    ({ membershipCircle }) => {
+      render(
+        <JoinButton
+          source="circle_page"
+          tribe={tribe}
+          user={{
+            ...user,
+            memberIds: [tribe._id],
+            member: [
+              { tribe: membershipCircle, joinReason: 'To meet walkers.' },
+            ],
+          }}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit join reason' }));
+      expect(
+        within(screen.getByRole('dialog')).getByRole('textbox'),
+      ).toHaveValue('To meet walkers.');
+    },
+  );
 
   it('lets a member cancel or retry joining from the circle page', async () => {
     joinMock

@@ -560,6 +560,105 @@ test('a member can save and clear Hitchwiki and Hitchwiki Maps links independent
   }
 });
 
+test('member can view and clear a saved Mastodon profile link after a verification failure', async ({
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'profile.edit-networks', [
+    'Networks edit form is reachable.',
+  ]);
+  const member = createUser();
+  await registerViaApi(request, member);
+  const url = 'https://social.example.org/@fictional_member';
+  await updateUserByUsername(member.username, {
+    $set: { mastodonProfileUrl: url },
+  });
+  await signInViaApi(page, request, member);
+  await page.goto('/profile/edit/networks');
+  const field = page.getByLabel('Mastodon profile URL');
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  const status = page.getByRole('status');
+  await expect(field).toHaveValue(url);
+  await expect(
+    page.getByRole('link', { name: 'Open profile' }),
+  ).toHaveAttribute('href', url);
+  await field.fill('https://127.0.0.1/@fictional_member');
+  await save.click();
+  await expect(status).toHaveText(
+    'We could not verify this Mastodon profile. Check the URL and try again.',
+  );
+  await page.reload();
+  await expect(field).toHaveValue(url);
+
+  const profilePath = '/profile/' + member.username;
+  const mastodon = page.getByRole('link', { name: 'Mastodon', exact: true });
+  await page.goto(profilePath);
+  await expect(mastodon).toHaveAttribute('href', url);
+
+  await page.goto('/profile/edit/networks');
+  await field.fill('');
+  await save.click();
+  await expect(status).toHaveText('Hospitality networks updated.');
+  await page.goto(profilePath);
+  await expect(mastodon).toHaveCount(0);
+});
+
+test('member can save and clear Matrix and Signal contacts independently', async ({
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'profile.edit-networks', [
+    'Networks edit form is reachable.',
+  ]);
+  const member = createUser();
+  await registerViaApi(request, member);
+  await signInViaApi(page, request, member);
+
+  const networksPath = '/profile/edit/networks';
+  const profilePath = '/profile/' + member.username;
+  const matrix = page.getByLabel('Matrix ID', { exact: true });
+  const signal = page.getByLabel('Signal username', { exact: true });
+  const matrixLink = page.getByRole('link', {
+    name: 'Matrix: @alice:example.org',
+  });
+  const signalText = page.getByText('Signal: alice.42', { exact: true });
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  const status = page.getByRole('status');
+  const matrixUrl = 'https://matrix.to/#/%40alice%3Aexample.org';
+
+  await page.goto(networksPath);
+  await matrix.fill('@alice:example.org');
+  await signal.fill('alice.42');
+  await expect(
+    page.getByRole('link', { name: 'Open Matrix profile' }),
+  ).toHaveAttribute('href', matrixUrl);
+  await save.click();
+  await expect(status).toHaveText('Hospitality networks updated.');
+  await page.reload();
+  await expect(matrix).toHaveValue('@alice:example.org');
+  await expect(signal).toHaveValue('alice.42');
+
+  await page.goto(profilePath);
+  await expect(matrixLink).toHaveAttribute('href', matrixUrl);
+  await expect(signalText).toBeVisible();
+  await expect(page.getByRole('link', { name: /Signal/ })).toHaveCount(0);
+
+  await page.goto(networksPath);
+  await matrix.fill('');
+  await save.click();
+  await expect(status).toHaveText('Hospitality networks updated.');
+  await page.goto(profilePath);
+  await expect(matrixLink).toHaveCount(0);
+  await expect(signalText).toBeVisible();
+
+  await page.goto(networksPath);
+  await signal.fill('');
+  await save.click();
+  await expect(status).toHaveText('Hospitality networks updated.');
+  await page.goto(profilePath);
+  await expect(signalText).toHaveCount(0);
+});
+
 for (const path of ['household/fictional-host', 'address/fictional-host']) {
   test(`member saves, views and clears a Servas profile link: ${path}`, async ({
     page,

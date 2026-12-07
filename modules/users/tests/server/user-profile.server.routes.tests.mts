@@ -10,6 +10,10 @@ import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import { finalizeEvent, getPublicKey, nip19 } from 'nostr-tools';
 
 import assert from 'node:assert/strict';
+import {
+  mastodonProfileResponses,
+  stubMastodonRemote,
+} from '../fixtures/mastodon-remote.testutil.mts';
 
 type UserRecord =
   import('../../../../testutils/server/model-contracts.mts').UserRecord;
@@ -202,6 +206,142 @@ describe('User profile CRUD tests', function () {
       upstream.restore();
     }
   });
+  it('saves, preserves and clears a Mastodon profile URL through the profile API', async () => {
+    const mastodonProfileUrl = 'https://social.example.org/@fictional_member';
+    const profilePath = '/api/users/' + user.username;
+    await agent.post('/api/auth/signin').send(credentials).expect(200);
+
+    const remote = stubMastodonRemote(...mastodonProfileResponses(), {
+      status: 404,
+    });
+    try {
+      const saved = await agent
+        .put('/api/users')
+        .send({ mastodonProfileUrl: '  ' + mastodonProfileUrl + '  ' })
+        .expect(200);
+      assert.equal(saved.body.mastodonProfileUrl, mastodonProfileUrl);
+
+      const unrelated = await agent
+        .put('/api/users')
+        .send({ tagline: 'Fictional tagline' })
+        .expect(200);
+      assert.equal(unrelated.body.mastodonProfileUrl, mastodonProfileUrl);
+      await agent.put('/api/users').send({ mastodonProfileUrl }).expect(200);
+      sinon.assert.calledTwice(remote.get);
+
+      await agent
+        .put('/api/users')
+        .send({
+          mastodonProfileUrl: 'https://other.example.org/@fictional_member',
+          tagline: 'This change must also be rejected',
+        })
+        .expect(400)
+        .expect({
+          message:
+            'We could not verify this Mastodon profile. Check the URL and try again.',
+        });
+      for (const invalid of [42, mastodonProfileUrl + '/123']) {
+        await agent
+          .put('/api/users')
+          .send({ mastodonProfileUrl: invalid })
+          .expect(400)
+          .expect({
+            message:
+              'Enter a Mastodon profile URL like https://social.example.org/@username.',
+          });
+      }
+      sinon.assert.calledThrice(remote.get);
+    } finally {
+      remote.restore();
+    }
+
+    const viewer = request.agent(app);
+    await viewer
+      .post('/api/auth/signin')
+      .send({
+        username: user2.username,
+        password: _user2.password,
+      })
+      .expect(200);
+    const viewed = await viewer.get(profilePath).expect(200);
+    assert.equal(viewed.body.mastodonProfileUrl, mastodonProfileUrl);
+    assert.equal(viewed.body.tagline, 'Fictional tagline');
+
+    user2.roles = ['user', 'shadowban'];
+    await user2.save();
+    const restricted = await viewer.get(profilePath).expect(200);
+    assert.equal(restricted.body.mastodonProfileUrl, undefined);
+
+    const cleared = await agent
+      .put('/api/users')
+      .send({ mastodonProfileUrl: '' })
+      .expect(200);
+    assert.equal(cleared.body.mastodonProfileUrl, '');
+    const viewedAfterClear = await agent.get(profilePath).expect(200);
+    assert.equal(viewedAfterClear.body.mastodonProfileUrl, '');
+  });
+
+  it('saves, preserves, redacts and clears Matrix and Signal contacts through the profile API', async () => {
+    const matrixUserId = '@alice:example.org';
+    const signalUsername = 'alice.42';
+    const profilePath = '/api/users/' + user.username;
+    await agent.post('/api/auth/signin').send(credentials).expect(200);
+
+    const saved = await agent
+      .put('/api/users')
+      .send({
+        matrixUserId: '  ' + matrixUserId + '  ',
+        signalUsername: '  ' + signalUsername + '  ',
+      })
+      .expect(200);
+    assert.equal(saved.body.matrixUserId, matrixUserId);
+    assert.equal(saved.body.signalUsername, signalUsername);
+
+    const unrelated = await agent
+      .put('/api/users')
+      .send({ tagline: 'Fictional tagline' })
+      .expect(200);
+    assert.equal(unrelated.body.matrixUserId, matrixUserId);
+    assert.equal(unrelated.body.signalUsername, signalUsername);
+
+    await agent
+      .put('/api/users')
+      .send({ matrixUserId: '#room:example.org', signalUsername: '' })
+      .expect(400, { message: 'Enter a Matrix ID like @alice:example.org.' });
+    await agent
+      .put('/api/users')
+      .send({ matrixUserId: '', signalUsername: '+15555550100' })
+      .expect(400, { message: 'Enter a Signal username like alice.42.' });
+
+    const viewer = request.agent(app);
+    await viewer
+      .post('/api/auth/signin')
+      .send({ username: user2.username, password: _user2.password })
+      .expect(200);
+    const viewed = await viewer.get(profilePath).expect(200);
+    assert.equal(viewed.body.matrixUserId, matrixUserId);
+    assert.equal(viewed.body.signalUsername, signalUsername);
+
+    user2.roles = ['user', 'shadowban'];
+    await user2.save();
+    const restricted = await viewer.get(profilePath).expect(200);
+    assert.equal(Object.hasOwn(restricted.body, 'matrixUserId'), false);
+    assert.equal(Object.hasOwn(restricted.body, 'signalUsername'), false);
+
+    const matrixCleared = await agent
+      .put('/api/users')
+      .send({ matrixUserId: '' })
+      .expect(200);
+    assert.equal(matrixCleared.body.matrixUserId, '');
+    assert.equal(matrixCleared.body.signalUsername, signalUsername);
+    const signalCleared = await agent
+      .put('/api/users')
+      .send({ signalUsername: '' })
+      .expect(200);
+    assert.equal(signalCleared.body.matrixUserId, '');
+    assert.equal(signalCleared.body.signalUsername, '');
+  });
+
   it('should be able to get own user details successfully even when profile is still non-public', function (done) {
     agent
       .post('/api/auth/signin')

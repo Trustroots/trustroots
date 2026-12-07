@@ -14,11 +14,10 @@ vi.mock('../../../client/components/AdminHeader.component', () => ({
     return <nav>Admin</nav>;
   },
 }));
-vi.mock('@trustroots/core/http-client', () => ({
-  __esModule: true,
-  default: { get: vi.fn(), put: vi.fn() },
-  getErrorMessage: (_error: unknown, fallback: string) => fallback,
-}));
+vi.mock(
+  'axios',
+  async () => await import('@/modules/core/tests/client/api/axios.mock'),
+);
 
 const get = vi.mocked(http.get);
 const put = vi.mocked(http.put);

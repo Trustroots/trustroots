@@ -194,6 +194,57 @@ describe('Messages controller unit tests', () => {
   });
 
   describe('guards require an authenticated user', () => {
+    it('requires authentication to read a meeting confirmation', async () => {
+      const res = deferredResponse();
+      await messagesController.metInRealLife({}, res);
+      res.statusCode.should.equal(403);
+    });
+
+    it('requires a conversation member ID', async () => {
+      const res = deferredResponse();
+      await messagesController.metInRealLife({ user: {} }, res);
+      res.statusCode.should.equal(400);
+    });
+
+    it('requires a string conversation member ID', async () => {
+      const res = deferredResponse();
+      await messagesController.metInRealLife(
+        {
+          user: { _id: new mongoose.Types.ObjectId() },
+          params: {
+            conversationUserId:
+              new mongoose.Types.ObjectId() as unknown as string,
+          },
+        },
+        res,
+      );
+      res.statusCode.should.equal(400);
+    });
+
+    it('rejects a PUT with a missing body', async () => {
+      const [sender, recipient] = await utils.saveUsers(
+        utils.generateUsers(2, { public: true }),
+      );
+      await Message.create({
+        userFrom: sender._id,
+        userTo: recipient._id,
+        content: 'Anonymous message',
+      });
+      const res = deferredResponse();
+      await messagesController.metInRealLife(
+        {
+          user: sender,
+          params: { conversationUserId: String(recipient._id) },
+          method: 'PUT',
+        },
+        res,
+      );
+      res.statusCode.should.equal(400);
+      bodyField<string>(res.body, 'message').should.equal(
+        'metInRealLife must be a boolean.',
+      );
+    });
+
     it('inbox responds with 403', async () => {
       const res = deferredResponse();
       messagesController.inbox({}, res);

@@ -25,14 +25,9 @@ import {
 } from '../../support/db.mts';
 
 test.describe.serial('contacts and safety feature coverage', () => {
-  test.beforeEach(async ({ page, request }) => {
-    await signInViaApi(page, request, SEEDED_MEMBERS[0]);
-  });
-
   test('members can add and confirm contacts through the UI', async ({
     browser,
     baseURL,
-    request,
   }, testInfo) => {
     annotateFeature(testInfo, 'contacts.add', [
       'Add contact page loads for an eligible member.',
@@ -44,13 +39,14 @@ test.describe.serial('contacts and safety feature coverage', () => {
     ]);
 
     const alice = SEEDED_RELATIONSHIP_MEMBERS.alice;
-    const aliceId = await fetchUserIdByUsername(request, alice.username);
+    const aliceId = alice.id;
     const member = createUser();
     const memberContext = await createIsolatedContext(browser, baseURL);
-    const memberPage = await memberContext.newPage();
+    let memberId: string;
 
     try {
-      await registerViaApi(memberContext.request, member);
+      const memberPage = await memberContext.newPage();
+      ({ _id: memberId } = await registerViaApi(memberContext.request, member));
       await updateUserByUsername(member.username, {
         $set: {
           public: true,
@@ -83,7 +79,6 @@ test.describe.serial('contacts and safety feature coverage', () => {
       await memberContext.close();
     }
 
-    const memberId = await fetchUserIdByUsername(request, member.username);
     const contact = await findContactByUsers(memberId, aliceId);
     expect(contact).toBeTruthy();
     expectPresent(contact);
@@ -124,15 +119,14 @@ test.describe.serial('contacts and safety feature coverage', () => {
   test('contact creation allowances are separate for each member', async ({
     browser,
     baseURL,
-    request,
   }, testInfo) => {
     annotateFeature(testInfo, 'contacts.add', [
       'Contact creation stops at each member’s allowance.',
       'A refused request creates no pending relationship.',
     ]);
     const { alice, bob } = SEEDED_RELATIONSHIP_MEMBERS;
-    const aliceId = await fetchUserIdByUsername(request, alice.username);
-    const bobId = await fetchUserIdByUsername(request, bob.username);
+    const aliceId = alice.id;
+    const bobId = bob.id;
     const sender = createUser();
     const otherSender = createUser();
     const senderContext = await createIsolatedContext(browser, baseURL);
@@ -185,14 +179,13 @@ test.describe.serial('contacts and safety feature coverage', () => {
   test('shadowbanned members cannot create visible contact requests', async ({
     browser,
     baseURL,
-    request,
   }, testInfo) => {
     annotateFeature(testInfo, 'safety.shadowban-hiding', [
       'Shadowbanned contact requests are not delivered to other members.',
     ]);
 
     const alice = SEEDED_RELATIONSHIP_MEMBERS.alice;
-    const aliceId = await fetchUserIdByUsername(request, alice.username);
+    const aliceId = alice.id;
     const context = await browser.newContext({ baseURL });
     const page = await context.newPage();
 
@@ -320,7 +313,6 @@ test.describe.serial('contacts and safety feature coverage', () => {
   test('members can create pending contacts and see duplicate state', async ({
     browser,
     baseURL,
-    request,
   }, testInfo) => {
     annotateFeature(testInfo, 'contacts.add', [
       'Add contact page loads for an eligible member.',
@@ -328,10 +320,7 @@ test.describe.serial('contacts and safety feature coverage', () => {
       'Already-added contact state is handled.',
     ]);
 
-    const aliceId = await fetchUserIdByUsername(
-      request,
-      SEEDED_RELATIONSHIP_MEMBERS.alice.username,
-    );
+    const aliceId = SEEDED_RELATIONSHIP_MEMBERS.alice.id;
     const member = createUser();
     const context = await createIsolatedContext(browser, baseURL);
     const page = await context.newPage();
@@ -379,6 +368,7 @@ test.describe.serial('contacts and safety feature coverage', () => {
     browser,
     baseURL,
     page,
+    request,
   }, testInfo) => {
     annotateFeature(testInfo, 'contacts.confirm', [
       'Confirm contact page loads for a pending contact.',
@@ -396,21 +386,39 @@ test.describe.serial('contacts and safety feature coverage', () => {
     const context = await createIsolatedContext(browser, baseURL);
     const alicePage = await context.newPage();
     try {
+      await signInViaApi(page, request, SEEDED_MEMBERS[0]);
       const contactPath = `/api/contact/${contactId}`;
       const unauthorised = await page.request.put(contactPath, { headers });
       expect(unauthorised.status()).toBe(404);
 
       await signInViaApi(alicePage, context.request, alice);
-      const stale = await findContactByUsers(
-        SEEDED_RELATIONSHIP_MEMBERS.bob.id,
-        alice.id,
-      );
-      expectPresent(stale);
-      const blockedConfirmation = await alicePage.request.put(
-        `/api/contact/${stale._id}`,
-        { headers },
-      );
-      expect(blockedConfirmation.status()).toBe(403);
+      const blocked = createUser();
+      const blockedContext = await createIsolatedContext(browser, baseURL);
+      const { _id: blockedId } = await registerViaApi(
+        blockedContext.request,
+        blocked,
+      ).finally(() => blockedContext.close());
+      await updateUserByUsername(blocked.username, {
+        $set: { public: true },
+      });
+      await expect(
+        await alicePage.request.put(`/api/blocked-users/${blocked.username}`, {
+          headers,
+        }),
+      ).toBeOK();
+
+      const staleContactId = await insertContact(blockedId, alice.id, false);
+      try {
+        const blockedConfirmation = await alicePage.request.put(
+          `/api/contact/${staleContactId}`,
+          { headers },
+        );
+        expect(blockedConfirmation.status()).toBe(403);
+      } finally {
+        await withE2eDb(db =>
+          db.collection('contacts').deleteOne({ _id: staleContactId }),
+        );
+      }
 
       await alicePage.goto(`/contact-confirm/${contactId}`);
       await expect(

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import httpClient from '../api/http-client';
+import { api } from '../api/http-client';
 import { useAuth } from '../react-app/auth';
 
 export interface MapDefaultLocation {
@@ -13,13 +13,12 @@ const pending = new Map<string, Promise<MapDefaultLocation | null>>();
 function requestLocation(account: string) {
   let request = pending.get(account);
   if (!request) {
-    request = httpClient
+    request = api
       .get<{ location: MapDefaultLocation | null }>(
         '/api/map-default-location',
         { timeout: 5000 },
       )
-      .then(({ data }) => {
-        const value = data.location;
+      .then(({ location: value }) => {
         return value &&
           Number.isFinite(value.latitude) &&
           Math.abs(value.latitude) <= 85 &&

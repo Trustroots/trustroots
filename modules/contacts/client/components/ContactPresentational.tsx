@@ -2,6 +2,7 @@ import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import '@/config/client/i18n';
 import { Button } from '@trustroots/ui/Button';
+import MetInRealLife from '@/modules/core/client/components/MetInRealLife';
 import MemberIdentity from '@/modules/users/client/components/MemberIdentity';
 import type { ContactListEntry } from '../types';
 
@@ -39,6 +40,11 @@ export default function ContactPresentational({
         <MemberIdentity user={contact.user} size={avatarSize} />
       </a>
       <div className="contact-details">
+        {contact.metInRealLife && (
+          <div>
+            <MetInRealLife />
+          </div>
+        )}
         {(locationLiving || locationFrom) && (
           <div className="contact-locations">
             {locationLiving && (

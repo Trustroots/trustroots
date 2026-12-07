@@ -50,6 +50,7 @@ export interface UserDocument {
   extSitesCS?: string;
   extSitesWS?: string;
   extSitesServas?: string;
+  mastodonProfileUrl?: string;
   updated?: Date;
   created?: Date;
   acquisitionStory?: string;

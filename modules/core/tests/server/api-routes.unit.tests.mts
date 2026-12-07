@@ -204,6 +204,8 @@ describe('API route registrations', () => {
       'contacts',
     );
 
+    const reader = async () => new Set<string>();
+    const listByUser = sinon.stub(contacts, 'contactListByUser');
     const { params, routes } = await register(
       './../../../contacts/server/routes/contacts.server.routes.mts',
       {
@@ -212,6 +214,7 @@ describe('API route registrations', () => {
         '../../../core/server/middleware/targeted-request-limit.server.middleware.mts':
           limits,
       },
+      reader,
     );
 
     assertHandlers(routeByPath(routes, '/api/contact').post, [
@@ -239,13 +242,23 @@ describe('API route registrations', () => {
     );
     routes.forEach(route => assertPolicy(route, policy));
     assert.deepStrictEqual(
-      params.map(param => [param.name, param.middleware.routeTestName]),
-      [
-        ['listUserId', 'contacts.contactListByUser'],
-        ['contactId', 'contacts.contactById'],
-        ['contactUserId', 'contacts.contactByUserId'],
-      ],
+      params.map(param => param.name),
+      ['listUserId', 'contactId', 'contactUserId'],
     );
+    assert.equal(params[1].middleware, contacts.contactById);
+    assert.equal(params[2].middleware, contacts.contactByUserId);
+    const req = {};
+    const res = {};
+    const next = sinon.spy();
+    Reflect.apply(params[0].middleware, null, [req, res, next, 'member-id']);
+    sinon.assert.calledOnce(listByUser);
+    assert.deepStrictEqual(listByUser.firstCall.args, [
+      req,
+      res,
+      next,
+      'member-id',
+      reader,
+    ]);
   });
 
   it('registers messages routes with inbox, thread, counters, and sync handlers', async () => {
@@ -258,6 +271,7 @@ describe('API route registrations', () => {
         'send',
         'sync',
         'thread',
+        'metInRealLife',
         'threadByUser',
       ],
       'messages',
@@ -276,6 +290,12 @@ describe('API route registrations', () => {
     assertHandlers(routeByPath(routes, '/api/messages/:messageUserId').get, [
       messages.thread,
     ]);
+    const meeting = routeByPath(
+      routes,
+      '/api/messages/:conversationUserId/met-in-real-life',
+    );
+    assertHandlers(meeting.get, [messages.metInRealLife]);
+    assertHandlers(meeting.put, [messages.metInRealLife]);
     assertHandlers(routeByPath(routes, '/api/messages-read').post, [
       messages.markRead,
     ]);

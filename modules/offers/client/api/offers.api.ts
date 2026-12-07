@@ -1,4 +1,4 @@
-import axios, { getErrorResponse } from '@trustroots/core/http-client';
+import { api, getErrorResponse } from '@trustroots/core/http-client';
 import type { AxiosRequestConfig } from 'axios';
 import type {
   CreateOfferRequest,
@@ -39,16 +39,12 @@ export async function getOffers(
   requestOptions: OfferRequestOptions = {},
 ): Promise<OfferPayload[]> {
   try {
-    const { data } = await axios.get<OfferPayload[]>(
-      `/api/offers-by/${userId}`,
-      {
-        ...requestOptions,
-        // 404 means "no offers of these types".
-        expectedStatuses: [404],
-        params: { ...requestOptions.params, types },
-      },
-    );
-    return data;
+    return await api.get<OfferPayload[]>(`/api/offers-by/${userId}`, {
+      ...requestOptions,
+      // 404 means "no offers of these types".
+      expectedStatuses: [404],
+      params: { ...requestOptions.params, types },
+    });
   } catch (e: unknown) {
     /*
      * @TODO i'd expect the api to work as follows:
@@ -71,8 +67,7 @@ export async function getOffers(
  * @returns Promise<OfferReadPayload> - the offer and populated owner profile
  */
 export async function getOffer(offerId: string): Promise<OfferReadPayload> {
-  const { data } = await axios.get<OfferReadPayload>(`/api/offers/${offerId}`);
-  return data;
+  return api.get<OfferReadPayload>(`/api/offers/${offerId}`);
 }
 
 /**
@@ -87,49 +82,34 @@ export async function queryOffers(
   Object.entries(query).forEach(([key, value]) => {
     if (value !== undefined) params.set(key, String(value));
   });
-  const { data } = await axios.get<OfferSearchFeatureCollection>(
-    `/api/offers?${params}`,
-  );
-  return data;
+  return api.get<OfferSearchFeatureCollection>(`/api/offers?${params}`);
 }
 
 export async function queryPlaceHosts(
   params: OfferQuery,
   signal?: AbortSignal,
 ): Promise<PlaceHostPage> {
-  const { data } = await axios.get<PlaceHostPage>('/api/offers', {
+  return api.get<PlaceHostPage>('/api/offers', {
     params: { ...params, view: 'place-hosts' },
     signal,
   });
-  return data;
 }
 
 export async function createOffer(
   payload: CreateOfferRequest,
 ): Promise<OfferMutationResponse> {
-  const { data } = await axios.post<OfferMutationResponse>(
-    '/api/offers',
-    payload,
-  );
-  return data;
+  return api.post<OfferMutationResponse>('/api/offers', payload);
 }
 
 export async function updateOffer(
   offerId: string,
   payload: UpdateOfferRequest,
 ): Promise<OfferMutationResponse> {
-  const { data } = await axios.put<OfferMutationResponse>(
-    `/api/offers/${offerId}`,
-    payload,
-  );
-  return data;
+  return api.put<OfferMutationResponse>(`/api/offers/${offerId}`, payload);
 }
 
 export async function deleteOffer(
   offerId: string,
 ): Promise<OfferMutationResponse> {
-  const { data } = await axios.delete<OfferMutationResponse>(
-    `/api/offers/${offerId}`,
-  );
-  return data;
+  return api.delete<OfferMutationResponse>(`/api/offers/${offerId}`);
 }

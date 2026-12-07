@@ -68,6 +68,22 @@ test('filter and sort a profile’s public Experiences', async ({
     hasText: /We cooked dinner together|We went for a walk/,
   });
   await expect(cards.first()).toContainText('We cooked dinner together.');
+  const meetingTag = cards.first().getByRole('button', {
+    name: 'Filter by Met in person',
+  });
+  const handshake = meetingTag.locator('img');
+  await expect(handshake).toHaveAttribute(
+    'src',
+    '/img/icons/meeting-handshake.svg',
+  );
+  await expect
+    .poll(() =>
+      handshake.evaluate(
+        img => img instanceof HTMLImageElement && img.naturalWidth > 0,
+      ),
+    )
+    .toBe(true);
+  await captureSection(cards.first(), 'public-experience-meeting-tag-desktop');
   const hostTag = page.getByRole('button', { name: 'Filter by Host' });
   await hostTag.press('Space');
   await expect(hostTag).toHaveAttribute('aria-pressed', 'true');
@@ -90,4 +106,6 @@ test('filter and sort a profile’s public Experiences', async ({
     .selectOption('oldest');
   await expect(cards.first()).toContainText('We went for a walk.');
   await expect(cards).toHaveCount(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureSection(cards.first(), 'public-experience-meeting-tag-mobile');
 });

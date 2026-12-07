@@ -12,6 +12,7 @@ export interface ContactRecord {
 }
 
 export interface ContactListEntry extends ContactRecord {
+  metInRealLife?: boolean;
   _id: string;
   confirmed: boolean;
   created: string;

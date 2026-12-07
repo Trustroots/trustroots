@@ -15,6 +15,7 @@ import { getGender } from '@/modules/core/client/utils/user_info';
 import LanguageList from './LanguageList';
 import CouchsurfingProfileAction from './CouchsurfingProfileAction';
 import type { UserProfile } from '../types';
+import { matrixProfileLink } from '../../shared/profile-contacts.ts';
 
 const PUBLIC_PROVIDER_NAMES = ['facebook', 'github', 'twitter'] as const;
 
@@ -183,6 +184,45 @@ export default function ProfileViewBasics({
               )
             );
           })}
+        {profile.mastodonProfileUrl && (
+          <li className="social-profile">
+            <i
+              className="social-profile-icon icon-fw icon-lg icon-link"
+              aria-hidden="true"
+            />
+            <a
+              target="_blank"
+              rel="noopener noreferrer"
+              className="social-profile-handle"
+              href={profile.mastodonProfileUrl}
+            >
+              Mastodon
+            </a>
+          </li>
+        )}
+        {profile.matrixUserId && (
+          <li className="social-profile tw:break-all">
+            <i
+              className="social-profile-icon icon-fw icon-lg icon-link"
+              aria-hidden="true"
+            />
+            <a
+              className="social-profile-handle"
+              href={matrixProfileLink(profile.matrixUserId)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Matrix: {profile.matrixUserId}
+            </a>
+          </li>
+        )}
+        {profile.signalUsername && (
+          <li className="social-profile tw:break-all">
+            <span className="social-profile-handle">
+              Signal: {profile.signalUsername}
+            </span>
+          </li>
+        )}
         {/* Couchers.org */}
         {profile.extSitesCouchers && (
           <li className="social-profile" title="Couchers.org">
@@ -328,6 +368,9 @@ export default function ProfileViewBasics({
         profile.extSitesCS ||
         profile.extSitesWS ||
         profile.extSitesServas ||
+        profile.mastodonProfileUrl ||
+        profile.matrixUserId ||
+        profile.signalUsername ||
         profile.extSitesHitchwiki ||
         profile.extSitesHitchwikiMaps) &&
         renderSocialNetworks(profile)}

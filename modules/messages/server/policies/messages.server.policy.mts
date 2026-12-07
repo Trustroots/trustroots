@@ -9,6 +9,9 @@ import type {
 const authoriseRoute = createRouteAuthorisation({
   '/api/messages': { user: ['get', 'post'] },
   '/api/messages/:messageUserId': { user: ['get'] },
+  '/api/messages/:conversationUserId/met-in-real-life': {
+    user: ['get', 'put'],
+  },
   '/api/messages-preview': { admin: ['post'], user: ['post'] },
   '/api/messages-read': { user: ['post'] },
   '/api/messages-count': { user: ['get'] },

@@ -19,6 +19,7 @@ import BlockedMemberBanner from '@/modules/users/client/components/BlockedMember
 import ThreadReply from '@/modules/messages/client/components/ThreadReply';
 import ActivateProfileNotice from '@/modules/users/client/components/ActivateProfileNotice.component';
 import ThreadMessages from '@/modules/messages/client/components/ThreadMessages';
+import MeetingCheckbox from './MeetingCheckbox';
 import QuickReply from '@/modules/messages/client/components/QuickReply';
 import Flashcard from '@/modules/messages/client/components/Flashcard';
 import LoadingIndicator from '@/modules/core/client/components/LoadingIndicator';
@@ -114,7 +115,11 @@ type ThreadCurrentUser = MessageUser & {
 type ThreadProps = {
   user: ThreadCurrentUser;
   profileMinimumLength: number;
-  ReferencePanel: React.ComponentType<{ userToId: string }>;
+  ReferencePanel: React.ComponentType<{
+    userToId: string;
+    compact?: boolean;
+  }>;
+  MemberMap?: React.ComponentType<{ memberId: string }>;
 };
 
 /** Counts, once per showing, that the reply form is hidden from the member. */
@@ -130,6 +135,7 @@ export default function Thread({
   user,
   profileMinimumLength,
   ReferencePanel,
+  MemberMap,
 }: ThreadProps) {
   const { t } = useTranslation('messages');
   const { track } = useAnalytics();
@@ -244,22 +250,26 @@ export default function Thread({
     try {
       setIsFetching(true);
       let otherUser: MessageUser;
-      let userRemoved = false;
-      try {
-        otherUser = await api.users.fetch(username);
-      } catch (error) {
-        const apiError = error as { response?: { status?: number } };
-        if (apiError.response?.status === 404) {
-          if (userId !== undefined) {
-            otherUser = createFakeUserObject(userId);
-            userRemoved = true;
-          } else {
+      const removedMemberId = /^~([a-f\d]{24})$/i.exec(username)?.[1];
+      let userRemoved = Boolean(removedMemberId);
+      if (removedMemberId) {
+        otherUser = createFakeUserObject(removedMemberId);
+      } else {
+        try {
+          otherUser = await api.users.fetch(username);
+        } catch (error) {
+          const apiError = error as { response?: { status?: number } };
+          if (apiError.response?.status !== 404) {
+            setFailedToLoad(true);
+            return;
+          }
+          // Old inbox URLs carried the member ID in the query string.
+          if (!userId) {
             setDoesNotExist(true);
             return;
           }
-        } else {
-          setFailedToLoad(true);
-          return;
+          otherUser = createFakeUserObject(userId);
+          userRemoved = true;
         }
       }
       setRemoved(userRemoved);
@@ -392,6 +402,26 @@ export default function Thread({
     );
   }
 
+  const safetyReminder = !userHasReplied && showReply && <SafetyReminder />;
+  const conversationSections = otherUser && messages.length > 0 && (
+    <>
+      <section
+        aria-label={t('Message feedback')}
+        className="panel panel-default tw:m-0 tw:p-3 tw:text-start tw:empty:hidden"
+      >
+        <ReferencePanel userToId={otherUser._id} compact />
+      </section>
+      {!removed && (
+        <section
+          aria-label={t('Meeting status')}
+          className="panel panel-default tw:m-0 tw:p-3 tw:text-start tw:empty:hidden"
+        >
+          <MeetingCheckbox key={cacheKey} memberId={otherUser._id} />
+        </section>
+      )}
+    </>
+  );
+
   return (
     <section className="tw:page-container container-spacer">
       <div className="tw:grid-row">
@@ -429,9 +459,19 @@ export default function Thread({
                   messages={messages}
                   profileMinimumLength={profileMinimumLength}
                   onFetchMore={fetchMoreData}
+                  footer={
+                    isExtraSmall && (
+                      <>
+                        {safetyReminder}
+                        <div className="tw:my-1 tw:grid tw:gap-1.5 tw:empty:hidden">
+                          {conversationSections}
+                        </div>
+                      </>
+                    )
+                  }
                 />
               )}
-              {!userHasReplied && showReply && <SafetyReminder />}
+              {(!isExtraSmall || !messages.length) && safetyReminder}
               {!isBlocked && showQuickReply && (
                 <QuickReply
                   onSend={content => sendMessage(content, 'quick_reply')}
@@ -462,7 +502,7 @@ export default function Thread({
           )}
         </div>
         {otherUser && !isExtraSmall && !removed && (
-          <div className="tw:sm:grid-col-3 text-center">
+          <div className="tw:sm:grid-col-3 tw:flex tw:flex-col tw:items-stretch tw:gap-3 text-center">
             <QueryClientProvider client={queryClient}>
               <Monkeybox
                 user={
@@ -471,16 +511,20 @@ export default function Thread({
                 otherUser={
                   user as React.ComponentProps<typeof Monkeybox>['otherUser']
                 }
-              />
+              >
+                {MemberMap && !isBlocked && otherUser._id !== user._id && (
+                  <MemberMap memberId={otherUser._id} />
+                )}
+              </Monkeybox>
             </QueryClientProvider>
-            {messages.length > 0 && <ReferencePanel userToId={otherUser._id} />}
-            <ReportMember username={otherUser.username as string} />
-            <br />
-            <br />
-            <BlockMember
-              username={otherUser.username as string}
-              isBlocked={isBlocked}
-            />
+            {conversationSections}
+            <div className="tw:flex tw:flex-col tw:gap-3">
+              <ReportMember username={otherUser.username as string} />
+              <BlockMember
+                username={otherUser.username as string}
+                isBlocked={isBlocked}
+              />
+            </div>
           </div>
         )}
       </div>

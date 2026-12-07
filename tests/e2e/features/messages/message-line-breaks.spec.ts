@@ -47,7 +47,7 @@ test('line breaks survive draft, preview, send and reload', async ({
   ]);
   const recipient = createUser();
   const sender = createUser();
-  const { _id: recipientId } = await registerViaApi(page.request, recipient);
+  await registerViaApi(page.request, recipient);
   await registerViaApi(page.request, sender);
   for (const member of [recipient, sender]) {
     await updateUserByUsername(member.username, {
@@ -78,7 +78,7 @@ test('line breaks survive draft, preview, send and reload', async ({
       return route.fulfill({ response, headers });
     });
   }
-  await page.goto(`/messages/${recipient.username}?userId=${recipientId}`);
+  await page.goto(`/messages/${recipient.username}`);
   const editor = page.locator('#message-reply-content');
   const first = `Line ${Date.now()}`;
   const labels = [

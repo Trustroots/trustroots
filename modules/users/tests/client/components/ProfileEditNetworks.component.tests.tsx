@@ -84,6 +84,79 @@ function renderPage(overrides: Partial<UserProfile> = {}) {
 }
 
 describe('ProfileEditNetworks', () => {
+  it('only previews and saves a supported Mastodon profile URL', async () => {
+    const url = 'https://social.example.org/@fictional_member';
+    renderPage();
+    const field = screen.getByLabelText('Mastodon profile URL');
+    const save = screen.getByRole('button', { name: 'Save' });
+
+    fireEvent.change(field, { target: { value: url + '/123' } });
+    expect(
+      screen.queryByRole('link', { name: 'Open profile' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(save);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Enter a Mastodon profile URL like https://social.example.org/@username.',
+    );
+    expect(mockedUsersApi.update).not.toHaveBeenCalled();
+
+    mockedUsersApi.update.mockResolvedValue({
+      ...user,
+      mastodonProfileUrl: url,
+    });
+    fireEvent.change(field, { target: { value: '  ' + url + '  ' } });
+    expect(screen.getByRole('link', { name: 'Open profile' })).toHaveAttribute(
+      'href',
+      url,
+    );
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(mockedUsersApi.update).toHaveBeenCalledWith(
+        expect.objectContaining({ mastodonProfileUrl: url }),
+      ),
+    );
+  });
+
+  it('validates Matrix and Signal inputs and previews the Matrix link', async () => {
+    renderPage();
+    const matrix = screen.getByLabelText('Matrix ID');
+    const signal = screen.getByLabelText('Signal username');
+    const save = screen.getByRole('button', { name: 'Save' });
+
+    fireEvent.change(matrix, { target: { value: '#room:example.org' } });
+    expect(
+      screen.queryByRole('link', { name: 'Open Matrix profile' }),
+    ).toBeNull();
+    fireEvent.click(save);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Enter a Matrix ID like @alice:example.org.',
+    );
+
+    fireEvent.change(matrix, { target: { value: '  @alice:example.org  ' } });
+    fireEvent.change(signal, { target: { value: 'alice.4' } });
+    expect(
+      screen.getByRole('link', { name: 'Open Matrix profile' }),
+    ).toHaveAttribute('href', 'https://matrix.to/#/%40alice%3Aexample.org');
+    fireEvent.click(save);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Enter a Signal username like alice.42.',
+    );
+    expect(mockedUsersApi.update).not.toHaveBeenCalled();
+
+    const contacts = {
+      matrixUserId: '@alice:example.org',
+      signalUsername: 'alice.42',
+    };
+    mockedUsersApi.update.mockResolvedValue({ ...user, ...contacts });
+    fireEvent.change(signal, { target: { value: '  alice.42  ' } });
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(mockedUsersApi.update).toHaveBeenCalledWith(
+        expect.objectContaining(contacts),
+      ),
+    );
+  });
+
   it.each(['fictional hiker', ''])(
     'saves the Hitchwiki Maps username %j',
     async username => {

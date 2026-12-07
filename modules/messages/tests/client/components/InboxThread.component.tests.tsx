@@ -61,10 +61,7 @@ describe('<InboxThread />', () => {
     render(<InboxThread user={me} thread={{ ...thread(), userFrom: null }} />);
 
     expect(screen.getByText('Unknown member')).toBeInTheDocument();
-    expect(screen.getByRole('link')).toHaveAttribute(
-      'href',
-      '/messages/undefined?userId=',
-    );
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('renders unread state, other member link, avatar, time, and excerpt', () => {
@@ -73,10 +70,7 @@ describe('<InboxThread />', () => {
     expect(container.querySelector('li')).toHaveClass(
       'threadlist-thread-unread',
     );
-    expect(screen.getByRole('link')).toHaveAttribute(
-      'href',
-      '/messages/other?userId=other',
-    );
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/messages/other');
     expect(screen.getByText('Other Member')).toBeInTheDocument();
     expect(screen.getByText('@other')).toBeVisible();
     expect(
@@ -84,6 +78,18 @@ describe('<InboxThread />', () => {
     ).toHaveTextContent('<strong>Hello</strong>');
     expect(screen.getByText('recently')).toBeInTheDocument();
     expect(container.querySelector('.icon-reply')).not.toBeInTheDocument();
+  });
+
+  it('links to a deleted member’s conversation using their stored ID', () => {
+    const deletedMember = { _id: '0123456789abcdef01234567' };
+    render(
+      <InboxThread user={me} thread={thread({ userFrom: deletedMember })} />,
+    );
+
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      `/messages/~${deletedMember._id}`,
+    );
   });
 
   it('renders markup characters in previews as literal text', () => {

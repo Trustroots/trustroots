@@ -4,7 +4,7 @@ import {
   type PublicKeyCredentialCreationOptionsJSON,
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
-import axios from '@trustroots/core/http-client';
+import axios, { api } from '@trustroots/core/http-client';
 import type { AuthenticatedUser } from './auth.api';
 
 export interface MemberPasskey {
@@ -15,8 +15,7 @@ export interface MemberPasskey {
 }
 
 export async function getPasskeys(): Promise<MemberPasskey[]> {
-  const { data } = await axios.get('/api/users/passkeys');
-  return data;
+  return api.get('/api/users/passkeys');
 }
 
 export async function registerPasskey(
@@ -24,7 +23,7 @@ export async function registerPasskey(
   code: string,
   label: string,
 ): Promise<void> {
-  const { data } = await axios.post<{
+  const data = await api.post<{
     ceremonyId: string;
     options: PublicKeyCredentialCreationOptionsJSON;
   }>('/api/users/passkeys/register/options', { currentPassword, code, label });
@@ -36,7 +35,7 @@ export async function registerPasskey(
 }
 
 async function authenticateWithPasskey<Result>(path: string): Promise<Result> {
-  const { data } = await axios.post<{
+  const data = await api.post<{
     ceremonyId: string;
     options: PublicKeyCredentialRequestOptionsJSON;
   }>(path + '/options', {});

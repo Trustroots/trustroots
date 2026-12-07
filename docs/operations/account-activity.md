@@ -17,7 +17,7 @@ Mongoose automatic index creation disabled; create the indexes before
 deploying the application version which reads this collection:
 
 ```sh
-npm run ensure-indexes -- AccountActivity
+pnpm run ensure-indexes AccountActivity
 ```
 
 The index command creates a TTL index on `createdAt` and a member/timestamp

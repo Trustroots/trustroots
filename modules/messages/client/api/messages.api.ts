@@ -1,4 +1,4 @@
-import axios from '@trustroots/core/http-client';
+import axios, { api } from '@trustroots/core/http-client';
 import { nextPageParams } from './pagination';
 import type {
   MarkMessagesReadRequest,
@@ -15,6 +15,11 @@ import type {
 export type MessageUser = MessageMember;
 export type Message = MessagePayload;
 export type { MessageThreadSummary };
+
+export type MeetingStatus = {
+  confirmedByMe: boolean;
+  metInRealLife: boolean;
+};
 
 export type RequestParams = Record<
   string,
@@ -68,6 +73,23 @@ export async function markRead(messageIds: string[]): Promise<void> {
   await axios.post<MarkMessagesReadResponse>('/api/messages-read', payload);
 }
 
+export async function fetchMetInRealLife(userId: string) {
+  const { data } = await axios.get<MeetingStatus>(
+    `/api/messages/${userId}/met-in-real-life`,
+  );
+  return data;
+}
+
+export async function setMetInRealLife(userId: string, metInRealLife: boolean) {
+  const { data } = await axios.put<MeetingStatus>(
+    `/api/messages/${userId}/met-in-real-life`,
+    {
+      metInRealLife,
+    },
+  );
+  return data;
+}
+
 export async function unreadCount(): Promise<number> {
   // The poller asks every 30 seconds; an ended session is not an error here.
   const {
@@ -80,7 +102,7 @@ export async function unreadCount(): Promise<number> {
 
 export async function previewMessage(content: string): Promise<string> {
   const payload: PreviewMessageRequest = { content };
-  const { data } = await axios.post<PreviewMessageResponse>(
+  const data = await api.post<PreviewMessageResponse>(
     '/api/messages-preview',
     payload,
   );

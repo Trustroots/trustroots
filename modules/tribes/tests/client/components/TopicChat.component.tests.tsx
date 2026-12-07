@@ -16,9 +16,10 @@ import {
   chatTemplate,
 } from '@/modules/tribes/shared/circle-chat';
 
-vi.mock('@trustroots/core/http-client', () => ({
-  default: { get: vi.fn(), post: vi.fn() },
-}));
+vi.mock(
+  'axios',
+  async () => await import('@/modules/core/tests/client/api/axios.mock'),
+);
 const member = { _id: 'member-1', username: 'fictional-member' };
 const serviceKey = generateSecretKey();
 const memberKey = generateSecretKey();

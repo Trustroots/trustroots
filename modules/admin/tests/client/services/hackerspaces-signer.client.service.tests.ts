@@ -2,10 +2,10 @@ import { nip19 } from 'nostr-tools';
 import http from '@trustroots/core/http-client';
 import { fetchSigningIdentity } from '@/modules/admin/client/services/hackerspaces-signer.client.service';
 
-vi.mock('@trustroots/core/http-client', () => ({
-  __esModule: true,
-  default: { get: vi.fn() },
-}));
+vi.mock(
+  'axios',
+  async () => await import('@/modules/core/tests/client/api/axios.mock'),
+);
 const publicKey = 'a'.repeat(64);
 const get = vi.mocked(http.get);
 beforeEach(() => vi.resetAllMocks());

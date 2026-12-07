@@ -1,8 +1,17 @@
-import userMiniService from '../../server/services/user-mini.server.service.mts';
+import mongoose from 'mongoose';
+import sinon from 'sinon';
+
+import userMiniService, {
+  visibleMeetingMemberIds,
+} from '../../server/services/user-mini.server.service.mts';
 import userRolesService from '../../../core/server/services/user-roles.server.service.mts';
 import should from 'should';
 
 describe('Service: user mini', function () {
+  afterEach(function () {
+    sinon.restore();
+  });
+
   describe('userMiniProfileFields', function () {
     it('lists exactly the mini profile fields', function () {
       userMiniService.userMiniProfileFields.should.equal(
@@ -109,6 +118,31 @@ describe('Service: user mini', function () {
             },
           },
         ]);
+    });
+  });
+
+  describe('visibleMeetingMemberIds', function () {
+    it('uses an empty exclusion list when the viewer has no blocked users', async function () {
+      const viewerId = new mongoose.Types.ObjectId();
+      const candidateId = new mongoose.Types.ObjectId();
+      const distinct = sinon
+        .stub(mongoose.model('User'), 'distinct')
+        .resolves([candidateId]);
+
+      const visibleIds = await visibleMeetingMemberIds({ _id: viewerId }, [
+        candidateId,
+      ]);
+
+      sinon.assert.calledOnce(distinct);
+      should(distinct.firstCall.args).eql([
+        '_id',
+        {
+          _id: { $in: [candidateId], $nin: [] },
+          roles: { $nin: userRolesService.restrictedMessagingRoles },
+          blocked: { $ne: viewerId },
+        },
+      ]);
+      visibleIds.should.eql(new Set([String(candidateId)]));
     });
   });
 });

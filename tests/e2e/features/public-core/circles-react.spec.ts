@@ -1,5 +1,5 @@
 /* global getComputedStyle, window */
-import { withE2eDb } from '../../support/db.mts';
+import { updateUserByUsername, withE2eDb } from '../../support/db.mts';
 import {
   annotateFeature,
   captureSection,
@@ -8,6 +8,9 @@ import {
   test,
 } from '../../support/fixtures.mts';
 import {
+  createIsolatedContext,
+  createUser,
+  registerViaApi,
   SEEDED_ADMIN,
   SEEDED_MEMBERS,
   signInViaApi,
@@ -154,6 +157,77 @@ test('the circle catalogue features new circles and filters both sections', asyn
       await circles.deleteMany({ _id: { $in: Object.values(insertedIds) } });
     }
   });
+});
+
+test('existing circle members can add a reason and share it with another member', async ({
+  baseURL,
+  browser,
+  page,
+}, testInfo) => {
+  annotateFeature(testInfo, 'circles.membership', [
+    'Existing members can add and clear a reason without leaving.',
+    'Shared circle reasons appear on profiles and in conversations.',
+  ]);
+  const member = createUser();
+  const viewer = createUser();
+  const viewerContext = await createIsolatedContext(browser, baseURL);
+  try {
+    await registerViaApi(page.request, member);
+    await registerViaApi(viewerContext.request, viewer);
+    for (const account of [member, viewer]) {
+      await updateUserByUsername(account.username, { $set: { public: true } });
+    }
+    const circleResponse = await page.request.get('/api/tribes/hitchhikers');
+    expect(circleResponse.ok()).toBeTruthy();
+    const circle = await circleResponse.json();
+    for (const session of [page.request, viewerContext.request]) {
+      const joined = await session.post(
+        `/api/users/memberships/${circle._id}`,
+        {
+          headers: { 'X-Trustroots-Request': '1' },
+        },
+      );
+      expect(joined.ok()).toBeTruthy();
+    }
+
+    const reason = 'To exchange tips for coastal journeys.';
+    await page.goto('/circles/hitchhikers');
+    await page.getByRole('button', { name: 'Add join reason' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('textbox').fill(reason);
+    await dialog.getByRole('button', { name: 'Save reason' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Edit join reason' }),
+    ).toBeVisible();
+
+    const viewerPage = await viewerContext.newPage();
+    await viewerPage.setViewportSize({ width: 1280, height: 900 });
+    const profileUrl = `/profile/${member.username}/about`;
+    for (const url of [profileUrl, `/messages/${member.username}`]) {
+      await viewerPage.goto(url);
+      await expect(
+        viewerPage.locator('.profile-tribes-common').getByText(reason),
+      ).toBeVisible();
+    }
+
+    await page.reload();
+    await page.getByRole('button', { name: 'Edit join reason' }).click();
+    await expect(dialog.getByRole('textbox')).toHaveValue(reason);
+    await dialog.getByRole('textbox').clear();
+    await dialog.getByRole('button', { name: 'Save reason' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Add join reason' }),
+    ).toBeVisible();
+
+    await viewerPage.goto(profileUrl);
+    const shared = viewerPage.locator('.profile-tribes-common');
+    await expect(
+      shared.getByRole('link', { name: 'Hitchhikers' }),
+    ).toBeVisible();
+    await expect(shared.getByText(reason)).toHaveCount(0);
+  } finally {
+    await viewerContext.close();
+  }
 });
 
 test('circle membership retains account roles and legacy member links', async ({

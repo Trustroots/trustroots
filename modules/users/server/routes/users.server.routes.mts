@@ -36,6 +36,7 @@ interface RouteChain {
   all(...handlers: RouteHandler[]): RouteChain;
   get(...handlers: RouteHandler[]): RouteChain;
   post(...handlers: RouteHandler[]): RouteChain;
+  patch(...handlers: RouteHandler[]): RouteChain;
   put(...handlers: RouteHandler[]): RouteChain;
   delete(...handlers: RouteHandler[]): RouteChain;
 }
@@ -110,6 +111,7 @@ export default function (app: RouteApplication, services: UserAccountServices) {
     .route('/api/users/memberships/:tribeId')
     .all(usersPolicy.isAllowed)
     .post(userProfile.joinTribe.bind(null, services.updateCircleCount))
+    .patch(userProfile.updateTribeJoinReason)
     .delete(userProfile.leaveTribe.bind(null, services.updateCircleCount));
   app
     .route('/api/users/push/registrations')
