@@ -1,19 +1,10 @@
-import AccountLogo from './AccountLogo';
 import React from 'react';
 
-import Board from '@/modules/core/client/components/Board';
+import PasswordRecoveryLayout from './PasswordRecoveryLayout.component';
 
 export default function ResetPasswordInvalidPage() {
   return (
-    <Board
-      names="bokeh"
-      className="tw:page-container container-spacer container-fullscreen"
-    >
-      <div className="tw:grid-row">
-        <div className="tw:grid-col-12 text-center">
-          <AccountLogo />
-        </div>
-      </div>
+    <PasswordRecoveryLayout>
       <div className="tw:grid-row">
         <div className="text-center tw:grid-col-12">
           <br />
@@ -27,6 +18,6 @@ export default function ResetPasswordInvalidPage() {
           </p>
         </div>
       </div>
-    </Board>
+    </PasswordRecoveryLayout>
   );
 }
