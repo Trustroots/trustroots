@@ -1,11 +1,12 @@
+import react from '@vitejs/plugin-react';
 import { defineConfig, mergeConfig } from 'vitest/config';
 
-import viteConfig from './apps/web/vite.config.mts';
+import { webStyles } from './apps/web/vite/web-styles.mts';
 
-// Client unit tests reuse the app's Vite config and aliases.
 export default mergeConfig(
-  viteConfig,
+  webStyles(),
   defineConfig({
+    plugins: [react()],
     test: {
       include: [
         'modules/*/tests/client/**/*.tests.{js,jsx,ts,tsx}',
