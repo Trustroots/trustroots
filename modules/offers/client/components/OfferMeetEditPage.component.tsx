@@ -1,7 +1,8 @@
 import { Textarea } from '@trustroots/ui/Textarea';
 import { Input } from '@trustroots/ui/Input';
 import { useParams } from '@tanstack/react-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button } from '@trustroots/ui/Button';
 import { Tab, Tabs, TabsList, TabsPanel } from '@trustroots/ui/Tabs';
 
@@ -35,59 +36,47 @@ export default function OfferMeetEditPage() {
   const { track } = useAnalytics();
   const { offerId } = useParams({ strict: false });
   const isNewOffer = !offerId;
-  const [offer, setOffer] = useState<MeetOffer | null>(null);
+  const [blankOffer] = useState<MeetOffer>(() => ({
+    type: 'meet',
+    description: '',
+    location: null,
+    validUntil: defaultValidUntil(),
+  }));
+  const [draft, setOffer] = useState<MeetOffer>();
   const [activeTab, setActiveTab] = useState(0);
-  const [isLoading, setIsLoading] = useState(!isNewOffer);
-  const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    if (isNewOffer) {
-      setOffer({
+  const { data: loaded } = useQuery({
+    queryKey: ['meet-offer', offerId],
+    queryFn: () => getOffer(offerId),
+    select: (data): MeetOffer => ({
+      ...data,
+      type: 'meet',
+      description: data.description || '',
+      location: data.location || [DEFAULT_LOCATION.lat, DEFAULT_LOCATION.lng],
+      validUntil: data.validUntil || defaultValidUntil(),
+    }),
+    enabled: !isNewOffer,
+    retry: false,
+  });
+  const offer = draft ?? (isNewOffer ? blankOffer : loaded);
+  const save = useMutation({
+    mutationFn: (payload: CreateOfferRequest) =>
+      isNewOffer
+        ? createOffer(payload)
+        : updateOffer(offer?._id || offerId!, payload),
+    onSuccess: () => {
+      track('offer_saved', {
         type: 'meet',
-        description: '',
-        location: null,
-        validUntil: defaultValidUntil(),
+        action: isNewOffer ? 'create' : 'update',
       });
-      return undefined;
-    }
-
-    let isMounted = true;
-
-    async function loadOffer() {
-      setIsLoading(true);
-
-      try {
-        const data = await getOffer(offerId);
-
-        if (isMounted) {
-          setOffer({
-            ...data,
-            type: 'meet',
-            description: data.description || '',
-            location: data.location || [
-              DEFAULT_LOCATION.lat,
-              DEFAULT_LOCATION.lng,
-            ],
-            validUntil: data.validUntil || defaultValidUntil(),
-          });
-        }
-      } catch {
-        if (isMounted) {
-          setOffer(null);
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    loadOffer();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [isNewOffer, offerId]);
+      window.location.assign('/offer/meet');
+    },
+    onError: (error: unknown) =>
+      track('offer_save_failed', {
+        type: 'meet',
+        reason: saveFailureReason(error),
+      }),
+  });
+  const isSaving = save.isPending || save.isSuccess;
 
   const descriptionLength = useMemo(
     () => plainTextLength(offer?.description),
@@ -104,7 +93,7 @@ export default function OfferMeetEditPage() {
     : '';
 
   const loadedOffer = offer;
-  if (isLoading || !loadedOffer) {
+  if (!loadedOffer) {
     return (
       <div className="text-center text-muted">
         <LoadingIndicator />
@@ -112,11 +101,10 @@ export default function OfferMeetEditPage() {
     );
   }
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (
-      !loadedOffer ||
       isSaving ||
       descriptionLength < MIN_DESCRIPTION ||
       !hasValidExpiry ||
@@ -125,33 +113,12 @@ export default function OfferMeetEditPage() {
       return;
     }
 
-    setIsSaving(true);
-
-    const payload: CreateOfferRequest = {
+    save.mutate({
       type: 'meet',
-      description: loadedOffer.description,
-      location: loadedOffer.location!,
-      validUntil: new Date(loadedOffer.validUntil).toISOString(),
-    };
-
-    try {
-      if (isNewOffer) {
-        await createOffer(payload);
-        track('offer_saved', { type: 'meet', action: 'create' });
-      } else {
-        const existingOfferId = loadedOffer._id || offerId!;
-        await updateOffer(existingOfferId, payload);
-        track('offer_saved', { type: 'meet', action: 'update' });
-      }
-
-      window.location.assign('/offer/meet');
-    } catch (error: unknown) {
-      track('offer_save_failed', {
-        type: 'meet',
-        reason: saveFailureReason(error),
-      });
-      setIsSaving(false);
-    }
+      description: loadedOffer!.description,
+      location: loadedOffer!.location!,
+      validUntil: new Date(loadedOffer!.validUntil).toISOString(),
+    });
   }
 
   return (
@@ -212,7 +179,7 @@ export default function OfferMeetEditPage() {
                       fieldSize="md"
                       className="offer-description"
                       onChange={({ target: { value } }) =>
-                        setOffer({ ...offer, description: value })
+                        setOffer({ ...loadedOffer, description: value })
                       }
                       placeholder="Write here..."
                       rows={8}
@@ -234,7 +201,7 @@ export default function OfferMeetEditPage() {
                       max={defaultValidUntil().slice(0, 10)}
                       min={new Date().toISOString().slice(0, 10)}
                       onChange={({ target: { value } }) =>
-                        setOffer({ ...offer, validUntil: value })
+                        setOffer({ ...loadedOffer, validUntil: value })
                       }
                       type="date"
                       value={expiryInputValue}
@@ -271,7 +238,9 @@ export default function OfferMeetEditPage() {
             <OfferLocationEditor
               location={loadedOffer.location}
               offerType="meet"
-              onLocationChange={location => setOffer({ ...offer, location })}
+              onLocationChange={location =>
+                setOffer({ ...loadedOffer, location })
+              }
             />
           </TabsPanel>
         </Tabs>

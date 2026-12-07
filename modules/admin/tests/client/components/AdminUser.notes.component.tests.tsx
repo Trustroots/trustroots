@@ -1,11 +1,6 @@
 import React from 'react';
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import MemberAdmin from '@/modules/admin/client/components/AdminUser.component';
 import * as usersApi from '@/modules/admin/client/api/users.api';
@@ -89,7 +84,7 @@ it.each([
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([auditNote]);
 
-    render(<AdminUser />);
+    renderWithQueries(<AdminUser />);
     const draft = await screen.findByLabelText('Draft note');
     await waitFor(() =>
       expect(mockedNotesApi.listNotes).toHaveBeenCalledTimes(1),

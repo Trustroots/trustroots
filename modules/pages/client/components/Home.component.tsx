@@ -6,7 +6,8 @@ import { Button } from '@trustroots/ui/Button';
 import { Alert } from '@trustroots/ui/Alert';
 import http from '@trustroots/core/http-client';
 import { cn } from '@trustroots/ui/cn';
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import { useQuery } from '@tanstack/react-query';
 import type { PageTranslator, PageUser } from '../types';
 
 // Internal dependencies
@@ -31,8 +32,6 @@ import screenshotSearchPng2x from '../img/screenshot-search-2x.png';
 import screenshotSearchWebp from '../img/screenshot-search.webp';
 import screenshotSearchWebp2x from '../img/screenshot-search-2x.webp';
 import { listFeaturedNostrNotes } from '@/modules/core/client/api/featured-nostr-notes.api';
-import type { FeaturedNostrNote } from '@/modules/core/shared/featured-nostr-notes.mts';
-import type { ConnectionsDiscovery } from '@/modules/tribes/client/api/tribes.api';
 
 /**
  * List of photos to randomly pick as cover photo for homepage
@@ -124,25 +123,19 @@ function HomeReminder({
   );
 }
 
-function MessageNotificationPrompt() {
+function MessageNotificationPrompt({ userKey }: { userKey?: string }) {
   const { t } = useTranslation('pages');
-  const [showPrompt, setShowPrompt] = useState(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    http
-      .get<{ hasRegistration: boolean }>('/api/users/unified-push', {
-        signal: controller.signal,
-      })
-      .then(({ data }) => {
-        if (!controller.signal.aborted)
-          setShowPrompt(data.hasRegistration === false);
-      })
-      .catch(() => {
-        // Only prompt when both notification channels are known to be off.
-      });
-    return () => controller.abort();
-  }, []);
+  const { data: showPrompt } = useQuery({
+    queryKey: ['unified-push-registration', userKey],
+    queryFn: async ({ signal }) =>
+      (
+        await http.get<{ hasRegistration: boolean }>(
+          '/api/users/unified-push',
+          { signal },
+        )
+      ).data.hasRegistration === false,
+    retry: false,
+  });
 
   return (
     showPrompt && (
@@ -155,42 +148,35 @@ function MessageNotificationPrompt() {
 
 function HomeMemberFeed({ user }: { user: PageUser }) {
   const { t } = useTranslation('users');
-  const [feed, setFeed] = useState<{
-    notes: FeaturedNostrNote[];
-    connections: ConnectionsDiscovery;
-  } | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    Promise.allSettled([
-      listFeaturedNostrNotes(controller.signal),
-      circlesAPI.getConnections(),
-    ]).then(([notes, connections]) => {
-      if (controller.signal.aborted) return;
-      setFeed({
-        notes: notes.status === 'fulfilled' ? notes.value : [],
-        connections:
-          connections.status === 'fulfilled'
-            ? connections.value
-            : { recent: [], hosts: [] },
-      });
-    });
-    return () => controller.abort();
-  }, []);
+  const notes = useQuery({
+    queryKey: ['featured-nostr-notes'],
+    queryFn: ({ signal }) => listFeaturedNostrNotes(signal),
+    retry: false,
+  });
+  const connections = useQuery({
+    queryKey: ['home-connections', user._id || user.username],
+    queryFn: circlesAPI.getConnections,
+    retry: false,
+  });
+  const feedReady = !notes.isPending && !connections.isPending;
 
   return (
     <div className="tw:page-container">
-      <div className="home-member-feed" aria-busy={!feed}>
+      <div className="home-member-feed" aria-busy={!feedReady}>
         {!hasProfilePhoto(user) && (
           <HomeReminder href="/profile/edit/photo">
             {t('Add a profile photo')}
           </HomeReminder>
         )}
-        {user.messageEmailFrequency === 'off' && <MessageNotificationPrompt />}
-        {feed ? (
+        {user.messageEmailFrequency === 'off' && (
+          <MessageNotificationPrompt userKey={user._id || user.username} />
+        )}
+        {feedReady ? (
           <>
-            <HomeFeaturedNostrNotes initialNotes={feed.notes} />
-            <HomeConnections connections={feed.connections} />
+            <HomeFeaturedNostrNotes initialNotes={notes.data ?? []} />
+            <HomeConnections
+              connections={connections.data ?? { recent: [], hosts: [] }}
+            />
           </>
         ) : (
           <div className="home-member-feed-placeholder" aria-hidden="true">
@@ -236,7 +222,6 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
 
   const boards = getBoardPictures(circleRoute);
 
-  const [circles, setCircles] = useState<Circle[]>([]);
   const readCircles = circlesAPI.read as unknown as (options: {
     limit: number;
   }) => Promise<Circle[]>;
@@ -244,8 +229,9 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
     slug: string,
   ) => Promise<Circle | null>;
 
-  useEffect(() => {
-    async function fetchData() {
+  const { data: circles = [] } = useQuery({
+    queryKey: ['home-circles', circleRoute],
+    queryFn: async () => {
       const circles = await readCircles({ limit: 3 });
       const circleIsLoaded = circles.some(
         circle => circle.slug === circleRoute,
@@ -258,10 +244,10 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
           circles.unshift(extraCircle);
         }
       }
-      setCircles(circles);
-    }
-    fetchData();
-  }, []);
+      return circles;
+    },
+    retry: false,
+  });
 
   return (
     <>

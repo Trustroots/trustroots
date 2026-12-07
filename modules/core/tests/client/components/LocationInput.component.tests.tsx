@@ -1,5 +1,6 @@
 import React, { type ComponentProps } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import axios from 'axios';
 import LocationInput from '@/modules/core/client/components/LocationInput.component';
@@ -35,7 +36,7 @@ describe('<LocationInput />', () => {
   });
 
   it('renders with the provided value and placeholder', () => {
-    render(
+    renderWithQueries(
       <LocationInput
         id="location-input"
         onChange={onChange}
@@ -50,7 +51,9 @@ describe('<LocationInput />', () => {
   });
 
   it('notifies the parent when the query changes', () => {
-    render(<LocationInput id="location-input" onChange={onChange} value="" />);
+    renderWithQueries(
+      <LocationInput id="location-input" onChange={onChange} value="" />,
+    );
 
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Ber' },
@@ -73,7 +76,9 @@ describe('<LocationInput />', () => {
       },
     });
 
-    render(<LocationInput id="location-input" onChange={onChange} value="" />);
+    renderWithQueries(
+      <LocationInput id="location-input" onChange={onChange} value="" />,
+    );
 
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Berlin' },
@@ -84,6 +89,7 @@ describe('<LocationInput />', () => {
     ).toBeInTheDocument();
     expect(axiosGetMock).toHaveBeenCalledWith(
       expect.stringContaining('mapbox.places/Berlin.json'),
+      { signal: expect.any(AbortSignal) },
     );
   });
 
@@ -96,7 +102,9 @@ describe('<LocationInput />', () => {
     };
     axiosGetMock.mockResolvedValue({ data: { features: [feature] } });
 
-    render(<LocationInput id="location-input" onChange={onChange} value="" />);
+    renderWithQueries(
+      <LocationInput id="location-input" onChange={onChange} value="" />,
+    );
 
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Paris' },
@@ -137,7 +145,9 @@ describe('<LocationInput />', () => {
       },
     });
 
-    render(<LocationInput id="location-input" onChange={onChange} value="" />);
+    renderWithQueries(
+      <LocationInput id="location-input" onChange={onChange} value="" />,
+    );
 
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Austin' },
@@ -151,7 +161,9 @@ describe('<LocationInput />', () => {
   });
 
   it('does not fetch suggestions for very short queries', async () => {
-    render(<LocationInput id="location-input" onChange={onChange} value="A" />);
+    renderWithQueries(
+      <LocationInput id="location-input" onChange={onChange} value="A" />,
+    );
 
     fireEvent.focus(screen.getByRole('textbox'));
 
@@ -161,7 +173,7 @@ describe('<LocationInput />', () => {
   });
 
   it('limits location types when requested', async () => {
-    render(
+    renderWithQueries(
       <LocationInput
         id="location-input"
         limitLocationTypes
@@ -179,12 +191,13 @@ describe('<LocationInput />', () => {
         expect.stringContaining(
           'types=country,region,place,locality,neighborhood',
         ),
+        { signal: expect.any(AbortSignal) },
       );
     });
   });
 
   it('syncs the local query when the value prop changes', () => {
-    const { rerender } = render(
+    const { rerender } = renderWithQueries(
       <LocationInput id="location-input" onChange={onChange} value="First" />,
     );
 
@@ -198,7 +211,7 @@ describe('<LocationInput />', () => {
   it('returns no suggestions when mapbox is not configured', async () => {
     useSettingsMock.mockReturnValue({ mapbox: {} });
 
-    render(
+    renderWithQueries(
       <LocationInput id="location-input" onChange={onChange} value="Test" />,
     );
 
@@ -226,7 +239,9 @@ describe('<LocationInput />', () => {
       },
     });
 
-    render(<LocationInput id="location-input" onChange={onChange} value="" />);
+    renderWithQueries(
+      <LocationInput id="location-input" onChange={onChange} value="" />,
+    );
 
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Lyon' },
@@ -249,7 +264,9 @@ describe('<LocationInput />', () => {
       },
     });
 
-    render(<LocationInput id="location-input" onChange={onChange} value="" />);
+    renderWithQueries(
+      <LocationInput id="location-input" onChange={onChange} value="" />,
+    );
 
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Spring' },
@@ -282,7 +299,9 @@ describe('<LocationInput />', () => {
       },
     });
 
-    render(<LocationInput id="location-input" onChange={onChange} value="" />);
+    renderWithQueries(
+      <LocationInput id="location-input" onChange={onChange} value="" />,
+    );
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Madrid' },
     });
@@ -294,7 +313,7 @@ describe('<LocationInput />', () => {
 
   it('handles missing feature lists, default values, and late suggestions', async () => {
     axiosGetMock.mockResolvedValueOnce({ data: {} });
-    const firstRender = render(
+    const firstRender = renderWithQueries(
       <LocationInput id="location-input" onChange={onChange} />,
     );
 
@@ -313,7 +332,7 @@ describe('<LocationInput />', () => {
         resolveSuggestions = resolve;
       }),
     );
-    const secondRender = render(
+    const secondRender = renderWithQueries(
       <LocationInput id="second-location-input" onChange={onChange} />,
     );
     fireEvent.change(screen.getByRole('textbox'), {
@@ -332,7 +351,9 @@ describe('<LocationInput />', () => {
       },
     });
 
-    render(<LocationInput id="location-input" onChange={onChange} value="" />);
+    renderWithQueries(
+      <LocationInput id="location-input" onChange={onChange} value="" />,
+    );
     const input = screen.getByRole('textbox');
     fireEvent.change(input, { target: { value: 'Rome' } });
     expect(await screen.findByRole('button', { name: 'Rome' })).toBeVisible();

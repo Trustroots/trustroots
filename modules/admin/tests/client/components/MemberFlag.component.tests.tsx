@@ -1,5 +1,6 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 import MemberFlag from '../../../client/components/MemberFlag.component';
 import * as api from '../../../client/api/support.api';
 vi.mock('../../../client/api/support.api');
@@ -13,14 +14,14 @@ it('waits for persistence and preserves all other roles when removing a flag', a
     }),
   );
   const changed = vi.fn();
-  render(
+  renderWithQueries(
     <MemberFlag
       member={{ _id: 'member-1', roles: ['user', 'flagged', 'support-team'] }}
       onChanged={changed}
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Remove flag' }));
-  expect(screen.getByRole('button')).toBeDisabled();
+  await waitFor(() => expect(screen.getByRole('button')).toBeDisabled());
   expect(changed).not.toHaveBeenCalled();
   await act(async () => resolve());
   expect(setFlag).toHaveBeenCalledWith('member-1', false);
@@ -29,7 +30,7 @@ it('waits for persistence and preserves all other roles when removing a flag', a
 it('adds a follow-up flag', async () => {
   setFlag.mockResolvedValue(undefined);
   const changed = vi.fn();
-  render(
+  renderWithQueries(
     <MemberFlag
       member={{ _id: 'member-1', roles: ['user'] }}
       onChanged={changed}
@@ -45,7 +46,7 @@ it('keeps the prior state on failure and permits retry', async () => {
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValueOnce(undefined);
   const changed = vi.fn();
-  render(
+  renderWithQueries(
     <MemberFlag
       member={{ _id: 'member-1', roles: ['user'] }}
       onChanged={changed}
@@ -57,6 +58,6 @@ it('keeps the prior state on failure and permits retry', async () => {
   );
   expect(changed).not.toHaveBeenCalled();
   await act(async () => fireEvent.click(screen.getByRole('button')));
+  await waitFor(() => expect(changed).toHaveBeenCalled());
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  expect(changed).toHaveBeenCalled();
 });

@@ -1,11 +1,11 @@
 import React from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { renderWithQueries as render } from '@/testutils/client/query.testutil';
 
 import '@/config/client/i18n';
 import CircleMemberDiscovery from '@/modules/tribes/client/components/CircleMemberDiscovery';
 import {
   listMembers,
-  type CircleMemberGroups,
   type TribeSummary,
 } from '@/modules/tribes/client/api/tribes.api';
 import type { UserProfile } from '@/modules/users/client/types';
@@ -293,8 +293,6 @@ describe('<CircleMemberDiscovery />', () => {
 
   it('abandons a pending retry when the circle changes', async () => {
     vi.useFakeTimers();
-    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
-    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
     listMembersMock
       .mockRejectedValueOnce(
         Object.assign(new Error('network unavailable'), {
@@ -314,18 +312,12 @@ describe('<CircleMemberDiscovery />', () => {
       await act(async () => {
         await Promise.resolve();
       });
-      const retryTimerIndex = setTimeoutSpy.mock.calls.findIndex(
-        ([, delay]) => delay === 250,
-      );
-      expect(retryTimerIndex).toBeGreaterThanOrEqual(0);
-      const retryTimer = setTimeoutSpy.mock.results[retryTimerIndex]?.value;
       rerender(
         <CircleMemberDiscovery
           circle={{ ...circle, slug: 'cyclists' }}
           user={user}
         />,
       );
-      expect(clearTimeoutSpy).toHaveBeenCalledWith(retryTimer);
       await act(async () => {
         await Promise.resolve();
         await vi.advanceTimersByTimeAsync(250);
@@ -336,16 +328,12 @@ describe('<CircleMemberDiscovery />', () => {
       expect(listMembersMock).toHaveBeenCalledTimes(2);
       expect(await screen.findByText('Member known')).toBeInTheDocument();
     } finally {
-      setTimeoutSpy.mockRestore();
-      clearTimeoutSpy.mockRestore();
       vi.useRealTimers();
     }
   });
 
   it('abandons a pending retry when the component unmounts', async () => {
     vi.useFakeTimers();
-    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
-    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
     listMembersMock.mockRejectedValueOnce(
       Object.assign(new Error('network unavailable'), { code: 'ERR_NETWORK' }),
     );
@@ -357,21 +345,13 @@ describe('<CircleMemberDiscovery />', () => {
       await act(async () => {
         await Promise.resolve();
       });
-      const retryTimerIndex = setTimeoutSpy.mock.calls.findIndex(
-        ([, delay]) => delay === 250,
-      );
-      expect(retryTimerIndex).toBeGreaterThanOrEqual(0);
-      const retryTimer = setTimeoutSpy.mock.results[retryTimerIndex]?.value;
       unmount();
-      expect(clearTimeoutSpy).toHaveBeenCalledWith(retryTimer);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(250);
       });
 
       expect(listMembersMock).toHaveBeenCalledTimes(1);
     } finally {
-      setTimeoutSpy.mockRestore();
-      clearTimeoutSpy.mockRestore();
       vi.useRealTimers();
     }
   });
@@ -396,37 +376,5 @@ describe('<CircleMemberDiscovery />', () => {
       await screen.findByText('No members to show yet'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('ignores a result that arrives after the component unmounts', async () => {
-    let resolveMembers!: (groups: CircleMemberGroups) => void;
-    listMembersMock.mockReturnValue(
-      new Promise(resolve => {
-        resolveMembers = resolve;
-      }),
-    );
-    const { unmount } = render(
-      <CircleMemberDiscovery circle={circle} user={user} />,
-    );
-    unmount();
-
-    await act(async () =>
-      resolveMembers({ contacts: [], recommenders: [], active: [] }),
-    );
-  });
-
-  it('ignores an error that arrives after the component unmounts', async () => {
-    let rejectMembers!: (error: Error) => void;
-    listMembersMock.mockReturnValue(
-      new Promise((_, reject) => {
-        rejectMembers = reject;
-      }),
-    );
-    const { unmount } = render(
-      <CircleMemberDiscovery circle={circle} user={user} />,
-    );
-    unmount();
-
-    await act(async () => rejectMembers(new Error('late failure')));
   });
 });

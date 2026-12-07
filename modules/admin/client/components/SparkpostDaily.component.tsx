@@ -1,74 +1,57 @@
-import React, { useEffect, useState } from 'react';
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
+import React, { useState } from 'react';
 import {
   getSparkpostEvents,
   getRecoveryDay,
   sendRecovery,
 } from '../api/sparkpost.api';
-import type {
-  SparkpostEvents,
-  RecoveryDay,
-  RecoveryResult,
-} from '../../shared/sparkpost';
+import type { SparkpostEvents, RecoveryResult } from '../../shared/sparkpost';
 import { Button } from '@trustroots/ui/Button';
 
 export default function SparkpostDaily({ date }: { date: string }) {
-  const [events, setEvents] = useState<SparkpostEvents['events']>([]);
-  const [cursor, setCursor] = useState('');
-  const [next, setNext] = useState<string>();
-  const [loading, setLoading] = useState(true);
-  const [providerError, setProviderError] = useState(false);
-  const [partial, setPartial] = useState(false);
+  const eventPages = useInfiniteQuery({
+    queryKey: ['admin-sparkpost-events', date],
+    queryFn: ({ pageParam }) => getSparkpostEvents(date, pageParam),
+    initialPageParam: '',
+    getNextPageParam: lastPage => lastPage.nextCursor || undefined,
+    retry: false,
+  });
+  const events = eventPages.data?.pages.flatMap(page => page.events) ?? [];
+  const partial = eventPages.data?.pages.slice(-1)[0]?.capped;
+  const loading = eventPages.isPending || eventPages.isFetchingNextPage;
+  const providerError = eventPages.isError;
   const [page, setPage] = useState(1);
-  const [day, setDay] = useState<RecoveryDay | null>(null);
-  const [candidateError, setCandidateError] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [review, setReview] = useState(false);
-  const [sending, setSending] = useState(false);
   const [results, setResults] = useState<RecoveryResult[]>([]);
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setProviderError(false);
-    getSparkpostEvents(date, cursor).then(
-      data => {
-        if (!active) return;
-        setEvents(previous =>
-          cursor ? [...previous, ...data.events] : data.events,
-        );
-        setNext(data.nextCursor);
-        setPartial(data.capped);
-        setLoading(false);
-      },
-      () => {
-        if (active) {
-          setProviderError(true);
-          setLoading(false);
-        }
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [date, cursor]);
-  useEffect(() => {
-    let active = true;
-    setDay(null);
+  const { data: day, isError: candidateError } = useQuery({
+    queryKey: ['admin-sparkpost-recovery-day', date, page],
+    queryFn: () => getRecoveryDay(date, page),
+    retry: false,
+  });
+  const recover = useMutation({
+    mutationFn: (keys: string[]) => sendRecovery(date, keys),
+    onSuccess: response => {
+      setResults(response.results);
+      setSelected([]);
+    },
+    onError: (_error, keys) =>
+      setResults(
+        keys.map(key => ({
+          key,
+          status: 'Outcome unavailable. Refresh and inspect before retrying.',
+        })),
+      ),
+    onSettled: () => setReview(false),
+  });
+  const sending = recover.isPending;
+
+  function changePage(nextPage: number) {
+    setPage(nextPage);
     setSelected([]);
     setReview(false);
     setResults([]);
-    setCandidateError(false);
-    getRecoveryDay(date, page).then(
-      data => {
-        if (active) setDay(data);
-      },
-      () => {
-        if (active) setCandidateError(true);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [date, page]);
+  }
   const groups = new Map<
     string,
     { event: SparkpostEvents['events'][number]; types: Set<string> }
@@ -85,25 +68,6 @@ export default function SparkpostDaily({ date }: { date: string }) {
     day?.candidates.filter(
       row => !row.status && !results.some(result => result.key === row.key),
     ) || [];
-  async function send() {
-    setSending(true);
-    try {
-      const response = await sendRecovery(date, selected);
-      setResults(response.results);
-      setReview(false);
-      setSelected([]);
-    } catch {
-      setResults(
-        selected.map(key => ({
-          key,
-          status: 'Outcome unavailable. Refresh and inspect before retrying.',
-        })),
-      );
-      setReview(false);
-    } finally {
-      setSending(false);
-    }
-  }
   return (
     <section aria-label="Daily emails">
       <h3>Emails and recovery: {date} (UTC)</h3>
@@ -176,8 +140,10 @@ export default function SparkpostDaily({ date }: { date: string }) {
       </p>
       {loading ? (
         <p role="status">Loading provider events…</p>
-      ) : next ? (
-        <Button onClick={() => setCursor(next)}>Load more events</Button>
+      ) : eventPages.hasNextPage ? (
+        <Button onClick={() => void eventPages.fetchNextPage()}>
+          Load more events
+        </Button>
       ) : (
         !providerError &&
         !partial && (
@@ -267,13 +233,13 @@ export default function SparkpostDaily({ date }: { date: string }) {
           )}
           <Button
             disabled={page === 1 || sending}
-            onClick={() => setPage(page - 1)}
+            onClick={() => changePage(page - 1)}
           >
             Previous candidates
           </Button>{' '}
           <Button
             disabled={!day.more || sending}
-            onClick={() => setPage(page + 1)}
+            onClick={() => changePage(page + 1)}
           >
             Next candidates
           </Button>{' '}
@@ -302,7 +268,11 @@ export default function SparkpostDaily({ date }: { date: string }) {
             Confirmation links will be renewed. Current eligibility is checked
             again. Queued emails will be sent by the worker.
           </p>
-          <Button disabled={sending} intent="primary" onClick={send}>
+          <Button
+            disabled={sending}
+            intent="primary"
+            onClick={() => recover.mutate(selected)}
+          >
             Queue selected emails
           </Button>{' '}
           <button disabled={sending} onClick={() => setReview(false)}>

@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import { renderWithQueries as render } from '@/testutils/client/query.testutil';
 
 import ContactsCommon from '@/modules/contacts/client/components/ContactsCommon.component';
 import { getContactsCommon } from '@/modules/contacts/client/api/contacts.api';

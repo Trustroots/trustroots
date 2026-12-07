@@ -1,5 +1,6 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import { renderWithQueries } from '@/testutils/client/query.testutil';
 
 import AdminReferenceThreads from '@/modules/admin/client/components/AdminReferenceThreads.component';
 import * as referenceThreadsApi from '@/modules/admin/client/api/admin-reference-threads.api';
@@ -54,7 +55,7 @@ describe('<AdminReferenceThreads />', () => {
       },
     ]);
 
-    render(<AdminReferenceThreads />);
+    renderWithQueries(<AdminReferenceThreads />);
 
     expect(
       screen.getByText('Loading reference threads...'),
@@ -99,7 +100,7 @@ describe('<AdminReferenceThreads />', () => {
       response,
     );
 
-    render(<AdminReferenceThreads />);
+    renderWithQueries(<AdminReferenceThreads />);
 
     expect(
       await screen.findByText('Top score from the last year'),
@@ -123,7 +124,7 @@ describe('<AdminReferenceThreads />', () => {
       },
     ]);
 
-    render(<AdminReferenceThreads />);
+    renderWithQueries(<AdminReferenceThreads />);
 
     expect(
       await screen.findByRole('link', { name: 'See messages' }),
@@ -142,7 +143,7 @@ describe('<AdminReferenceThreads />', () => {
       response,
     );
 
-    render(<AdminReferenceThreads />);
+    renderWithQueries(<AdminReferenceThreads />);
 
     await waitFor(() =>
       expect(
@@ -154,19 +155,18 @@ describe('<AdminReferenceThreads />', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('logs and clears loading state when loading fails', async () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  it('clears loading state when loading fails', async () => {
     mockedReferenceThreadsApi.getReferenceThreads.mockRejectedValueOnce(
       new Error('failed'),
     );
 
-    render(<AdminReferenceThreads />);
+    renderWithQueries(<AdminReferenceThreads />);
 
+    expect(screen.getByText('Loading reference threads...')).toBeVisible();
     await waitFor(() =>
-      expect(log).toHaveBeenCalledWith('Could not load reference threads'),
+      expect(
+        screen.queryByText('Loading reference threads...'),
+      ).not.toBeInTheDocument(),
     );
-    expect(
-      screen.queryByText('Loading reference threads...'),
-    ).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
@@ -7,7 +8,6 @@ import ActivateProfileNotice from '@/modules/users/client/components/ActivatePro
 import MemberIdentity from '@/modules/users/client/components/MemberIdentity';
 import * as contactsApi from '@/modules/contacts/client/api/contacts.api';
 import LoadingIndicator from '@/modules/core/client/components/LoadingIndicator';
-import type { ContactConfirmation } from '../types';
 import { readApiError } from '@/modules/users/client/utils/api-error';
 import type { UserProfile } from '@/modules/users/client/types';
 import { Alert } from '@trustroots/ui/Alert';
@@ -17,81 +17,48 @@ export default function ContactConfirmPage({ user }: { user: UserProfile }) {
     t: (key: string, options?: Record<string, unknown>) => string;
   };
   const { contactId } = useParams({ strict: false });
-  const [contact, setContact] = useState<ContactConfirmation | null>(null);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const [isConnected, setIsConnected] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isFetching, setIsFetching] = useState(true);
-  const [isWrongCode, setIsWrongCode] = useState(false);
+  const contactQuery = useQuery({
+    queryKey: ['contact-confirm', contactId],
+    queryFn: () => contactsApi.getByContactId(contactId),
+    enabled: Boolean(contactId),
+    retry: false,
+  });
+  const confirm = useMutation({
+    mutationFn: () => contactsApi.confirm(contactId),
+  });
+  const contact = contactQuery.data;
+  const isWrongCode = contactQuery.isError;
+  const isConnected = Boolean(contact?.confirmed) || confirm.isSuccess;
+  const isFetching = contactQuery.isLoading;
+  const isLoading = confirm.isPending;
 
-  useEffect(() => {
-    let isMounted = true;
+  const success = confirm.isSuccess
+    ? t('You two are now connected!')
+    : contact?.confirmed
+      ? t('You two are already connected. Great!')
+      : '';
 
-    async function loadContact() {
-      if (!contactId) {
-        setError(t('Something went wrong. Try again.'));
-        setIsFetching(false);
-        return;
-      }
-
-      try {
-        const loadedContact = await contactsApi.getByContactId(contactId);
-
-        if (!isMounted) {
-          return;
-        }
-
-        setContact(loadedContact);
-
-        if (loadedContact.confirmed) {
-          setIsConnected(true);
-          setSuccess(t('You two are already connected. Great!'));
-        } else if (loadedContact.userTo._id !== user._id) {
-          setError(t('You must wait until they confirm your connection.'));
-        }
-      } catch (requestError: unknown) {
-        if (!isMounted) {
-          return;
-        }
-
-        setIsWrongCode(true);
-        setError(
-          readApiError(requestError).status === 404
-            ? t(
-                'Could not find contact request. Check the confirmation link from email or you might be logged in with wrong user?',
-              )
-            : t('Something went wrong. Try again.'),
-        );
-      } finally {
-        if (isMounted) {
-          setIsFetching(false);
-        }
-      }
+  function loadError() {
+    if (!contactId) return t('Something went wrong. Try again.');
+    if (contactQuery.isError) {
+      return readApiError(contactQuery.error).status === 404
+        ? t(
+            'Could not find contact request. Check the confirmation link from email or you might be logged in with wrong user?',
+          )
+        : t('Something went wrong. Try again.');
     }
+    return contact && !contact.confirmed && contact.userTo._id !== user._id
+      ? t('You must wait until they confirm your connection.')
+      : '';
+  }
+  const error = confirm.isError
+    ? readApiError(confirm.error).message ||
+      t('Something went wrong. Try again.')
+    : loadError();
 
-    loadContact();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [contactId, t, user._id]);
-
-  async function handleConfirm(event: React.FormEvent<HTMLFormElement>) {
+  function handleConfirm(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsLoading(true);
-    setError('');
-
-    try {
-      await contactsApi.confirm(contactId);
-      setSuccess(t('You two are now connected!'));
-      setIsConnected(true);
-    } catch (requestError: unknown) {
-      const { message } = readApiError(requestError);
-      setError(message || (t('Something went wrong. Try again.') as string));
-    } finally {
-      setIsLoading(false);
-    }
+    confirm.mutate();
   }
 
   if (!user.public) {

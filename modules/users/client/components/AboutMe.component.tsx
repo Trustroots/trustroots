@@ -1,7 +1,8 @@
 // External dependencies
 import { useTranslation } from 'react-i18next';
 import { Button } from '@trustroots/ui/Button';
-import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import React from 'react';
 
 // Internal dependencies
 import '@/config/client/i18n';
@@ -30,31 +31,20 @@ export default function AboutMe({
     t: (key: string, options?: Record<string, unknown>) => string;
   };
   const hasHashtags = plainText(profile.description).includes('#');
-  const [circleLinks, setCircleLinks] = useState<ReadonlyMap<string, string>>();
-
-  useEffect(() => {
-    if (!hasHashtags) return;
-    let cancelled = false;
+  const { data: circleLinks } = useQuery({
+    queryKey: ['circle-directory'],
     // A limit of zero requests the complete visible circle directory.
-    readCircles({ limit: 0 })
-      .then(circles => {
-        if (cancelled) return;
-        setCircleLinks(
-          new Map(
-            circles.map(({ slug }) => [
-              slug.toLowerCase(),
-              `/circles/${encodeURIComponent(slug)}`,
-            ]),
-          ),
-        );
-      })
-      .catch(() => {
-        // Keep the description readable if the circle directory is unavailable.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [hasHashtags, readCircles]);
+    queryFn: () => readCircles({ limit: 0 }),
+    select: circles =>
+      new Map(
+        circles.map(({ slug }): [string, string] => [
+          slug.toLowerCase(),
+          `/circles/${encodeURIComponent(slug)}`,
+        ]),
+      ),
+    enabled: hasHashtags,
+    retry: false,
+  });
   const descriptionLength = plainTextLength(profile.description);
 
   return (

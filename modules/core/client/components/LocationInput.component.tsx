@@ -1,5 +1,6 @@
 import { Input } from '@trustroots/ui/Input';
 import React, { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 
 import { useSettings } from '../react-app/app-context';
@@ -56,6 +57,7 @@ async function fetchSuggestions(
   query: string,
   mapboxPublicKey: string | undefined,
   limitLocationTypes: boolean,
+  signal: AbortSignal,
 ): Promise<GeocodingSuggestion[]> {
   if (!mapboxPublicKey || !query || query.length <= 1) {
     return [];
@@ -69,6 +71,7 @@ async function fetchSuggestions(
     `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(
       query,
     )}.json?access_token=${mapboxPublicKey}&language=en${types}`,
+    { signal },
   );
 
   return (data.features || []).map(
@@ -86,38 +89,21 @@ export default function LocationInput({
   placeholder,
   limitLocationTypes = false,
 }: LocationInputProps) {
-  const { mapbox } = useSettings();
+  const publicKey = useSettings().mapbox?.publicKey;
   const [query, setQuery] = useState(value || '');
-  const [suggestions, setSuggestions] = useState<GeocodingSuggestion[]>([]);
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     setQuery(value || '');
   }, [value]);
 
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadSuggestions() {
-      const results = await fetchSuggestions(
-        query,
-        mapbox?.publicKey,
-        limitLocationTypes,
-      );
-
-      if (isMounted) {
-        setSuggestions(results);
-      }
-    }
-
-    if (isOpen) {
-      loadSuggestions();
-    }
-
-    return () => {
-      isMounted = false;
-    };
-  }, [isOpen, limitLocationTypes, mapbox?.publicKey, query]);
+  const { data: suggestions = [] } = useQuery({
+    queryKey: ['location-suggestions', query, publicKey, limitLocationTypes],
+    queryFn: ({ signal }) =>
+      fetchSuggestions(query, publicKey, limitLocationTypes, signal),
+    enabled: isOpen,
+    retry: false,
+  });
 
   const suggestionList = useMemo(
     () =>

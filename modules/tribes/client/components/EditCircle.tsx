@@ -1,5 +1,6 @@
 import React, { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useMutation } from '@tanstack/react-query';
 import { Button } from '@trustroots/ui/Button';
 import { Input } from '@trustroots/ui/Input';
 import {
@@ -23,34 +24,34 @@ export default function EditCircle({
 }) {
   const { t } = useTranslation('circles');
   const [draft, setDraft] = useState<{ label: string; description: string }>();
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const save = useMutation({
+    mutationFn: (changes: { label?: string; description?: string }) =>
+      editTribe(tribe.slug, changes),
+    onSuccess: saved => {
+      onSave(saved);
+      setDraft(undefined);
+    },
+  });
+  const saving = save.isPending;
+  const error = save.isError
+    ? getErrorMessage(save.error, t('Could not save the circle.'))
+    : '';
   const labelChanged = draft !== undefined && draft.label !== tribe.label;
   const descriptionChanged =
     draft !== undefined && draft.description !== (tribe.description ?? '');
 
   function openEditor() {
-    setError('');
+    save.reset();
     setDraft({ label: tribe.label, description: tribe.description ?? '' });
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft || saving || (!labelChanged && !descriptionChanged)) return;
-    setSaving(true);
-    setError('');
-    try {
-      const saved = await editTribe(tribe.slug, {
-        ...(labelChanged && { label: draft.label }),
-        ...(descriptionChanged && { description: draft.description }),
-      });
-      onSave(saved);
-      setDraft(undefined);
-    } catch (error) {
-      setError(getErrorMessage(error, t('Could not save the circle.')));
-    } finally {
-      setSaving(false);
-    }
+    save.mutate({
+      ...(labelChanged && { label: draft.label }),
+      ...(descriptionChanged && { description: draft.description }),
+    });
   }
 
   return (
@@ -62,7 +63,7 @@ export default function EditCircle({
         dismissible={!saving}
       >
         {draft && (
-          <form onSubmit={save}>
+          <form onSubmit={submit}>
             <ModalHeader>
               <ModalTitle>{t('Edit circle')}</ModalTitle>
             </ModalHeader>

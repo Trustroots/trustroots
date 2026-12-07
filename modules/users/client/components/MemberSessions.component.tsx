@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from '@tanstack/react-router';
 import axios, { api } from '@trustroots/core/http-client';
@@ -14,44 +15,36 @@ export default function MemberSessions() {
   const { t } = useTranslation('users') as {
     t: (key: string, options?: Record<string, unknown>) => string;
   };
-  const [sessions, setSessions] = useState<MemberSession[]>([]);
+  const queryClient = useQueryClient();
+  const queryKey = ['member-sessions'];
+  const { data: sessions = [], isError } = useQuery({
+    queryKey,
+    queryFn: () => api.get<MemberSession[]>('/api/auth/sessions'),
+    retry: false,
+  });
   const [password, setPassword] = useState('');
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  async function refresh() {
-    try {
-      const data = await api.get('/api/auth/sessions');
-      setSessions(data);
-    } catch {
-      setMessage(t('Could not load your sessions.'));
-    }
-  }
-  useEffect(() => {
-    void refresh();
-  }, []);
-  async function revoke(session?: MemberSession) {
-    setBusy(true);
-    setMessage('');
-    try {
-      await axios.delete(
-        '/api/auth/sessions' + (session ? '/' + session.id : ''),
-        { data: { password } },
-      );
+  const [notice, setNotice] = useState('');
+  const message = notice || (isError ? t('Could not load your sessions.') : '');
+  const { mutate: revoke, isPending: busy } = useMutation({
+    mutationFn: (session?: MemberSession) =>
+      axios.delete('/api/auth/sessions' + (session ? '/' + session.id : ''), {
+        data: { password },
+      }),
+    onMutate: () => setNotice(''),
+    onSuccess: async (_, session) => {
       setPassword('');
       if (!session || session.current) {
         await navigate({ to: '/signin', reloadDocument: true });
       } else {
-        await refresh();
-        setMessage(t('Session signed out.'));
+        await queryClient.invalidateQueries({ queryKey });
+        setNotice(t('Session signed out.'));
       }
-    } catch {
-      setMessage(
+    },
+    onError: () =>
+      setNotice(
         t('Could not sign out the session. Check your password and try again.'),
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
+      ),
+  });
   return (
     <section aria-labelledby="member-sessions-title">
       <h2 id="member-sessions-title">{t('Active sessions')}</h2>
@@ -82,7 +75,7 @@ export default function MemberSessions() {
             <button
               type="button"
               disabled={busy || !password}
-              onClick={() => void revoke(session)}
+              onClick={() => revoke(session)}
             >
               {t('Sign out this session')}
             </button>
@@ -92,7 +85,7 @@ export default function MemberSessions() {
       <button
         type="button"
         disabled={busy || !password}
-        onClick={() => void revoke()}
+        onClick={() => revoke(undefined)}
       >
         {t('Sign out everywhere')}
       </button>

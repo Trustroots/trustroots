@@ -323,9 +323,11 @@ describe('<TribeDetailPage circle="hitchhikers" />', () => {
       target: { value: 'Example walkers' },
     });
     fireEvent.click(editor.getByRole('button', { name: 'Save circle' }));
-    expect(editTribe).toHaveBeenCalledWith(tribe.slug, {
-      label: 'Example walkers',
-    });
+    await waitFor(() =>
+      expect(editTribe).toHaveBeenCalledWith(tribe.slug, {
+        label: 'Example walkers',
+      }),
+    );
 
     getMock.mockResolvedValue({
       _id: 'tribe-2',

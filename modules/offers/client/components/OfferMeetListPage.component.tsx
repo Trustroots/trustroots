@@ -1,6 +1,7 @@
 import RichText from '@/modules/core/client/components/RichText';
 import { plainText } from '@/modules/core/client/utils/filters';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@trustroots/ui/Button';
 
 import LoadingIndicator from '@/modules/core/client/components/LoadingIndicator';
@@ -24,70 +25,45 @@ interface OfferMeetListPageProps {
 
 export default function OfferMeetListPage({ user }: OfferMeetListPageProps) {
   const { track } = useAnalytics();
-  const [offers, setOffers] = useState<MeetOffer[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRemoving, setIsRemoving] = useState(false);
-  const [expandedDescriptions, setExpandedDescriptions] = useState<
-    Record<string, boolean>
-  >({});
-
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadOffers() {
-      setIsLoading(true);
-
-      try {
-        const data = (await getOffers(user._id, 'meet')).filter(
+  const queryClient = useQueryClient();
+  const queryKey = ['meet-offers', user._id];
+  const { data: offers = [], isPending: isLoading } = useQuery({
+    queryKey,
+    queryFn: async () =>
+      (await getOffers(user._id, 'meet'))
+        .filter(
           (offer): offer is MeetOffer =>
             offer._id !== undefined &&
             offer.type === 'meet' &&
             offer.validUntil !== undefined,
-        );
-
-        if (isMounted) {
-          setOffers(
-            data.sort(
-              (left, right) =>
-                new Date(right.validUntil).getTime() -
-                new Date(left.validUntil).getTime(),
-            ),
-          );
-        }
-      } catch {
-        if (isMounted) {
-          setOffers([]);
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    loadOffers();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [user._id]);
-
-  async function handleRemove(offer: MeetOffer) {
-    if (
-      isRemoving ||
-      !window.confirm('Are you sure you want to remove this?')
-    ) {
-      return;
-    }
-
-    setIsRemoving(true);
-
-    try {
-      await deleteOffer(offer._id);
-      setOffers(current => current.filter(item => item._id !== offer._id));
+        )
+        .sort(
+          (left, right) =>
+            new Date(right.validUntil).getTime() -
+            new Date(left.validUntil).getTime(),
+        ),
+    retry: false,
+  });
+  const remove = useMutation({
+    mutationFn: (offer: MeetOffer) => deleteOffer(offer._id),
+    onSuccess: (_, offer) => {
+      queryClient.setQueryData<MeetOffer[]>(queryKey, current =>
+        current?.filter(item => item._id !== offer._id),
+      );
       track('offer_deleted', { type: 'meet' });
-    } finally {
-      setIsRemoving(false);
+    },
+  });
+  const isRemoving = remove.isPending;
+  const [expandedDescriptions, setExpandedDescriptions] = useState<
+    Record<string, boolean>
+  >({});
+
+  function handleRemove(offer: MeetOffer) {
+    if (
+      !isRemoving &&
+      window.confirm('Are you sure you want to remove this?')
+    ) {
+      remove.mutate(offer);
     }
   }
 

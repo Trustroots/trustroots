@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 
 import { Button } from '@trustroots/ui/Button';
 import ActivateProfileNotice from '@/modules/users/client/components/ActivateProfileNotice.component';
@@ -28,10 +28,6 @@ export default function ContactAddPage({ user }: { user: UserProfile }) {
   const [message, setMessage] = useState(
     defaultContactMessage(user.displayName),
   );
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const [wasConnected, setWasConnected] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const isSelf = userId === user._id;
   const friendQuery = useQuery({
     queryKey: ['contact-add-friend', userId],
@@ -49,67 +45,54 @@ export default function ContactAddPage({ user }: { user: UserProfile }) {
     retry: false,
   });
   const existingContact = contactQuery.data;
-  const existingContactMessage = existingContact
-    ? existingContact.confirmed
+  const connectionMessage = (confirmed?: boolean) =>
+    confirmed
       ? (t('You two are already connected. Great!') as string)
       : (t(
           'Connection already initiated; now it has to be confirmed.',
-        ) as string)
-    : '';
+        ) as string);
+  const create = useMutation({
+    mutationFn: () => contactsApi.create({ friendUserId: userId, message }),
+    onSuccess: () =>
+      track('contact_request_sent', {
+        // The form only shows once the member to add has loaded.
+        source: readOutreachSource(friend!.username),
+      }),
+  });
+  const createError = create.isError ? readApiError(create.error) : undefined;
+  const conflict = createError?.status === 409 ? createError : undefined;
+  const submitError =
+    createError && !conflict
+      ? createError.message || (t('Something went wrong. Try again.') as string)
+      : '';
   const displayedError =
-    error ||
+    submitError ||
     (isSelf
       ? (t('You cannot connect with yourself. That is just silly!') as string)
       : friendQuery.isError || contactQuery.isError
         ? (t('User does not exist.') as string)
         : '');
-  const displayedSuccess = success || existingContactMessage;
+  const displayedSuccess = create.isSuccess
+    ? (t(
+        'Done! We sent an email to your contact and he/she still needs to confirm it.',
+      ) as string)
+    : conflict
+      ? connectionMessage(conflict.data.confirmed === true)
+      : existingContact
+        ? connectionMessage(existingContact.confirmed)
+        : '';
   const isConnected =
-    wasConnected ||
+    create.isSuccess ||
+    Boolean(conflict) ||
     isSelf ||
     friendQuery.isError ||
     contactQuery.isError ||
     Boolean(existingContact);
   const isFetching = friendQuery.isLoading || contactQuery.isLoading;
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsLoading(true);
-    setError('');
-
-    try {
-      await contactsApi.create({
-        friendUserId: userId,
-        message,
-      });
-      setSuccess(
-        t(
-          'Done! We sent an email to your contact and he/she still needs to confirm it.',
-        ) as string,
-      );
-      setWasConnected(true);
-      track('contact_request_sent', {
-        // The form only shows once the member to add has loaded.
-        source: readOutreachSource(friend!.username),
-      });
-    } catch (requestError: unknown) {
-      const apiError = readApiError(requestError);
-      if (apiError.status === 409) {
-        setSuccess(
-          apiError.data.confirmed === true
-            ? (t('You two are already connected. Great!') as string)
-            : (t(
-                'Connection already initiated; now it has to be confirmed.',
-              ) as string),
-        );
-        setWasConnected(true);
-      } else {
-        const { message } = apiError;
-        setError(message || (t('Something went wrong. Try again.') as string));
-      }
-    } finally {
-      setIsLoading(false);
-    }
+    create.mutate();
   }
 
   if (!user.public) {
@@ -209,9 +192,9 @@ export default function ContactAddPage({ user }: { user: UserProfile }) {
                   type="submit"
                   intent="primary"
                   size="lg"
-                  disabled={isLoading}
+                  disabled={create.isPending}
                 >
-                  {isLoading
+                  {create.isPending
                     ? (t('Wait a moment…') as string)
                     : (t('Add contact') as string)}
                 </Button>

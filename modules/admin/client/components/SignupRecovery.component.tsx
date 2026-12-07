@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import React, { useState } from 'react';
 import { getRecoveryAccounts, sendRecovery } from '../api/sparkpost.api';
-import type { RecoveryDay, RecoveryResult } from '../../shared/sparkpost';
+import type { RecoveryResult } from '../../shared/sparkpost';
 import { Button } from '@trustroots/ui/Button';
 export default function SignupRecovery({
   from,
@@ -10,63 +11,58 @@ export default function SignupRecovery({
   to: string;
 }) {
   const [page, setPage] = useState(1);
-  const [data, setData] = useState<RecoveryDay | null>(null);
-  const [error, setError] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [review, setReview] = useState(false);
-  const [sending, setSending] = useState(false);
   const [results, setResults] = useState<RecoveryResult[]>([]);
-  useEffect(() => {
-    let active = true;
-    setData(null);
-    setError(false);
+  const { data, isError: error } = useQuery({
+    queryKey: ['admin-signup-recovery', from, to, page],
+    queryFn: () => getRecoveryAccounts(from, to, page),
+    retry: false,
+  });
+  const recover = useMutation({
+    mutationFn: async (keys: string[]) => {
+      const outcomes: RecoveryResult[] = [];
+      const days = new Map<string, string[]>();
+      for (const row of data!.candidates.filter(row =>
+        keys.includes(row.key),
+      )) {
+        const date = row.created!.slice(0, 10);
+        days.set(date, [...(days.get(date) || []), row.key]);
+      }
+      for (const [date, dayKeys] of days) {
+        try {
+          outcomes.push(...(await sendRecovery(date, dayKeys)).results);
+        } catch {
+          outcomes.push(
+            ...dayKeys.map(key => ({
+              key,
+              status: 'Outcome unavailable; inspect before retrying',
+            })),
+          );
+        }
+      }
+      return outcomes;
+    },
+    onSuccess: outcomes => {
+      setResults(outcomes);
+      setSelected([]);
+      setReview(false);
+    },
+  });
+  const sending = recover.isPending;
+
+  function changePage(nextPage: number) {
+    setPage(nextPage);
     setSelected([]);
     setReview(false);
     setResults([]);
-    getRecoveryAccounts(from, to, page).then(
-      value => {
-        if (active) setData(value);
-      },
-      () => {
-        if (active) setError(true);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [from, to, page]);
+  }
+
   if (error) return <p role="alert">Could not load unconfirmed accounts.</p>;
   if (!data) return <p role="status">Loading unconfirmed accounts…</p>;
   const eligible = data.candidates.filter(
     row => !row.status && !results.some(result => result.key === row.key),
   );
-  async function send() {
-    setSending(true);
-    const outcomes: RecoveryResult[] = [];
-    const days = new Map<string, string[]>();
-    for (const row of data!.candidates.filter(row =>
-      selected.includes(row.key),
-    )) {
-      const date = row.created!.slice(0, 10);
-      days.set(date, [...(days.get(date) || []), row.key]);
-    }
-    for (const [date, keys] of days) {
-      try {
-        outcomes.push(...(await sendRecovery(date, keys)).results);
-      } catch {
-        outcomes.push(
-          ...keys.map(key => ({
-            key,
-            status: 'Outcome unavailable; inspect before retrying',
-          })),
-        );
-      }
-    }
-    setResults(outcomes);
-    setSelected([]);
-    setReview(false);
-    setSending(false);
-  }
   return (
     <section aria-label="Unconfirmed accounts">
       <h4>Accounts still awaiting confirmation</h4>
@@ -143,13 +139,13 @@ export default function SignupRecovery({
       )}
       <button
         disabled={page === 1 || sending}
-        onClick={() => setPage(page - 1)}
+        onClick={() => changePage(page - 1)}
       >
         Previous accounts
       </button>{' '}
       <button
         disabled={!data.more || sending}
-        onClick={() => setPage(page + 1)}
+        onClick={() => changePage(page + 1)}
       >
         Next accounts
       </button>{' '}
@@ -172,7 +168,11 @@ export default function SignupRecovery({
                 </li>
               ))}
           </ul>
-          <Button intent="primary" disabled={sending} onClick={send}>
+          <Button
+            intent="primary"
+            disabled={sending}
+            onClick={() => recover.mutate(selected)}
+          >
             Queue confirmation emails
           </Button>{' '}
           <button disabled={sending} onClick={() => setReview(false)}>

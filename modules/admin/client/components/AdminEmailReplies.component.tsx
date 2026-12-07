@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import React from 'react';
 import { Button } from '@trustroots/ui/Button';
 import axios from '@trustroots/core/http-client';
 import type { EmailRepliesPreview } from '../../shared/email-replies';
@@ -7,26 +8,17 @@ import AdminHeader from './AdminHeader.component';
 import AdminEmailNavigation from './AdminEmailNavigation.component';
 
 export default function AdminEmailReplies() {
-  const [result, setResult] = useState<EmailRepliesPreview>();
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  async function preview() {
-    setLoading(true);
-    setFailed(false);
-    setResult(undefined);
-    try {
-      const response = await axios.get<EmailRepliesPreview>(
-        '/api/admin/email-replies',
-        { timeout: 50000 },
-      );
-      setResult(response.data);
-    } catch {
-      setFailed(true);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const check = useMutation({
+    mutationFn: async () =>
+      (
+        await axios.get<EmailRepliesPreview>('/api/admin/email-replies', {
+          timeout: 50000,
+        })
+      ).data,
+  });
+  const result = check.data;
+  const loading = check.isPending;
+  const failed = check.isError;
 
   return (
     <>
@@ -35,7 +27,7 @@ export default function AdminEmailReplies() {
         <h2>Email replies</h2>
         <AdminEmailNavigation current="/admin/email/replies" />
         <p>Preview up to 20 unprocessed emails from the reply mailbox.</p>
-        <Button disabled={loading} onClick={() => void preview()}>
+        <Button disabled={loading} onClick={() => check.mutate()}>
           Check mailbox
         </Button>
         {loading && <p role="status">Checking the reply mailbox…</p>}
