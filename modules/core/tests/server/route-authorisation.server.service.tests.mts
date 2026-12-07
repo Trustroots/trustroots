@@ -63,7 +63,7 @@ describe('Route authorisation service', () => {
     ).should.be.false();
   });
 
-  it('answers 403 JSON when no role grants the route', () => {
+  it('answers 403 when no role grants the route', () => {
     let status = 0;
     let body: unknown;
     const res = {
@@ -71,7 +71,7 @@ describe('Route authorisation service', () => {
         status = code;
         return res;
       },
-      json(message: unknown) {
+      send(message: unknown) {
         body = message;
         return res;
       },

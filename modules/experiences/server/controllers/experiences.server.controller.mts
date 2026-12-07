@@ -131,9 +131,7 @@ service.readReplyRecipient = async function (req, res, next) {
     // Stryker disable next-line OptionalChaining: Mongoose always hydrates the selected blocked path as an array, so it is never undefined
     const blocked = recipient?.blocked?.some(id => id.equals(req.user._id));
     if (!recipient || (!incoming && !blocked)) {
-      return res.status(404).json({
-        message: errorService.getErrorMessageByKey('not-found'),
-      });
+      return errorService.sendNotFound(res);
     }
     const own = await findMyExperience(req, String(recipient._id));
     return res.json({
@@ -635,9 +633,7 @@ service.readMany = async function readMany(req, res, next) {
     const userToId = new mongoose.Types.ObjectId(userTo);
     const pendingAuthored = req.query.view === 'pending-authored';
     if (pendingAuthored && !selfId.equals(userToId)) {
-      return res.status(404).json({
-        message: errorService.getErrorMessageByKey('not-found'),
-      });
+      return errorService.sendNotFound(res);
     }
 
     let matchQuery: Record<string, unknown> = {

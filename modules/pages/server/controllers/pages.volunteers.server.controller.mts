@@ -55,9 +55,6 @@ export const list = (
           alumni: [...alumni].sort(() => Math.random() - 0.5),
         });
       },
-      err =>
-        res.status(400).send({
-          message: errorService.getErrorMessage(err),
-        }),
+      err => errorService.sendBadRequest(res, err),
     );
 };

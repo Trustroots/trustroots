@@ -1,10 +1,5 @@
 import mongoose, { type Types } from 'mongoose';
-import errorService, {
-  type ValidationFailure,
-} from './../../../core/server/services/error.server.service.mts';
-
-const getErrorMessage = (error: unknown): string =>
-  errorService.getErrorMessage(error as ValidationFailure);
+import errorService from './../../../core/server/services/error.server.service.mts';
 
 interface MessengerCount {
   _id: Types.ObjectId | null;
@@ -159,9 +154,7 @@ export const getDashboard = async (
       topMessengers,
     });
   } catch (error) {
-    return res.status(400).send({
-      message: getErrorMessage(error),
-    });
+    return errorService.sendBadRequest(res, error);
   }
 };
 
