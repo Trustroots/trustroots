@@ -248,6 +248,8 @@ jobs:
             adb shell wm dismiss-keyguard
             adb shell settings put secure show_ime_with_hard_keyboard 1
             ANDROID_BOOT_RETRY_OUTPUT="$GITHUB_OUTPUT" bash apps/android/scripts/run-with-android-boot-health.sh apps/android/app/build/diagnostics/${{ matrix.target }}/"$ANDROID_EMULATOR_ATTEMPT" ${{ matrix.command }}
+      # Same system image as the first attempt. If the launcher ANR is still
+      # present, the boot-health script reboots this emulator once.
       - name: Retry device coverage on a fresh emulator
         if: steps.device-coverage.outcome == 'failure' && steps.device-coverage.outputs.retry_fresh_emulator == 'true'
         env:
