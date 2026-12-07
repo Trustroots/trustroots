@@ -84,6 +84,7 @@ describe('SearchPlaceInput', () => {
     await waitFor(() => {
       expect(locationApi.fetchLocationSuggestions).toHaveBeenCalledWith(
         'Paris',
+        { includeLocalName: true },
       );
     });
 
@@ -143,7 +144,9 @@ describe('SearchPlaceInput', () => {
     renderInput('Par');
 
     await waitFor(() => {
-      expect(locationApi.fetchLocationSuggestions).toHaveBeenCalledWith('Par');
+      expect(locationApi.fetchLocationSuggestions).toHaveBeenCalledWith('Par', {
+        includeLocalName: true,
+      });
     });
 
     expect(
@@ -161,27 +164,35 @@ describe('SearchPlaceInput', () => {
 
   it('selects a suggestion and notifies the parent', async () => {
     const feature: PlaceSuggestion = {
-      id: 'place-1',
-      trTitle: 'Paris, France',
+      id: 'place.alderhaven',
+      center: [135, 35],
+      trTitle: 'Alderhaven, Japan',
+      suggestionLabel: 'Alderhaven, Japan (アルダーヘイヴン)',
     };
     locationApiMock.fetchLocationSuggestions.mockResolvedValue([feature]);
     locationApiMock.locatePlace.mockReturnValue({
-      data: { lat: 48.8566, lng: 2.3522 },
+      data: { lat: 35, lng: 135 },
       type: 'center',
     });
 
-    const rendered = renderInput('Par');
+    const rendered = renderInput('Alder');
 
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Paris, France' }),
+      await screen.findByRole('button', {
+        name: 'Alderhaven, Japan (アルダーヘイヴン)',
+      }),
     );
 
     expect(locationApi.locatePlace).toHaveBeenCalledWith(feature);
     expect(onPlaceSearch).toHaveBeenCalledWith(
-      { lat: 48.8566, lng: 2.3522 },
+      { lat: 35, lng: 135 },
       'center',
+      expect.objectContaining({
+        name: 'Alderhaven, Japan',
+        centre: { lat: 35, lng: 135 },
+      }),
     );
-    expect(setSearchQuery).toHaveBeenCalledWith('Paris, France');
+    expect(setSearchQuery).toHaveBeenCalledWith('Alderhaven, Japan');
     expect(analytics.track).toHaveBeenCalledWith('search_place_selected', {
       source: 'suggestion',
     });
@@ -189,7 +200,7 @@ describe('SearchPlaceInput', () => {
     rendered.rerender(
       <SearchPlaceInput
         onPlaceSearch={onPlaceSearch}
-        searchQuery="Paris, France"
+        searchQuery="Alderhaven, Japan"
         setSearchQuery={setSearchQuery}
       />,
     );
@@ -251,6 +262,7 @@ describe('SearchPlaceInput', () => {
     await waitFor(() => {
       expect(locationApi.fetchLocationSuggestions).toHaveBeenCalledWith(
         'Nowhereville',
+        { includeLocalName: true },
       );
     });
 

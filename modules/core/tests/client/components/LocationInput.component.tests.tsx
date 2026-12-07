@@ -32,7 +32,7 @@ describe('<LocationInput />', () => {
     useSettingsMock.mockReturnValue({
       mapbox: { publicKey: 'pk.test-mapbox-token' },
     });
-    axiosGetMock.mockResolvedValue({ data: { features: [] } });
+    axiosGetMock.mockResolvedValue({ status: 200, data: { features: [] } });
   });
 
   it('renders with the provided value and placeholder', () => {
@@ -64,6 +64,7 @@ describe('<LocationInput />', () => {
 
   it('loads suggestions when the input is focused and typed into', async () => {
     axiosGetMock.mockResolvedValue({
+      status: 200,
       data: {
         features: [
           {
@@ -89,43 +90,60 @@ describe('<LocationInput />', () => {
     ).toBeInTheDocument();
     expect(axiosGetMock).toHaveBeenCalledWith(
       expect.stringContaining('mapbox.places/Berlin.json'),
-      { signal: expect.any(AbortSignal) },
+      expect.objectContaining({
+        params: expect.objectContaining({ language: 'en' }),
+        signal: expect.any(AbortSignal),
+      }),
     );
   });
 
   it('selects a suggestion and closes the list', async () => {
     const feature = {
       id: 'place.2',
-      text: 'Paris',
-      place_name: 'Paris, France',
-      context: [{ id: 'country.2', text: 'France' }],
+      text: 'Alderhaven',
+      context: [{ id: 'country.2', text: 'Japan' }],
     };
-    axiosGetMock.mockResolvedValue({ data: { features: [feature] } });
+    axiosGetMock
+      .mockResolvedValueOnce({ status: 200, data: { features: [feature] } })
+      .mockResolvedValueOnce({
+        status: 200,
+        data: { features: [{ ...feature, text: 'アルダーヘイヴン' }] },
+      });
 
     renderWithQueries(
       <LocationInput id="location-input" onChange={onChange} value="" />,
     );
 
     fireEvent.change(screen.getByRole('textbox'), {
-      target: { value: 'Paris' },
+      target: { value: 'Alderhaven' },
     });
 
     fireEvent.mouseDown(
-      await screen.findByRole('button', { name: 'Paris, France' }),
+      await screen.findByRole('button', {
+        name: 'Alderhaven, Japan (アルダーヘイヴン)',
+      }),
     );
 
     expect(onChange).toHaveBeenCalledWith(
-      'Paris, France',
+      'Alderhaven, Japan',
       expect.objectContaining({
         id: 'place.2',
-        trTitle: 'Paris, France',
+        trTitle: 'Alderhaven, Japan',
       }),
     );
-    expect(screen.getByRole('textbox')).toHaveValue('Paris, France');
+    expect(screen.getByRole('textbox')).toHaveValue('Alderhaven, Japan');
+    const signal = axiosGetMock.mock.calls[0]?.[1]?.signal;
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(axiosGetMock).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('mapbox.places/Alderhaven.json'),
+      expect.objectContaining({ signal }),
+    );
   });
 
   it('uses the full place name for US locations', async () => {
     axiosGetMock.mockResolvedValue({
+      status: 200,
       data: {
         features: [
           {
@@ -188,10 +206,13 @@ describe('<LocationInput />', () => {
 
     await waitFor(() => {
       expect(axios.get).toHaveBeenCalledWith(
-        expect.stringContaining(
-          'types=country,region,place,locality,neighborhood',
-        ),
-        { signal: expect.any(AbortSignal) },
+        expect.stringContaining('mapbox.places/Oslo.json'),
+        expect.objectContaining({
+          params: expect.objectContaining({
+            types: 'country,region,place,locality,neighborhood',
+          }),
+          signal: expect.any(AbortSignal),
+        }),
       );
     });
   });
@@ -224,6 +245,7 @@ describe('<LocationInput />', () => {
 
   it('builds titles from place context items', async () => {
     axiosGetMock.mockResolvedValue({
+      status: 200,
       data: {
         features: [
           {
@@ -254,6 +276,7 @@ describe('<LocationInput />', () => {
 
   it('falls back to place_name when a feature has no short text', async () => {
     axiosGetMock.mockResolvedValue({
+      status: 200,
       data: {
         features: [
           {
@@ -281,6 +304,7 @@ describe('<LocationInput />', () => {
 
   it('handles non-US and empty location contexts', async () => {
     axiosGetMock.mockResolvedValue({
+      status: 200,
       data: {
         features: [
           {
@@ -312,7 +336,7 @@ describe('<LocationInput />', () => {
   });
 
   it('handles missing feature lists, default values, and late suggestions', async () => {
-    axiosGetMock.mockResolvedValueOnce({ data: {} });
+    axiosGetMock.mockResolvedValueOnce({ status: 200, data: {} });
     const firstRender = renderWithQueries(
       <LocationInput id="location-input" onChange={onChange} />,
     );
@@ -325,6 +349,7 @@ describe('<LocationInput />', () => {
     firstRender.unmount();
 
     let resolveSuggestions!: (response: {
+      status: number;
       data: { features: GeocodingFeature[] };
     }) => void;
     axiosGetMock.mockReturnValue(
@@ -339,13 +364,14 @@ describe('<LocationInput />', () => {
       target: { value: 'Paris' },
     });
     secondRender.unmount();
-    resolveSuggestions({ data: { features: [] } });
+    resolveSuggestions({ status: 200, data: { features: [] } });
 
     await new Promise(resolve => setTimeout(resolve, 0));
   });
 
   it('closes suggestions after the input loses focus', async () => {
     axiosGetMock.mockResolvedValue({
+      status: 200,
       data: {
         features: [{ id: 'place.6', text: 'Rome', place_name: 'Rome, Italy' }],
       },

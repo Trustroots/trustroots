@@ -1374,6 +1374,50 @@ test.describe('rendered search map feature coverage', () => {
     await expect(page.locator('.search-map')).toBeVisible();
   });
 
+  test('shows local and English names for the same place', async ({
+    page,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'profile.edit-locations', [
+      'Geocoding/map interactions are stubbed deterministically.',
+    ]);
+
+    await page.route(
+      '**/geocoding/v5/mapbox.places/Alderhaven.json?*',
+      route => {
+        const language = new URL(route.request().url()).searchParams.get(
+          'language',
+        );
+        return route.fulfill({
+          json: {
+            features: [
+              {
+                id: 'place.alderhaven',
+                text: language === 'en' ? 'Alderhaven' : 'アルダーヘイヴン',
+                center: [135, 35],
+                context: [{ id: 'country.fixture', text: 'Japan' }],
+              },
+            ],
+          },
+        });
+      },
+    );
+
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto('/search');
+    await waitForSearchMap(page);
+    await page.getByRole('button', { name: 'Search places' }).click();
+    await page
+      .getByRole('textbox', { name: 'Search places' })
+      .fill('Alderhaven');
+    await page
+      .getByRole('button', { name: 'Alderhaven, Japan (アルダーヘイヴン)' })
+      .click();
+
+    await expect(
+      page.getByRole('heading', { name: 'Hosts in Alderhaven, Japan' }),
+    ).toBeVisible();
+  });
+
   test('location search uses deterministic geocoding fixture', async ({
     page,
   }, testInfo) => {

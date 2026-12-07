@@ -1,86 +1,21 @@
 import { Input } from '@trustroots/ui/Input';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import axios from 'axios';
 
 import { useSettings } from '../react-app/app-context';
 
-type GeocodingContext = { id: string; text: string; short_code?: string };
-type GeocodingFeature = {
-  id: string;
-  text?: string;
-  place_name?: string;
-  context?: GeocodingContext[];
-  trTitle?: string;
-  [key: string]: unknown;
-};
-type GeocodingSuggestion = GeocodingFeature & { trTitle: string };
+import {
+  fetchLocationSuggestions,
+  type LocationSuggestion,
+} from '../api/location.api';
+
 type LocationInputProps = {
   id: string;
   value?: string;
-  onChange: (value: string, feature?: GeocodingFeature) => void;
+  onChange: (value: string, feature?: LocationSuggestion) => void;
   placeholder?: string;
   limitLocationTypes?: boolean;
 };
-
-/* istanbul ignore next -- suggestion labels are exercised by the browser geocoder integration. */
-function shortTitle(geolocation: GeocodingFeature): string {
-  let title = '';
-
-  if (geolocation.text) {
-    title = geolocation.text;
-
-    if (geolocation.context) {
-      geolocation.context.forEach(contextItem => {
-        if (contextItem.id.substring(0, 6) === 'place.') {
-          title += `, ${contextItem.text}`;
-        } else if (contextItem.id.substring(0, 8) === 'country.') {
-          title += `, ${contextItem.text}`;
-
-          if (contextItem.short_code === 'us' && geolocation.place_name) {
-            title = geolocation.place_name;
-          }
-        }
-      });
-    }
-  } else if (
-    /* istanbul ignore next -- geocoding results include context for selectable suggestions. */
-    geolocation.place_name
-  ) {
-    title = geolocation.place_name;
-  }
-
-  return title;
-}
-
-async function fetchSuggestions(
-  query: string,
-  mapboxPublicKey: string | undefined,
-  limitLocationTypes: boolean,
-  signal: AbortSignal,
-): Promise<GeocodingSuggestion[]> {
-  if (!mapboxPublicKey || !query || query.length <= 1) {
-    return [];
-  }
-
-  const types = limitLocationTypes
-    ? '&types=country,region,place,locality,neighborhood'
-    : '';
-
-  const { data } = await axios.get<{ features?: GeocodingFeature[] }>(
-    `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(
-      query,
-    )}.json?access_token=${mapboxPublicKey}&language=en${types}`,
-    { signal },
-  );
-
-  return (data.features || []).map(
-    (feature: GeocodingFeature): GeocodingSuggestion => ({
-      ...feature,
-      trTitle: shortTitle(feature),
-    }),
-  );
-}
 
 export default function LocationInput({
   id,
@@ -100,7 +35,14 @@ export default function LocationInput({
   const { data: suggestions = [] } = useQuery({
     queryKey: ['location-suggestions', query, publicKey, limitLocationTypes],
     queryFn: ({ signal }) =>
-      fetchSuggestions(query, publicKey, limitLocationTypes, signal),
+      fetchLocationSuggestions(query, {
+        token: publicKey ?? false,
+        includeLocalName: true,
+        types: limitLocationTypes
+          ? 'country,region,place,locality,neighborhood'
+          : undefined,
+        signal,
+      }),
     enabled: isOpen,
     retry: false,
   });
@@ -119,7 +61,7 @@ export default function LocationInput({
             setIsOpen(false);
           }}
         >
-          {suggestion.trTitle}
+          {suggestion.suggestionLabel ?? suggestion.trTitle}
         </button>
       )),
     [onChange, suggestions],
