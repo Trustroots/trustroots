@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24.22.3-bookworm-slim AS node-runtime
+FROM node:24.23.0-bookworm-slim AS node-runtime
 
 FROM phusion/passenger-nodejs:3.2.4 AS builder
 COPY --from=node-runtime /usr/local/bin/node /usr/bin/node
