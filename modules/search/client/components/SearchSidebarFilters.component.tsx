@@ -153,6 +153,19 @@ export default function SearchSidebarFilters({
 
       <hr className="hr-gray hr-tight" />
 
+      <div className="form-group">
+        <SearchFilterSwitch
+          checked={filters.multipleGuests === true}
+          onChange={multipleGuests =>
+            changeFilters('multiple_guests', { multipleGuests })
+          }
+        >
+          {t('Hosts who can accommodate 2+ guests')}
+        </SearchFilterSwitch>
+      </div>
+
+      <hr className="hr-gray hr-tight" />
+
       <SearchFilterLanguage
         onChangeLanguages={languages =>
           changeFilters('languages', { languages })

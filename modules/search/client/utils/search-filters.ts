@@ -12,6 +12,7 @@ export interface SearchFilters {
   seen: { months: number };
   relationship: OfferSearchRelationship;
   volunteering?: boolean;
+  multipleGuests?: boolean;
   [key: string]: unknown;
 }
 
@@ -24,6 +25,7 @@ const DEFAULT_FILTERS: SearchFilters = {
   },
   relationship: 'everyone',
   volunteering: false,
+  multipleGuests: false,
 };
 
 function normalizeTypes(
@@ -39,12 +41,14 @@ function normalizeTypes(
 
 /**
  * How many filters narrow the search beyond the defaults: circles, languages,
- * connections, and limiting the offer types. Analytics only receives the count.
+ * connections, guest capacity, and limiting the offer types. Analytics only
+ * receives the count.
  */
 export function countNarrowingFilters(filters: Partial<SearchFilters>): number {
   return [
     Boolean(filters.tribes?.length),
     Boolean(filters.languages?.length),
+    filters.multipleGuests === true,
     Boolean(filters.relationship && filters.relationship !== 'everyone'),
     Boolean(filters.types) &&
       normalizeTypes(filters.types, filters.volunteering).length < 2,
@@ -85,6 +89,7 @@ function readCachedFilters(userId?: string | null): SearchFilters {
       ...DEFAULT_FILTERS,
       ...parsed,
       relationship,
+      multipleGuests: parsed.multipleGuests === true,
     };
     filters.types =
       Array.isArray(filters.types) &&
@@ -148,6 +153,7 @@ export function readSearchFiltersParam(value?: string): SearchFilters | null {
     seen: filters.seen?.months === 24 ? { months: 24 } : DEFAULT_FILTERS.seen,
     relationship: readRelationship(filters),
     volunteering,
+    multipleGuests: filters.multipleGuests === true,
   };
 }
 

@@ -1021,6 +1021,85 @@ test.describe.serial('search offers and circles feature coverage', () => {
     ).toBeVisible();
   });
 
+  test('map search remembers the filter for hosts who can accommodate multiple guests', async ({
+    page,
+    request,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'search.map', [
+      'The guest capacity filter finds hosts for two or more guests and is restored from saved and shared searches.',
+    ]);
+    const soloHost = createUser({ firstName: 'Avery', lastName: 'Birch' });
+    const { _id: soloHostId } = await registerViaApi(request, soloHost);
+
+    try {
+      await updateUserByUsername(soloHost.username, {
+        $set: { public: true, seen: new Date() },
+      });
+      const soloOffer = await withE2eDb(db =>
+        db.collection('offers').insertOne({
+          user: objectId(soloHostId),
+          type: 'host',
+          status: 'yes',
+          maxGuests: 1,
+          description: 'A spare bed for one guest.',
+          showOnlyInMyCircles: false,
+          location: [52.53, 13.41],
+          locationFuzzy: [52.53, 13.41],
+        }),
+      );
+      const [groupOffer] = await findOffersByUser(berlin.id, { type: 'host' });
+      expectPresent(groupOffer);
+      const searchResults = async (enabled: boolean) => {
+        const response = await page.waitForResponse(candidate => {
+          const url = new URL(candidate.url());
+          const filters = JSON.parse(url.searchParams.get('filters') || '{}');
+          return (
+            url.pathname === '/api/offers' &&
+            url.searchParams.get('view') === 'map' &&
+            (filters.multipleGuests === true) === enabled
+          );
+        });
+        expect(response.ok()).toBeTruthy();
+        return (await response.json()).features.map(
+          (feature: { properties: { id: string } }) => feature.properties.id,
+        );
+      };
+
+      await routeOfflineMapStyle(page);
+      await seedMapState(page);
+      const initialResults = searchResults(false);
+      await page.goto('/search');
+      const filter = page.getByRole('checkbox', {
+        name: 'Hosts who can accommodate 2+ guests',
+      });
+      await expect(filter).not.toBeChecked();
+      expect(await initialResults).toContain(soloOffer.insertedId.toString());
+
+      const filteredResults = searchResults(true);
+      await filter.check();
+      const ids = await filteredResults;
+      expect(ids).toContain(groupOffer._id.toString());
+      expect(ids).not.toContain(soloOffer.insertedId.toString());
+      const sharedSearch = page.url();
+
+      await page.goto('/search');
+      await expect(filter).toBeChecked();
+      const clearedResults = searchResults(false);
+      await filter.uncheck();
+      expect(await clearedResults).toContain(soloOffer.insertedId.toString());
+
+      await page.goto(sharedSearch);
+      await expect(filter).toBeChecked();
+    } finally {
+      await withE2eDb(async db => {
+        await db
+          .collection('offers')
+          .deleteMany({ user: objectId(soloHostId) });
+        await db.collection('users').deleteOne({ _id: objectId(soloHostId) });
+      });
+    }
+  });
+
   test('hosts can offer volunteering and members can find them with a saved filter', async ({
     baseURL,
     browser,

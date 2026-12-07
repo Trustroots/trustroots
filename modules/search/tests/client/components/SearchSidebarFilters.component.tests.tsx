@@ -153,6 +153,33 @@ describe('<SearchSidebarFilters />', () => {
     ]);
   });
 
+  it('can enable and clear the guest capacity filter', () => {
+    const { rerender } = render(<SearchSidebarFilters {...defaultProps} />);
+    const capacity = screen.getByRole('checkbox', {
+      name: 'Hosts who can accommodate 2+ guests',
+    });
+    expect(capacity).not.toBeChecked();
+    fireEvent.click(capacity);
+    expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({
+      multipleGuests: true,
+    });
+    expect(analytics.track).toHaveBeenLastCalledWith('search_filter_changed', {
+      filter: 'multiple_guests',
+    });
+
+    rerender(
+      <SearchSidebarFilters
+        {...defaultProps}
+        filters={{ ...defaultProps.filters, multipleGuests: true }}
+      />,
+    );
+    expect(capacity).toBeChecked();
+    fireEvent.click(capacity);
+    expect(defaultProps.onFiltersChange).toHaveBeenLastCalledWith({
+      multipleGuests: false,
+    });
+  });
+
   it('selects one relationship scope and explains Connections +', () => {
     const { rerender } = render(<SearchSidebarFilters {...defaultProps} />);
     const group = screen.getByRole('radiogroup', { name: 'Show offers from' });

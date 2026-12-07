@@ -156,6 +156,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     volunteering:
       filters.volunteering === true && !filters.types.includes('host'),
     relationship: filters.relationship,
+    multipleGuests: filters.multipleGuests,
   });
   const cityHosts = useCityHosts({
     viewer: user?._id,

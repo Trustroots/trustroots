@@ -700,6 +700,68 @@ describe('Offer search tests', function () {
     }
   });
 
+  it('filters hosting capacity in map and city searches while keeping eligible meetings', async function () {
+    await requestResult(
+      agent.post('/api/auth/signin').send(credentials).expect(200),
+    );
+    offer2.maxGuests = 2;
+    offer2.status = 'maybe';
+    offer3.meetingStatus = 'yes';
+    await Promise.all([offer2.save(), offer3.save(), offerMeet.save()]);
+    const search = async (
+      view: string,
+      multipleGuests: unknown,
+      types?: string[],
+    ) =>
+      (
+        await requestResult(
+          agent
+            .get('/api/offers' + testLocations.Europe.queryBoundingBox)
+            .query({ view, filters: JSON.stringify({ types, multipleGuests }) })
+            .expect(200),
+        )
+      ).body;
+    const searchMap = async (
+      multipleGuests: unknown,
+      types = ['host', 'meet'],
+    ) => {
+      const result = await search('map', multipleGuests, types);
+      return new Map(
+        (result.features as OfferFeature[]).map(({ properties }) => [
+          properties.id,
+          properties.type,
+        ]),
+      );
+    };
+
+    const groupHost = offer2._id.toString();
+    const soloHost = offer3._id.toString();
+    const meeting = offerMeet._id.toString();
+    for (const disabled of [undefined, false, 'true', 1]) {
+      should((await searchMap(disabled)).get(soloHost)).equal('host');
+    }
+    const combined = await searchMap(true);
+    should(combined.get(groupHost)).equal('host');
+    combined.has(soloHost).should.equal(false);
+    should((await searchMap(true, ['meet'])).get(soloHost)).equal('meet');
+    should(combined.get(meeting)).equal('meet');
+    Array.from((await searchMap(true, ['host'])).keys()).should.eql([
+      groupHost,
+    ]);
+
+    const city = await search('place-hosts', true);
+    city.offers
+      .map((offer: { _id: string }) => offer._id)
+      .should.eql([groupHost]);
+
+    await Offer.collection.updateOne(
+      { _id: offer2._id },
+      { $unset: { maxGuests: '' } },
+    );
+    (await searchMap(true, ['host'])).size.should.equal(0);
+    (await searchMap(true)).has(groupHost).should.equal(false);
+  });
+
   it('narrows volunteering search to active eligible hosts and retains ordinary search', async function () {
     await requestResult(
       agent.post('/api/auth/signin').send(credentials).expect(200),
