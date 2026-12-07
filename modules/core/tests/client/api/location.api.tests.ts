@@ -42,6 +42,8 @@ describe('location api', () => {
   });
 
   it('returns an empty list when the token or query is missing', async () => {
+    getMapBoxTokenMock.mockReturnValue('mapbox-token');
+    await expect(fetchLocationSuggestions('A')).resolves.toEqual([]);
     getMapBoxTokenMock.mockReturnValue(false);
 
     await expect(fetchLocationSuggestions('Paris')).resolves.toEqual([]);
@@ -59,7 +61,9 @@ describe('location api', () => {
       },
     });
 
-    await expect(fetchLocationSuggestions('Paris', 'place')).resolves.toEqual([
+    await expect(
+      fetchLocationSuggestions('Paris', { types: 'place' }),
+    ).resolves.toEqual([
       {
         id: 'place-1',
         place_name: 'Paris, France',
@@ -78,6 +82,78 @@ describe('location api', () => {
         },
       },
     );
+  });
+
+  it('pairs names by feature ID and keeps the English result order', async () => {
+    getMapBoxTokenMock.mockReturnValue('mapbox-token');
+    mockedAxios.get
+      .mockResolvedValueOnce({
+        status: 200,
+        data: {
+          features: [
+            { id: 'place-1', text: 'Alderhaven', center: [135, 35] },
+            { id: 'place-2', text: 'Silverbrook' },
+            { id: 'place-3', text: 'Woodmere' },
+            { id: 'place-4', place_name: 'Westfield County' },
+            { id: 'place-5', text: 'Oakridge' },
+          ],
+        },
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        data: {
+          features: [
+            { id: 'place-2', text: ' silverbrook ' },
+            { id: 'place-1', text: ' アルダーヘイヴン ' },
+            { id: 'place-4', text: 'Westfeld' },
+            { id: 'place-5' },
+            { id: 'place-6', text: 'Alderdale' },
+          ],
+        },
+      });
+
+    await expect(
+      fetchLocationSuggestions('Alder', {
+        includeLocalName: true,
+        types: 'place',
+      }),
+    ).resolves.toEqual([
+      {
+        id: 'place-1',
+        text: 'Alderhaven',
+        center: [135, 35],
+        trTitle: 'Alderhaven',
+        suggestionLabel: 'Alderhaven (アルダーヘイヴン)',
+      },
+      { id: 'place-2', text: 'Silverbrook', trTitle: 'Silverbrook' },
+      { id: 'place-3', text: 'Woodmere', trTitle: 'Woodmere' },
+      {
+        id: 'place-4',
+        place_name: 'Westfield County',
+        trTitle: 'Westfield County',
+      },
+      { id: 'place-5', text: 'Oakridge', trTitle: 'Oakridge' },
+    ]);
+    expect(mockedAxios.get).toHaveBeenNthCalledWith(
+      2,
+      'https://api.mapbox.com/geocoding/v5/mapbox.places/Alder.json',
+      {
+        params: { access_token: 'mapbox-token', types: 'place' },
+        timeout: 2000,
+      },
+    );
+  });
+
+  it('keeps English suggestions when the local lookup fails', async () => {
+    getMapBoxTokenMock.mockReturnValue('mapbox-token');
+    const feature = { id: 'place-1', text: 'Alderhaven' };
+    mockedAxios.get
+      .mockResolvedValueOnce({ status: 200, data: { features: [feature] } })
+      .mockRejectedValueOnce(new Error('Network error'));
+
+    await expect(
+      fetchLocationSuggestions('Alder', { includeLocalName: true }),
+    ).resolves.toEqual([{ ...feature, trTitle: 'Alderhaven' }]);
   });
 
   it('returns an empty list when the Mapbox request fails', async () => {

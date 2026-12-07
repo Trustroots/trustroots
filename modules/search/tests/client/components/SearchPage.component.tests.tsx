@@ -762,6 +762,7 @@ describe('<SearchPage />', () => {
       expect(await screen.findByRole('button', { name: title })).toBeVisible();
       expect(locationApi.fetchLocationSuggestions).toHaveBeenLastCalledWith(
         'Harbour',
+        { includeLocalName: true },
       );
     },
   );

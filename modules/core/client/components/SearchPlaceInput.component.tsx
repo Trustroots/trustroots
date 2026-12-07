@@ -4,21 +4,17 @@ import { Button } from '@trustroots/ui/Button';
 import { useAnalytics } from '@trustroots/analytics/client';
 import useDebouncedCallback from '../hooks/use-debounced-callback';
 
-import { fetchLocationSuggestions, locatePlace } from '../api/location.api';
+import {
+  fetchLocationSuggestions,
+  locatePlace,
+  type LocationSuggestion,
+} from '../api/location.api';
 import {
   getCitySearch,
   type CitySearch,
   type MapBounds,
   type MapPoint,
 } from '../utils/location';
-
-interface PlaceSuggestion {
-  id: string;
-  trTitle?: string;
-  bbox?: Array<string | number>;
-  center?: Array<string | number>;
-  geometry?: { coordinates?: Array<string | number> };
-}
 
 interface SearchPlaceInputProps {
   id?: string;
@@ -42,7 +38,7 @@ export default function SearchPlaceInput({
   setSearchQuery,
 }: SearchPlaceInputProps) {
   const { track } = useAnalytics();
-  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
+  const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
   const [locationNotFound, setLocationNotFound] = useState<string | false>(
     false,
   );
@@ -61,7 +57,9 @@ export default function SearchPlaceInput({
     }
 
     const requestId = ++suggestionRequestRef.current;
-    const results = await fetchLocationSuggestions(query);
+    const results = await fetchLocationSuggestions(query, {
+      includeLocalName: !skipSuggestionsRef.current,
+    });
     if (requestId !== suggestionRequestRef.current) {
       return;
     }
@@ -111,7 +109,7 @@ export default function SearchPlaceInput({
   }, []);
 
   function handleSelect(
-    feature: PlaceSuggestion,
+    feature: LocationSuggestion,
     source: 'suggestion' | 'query',
   ) {
     loadSuggestions.cancel();
@@ -210,7 +208,7 @@ export default function SearchPlaceInput({
                   handleSelect(feature, 'suggestion');
                 }}
               >
-                {feature.trTitle}
+                {feature.suggestionLabel ?? feature.trTitle}
               </button>
             </li>
           ))}
