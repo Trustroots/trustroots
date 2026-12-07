@@ -138,7 +138,24 @@ describe('search-filters utils', () => {
       seen: { months: 24 },
       relationship: 'connections',
       volunteering: true,
+      multipleGuests: false,
     });
+  });
+
+  it('restores the guest capacity filter only for an explicit true value', () => {
+    expect(countNarrowingFilters({ multipleGuests: true })).toBe(1);
+    expect(
+      setSearchFilters('user-1', { multipleGuests: true }).multipleGuests,
+    ).toBe(true);
+    expect(getSearchFilters('user-1').multipleGuests).toBe(true);
+    expect(
+      readSearchFiltersParam('{"multipleGuests":true}')?.multipleGuests,
+    ).toBe(true);
+    setSearchFilter('user-1', 'multipleGuests', 'true');
+    expect(getSearchFilters('user-1').multipleGuests).toBe(false);
+    expect(
+      readSearchFiltersParam('{"multipleGuests":"true"}')?.multipleGuests,
+    ).toBe(false);
   });
 
   it.each([

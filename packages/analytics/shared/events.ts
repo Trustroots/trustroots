@@ -44,6 +44,7 @@ export type SearchFilter =
   | 'my_circles'
   | 'languages'
   | 'online_recently'
+  | 'multiple_guests'
   | 'connections_only'
   | 'contacts_of_contacts_only'
   | 'volunteering';

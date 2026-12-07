@@ -513,6 +513,10 @@ async function list(
   // Stored type/status are untouched, so offer reads still show both states.
   const requestedTypes = Reflect.get(filters, 'types');
   const volunteering = Reflect.get(filters, 'volunteering') === true;
+  const multipleGuests = Reflect.get(filters, 'multipleGuests') === true;
+  const supportsMultipleGuests = {
+    $and: [{ $isNumber: '$maxGuests' }, { $gte: ['$maxGuests', 2] }],
+  };
   const matchesVolunteering = { type: 'host', volunteering: true };
   const hasMeeting = { $in: ['$meetingStatus', ['yes', 'maybe']] };
   const meetingsOnly =
@@ -601,6 +605,14 @@ async function list(
       $match: {
         type: 'host',
         ...(requestQuery.canHost === 'true' && { status: 'yes' }),
+      },
+    });
+  }
+
+  if (multipleGuests) {
+    query.push({
+      $match: {
+        $or: [{ type: { $ne: 'host' } }, { $expr: supportsMultipleGuests }],
       },
     });
   }
