@@ -34,6 +34,9 @@ export function sanitiseRichText(
     ALLOWED_URI_REGEXP: allowedUri,
     RETURN_DOM_FRAGMENT: true,
   });
+  if (!fragment) {
+    return '';
+  }
 
   const template = document.createElement('template');
   if (messageFormatting) {

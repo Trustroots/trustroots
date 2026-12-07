@@ -29,5 +29,5 @@ export function plainTextLength(value = ''): number {
     ALLOWED_ATTR: [],
     RETURN_DOM_FRAGMENT: true,
   });
-  return (fragment.textContent || '').trim().length;
+  return (fragment?.textContent || '').trim().length;
 }
