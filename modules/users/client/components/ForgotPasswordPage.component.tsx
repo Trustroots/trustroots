@@ -1,4 +1,3 @@
-import AccountLogo from './AccountLogo';
 import { useMutation } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { useSearch } from '@tanstack/react-router';
@@ -6,11 +5,11 @@ import { Button } from '@trustroots/ui/Button';
 import { Input } from '@trustroots/ui/Input';
 
 import { useAnalytics } from '@trustroots/analytics/client';
-import Board from '@/modules/core/client/components/Board';
 import useDesktopAutofocus from '@/modules/core/client/hooks/use-desktop-autofocus';
 import * as authApi from '@/modules/users/client/api/auth.api';
 import { readApiError } from '../utils/api-error';
 import { Alert } from '@trustroots/ui/Alert';
+import PasswordRecoveryLayout from './PasswordRecoveryLayout.component';
 
 export default function ForgotPasswordPage() {
   const { track } = useAnalytics();
@@ -43,15 +42,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <Board
-      names="bokeh"
-      className="tw:page-container container-spacer container-fullscreen"
-    >
-      <div className="tw:grid-row">
-        <div className="tw:grid-col-12 text-center">
-          <AccountLogo />
-        </div>
-      </div>
+    <PasswordRecoveryLayout>
       <div className="tw:grid-row">
         <h3 className="tw:grid-col-12 text-center">Restore your password</h3>
         <div className="tw:grid-offset-1 tw:grid-col-10 tw:sm:grid-offset-4 tw:sm:grid-col-4 tw:md:grid-offset-5 tw:md:grid-col-2">
@@ -111,6 +102,6 @@ export default function ForgotPasswordPage() {
           </form>
         </div>
       </div>
-    </Board>
+    </PasswordRecoveryLayout>
   );
 }
