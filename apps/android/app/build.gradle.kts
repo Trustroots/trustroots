@@ -24,8 +24,8 @@ val coverageReportTool by configurations.creating {
 }
 
 tasks.withType<Test>().configureEach {
-    // Resolve Robolectric's runtime SDK jars from the same Maven Central host as Gradle.
-    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    // Robolectric downloads its runtime SDK jars separately. Use the mirror to avoid Maven Central rate limits in CI.
+    systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
     testLogging.exceptionFormat = TestExceptionFormat.FULL
     extensions.configure<JacocoTaskExtension> {
         // Robolectric sandbox classes have no CodeSource; keep JaCoCo's exclusion limited to JDK internals.
