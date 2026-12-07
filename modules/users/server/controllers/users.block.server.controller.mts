@@ -1,12 +1,16 @@
 import errorService from './../../../core/server/services/error.server.service.mts';
 import mongoose, { type Types } from 'mongoose';
 import log from '@trustroots/logger';
-import type { RemovePendingContacts } from '../services/user-contacts.server.contract.mts';
 import type {
   UserServerDocument,
   UserServerModel,
   UserServerRecord,
 } from '../models/user.server.types.mts';
+
+export type RemovePendingContacts = (
+  first: Types.ObjectId,
+  second: Types.ObjectId,
+) => Promise<void>;
 
 interface BlockRequest {
   user: UserServerDocument;

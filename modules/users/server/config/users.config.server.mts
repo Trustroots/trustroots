@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import passport from 'passport';
-import type { Request, Response, NextFunction } from 'express';
+import type { Express, Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
 import path from 'path';
 import config from './../../../../config/config.mts';
@@ -35,7 +35,8 @@ async function findSessionUser(id: string): Promise<UserServerDocument | null> {
   return await findOne.call(User, { _id: id }, '-salt -password');
 }
 
-export default async function (app: UsersApplication): Promise<void> {
+export default async function (expressApp: Express): Promise<void> {
+  const app = expressApp as unknown as UsersApplication;
   // Serialize sessions
   passport.serializeUser<UserServerDocument>(function (user, done) {
     done(null, {

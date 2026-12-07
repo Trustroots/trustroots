@@ -8,6 +8,10 @@ import userMiniService, {
 import sanitizeHtml from 'sanitize-html';
 import mongoose, { type HydratedDocument, type Types } from 'mongoose';
 import type { ContactRecord } from '../models/contacts.server.model.mts';
+import {
+  findContactList,
+  type ContactListItem,
+} from '../services/member-contacts.server.service.mts';
 
 export type EffectiveMetInRealLifeForPairs = (
   listOwnerId: Types.ObjectId,
@@ -61,11 +65,6 @@ type ContactResponseBody =
   | ContactListItem[]
   | { message: string; confirmed?: boolean }
   | Record<string, never>;
-interface ContactListItem extends Partial<ContactRecord> {
-  _id?: Types.ObjectId;
-  metInRealLife?: boolean;
-  user: ContactPerson & { locationFrom?: string; locationLiving?: string };
-}
 type ContactMiddleware = (
   req: ContactRequest,
   res: ContactResponse,
@@ -80,10 +79,6 @@ interface ContactController {
     req: { contact?: ContactDocument | PopulatedContact },
     res: ContactResponse,
   ) => unknown;
-  removeAllByUserId: (
-    userId: Types.ObjectId | string,
-    callback?: (error?: Error | null) => void,
-  ) => void;
   confirm: (
     req: {
       user?: ContactUser;
@@ -248,27 +243,6 @@ service.remove = async function (req, res) {
 /**
  * Clear all contacts by user id
  */
-service.removeAllByUserId = function (userId, callback) {
-  const deletion = Contact.deleteMany({
-    $or: [
-      {
-        userTo: userId,
-      },
-      {
-        userFrom: userId,
-      },
-    ],
-  });
-  const pending =
-    deletion && typeof deletion.exec === 'function'
-      ? deletion.exec()
-      : deletion;
-  void Promise.resolve(pending).then(
-    () => callback?.(),
-    (error: Error) => callback?.(error),
-  );
-};
-
 /**
  * Confirm (i.e. update) contact
  */
@@ -471,85 +445,13 @@ service.contactListByUser = async function (
   // Not a valid ObjectId
   if (!isValidObjectId(listUserId)) return errorService.sendInvalidId(res);
 
-  // Turn `listUserId` String into a Mongo ObjectId
   const userObjectId = new mongoose.Types.ObjectId(listUserId);
-  const contactQuery: Record<string, unknown> = {
-    $or: [
-      {
-        userFrom: userObjectId,
-      },
-      {
-        userTo: userObjectId,
-      },
-    ],
-    confirmed: true,
-  };
-
-  // Remove `confirmed:true` requirement from queries if currently
-  // authenticated user is requesting their own contact list
-  if (req.user && req.user._id.equals(userObjectId)) {
-    delete contactQuery.confirmed;
-  }
   try {
-    const contacts = await Contact.aggregate<ContactListItem>([
-      // Finds all documents where requested user id equals `userFrom` OR `userTo`
-      // Optionally limits to documents with `confirmed:true` only
-      {
-        $match: contactQuery,
-      },
-      // Format results
-      {
-        $project: {
-          // Normal contact document fields here
-          _id: '$_id',
-          confirmed: '$confirmed',
-          created: '$created',
-          userFrom: '$userFrom',
-          userTo: '$userTo',
-          // Project a new `user` field, picking ID of either `userFrom` or `userTo` field,
-          // depending on which one equals to requested user. This is to avoid populating
-          // requested user's profile, as it would just repeat on every document.
-          user: {
-            $cond: {
-              if: {
-                $eq: ['$userFrom', userObjectId],
-              },
-              then: '$userTo',
-              else: '$userFrom',
-            },
-          },
-        },
-      },
-      // Populate user field: receives whole document of user
-      // Because `$lookup`s return an array with one user `[{userObject}]`,
-      // the helper unwinds it back to `{userObject}`
-      // Existing relationship records may outlive a moderation action. Keep
-      // restricted members out of all user-facing contact lists.
-      ...userMiniService.visibleUserLookupStages({
-        localField: 'user',
-        as: 'user',
-      }),
-
-      // Another round of formating results as we now have `user` field populated
-      {
-        $project: {
-          // Normal contact document fields here
-          _id: '$_id',
-          confirmed: '$confirmed',
-          created: '$created',
-          userFrom: '$userFrom',
-          userTo: '$userTo',
-          // Project here fields for the user which isn't the user who's list
-          // we requested. I.e. "the other party"
-          // Projection is derived from the shared mini profile service,
-          // extended with contact-specific location fields.
-          user: userMiniService.userMiniProjection('$user', {
-            locationFrom: '$user.locationFrom',
-            locationLiving: '$user.locationLiving',
-          }),
-        },
-      },
-    ]).exec();
+    // Members also see their own unconfirmed contacts.
+    const contacts = await findContactList(
+      userObjectId,
+      Boolean(req.user && req.user._id.equals(userObjectId)),
+    );
     if (!contacts) return next(new Error('Failed to load contacts.'));
     if (req.user && metReader) {
       const ids = contacts.map(contact => contact.user._id);
@@ -584,7 +486,6 @@ const filterByCommon = service.filterByCommon;
 const get = service.get;
 const list = service.list;
 const remove = service.remove;
-const removeAllByUserId = service.removeAllByUserId;
 /** @esmNamed */
 export {
   add,
@@ -596,6 +497,5 @@ export {
   get,
   list,
   remove,
-  removeAllByUserId,
 };
 export default service;

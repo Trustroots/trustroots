@@ -5,17 +5,37 @@ import type {
   PublicProviderIdentities,
 } from '../../shared/profile.js';
 import type { UserServerDocument } from '../models/user.server.types.mts';
-import type {
-  UpdateCircleCount,
-  UserAccountCleanup,
-  UserAccountServices,
-} from '../services/user-account.server.contract.mts';
-import type { UserMessaging } from '../services/user-messaging.server.contract.mts';
+import type { Types } from 'mongoose';
+import type { MemberDataProvider } from '../../../core/server/server-module.mts';
 import type {
   ProfileResponseDto,
   ServerProfileMembership,
   ServerPublicProfileResponse,
 } from '../services/profile-response.server.service.mts';
+
+export interface CircleCountRecord {
+  _id?: Types.ObjectId;
+  slug?: string;
+}
+
+export type UpdateCircleCount = (
+  id: string,
+  difference: number,
+  returnUpdated: boolean,
+) => Promise<CircleCountRecord | null>;
+
+export type ReadReplyStats = (
+  userId: Types.ObjectId,
+  now: number,
+  callback: (
+    error: Error | null,
+    stats?: { replyRate: string; replyTime: string },
+  ) => void,
+) => void;
+
+export type FindSearchConnectionIds = (
+  viewerId: Types.ObjectId,
+) => Promise<Types.ObjectId[]>;
 
 export interface ProfileRequest {
   method?: string;
@@ -134,7 +154,7 @@ export interface UserProfileController {
   cancelProfileRemoval(req: ProfileRequest, res: ProfileResponse): unknown;
   initializeRemoveProfile(req: ProfileRequest, res: ProfileResponse): unknown;
   removeProfile(
-    accountCleanup: UserAccountCleanup,
+    memberData: readonly MemberDataProvider[],
     req: ProfileRequest,
     res: ProfileResponse,
   ): unknown;
@@ -147,7 +167,7 @@ export interface UserProfileController {
     userId: string,
   ): unknown;
   userByUsername(
-    readReplyStats: UserMessaging['readReplyStats'],
+    readReplyStats: ReadReplyStats,
     req: ProfileRequest,
     res: ProfileResponse,
     next: ProfileNext,
@@ -175,7 +195,7 @@ export interface UserProfileController {
   removePushRegistration(req: ProfileRequest, res: ProfileResponse): unknown;
   addPushRegistration(req: ProfileRequest, res: ProfileResponse): unknown;
   search(
-    findSearchConnectionIds: UserAccountServices['findSearchConnectionIds'],
+    findSearchConnectionIds: FindSearchConnectionIds,
     req: ProfileRequest,
     res: ProfileResponse,
     next: ProfileNext,

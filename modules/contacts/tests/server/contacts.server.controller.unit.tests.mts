@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import should from 'should';
 import sinon from 'sinon';
 import contactsController from './../../server/controllers/contacts.server.controller.mts';
+import { memberContacts } from '../../server/services/member-contacts.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import emailService from './../../../core/server/services/email.server.service.mts';
 import type {
@@ -639,15 +640,8 @@ describe('Contacts controller unit tests', () => {
     });
   });
 
-  describe('removeAllByUserId', () => {
-    it('invokes the callback without error', done => {
-      contactsController.removeAllByUserId(user1._id, (err: unknown) => {
-        (err === null || err === undefined).should.be.true();
-        done();
-      });
-    });
-
-    it('removes contacts on either side and works without a callback', async () => {
+  describe('member data', () => {
+    it('removes the contacts on either side of a member', async () => {
       const [user3] = await utils.saveUsersWithCachedPasswords(
         utils.generateUsersWithSharedPassword(1, { public: true }),
       );
@@ -656,60 +650,43 @@ describe('Contacts controller unit tests', () => {
         { userFrom: user3._id, userTo: user1._id, confirmed: true },
         { userFrom: user2._id, userTo: user3._id, confirmed: true },
       ]);
-      const unhandled = sinon.stub();
-      process.on('unhandledRejection', unhandled);
-      try {
-        contactsController.removeAllByUserId(user1._id);
-        for (let i = 0; i < 100; i++) {
-          if ((await Contact.countDocuments()) === 1) break;
-          await new Promise(resolve => setTimeout(resolve, 10));
-        }
-        await new Promise(resolve => setTimeout(resolve, 50));
-        const left = await Contact.find();
-        left.length.should.equal(1);
-        left[0].userFrom.equals(user2._id).should.be.true();
-        unhandled.called.should.be.false();
-      } finally {
-        process.off('unhandledRejection', unhandled);
-      }
+
+      await memberContacts.removal.remove({ _id: user1._id, member: [] });
+
+      const left = await Contact.find();
+      left.length.should.equal(1);
+      left[0].userFrom.equals(user2._id).should.be.true();
     });
 
-    it('ignores delete errors when no callback was given', async () => {
-      const model = Contact as unknown as {
-        deleteMany: () => { exec: () => Promise<never> };
-      };
-      const deleteMany = sinon.stub(model, 'deleteMany').returns({
-        exec: () => Promise.reject(new Error('delete failed')),
-      });
-      const unhandled = sinon.stub();
-      process.on('unhandledRejection', unhandled);
-      try {
-        contactsController.removeAllByUserId(user1._id);
-        await new Promise(resolve => setTimeout(resolve, 50));
-        deleteMany.calledOnce.should.be.true();
-        unhandled.called.should.be.false();
-      } finally {
-        process.off('unhandledRejection', unhandled);
-      }
+    it('rejects when the removal fails', async () => {
+      sinon.stub(Contact, 'deleteMany').rejects(new Error('delete failed'));
+
+      await should(
+        memberContacts.removal.remove({ _id: user1._id, member: [] }),
+      ).be.rejectedWith('delete failed');
     });
 
-    it('passes delete errors to the callback', done => {
-      type DeleteManyQuery = Pick<
-        ReturnType<typeof Contact.deleteMany>,
-        'exec'
-      >;
-      const model = Contact as unknown as {
-        deleteMany: () => DeleteManyQuery;
-      };
-      sinon.stub(model, 'deleteMany').returns({
-        exec: () => Promise.reject(new Error('delete failed')),
+    it('exports confirmed and pending contacts with the other member', async () => {
+      const contact = await Contact.create({
+        userFrom: user2._id,
+        userTo: user1._id,
+        confirmed: false,
       });
 
-      contactsController.removeAllByUserId(user1._id, (error: unknown) => {
-        if (!(error instanceof Error)) throw new Error('Expected delete error');
-        error.message.should.equal('delete failed');
-        done();
-      });
+      (await memberContacts.export.read(user1._id)).should.deepEqual([
+        {
+          _id: contact._id,
+          confirmed: false,
+          created: contact.created,
+          userFrom: user2._id,
+          userTo: user1._id,
+          user: {
+            _id: user2._id,
+            username: user2.username,
+            displayName: user2.displayName,
+          },
+        },
+      ]);
     });
   });
 
