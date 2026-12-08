@@ -43,7 +43,7 @@ Radio SHALL read listening activity from the existing public Trustroots and
 Nomadwiki relays. Listener counts SHALL deduplicate public keys and expire
 activity after twelve minutes. Radio SHALL store favourites on the current
 device. Radio chat SHALL use the existing kind-1 Radiostr tags, station IDs and
-thirty-day expiry on the authenticated Trustroots relay.
+28-day expiry on the authenticated Trustroots relay.
 
 #### Scenario: Both interfaces are in use
 

@@ -159,7 +159,7 @@ export default function TopicChat({
           <p id={descriptionId} className="radio-chat-description">
             {t('Trustroots signs your posts and includes your username.')}{' '}
             {t(
-              'Messages are visible to people with access to the Trustroots relay.',
+              'Messages are visible to people with access to the Trustroots relay. Chat messages expire after 28 days.',
             )}
           </p>
         </>

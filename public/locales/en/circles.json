@@ -70,7 +70,7 @@
   "No shared listening activity yet.": "No shared listening activity yet.",
   "Favourites": "Favourites",
   "Hitchhikers chat": "Hitchhikers chat",
-  "Messages are visible to people with access to the Trustroots relay.": "Messages are visible to people with access to the Trustroots relay.",
+  "Messages are visible to people with access to the Trustroots relay. Chat messages expire after 28 days.": "Messages are visible to people with access to the Trustroots relay. Chat messages expire after 28 days.",
   "Trustroots signs your posts and includes your username.": "Trustroots signs your posts and includes your username.",
   "{{username}} via Trustroots": "{{username}} via Trustroots",
   "Radio chat": "Radio chat",

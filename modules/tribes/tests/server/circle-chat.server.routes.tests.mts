@@ -200,8 +200,10 @@ describe('Circle chat API', () => {
       .post('/api/tribes/chat/volunteering')
       .send({ content: 'Fictional volunteer question' })
       .expect(201);
-    assert.deepEqual(published[0]?.tags, [
+    const post = published[0]!;
+    assert.deepEqual(post.tags, [
       ['t', 'trustroots-volunteering'],
+      ['expiration', String(post.created_at + 28 * 86400)],
       ['trustroots_username', 'fictional-member'],
     ]);
   });
@@ -341,6 +343,26 @@ describe('Circle chat API', () => {
     },
   );
 
+  it.each(['hackers', 'hitchhikers', 'radio', 'volunteering'])(
+    'signs a 28-day expiration into each %s post',
+    async room => {
+      vi.stubEnv(
+        'TRUSTROOTS_NOSTR_SERVICE_NSEC',
+        nip19.nsecEncode(generateSecretKey()),
+      );
+      fakeRelay([]);
+      const { body } = await chatApp({})
+        .post('/api/tribes/chat/' + room)
+        .send({ content: 'Fictional chat post' })
+        .expect(201);
+      assert.ok(verifyEvent(body));
+      assert.deepEqual(
+        body.tags.filter(([name]: string[]) => name === 'expiration'),
+        [['expiration', String(body.created_at + 28 * 86400)]],
+      );
+    },
+  );
+
   it('checks history timestamp boundaries, expiration and Radio activity', async () => {
     const secret = generateSecretKey();
     vi.stubEnv('TRUSTROOTS_NOSTR_EXPORT_NSEC', nip19.nsecEncode(secret));
@@ -361,7 +383,7 @@ describe('Circle chat API', () => {
         secret,
       );
     const accepted = [
-      makeEvent('Epoch', 0),
+      makeEvent('Just inside retention', now - 28 * 86400 + 1),
       makeEvent('Tolerance', now + 60),
       makeEvent('Other tag', now, [['example', 'favorite']]),
       makeEvent('Not expired', now, [['expiration', String(now + 1)]]),
@@ -372,7 +394,10 @@ describe('Circle chat API', () => {
       makeEvent('Favourite', now, [['t', 'favorite']]),
       makeEvent('Now playing', now, [['t', 'nowplaying']]),
       makeEvent('Too far ahead', now + 61),
-      makeEvent('Before epoch', -1),
+      makeEvent('At retention limit', now - 28 * 86400),
+      makeEvent('Later tag cannot extend retention', now - 28 * 86400 - 1, [
+        ['expiration', String(now + 86400)],
+      ]),
       makeEvent('Fractional', now + 0.5),
     ]);
     const result = await readCircleChat('radio');
