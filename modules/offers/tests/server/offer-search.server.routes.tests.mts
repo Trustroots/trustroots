@@ -706,6 +706,7 @@ describe('Offer search tests', function () {
     );
     offer2.maxGuests = 2;
     offer2.status = 'maybe';
+    offer2.meetingStatus = 'maybe';
     offer3.meetingStatus = 'yes';
     await Promise.all([offer2.save(), offer3.save(), offerMeet.save()]);
     const search = async (
@@ -742,7 +743,7 @@ describe('Offer search tests', function () {
     }
     const combined = await searchMap(true);
     should(combined.get(groupHost)).equal('host');
-    combined.has(soloHost).should.equal(false);
+    should(combined.get(soloHost)).equal('meet');
     should((await searchMap(true, ['meet'])).get(soloHost)).equal('meet');
     should(combined.get(meeting)).equal('meet');
     Array.from((await searchMap(true, ['host'])).keys()).should.eql([
@@ -759,7 +760,7 @@ describe('Offer search tests', function () {
       { $unset: { maxGuests: '' } },
     );
     (await searchMap(true, ['host'])).size.should.equal(0);
-    (await searchMap(true)).has(groupHost).should.equal(false);
+    should((await searchMap(true)).get(groupHost)).equal('meet');
   });
 
   it('narrows volunteering search to active eligible hosts and retains ordinary search', async function () {
