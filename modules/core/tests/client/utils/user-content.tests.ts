@@ -1,4 +1,9 @@
-import { disableUserContentLinks } from '@/modules/core/client/utils/rich-text';
+import DOMPurify from 'dompurify';
+
+import {
+  disableUserContentLinks,
+  sanitiseRichText,
+} from '@/modules/core/client/utils/rich-text';
 
 describe('disableUserContentLinks', () => {
   it.each([
@@ -28,5 +33,15 @@ describe('disableUserContentLinks', () => {
       '<ul><li>Plain note</li></ul>',
     );
     expect(disableUserContentLinks('')).toBe('');
+  });
+});
+
+describe('sanitiseRichText', () => {
+  it('returns empty markup when sanitisation yields no fragment', () => {
+    const sanitize = vi
+      .spyOn(DOMPurify, 'sanitize')
+      .mockReturnValueOnce(null as unknown as string);
+    expect(sanitiseRichText('<p>Hello</p>')).toBe('');
+    sanitize.mockRestore();
   });
 });
