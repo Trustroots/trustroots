@@ -54,6 +54,21 @@ const hex = (value: ArrayBuffer) =>
 export const digest = async (bytes: BufferSource) =>
   hex(await crypto.subtle.digest('SHA-256', bytes));
 
+// Timestamped previews preceded all numbered previews.
+function previewRun(version: string): number | undefined {
+  if (/^0\.1-\d{8}-\d{4}$/.test(version)) return 0;
+  const match = /^0\.1\.([1-9]\d{0,9})$/.exec(version);
+  return match ? Number(match[1]) : undefined;
+}
+
+export function previewDownloadUrl(version: string, versionCode: number) {
+  const run = previewRun(version);
+  const tag = run
+    ? `v${version}`
+    : `android-preview-${versionCode}-v${version}`;
+  return `https://github.com/Trustroots/trustroots/releases/download/${tag}/trustroots-android-${version}.apk`;
+}
+
 export function validateCandidate(value: unknown): Candidate {
   if (!value || typeof value !== 'object')
     throw new Error(
@@ -64,7 +79,7 @@ export function validateCandidate(value: unknown): Candidate {
     candidate?.appId !== appId ||
     candidate.certificate !== certificate ||
     typeof candidate.version !== 'string' ||
-    !/^0\.1-\d{8}-\d{4}$/.test(candidate.version) ||
+    previewRun(candidate.version) === undefined ||
     !safeInteger(candidate.versionCode) ||
     candidate.versionCode < 100000 ||
     typeof candidate.sha256 !== 'string' ||
@@ -90,7 +105,7 @@ export function validateCandidate(value: unknown): Candidate {
     );
   }
   const filename = `trustroots-android-${candidate.version}.apk`;
-  const url = `https://github.com/Trustroots/trustroots/releases/download/android-preview-${candidate.versionCode}-v${candidate.version}/${filename}`;
+  const url = previewDownloadUrl(candidate.version, candidate.versionCode);
   if (candidate.filename !== filename || candidate.url !== url) {
     throw new Error('The prepared APK does not match the Trustroots release.');
   }
@@ -228,11 +243,18 @@ export async function publishPreview(
       'Zapstore has no Trustroots beta release. Run zsp check to diagnose the listing and publish a beta with zsp before retrying here.',
     );
   if (current.version === candidate.version) return { alreadyPublished: true };
-  if (!/^0\.1-\d{8}-\d{4}$/.test(current.version))
+  const currentRun = previewRun(current.version);
+  const candidateRun = previewRun(candidate.version);
+  if (currentRun === undefined || candidateRun === undefined)
     throw new Error(
       'Could not compare the current Zapstore version. Please use zsp.',
     );
-  if (current.version > candidate.version)
+  if (
+    currentRun > candidateRun ||
+    (currentRun === 0 &&
+      candidateRun === 0 &&
+      current.version > candidate.version)
+  )
     throw new Error(
       'Zapstore already has a newer preview. Wait for a new docs deployment.',
     );

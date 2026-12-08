@@ -36,7 +36,7 @@ jobs:
         run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
       - name: Set preview version
         run: |
-          echo "ANDROID_VERSION_NAME=0.1-$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_ENV"
+          echo "ANDROID_VERSION_NAME=0.1.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
           echo "ANDROID_VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Restore signing keystore
         env:
@@ -74,10 +74,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "android-preview-${ANDROID_VERSION_CODE}-v${ANDROID_VERSION_NAME}" release/* \
-            --target "$GITHUB_SHA" \
-            --title "Android preview ${ANDROID_VERSION_NAME}" \
-            --notes "Signed Android preview from commit ${GITHUB_SHA}. Build ${ANDROID_VERSION_CODE}." \
+          tag="v${ANDROID_VERSION_NAME}"
+          # F-Droid reads both version fields from its source tag.
+          git push --atomic origin "$GITHUB_SHA:refs/tags/$tag" \
+            "$GITHUB_SHA:refs/tags/android-preview-${ANDROID_VERSION_CODE}-v${ANDROID_VERSION_NAME}"
+          gh release create "$tag" release/* --verify-tag \
+            --title "${ANDROID_VERSION_NAME}" \
+            --notes "Signed APK from commit ${GITHUB_SHA}. Build ${ANDROID_VERSION_CODE}." \
             --prerelease
       - name: Publish Android preview to Zapstore
         if: vars.ZAPSTORE_PUBLISH_ENABLED == 'true'

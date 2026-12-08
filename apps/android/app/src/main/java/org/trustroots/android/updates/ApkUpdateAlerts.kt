@@ -38,7 +38,7 @@ internal fun latestAndroidPreviewRelease(
     fallbackVersionName: (Int) -> String,
 ): AndroidPreviewRelease? {
     val releases = JSONArray(response)
-    val tagPattern = Regex("^android-preview-[0-9]+(?:-v[0-9A-Za-z._-]+)?$")
+    val tagPattern = Regex("^(?:v0[.]1[.][1-9][0-9]*|android-preview-[0-9]+(?:-v[0-9A-Za-z._-]+)?)$")
     val buildPattern = Regex("\\bBuild ([0-9]+)\\b")
     val apkPattern = Regex("^trustroots-android-[0-9A-Za-z._-]+\\.apk$")
     return (0 until releases.length()).mapNotNull { index ->

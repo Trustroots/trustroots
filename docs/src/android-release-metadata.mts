@@ -42,6 +42,9 @@ function isRelease(value: unknown): value is GitHubRelease {
   );
 }
 
+const isAndroidApk = (name: string) =>
+  /^trustroots-android-[\w.-]+\.apk$/.test(name);
+
 export function selectPreview(releases: unknown): PreviewRelease {
   if (!Array.isArray(releases)) throw new Error('Invalid release response');
   const release = releases
@@ -50,14 +53,17 @@ export function selectPreview(releases: unknown): PreviewRelease {
       item =>
         !item.draft &&
         item.prerelease &&
-        item.tag_name.startsWith('android-preview-') &&
-        item.assets.some(asset => asset.name.endsWith('.apk')),
+        /^(?:v0\.1\.[1-9]\d*|android-preview-\d+(?:-v[\w.-]+)?)$/.test(
+          item.tag_name,
+        ) &&
+        item.assets.some(asset => isAndroidApk(asset.name)),
     )
     .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0];
-  const apk = release?.assets.find(asset => asset.name.endsWith('.apk'));
+  const apk = release?.assets.find(asset => isAndroidApk(asset.name));
   if (!release || !apk || typeof apk.browser_download_url !== 'string')
     throw new Error('No signed APK found');
   const version =
+    release.tag_name.match(/^v(0\.1\.[1-9]\d*)$/)?.[1] ||
     release.name?.replace(/^Android preview /, '') ||
     release.tag_name.match(/-v(.+)$/)?.[1];
   if (!version) throw new Error('No Android version found');

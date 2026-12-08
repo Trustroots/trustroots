@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import {
   certificate,
+  previewDownloadUrl,
   validateCandidate,
 } from '../../docs/src/zapstore-publisher.mts';
 
@@ -37,7 +38,7 @@ export function describeApk(
     version,
     versionCode,
     filename,
-    url: `https://github.com/Trustroots/trustroots/releases/download/android-preview-${versionCode}-v${version}/${filename}`,
+    url: previewDownloadUrl(version, versionCode),
     sha256: createHash('sha256').update(bytes).digest('hex'),
     size: bytes.byteLength,
     certificate,

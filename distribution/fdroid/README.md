@@ -17,7 +17,8 @@ published Android app connects to `www.trustroots.org`; a custom build can targe
 another server. Broader forkability is tracked in
 [issue #2669](https://github.com/Trustroots/trustroots/issues/2669).
 
-Future release tags contain both version fields in the form
+GitHub releases use the app version as their tag, for example `v0.1.128`.
+The same commit gets an F-Droid source tag in the form
 `android-preview-<code>-v<name>`, which `UpdateCheckData` extracts for automatic
 build entries. The recipe sets both fields in the Gradle app configuration.
 The release derives its build timestamp from the pinned commit. Preview APK
@@ -95,7 +96,7 @@ For general packaging instructions, see F-Droid's
    and normal member journeys before adding a download link to
    [the apps page](../../docs/apps.md). Merge of the recipe alone does not mean
    the APK is available to install.
-4. **Future releases:** continue publishing tags in the existing
+4. **Future releases:** continue pushing F-Droid source tags in the existing
    `android-preview-<code>-v<name>` format with increasing version codes and
    upstream Fastlane metadata. F-Droid's update checker can then generate the
    next build entry. Monitor its build and publication results.

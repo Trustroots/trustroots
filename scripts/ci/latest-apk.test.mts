@@ -119,11 +119,17 @@ test('apps page shows the newest published preview date in UTC and its APK link'
 
 test('a newly published APK updates the page without changing its source', async () => {
   const next = release('2026-10-20T11:30:00Z');
+  next.tag_name = 'v0.1.128';
+  next.name = '0.1.128';
   next.assets[1].browser_download_url = `${apkUrl}?next-build`;
   const { elements } = await load('apps', [release(), next]);
   assert.equal(
     elements.get('android-preview-link')?.href,
     `${apkUrl}?next-build`,
+  );
+  assert.equal(
+    elements.get('android-preview-version')?.textContent,
+    ' — version 0.1.128',
   );
   assert.equal(
     elements.get('android-preview-time')?.textContent,
