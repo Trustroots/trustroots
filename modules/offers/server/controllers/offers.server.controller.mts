@@ -532,6 +532,7 @@ async function list(
         : {
             $or: [
               { $eq: ['$status', 'no'] },
+              ...(multipleGuests ? [{ $not: [supportsMultipleGuests] }] : []),
               ...(meetingsOnly
                 ? [{ $ne: [{ $ifNull: ['$volunteering', false] }, true] }]
                 : []),
