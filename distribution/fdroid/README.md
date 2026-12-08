@@ -5,10 +5,10 @@ F-Droid's [fdroiddata repository](https://gitlab.com/fdroid/fdroiddata). It was
 submitted on 2026-10-08 in [merge request !51684](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/51684)
 and is awaiting review and acceptance.
 
-The recipe targets the published [Android preview 100066](https://github.com/Trustroots/trustroots/releases/tag/android-preview-100066-v0.1-20261110-1020)
-with version name `0.1-20261110-1020` and source commit
-`1b74047d745751d0476c090438e277578419a7f8`. It matches the recipe submitted in
-!51684 at revision `7b4c239f425475b1c22a2856df4a1eb5b7ab9af9`.
+The repository recipe includes [numbered build 100129](https://github.com/Trustroots/trustroots/releases/tag/v0.1.129)
+and the [historical build 100066](https://github.com/Trustroots/trustroots/releases/tag/android-preview-100066-v0.1-20261110-1020)
+from the submitted recipe. Numbered builds fetch the signed APK from the version tag.
+Build 100066 overrides the binary URL to use its original release.
 
 The app is AGPL-3.0-only. Using the hosted Trustroots service is subject to its
 service terms and community rules; these are separate from the software licence.
@@ -20,7 +20,8 @@ another server. Broader forkability is tracked in
 GitHub releases use the app version as their tag, for example `v0.1.128`.
 The same commit gets an F-Droid source tag in the form
 `android-preview-<code>-v<name>`, which `UpdateCheckData` extracts for automatic
-build entries. The recipe sets both fields in the Gradle app configuration.
+build entries. Older preview update checkers can also download the signed APK
+from a compatibility prerelease on that tag. The recipe sets both fields in the Gradle app configuration.
 The release derives its build timestamp from the pinned commit. Preview APK
 update alerts are disabled by default, so F-Droid users receive updates through
 their F-Droid client.

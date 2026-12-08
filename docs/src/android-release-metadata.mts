@@ -56,6 +56,8 @@ export function selectPreview(releases: unknown): PreviewRelease {
         /^(?:v0\.1\.[1-9]\d*|android-preview-\d+(?:-v[\w.-]+)?)$/.test(
           item.tag_name,
         ) &&
+        // Numbered compatibility releases only carry an APK for older clients.
+        !/^android-preview-\d+-v0\.1\.\d+$/.test(item.tag_name) &&
         item.assets.some(asset => isAndroidApk(asset.name)),
     )
     .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))[0];
