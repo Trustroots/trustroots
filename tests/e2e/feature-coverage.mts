@@ -3338,6 +3338,7 @@ const features = [
           'modules/core/server/routes/core.server.routes.mts',
         ),
         apiRoute('POST', '/api/admin/nostr/featured-notes', source.adminServer),
+        apiRoute('GET', '/api/admin/nostr/chat-activity', source.adminServer),
         apiRoute('GET', '/api/admin/nostr/service-profile', source.adminServer),
         apiRoute(
           'POST',
@@ -3369,6 +3370,7 @@ const features = [
       'Administrators can insert a link and revise a published note at the same Nostr address.',
       'Administrators can publish the Trustroots service profile.',
       'Administrators can verify and refresh the Nostr service identity.',
+      'Administrators can check activity in circle and volunteer chats.',
     ],
     relatedSpecs: [
       spec(
@@ -3382,6 +3384,10 @@ const features = [
       spec(
         'features/admin-moderation/admin-nostr.spec.ts',
         'administrators can verify and refresh the Nostr service identity',
+      ),
+      spec(
+        'features/admin-moderation/admin-nostr.spec.ts',
+        'administrators can check and refresh circle and volunteer chat activity',
       ),
     ],
   },

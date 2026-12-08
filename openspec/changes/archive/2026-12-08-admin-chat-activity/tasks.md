@@ -1,0 +1,2 @@
+- [x] Add the administrator-only room activity summary.
+- [x] Display the summary and cover room activity and refresh in tests.

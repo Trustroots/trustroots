@@ -32,6 +32,7 @@ import {
   reviseFeaturedNostrNote,
   signNostrTextNote,
 } from '../api/featured-nostr-notes.api';
+import AdminChatActivity from './AdminChatActivity.component';
 import AdminHeader from './AdminHeader.component';
 
 type PendingDeletion = { note: FeaturedNostrNote; event?: Event };
@@ -401,6 +402,7 @@ export default function AdminNostr() {
       <div className="tw:page-container">
         <h1>Featured Nostr notes</h1>
         <NostrServiceProfile />
+        <AdminChatActivity />
         <h2>{editing ? 'Edit featured note' : 'Publish a note'}</h2>
         <p>
           Your NIP-07 browser signer will sign the note. Trustroots will publish

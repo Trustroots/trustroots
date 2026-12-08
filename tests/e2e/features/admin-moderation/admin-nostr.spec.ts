@@ -360,3 +360,38 @@ test('administrators can feature and remove a published Nostr note', async ({
     });
   }
 });
+
+test('administrators can check and refresh circle and volunteer chat activity', async ({
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'admin.nostr', [
+    'Administrators can check activity in circle and volunteer chats.',
+  ]);
+  await signInViaApi(page, request, SEEDED_ADMIN);
+  let count = 0;
+  await page.route('/api/admin/nostr/chat-activity', route =>
+    route.fulfill({
+      json: [
+        { room: 'hackers', activity: null },
+        {
+          room: 'volunteering',
+          activity: { count, latest: count ? 1700000000 : null },
+        },
+      ],
+    }),
+  );
+  await page.goto('/admin/nostr');
+  const section = page.getByRole('region', { name: 'Chat activity' });
+  await expect(section.getByRole('row', { name: /Hackers/ })).toContainText(
+    'Unavailable',
+  );
+  const volunteers = section.getByRole('row', { name: /Volunteers/ });
+  await expect(volunteers).toContainText('No messages');
+  count = 1;
+  await section.getByRole('button', { name: 'Refresh chat activity' }).click();
+  await expect(volunteers.locator('time')).toHaveAttribute(
+    'datetime',
+    '2023-11-14T22:13:20.000Z',
+  );
+});

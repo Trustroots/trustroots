@@ -1,3 +1,4 @@
+import { getChatActivity } from '../controllers/admin.chat-activity.server.controller.mts';
 import { queueHealth } from '../controllers/admin.email.server.controller.mts';
 import unsuspension from '../controllers/admin.unsuspend.server.controller.mts';
 import gravatar from '../controllers/admin.gravatar.server.controller.mts';
@@ -76,6 +77,10 @@ const registerRoutes = (
   accountCleanup: UserAccountCleanup,
   findPublicNip05Usernames: FindPublicNip05Usernames,
 ): void => {
+  app
+    .route('/api/admin/nostr/chat-activity')
+    .all(adminPolicy.isAllowed)
+    .get(getChatActivity);
   app
     .route('/api/admin/nostr/service-profile')
     .all(adminPolicy.isAllowed)
