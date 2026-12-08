@@ -21,6 +21,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.autofill.FillableData
+import androidx.compose.ui.autofill.createFromText
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -35,6 +38,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToLog
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -152,8 +156,16 @@ class SignInDestinationJourneyTest {
         val scenario = launchActivity()
         composeScenario = scenario
         waitForSignIn()
-        compose.onNodeWithTag("signin-username").performTextInput("anonymous-heron")
-        compose.onNodeWithTag("signin-password").performTextInput("fictional-password")
+        val username = compose.onNodeWithTag("signin-username")
+        val password = compose.onNodeWithTag("signin-password")
+        assertEquals(ContentType.Username, username.fetchSemanticsNode().config[SemanticsProperties.ContentType])
+        assertEquals(ContentType.Password, password.fetchSemanticsNode().config[SemanticsProperties.ContentType])
+        username.performSemanticsAction(SemanticsActions.OnFillData) { fill ->
+            assertTrue(fill(requireNotNull(FillableData.createFromText("anonymous-heron"))))
+        }
+        password.performSemanticsAction(SemanticsActions.OnFillData) { fill ->
+            assertTrue(fill(requireNotNull(FillableData.createFromText("fictional-password"))))
+        }
         compose.onNodeWithText("Sign in").performScrollTo().performClick()
         compose.waitUntil(10_000) { requireNotNull(receivedSignIn).count == 0L }
 
