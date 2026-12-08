@@ -37,7 +37,7 @@ In Zapstore, select the beta channel for Android preview releases.
 <script src="/assets/js/apps.mjs" type="module"></script>
 
 To receive updates, install [Obtainium](https://obtainium.imranr.dev/) and
-[add Trustroots to Obtainium](obtainium://app/%7B%22id%22%3A%22org.trustroots.android%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FTrustroots%2Ftrustroots%22%2C%22author%22%3A%22Trustroots%22%2C%22name%22%3A%22Trustroots%20Android%20preview%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5EAndroid%20preview%20%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Etrustroots-android-.*%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D). Confirm the import to follow the signed
+[add Trustroots to Obtainium](obtainium://app/%7B%22id%22%3A%22org.trustroots.android%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FTrustroots%2Ftrustroots%22%2C%22author%22%3A%22Trustroots%22%2C%22name%22%3A%22Trustroots%20Android%20preview%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5E%280%5B.%5D1%5B.%5D%5B1-9%5D%5B0-9%5D%2A%24%7CAndroid%20preview%20%29%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Etrustroots-android-.%2A%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D). Confirm the import to follow the signed
 Android preview APKs from GitHub. If the link does not open, add
 `https://github.com/Trustroots/trustroots` in Obtainium and enable prereleases.
 

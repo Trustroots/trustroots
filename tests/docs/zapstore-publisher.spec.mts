@@ -24,6 +24,7 @@ type Options = {
   alreadyPublished?: boolean;
   missingBeta?: boolean;
   lookupTimeout?: boolean;
+  currentVersion?: string;
   missingReadback?: boolean;
   invalidHash?: boolean;
 };
@@ -31,10 +32,10 @@ const bytes = Buffer.from('Fictional APK for browser publication');
 const sha256 = createHash('sha256').update(bytes).digest('hex');
 const candidate = {
   appId: 'org.trustroots.android',
-  version: '0.1-20261022-1200',
+  version: '0.1.50',
   versionCode: 100050,
-  filename: 'trustroots-android-0.1-20261022-1200.apk',
-  url: 'https://github.com/Trustroots/trustroots/releases/download/android-preview-100050-v0.1-20261022-1200/trustroots-android-0.1-20261022-1200.apk',
+  filename: 'trustroots-android-0.1.50.apk',
+  url: 'https://github.com/Trustroots/trustroots/releases/download/v0.1.50/trustroots-android-0.1.50.apk',
   sha256,
   size: bytes.length,
   certificate,
@@ -115,7 +116,7 @@ async function setup(page: Page, options: Options = {}) {
                   'version',
                   options.alreadyPublished
                     ? candidate.version
-                    : '0.1-20261001-1200',
+                    : (options.currentVersion ?? '0.1-20261001-1200'),
                 ],
               ],
             },
@@ -258,6 +259,19 @@ for (const [option, expected] of [
     }
   });
 }
+
+test('a newer numbered preview prevents publishing an older APK', async ({
+  page,
+}) => {
+  const result = await setup(page, { currentVersion: '0.1.100' });
+  await page
+    .getByRole('button', { name: 'Publish preview to Zapstore' })
+    .click();
+  await expect(page.getByRole('status')).toContainText(
+    'already has a newer preview',
+  );
+  expect(result.signed).toHaveLength(0);
+});
 
 test('already published preview requests no event signatures', async ({
   page,
