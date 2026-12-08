@@ -108,6 +108,21 @@ export function registerCircleChat(app: Express) {
     keyGenerator: (req: ChatRequest) => req.user!._id.toString(),
     message: { message: 'Too many chat messages. Please try again shortly.' },
   });
+  app.get(
+    '/api/tribes/chat/:room/access',
+    (req, res, next) => {
+      res.vary('Origin');
+      const origin = 'https://nos.trustroots.org';
+      if (req.get('Origin') === origin) {
+        res.set('Access-Control-Allow-Origin', origin);
+        res.set('Access-Control-Allow-Credentials', 'true');
+      }
+      next();
+    },
+    requireChatAccount,
+    requireChatMembership,
+    (_req, res) => res.sendStatus(204),
+  );
   app
     .route('/api/tribes/chat/:room')
     .all(requireChatAccount, requireChatMembership)

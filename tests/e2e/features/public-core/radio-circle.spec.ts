@@ -565,6 +565,13 @@ test('volunteering chat reads and publishes on its own Nostr topic', async ({
   const { privatePublishes } = await prepareRadio(page);
   await page.goto('/volunteers');
   await expect(page).toHaveURL(/\/volunteering$/);
+  const accessPath = '/api/tribes/chat/volunteering/access';
+  const headers = { Origin: 'https://nos.trustroots.org' };
+  const guestAccess = await page.request.get(accessPath, { headers });
+  expect(guestAccess.status()).toBe(401);
+  expect(guestAccess.headers()['access-control-allow-origin']).toBe(
+    headers.Origin,
+  );
   const chat = page.getByRole('region', { name: 'Volunteering chat' });
   await expect(chat.getByText(volunteeringMessage)).toHaveCount(0);
   await chat.getByRole('link', { name: 'Log in to see chat.' }).click();
@@ -576,6 +583,11 @@ test('volunteering chat reads and publishes on its own Nostr topic', async ({
   await expect(page).toHaveURL(/\/volunteering$/);
   await expect(chat).toContainText(
     'Messages are visible to people with access to the Trustroots relay.',
+  );
+  const memberAccess = await page.request.get(accessPath, { headers });
+  expect(memberAccess.status()).toBe(204);
+  expect(memberAccess.headers()['access-control-allow-credentials']).toBe(
+    'true',
   );
   const message = chat.getByText(volunteeringMessage, { exact: true });
   await expect(message).toBeVisible();

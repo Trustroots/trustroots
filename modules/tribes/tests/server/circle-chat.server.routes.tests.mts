@@ -133,6 +133,39 @@ describe('Circle chat API', () => {
     await app.post(path).send({ content: 'Fictional chat' }).expect(401);
   });
 
+  it('lets the Nostroots homepage check access without reading the relay', async () => {
+    const origin = 'https://nos.trustroots.org';
+    const access = path + '/access';
+    const { connections } = fakeRelay([]);
+    await chatApp({})
+      .get(access)
+      .set('Origin', origin)
+      .expect('Access-Control-Allow-Origin', origin)
+      .expect('Access-Control-Allow-Credentials', 'true')
+      .expect('Cache-Control', 'private, no-store')
+      .expect('Vary', /Origin/)
+      .expect(204, '');
+    await chatApp()
+      .get(access)
+      .set('Origin', origin)
+      .expect('Access-Control-Allow-Origin', origin)
+      .expect(401);
+    await chatApp({ member: [] }).get(access).expect(403);
+    await chatApp({ roles: ['suspended'] })
+      .get('/api/tribes/chat/volunteering/access')
+      .expect(403);
+    const response = await chatApp({ member: [] })
+      .get('/api/tribes/chat/volunteering/access')
+      .set('Origin', 'https://nos.trustroots.org.example')
+      .expect(204);
+    assert.equal(response.headers['access-control-allow-origin'], undefined);
+    assert.equal(
+      response.headers['access-control-allow-credentials'],
+      undefined,
+    );
+    assert.deepEqual(connections, []);
+  });
+
   it('rejects accounts restricted from messaging', async () => {
     await chatApp({ roles: ['user', 'shadowban'] })
       .get(path)
