@@ -37,6 +37,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -158,7 +161,9 @@ internal fun SignInScreen(
                     onValueChange = { viewModel.onEvent(SignInEvent.UsernameChanged(it)) },
                     label = { Text(stringResource(R.string.form_username_or_email)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("signin-username"),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                        .semantics { contentType = ContentType.Username }
+                        .testTag("signin-username"),
                 )
                 TextField(
                     value = state.password,
@@ -171,7 +176,9 @@ internal fun SignInScreen(
                     ),
                     keyboardActions = KeyboardActions(onDone = { viewModel.onEvent(SignInEvent.Submit) }),
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag("signin-password"),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                        .semantics { contentType = ContentType.Password }
+                        .testTag("signin-password"),
                 )
                 Button(
                     onClick = { viewModel.onEvent(SignInEvent.Submit) },

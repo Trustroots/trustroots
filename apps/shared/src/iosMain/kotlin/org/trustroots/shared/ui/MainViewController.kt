@@ -34,6 +34,7 @@ import androidx.compose.ui.viewinterop.UIKitView
 import androidx.compose.ui.viewinterop.UIKitViewController
 import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.cinterop.ExperimentalForeignApi
+import platform.UIKit.UITextContentTypePassword
 import platform.UIKit.UITextContentTypeUsername
 import platform.UIKit.UIView
 import platform.UIKit.UIViewController
@@ -258,11 +259,18 @@ fun MemberSignInViewController(
             usernameKeyboard = KeyboardOptions(
                 keyboardType = KeyboardType.Email,
                 autoCorrectEnabled = false,
-                platformImeOptions = PlatformImeOptions { textContentType(UITextContentTypeUsername) },
+                platformImeOptions = PlatformImeOptions {
+                    usingNativeTextInput(true)
+                    textContentType(UITextContentTypeUsername)
+                },
             ),
             passwordKeyboard = KeyboardOptions(
                 keyboardType = KeyboardType.Password,
-                platformImeOptions = PlatformImeOptions { isSecureTextEntry(true) },
+                platformImeOptions = PlatformImeOptions {
+                    usingNativeTextInput(true)
+                    textContentType(UITextContentTypePassword)
+                    isSecureTextEntry(true)
+                },
             ),
             onJoin = onJoin,
         )
