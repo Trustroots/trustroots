@@ -22,6 +22,10 @@ import {
 import { listFeaturedNostrNotes } from '@/modules/core/client/api/featured-nostr-notes.api';
 import http from '@trustroots/core/http-client';
 
+vi.mock(
+  '@/modules/admin/client/components/AdminChatActivity.component',
+  () => ({ default: () => null }),
+);
 vi.mock('@/modules/admin/client/components/AdminHeader.component', () => ({
   default: () => null,
 }));

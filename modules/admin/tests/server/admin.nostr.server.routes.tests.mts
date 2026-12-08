@@ -69,6 +69,54 @@ describe('Admin featured Nostr notes', () => {
     await users.clearDatabase();
   });
 
+  it('summarises each chat for administrators and isolates room failures', async () => {
+    const route = '/api/admin/nostr/chat-activity';
+    await support.get(route).expect(403);
+    vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nip19.nsecEncode(author));
+    try {
+      vi.spyOn(Relay.prototype, 'connect').mockImplementation(async function (
+        this: Relay,
+      ) {
+        await this.onauth!(event);
+      });
+      vi.spyOn(Relay.prototype, 'auth').mockResolvedValue('accepted');
+      vi.spyOn(Relay.prototype, 'subscribe').mockImplementation(
+        (filters, options) => {
+          const topic = filters[0]?.['#t']?.[0];
+          if (topic === 'radiostr') {
+            options.onclose?.('offline');
+          } else {
+            if (topic === 'trustroots-volunteering') {
+              options.onevent?.(event);
+              options.onevent?.({
+                ...event,
+                id: 'bb'.repeat(32),
+                created_at: event.created_at - 10,
+              });
+            }
+            options.oneose?.();
+          }
+          return {} as ReturnType<Relay['subscribe']>;
+        },
+      );
+      await admin
+        .get(route)
+        .expect('Cache-Control', 'private, no-store')
+        .expect(200, [
+          { room: 'hackers', activity: { count: 0, latest: null } },
+          {
+            room: 'volunteering',
+            activity: { count: 2, latest: event.created_at },
+          },
+          { room: 'radio', activity: null },
+          { room: 'hitchhikers', activity: { count: 0, latest: null } },
+        ]);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('publishes the domain profile with the service key for administrators only', async () => {
     const route = '/api/admin/nostr/service-profile';
     await support.post(route).set('X-Trustroots-Request', '1').expect(403);

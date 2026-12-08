@@ -58,3 +58,12 @@ accept the domain identity subject to its existing profile and NIP-05 checks.
 
 - **WHEN** an eligible signed-in account submits a valid Volunteering chat message
 - **THEN** Trustroots signs and publishes it regardless of circle membership
+
+### Requirement: Administrative chat activity overview
+
+The Nostr administration page SHALL show the number of messages returned by the room reader (up to 200) and latest message time for each configured chat, including volunteering. Only administrators SHALL be able to request this summary. The response SHALL omit message content and author details.
+
+#### Scenario: An administrator checks the rooms
+
+- **WHEN** an administrator opens or refreshes the activity overview
+- **THEN** each room displays its recent activity, an empty state, or an unavailable state if its relay query failed
