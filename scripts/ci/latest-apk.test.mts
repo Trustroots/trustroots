@@ -122,7 +122,15 @@ test('a newly published APK updates the page without changing its source', async
   next.tag_name = 'v0.1.128';
   next.name = '0.1.128';
   next.assets[1].browser_download_url = `${apkUrl}?next-build`;
-  const { elements } = await load('apps', [release(), next]);
+  const bridge = {
+    ...next,
+    tag_name: 'android-preview-100128-v0.1.128',
+    published_at: '2026-10-20T11:31:00Z',
+    assets: [
+      { name: 'trustroots-android-0.1.128.apk', browser_download_url: apkUrl },
+    ],
+  };
+  const { elements } = await load('apps', [release(), next, bridge]);
   assert.equal(
     elements.get('android-preview-link')?.href,
     `${apkUrl}?next-build`,

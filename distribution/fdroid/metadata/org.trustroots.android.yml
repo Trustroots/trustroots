@@ -12,12 +12,23 @@ AutoName: Trustroots
 RepoType: git
 Repo: https://github.com/Trustroots/trustroots
 
-Binaries: https://github.com/Trustroots/trustroots/releases/download/android-preview-%c-v%v/trustroots-android-%v.apk
+Binaries: https://github.com/Trustroots/trustroots/releases/download/v%v/trustroots-android-%v.apk
 
 Builds:
   - versionName: 0.1-20261110-1020
     versionCode: 100066
     commit: 1b74047d745751d0476c090438e277578419a7f8
+    subdir: apps/android/app
+    gradle:
+      - yes
+    binary: https://github.com/Trustroots/trustroots/releases/download/android-preview-%c-v%v/trustroots-android-%v.apk
+    prebuild:
+      sed -i -e '/versionCode =/,+1c versionCode = $$VERCODE$$' -e '/versionName
+      =/,+1c versionName = "$$VERSION$$"' build.gradle.kts
+
+  - versionName: 0.1.129
+    versionCode: 100129
+    commit: c2464b2338a6643bb11f5f4a0cff77de24149306
     subdir: apps/android/app
     gradle:
       - yes
@@ -30,5 +41,5 @@ AllowedAPKSigningKeys: 09172995e8abe0c2e0998c08d8795e093f416b728185c16b16b25ebe7
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^android-preview-[0-9]+-v.+$
 UpdateCheckData: '|^android-preview-([0-9]+)-v||^android-preview-[0-9]+-v(.+)$'
-CurrentVersion: 0.1-20261110-1020
-CurrentVersionCode: 100066
+CurrentVersion: 0.1.129
+CurrentVersionCode: 100129

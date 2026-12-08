@@ -2281,3 +2281,4 @@ Signed GitHub APK prereleases SHALL use the APK version as the title and the sam
 - **WHEN** version 0.1.128 is published
 - **THEN** the release title is `0.1.128` and its tag is `v0.1.128`
 - **AND** an updated client can discover the signed APK and open its release page
+- **AND** legacy update checkers can find the identical signed APK in a prerelease with the historical tag and title formats
