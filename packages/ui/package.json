@@ -42,11 +42,11 @@
   },
   "devDependencies": {
     "@storybook/addon-a11y": "11.0.2",
-    "@storybook/addon-vitest": "10.6.9",
-    "@storybook/react-vite": "10.6.9",
+    "@storybook/addon-vitest": "11.0.2",
+    "@storybook/react-vite": "11.0.2",
     "@vitest/browser-playwright": "5.1.2",
     "playwright": "1.65.2",
-    "storybook": "10.6.9",
+    "storybook": "11.0.2",
     "vitest": "5.1.2"
   }
 }
