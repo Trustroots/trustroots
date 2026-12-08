@@ -1,0 +1,2 @@
+- [x] Apply expiry to publishing and history.
+- [x] Verify the boundary and signed expiry tags.

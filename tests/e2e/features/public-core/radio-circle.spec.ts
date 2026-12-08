@@ -522,7 +522,7 @@ test('Hackers chat requires sign-in and publishes separately from Radio', async 
     await page.reload();
     await joinCircle(page, 'Hackers');
     await expect(chat).toContainText(
-      'Messages are visible to people with access to the Trustroots relay.',
+      'Messages are visible to people with access to the Trustroots relay. Chat messages expire after 28 days.',
     );
     await expect(chat.getByText('A fictional Hackers message')).toHaveCount(1);
     const unknownNpub = nip19.npubEncode(authorPublicKey);
@@ -575,7 +575,7 @@ test('volunteering chat reads and publishes on its own Nostr topic', async ({
   await page.getByRole('button', { name: 'Sign in to continue' }).click();
   await expect(page).toHaveURL(/\/volunteering$/);
   await expect(chat).toContainText(
-    'Messages are visible to people with access to the Trustroots relay.',
+    'Messages are visible to people with access to the Trustroots relay. Chat messages expire after 28 days.',
   );
   const message = chat.getByText(volunteeringMessage, { exact: true });
   await expect(message).toBeVisible();
