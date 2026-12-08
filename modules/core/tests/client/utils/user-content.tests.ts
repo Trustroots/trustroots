@@ -38,7 +38,9 @@ describe('disableUserContentLinks', () => {
 
 describe('sanitiseRichText', () => {
   it('returns empty markup when sanitisation yields no fragment', () => {
-    const sanitize = vi.spyOn(DOMPurify, 'sanitize').mockReturnValueOnce(null);
+    const sanitize = vi
+      .spyOn(DOMPurify, 'sanitize')
+      .mockReturnValueOnce(null as unknown as string);
     expect(sanitiseRichText('<p>Hello</p>')).toBe('');
     sanitize.mockRestore();
   });

@@ -19,7 +19,9 @@ describe('offer description length', () => {
   });
 
   it('counts nothing when sanitisation yields no fragment', () => {
-    const sanitize = vi.spyOn(DOMPurify, 'sanitize').mockReturnValueOnce(null);
+    const sanitize = vi
+      .spyOn(DOMPurify, 'sanitize')
+      .mockReturnValueOnce(null as unknown as string);
     expect(plainTextLength('<p>Hello</p>')).toBe(0);
     sanitize.mockRestore();
   });
