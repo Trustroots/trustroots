@@ -1,0 +1,3 @@
+- [x] Retire the compatibility release and check future tags in CI.
+- [x] Update F-Droid discovery, the team apps page and the Obtainium import.
+- [x] Verify the release contract and archive the change.

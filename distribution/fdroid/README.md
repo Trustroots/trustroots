@@ -17,11 +17,14 @@ published Android app connects to `www.trustroots.org`; a custom build can targe
 another server. Broader forkability is tracked in
 [issue #2669](https://github.com/Trustroots/trustroots/issues/2669).
 
-GitHub releases use the app version as their tag, for example `v0.1.128`.
-The same commit gets an F-Droid source tag in the form
-`android-preview-<code>-v<name>`, which `UpdateCheckData` extracts for automatic
-build entries. Older preview update checkers can also download the signed APK
-from a compatibility prerelease on that tag. The recipe sets both fields in the Gradle app configuration.
+The pending F-Droid submission is pinned independently. Apply the version-tag
+update settings to fdroiddata after the first F-Droid publication. Track that
+follow-up in [Trustroots issue #2390](https://github.com/Trustroots/trustroots/issues/2390).
+
+GitHub releases use the app version as their tag. For `v0.1.129`, F-Droid reads
+`0.1.129` as the version name and `129` as the workflow run number. It adds
+100000 to the run number to obtain the Android version code `100129`. The recipe
+sets both version fields in the Gradle app configuration.
 The release derives its build timestamp from the pinned commit. Preview APK
 update alerts are disabled by default, so F-Droid users receive updates through
 their F-Droid client.
@@ -66,10 +69,11 @@ cd /build
 fdroid readmeta
 fdroid lint org.trustroots.android
 fdroid checkupdates --allow-dirty org.trustroots.android
+fdroid build --test org.trustroots.android:100129
 fdroid build --test org.trustroots.android:100066
 ```
 
-The build downloads the reference APK specified by `Binaries`, compares
+Each build downloads its reference APK from the configured release URL, compares
 the locally built APK against it and checks the upstream signing certificate
 against `AllowedAPKSigningKeys`. The first build downloads Gradle, SDK
 components and dependencies. An amd64 container on an ARM host runs under
@@ -97,10 +101,10 @@ For general packaging instructions, see F-Droid's
    and normal member journeys before adding a download link to
    [the apps page](../../docs/apps.md). Merge of the recipe alone does not mean
    the APK is available to install.
-4. **Future releases:** continue pushing F-Droid source tags in the existing
-   `android-preview-<code>-v<name>` format with increasing version codes and
-   upstream Fastlane metadata. F-Droid's update checker can then generate the
-   next build entry. Monitor its build and publication results.
+4. **Future releases:** publish the signed APK on the matching version tag,
+   such as `v0.1.130`, and keep the upstream Fastlane metadata current. F-Droid’s
+   update checker can then generate the next build entry. Monitor its build and
+   publication results.
 
 ## Signing
 
