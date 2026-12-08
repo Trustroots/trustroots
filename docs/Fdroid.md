@@ -1,4 +1,4 @@
 ---
-redirect_to: https://notes.trustroots.org/
+redirect_to: /apps/
 title: F-Droid
 ---

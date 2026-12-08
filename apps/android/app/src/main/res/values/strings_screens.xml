@@ -103,7 +103,6 @@
     <string name="screen_reset_password">Reset password</string>
     <string name="screen_forgot_password">Forgot password?</string>
     <string name="screen_offline_saved_data">Offline · Showing saved data from %1$s</string>
-    <string name="screen_nostroots">Nostroots</string>
     <string name="screen_view_your_profile">View your profile</string>
     <string name="screen_edit_profile">Edit profile</string>
     <string name="screen_host">Host</string>

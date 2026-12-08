@@ -173,7 +173,6 @@ class RemainingHeadersBaselineJourneyTest {
                         openProfile = { profileOpened = true },
                         openEditProfile = {},
                         openHost = {},
-                        openNostroots = {},
                         openContacts = {},
                         openFindPeople = {},
                         openCircles = {},

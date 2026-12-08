@@ -119,9 +119,6 @@ internal fun MenuNavigationDisplay(
                         openProfile = { pushPage(MenuPage.Profile) },
                         openEditProfile = { menuBackStack.add(MenuEditProfileVisit(session.member.username, allocateVisitID())) },
                         openHost = { pushPage(MenuPage.Host) },
-                        openNostroots = {
-                            pushBrowser(MenuBrowserVisit(MenuBrowserDestination.Nostroots, allocateVisitID()))
-                        },
                         openRadio = { pushBrowser(MenuBrowserVisit(MenuBrowserDestination.Radio, allocateVisitID())) },
                         openContacts = { pushPage(MenuPage.Contacts) },
                         openFindPeople = openFindPeople,
@@ -218,8 +215,8 @@ internal fun MenuNavigationDisplay(
                 )
             }
             entry<MenuBrowserVisit> { route ->
-                val browserRoute = remember(route, session.cookieHeader, context) {
-                    browserRouteFor(route, session.cookieHeader, context)
+                val browserRoute = remember(route, context) {
+                    browserRouteFor(route, context)
                 }
                 browserContent(browserRoute, popRoute, contentPadding)
             }
@@ -229,14 +226,12 @@ internal fun MenuNavigationDisplay(
 
 internal fun browserRouteFor(
     route: MenuBrowserVisit,
-    sessionCookie: String?,
     context: Context,
 ): BrowserRoute {
     return when (route.destination) {
         MenuBrowserDestination.Nostroots -> BrowserRoute(
-            title = context.getString(org.trustroots.android.R.string.screen_nostroots),
-            url = "https://nos.trustroots.org/",
-            sessionCookie = sessionCookie,
+            title = context.getString(org.trustroots.android.R.string.app_name),
+            url = "https://team.trustroots.org/apps/",
         )
         MenuBrowserDestination.Radio -> BrowserRoute(
             title = context.getString(org.trustroots.android.R.string.screen_radio),

@@ -28,7 +28,6 @@ class MenuNavigationTest {
                 openProfile = {},
                 openEditProfile = {},
                 openHost = {},
-                openNostroots = {},
                 openContacts = {},
                 openFindPeople = {},
                 openCircles = {},
@@ -42,7 +41,7 @@ class MenuNavigationTest {
         compose.onNodeWithText("Find people").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Host").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Contacts").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Nostroots").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Nostroots").assertDoesNotExist()
         compose.onNodeWithText("Circles").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Edit profile").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Account").performScrollTo().assertIsDisplayed()
@@ -60,7 +59,6 @@ class MenuNavigationTest {
                 openProfile = {},
                 openEditProfile = {},
                 openHost = { hostRouteOpened.set(true) },
-                openNostroots = {},
                 openContacts = {},
                 openFindPeople = {},
                 openCircles = {},
