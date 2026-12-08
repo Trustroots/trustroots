@@ -313,7 +313,6 @@ private fun MemberShell(
     browserContent: @Composable (BrowserRoute, () -> Unit, PaddingValues) -> Unit,
 ) {
     val context = LocalContext.current
-    val nostrootsTitle = stringResource(R.string.screen_nostroots)
     val resetPasswordTitle = stringResource(R.string.screen_reset_password)
     // Seed only a new shell; saved visits and explicit alert destinations keep precedence.
     val tabBackStack = rememberNavBackStack(MemberTabVisit(initialDestination, 0))

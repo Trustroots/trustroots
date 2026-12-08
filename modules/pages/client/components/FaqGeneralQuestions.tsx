@@ -50,29 +50,11 @@ export default function FaqGeneralQuestions() {
       <div className="faq-question" id="is-there-mobile-app">
         <h3>{t('Is there a mobile app?')}</h3>
         <Trans t={rawT} ns="pages">
-          You can add Trustroots to your phone&apos;s home screen for quick
-          access. Here are instructions for{' '}
-          <a
-            href="https://www.wikihow.com/Add-a-Link-Button-to-the-Home-Screen-of-an-iPhone"
-            rel="noopener"
-          >
-            iOS
-          </a>
-          ,{' '}
-          <a
-            href="https://www.wikihow.com/Set-a-Bookmark-Shortcut-in-Your-Home-Screen-on-Android#Using_Chrome_for_Android_sub"
-            rel="noopener"
-          >
-            Android (Chrome)
+          Visit the{' '}
+          <a href="https://team.trustroots.org/apps/">
+            Trustroots mobile apps page
           </a>{' '}
-          and{' '}
-          <a
-            href="https://www.wikihow.com/Set-a-Bookmark-Shortcut-in-Your-Home-Screen-on-Android#Using_Firefox_sub"
-            rel="noopener"
-          >
-            Android (Firefox)
-          </a>
-          . <br />
+          for the Android download and iOS build guide.
         </Trans>
       </div>
 

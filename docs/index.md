@@ -34,17 +34,11 @@ Here are some ideas:
 
 The history of hospitality exchange is full of networks that failed their communities — sold to investors, abandoned, or dependent on a single person. In 2022, Trustroots nearly joined that list: only one volunteer had server access. We responded in two steps: first, we raised our [bus factor](https://en.wikipedia.org/wiki/Bus_factor) to 3 so at least three people can maintain the infrastructure; second, we asked how Trustroots could outlast any particular team of volunteers.
 
-Federated models like Matrix or the Fediverse help, but they were not enough — they still tie your identity and data to specific servers and admins. We wanted deeper decentralisation, with users owning their own identity and data. We experimented with [Secure Scuttlebutt](https://en.wikipedia.org/wiki/Secure_Scuttlebutt), but it proved too impractical for everyday use; when Nostr looked viable, we started moving there instead. Read more in the [Nostroots background](https://nos.trustroots.org/background/).
-
-### Nostroots
-
-Trustroots is exploring how hospitality networks can rely less on individually run servers and administrative overhead. Nostr offers a promising path toward a more decentralised, gift-economy social web. One of the most helpful actions you can take is to try it out and provide [feedback](https://www.trustroots.org/support).
-
-Try it out at [nos.trustroots.org](https://nos.trustroots.org).
+Federated models like Matrix or the Fediverse help, but they were not enough — they still tie your identity and data to specific servers and admins. We wanted deeper decentralisation, with users owning their own identity and data. We experimented with [Secure Scuttlebutt](https://en.wikipedia.org/wiki/Secure_Scuttlebutt), but it proved too impractical for everyday use; when Nostr looked viable, we started moving there instead.
 
 ## Technical help
 
-Useful areas include testing, simplifying old code, upgrading dependencies, helping with finishing the transition to React, and connecting Trustroots with Nostroots.
+Useful areas include testing, simplifying old code, upgrading dependencies, and helping finish the transition to React.
 
 Check what's been going on recently, your help is very welcome:
 
@@ -57,7 +51,6 @@ Check what's been going on recently, your help is very welcome:
   (() => {
     const repos = [
       { name: "Trustroots/trustroots", label: "Trustroots" },
-      { name: "Trustroots/nostroots", label: "Nostroots" },
     ];
     const list = document.getElementById("activity-list");
     const limits = {
@@ -158,7 +151,7 @@ Check what's been going on recently, your help is very welcome:
 
     // GitHub allows only 60 unauthenticated API requests per hour per IP,
     // so cache results locally and reuse stale data when rate-limited.
-    const cacheKey = "team-trustroots-activity-v1";
+    const cacheKey = "team-trustroots-activity-v2";
     const cacheTtlMs = 10 * 60 * 1000;
 
     const readCache = () => {

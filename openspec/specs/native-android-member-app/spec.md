@@ -2205,7 +2205,7 @@ exists. Contacts SHALL open a native contacts list for the signed-in member.
 #### Scenario: Member opens Menu
 
 - **WHEN** a signed-in member opens Menu
-- **THEN** the menu lists profile, edit profile, Host, Nostroots, Contacts,
+- **THEN** the menu lists profile, edit profile, Host, Radio, Contacts,
   Find people, Circles, Account and the Info and support links aligned with
   phone web `/navigation`
 - **AND** Sign out is not listed on Menu

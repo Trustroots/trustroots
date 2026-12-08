@@ -122,23 +122,23 @@ class ShellMenuWiringJourneyTest {
         }
     }
 
-    @Test fun menuNostrootsRouteUsesTheOfflineBrowserWithTheSignedInCookie() {
+    @Test fun menuRadioRouteUsesTheOfflineBrowserWithoutTheSignedInCookie() {
         showShell()
         waitForText("Discover circles")
         compose.onNodeWithTag("navigation-menu").performClick()
-        scrollMenuControlAboveNavigation("Nostroots")
-        compose.onNodeWithText("Nostroots").performClick()
+        scrollMenuControlAboveNavigation("Radio")
+        compose.onNodeWithText("Radio").performClick()
 
         compose.onNodeWithTag("offlineBrowserSurface").assertIsDisplayed()
-        compose.onNodeWithText("Fake browser: Nostroots").assertIsDisplayed()
-        compose.onNodeWithText("https://nos.trustroots.org/").assertIsDisplayed()
-        compose.onNodeWithText("Fake browser cookie: connect.sid=fictional-shell-menu-session").assertIsDisplayed()
+        compose.onNodeWithText("Fake browser: Radio").assertIsDisplayed()
+        compose.onNodeWithText("https://www.trustroots.org/circles/radio").assertIsDisplayed()
+        compose.onNodeWithText("Fake browser cookie: ").assertIsDisplayed()
         compose.runOnIdle { assertFalse(checkNotNull(browserNostrSession.get()).isActive()) }
         assertTrue(requests.none { it.path.startsWith("/signup") || it.path.startsWith("/contact-add") })
 
         compose.onNodeWithText("Close fake browser").performClick()
         compose.onNodeWithTag("offlineBrowserSurface").assertDoesNotExist()
-        compose.onNodeWithText("Nostroots").assertIsDisplayed()
+        compose.onNodeWithText("Radio").assertIsDisplayed()
         assertNoResponderFailure()
     }
 
@@ -146,8 +146,8 @@ class ShellMenuWiringJourneyTest {
         showShell(session.copy(accessToken = "fictional-shell-menu-access"))
         waitForText("Discover circles")
         compose.onNodeWithTag("navigation-menu").performClick()
-        scrollMenuControlAboveNavigation("Nostroots")
-        compose.onNodeWithText("Nostroots").performClick()
+        scrollMenuControlAboveNavigation("Radio")
+        compose.onNodeWithText("Radio").performClick()
         compose.onNodeWithTag("offlineBrowserSurface").assertIsDisplayed()
         val signingSession = compose.runOnIdle {
             checkNotNull(browserNostrSession.get()).also { assertTrue(it.isActive()) }

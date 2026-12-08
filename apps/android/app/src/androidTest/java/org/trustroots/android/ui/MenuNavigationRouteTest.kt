@@ -21,14 +21,13 @@ class MenuNavigationRouteTest {
 
     @Test fun browserRouteKeysResolveTitlesAndUrlsFromStableIdentifiers() {
         val supportRoute = MenuBrowserVisit(MenuBrowserDestination.SupportLink, 3L, "faq")
-        val support = browserRouteFor(supportRoute, "fictional=session", context)
+        val support = browserRouteFor(supportRoute, context)
         assertEquals("FAQ", support.title)
         assertEquals("https://www.trustroots.org/faq", support.url)
         assertNull(support.sessionCookie)
 
         val unknownSupport = browserRouteFor(
             MenuBrowserVisit(MenuBrowserDestination.SupportLink, 5L, "unknown"),
-            "fictional=session",
             context,
         )
         assertEquals(context.getString(org.trustroots.android.R.string.screen_info_and_support), unknownSupport.title)
@@ -43,18 +42,16 @@ class MenuNavigationRouteTest {
             supportLinkLabelResource("media"),
         )
 
-        val privateSite = browserRouteFor(
+        val legacyRoute = browserRouteFor(
             MenuBrowserVisit(MenuBrowserDestination.Nostroots, 4L),
-            "fictional=session",
             context,
         )
-        assertEquals("Nostroots", privateSite.title)
-        assertEquals("https://nos.trustroots.org/", privateSite.url)
-        assertEquals("fictional=session", privateSite.sessionCookie)
+        assertEquals("Trustroots", legacyRoute.title)
+        assertEquals("https://team.trustroots.org/apps/", legacyRoute.url)
+        assertNull(legacyRoute.sessionCookie)
 
         val radio = browserRouteFor(
             MenuBrowserVisit(MenuBrowserDestination.Radio, 6L),
-            "fictional=session",
             context,
         )
         assertEquals("Radio", radio.title)

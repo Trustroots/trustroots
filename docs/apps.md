@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Mobile apps
-description: Trustroots and Nostroots apps for Android and iOS.
+description: Trustroots apps for Android and iOS.
 permalink: /apps/
 ---
 
@@ -47,10 +47,3 @@ Android preview APKs from GitHub. If the link does not open, add
   </a>
   <figcaption>Scan to download the latest Android build.</figcaption>
 </figure>
-
-## Nostroots
-
-Explore our Nostr-based community app.
-
-- [Nostroots for iOS on the App Store](https://apps.apple.com/us/app/nostroots/id6755037304) — updated <time datetime="2026-06-17T19:20:22Z">2026-06-17 19:20</time>
-- [Nostroots for Android on Google Play](https://play.google.com/store/apps/details?id=org.trustroots.nostroots) — updated <time datetime="2026-06-17T14:22:20Z">2026-06-17 14:22</time>

@@ -31,6 +31,7 @@ internal enum class MenuPage {
 
 @KotlinSerializable
 internal enum class MenuBrowserDestination {
+    /** Restored from older menu stacks and redirected to the Trustroots apps page. */
     Nostroots,
     Radio,
     ResetPassword,

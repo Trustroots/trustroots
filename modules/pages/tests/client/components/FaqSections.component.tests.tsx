@@ -53,6 +53,9 @@ describe('FAQ page sections', () => {
     expect(
       screen.queryByRole('link', { name: /Nostroots/i }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Trustroots mobile apps page' }),
+    ).toHaveAttribute('href', 'https://team.trustroots.org/apps/');
     expect(screen.getByRole('link', { name: 'account page' })).toHaveAttribute(
       'href',
       '/profile/edit/account#remove',

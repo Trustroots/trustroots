@@ -50,7 +50,6 @@ class MenuAndAccountCoverageJourneyTest {
                 openProfile = { destinations.add("profile") },
                 openEditProfile = { destinations.add("edit profile") },
                 openHost = { destinations.add("host") },
-                openNostroots = { destinations.add("Nostroots") },
                 openContacts = { destinations.add("contacts") },
                 openFindPeople = { destinations.add("find people") },
                 openCircles = { destinations.add("circles") },
@@ -62,7 +61,6 @@ class MenuAndAccountCoverageJourneyTest {
         compose.onNodeWithText("View your profile").performClick()
         compose.onNodeWithText("Edit profile").performScrollTo().performClick()
         compose.onNodeWithText("Host").performScrollTo().performClick()
-        compose.onNodeWithText("Nostroots").performScrollTo().performClick()
         compose.onNodeWithText("Contacts").performScrollTo().performClick()
         compose.onNodeWithText("Find people").performScrollTo().performClick()
         compose.onNodeWithText("Circles").performScrollTo().performClick()
@@ -71,7 +69,7 @@ class MenuAndAccountCoverageJourneyTest {
         compose.onNodeWithText("Media").assertDoesNotExist()
 
         assertEquals(
-            listOf("profile", "edit profile", "host", "Nostroots", "contacts", "find people", "circles", "account"),
+            listOf("profile", "edit profile", "host", "contacts", "find people", "circles", "account"),
             destinations,
         )
         assertEquals(

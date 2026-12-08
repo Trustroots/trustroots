@@ -52,7 +52,6 @@ internal fun MenuScreen(
     openProfile: () -> Unit,
     openEditProfile: () -> Unit,
     openHost: () -> Unit,
-    openNostroots: () -> Unit,
     openContacts: () -> Unit,
     openFindPeople: () -> Unit,
     openCircles: () -> Unit,
@@ -67,7 +66,6 @@ internal fun MenuScreen(
     val viewYourProfile = stringResource(R.string.screen_view_your_profile)
     val editProfile = stringResource(R.string.screen_edit_profile)
     val host = stringResource(R.string.screen_host)
-    val nostroots = stringResource(R.string.screen_nostroots)
     val contacts = stringResource(R.string.screen_contacts)
     val findPeople = stringResource(R.string.screen_find_people)
     val circles = stringResource(R.string.screen_destination_circles)
@@ -120,7 +118,6 @@ internal fun MenuScreen(
         Spacer(Modifier.height(12.dp))
         MenuLink(editProfile, R.drawable.ic_material_edit, modifier = menuLinkModifier, openEditProfile)
         MenuLink(host, R.drawable.ic_material_home, modifier = menuLinkModifier, openHost)
-        MenuLink(nostroots, R.drawable.ic_material_public, modifier = menuLinkModifier, openNostroots)
         if (openRadio != null) {
             MenuLink(stringResource(R.string.screen_radio), R.drawable.ic_material_public, modifier = menuLinkModifier, openRadio)
         }
