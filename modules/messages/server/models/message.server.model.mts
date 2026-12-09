@@ -18,6 +18,7 @@ export interface MessageRecord {
   shadowHidden?: boolean;
   notificationCount?: number;
   hostingDetails?: HostingDetails;
+  hostingDescriptionAcknowledged?: true;
 }
 
 /**
@@ -40,6 +41,7 @@ const MessageSchema = new Schema<MessageRecord>({
     // Preserve the legacy string option passed to Mongoose's required setter.
     required: 'Message cannot be blank' as unknown as boolean,
   },
+  hostingDescriptionAcknowledged: Boolean,
   hostingDetails: {
     type: new Schema<HostingDetails>(
       {

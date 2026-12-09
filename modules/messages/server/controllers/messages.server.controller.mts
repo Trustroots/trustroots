@@ -317,6 +317,7 @@ const messageFields = [
   'userFrom',
   'userTo',
   'hostingDetails',
+  'hostingDescriptionAcknowledged',
 ].join(' ');
 
 // Allowed fields of thread object to be set over API
@@ -704,7 +705,9 @@ service.send = async function (req, res) {
         { userTo: String(body.userTo), userFrom: user._id },
       ],
     });
-    if (hostingDetails && body.hostingDescriptionAcknowledged !== true) {
+    const hostingDescriptionAcknowledged =
+      body.hostingDescriptionAcknowledged === true;
+    if (hostingDetails && !hostingDescriptionAcknowledged) {
       const context = await hostingContextFor(user, String(body.userTo));
       if (context.acknowledgementRequired) {
         return res.status(400).send({
@@ -736,6 +739,7 @@ service.send = async function (req, res) {
           userTo: body.userTo as string,
           content,
           hostingDetails,
+          hostingDescriptionAcknowledged,
         },
         user._id,
       ),

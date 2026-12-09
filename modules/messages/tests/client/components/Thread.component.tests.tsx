@@ -235,17 +235,17 @@ describe('<Thread>', () => {
       name: 'I have read this host’s hosting description and requirements.',
     });
     expect(ack).not.toBeChecked();
-    fireEvent.change(screen.getByRole('textbox'), {
+    fireEvent.change(screen.getByRole('textbox', { name: '' }), {
       target: { value: 'A fictional hosting request.' },
     });
     fireEvent.change(screen.getByLabelText('Guests'), {
       target: { value: '2' },
     });
-    fireEvent.change(screen.getByLabelText('Arrival (optional)'), {
-      target: { value: '2026-08-10' },
+    fireEvent.change(screen.getByLabelText('Arrival'), {
+      target: { value: '10-08-2026' },
     });
-    fireEvent.change(screen.getByLabelText('Departure (optional)'), {
-      target: { value: '2026-08-13' },
+    fireEvent.change(screen.getByLabelText('Days'), {
+      target: { value: '3' },
     });
     expect(screen.getByRole('button', { name: /Send/ })).toBeDisabled();
     fireEvent.click(ack);
@@ -277,7 +277,10 @@ describe('<Thread>', () => {
     });
     fireEvent.click(hostingToggle);
     await screen.findByText('Please arrive before sunset.');
-    fireEvent.change(await screen.findByRole('textbox'), {
+    fireEvent.change(screen.getByLabelText('Arrival'), {
+      target: { value: '' },
+    });
+    fireEvent.change(await screen.findByRole('textbox', { name: '' }), {
       target: { value: 'A fictional in-flight hosting request.' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Send/ }));
@@ -294,7 +297,9 @@ describe('<Thread>', () => {
       >);
     });
 
-    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue(''));
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: '' })).toHaveValue(''),
+    );
     expect(
       screen.getByRole('checkbox', { name: 'Add hosting details' }),
     ).not.toBeChecked();
@@ -324,11 +329,14 @@ describe('<Thread>', () => {
     fireEvent.click(
       await screen.findByRole('checkbox', { name: 'Add hosting details' }),
     );
-    fireEvent.change(await screen.findByRole('textbox'), {
+    fireEvent.change(await screen.findByRole('textbox', { name: '' }), {
       target: { value: 'A saved draft.' },
     });
     fireEvent.change(screen.getByLabelText('Guests'), {
       target: { value: '3' },
+    });
+    fireEvent.change(screen.getByLabelText('Arrival'), {
+      target: { value: '' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Send/ }));
     const checkbox = await screen.findByRole('checkbox', {
@@ -336,7 +344,9 @@ describe('<Thread>', () => {
     });
     expect(checkbox).not.toBeChecked();
     expect(screen.getByText('Please arrive before sunset.')).toBeVisible();
-    expect(screen.getByRole('textbox')).toHaveValue('A saved draft.');
+    expect(screen.getByRole('textbox', { name: '' })).toHaveValue(
+      'A saved draft.',
+    );
     expect(screen.getByLabelText('Guests')).toHaveValue(3);
     expect(screen.getByRole('button', { name: /Send/ })).toBeDisabled();
     fireEvent.click(checkbox);
@@ -349,7 +359,9 @@ describe('<Thread>', () => {
         { guests: 3 },
       ),
     );
-    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue(''));
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: '' })).toHaveValue(''),
+    );
   });
 
   it('keeps ordinary messages available when hosting context cannot load', async () => {
@@ -364,7 +376,7 @@ describe('<Thread>', () => {
       await screen.findByRole('checkbox', { name: 'Add hosting details' }),
     );
     await screen.findByRole('alert');
-    fireEvent.change(screen.getByRole('textbox'), {
+    fireEvent.change(screen.getByRole('textbox', { name: '' }), {
       target: { value: 'A saved draft.' },
     });
     expect(screen.getByRole('button', { name: /Send/ })).toBeDisabled();
@@ -392,12 +404,14 @@ describe('<Thread>', () => {
     fireEvent.click(
       await screen.findByRole('checkbox', { name: 'Add hosting details' }),
     );
-    fireEvent.change(await screen.findByRole('textbox'), {
+    fireEvent.change(await screen.findByRole('textbox', { name: '' }), {
       target: { value: 'A saved hosting draft.' },
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
     await screen.findByText('Please arrive before sunset.');
-    expect(screen.getByRole('textbox')).toHaveValue('A saved hosting draft.');
+    expect(screen.getByRole('textbox', { name: '' })).toHaveValue(
+      'A saved hosting draft.',
+    );
     expect(api.messages.fetchHostingContext).toHaveBeenCalledTimes(2);
   });
 
@@ -427,7 +441,7 @@ describe('<Thread>', () => {
       description: 'Stale hosting description.',
       acknowledgementRequired: true,
     });
-    expect(await screen.findByRole('textbox')).toBeEnabled();
+    expect(await screen.findByRole('textbox', { name: '' })).toBeEnabled();
     expect(
       screen.queryByText('Stale hosting description.'),
     ).not.toBeInTheDocument();
@@ -451,7 +465,9 @@ describe('<Thread>', () => {
     fireEvent.click(hostingToggle);
     fireEvent.click(hostingToggle);
     rejectFirst(new Error('stale request failure'));
-    await waitFor(() => expect(screen.getByRole('textbox')).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: '' })).toBeEnabled(),
+    );
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Send/ })).toBeEnabled();
   });
@@ -851,14 +867,18 @@ describe('<Thread>', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('shows a safety warning above messages', async () => {
+  it('reveals the safety warning on request', async () => {
     api.messages.fetchMessages.mockResolvedValueOnce({
       messages: [createMessage(otherUser)],
     });
 
     render(<Thread user={me} profileMinimumLength={0} />);
 
-    const warning = await screen.findByRole('note');
+    const disclosure = await screen.findByText('Safety note', { exact: true });
+    const warning = screen.getByRole('note', { hidden: true });
+    expect(warning).not.toBeVisible();
+    fireEvent.click(disclosure);
+    expect(warning).toBeVisible();
     expect(warning).toHaveTextContent(
       'Trustroots will never ask you for your ID, credit card details, or payment of any kind.',
     );
@@ -872,6 +892,8 @@ describe('<Thread>', () => {
     expect(
       screen.getByRole('link', { name: 'community rules' }),
     ).toHaveAttribute('href', '/rules');
+    fireEvent.click(disclosure);
+    expect(warning).not.toBeVisible();
   });
 
   it('shows removed user note when opening the inbox link for a deleted member', async () => {

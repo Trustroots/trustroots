@@ -9,6 +9,7 @@ import {
 } from '../../support/fixtures.mts';
 
 import {
+  SEEDED_ADMIN,
   SEEDED_MEMBERS,
   SEEDED_RELATIONSHIP_MEMBERS,
   createIsolatedContext,
@@ -47,7 +48,13 @@ for (const width of [390, 1280]) {
         data: {
           type: 'host',
           status: 'yes',
-          description: '<p>Please arrive before sunset.</p>',
+          description: [
+            '<p>Please arrive before sunset.</p>',
+            '<p>There is a quiet room with spare bedding and space for a bag.</p>'.repeat(
+              18,
+            ),
+            '<p>Please close the garden gate when you leave.</p>',
+          ].join(''),
           location: [12, 34],
         },
       });
@@ -95,23 +102,32 @@ for (const width of [390, 1280]) {
         page.getByText('Please arrive before sunset.'),
       ).toBeVisible();
       await expect(acknowledgement).not.toBeChecked();
-      await page.locator('.hosting-message-options').evaluate(element => {
-        element.scrollTop = 0;
-        element
-          .querySelector('.hosting-description-acknowledgement')
-          ?.scrollTo(0, 0);
+      const description = page.getByRole('region', {
+        name: 'Host’s description',
       });
+      await expect(description).toBeInViewport();
+      expect(
+        await description.evaluate(
+          element => element.scrollHeight > element.clientHeight,
+        ),
+      ).toBe(true);
+      await description.evaluate(element => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await expect(
+        page.getByText('Please close the garden gate when you leave.'),
+      ).toBeInViewport();
+      await expect(acknowledgement).toBeInViewport();
+      const arrival = page.getByLabel('Arrival', { exact: true });
+      const days = page.getByLabel('Days', { exact: true });
+      await expect(arrival).toBeInViewport();
+      await expect(days).toBeInViewport();
+      await expect(editor).toBeInViewport();
       await editor.fill('A fictional hosting request.');
       await page.getByLabel('Guests').fill('2');
-      await page.getByLabel('Arrival (optional)').fill('2026-08-10');
-      await page.getByLabel('Departure (optional)').fill('2026-08-13');
+      await arrival.fill('29-02-2028');
+      await days.fill('2');
       await expect(page.locator('#messageReplySubmit')).toBeDisabled();
-      await page.locator('.hosting-message-options').evaluate(element => {
-        element.scrollTop = 0;
-        element
-          .querySelector('.hosting-description-acknowledgement')
-          ?.scrollTo(0, 0);
-      });
       await captureSection(
         page.locator('.hosting-message-options'),
         `guest-unchecked-description-send-disabled-${width}px`,
@@ -120,12 +136,6 @@ for (const width of [390, 1280]) {
       await acknowledgement.check();
       await expect(page.locator('#messageReplySubmit')).toBeInViewport();
       await expect(page.locator('#messageReplySubmit')).toBeEnabled();
-      await page.locator('.hosting-message-options').evaluate(element => {
-        element.scrollTop = 0;
-        element
-          .querySelector('.hosting-description-acknowledgement')
-          ?.scrollTo(0, 0);
-      });
       await captureSection(
         page.locator('.hosting-message-options'),
         `guest-acknowledged-send-enabled-${width}px`,
@@ -138,27 +148,18 @@ for (const width of [390, 1280]) {
       await page.locator('#messageReplySubmit').click();
       expect((await sent).ok()).toBeTruthy();
       await expect(acknowledgement).toHaveCount(0);
-      await expect(
-        page.locator('.message-hosting-details').last(),
-      ).toContainText('Guests: 2');
-      const formattedArrival = await page.evaluate(() =>
-        new Intl.DateTimeFormat(undefined, {
-          dateStyle: 'medium',
-          timeZone: 'UTC',
-        }).format(new Date('2026-08-10T00:00:00.000Z')),
-      );
-      const formattedDeparture = await page.evaluate(() =>
-        new Intl.DateTimeFormat(undefined, {
-          dateStyle: 'medium',
-          timeZone: 'UTC',
-        }).format(new Date('2026-08-13T00:00:00.000Z')),
-      );
-      await expect(
-        page.locator('.message-hosting-details').last(),
-      ).toContainText(formattedArrival);
-      await expect(
-        page.locator('.message-hosting-details').last(),
-      ).toContainText(formattedDeparture);
+      async function expectDatedHostingDetails(viewer: Page) {
+        const summary = viewer
+          .locator('.message-hosting-details')
+          .filter({ hasText: 'Arrival: 29-02-2028' });
+        await expect(summary).toContainText('Guests: 2');
+        await expect(summary).toContainText('Stay: 2 days');
+        await expect(summary).toContainText(
+          'Sender confirmed they read the hosting description.',
+        );
+        return summary;
+      }
+      await expectDatedHostingDetails(page);
 
       await editor.fill(
         'A fictional second hosting request with unknown dates.',
@@ -170,6 +171,7 @@ for (const width of [390, 1280]) {
       await expect(
         page.getByRole('checkbox', { name: /I have read this host/ }),
       ).toHaveCount(0);
+      await arrival.clear();
       const secondHostingSend = page.waitForResponse(
         response =>
           new URL(response.url()).pathname === '/api/messages' &&
@@ -179,9 +181,28 @@ for (const width of [390, 1280]) {
       expect((await secondHostingSend).ok()).toBeTruthy();
       const secondDetails = page.locator('.message-hosting-details').last();
       await expect(secondDetails).toContainText('Guests: 1');
-      await expect(secondDetails).not.toContainText('2026');
+      await expect(secondDetails).not.toContainText('Arrival');
+      await expect(secondDetails).not.toContainText('Stay');
+      await expect(secondDetails).not.toContainText('Sender confirmed');
 
       await hostPage.goto(`/messages/${berlin.username}`);
+      await expectDatedHostingDetails(hostPage);
+      if (width === 1280) {
+        const adminContext = await createIsolatedContext(browser, baseURL);
+        try {
+          const adminPage = await adminContext.newPage();
+          await signInViaApi(adminPage, adminContext.request, SEEDED_ADMIN);
+          await adminPage.goto(
+            `/admin/messages?username1=${berlin.username}&username2=${host.username}`,
+          );
+          await captureSection(
+            await expectDatedHostingDetails(adminPage),
+            'admin-hosting-message-details',
+          );
+        } finally {
+          await adminContext.close();
+        }
+      }
       await expect(hostPage.getByTestId('quick-reply')).toBeVisible();
       await hostPage.getByRole('button', { name: 'Yes, I can host!' }).click();
       await expect(hostPage.getByTestId('quick-reply')).toHaveCount(0);

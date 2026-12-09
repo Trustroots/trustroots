@@ -12,11 +12,16 @@ describe('Message API payload construction', () => {
 
   it('keeps hosting details out of ordinary messages', () => {
     const fields = prepareNewMessageFields(
-      { userTo: 'recipient', content: 'Hello' },
+      {
+        userTo: 'recipient',
+        content: 'Hello',
+        hostingDescriptionAcknowledged: true,
+      },
       'sender',
     );
 
     assert.ok(!Object.hasOwn(fields, 'hostingDetails'));
+    assert.ok(!Object.hasOwn(fields, 'hostingDescriptionAcknowledged'));
     assert.ok(
       !Object.hasOwn(
         prepareMessageForClient({ ...storedFields, ...fields }),
@@ -44,6 +49,29 @@ describe('Message API payload construction', () => {
       assert.deepEqual(projected.hostingDetails, details);
     }
   });
+  it('records only explicit acknowledgements of hosting messages', () => {
+    for (const acknowledged of [true, false]) {
+      const fields = prepareNewMessageFields(
+        {
+          userTo: 'host',
+          content: 'Hello',
+          hostingDetails: { guests: 1 },
+          hostingDescriptionAcknowledged: acknowledged,
+        },
+        'guest',
+      );
+      const projected = prepareMessageForClient({ ...storedFields, ...fields });
+      assert.equal(
+        Object.hasOwn(fields, 'hostingDescriptionAcknowledged'),
+        acknowledged,
+      );
+      assert.equal(
+        Object.hasOwn(projected, 'hostingDescriptionAcknowledged'),
+        acknowledged,
+      );
+    }
+  });
+
   it('preserves count and preview response shapes', () => {
     assert.deepEqual(prepareUnreadMessageCount(3), { unread: 3 });
     assert.deepEqual(prepareUnreadMessageCount(0), { unread: 0 });
