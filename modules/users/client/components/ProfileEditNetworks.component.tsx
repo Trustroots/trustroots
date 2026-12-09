@@ -18,7 +18,6 @@ import {
   hasBrowserNostrSigner,
   NostrSigningError,
   signNostrProof,
-  signWithConnectedNostr,
   withConnectedNostr,
   type NostrEventSigner,
 } from '../services/nostr-proof.client';
@@ -133,9 +132,6 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
     draftUser.mastodonProfileUrl ?? '',
   );
   const matrixUserId = normaliseMatrixUserId(draftUser.matrixUserId ?? '');
-  const signalUsername = normaliseSignalUsername(
-    draftUser.signalUsername ?? '',
-  );
 
   function updateDraft(changes: Partial<UserProfile>) {
     if ('nostrNpub' in changes) {
@@ -173,69 +169,76 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
       extSitesServas: source.extSitesServas,
       extSitesHitchwikiMaps: source.extSitesHitchwikiMaps,
       extSitesHitchwiki: source.extSitesHitchwiki,
+      mastodonProfileUrl: source.mastodonProfileUrl,
+      matrixUserId: source.matrixUserId,
+      signalUsername: source.signalUsername,
     };
   }
 
-  async function connectRemote(pair: boolean) {
-    setBusy(true);
-    setStatusMessage('');
-    const controller = new AbortController();
-    operation.current = controller;
-    const timeout = window.setTimeout(
-      () => controller.abort(),
-      NOSTR_SIGNER_TIMEOUT_MS,
-    );
-    let signer: NostrSigner | undefined;
-    try {
-      await remoteSigner.current?.close();
-      remoteSigner.current = undefined;
-      const authorise = (url: string) => {
-        if (new URL(url).protocol === 'https:') setAuthUrl(url);
-      };
-      if (pair) {
-        const { uri, secretKey } = buildNostrConnectUri([DEFAULT_NOSTR_RELAY]);
-        const qr = await (
-          await import('qrcode')
-        ).default.toDataURL(uri, { width: 240 });
-        controller.signal.throwIfAborted();
+  function connectRemote(pair: boolean) {
+    return runNetworkOperation(
+      async signal => {
         setRemotePairing(true);
-        setPairing({ uri, qr });
-        signer = await connectNostrConnectSigner(
-          uri,
-          secretKey,
-          authorise,
-          controller.signal,
+        setStatusMessage('');
+        const timeout = new AbortController();
+        const timer = window.setTimeout(
+          () => timeout.abort(),
+          NOSTR_SIGNER_TIMEOUT_MS,
         );
-      } else {
-        signer = await connectBunkerSigner(
-          bunkerUri,
-          [],
-          authorise,
-          controller.signal,
+        const pairingSignal = AbortSignal.any([signal, timeout.signal]);
+        let signer: NostrSigner | undefined;
+        try {
+          await remoteSigner.current?.close();
+          remoteSigner.current = undefined;
+          const authorise = (url: string) => {
+            if (new URL(url).protocol === 'https:') setAuthUrl(url);
+          };
+          if (pair) {
+            const { uri, secretKey } = buildNostrConnectUri([
+              DEFAULT_NOSTR_RELAY,
+            ]);
+            const qr = await (
+              await import('qrcode')
+            ).default.toDataURL(uri, { width: 240 });
+            pairingSignal.throwIfAborted();
+            setPairing({ uri, qr });
+            signer = await connectNostrConnectSigner(
+              uri,
+              secretKey,
+              authorise,
+              pairingSignal,
+            );
+          } else {
+            signer = await connectBunkerSigner(
+              bunkerUri,
+              [],
+              authorise,
+              pairingSignal,
+            );
+          }
+          const pubkey = await signer.getPublicKey();
+          pairingSignal.throwIfAborted();
+          setSuggestedNpub(nip19.npubEncode(pubkey));
+          remoteSigner.current = signer;
+          setSigningMethod('connected');
+        } catch (error) {
+          await signer?.close();
+          throw error;
+        } finally {
+          window.clearTimeout(timer);
+          setRemotePairing(false);
+        }
+      },
+      error => {
+        setStatusMessage(
+          t(
+            error instanceof Error
+              ? error.message
+              : 'Could not connect to the NIP-46 signer.',
+          ),
         );
-      }
-      const pubkey = await signer.getPublicKey();
-      controller.signal.throwIfAborted();
-      setSuggestedNpub(nip19.npubEncode(pubkey));
-      remoteSigner.current = signer;
-      setSigningMethod('connected');
-    } catch (error) {
-      await signer?.close();
-      setStatusMessage(
-        t(
-          error instanceof Error
-            ? error.message
-            : 'Could not connect to the NIP-46 signer.',
-        ),
-      );
-    } finally {
-      window.clearTimeout(timeout);
-      operation.current = null;
-      setBusy(false);
-      setPairing(undefined);
-      setRemotePairing(false);
-      setAuthUrl('');
-    }
+      },
+    );
   }
 
   async function startAndroidRequest(
@@ -424,7 +427,12 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
     ) => Promise<unknown>,
     networks: UserUpdate = networkFieldsFrom(draftUser),
   ) {
-    if (mastodonProfileUrl === undefined) {
+    const mastodon = normaliseMastodonProfileUrl(
+      networks.mastodonProfileUrl ?? '',
+    );
+    const matrix = normaliseMatrixUserId(networks.matrixUserId ?? '');
+    const signalName = normaliseSignalUsername(networks.signalUsername ?? '');
+    if (mastodon === undefined) {
       setStatusMessage(
         t(
           'Enter a Mastodon profile URL like https://social.example.org/@username.',
@@ -433,11 +441,11 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
       return;
     }
 
-    if (matrixUserId === undefined) {
+    if (matrix === undefined) {
       setStatusMessage(t('Enter a Matrix ID like @alice:example.org.'));
       return;
     }
-    if (signalUsername === undefined) {
+    if (signalName === undefined) {
       setStatusMessage(t('Enter a Signal username like alice.42.'));
       return;
     }
@@ -450,6 +458,16 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
           signal.throwIfAborted();
           const savedUser = await update({
             ...networks,
+            mastodonProfileUrl:
+              networks.mastodonProfileUrl === user.mastodonProfileUrl
+                ? undefined
+                : mastodon,
+            matrixUserId:
+              networks.matrixUserId === user.matrixUserId ? undefined : matrix,
+            signalUsername:
+              networks.signalUsername === user.signalUsername
+                ? undefined
+                : signalName,
             nostrNpub: npub,
             ...(proof === undefined ? {} : { nostrProof: proof }),
           });
@@ -610,41 +628,28 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
     }
   }
 
-  function linkNostr() {
-    const method = browserSignerAvailable ? 'browser' : 'pair';
-    if (method === 'browser') {
-      return runNetworkOperation(
-        signal =>
-          withConnectedNostr(
-            method,
-            setPairing,
-            setAuthUrl,
-            signal,
-            async npub => {
-              setSuggestedNpub(npub);
-              setSigningMethod('browser');
-            },
+  function suggestBrowserKey() {
+    return runNetworkOperation(
+      signal =>
+        withConnectedNostr(
+          'browser',
+          setPairing,
+          setAuthUrl,
+          signal,
+          async npub => {
+            setSuggestedNpub(npub);
+            setSigningMethod('browser');
+          },
+        ),
+      error => {
+        setStatusMessage(
+          t(
+            error instanceof Error
+              ? error.message
+              : 'Could not connect to the Nostr signer.',
           ),
-        error => {
-          setStatusMessage(
-            t(
-              error instanceof Error
-                ? error.message
-                : 'Could not connect to the Nostr signer.',
-            ),
-          );
-        },
-      );
-    }
-    return saveNetworks((signal, save) =>
-      signWithConnectedNostr(
-        method,
-        nostrChallenge,
-        setPairing,
-        setAuthUrl,
-        signal,
-        save,
-      ),
+        );
+      },
     );
   }
 
@@ -680,11 +685,13 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
                   readOnly
                 />
               )}
-              <Button type="button" onClick={() => operation.current?.abort()}>
-                {t('Cancel pairing')}
-              </Button>
             </div>
           </div>
+        )}
+        {(remotePairing || pairing) && (
+          <Button type="button" onClick={() => operation.current?.abort()}>
+            {t('Cancel pairing')}
+          </Button>
         )}
         <fieldset disabled={busy}>
           <div className="panel panel-default">
@@ -695,13 +702,17 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
                 aria-labelledby="edit-nostr"
               >
                 <h4 id="edit-nostr">Nostr</h4>
-                <p>
-                  <Button type="button" intent="primary" onClick={linkNostr}>
-                    {browserSignerAvailable
-                      ? t('Link with browser signer')
-                      : t('Connect a Nostr signer')}
-                  </Button>
-                </p>
+                {browserSignerAvailable && (
+                  <p>
+                    <Button
+                      type="button"
+                      intent="primary"
+                      onClick={suggestBrowserKey}
+                    >
+                      {t('Link with browser signer')}
+                    </Button>
+                  </p>
+                )}
                 <p className="help-block">
                   {t(
                     'Link a signer to publish your public Trustroots Nostr address to the Trustroots relay.',

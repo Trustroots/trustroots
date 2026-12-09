@@ -4,10 +4,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders } from '@/testutils/client/render.testutil';
 import ProfileEditNetworks from '@/modules/users/client/components/ProfileEditNetworks.component';
 import * as usersApi from '@/modules/users/client/api/users.api';
-import {
-  signWithConnectedNostr,
-  withConnectedNostr,
-} from '@/modules/users/client/services/nostr-proof.client';
+import { withConnectedNostr } from '@/modules/users/client/services/nostr-proof.client';
 import { publishNostrProfile } from '@/modules/users/client/services/nostr-profile.client';
 import type { UserProfile } from '@/modules/users/client/types';
 import { fakeAnalytics } from '@/testutils/client/analytics.testutil';
@@ -25,13 +22,6 @@ vi.mock('@/modules/users/client/services/nostr-proof.client', async () => ({
     await complete?.({ npub, proof }, vi.fn());
     return proof;
   }),
-  signWithConnectedNostr: vi.fn(
-    (
-      await vi.importActual<
-        typeof import('@/modules/users/client/services/nostr-proof.client')
-      >('@/modules/users/client/services/nostr-proof.client')
-    ).signWithConnectedNostr,
-  ),
   withConnectedNostr: vi.fn(
     (
       await vi.importActual<
@@ -522,47 +512,16 @@ describe('ProfileEditNetworks', () => {
     expect(screen.getByLabelText('nostr npub')).toHaveValue('npub1qqqqqqqq');
   });
 
-  it('offers a QR code and an app link for pairing when the browser signer is incomplete', async () => {
+  it('offers remote pairing when the browser signer is incomplete', () => {
     window.nostr = { getPublicKey: vi.fn() };
-    vi.mocked(signWithConnectedNostr).mockImplementationOnce(
-      (_method, _challenge, onPairing, _onAuth, signal) => {
-        onPairing({
-          uri: 'nostrconnect://fictional',
-          qr: 'data:image/png;base64,fictional',
-        });
-        return new Promise((_resolve, reject) => {
-          signal.addEventListener('abort', () =>
-            reject(new Error('cancelled')),
-          );
-        });
-      },
-    );
     renderPage();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Connect a Nostr signer' }),
-    );
-    expect(signWithConnectedNostr).toHaveBeenCalledWith(
-      'pair',
-      expect.any(Function),
-      expect.any(Function),
-      expect.any(Function),
-      expect.any(AbortSignal),
-      expect.any(Function),
-    );
     expect(
-      screen.getByRole('img', { name: 'Remote signer connection QR code' }),
+      screen.queryByRole('button', { name: 'Link with browser signer' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Show Nostr Connect QR' }),
     ).toBeVisible();
-    expect(
-      screen.getByRole('link', { name: 'Open signer app' }),
-    ).toHaveAttribute('href', 'nostrconnect://fictional');
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel pairing' }));
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('img', { name: 'Remote signer connection QR code' }),
-      ).not.toBeInTheDocument();
-    });
-    expect(mockedUsersApi.update).not.toHaveBeenCalled();
   });
 
   it('keeps a saved key when publication fails and retries without saving again', async () => {

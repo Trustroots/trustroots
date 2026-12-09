@@ -22,7 +22,10 @@ import {
   SEEDED_MEMBERS,
   signInViaApi,
 } from '../../support/helpers.mts';
-import { createNostrProof, installNostrBunkerStub } from '../../support/nostr.mts';
+import {
+  createNostrProof,
+  installNostrBunkerStub,
+} from '../../support/nostr.mts';
 import { findUserByUsername, updateUserByUsername } from '../../support/db.mts';
 
 declare global {
@@ -525,6 +528,7 @@ test.describe.serial('Nostr signer profile flows', () => {
     );
     callbackUrl.searchParams.set('nostrResult', signerNpub);
     await page.locator('#extSitesCouchers').fill('import-draft');
+    await page.getByLabel('Matrix ID').fill('@example:example.org');
     const importTab = await page.context().newPage();
     await importTab.goto(callbackUrl.toString());
 
@@ -538,6 +542,9 @@ test.describe.serial('Nostr signer profile flows', () => {
     await importTab.getByLabel('Signing method').selectOption('nip55');
     await expect(importTab.locator('#extSitesCouchers')).toHaveValue(
       'import-draft',
+    );
+    await expect(importTab.getByLabel('Matrix ID')).toHaveValue(
+      '@example:example.org',
     );
     await importTab.getByRole('button', { name: 'Save' }).click();
     const proofLink = importTab.getByRole('link', {
@@ -566,6 +573,7 @@ test.describe.serial('Nostr signer profile flows', () => {
     await proofTab.goto(proofCallback.toString());
     const saveBody = await (await saveRequest).postDataJSON();
     expect(saveBody.extSitesCouchers).toBe('signing-draft');
+    expect(saveBody.matrixUserId).toBe('@example:example.org');
     expect(saveBody.nostrNpub).toBe(signerNpub);
     expect(saveBody.nostrProof).toEqual(JSON.parse(serialisedProof));
     expect(verifyEvent(saveBody.nostrProof)).toBe(true);

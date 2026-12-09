@@ -7,7 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { AppProviders } from '@/apps/web/src/AppProviders';
 import ProfileEditNetworks from '@/modules/users/client/components/ProfileEditNetworks.component';
 import * as usersApi from '@/modules/users/client/api/users.api';
 import * as signers from '@/modules/users/client/services/nostr-signers.client';
@@ -106,16 +106,49 @@ describe('ProfileEditNetworks signer lifecycle', () => {
     expect(signal?.aborted).toBe(true);
   });
 
-  it('reports an unavailable signer result that is not an Error object', async () => {
-    adapters.connectBunkerSigner.mockRejectedValueOnce(null);
+  it('cancels a bunker connection and keeps the unsaved draft', async () => {
+    adapters.connectBunkerSigner.mockImplementation(
+      (_uri, _relays, _authorise, signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('aborted')), {
+            once: true,
+          });
+        }),
+    );
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Matrix ID'), {
+      target: { value: '@example:example.org' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Connect with NIP-46' }),
+    );
+    await waitFor(() =>
+      expect(adapters.connectBunkerSigner).toHaveBeenCalled(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel pairing' }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Connect with NIP-46' }),
+      ).toBeEnabled(),
+    );
+    expect(screen.getByLabelText('Matrix ID')).toHaveValue(
+      '@example:example.org',
+    );
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [new Error('The signer declined pairing.'), 'The signer declined pairing.'],
+    [null, 'Could not connect to the NIP-46 signer.'],
+  ])('reports a failed NIP-46 connection (%s)', async (error, message) => {
+    adapters.connectBunkerSigner.mockRejectedValueOnce(error);
     renderPage();
     fireEvent.click(
       screen.getByRole('button', { name: 'Connect with NIP-46' }),
     );
 
-    expect(
-      await screen.findByText('Could not connect to the NIP-46 signer.'),
-    ).toBeVisible();
+    expect(await screen.findByText(message)).toBeVisible();
   });
 
   it('shows a Nostr Connect pairing and only accepts secure signer authorisation URLs', async () => {

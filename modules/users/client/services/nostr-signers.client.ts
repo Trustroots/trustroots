@@ -6,6 +6,7 @@ import {
   type BunkerPointer,
 } from 'nostr-tools/nip46';
 import { generateSecretKey, getPublicKey, SimplePool } from 'nostr-tools';
+import { normalizeURL } from 'nostr-tools/utils';
 
 export const DEFAULT_NOSTR_RELAY = 'wss://relay.trustroots.org';
 export const NOSTR_SIGNER_TIMEOUT_MS = 120_000;
@@ -46,7 +47,7 @@ export function validateNostrRelay(value: string): string {
   ) {
     throw new Error('Enter a secure wss:// relay address.');
   }
-  return relay.toString().replace(/\/$/, '');
+  return normalizeURL(relay.href).replace(/\/$/, '');
 }
 
 export function validateNostrRelays(values: string[]): string[] {
@@ -154,9 +155,10 @@ async function finaliseBunkerSigner(
     }
   };
   await signer.switchRelays();
+  const pubkey = await signer.getPublicKey();
 
   return {
-    getPublicKey: () => signer.getPublicKey(),
+    getPublicKey: async () => pubkey,
     signEvent: event => signer.signEvent(event),
     close: async () => {
       await signer.close();

@@ -3,7 +3,6 @@ import QRCode from 'qrcode';
 import { BunkerSigner, createNostrConnectURI } from 'nostr-tools/nip46';
 import {
   signNostrProof,
-  signWithConnectedNostr,
   withConnectedNostr,
 } from '../../../client/services/nostr-proof.client';
 
@@ -211,12 +210,15 @@ describe('Nostr proof signing transports', () => {
     const signal = new AbortController().signal;
 
     await expect(
-      signWithConnectedNostr(
+      withConnectedNostr(
         'pair',
-        requestChallenge,
         onPairing,
         onAuth,
         signal,
+        async (npub, sign) => ({
+          npub,
+          proof: await sign(await requestChallenge(npub)),
+        }),
       ),
     ).resolves.toEqual({
       npub,
@@ -252,12 +254,12 @@ describe('Nostr proof signing transports', () => {
     );
     const controller = new AbortController();
     const requestChallenge = vi.fn();
-    const result = signWithConnectedNostr(
+    const result = withConnectedNostr(
       'pair',
-      requestChallenge,
       () => controller.abort(),
       vi.fn(),
       controller.signal,
+      requestChallenge,
     );
     await expect(result).rejects.toThrow('cancelled');
     expect(requestChallenge).not.toHaveBeenCalled();

@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { nip19 } from 'nostr-tools';
 
-import { AppProviders } from '@/layers/shell/client/AppProviders';
+import { AppProviders } from '@/apps/web/src/AppProviders';
 import ProfileEditNetworks from '@/modules/users/client/components/ProfileEditNetworks.component';
 import * as usersApi from '@/modules/users/client/api/users.api';
 import * as signers from '@/modules/users/client/services/nostr-signers.client';
@@ -212,6 +212,9 @@ describe('profile signer proof on save', () => {
     fireEvent.change(screen.getByLabelText('app.warmshowers.org/profiles/'), {
       target: { value: 'edited-while-pending' },
     });
+    fireEvent.change(screen.getByLabelText('Matrix ID'), {
+      target: { value: '@example:example.org' },
+    });
     vi.mocked(navigator.clipboard.readText).mockResolvedValueOnce(
       JSON.stringify(signedEvent),
     );
@@ -225,6 +228,7 @@ describe('profile signer proof on save', () => {
       expect(api.update).toHaveBeenCalledWith(
         expect.objectContaining({
           extSitesWS: 'edited-while-pending',
+          matrixUserId: '@example:example.org',
           nostrNpub: npub,
           nostrProof: signedEvent,
         }),

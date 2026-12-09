@@ -266,25 +266,3 @@ export async function withConnectedNostr<T>(
     },
   );
 }
-
-export async function signWithConnectedNostr(
-  method: 'browser' | 'pair',
-  requestChallenge: (npub: string) => Promise<EventTemplate>,
-  onPairing: (connection: { uri: string; qr: string } | undefined) => void,
-  onAuth: (url: string) => void,
-  signal: AbortSignal,
-  complete?: CompleteLink,
-) {
-  return withConnectedNostr(
-    method,
-    onPairing,
-    onAuth,
-    signal,
-    async (npub, sign) => {
-      const proof = await sign(await requestChallenge(npub));
-      const link = { npub, proof };
-      await complete?.(link, sign);
-      return link;
-    },
-  );
-}

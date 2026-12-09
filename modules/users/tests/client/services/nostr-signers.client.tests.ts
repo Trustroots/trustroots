@@ -116,6 +116,19 @@ describe('Nostr signer adapters', () => {
     );
   });
 
+  it('accepts the same relay after the library normalises its path and query', async () => {
+    const relay = validateNostrRelay(
+      'wss://relay.example//inbox/?z=last&token=path/',
+    );
+    const pool = new ValidatingNostrPool([relay]);
+
+    await expect(
+      pool.ensureRelay('wss://relay.example/inbox?token=path%2F&z=last'),
+    ).resolves.toEqual({
+      url: 'wss://relay.example/inbox?token=path%2F&z=last',
+    });
+  });
+
   it('requires one to eight unique secure relays', () => {
     expect(() => validateNostrRelays([])).toThrow(
       'Choose between one and eight secure relay addresses.',
@@ -348,6 +361,26 @@ describe('Nostr signer adapters', () => {
     controller.abort();
     await expect(pending).rejects.toThrow('NIP-46 connection was cancelled.');
     expect(signer.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels a bunker connection that is still fetching the public key', async () => {
+    const controller = new AbortController();
+    const signer = makeSigner();
+    signer.getPublicKey.mockImplementation(() => {
+      controller.abort();
+      return new Promise(() => undefined);
+    });
+    nip46Mock.BunkerSigner.fromBunker.mockReturnValue(signer);
+
+    await expect(
+      connectBunkerSigner(
+        `bunker://${publicKey}?relay=wss%3A%2F%2Frelay.example`,
+        [],
+        vi.fn(),
+        controller.signal,
+      ),
+    ).rejects.toThrow('NIP-46 connection was cancelled.');
+    expect(signer.close).toHaveBeenCalledOnce();
   });
 
   it('forwards ordinary bunker requests and rejects invalid relay switch payloads', async () => {
