@@ -377,9 +377,12 @@ test('profile descriptions disable links while dedicated network exceptions rema
     page.getByRole('link', { name: /Fictional .* notes/ }),
   ).toHaveCount(0);
   for (const [name, href] of [
-    ['CO: fictional-member', 'https://couchers.org/user/fictional-member'],
     [
-      'BW: fictional-member',
+      'Couchers.org: fictional-member',
+      'https://couchers.org/user/fictional-member',
+    ],
+    [
+      'BeWelcome: fictional-member',
       'https://www.bewelcome.org/members/fictional-member',
     ],
     [
@@ -393,21 +396,27 @@ test('profile descriptions disable links while dedicated network exceptions rema
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   }
   await expect(
-    page.getByText('CS: fictional-member', { exact: true }),
+    page.getByText('Couchsurfing: fictional-member', { exact: true }),
   ).toBeVisible();
   for (const [label, network] of [
-    ['CS: fictional-member', 'Couchsurfing'],
-    ['CO: fictional-member', 'Couchers.org'],
-    ['BW: fictional-member', 'BeWelcome'],
+    ['Couchsurfing: fictional-member', 'Couchsurfing'],
+    ['Couchers.org: fictional-member', 'Couchers.org'],
+    ['BeWelcome: fictional-member', 'BeWelcome'],
     ['Warmshowers', 'Warmshowers'],
   ]) {
     await expect(page.getByTitle(network, { exact: true })).toHaveText(label);
   }
   await expect(
-    page.getByRole('link', { name: 'CS: fictional-member', exact: true }),
+    page.getByRole('link', {
+      name: 'Couchsurfing: fictional-member',
+      exact: true,
+    }),
   ).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: 'CS: fictional-member', exact: true }),
+    page.getByRole('button', {
+      name: 'Couchsurfing: fictional-member',
+      exact: true,
+    }),
   ).toHaveCount(0);
 });
 
@@ -442,10 +451,10 @@ test('a saved Couchsurfing handle unlocks profile and editor links with a warnin
   });
 
   const profileAction = page.getByRole('button', {
-    name: `CS: ${otherHandle}`,
+    name: `Couchsurfing: ${otherHandle}`,
   });
   await page.goto(profilePath);
-  await expect(page.getByText(`CS: ${otherHandle}`)).toBeVisible();
+  await expect(page.getByText(`Couchsurfing: ${otherHandle}`)).toBeVisible();
   await expect(profileAction).toHaveCount(0);
 
   await page.goto('/profile/edit/networks');
@@ -580,7 +589,7 @@ test('member can view and clear a saved Mastodon profile link after a verificati
   const status = page.getByRole('status');
   await expect(field).toHaveValue(url);
   await expect(
-    page.getByRole('link', { name: 'Open profile' }),
+    page.getByRole('link', { name: 'Test Mastodon profile' }),
   ).toHaveAttribute('href', url);
   await field.fill('https://127.0.0.1/@fictional_member');
   await save.click();
@@ -616,12 +625,20 @@ test('member can save and clear Matrix and Signal contacts independently', async
 
   const networksPath = '/profile/edit/networks';
   const profilePath = '/profile/' + member.username;
-  const matrix = page.getByLabel('Matrix ID', { exact: true });
-  const signal = page.getByLabel('Signal username', { exact: true });
-  const matrixLink = page.getByRole('link', {
+  const socialFields = page.getByRole('region', {
+    name: 'Social and messaging',
+  });
+  const matrix = socialFields.getByLabel('Matrix ID', { exact: true });
+  const signal = socialFields.getByLabel('Signal username', { exact: true });
+  const socialProfiles = page
+    .getByRole('region', { name: 'Elsewhere' })
+    .getByRole('list', { name: 'Social and messaging' });
+  const matrixLink = socialProfiles.getByRole('link', {
     name: 'Matrix: @alice:example.org',
   });
-  const signalText = page.getByText('Signal: alice.42', { exact: true });
+  const signalText = socialProfiles.getByText('Signal: alice.42', {
+    exact: true,
+  });
   const save = page.getByRole('button', { name: 'Save', exact: true });
   const status = page.getByRole('status');
   const matrixUrl = 'https://matrix.to/#/%40alice%3Aexample.org';
@@ -629,9 +646,11 @@ test('member can save and clear Matrix and Signal contacts independently', async
   await page.goto(networksPath);
   await matrix.fill('@alice:example.org');
   await signal.fill('alice.42');
-  await expect(
-    page.getByRole('link', { name: 'Open Matrix profile' }),
-  ).toHaveAttribute('href', matrixUrl);
+  const matrixPreview = socialFields.getByRole('link', {
+    name: 'Test Matrix profile',
+  });
+  await expect(matrixPreview).toHaveText('Test');
+  await expect(matrixPreview).toHaveAttribute('href', matrixUrl);
   await save.click();
   await expect(status).toHaveText('Hospitality networks updated.');
   await page.reload();

@@ -196,26 +196,32 @@ test.describe('nostr NIP-05 .well-known endpoint', () => {
   });
 });
 
+test('omits the Nostr identity on a profile without a saved key', async ({
+  page,
+  request,
+}) => {
+  const user = createUser();
+  await registerViaApi(request, user);
+  await updateUserByUsername(user.username, { $set: { public: true } });
+  await signInViaApi(page, request, user);
+
+  await page.goto(`/profile/${user.username}`);
+  await expect(page.locator('.profile-sidebar-section').first()).toBeVisible();
+  await expect(
+    page.getByText(user.username + '@trustroots.org', { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .getByRole('region', { name: 'Elsewhere' })
+      .getByText('Nostr', { exact: true }),
+  ).toHaveCount(0);
+});
+
 test.describe.serial('nostr npub on the profile networks form', () => {
   const user = SEEDED_MEMBERS[2];
 
   test.beforeEach(async ({ page, request }) => {
     await signInViaApi(page, request, user);
-  });
-
-  test('omits the Nostr identity on a profile without a saved key', async ({
-    page,
-  }) => {
-    await page.goto(`/profile/${user.username}`);
-    await expect(
-      page.locator('.profile-sidebar-section').first(),
-    ).toBeVisible();
-    await expect(
-      page.getByText(user.username + '@trustroots.org', { exact: true }),
-    ).toHaveCount(0);
-    await expect(
-      page.locator('.elsewhere-profiles').getByText('Nostr', { exact: true }),
-    ).toHaveCount(0);
   });
 
   test('shows a validation error when a secret key is entered', async ({
@@ -352,7 +358,7 @@ test.describe.serial('nostr npub on the profile networks form', () => {
 
     const original = await findUserByUsername(user.username);
     const nostrAddress = `${user.username}@trustroots.org`;
-    const networks = page.locator('.elsewhere-profiles');
+    const networks = page.getByRole('region', { name: 'Elsewhere' });
     const address = networks.getByText(nostrAddress, { exact: true });
     const npub = networks.getByText(FORM_NPUB, { exact: true });
     try {

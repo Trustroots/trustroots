@@ -943,7 +943,7 @@ test.describe.serial('account settings feature coverage', () => {
       exact: true,
     });
     const hospitalityHeading = page.getByRole('heading', {
-      name: 'Other hospitality networks',
+      name: 'Travel and hospitality',
     });
     await expect(nostrHeading).toBeVisible();
     expect(

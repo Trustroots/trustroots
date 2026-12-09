@@ -236,24 +236,34 @@
   }
 }
 
-// Usernamefields for external hospex sites (WS+BW+CS)
-.extsites {
-  // Username input
-  input {
-    border-left-color: transparent;
-    padding-left: 2px;
-    border-left: 0;
-    box-shadow: none;
-    font-weight: 500;
-    &:focus {
-      border-color: @input-border;
-      box-shadow: none;
-      color: @input-color;
-    }
+.profile-network-editor-section {
+  margin-bottom: 20px;
+
+  & + & {
+    border-top: 1px solid @gray-lighter;
+    padding-top: 16px;
   }
-  .has-warning input:focus {
-    box-shadow: none;
+
+  h4 {
+    margin: 0 0 14px;
+    font-weight: 600;
   }
+
+  label {
+    color: @text-color;
+  }
+
+  .form-group:last-child,
+  .help-block:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.profile-network-field-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 8px;
 }
 
 .legacy-social-connections {
