@@ -755,9 +755,21 @@ describe('Offer search tests', function () {
       .map((offer: { _id: string }) => offer._id)
       .should.eql([groupHost]);
 
+    offer3.meetingStatus = 'no';
+    await offer3.save();
+    (await searchMap(true)).has(soloHost).should.equal(false);
+
     await Offer.collection.updateOne(
       { _id: offer2._id },
       { $unset: { maxGuests: '' } },
+    );
+    (await searchMap(true, ['host'])).size.should.equal(0);
+    should((await searchMap(true)).get(groupHost)).equal('meet');
+
+    // Historical records can contain a string instead of a numeric capacity.
+    await Offer.collection.updateOne(
+      { _id: offer2._id },
+      { $set: { maxGuests: '2' } },
     );
     (await searchMap(true, ['host'])).size.should.equal(0);
     should((await searchMap(true)).get(groupHost)).equal('meet');
