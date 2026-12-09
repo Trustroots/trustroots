@@ -39,7 +39,9 @@ Builds:
 AllowedAPKSigningKeys: 09172995e8abe0c2e0998c08d8795e093f416b728185c16b16b25ebe7968ff46
 
 AutoUpdateMode: Version
-UpdateCheckMode: Tags ^android-preview-[0-9]+-v.+$
-UpdateCheckData: '|^android-preview-([0-9]+)-v||^android-preview-[0-9]+-v(.+)$'
+UpdateCheckMode: Tags ^v0\.1\.[1-9][0-9]*$
+VercodeOperation:
+  - 100000 + %c
+UpdateCheckData: '|^v0\.1\.([1-9][0-9]*)$||^v(0\.1\.[1-9][0-9]*)$'
 CurrentVersion: 0.1.129
 CurrentVersionCode: 100129

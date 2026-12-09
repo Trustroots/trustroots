@@ -2274,11 +2274,16 @@ WebView MAY supply Host and deferred account flows from Menu or Account.
 
 ### Requirement: Version-only release names
 
-Signed GitHub APK prereleases SHALL use the APK version as the title and the same version prefixed with `v` as the release tag. The update checker SHALL recognise both the new tags and historical Android preview tags.
+Signed GitHub APK prereleases SHALL use the APK version as the title and the same version prefixed with `v` as the release tag. Version 0.1.130 SHALL be the final compatibility release. Subsequent builds SHALL publish a single version tag. F-Droid SHALL discover those tags and derive the APK version code from them.
 
 #### Scenario: Member opens a numbered release
 
-- **WHEN** version 0.1.128 is published
-- **THEN** the release title is `0.1.128` and its tag is `v0.1.128`
-- **AND** an updated client can discover the signed APK and open its release page
-- **AND** legacy update checkers can find the identical signed APK in a prerelease with the historical tag and title formats
+- **WHEN** a member opens version 0.1.130
+- **THEN** its numbered release and final compatibility prerelease contain identical signed APKs
+
+#### Scenario: Member updates after the final compatibility release
+
+- **WHEN** a signed version after 0.1.130 is published
+- **THEN** the release has a version-only title and a single tag such as `v0.1.131`
+- **AND** F-Droid resolves the corresponding version code, such as 100131, and the signed APK
+- **AND** the team apps page provides an Obtainium import that accepts the numbered release title

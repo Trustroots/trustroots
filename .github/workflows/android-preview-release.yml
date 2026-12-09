@@ -3,6 +3,7 @@ name: Android preview release
 on:
   push:
     branches: [main]
+    tags: ['android-preview-*']
     paths:
       - 'apps/android/**'
       - 'apps/shared/**'
@@ -15,12 +16,21 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: android-preview-release
-  cancel-in-progress: false
-
 jobs:
+  retired-tag:
+    name: Reject new Android preview tags
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Version 0.1.130 was the final compatibility release. Use the APK version tag."
+          exit 1
+
   release:
+    if: github.ref_type == 'branch'
+    concurrency:
+      group: android-preview-release
+      cancel-in-progress: false
     name: Build and publish signed APK
     runs-on: ubuntu-latest
     permissions:
@@ -75,25 +85,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v${ANDROID_VERSION_NAME}"
-          legacy_tag="android-preview-${ANDROID_VERSION_CODE}-v${ANDROID_VERSION_NAME}"
           notes="Signed APK from commit ${GITHUB_SHA}. Build ${ANDROID_VERSION_CODE}."
-          git push --atomic origin "$GITHUB_SHA:refs/tags/$tag" "$GITHUB_SHA:refs/tags/$legacy_tag"
-          publish() {
-            local release_tag="$1" title="$2"
-            shift 2
-            local draft
-            if ! draft=$(gh release view "$release_tag" --json isDraft --jq .isDraft); then
-              gh release create "$release_tag" "$@" --verify-tag --prerelease --title "$title" --notes "$notes"
-            elif [[ "$draft" == true ]]; then
-              gh release upload "$release_tag" "$@" --clobber
-              gh release edit "$release_tag" --draft=false
-            fi
-          }
-          publish "$tag" "$ANDROID_VERSION_NAME" release/*
-          # Reuse the published bytes even when retrying after a partial release.
-          apk="trustroots-android-${ANDROID_VERSION_NAME}.apk"
-          gh release download "$tag" --pattern "$apk" --dir "$RUNNER_TEMP/preview-bridge" --clobber
-          publish "$legacy_tag" "Android preview $ANDROID_VERSION_NAME" "$RUNNER_TEMP/preview-bridge/$apk"
+          git push origin "$GITHUB_SHA:refs/tags/$tag"
+          if ! draft=$(gh release view "$tag" --json isDraft --jq .isDraft); then
+            gh release create "$tag" release/* --verify-tag --prerelease --title "$ANDROID_VERSION_NAME" --notes "$notes"
+          elif [[ "$draft" == true ]]; then
+            gh release upload "$tag" release/* --clobber
+            gh release edit "$tag" --draft=false
+          fi
+      - name: Verify the historical Android tags
+        run: |
+          # GITHUB_TOKEN pushes do not trigger another workflow. Check the frozen
+          # tag names and object IDs from the final bridge directly after publishing.
+          git ls-remote --refs --tags origin 'refs/tags/android-preview-*' | LC_ALL=C sort > "$RUNNER_TEMP/legacy-android-refs"
+          echo "5419cb7b4ac38fcfa929f5b6a23581044b094d4e913c466039ecd3e79762c313  $RUNNER_TEMP/legacy-android-refs" | shasum -a 256 -c -
       - name: Publish Android preview to Zapstore
         if: vars.ZAPSTORE_PUBLISH_ENABLED == 'true'
         env:

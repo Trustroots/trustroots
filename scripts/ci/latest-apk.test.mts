@@ -300,3 +300,26 @@ test('both channel versions are rendered without JavaScript and Zapstore links d
   assert.match(page, /site\.data\.android_releases\.download\.version/);
   assert.match(page, /site\.data\.android_releases\.zapstore\.version/);
 });
+
+test('the team apps page and README import numbered releases into Obtainium', () => {
+  for (const path of ['docs/apps.md', 'README.md']) {
+    const page = readFileSync(
+      new URL(`../../${path}`, import.meta.url),
+      'utf8',
+    );
+    const encoded = page.match(/obtainium:\/\/app\/([^)]+)/)?.[1];
+    assert.ok(encoded);
+    const app = JSON.parse(decodeURIComponent(encoded));
+    const settings = JSON.parse(app.additionalSettings);
+    assert.equal(app.id, 'org.trustroots.android');
+    assert.equal(settings.includePrereleases, true);
+    const title = new RegExp(settings.filterReleaseTitlesByRegEx);
+    assert.ok(title.test('0.1.131'));
+    assert.equal(title.test('Android preview 0.1.130'), false);
+    assert.ok(
+      new RegExp(settings.apkFilterRegEx).test(
+        'trustroots-android-0.1.131.apk',
+      ),
+    );
+  }
+});

@@ -6,7 +6,7 @@ root=$(pwd)
 fixture=$(mktemp -d)
 trap 'rm -rf "$fixture"' EXIT
 cd "$fixture"
-export GITHUB_RUN_NUMBER=200 GITHUB_SHA=fixture-commit
+export GITHUB_RUN_NUMBER=131 GITHUB_SHA=fixture-commit
 export RUNNER_TEMP="$fixture" GITHUB_ENV="$fixture/env"
 mkdir release tags published
 workflow_step() {
@@ -15,8 +15,8 @@ workflow_step() {
 }
 
 git() {
-  [[ "$1 $2 $3" == "push --atomic origin" ]]
-  shift 3
+  [[ "$1 $2" == "push origin" ]]
+  shift 2
   for ref in "$@"; do
     [[ "$ref" == "$GITHUB_SHA:refs/tags/"* ]]
     touch "tags/${ref#*:refs/tags/}"
@@ -43,17 +43,12 @@ gh() {
       echo false > "$directory/draft"
       ;;
     upload)
-      [[ "$2" == --clobber && $(cat "$directory/draft") == true ]]
-      cp "$1" "$directory/"
+      [[ $(cat "$directory/draft") == true ]]
+      while [[ "$1" != --clobber ]]; do cp "$1" "$directory/"; shift; done
       ;;
     edit)
       [[ "$1" == --draft=false ]]
       echo false > "$directory/draft"
-      ;;
-    download)
-      [[ "$1" == --pattern && "$3" == --dir ]]
-      mkdir -p "$4"
-      cp "$directory/$2" "$4/"
       ;;
     *) return 1 ;;
   esac
@@ -76,6 +71,9 @@ ruby -ryaml -e '
   _, code_pattern, _, version_pattern = recipe.fetch("UpdateCheckData").split("|")
   code = tag.match(Regexp.new(code_pattern))[1]
   version = tag.match(Regexp.new(version_pattern))[1]
+  abort "F-Droid matched the legacy tag" if expected.match?("android-preview-100131-v0.1.131")
+  abort "incorrect F-Droid offset" unless recipe.fetch("VercodeOperation") == ["100000 + %c"]
+  code = (100000 + Integer(code)).to_s
   abort "incorrect F-Droid version" unless [code, version] == ARGV[1..2]
   base = "https://github.com/Trustroots/trustroots/releases/download/"
   url = recipe.fetch("Binaries").gsub("%v", version).gsub("%c", code)
@@ -85,32 +83,26 @@ ruby -ryaml -e '
   abort "historical APK moved" unless old_url == base + "android-preview-100066-v0.1-20261110-1020/trustroots-android-0.1-20261110-1020.apk"
 ' "$root/distribution/fdroid/metadata/org.trustroots.android.yml" "$ANDROID_VERSION_CODE" "$ANDROID_VERSION_NAME"
 
-# Freeze the discovery contract used by APKs shipped before numbered releases.
-bridge="published/android-preview-${ANDROID_VERSION_CODE}-v${ANDROID_VERSION_NAME}"
-[[ "${bridge#published/}" =~ ^android-preview-[0-9]+(-v[0-9A-Za-z._-]+)?$ ]]
-[[ -f "$bridge/prerelease" && $(cat "$bridge/draft") == false && -s "$bridge/$apk" ]]
-[[ $(cat "published/v$ANDROID_VERSION_NAME/title") == "$ANDROID_VERSION_NAME" ]]
-[[ $(cat "$bridge/title") == "Android preview $ANDROID_VERSION_NAME" ]]
-[[ "$apk" =~ ^trustroots-android-[0-9A-Za-z._-]+\.apk$ ]]
-grep -Eq "\\bBuild ${ANDROID_VERSION_CODE}\\b" "$bridge/notes"
-cmp "$bridge/$apk" "published/v$ANDROID_VERSION_NAME/$apk"
+# Every tag and release produced by the real publish step must be version-only.
+canonical="v$ANDROID_VERSION_NAME"
+[[ $(ls tags) == "$canonical" && $(ls published) == "$canonical" ]]
+[[ $(cat "published/$canonical/title") == "$ANDROID_VERSION_NAME" ]]
+[[ -f "published/$canonical/prerelease" && $(cat "published/$canonical/draft") == false ]]
+cmp "release/$apk" "published/$canonical/$apk"
 
 # Zapstore should publish the versioned release only once.
 ruby -ryaml -e '
   filter = Regexp.new(YAML.load_file(ARGV[0]).fetch("release_filter"))
   abort "Zapstore skipped numbered release" unless filter.match?(ARGV[1])
   abort "Zapstore selected compatibility release" if filter.match?(ARGV[2])
-' "$root/zapstore.yaml" "v$ANDROID_VERSION_NAME" "${bridge#published/}"
+' "$root/zapstore.yaml" "v$ANDROID_VERSION_NAME" "android-preview-100131-v0.1.131"
 
-# A retry must reuse the signed bytes from the canonical release.
-mv "$bridge" first-bridge
+# A retry leaves published bytes alone and can finish an interrupted draft.
 echo rebuilt-fixture > "release/$apk"
 source publish.sh
-cmp "$bridge/$apk" "first-bridge/$apk"
-
-# GitHub can leave a draft if its asset upload fails.
-echo true > "$bridge/draft"
-echo incomplete > "$bridge/$apk"
+grep -qx signed-fixture "published/$canonical/$apk"
+echo true > "published/$canonical/draft"
 source publish.sh
-[[ $(cat "$bridge/draft") == false ]]
-cmp "$bridge/$apk" "first-bridge/$apk"
+[[ $(cat "published/$canonical/draft") == false ]]
+cmp "release/$apk" "published/$canonical/$apk"
+[[ $(ls tags) == "$canonical" && $(ls published) == "$canonical" ]]
