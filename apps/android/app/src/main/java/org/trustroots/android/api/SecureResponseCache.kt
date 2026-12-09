@@ -46,15 +46,26 @@ class SecureResponseCache(context: Context) {
 
     fun load(server: String, account: String, path: String): Snapshot? {
         val policy = cachePolicy(path, account) ?: return null
-        return runCatching {
-            val bytes = File(scopeDirectory(server, account), "${policy.first}-${digest(path)}").readBytes()
+        val directory = scopeDirectory(server, account)
+        val snapshot = readSnapshot(directory, policy.first, path)
+        if (snapshot != null || policy.first != "thread" || !path.endsWith("?$THREAD_WITH_HOSTING_REPLY_QUERY")) {
+            return snapshot
+        }
+
+        // Old snapshots contain a message array and can still be read by the new client.
+        val legacyPath = path.replaceAfterLast('?', THREAD_QUERY)
+        return readSnapshot(directory, policy.first, legacyPath)
+    }
+
+    private fun readSnapshot(directory: File, category: String, path: String): Snapshot? =
+        runCatching {
+            val bytes = File(directory, "$category-${digest(path)}").readBytes()
             if (bytes.size <= 12) return null
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
             val payload = JSONObject(String(cipher.doFinal(bytes.copyOfRange(12, bytes.size)), Charsets.UTF_8))
             Snapshot(payload.getString("body"), payload.getLong("savedAt"))
         }.getOrNull()
-    }
 
     fun clear(server: String, account: String) {
         scopeDirectory(server, account).deleteRecursively()
@@ -92,11 +103,15 @@ class SecureResponseCache(context: Context) {
     }
 }
 
+private const val THREAD_QUERY = "limit=100"
+internal const val THREAD_WITH_HOSTING_REPLY_QUERY = "$THREAD_QUERY&includeHostingReplyStatus=true"
+
 internal fun cachePolicy(path: String, account: String): Pair<String, Int>? = when {
     path.startsWith("/api/offers?") -> "map" to 4
     path.startsWith("/api/offers/") -> "offer" to 6
     path.matches(Regex("/api/messages\\?page=[1-3]&limit=50")) -> "inbox" to 3
-    path.startsWith("/api/messages/") && path.endsWith("?limit=100") -> "thread" to 12
+    path.startsWith("/api/messages/") &&
+        (path.endsWith("?$THREAD_QUERY") || path.endsWith("?$THREAD_WITH_HOSTING_REPLY_QUERY")) -> "thread" to 12
     path == "/api/users/$account" -> "own-profile" to 1
     path.startsWith("/api/users/") && path.count { it == '/' } == 3 &&
         !path.contains('?') -> "profile" to 8

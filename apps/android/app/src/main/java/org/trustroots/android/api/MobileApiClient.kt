@@ -768,7 +768,7 @@ class MobileApiClient(
         withContext(Dispatchers.IO) {
             runCatching {
                 val response = jsonRequest(
-                    "/api/messages/${encode(memberID)}?limit=100&includeHostingReplyStatus=true", "GET",
+                    "/api/messages/${encode(memberID)}?$THREAD_WITH_HOSTING_REPLY_QUERY", "GET",
                     session = session,
                 )
                 when (val page = org.json.JSONTokener(response.body).nextValue()) {
