@@ -175,6 +175,18 @@ class MobileApiClientTest {
     }
 
     @Test
+    fun rejectsConversationResponseThatIsNeitherAnArrayNorAnObject() {
+        val session = MemberSession("", MobileMember("quiet-fox", "Quiet Fox"), "example-access")
+        val (result, _) = withApiResponse(200, "\"unexpected conversation response\"") { baseURL ->
+            runBlocking { MobileApiClient(baseURL).conversation(session, "member-one") }
+        }
+
+        val failure = result.exceptionOrNull()
+        assertTrue(failure is org.json.JSONException)
+        assertEquals("Invalid conversation page", failure?.message)
+    }
+
+    @Test
     fun sendsAndDecodesOptionalHostingDetails() {
         val session = MemberSession("", MobileMember("quiet-fox", "Quiet Fox"), "example-access")
         val details = HostingDetails(2, "2027-04-01", "2027-04-04")
