@@ -65,7 +65,7 @@ class MessageTransportFailureJourneysTest {
                     LocalTransportFixture.Response(
                         """{"_id":"fictional-contact","username":"fictional-contact","displayName":"Fictional Contact"}""",
                     )
-                request.method == "GET" && request.path == "/api/messages/fictional-contact?limit=100" -> null
+                request.method == "GET" && request.path == "/api/messages/fictional-contact?limit=100&includeHostingReplyStatus=true" -> null
                 else -> LocalTransportFixture.Response("{}", status = 404)
             }
         }
@@ -85,7 +85,7 @@ class MessageTransportFailureJourneysTest {
         compose.onNodeWithTag("messageComposer").assertIsDisplayed().assertIsEnabled()
         compose.onNodeWithContentDescription("Back").assertIsDisplayed()
         assertEquals(0, invalidations)
-        assertTrue(local.requests.any { it.method == "GET" && it.path == "/api/messages/fictional-contact?limit=100" })
+        assertTrue(local.requests.any { it.method == "GET" && it.path == "/api/messages/fictional-contact?limit=100&includeHostingReplyStatus=true" })
     }
 
     @Test fun contactsTransportFailureStopsLoadingAndLeavesBackActionAvailable() {

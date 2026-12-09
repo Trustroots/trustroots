@@ -2961,6 +2961,98 @@ describe('Messages controller unit tests', () => {
         return { viewer, alice, bob, fromAlice, fromBob };
       }
 
+      it('reports an unanswered hosting message across pages and hides it after a reply', async () => {
+        const [viewer, guest] = await saveMembers(2);
+        const incoming = {
+          userFrom: guest._id,
+          userTo: viewer._id,
+          content: 'A fictional hosting request.',
+          hostingDetails: { guests: 1 },
+        };
+        await Message.create([
+          { ...incoming, created: new Date('2026-10-01') },
+          {
+            userFrom: guest._id,
+            userTo: viewer._id,
+            content: 'A fictional follow-up.',
+            created: new Date('2026-10-02'),
+          },
+        ]);
+
+        async function readPage() {
+          const req = {
+            user: viewer,
+            query: { page: 1, limit: 1, includeHostingReplyStatus: 'true' },
+          };
+          const res = deferredResponse();
+          res.locals = {
+            paginate: { href: ({ page }) => `/thread?page=${page}` },
+          };
+          messagesController.threadByUser(
+            req,
+            res,
+            () => messagesController.thread(req, res),
+            guest._id.toString(),
+          );
+          return (await res.waitForResponse()).body;
+        }
+
+        const page = await readPage();
+        bodyField<object[]>(page, 'messages').length.should.equal(1);
+        bodyField<string>(
+          bodyField<object[]>(page, 'messages')[0],
+          'content',
+        ).should.containEql('A fictional follow-up.');
+        bodyField<boolean>(page, 'hasUnansweredHostingMessage').should.equal(
+          true,
+        );
+
+        await Message.create([
+          {
+            userFrom: viewer._id,
+            userTo: guest._id,
+            content: 'A fictional reply.',
+            created: new Date('2026-10-03'),
+          },
+          { ...incoming, created: new Date('2026-10-04'), shadowHidden: true },
+        ]);
+        bodyField<boolean>(
+          await readPage(),
+          'hasUnansweredHostingMessage',
+        ).should.equal(false);
+
+        await Message.create({ ...incoming, created: new Date('2026-10-03') });
+        bodyField<boolean>(
+          await readPage(),
+          'hasUnansweredHostingMessage',
+        ).should.equal(true);
+      });
+
+      it('returns a bad request if the hosting reply query fails', async () => {
+        const [viewer, guest] = await saveMembers(2);
+        typedStub(Message, 'findOne').returns({
+          sort() {
+            return this;
+          },
+          select() {
+            return this;
+          },
+          exec: async () => {
+            throw new Error('Fictional database error');
+          },
+        });
+        const res = deferredResponse();
+        messagesController.threadByUser(
+          { user: viewer, query: { includeHostingReplyStatus: 'true' } },
+          res,
+          () => {
+            throw new Error('Unexpected successful response');
+          },
+          guest._id.toString(),
+        );
+        (await res.waitForResponse()).statusCode.should.equal(400);
+      });
+
       it('leaves messages unread unless asked to mark them read', async () => {
         const { viewer, alice, fromAlice } = await seedConversations();
         const res = deferredResponse();

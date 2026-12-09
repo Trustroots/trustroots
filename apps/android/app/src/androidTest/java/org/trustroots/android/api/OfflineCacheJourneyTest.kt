@@ -120,7 +120,7 @@ class OfflineCacheJourneyTest {
         val account = "cache-write-${System.nanoTime()}"
         val session = MemberSession("connect.sid=example", MobileMember(account, "Example Member"))
         val inboxPath = "/api/messages?page=1&limit=50"
-        val threadPath = "/api/messages/member-one?limit=100"
+        val threadPath = "/api/messages/member-one?limit=100&includeHostingReplyStatus=true"
         val ownProfilePath = "/api/users/$account"
         val otherProfilePath = "/api/users/calm-lynx"
         val detailPath = "/api/contacts/member-one"
@@ -203,12 +203,12 @@ class OfflineCacheJourneyTest {
         val session = MemberSession("connect.sid=example", MobileMember(account, "Example Member"))
         try {
             assertEquals("A private greeting", MobileApiClient(base, cache, account)
-                .conversation(session, "member-one").getOrThrow().single().content)
+                .conversation(session, "member-one").getOrThrow().messages.single().content)
             responder.join(1_000)
             server.close()
             val restarted = MobileApiClient(base, cache, account)
             assertEquals("A private greeting", restarted.conversation(session, "member-one")
-                .getOrThrow().single().content)
+                .getOrThrow().messages.single().content)
             assertNotNull(restarted.offlineSavedAt.value)
             val files = File(context.noBackupFilesDir, "response-cache").walkTopDown()
                 .filter(File::isFile).toList()

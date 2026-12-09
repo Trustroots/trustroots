@@ -71,7 +71,7 @@ class MemberProfileActionRoutesJourneyTest {
         compose.onNodeWithText("Edit hosting").assertDoesNotExist()
         compose.onNodeWithText("Send a message").performClick()
         compose.waitUntil(10_000) {
-            requests.any { it.path == "/api/messages/member-two?limit=100" } &&
+            requests.any { it.path == "/api/messages/member-two?limit=100&includeHostingReplyStatus=true" } &&
                 compose.onAllNodesWithText("Message").fetchSemanticsNodes().isNotEmpty()
         }
 
@@ -82,7 +82,7 @@ class MemberProfileActionRoutesJourneyTest {
 
         compose.onNodeWithText("Send a message").assertIsDisplayed()
         assertTrue(requests.any { it.path == "/api/users/quiet-fox" })
-        assertTrue(requests.any { it.path == "/api/messages/member-two?limit=100" })
+        assertTrue(requests.any { it.path == "/api/messages/member-two?limit=100&includeHostingReplyStatus=true" })
     }
 
     @Test fun addContactOpensAuthenticatedBrowserRouteAndClosingReturnsToProfile() {
@@ -225,7 +225,7 @@ class MemberProfileActionRoutesJourneyTest {
         path == "/api/contacts/member-two" -> FixtureReply(200, "OK", "[]")
         path == "/api/experiences?userTo=member-two" -> FixtureReply(200, "OK", "[]")
         path == "/api/contact-by/member-two" -> FixtureReply(404, "Not Found", "{}")
-        path == "/api/messages/member-two?limit=100" -> FixtureReply(200, "OK", "[]")
+        path == "/api/messages/member-two?limit=100&includeHostingReplyStatus=true" -> FixtureReply(200, "OK", "[]")
         path.contains("/avatar?") -> FixtureReply(404, "Not Found", "")
         else -> FixtureReply(404, "Not Found", "{}")
     }

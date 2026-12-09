@@ -25,6 +25,7 @@ import org.robolectric.annotation.Config
 import org.trustroots.android.api.DirectMessage
 import org.trustroots.android.api.HostingDetails
 import org.trustroots.android.api.HostingContext
+import org.trustroots.android.api.ConversationPage
 import org.trustroots.android.api.ConversationRecipient
 import org.trustroots.android.api.MemberSession
 import org.trustroots.android.api.MessageMember
@@ -80,6 +81,14 @@ class MessageConversationViewModelTest {
                 messagesLoaded = true,
                 currentUsername = "steady-heron",
             ).showQuickReply,
+        )
+    }
+
+    @Test
+    fun serverHostingReplyStatusCanReferToMessagesOutsideTheLoadedPage() {
+        assertTrue(
+            MessageConversationUiState(messagesLoaded = true, hasUnansweredHostingMessage = true)
+                .showQuickReply,
         )
     }
 
@@ -1010,9 +1019,9 @@ class MessageConversationViewModelTest {
             return memberHandler(memberID)
         }
 
-        override suspend fun messages(memberID: String): Result<List<DirectMessage>> {
+        override suspend fun messages(memberID: String): Result<ConversationPage> {
             messageLookups += memberID
-            return messagesHandler(memberID)
+            return messagesHandler(memberID).map { ConversationPage(it) }
         }
 
         override suspend fun hostingContext(memberID: String): Result<HostingContext> {

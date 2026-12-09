@@ -213,10 +213,10 @@ class TrustrootsMemberShellJourneysTest {
         assertEquals("the message entry resolves its member independently", 1, requests.count {
             it.path == "/api/users/mini/member-one"
         })
-        assertEquals(1, requests.count { it.path == "/api/messages/member-one?limit=100" })
+        assertEquals(1, requests.count { it.path == "/api/messages/member-one?limit=100&includeHostingReplyStatus=true" })
         assertEquals(1, requests.count { it.path == "/api/users/quiet-fox" })
         assertEquals(session.cookieHeader, requests.first { it.path == "/api/users/mini/member-one" }.cookie)
-        assertEquals(session.cookieHeader, requests.first { it.path == "/api/messages/member-one?limit=100" }.cookie)
+        assertEquals(session.cookieHeader, requests.first { it.path == "/api/messages/member-one?limit=100&includeHostingReplyStatus=true" }.cookie)
 
         requireNotNull(scenario).recreate()
         waitForText("Fictional route message")
@@ -224,7 +224,7 @@ class TrustrootsMemberShellJourneysTest {
             it.path == "/api/users/mini/member-one"
         })
         assertEquals("conversation restoration retains its loaded messages", 1, requests.count {
-            it.path == "/api/messages/member-one?limit=100"
+            it.path == "/api/messages/member-one?limit=100&includeHostingReplyStatus=true"
         })
 
         compose.onNodeWithText("View profile").performClick()
@@ -586,7 +586,7 @@ class TrustrootsMemberShellJourneysTest {
             "200 OK", """{"_id":"member-reference","username":"reference-author","displayName":"Reference Author"}""",
         )
         path.startsWith("/api/messages?") -> FixtureResponse("200 OK", "[]")
-        path == "/api/messages/member-one?limit=100" -> FixtureResponse(
+        path == "/api/messages/member-one?limit=100&includeHostingReplyStatus=true" -> FixtureResponse(
             "200 OK",
             """[{"_id":"message-one","content":"Fictional route message","userFrom":{"_id":"member-one","username":"quiet-fox","displayName":"Quiet Fox"}}]""",
         )

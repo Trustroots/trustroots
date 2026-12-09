@@ -143,8 +143,8 @@ internal class SharedMemberPilotGateway(
             val result = requireClient().conversation(active, memberId)
             if (!isCurrent(active, requestGeneration)) return@authenticated
             result.fold(
-                onSuccess = { messages ->
-                    completion(messages.map { message ->
+                onSuccess = { page ->
+                    completion(page.messages.map { message ->
                         PilotMessage(
                             id = message.id,
                             author = clean(message.sender.username ?: message.sender.displayName),

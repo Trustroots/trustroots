@@ -170,14 +170,14 @@ describe('messages api', () => {
     });
 
     expect(mockedAxios.get).toHaveBeenCalledWith('/api/messages/user-1', {
-      params: {},
+      params: { includeHostingReplyStatus: true },
     });
   });
 
   it('fetches messages for a user and extracts next pagination params', async () => {
     const messages = [generateMessage(generateClientUser())];
     mockedAxios.get.mockResolvedValueOnce({
-      data: messages,
+      data: { messages, hasUnansweredHostingMessage: true },
       headers: {
         link: '</api/messages/user-1?before=def456>; rel="next"',
       },
@@ -185,6 +185,7 @@ describe('messages api', () => {
 
     await expect(fetchMessages('user-1')).resolves.toEqual({
       messages,
+      hasUnansweredHostingMessage: true,
       nextParams: { before: 'def456' },
     });
   });

@@ -155,7 +155,7 @@ class SearchProfileAndSendTransportJourneysTest {
                     LocalTransportFixture.Response(
                         """{"_id":"fictional-recipient-id","username":"$recipient","displayName":"Fictional Recipient"}""",
                     )
-                request.method == "GET" && request.path == "/api/messages/fictional-recipient-id?limit=100" ->
+                request.method == "GET" && request.path == "/api/messages/fictional-recipient-id?limit=100&includeHostingReplyStatus=true" ->
                     LocalTransportFixture.Response("[]")
                 request.method == "POST" && request.path == "/api/messages" -> {
                     if (!allowRecovery.get()) null
@@ -182,7 +182,7 @@ class SearchProfileAndSendTransportJourneysTest {
         }
 
         compose.waitUntil(10_000) {
-            local.requests.any { it.method == "GET" && it.path == "/api/messages/fictional-recipient-id?limit=100" }
+            local.requests.any { it.method == "GET" && it.path == "/api/messages/fictional-recipient-id?limit=100&includeHostingReplyStatus=true" }
         }
         compose.onNodeWithTag("messageComposer").performTextInput(draft)
         compose.onNodeWithContentDescription("Send").assertIsEnabled().performClick()

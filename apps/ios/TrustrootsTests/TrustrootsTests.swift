@@ -119,6 +119,30 @@ final class TrustrootsTests: XCTestCase {
         XCTAssertNotNil(HostingDetailsValidation.error(guests: 101, arrival: "", departure: ""))
     }
 
+    @MainActor
+    func testHostingDescriptionKeepsLineBreaksEntitiesAndLinks() {
+        let description = TrustrootsRichText.formattedHTML(
+            #"<p>Bring bread &amp; fruit.</p><ul><li>Arrive early</li></ul><p><a href="https://example.test/arrival">Arrival instructions</a></p>"#
+        )
+        let text = String(description.characters)
+        XCTAssertTrue(text.contains("Bring bread & fruit."))
+        XCTAssertTrue(text.contains("\n"))
+        XCTAssertTrue(text.contains("Arrive early"))
+        XCTAssertTrue(text.contains("Arrival instructions"))
+        XCTAssertEqual(
+            description.runs.compactMap { $0.link },
+            [URL(string: "https://example.test/arrival")!]
+        )
+    }
+
+    func testConversationPageDecodesHostingStatusAndLegacyArrays() throws {
+        let decoder = JSONDecoder()
+        let current = Data(#"{"messages":[],"hasUnansweredHostingMessage":true}"#.utf8)
+        let legacy = Data("[]".utf8)
+        XCTAssertEqual(try decoder.decode(ConversationPage.self, from: current).hasUnansweredHostingMessage, true)
+        XCTAssertNil(try decoder.decode(ConversationPage.self, from: legacy).hasUnansweredHostingMessage)
+    }
+
     func testHostingReplyOnlyShowsForUnansweredIncomingHostingMessage() {
         let me = MiniMember(id: "member-me", username: "me", displayName: "Me")
         let them = MiniMember(id: "member-them", username: "them", displayName: "Them")

@@ -75,8 +75,8 @@ class HostingDescriptionAcknowledgementJourneyTest {
     @Test fun ordinaryMessageDoesNotLoadContextOrRequireAcknowledgement() {
         val local = startFixture { request ->
             when {
-                request.method == "GET" && request.path == "/api/mobile/v0/messages/member-host?limit=100" -> LocalTransportFixture.Response(
-                    """[{"_id":"earlier","content":"A previous visit.","userFrom":{"_id":"member-host","username":"kind-otter"},"hostingDetails":{"guests":1,"arrival":"2027-05-01"}}]""",
+                request.method == "GET" && request.path == "/api/mobile/v0/messages/member-host?limit=100&includeHostingReplyStatus=true" -> LocalTransportFixture.Response(
+                    """{"hasUnansweredHostingMessage":true,"messages":[{"_id":"earlier","content":"A previous visit.","userFrom":{"_id":"member-host","username":"kind-otter"},"hostingDetails":{"guests":1,"arrival":"2027-05-01"}}]}""",
                 )
                 request.method == "POST" && request.path == "/api/mobile/v0/messages" -> messageResponse("Hello there.")
                 request.path.contains("/avatar?") -> LocalTransportFixture.Response("", status = 404)
@@ -100,7 +100,7 @@ class HostingDescriptionAcknowledgementJourneyTest {
         val releaseHostingContext = CountDownLatch(1)
         val local = startFixture { request ->
             when {
-                request.method == "GET" && request.path == "/api/mobile/v0/messages/member-host?limit=100" -> LocalTransportFixture.Response("[]")
+                request.method == "GET" && request.path == "/api/mobile/v0/messages/member-host?limit=100&includeHostingReplyStatus=true" -> LocalTransportFixture.Response("[]")
                 request.method == "GET" && request.path == "/api/mobile/v0/messages-hosting?userTo=member-host" -> {
                     check(releaseHostingContext.await(15, TimeUnit.SECONDS))
                     LocalTransportFixture.Response(
@@ -149,7 +149,7 @@ class HostingDescriptionAcknowledgementJourneyTest {
         val posts = AtomicInteger()
         val local = startFixture { request ->
             when {
-                request.method == "GET" && request.path == "/api/mobile/v0/messages/member-host?limit=100" -> LocalTransportFixture.Response("[]")
+                request.method == "GET" && request.path == "/api/mobile/v0/messages/member-host?limit=100&includeHostingReplyStatus=true" -> LocalTransportFixture.Response("[]")
                 request.method == "GET" && request.path == "/api/mobile/v0/messages-hosting?userTo=member-host" -> {
                     val acknowledged = contextCalls.incrementAndGet() > 1
                     LocalTransportFixture.Response(
@@ -202,7 +202,7 @@ class HostingDescriptionAcknowledgementJourneyTest {
         val contextCalls = AtomicInteger()
         val local = startFixture { request ->
             when {
-                request.method == "GET" && request.path == "/api/mobile/v0/messages/member-host?limit=100" -> LocalTransportFixture.Response("[]")
+                request.method == "GET" && request.path == "/api/mobile/v0/messages/member-host?limit=100&includeHostingReplyStatus=true" -> LocalTransportFixture.Response("[]")
                 request.method == "GET" && request.path == "/api/mobile/v0/messages-hosting?userTo=member-host" -> {
                     if (contextCalls.incrementAndGet() == 1) LocalTransportFixture.Response("{}", status = 503)
                     else LocalTransportFixture.Response("""{"description":"  ","acknowledgementRequired":false}""")
@@ -263,7 +263,7 @@ class HostingDescriptionAcknowledgementJourneyTest {
                 }
             }
         }
-        compose.waitUntil(10_000) { local.requests.any { it.path == "/api/mobile/v0/messages/member-host?limit=100" } }
+        compose.waitUntil(10_000) { local.requests.any { it.path == "/api/mobile/v0/messages/member-host?limit=100&includeHostingReplyStatus=true" } }
     }
 
     private fun messageResponse(content: String) = LocalTransportFixture.Response(

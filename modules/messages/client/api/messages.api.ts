@@ -3,6 +3,7 @@ import { nextPageParams } from './pagination';
 import type {
   MarkMessagesReadRequest,
   MarkMessagesReadResponse,
+  MessageConversationPage,
   MessageMember,
   MessagePayload,
   MessageThreadSummary,
@@ -55,12 +56,17 @@ export async function fetchThreads(
 export async function fetchMessages(
   userId: string,
   params: RequestParams = {},
-): Promise<{ messages: Message[]; nextParams?: PageParams }> {
-  const { data: messages, nextParams } = await fetchWithNextParams<Message[]>(
-    `/api/messages/${userId}`,
-    params,
-  );
-  return { messages, nextParams };
+): Promise<{
+  messages: Message[];
+  hasUnansweredHostingMessage?: boolean;
+  nextParams?: PageParams;
+}> {
+  const { data, nextParams } = await fetchWithNextParams<
+    MessageConversationPage | Message[]
+  >(`/api/messages/${userId}`, { ...params, includeHostingReplyStatus: true });
+  return Array.isArray(data)
+    ? { messages: data, nextParams }
+    : { ...data, nextParams };
 }
 
 export async function fetchHostingContext(

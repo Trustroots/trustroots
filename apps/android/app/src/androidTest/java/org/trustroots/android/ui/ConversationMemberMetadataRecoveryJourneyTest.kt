@@ -46,7 +46,7 @@ class ConversationMemberMetadataRecoveryJourneyTest {
                         )
                     }
                 }
-                request.method == "GET" && request.path == "/api/messages/member-id?limit=100" ->
+                request.method == "GET" && request.path == "/api/messages/member-id?limit=100&includeHostingReplyStatus=true" ->
                     LocalTransportFixture.Response("[]")
                 else -> LocalTransportFixture.Response("{}", status = 404)
             }
@@ -81,6 +81,6 @@ class ConversationMemberMetadataRecoveryJourneyTest {
         compose.onNodeWithTag("messageComposer").assertIsEnabled()
         compose.onNodeWithText("View profile").assertDoesNotExist()
         compose.onNodeWithTag("conversationRetry").assertDoesNotExist()
-        assertEquals(1, local.requests.count { it.path == "/api/messages/member-id?limit=100" })
+        assertEquals(1, local.requests.count { it.path == "/api/messages/member-id?limit=100&includeHostingReplyStatus=true" })
     }
 }

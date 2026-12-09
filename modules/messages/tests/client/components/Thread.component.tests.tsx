@@ -1287,17 +1287,10 @@ describe('<Thread>', () => {
       );
     });
 
-    it('keeps shortcuts visible when an ordinary incoming message follows a hosting message', async () => {
+    it('shows shortcuts when the server reports an unanswered request outside the loaded page', async () => {
       api.messages.fetchMessages.mockReset().mockResolvedValueOnce({
-        messages: [
-          createMessage(otherUser, {
-            created: '2026-06-05T12:00:00.000Z',
-            hostingDetails: { guests: 1 },
-          }),
-          createMessage(otherUser, {
-            created: '2026-06-06T12:00:00.000Z',
-          }),
-        ],
+        messages: [createMessage(otherUser)],
+        hasUnansweredHostingMessage: true,
       });
       render(<Thread user={me} profileMinimumLength={0} />);
       expect(await screen.findByTestId('quick-reply')).toBeInTheDocument();

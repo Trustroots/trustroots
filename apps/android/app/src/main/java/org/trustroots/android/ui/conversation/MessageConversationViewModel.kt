@@ -11,6 +11,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.trustroots.android.api.ConversationPage
 import org.trustroots.android.api.ConversationRecipient
 import org.trustroots.android.api.DirectMessage
 import org.trustroots.android.api.HostingContext
@@ -31,7 +32,7 @@ internal interface MessageConversationRepository {
     fun updateSession(session: MemberSession): Boolean = false
     fun updateApi(api: MobileApiClient): Boolean = false
     suspend fun member(memberID: String): Result<ConversationRecipient>
-    suspend fun messages(memberID: String): Result<List<DirectMessage>>
+    suspend fun messages(memberID: String): Result<ConversationPage>
     suspend fun hostingContext(memberID: String): Result<HostingContext> =
         Result.failure(UnsupportedOperationException("Hosting context is unavailable."))
     suspend fun send(
@@ -96,6 +97,7 @@ internal data class MessageConversationUiState(
     val failure: UiFailure? = null,
     val pendingSessionInvalidation: ConversationSessionInvalidation? = null,
     val currentUsername: String = "",
+    val hasUnansweredHostingMessage: Boolean? = null,
     val hostingMode: Boolean = false,
     val hostingDescription: String = "",
     val hostingContextLoaded: Boolean = false,
@@ -111,7 +113,7 @@ internal data class MessageConversationUiState(
     val showQuickReply: Boolean
         get() {
             if (!messagesLoaded || loadFailed || failure != null) return false
-            return messages
+            return hasUnansweredHostingMessage ?: messages
                 .takeWhile { it.sender.username != currentUsername }
                 .any { it.hostingDetails != null }
         }
@@ -267,12 +269,13 @@ internal class MessageConversationViewModel(
             if (error != null) {
                 fail(error, UiFailureFallback.LOAD_CONVERSATION)
             } else {
-                val loadedMessages = messageResult.getOrThrow()
+                val page = messageResult.getOrThrow()
                 mutableState.update {
                     val messagesAddedWhileLoading = it.messages.filterNot { message -> message.id in messageIDsAtLoadStart }
                     val addedIDs = messagesAddedWhileLoading.mapTo(mutableSetOf()) { message -> message.id }
                     it.copy(
-                        messages = messagesAddedWhileLoading + loadedMessages.filterNot { message -> message.id in addedIDs },
+                        messages = messagesAddedWhileLoading + page.messages.filterNot { message -> message.id in addedIDs },
+                        hasUnansweredHostingMessage = if (messagesAddedWhileLoading.isEmpty()) page.hasUnansweredHostingMessage else false,
                         isLoading = false,
                         messagesLoaded = true,
                         loadFailed = false,
@@ -331,6 +334,7 @@ internal class MessageConversationViewModel(
                         messages = listOf(message) + it.messages,
                         isSending = false,
                         lastSentMessageID = message.id,
+                        hasUnansweredHostingMessage = false,
                         failure = null,
                     )
                     if (!fromComposer) return@update sent

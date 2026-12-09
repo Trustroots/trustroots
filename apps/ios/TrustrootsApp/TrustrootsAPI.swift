@@ -789,6 +789,25 @@ enum HostingDetailsValidation {
     }
 }
 
+struct ConversationPage: Decodable {
+    let messages: [DirectMessage]
+    let hasUnansweredHostingMessage: Bool?
+
+    private enum CodingKeys: String, CodingKey {
+        case messages, hasUnansweredHostingMessage
+    }
+
+    init(from decoder: Decoder) throws {
+        if let page = try? decoder.container(keyedBy: CodingKeys.self) {
+            messages = try page.decode([DirectMessage].self, forKey: .messages)
+            hasUnansweredHostingMessage = try page.decode(Bool.self, forKey: .hasUnansweredHostingMessage)
+        } else {
+            messages = try decoder.singleValueContainer().decode([DirectMessage].self)
+            hasUnansweredHostingMessage = nil
+        }
+    }
+}
+
 struct HostingReplyPolicy {
     static func shouldShow(messages: [DirectMessage], username: String?) -> Bool {
         guard let username else { return false }
@@ -1905,6 +1924,18 @@ final class TrustrootsAPI {
             queryItems: [
                 URLQueryItem(name: "limit", value: "30"),
                 URLQueryItem(name: "markRead", value: String(markRead)),
+            ]
+        )
+    }
+
+    func conversationPage(serverURLString: String, memberID: String) async throws -> ConversationPage {
+        try await get(
+            serverURLString: serverURLString,
+            path: "api/mobile/v0/messages/\(memberID)",
+            queryItems: [
+                URLQueryItem(name: "limit", value: "30"),
+                URLQueryItem(name: "markRead", value: "true"),
+                URLQueryItem(name: "includeHostingReplyStatus", value: "true"),
             ]
         )
     }

@@ -83,7 +83,7 @@ class SharedMemberPilotJourneyTest {
                 request.path == "/api/mobile/v0/profiles/quiet-fox" -> LocalTransportFixture.Response(
                     """{"profile":{"_id":"member-fox","username":"quiet-fox","displayName":"Quiet Fox","tagline":"A fictional neighbour.","location":"Porto","description":"A friendly fictional profile."}}""",
                 )
-                request.path == "/api/mobile/v0/messages/member-fox?limit=100" -> LocalTransportFixture.Response(
+                request.path == "/api/mobile/v0/messages/member-fox?limit=100&includeHostingReplyStatus=true" -> LocalTransportFixture.Response(
                     """[{"_id":"message-fox","content":"A fictional question.","created":"${Instant.parse("2025-03-04T05:06:07Z")}","userFrom":{"_id":"member-fox","username":"quiet-fox","displayName":"Quiet Fox"}}]""",
                 )
                 request.method == "POST" && request.path == "/api/mobile/v0/messages" -> {

@@ -1,5 +1,6 @@
 import SwiftUI
 import TrustrootsShared
+import UIKit
 
 struct MemberProfileView: View {
     @Environment(\.dismiss) private var dismiss
@@ -916,6 +917,22 @@ private extension String {
 }
 
 enum TrustrootsRichText {
+    @MainActor
+    static func formattedHTML(_ markup: String) -> AttributedString {
+        guard let html = try? NSMutableAttributedString(
+            data: Data(markup.utf8),
+            options: [
+                .documentType: NSAttributedString.DocumentType.html,
+                .characterEncoding: String.Encoding.utf8.rawValue,
+            ],
+            documentAttributes: nil
+        ) else { return AttributedString(plainText(markup)) }
+
+        // Let SwiftUI choose colours for the current appearance.
+        html.removeAttribute(.foregroundColor, range: NSRange(location: 0, length: html.length))
+        return AttributedString(html)
+    }
+
     static func plainText(_ value: String) -> String {
         value.replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: [.regularExpression, .caseInsensitive])
             .replacingOccurrences(of: "</p>", with: "\n", options: [.caseInsensitive])

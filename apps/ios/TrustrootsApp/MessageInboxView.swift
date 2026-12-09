@@ -264,6 +264,8 @@ struct ConversationView: View {
     @State private var hostingArrival = ""
     @State private var hostingDeparture = ""
     @State private var hostingContext: HostingContext?
+    @State private var hostingDescription = AttributedString()
+    @State private var hasUnansweredHostingMessage: Bool?
     @State private var hostingContextError: String?
     @State private var acknowledged = false
     @State private var contextRequest = UUID()
@@ -291,7 +293,8 @@ struct ConversationView: View {
             canShareExperience: experienceAction?.canShare == true,
             hostingLabel: hostingMode ? "Edit hosting details" : "Add hosting details",
             hostingReady: !hostingMode || hostingReady,
-            showHostingReplies: HostingReplyPolicy.shouldShow(messages: messages, username: key?.username),
+            showHostingReplies: hasUnansweredHostingMessage ??
+                HostingReplyPolicy.shouldShow(messages: messages, username: key?.username),
             onEditHosting: {
                 hostingMode = true
                 editingHosting = true
@@ -338,6 +341,7 @@ struct ConversationView: View {
         .task(id: key) {
             guard let key else { return }
             resetHosting()
+            hasUnansweredHostingMessage = nil
             editingHosting = false
             draft = drafts.load(key)
             await loadConversation(for: key)
@@ -347,7 +351,7 @@ struct ConversationView: View {
                 Form {
                     if let hostingContext {
                         Section {
-                            Text(hostingContext.description.plainText)
+                            Text(hostingDescription)
                             Text("Please read the host’s description before sharing your visit details.")
                             if hostingContext.acknowledgementRequired {
                                 Toggle("I have read this host’s hosting description and requirements.", isOn: $acknowledged)
@@ -433,12 +437,13 @@ struct ConversationView: View {
         }
 
         do {
-            let loaded = try await api.conversation(serverURLString: key.server, memberID: key.recipientID)
+            let page = try await api.conversationPage(serverURLString: key.server, memberID: key.recipientID)
             guard !Task.isCancelled, draftKey == key else { return }
-            messages = loaded
+            messages = page.messages
+            hasUnansweredHostingMessage = page.hasUnansweredHostingMessage
             try? await api.markMessagesRead(
                 serverURLString: key.server,
-                messageIDs: loaded.filter { !$0.isFrom(username: key.username) }.map(\.id)
+                messageIDs: page.messages.filter { !$0.isFrom(username: key.username) }.map(\.id)
             )
             let experience = try? await api.conversationExperience(
                 serverURLString: key.server,
@@ -488,6 +493,7 @@ struct ConversationView: View {
             guard !Task.isCancelled, draftKey == key, hostingMode else { return }
             if context != hostingContext { acknowledged = false }
             hostingContext = context
+            hostingDescription = TrustrootsRichText.formattedHTML(context.description)
         } catch {
             guard !Task.isCancelled, draftKey == key, hostingMode else { return }
             hostingContext = nil
@@ -515,6 +521,7 @@ struct ConversationView: View {
             guard draftKey == key else { return }
             messages.removeAll { $0.id == sent.id }
             messages.insert(sent, at: 0)
+            hasUnansweredHostingMessage = false
             if quickReply == nil {
                 draft = ""
                 storeDraft("", for: key)

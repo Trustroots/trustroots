@@ -25,6 +25,11 @@ export interface HostingDetails {
   departure?: string;
 }
 
+export interface MessageConversationPage<Message = MessagePayload> {
+  messages: Message[];
+  hasUnansweredHostingMessage: boolean;
+}
+
 export interface MessageHostingContext {
   description: string;
   acknowledgementRequired: boolean;

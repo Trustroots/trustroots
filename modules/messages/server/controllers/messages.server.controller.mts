@@ -31,6 +31,7 @@ import type {
   MessageThreadSummary,
   HostingDetails,
   MessageHostingContext,
+  MessageConversationPage,
 } from '../../shared/messages.js';
 import { parseHostingDetails } from '../services/hosting-details.server.service.mts';
 import type { MessageRecord } from '../models/message.server.model.mts';
@@ -110,6 +111,7 @@ interface MessageEndpointModel {
       userTo?: ObjectIdInput;
     },
   ): MessageEndpointDocument;
+  findOne(query: object): QueryResult<MessageEndpointDocument | null>;
   distinct(field: string, query: object): Promise<Types.ObjectId[]>;
   exists(query: object): Promise<{ _id: Types.ObjectId } | null>;
   find(query: object): QueryResult<MessageEndpointDocument[]>;
@@ -161,6 +163,7 @@ interface ControllerRequest {
   headers?: Record<string, string | string[] | undefined>;
   ip?: string;
   messages?: object[];
+  hasUnansweredHostingMessage?: boolean;
   method?: string;
   params?: Record<string, string | string[] | undefined>;
 }
@@ -205,6 +208,7 @@ type MessageResponseBody =
   | { content: string }
   | { metInRealLife: boolean }
   | MessageHostingContext
+  | MessageConversationPage<ReturnType<typeof prepareMessageResponse>>
   | ReturnType<typeof prepareMarkReadResponse>;
 type ClientThreadSummary = MessageThreadSummary<
   Types.ObjectId | string,
@@ -841,7 +845,13 @@ service.thread = function (req, res) {
   const messages = sanitizeMessages(
     req.messages as MessageEndpointRecord[] | undefined,
   );
-  res.json(messages.map(prepareMessageResponse));
+  const payload = messages.map(prepareMessageResponse);
+  const { hasUnansweredHostingMessage } = req;
+  return res.json(
+    hasUnansweredHostingMessage === undefined
+      ? payload
+      : { messages: payload, hasUnansweredHostingMessage },
+  );
 };
 
 function conversationQuery(
@@ -861,6 +871,33 @@ function conversationQuery(
     },
     user,
   );
+}
+
+async function hasUnansweredHostingMessage(
+  user: MessageUser,
+  otherUserId: string,
+) {
+  // Ordinary incoming messages neither answer nor supersede a hosting request.
+  const latest = await Message.findOne(
+    excludeBlockedUsers(
+      {
+        $or: [
+          { userFrom: user._id, userTo: otherUserId },
+          {
+            userFrom: otherUserId,
+            userTo: user._id,
+            shadowHidden: { $ne: true },
+            hostingDetails: { $exists: true },
+          },
+        ],
+      },
+      user,
+    ),
+  )
+    .sort({ created: -1, _id: -1 })
+    .select('userFrom')
+    .exec();
+  return latest?.userFrom.equals(user._id) === false;
 }
 
 /** Read or update the authenticated member's private conversation marker. */
@@ -932,7 +969,7 @@ service.threadByUser = function (
     {
       page: query.page || 1,
       limit: query.limit || 20,
-      sort: '-created',
+      sort: { created: -1, _id: -1 },
       select: messageFields,
       populate: userMiniService.miniUserPopulate('userFrom userTo'),
     },
@@ -957,7 +994,14 @@ service.threadByUser = function (
           );
         }
         req.messages = data.docs!;
-        next();
+        if (query.includeHostingReplyStatus !== 'true') return next();
+        return hasUnansweredHostingMessage(user, userId).then(
+          hasUnanswered => {
+            req.hasUnansweredHostingMessage = hasUnanswered;
+            next();
+          },
+          error => errorService.sendBadRequest(res, error),
+        );
       };
       if (!markThreadRead) {
         return continueWithMessages();

@@ -117,6 +117,10 @@ data class MessageThread(
 
 data class HostingDetails(val guests: Int, val arrival: String? = null, val departure: String? = null)
 data class HostingContext(val description: String, val acknowledgementRequired: Boolean)
+data class ConversationPage(
+    val messages: List<DirectMessage>,
+    val hasUnansweredHostingMessage: Boolean? = null,
+)
 data class DirectMessage(
     val id: String,
     val content: String,
@@ -760,13 +764,21 @@ class MobileApiClient(
             }
         }
 
-    suspend fun conversation(session: MemberSession, memberID: String): Result<List<DirectMessage>> =
+    suspend fun conversation(session: MemberSession, memberID: String): Result<ConversationPage> =
         withContext(Dispatchers.IO) {
             runCatching {
-                parseMessages(JSONArray(jsonRequest(
-                    "/api/messages/${encode(memberID)}?limit=100", "GET",
+                val response = jsonRequest(
+                    "/api/messages/${encode(memberID)}?limit=100&includeHostingReplyStatus=true", "GET",
                     session = session,
-                ).body))
+                )
+                when (val page = org.json.JSONTokener(response.body).nextValue()) {
+                    is JSONArray -> ConversationPage(parseMessages(page))
+                    is JSONObject -> ConversationPage(
+                        parseMessages(page.getJSONArray("messages")),
+                        page.getBoolean("hasUnansweredHostingMessage"),
+                    )
+                    else -> throw org.json.JSONException("Invalid conversation page")
+                }
             }
         }
 

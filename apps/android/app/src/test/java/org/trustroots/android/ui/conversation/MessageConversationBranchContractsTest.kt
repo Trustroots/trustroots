@@ -18,6 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.trustroots.android.api.DirectMessage
 import org.trustroots.android.api.HostingDetails
+import org.trustroots.android.api.ConversationPage
 import org.trustroots.android.api.ConversationRecipient
 import org.trustroots.android.api.MemberSession
 import org.trustroots.android.api.MessageMember
@@ -95,9 +96,9 @@ class MessageConversationBranchContractsTest {
             return Result.success(recipient)
         }
 
-        override suspend fun messages(memberID: String): Result<List<DirectMessage>> {
+        override suspend fun messages(memberID: String): Result<ConversationPage> {
             messageLookups++
-            return messageHandler()
+            return messageHandler().map { ConversationPage(it) }
         }
 
         override suspend fun send(

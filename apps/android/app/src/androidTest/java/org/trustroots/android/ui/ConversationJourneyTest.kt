@@ -71,7 +71,7 @@ class ConversationJourneyTest {
         }
         LocalTransportFixture { request ->
             when {
-                request.path == "/api/messages/member-one?limit=100" -> LocalTransportFixture.Response(messages)
+                request.path == "/api/messages/member-one?limit=100&includeHostingReplyStatus=true" -> LocalTransportFixture.Response(messages)
                 request.path == "/api/users/mini/member-one" -> LocalTransportFixture.Response("""{"_id":"member-one","username":"quiet-fox","displayName":"Quiet Fox"}""")
                 else -> LocalTransportFixture.Response("[]")
             }
@@ -121,7 +121,7 @@ class ConversationJourneyTest {
                 request.method == "POST" && request.path == "/api/messages" -> LocalTransportFixture.Response(
                     """{"_id":"sent-note","content":"My new fictional note","userFrom":{"_id":"self","username":"steady-heron"}}""",
                 )
-                request.path == "/api/messages/member-one?limit=100" -> LocalTransportFixture.Response(messages)
+                request.path == "/api/messages/member-one?limit=100&includeHostingReplyStatus=true" -> LocalTransportFixture.Response(messages)
                 request.path == "/api/users/mini/member-one" -> LocalTransportFixture.Response(
                     """{"_id":"member-one","username":"quiet-fox","displayName":"Quiet Fox"}""",
                 )
@@ -165,7 +165,7 @@ class ConversationJourneyTest {
             when {
                 request.method == "GET" && request.path == "/api/messages?page=1&limit=50" ->
                     LocalTransportFixture.Response("[]")
-                request.method == "GET" && request.path == "/api/messages/member-one?limit=100" ->
+                request.method == "GET" && request.path == "/api/messages/member-one?limit=100&includeHostingReplyStatus=true" ->
                     LocalTransportFixture.Response("[]")
                 request.method == "GET" && request.path == "/api/users/mini/member-one" ->
                     LocalTransportFixture.Response("""{"_id":"member-one","username":"quiet-fox","displayName":"Quiet Fox"}""")

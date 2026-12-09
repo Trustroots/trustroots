@@ -573,7 +573,8 @@ Expired offers and incoming shadow-hidden history SHALL be ignored.
 ### Requirement: Contextual hosting replies
 
 Hosting reply shortcuts SHALL appear only when an incoming hosting message exists
-after the member's latest outgoing message. Shortcuts SHALL send ordinary messages
+after the member's latest outgoing message, even when the hosting message is
+outside the loaded page. Shortcuts SHALL send ordinary messages
 using the existing yes/no hosting reply format, without creating booking status.
 
 #### Scenario: Member starts a conversation or waits for a response

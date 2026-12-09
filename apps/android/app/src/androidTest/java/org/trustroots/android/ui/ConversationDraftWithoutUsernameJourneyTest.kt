@@ -53,7 +53,7 @@ class ConversationDraftWithoutUsernameJourneyTest {
                     LocalTransportFixture.Response(
                         """{"_id":"$memberID","displayName":"Fictional Member"}""",
                     )
-                request.method == "GET" && request.path == "/api/messages/$memberID?limit=100" ->
+                request.method == "GET" && request.path == "/api/messages/$memberID?limit=100&includeHostingReplyStatus=true" ->
                     LocalTransportFixture.Response("[]")
                 request.method == "GET" && request.path.contains("/avatar?") ->
                     LocalTransportFixture.Response("", status = 404)
@@ -77,7 +77,7 @@ class ConversationDraftWithoutUsernameJourneyTest {
 
         compose.waitUntil(10_000) {
             apiFixture.requests.any {
-                it.method == "GET" && it.path == "/api/messages/$memberID?limit=100"
+                it.method == "GET" && it.path == "/api/messages/$memberID?limit=100&includeHostingReplyStatus=true"
             }
         }
         compose.onNodeWithTag("messageComposer").assert(
@@ -100,12 +100,12 @@ class ConversationDraftWithoutUsernameJourneyTest {
         assertEquals(editedDraft, preferences.getString(draftKey, null))
         assertEquals(0, invalidations.get())
         assertEquals(
-            listOf("/api/messages/$memberID?limit=100"),
+            listOf("/api/messages/$memberID?limit=100&includeHostingReplyStatus=true"),
             apiFixture.requests.filter { it.path.startsWith("/api/messages/") }.map { it.path },
         )
         assertEquals(
             session.cookieHeader,
-            apiFixture.requests.single { it.path == "/api/messages/$memberID?limit=100" }.cookie,
+            apiFixture.requests.single { it.path == "/api/messages/$memberID?limit=100&includeHostingReplyStatus=true" }.cookie,
         )
     }
 }

@@ -169,6 +169,7 @@ export default function Thread({
   const [failedToLoad, setFailedToLoad] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [hostingReplyStatus, setHostingReplyStatus] = useState<boolean>();
   const [hostingContext, setHostingContext] = useState<HostingContext | null>(
     null,
   );
@@ -197,7 +198,8 @@ export default function Thread({
       message.hostingDetails !== undefined &&
       (!latestOutgoingTime || message.created > latestOutgoingTime),
   );
-  const showQuickReply = showReply && hasUnansweredHostingMessage;
+  const showQuickReply =
+    showReply && (hostingReplyStatus ?? hasUnansweredHostingMessage);
 
   const isExtraSmall = useMediaQuery('(max-width: 767px)');
 
@@ -317,9 +319,9 @@ export default function Thread({
       }
       setRemoved(userRemoved);
 
-      const { messages, nextParams } = await api.messages.fetchMessages(
-        otherUser._id,
-      );
+      const { messages, nextParams, hasUnansweredHostingMessage } =
+        await api.messages.fetchMessages(otherUser._id);
+      setHostingReplyStatus(hasUnansweredHostingMessage);
       setOtherUser(otherUser);
       const sortedMessages = messages.sort((a, b) =>
         a.created.localeCompare(b.created),
@@ -423,6 +425,7 @@ export default function Thread({
     // Append in thread the formatted message we got as a response from API
     const { data: message } = apiResponse;
     setMessages(messages => [...messages, message]);
+    setHostingReplyStatus(false);
     if (hostingDetails) {
       setHostingContext(context =>
         context ? { ...context, acknowledgementRequired: false } : context,

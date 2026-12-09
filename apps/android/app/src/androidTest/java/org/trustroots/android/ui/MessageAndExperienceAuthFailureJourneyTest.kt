@@ -82,7 +82,7 @@ class MessageAndExperienceAuthFailureJourneyTest {
                     LocalTransportFixture.Response(
                         """{"_id":"$recipientID","username":"$recipient","displayName":"Fictional Recipient"}""",
                     )
-                request.method == "GET" && request.path == "/api/messages/$recipientID?limit=100" ->
+                request.method == "GET" && request.path == "/api/messages/$recipientID?limit=100&includeHostingReplyStatus=true" ->
                     LocalTransportFixture.Response("[]")
                 request.method == "POST" && request.path == "/api/messages" ->
                     LocalTransportFixture.Response(
@@ -107,7 +107,7 @@ class MessageAndExperienceAuthFailureJourneyTest {
 
         val enabledComposer = hasTestTag("messageComposer") and isEnabled()
         compose.waitUntil(10_000) {
-            apiFixture.requests.any { it.method == "GET" && it.path == "/api/messages/$recipientID?limit=100" } &&
+            apiFixture.requests.any { it.method == "GET" && it.path == "/api/messages/$recipientID?limit=100&includeHostingReplyStatus=true" } &&
                 compose.onAllNodes(enabledComposer).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNode(enabledComposer).performSemanticsAction(SemanticsActions.SetText) {
