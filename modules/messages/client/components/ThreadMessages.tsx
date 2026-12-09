@@ -39,15 +39,19 @@ export default function ThreadMessages({
   const { t, i18n } = useTranslation('messages');
   return (
     <InfiniteMessages component={MessagesContainer} onFetchMore={onFetchMore}>
-      <Alert intent="warning" role="note">
-        <strong>{t('Safety note:')}</strong>{' '}
-        {t(
-          'Trustroots will never ask you for your ID, credit card details, or payment of any kind.',
-        )}{' '}
-        {t(
-          'Asking for payment breaks our community rules. Never share credit card details with other members. We discourage hosts and guests from requesting ID or passports. If you agree to a check, do it in person and avoid making or keeping digital copies.',
-        )}
-      </Alert>
+      <details className="tw:mb-3">
+        <summary className="tw:w-fit tw:cursor-pointer tw:text-sm">
+          {t('Safety note')}
+        </summary>
+        <Alert intent="warning" role="note" className="tw:mt-2">
+          {t(
+            'Trustroots will never ask you for your ID, credit card details, or payment of any kind.',
+          )}{' '}
+          {t(
+            'Asking for payment breaks our community rules. Never share credit card details with other members. We discourage hosts and guests from requesting ID or passports. If you agree to a check, do it in person and avoid making or keeping digital copies.',
+          )}
+        </Alert>
+      </details>
       {isExtraSmall && otherUser.username && (
         <div className="message">
           <div className="message-recipient panel panel-default">

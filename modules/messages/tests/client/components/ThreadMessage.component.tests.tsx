@@ -170,7 +170,7 @@ describe('<ThreadMessage />', function () {
     );
   });
 
-  it('renders hosting guest count and date-only dates without inventing a time zone', () => {
+  it('shows arrival, stay length and recorded acknowledgement in the hosting summary', () => {
     const { container } = render(
       <ThreadMessage
         user={me}
@@ -181,6 +181,7 @@ describe('<ThreadMessage />', function () {
           content: '<p>A fictional stay request</p>',
           userTo: me,
           userFrom: me,
+          hostingDescriptionAcknowledged: true,
           hostingDetails: {
             guests: 2,
             arrival: '2026-08-10',
@@ -192,17 +193,10 @@ describe('<ThreadMessage />', function () {
 
     const details = container.querySelector('.message-hosting-details');
     expect(details).toHaveTextContent('Guests: 2');
+    expect(details).toHaveTextContent('Arrival: 10-08-2026');
+    expect(details).toHaveTextContent('Stay: 3 days');
     expect(details).toHaveTextContent(
-      new Intl.DateTimeFormat(undefined, {
-        dateStyle: 'medium',
-        timeZone: 'UTC',
-      }).format(new Date('2026-08-10T00:00:00.000Z')),
-    );
-    expect(details).toHaveTextContent(
-      new Intl.DateTimeFormat(undefined, {
-        dateStyle: 'medium',
-        timeZone: 'UTC',
-      }).format(new Date('2026-08-13T00:00:00.000Z')),
+      'Sender confirmed they read the hosting description.',
     );
   });
 

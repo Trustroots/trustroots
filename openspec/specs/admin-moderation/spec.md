@@ -1701,3 +1701,13 @@ The system SHALL verify admin passkey confirmations for the current MFA-verified
 
 - **WHEN** a sign-in passkey challenge is submitted for admin confirmation or an admin passkey challenge is submitted for sign-in
 - **THEN** the verification fails
+
+### Requirement: Hosting details in admin conversation inspection
+
+The admin Messages view SHALL show the same hosting guest count, arrival date,
+stay length and recorded acknowledgement as the participants' conversation.
+
+#### Scenario: An authorised reviewer opens a hosting conversation
+
+- **WHEN** an authorised reviewer inspects a conversation containing a hosting message
+- **THEN** the bubble includes the hosting details and any recorded acknowledgement

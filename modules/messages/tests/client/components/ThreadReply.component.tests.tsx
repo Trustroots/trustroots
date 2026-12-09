@@ -71,6 +71,9 @@ describe('<ThreadReply>', () => {
     );
     const editor = getByRole('textbox');
     fireEvent.click(getByRole('checkbox', { name: 'Add hosting details' }));
+    fireEvent.change(getByRole('textbox', { name: 'Arrival' }), {
+      target: { value: '' },
+    });
     fireEvent.change(editor, {
       target: { value: 'A fictional opening message.' },
     });
@@ -97,68 +100,61 @@ describe('<ThreadReply>', () => {
     fireEvent.click(getByRole('checkbox', { name: 'Add hosting details' }));
     expect(getByRole('spinbutton', { name: 'Guests' })).toHaveValue(1);
   });
-  it('sends hosting details with unknown dates and blocks partial or reversed ranges', async () => {
+  it('defaults arrival two local calendar days ahead and validates stay details', async () => {
     const onSend: OnSend = vi.fn().mockResolvedValue(true);
-    const { getByRole, unmount } = render(
-      <ThreadReply
-        hostingContext={{ description: '', acknowledgementRequired: false }}
-        onSend={onSend}
-      />,
-    );
-    fireEvent.click(getByRole('checkbox', { name: 'Add hosting details' }));
-    fireEvent.change(getByRole('textbox'), {
-      target: { value: 'A fictional request with dates not decided.' },
-    });
-    fireEvent.click(getByRole('button', { name: /Send/ }));
-    await waitFor(() =>
-      expect(onSend).toHaveBeenCalledWith(
-        'A fictional request with dates not decided.',
-        { guests: 1 },
-        undefined,
-      ),
-    );
-    unmount();
+    vi.setSystemTime(new Date(2028, 1, 27, 23, 30));
+    try {
+      const { getByRole } = render(
+        <ThreadReply
+          hostingContext={{ description: '', acknowledgementRequired: false }}
+          onSend={onSend}
+        />,
+      );
+      const editor = getByRole('textbox');
+      fireEvent.click(getByRole('checkbox', { name: 'Add hosting details' }));
+      fireEvent.change(editor, {
+        target: { value: 'A fictional dated request.' },
+      });
+      const arrival = getByRole('textbox', { name: 'Arrival' });
+      const days = getByRole('spinbutton', { name: 'Days' });
+      const guests = getByRole('spinbutton', { name: 'Guests' });
+      const send = getByRole('button', { name: /Send/ });
+      expect(arrival).toHaveValue('29-02-2028');
+      expect(send).toBeDisabled();
 
-    const onSendRange: OnSend = vi.fn().mockResolvedValue(true);
-    const range = render(
-      <ThreadReply
-        hostingContext={{ description: '', acknowledgementRequired: false }}
-        onSend={onSendRange}
-      />,
-    );
-    fireEvent.click(
-      range.getByRole('checkbox', { name: 'Add hosting details' }),
-    );
-    fireEvent.change(range.getByRole('textbox'), {
-      target: { value: 'A fictional dated request.' },
-    });
-    const arrivalInput = range.getByLabelText('Arrival (optional)');
-    Object.defineProperty(arrivalInput, 'value', {
-      configurable: true,
-      get: () => '0000-01-01',
-    });
-    fireEvent.change(arrivalInput);
-    expect(range.getByRole('button', { name: /Send/ })).toBeDisabled();
-    Reflect.deleteProperty(arrivalInput, 'value');
-    fireEvent.change(range.getByLabelText('Arrival (optional)'), {
-      target: { value: '2026-08-10' },
-    });
-    expect(range.getByRole('button', { name: /Send/ })).toBeDisabled();
-    fireEvent.change(range.getByLabelText('Departure (optional)'), {
-      target: { value: '2026-08-09' },
-    });
-    expect(range.getByRole('button', { name: /Send/ })).toBeDisabled();
-    fireEvent.change(range.getByLabelText('Departure (optional)'), {
-      target: { value: '2026-08-13' },
-    });
-    fireEvent.change(range.getByLabelText('Guests'), {
-      target: { value: '101' },
-    });
-    expect(range.getByRole('button', { name: /Send/ })).toBeDisabled();
-    fireEvent.change(range.getByLabelText('Guests'), {
-      target: { value: '2' },
-    });
-    expect(range.getByRole('button', { name: /Send/ })).toBeEnabled();
+      const invalidDates = [
+        ['29-02-2028', '0'],
+        ['29-02-2028', '1.5'],
+        ['29-02-2028', '9007199254740992'],
+        ['29-02-2028', '9007199254740991'],
+        ['2028-02-29', '2'],
+        ['01-01-0000', '2'],
+        ['01-13-2028', '2'],
+        ['31-02-2028', '2'],
+        ['31-12-9999', '1'],
+        ['', '2'],
+      ];
+      for (const [arrivalValue, daysValue] of invalidDates) {
+        fireEvent.change(arrival, { target: { value: arrivalValue } });
+        fireEvent.change(days, { target: { value: daysValue } });
+        expect(send).toBeDisabled();
+      }
+
+      fireEvent.change(arrival, { target: { value: '29-02-2028' } });
+      fireEvent.change(guests, { target: { value: '101' } });
+      expect(send).toBeDisabled();
+      fireEvent.change(guests, { target: { value: '2' } });
+      fireEvent.click(send);
+      await waitFor(() =>
+        expect(onSend).toHaveBeenCalledWith(
+          'A fictional dated request.',
+          { guests: 2, arrival: '2028-02-29', departure: '2028-03-02' },
+          undefined,
+        ),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps the retry control safe when no retry callback is provided', () => {

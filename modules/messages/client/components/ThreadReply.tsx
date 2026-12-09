@@ -11,6 +11,10 @@ import {
 } from '../api/messages.api';
 import RichText from '@/modules/core/client/components/RichText';
 import MessageBubble from './MessageBubble';
+import {
+  defaultHostingArrival,
+  hostingDateRange,
+} from '../utils/hosting-dates';
 
 type ThreadReplyProps = {
   onSend: (
@@ -55,35 +59,21 @@ export default function ThreadReply({
   const editButton = useRef<HTMLButtonElement>(null);
   const [hostingMode, setHostingMode] = useState(false);
   const [guests, setGuests] = useState(1);
-  const [arrival, setArrival] = useState('');
-  const [departure, setDeparture] = useState('');
+  const [arrival, setArrival] = useState<string | null>(null);
+  const [days, setDays] = useState('');
   const [hostingDescriptionAcknowledged, setHostingDescriptionAcknowledged] =
     useState(false);
 
   function toggleHostingMode(enabled: boolean) {
     setHostingMode(enabled);
+    if (enabled && arrival === null) setArrival(defaultHostingArrival());
     setHostingDescriptionAcknowledged(false);
     onHostingModeChange(enabled);
   }
 
-  function validCalendarDate(value: string): boolean {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-    const [year, month, day] = value.split('-').map(Number);
-    if (year < 1) return false;
-    const date = new Date(0);
-    date.setUTCFullYear(year, month - 1, day);
-    return (
-      date.getUTCFullYear() === year &&
-      date.getUTCMonth() === month - 1 &&
-      date.getUTCDate() === day
-    );
-  }
-
-  const datesValid =
-    (!arrival && !departure) ||
-    (validCalendarDate(arrival) &&
-      validCalendarDate(departure) &&
-      departure > arrival);
+  const arrivalInput = arrival ?? '';
+  const dates = hostingDateRange(arrivalInput, days);
+  const datesValid = (!arrivalInput && !days) || dates !== undefined;
   const guestsValid = Number.isInteger(guests) && guests >= 1 && guests <= 100;
   const hostingDisabled =
     hostingMode &&
@@ -189,13 +179,7 @@ export default function ThreadReply({
     }
 
     setSending(true);
-    const hostingDetails = hostingMode
-      ? {
-          guests,
-          ...(arrival ? { arrival } : {}),
-          ...(departure ? { departure } : {}),
-        }
-      : undefined;
+    const hostingDetails = hostingMode ? { guests, ...dates } : undefined;
     const sent = await (hostingMode
       ? onSend(
           content,
@@ -213,8 +197,8 @@ export default function ThreadReply({
       setComposerHeight(null);
       setContent('');
       setGuests(1);
-      setArrival('');
-      setDeparture('');
+      setArrival(null);
+      setDays('');
       setHostingDescriptionAcknowledged(false);
       if (hostingMode) toggleHostingMode(false);
       // There is a bug somewhere that means just setting content to '' does not
@@ -302,8 +286,22 @@ export default function ThreadReply({
                     className="hosting-description-acknowledgement"
                     aria-label={t('Hosting description and requirements')}
                   >
-                    <h4>{t('Hosting description and requirements')}</h4>
-                    <RichText content={hostingContext.description} />
+                    <h4 className="tw:mt-0 tw:mb-1 tw:text-base tw:font-semibold">
+                      {t('Hosting description and requirements')}
+                    </h4>
+                    {/* The description needs focus for keyboard scrolling. */}
+                    {/* eslint-disable jsx-a11y/no-noninteractive-tabindex */}
+                    {hostingContext.description && (
+                      <div
+                        className="tw:max-h-[12vh] tw:overflow-auto tw:wrap-anywhere"
+                        role="region"
+                        aria-label={t('Host’s description')}
+                        tabIndex={0}
+                      >
+                        <RichText content={hostingContext.description} />
+                      </div>
+                    )}
+                    {/* eslint-enable jsx-a11y/no-noninteractive-tabindex */}
                     {hostingContext.acknowledgementRequired && (
                       <label>
                         <input
@@ -339,24 +337,40 @@ export default function ThreadReply({
                 />
               </label>
               <label>
-                {t('Arrival (optional)')}
+                {t('Arrival')}
                 <input
                   className="form-control"
-                  type="date"
-                  value={arrival}
+                  type="text"
+                  placeholder="dd-mm-yyyy"
+                  aria-describedby={
+                    datesValid ? undefined : 'hosting-visit-help'
+                  }
+                  value={arrivalInput}
                   onChange={event => setArrival(event.target.value)}
                 />
               </label>
               <label>
-                {t('Departure (optional)')}
+                {t('Days')}
                 <input
                   className="form-control"
-                  type="date"
-                  value={departure}
-                  onChange={event => setDeparture(event.target.value)}
+                  type="number"
+                  min={1}
+                  step={1}
+                  aria-describedby={
+                    datesValid ? undefined : 'hosting-visit-help'
+                  }
+                  value={days}
+                  onChange={event => setDays(event.target.value)}
                 />
               </label>
             </div>
+            {!datesValid && (
+              <p id="hosting-visit-help" className="tw:mb-0 tw:text-sm">
+                {t(
+                  'Enter arrival as dd-mm-yyyy and a whole number of days, or clear both fields.',
+                )}
+              </p>
+            )}
           </div>
         )}
       </div>

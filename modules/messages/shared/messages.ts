@@ -65,6 +65,7 @@ export interface MessagePayload<
   userFrom: Member;
   userTo: Member;
   hostingDetails?: HostingDetails;
+  hostingDescriptionAcknowledged?: true;
 }
 
 /** Inbox message preview omits content and spam metadata. */

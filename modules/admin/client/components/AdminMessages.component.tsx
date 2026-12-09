@@ -15,6 +15,8 @@ import AdminHeader from './AdminHeader.component';
 import AdminReferenceVoteItem from './AdminReferenceVoteItem.component';
 import { isExactUserMatch, isMongoObjectId } from './userSearch.helpers';
 import MessageBubble from '@/modules/messages/client/components/MessageBubble';
+import HostingMessageDetails from '@/modules/messages/client/components/HostingMessageDetails';
+import type { MessagePayload } from '@/modules/messages/shared/messages';
 import RichText from '@/modules/core/client/components/RichText';
 import Avatar from '@/modules/users/client/components/Avatar.component';
 import UserLink from './UserLink.component';
@@ -33,7 +35,10 @@ interface AdminUser {
   };
 }
 
-interface AdminMessage {
+interface AdminMessage extends Pick<
+  MessagePayload,
+  'hostingDetails' | 'hostingDescriptionAcknowledged'
+> {
   _id: string;
   userFrom?: AdminUser | null;
   userTo?: AdminUser | null;
@@ -255,6 +260,7 @@ export default function AdminMessages() {
                       <span>{message.read ? 'Seen' : 'Not seen'}</span>
                     </div>
                     <div className="panel panel-default">
+                      <HostingMessageDetails message={message} />
                       <RichText
                         className="panel-body"
                         content={message.content}

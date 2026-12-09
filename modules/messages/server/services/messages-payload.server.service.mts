@@ -21,6 +21,7 @@ export function prepareNewMessageFields<Id>(
   content: string;
   userFrom: Id;
   hostingDetails?: HostingDetails;
+  hostingDescriptionAcknowledged?: true;
 } {
   return {
     userTo: body.userTo,
@@ -28,7 +29,12 @@ export function prepareNewMessageFields<Id>(
     userFrom,
     ...(body.hostingDetails === undefined
       ? {}
-      : { hostingDetails: body.hostingDetails }),
+      : {
+          hostingDetails: body.hostingDetails,
+          ...(body.hostingDescriptionAcknowledged === true
+            ? { hostingDescriptionAcknowledged: true }
+            : {}),
+        }),
   };
 }
 
@@ -46,6 +52,9 @@ export function prepareMessageForClient<Id, Timestamp, Member>(
     ...(message.hostingDetails === undefined
       ? {}
       : {
+          ...(message.hostingDescriptionAcknowledged === true
+            ? { hostingDescriptionAcknowledged: true }
+            : {}),
           hostingDetails: {
             guests: message.hostingDetails.guests,
             ...(message.hostingDetails.arrival === undefined
