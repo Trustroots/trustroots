@@ -244,6 +244,17 @@ describe('circle editor navigation and preview', () => {
     },
   );
 
+  it('keeps the form empty when Back lands before the selected slug renders', async () => {
+    render(<AdminCircles />);
+    const walkers = await screen.findByRole('button', { name: 'Walkers' });
+    act(() => {
+      fireEvent.click(walkers);
+      window.history.replaceState({}, '', '/admin/circles');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(screen.getByLabelText('Name')).toHaveValue('');
+  });
+
   it('loads a slug directly, links to its public page and returns to a new circle', async () => {
     visit('/admin/circles/walkers');
     render(<AdminCircles />);
@@ -456,9 +467,9 @@ describe('circle form feedback and fields', () => {
     );
     expect(screen.getByLabelText('Image')).toHaveValue('');
     fireEvent.click(screen.getByRole('button', { name: 'New circle' }));
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue(''));
     expect(screen.queryByText('Circle saved.')).not.toBeInTheDocument();
     expect(screen.queryByAltText('Current circle')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Name')).toHaveValue('');
   });
 
   it.each([
@@ -611,6 +622,9 @@ describe('circle catalogue table', () => {
     render(<AdminCircles />);
     fireEvent.click(
       await screen.findByRole('button', { name: 'Alpine Walkers' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText('Name')).toHaveValue('Alpine Walkers'),
     );
     expect(names()).toEqual([
       'Alpine Walkers',
