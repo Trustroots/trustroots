@@ -215,52 +215,47 @@
   border-bottom: 1px solid @gray-lighter;
 }
 
-// List of social accounts
-.elsewhere-profiles {
-  margin-top: 5px;
-  margin-bottom: 10px;
-  .social-profile-icon {
-    speak: none;
-    color: @gray-light;
-    justify-self: center;
-    filter: grayscale(100%);
-    -webkit-filter: grayscale(100%);
+.profile-networks h4 {
+  margin-bottom: 8px;
+}
+
+.profile-network-group {
+  & + & {
+    margin-top: 12px;
   }
-  .social-profile {
-    display: grid;
-    grid-template-columns: 30px minmax(0, 1fr);
-    align-items: center;
-    padding: 4px;
+
+  h5 {
     margin: 0;
+    padding: 6px 8px;
+    background: @gray-lighter;
+    border-radius: @border-radius-base;
+    font-weight: 600;
+    line-height: inherit;
+  }
 
-    &.social-profile-connect {
-      line-height: 33px;
+  ul {
+    margin: 0;
+    padding: 0;
+  }
+
+  li {
+    padding: 6px 8px;
+    overflow-wrap: anywhere;
+
+    &::marker {
+      content: '';
     }
 
-    .social-profile-handle {
-      grid-column: 2;
-      justify-self: start;
-      background: transparent;
+    & + li {
+      border-top: 1px solid @gray-lighter;
     }
+  }
 
-    &:hover,
-    &.social-profile-active {
-      .social-profile-icon {
-        color: @brand-primary;
-        filter: none;
-        -webkit-filter: none;
-        // Here's a good list of these:
-        // @link https://www.competethemes.com/social-media-colors/
-        &.icon-twitter {
-          color: #00aced;
-        }
-        &.icon-github {
-          color: #333;
-        }
-        &.icon-warmshowers {
-          color: #007071;
-        }
-      }
-    }
+  .profile-network-action {
+    display: inline;
+    padding: 0;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }

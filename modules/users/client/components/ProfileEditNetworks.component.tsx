@@ -403,8 +403,11 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
           <div className="panel panel-default">
             <div className="panel-heading">{t('Elsewhere')}</div>
             <div className="panel-body">
-              <div className="extsites">
-                <h4>Nostr</h4>
+              <section
+                className="profile-network-editor-section"
+                aria-labelledby="edit-nostr"
+              >
+                <h4 id="edit-nostr">Nostr</h4>
                 <p>
                   <Button type="button" intent="primary" onClick={linkNostr}>
                     {browserSignerAvailable
@@ -431,13 +434,8 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
                   </p>
                 )}
                 <div className="form-group">
-                  <div data-slot="input-group" className="tw:input-group">
-                    <label
-                      className="tw:flex tw:items-center tw:border-y tw:border-solid tw:border-[#ced4da] tw:bg-white tw:pe-[5px] tw:py-1.5 tw:text-[#333] tw:sm:pe-0"
-                      htmlFor="nostrNpub"
-                    >
-                      npub:
-                    </label>
+                  <label htmlFor="nostrNpub">npub</label>
+                  <div className="profile-network-field-controls">
                     <Input
                       id="nostrNpub"
                       type="text"
@@ -535,70 +533,99 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
                       </div>
                     )}
                 </div>
-              </div>
+              </section>
 
-              <div className="form-group">
-                <label htmlFor="mastodonProfileUrl">
-                  {t('Mastodon profile URL')}
-                </label>
-                <Input
-                  id="mastodonProfileUrl"
-                  type="text"
-                  inputMode="url"
-                  placeholder="https://social.example.org/@username"
-                  value={draftUser.mastodonProfileUrl ?? ''}
-                  onChange={event =>
-                    updateDraft({ mastodonProfileUrl: event.target.value })
-                  }
-                />
-                {mastodonProfileUrl && (
-                  <a
-                    href={mastodonProfileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t('Open profile')}
-                  </a>
-                )}
-              </div>
+              <section
+                className="profile-network-editor-section"
+                aria-labelledby="edit-social-messaging"
+              >
+                <h4 id="edit-social-messaging">{t('Social and messaging')}</h4>
+                <div className="form-group">
+                  <label htmlFor="mastodonProfileUrl">
+                    {t('Mastodon profile URL')}
+                  </label>
+                  <div className="profile-network-field-controls">
+                    <Input
+                      id="mastodonProfileUrl"
+                      type="text"
+                      inputMode="url"
+                      placeholder="https://social.example.org/@username"
+                      value={draftUser.mastodonProfileUrl ?? ''}
+                      onChange={event =>
+                        updateDraft({ mastodonProfileUrl: event.target.value })
+                      }
+                    />
+                    {mastodonProfileUrl && (
+                      <Button
+                        intent="primary"
+                        aria-label={t('Test Mastodon profile')}
+                        render={
+                          <a
+                            href={mastodonProfileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          />
+                        }
+                      >
+                        <small>{t('Test')}</small>
+                      </Button>
+                    )}
+                  </div>
+                </div>
 
-              <div className="form-group">
-                <label htmlFor="matrixUserId">{t('Matrix ID')}</label>
-                <Input
-                  id="matrixUserId"
-                  type="text"
-                  placeholder="@alice:example.org"
-                  value={draftUser.matrixUserId ?? ''}
-                  onChange={event =>
-                    updateDraft({ matrixUserId: event.target.value })
-                  }
-                />
-                {matrixUserId && (
-                  <a
-                    href={matrixProfileLink(matrixUserId)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t('Open Matrix profile')}
-                  </a>
-                )}
-              </div>
+                <div className="form-group">
+                  <label htmlFor="matrixUserId">{t('Matrix ID')}</label>
+                  <div className="profile-network-field-controls">
+                    <Input
+                      id="matrixUserId"
+                      type="text"
+                      placeholder="@alice:example.org"
+                      value={draftUser.matrixUserId ?? ''}
+                      onChange={event =>
+                        updateDraft({ matrixUserId: event.target.value })
+                      }
+                    />
+                    {matrixUserId && (
+                      <Button
+                        intent="primary"
+                        aria-label={t('Test Matrix profile')}
+                        render={
+                          <a
+                            href={matrixProfileLink(matrixUserId)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          />
+                        }
+                      >
+                        <small>{t('Test')}</small>
+                      </Button>
+                    )}
+                  </div>
+                </div>
 
-              <div className="form-group">
-                <label htmlFor="signalUsername">{t('Signal username')}</label>
-                <Input
-                  id="signalUsername"
-                  type="text"
-                  placeholder="alice.42"
-                  value={draftUser.signalUsername ?? ''}
-                  onChange={event =>
-                    updateDraft({ signalUsername: event.target.value })
-                  }
-                />
-              </div>
+                <div className="form-group">
+                  <label htmlFor="signalUsername">{t('Signal username')}</label>
+                  <div className="profile-network-field-controls">
+                    <Input
+                      id="signalUsername"
+                      type="text"
+                      placeholder="alice.42"
+                      value={draftUser.signalUsername ?? ''}
+                      onChange={event =>
+                        updateDraft({ signalUsername: event.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+              </section>
 
-              <div className="extsites">
-                <h4>{t('Other hospitality networks')}</h4>
+              <section
+                className="profile-network-editor-section"
+                aria-labelledby="edit-hospitality-networks"
+              >
+                <h4 id="edit-hospitality-networks">
+                  {t('Travel and hospitality')}
+                </h4>
                 {(
                   [
                     {
@@ -664,13 +691,8 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
                     | undefined;
                   return (
                     <div className="form-group" key={field.id}>
-                      <div data-slot="input-group" className="tw:input-group">
-                        <label
-                          className="tw:flex tw:items-center tw:border-y tw:border-solid tw:border-[#ced4da] tw:bg-white tw:pe-[5px] tw:py-1.5 tw:text-[#333] tw:sm:pe-0"
-                          htmlFor={field.id}
-                        >
-                          {field.label}
-                        </label>
+                      <label htmlFor={field.id}>{field.label}</label>
+                      <div className="profile-network-field-controls">
                         <Input
                           id={field.id}
                           type="text"
@@ -682,32 +704,28 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
                           }
                         />
                         {fieldValue && field.field !== 'extSitesCS' && (
-                          <span className="input-group-btn">
-                            <Button
-                              intent="primary"
-                              render={
-                                <a
-                                  href={field.testUrl(fieldValue)}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                />
-                              }
-                            >
-                              <small>{t('Test')}</small>
-                            </Button>
-                          </span>
+                          <Button
+                            intent="primary"
+                            render={
+                              <a
+                                href={field.testUrl(fieldValue)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              />
+                            }
+                          >
+                            <small>{t('Test')}</small>
+                          </Button>
                         )}
                         {field.field === 'extSitesCS' &&
                           hasSavedCouchsurfingHandle &&
                           fieldValue?.trim() && (
-                            <span className="input-group-btn">
-                              <CouchsurfingProfileAction
-                                handle={fieldValue}
-                                intent="primary"
-                              >
-                                <small>{t('Test')}</small>
-                              </CouchsurfingProfileAction>
-                            </span>
+                            <CouchsurfingProfileAction
+                              handle={fieldValue}
+                              intent="primary"
+                            >
+                              <small>{t('Test')}</small>
+                            </CouchsurfingProfileAction>
                           )}
                       </div>
                       {field.field === 'extSitesCS' &&
@@ -727,7 +745,7 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
                     </div>
                   );
                 })}
-              </div>
+              </section>
 
               <p>
                 <Button

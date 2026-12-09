@@ -92,7 +92,7 @@ describe('ProfileEditNetworks', () => {
 
     fireEvent.change(field, { target: { value: url + '/123' } });
     expect(
-      screen.queryByRole('link', { name: 'Open profile' }),
+      screen.queryByRole('link', { name: 'Test Mastodon profile' }),
     ).not.toBeInTheDocument();
     fireEvent.click(save);
     expect(screen.getByRole('status')).toHaveTextContent(
@@ -105,10 +105,9 @@ describe('ProfileEditNetworks', () => {
       mastodonProfileUrl: url,
     });
     fireEvent.change(field, { target: { value: '  ' + url + '  ' } });
-    expect(screen.getByRole('link', { name: 'Open profile' })).toHaveAttribute(
-      'href',
-      url,
-    );
+    expect(
+      screen.getByRole('link', { name: 'Test Mastodon profile' }),
+    ).toHaveAttribute('href', url);
     fireEvent.click(save);
     await waitFor(() =>
       expect(mockedUsersApi.update).toHaveBeenCalledWith(
@@ -125,7 +124,7 @@ describe('ProfileEditNetworks', () => {
 
     fireEvent.change(matrix, { target: { value: '#room:example.org' } });
     expect(
-      screen.queryByRole('link', { name: 'Open Matrix profile' }),
+      screen.queryByRole('link', { name: 'Test Matrix profile' }),
     ).toBeNull();
     fireEvent.click(save);
     expect(screen.getByRole('status')).toHaveTextContent(
@@ -135,7 +134,7 @@ describe('ProfileEditNetworks', () => {
     fireEvent.change(matrix, { target: { value: '  @alice:example.org  ' } });
     fireEvent.change(signal, { target: { value: 'alice.4' } });
     expect(
-      screen.getByRole('link', { name: 'Open Matrix profile' }),
+      screen.getByRole('link', { name: 'Test Matrix profile' }),
     ).toHaveAttribute('href', 'https://matrix.to/#/%40alice%3Aexample.org');
     fireEvent.click(save);
     expect(screen.getByRole('status')).toHaveTextContent(

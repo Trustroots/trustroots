@@ -5,7 +5,6 @@ import { Trans, useTranslation } from 'react-i18next';
 // Internal dependencies
 import {
   getNetworkName,
-  hasConnectedAdditionalSocialAccounts,
   socialAccountLink,
   hitchwikiMapsProfileLink,
   hitchwikiProfileLink,
@@ -17,7 +16,7 @@ import CouchsurfingProfileAction from './CouchsurfingProfileAction';
 import type { UserProfile } from '../types';
 import { matrixProfileLink } from '../../shared/profile-contacts.ts';
 
-const PUBLIC_PROVIDER_NAMES = ['facebook', 'github', 'twitter'] as const;
+const PUBLIC_PROVIDER_NAMES = ['github', 'twitter'] as const;
 
 const HITCHWIKI_NETWORKS = [
   { name: 'Hitchwiki', field: 'extSitesHitchwiki', href: hitchwikiProfileLink },
@@ -135,189 +134,178 @@ export default function ProfileViewBasics({
     </div>
   );
 
-  const renderSocialNetworks = (profile: UserProfile) => (
-    <div className="profile-sidebar-section">
-      <h4 id="profile-networks" aria-label="Member in other networks">
-        {t('Elsewhere')}
-      </h4>
-      <ul
-        className="elsewhere-profiles list-unstyled"
-        aria-describedby="profile-networks"
-      >
-        {profile.nostrNpub && (
-          <li className="tw:break-all">
-            <strong>{getNetworkName('nostr')}</strong>
-            {profile.nostrAddress && <div>{profile.nostrAddress}</div>}
-            <div>{profile.nostrNpub}</div>
-          </li>
-        )}
-        {profile.additionalProvidersData &&
-          PUBLIC_PROVIDER_NAMES.filter(network =>
-            Object.prototype.hasOwnProperty.call(
-              profile.additionalProvidersData,
-              network,
-            ),
-          ).map(network => {
-            const href = socialAccountLink(
-              network,
-              profile.additionalProvidersData?.[network] || {},
-            );
-            return (
-              network !== 'facebook' && (
-                <li
-                  className="social-profile"
-                  key={network}
-                  title={getNetworkName(network)}
-                >
-                  <i
-                    className={`social-profile-icon icon-fw icon-lg icon-${network}`}
-                  />
+  const publicProviders = PUBLIC_PROVIDER_NAMES.filter(network =>
+    Object.prototype.hasOwnProperty.call(
+      profile.additionalProvidersData ?? {},
+      network,
+    ),
+  );
+  const hasSocialProfiles = Boolean(
+    profile.nostrNpub ||
+    publicProviders.length ||
+    profile.mastodonProfileUrl ||
+    profile.matrixUserId ||
+    profile.signalUsername,
+  );
+  const hasTravelProfiles = Boolean(
+    profile.extSitesCouchers ||
+    profile.extSitesBW ||
+    profile.extSitesCS ||
+    profile.extSitesWS ||
+    profile.extSitesServas ||
+    profile.extSitesHitchwiki ||
+    profile.extSitesHitchwikiMaps,
+  );
+
+  const renderSocialNetworks = () => (
+    <section
+      className="profile-sidebar-section profile-networks"
+      aria-labelledby="profile-networks"
+    >
+      <h4 id="profile-networks">{t('Elsewhere')}</h4>
+      {hasSocialProfiles && (
+        <div className="profile-network-group">
+          <h5 id="profile-social-messaging">{t('Social and messaging')}</h5>
+          <ul aria-labelledby="profile-social-messaging">
+            {profile.nostrNpub && (
+              <li>
+                <strong>{getNetworkName('nostr')}</strong>
+                {profile.nostrAddress && <div>{profile.nostrAddress}</div>}
+                <div>{profile.nostrNpub}</div>
+              </li>
+            )}
+            {publicProviders.map(network => {
+              const href = socialAccountLink(
+                network,
+                profile.additionalProvidersData?.[network] || {},
+              );
+              return (
+                <li key={network} title={getNetworkName(network)}>
                   <a
                     target={href === '#' ? undefined : '_blank'}
                     rel="noopener noreferrer"
-                    className="social-profile-handle"
                     href={href}
                   >
                     {getNetworkName(network)}
                   </a>
                 </li>
-              )
-            );
-          })}
-        {profile.mastodonProfileUrl && (
-          <li className="social-profile">
-            <i
-              className="social-profile-icon icon-fw icon-lg icon-link"
-              aria-hidden="true"
-            />
-            <a
-              target="_blank"
-              rel="noopener noreferrer"
-              className="social-profile-handle"
-              href={profile.mastodonProfileUrl}
-            >
-              Mastodon
-            </a>
-          </li>
-        )}
-        {profile.matrixUserId && (
-          <li className="social-profile tw:break-all">
-            <i
-              className="social-profile-icon icon-fw icon-lg icon-link"
-              aria-hidden="true"
-            />
-            <a
-              className="social-profile-handle"
-              href={matrixProfileLink(profile.matrixUserId)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Matrix: {profile.matrixUserId}
-            </a>
-          </li>
-        )}
-        {profile.signalUsername && (
-          <li className="social-profile tw:break-all">
-            <span className="social-profile-handle">
-              Signal: {profile.signalUsername}
-            </span>
-          </li>
-        )}
-        {/* Couchers.org */}
-        {profile.extSitesCouchers && (
-          <li className="social-profile" title="Couchers.org">
-            <i className="social-profile-icon icon-fw icon-lg icon-couchers"></i>
-            <a
-              target="_blank"
-              rel="noopener noreferrer"
-              className="social-profile-handle"
-              href={`https://couchers.org/user/${profile.extSitesCouchers}`}
-            >
-              CO: {profile.extSitesCouchers}
-            </a>
-          </li>
-        )}
-
-        {/* BeWelcome */}
-        {profile.extSitesBW && (
-          <li className="social-profile" title="BeWelcome">
-            <i className="social-profile-icon icon-fw icon-lg icon-bw"></i>
-            <a
-              target="_blank"
-              rel="noopener noreferrer"
-              className="social-profile-handle"
-              href={`https://www.bewelcome.org/members/${profile.extSitesBW}`}
-            >
-              BW: {profile.extSitesBW}
-            </a>
-          </li>
-        )}
-
-        {/* Couchsurfing */}
-        {profile.extSitesCS && (
-          <li className="social-profile" title="Couchsurfing">
-            {canOpenCouchsurfing ? (
-              <CouchsurfingProfileAction
-                handle={profile.extSitesCS}
-                className="social-profile-handle tw:p-0"
-                variant="link"
-              >
-                CS: {profile.extSitesCS}
-              </CouchsurfingProfileAction>
-            ) : (
-              <span className="social-profile-handle">
-                CS: {profile.extSitesCS}
-              </span>
-            )}
-          </li>
-        )}
-        {profile.extSitesServas && (
-          <li className="social-profile" title="Servas">
-            <i className="social-profile-icon icon-fw icon-lg icon-link"></i>
-            <a
-              target="_blank"
-              rel="noopener noreferrer"
-              className="social-profile-handle"
-              href={`https://servas.org/${profile.extSitesServas}`}
-            >
-              Servas: {profile.extSitesServas}
-            </a>
-          </li>
-        )}
-        {HITCHWIKI_NETWORKS.map(({ name, field, href }) => {
-          const handle = profile[field];
-          return (
-            handle && (
-              <li className="social-profile" title={name} key={field}>
-                <i className="social-profile-icon icon-fw icon-lg icon-link"></i>
+              );
+            })}
+            {profile.mastodonProfileUrl && (
+              <li>
                 <a
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="social-profile-handle"
-                  href={href(handle)}
+                  href={profile.mastodonProfileUrl}
                 >
-                  {name}: {handle}
+                  Mastodon
                 </a>
               </li>
-            )
-          );
-        })}
-        {/* WarmShowers */}
-        {profile.extSitesWS && (
-          <li className="social-profile" title="Warmshowers">
-            <i className="social-profile-icon icon-fw icon-lg icon-warmshowers"></i>
-            <a
-              target="_blank"
-              rel="noopener noreferrer"
-              className="social-profile-handle"
-              href={warmshowersProfileLink(profile.extSitesWS)}
-            >
-              Warmshowers
-            </a>
-          </li>
-        )}
-      </ul>
-    </div>
+            )}
+            {profile.matrixUserId && (
+              <li>
+                <a
+                  href={matrixProfileLink(profile.matrixUserId)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Matrix: {profile.matrixUserId}
+                </a>
+              </li>
+            )}
+            {profile.signalUsername && (
+              <li>
+                <span>Signal: {profile.signalUsername}</span>
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+      {hasTravelProfiles && (
+        <div className="profile-network-group">
+          <h5 id="profile-travel-hospitality">{t('Travel and hospitality')}</h5>
+          <ul aria-labelledby="profile-travel-hospitality">
+            {profile.extSitesCouchers && (
+              <li title="Couchers.org">
+                <a
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={`https://couchers.org/user/${profile.extSitesCouchers}`}
+                >
+                  Couchers.org: {profile.extSitesCouchers}
+                </a>
+              </li>
+            )}
+
+            {profile.extSitesBW && (
+              <li title="BeWelcome">
+                <a
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={`https://www.bewelcome.org/members/${profile.extSitesBW}`}
+                >
+                  BeWelcome: {profile.extSitesBW}
+                </a>
+              </li>
+            )}
+
+            {profile.extSitesCS && (
+              <li title="Couchsurfing">
+                {canOpenCouchsurfing ? (
+                  <CouchsurfingProfileAction
+                    handle={profile.extSitesCS}
+                    className="profile-network-action"
+                    variant="link"
+                  >
+                    Couchsurfing: {profile.extSitesCS}
+                  </CouchsurfingProfileAction>
+                ) : (
+                  <span>Couchsurfing: {profile.extSitesCS}</span>
+                )}
+              </li>
+            )}
+            {profile.extSitesServas && (
+              <li title="Servas">
+                <a
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={`https://servas.org/${profile.extSitesServas}`}
+                >
+                  Servas: {profile.extSitesServas}
+                </a>
+              </li>
+            )}
+            {HITCHWIKI_NETWORKS.map(({ name, field, href }) => {
+              const handle = profile[field];
+              return (
+                handle && (
+                  <li title={name} key={field}>
+                    <a
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      href={href(handle)}
+                    >
+                      {name}: {handle}
+                    </a>
+                  </li>
+                )
+              );
+            })}
+            {profile.extSitesWS && (
+              <li title="Warmshowers">
+                <a
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={warmshowersProfileLink(profile.extSitesWS)}
+                >
+                  Warmshowers
+                </a>
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 
   return (
@@ -360,20 +348,7 @@ export default function ProfileViewBasics({
       {/* languages */}
       {profile.languages?.length ? renderLanguages(profile.languages) : null}
 
-      {/* social networks */}
-      {(hasConnectedAdditionalSocialAccounts(profile) ||
-        profile.nostrNpub ||
-        profile.extSitesCouchers ||
-        profile.extSitesBW ||
-        profile.extSitesCS ||
-        profile.extSitesWS ||
-        profile.extSitesServas ||
-        profile.mastodonProfileUrl ||
-        profile.matrixUserId ||
-        profile.signalUsername ||
-        profile.extSitesHitchwiki ||
-        profile.extSitesHitchwikiMaps) &&
-        renderSocialNetworks(profile)}
+      {(hasSocialProfiles || hasTravelProfiles) && renderSocialNetworks()}
     </div>
   );
 }

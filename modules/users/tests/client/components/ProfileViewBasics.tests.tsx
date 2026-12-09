@@ -202,28 +202,36 @@ describe('<ProfileViewBasics />', () => {
     expect(screen.getByText('member-one@trustroots.org')).toBeVisible();
     expect(screen.getByText('npub1trustroots')).toBeVisible();
     expect(
-      screen.getByRole('link', { name: 'CO: member-couchers' }),
+      screen.getByRole('link', { name: 'Couchers.org: member-couchers' }),
     ).toHaveAttribute('href', 'https://couchers.org/user/member-couchers');
-    expect(screen.getByRole('link', { name: 'BW: member-bw' })).toHaveAttribute(
-      'href',
-      'https://www.bewelcome.org/members/member-bw',
-    );
-    expect(screen.getByText('CS: member-cs')).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'BeWelcome: member-bw' }),
+    ).toHaveAttribute('href', 'https://www.bewelcome.org/members/member-bw');
+    expect(screen.getByText('Couchsurfing: member-cs')).toBeVisible();
     expect(
       screen
         .getByTitle('Couchsurfing')
         .closest('li')
         ?.querySelector('i, img, svg'),
     ).toBeNull();
-    expect(screen.getByText('CS: member-cs').closest('a')).toBeNull();
-    expect(screen.getByTitle('Couchsurfing')).toHaveTextContent('CS');
-    expect(screen.getByTitle('Couchers.org')).toHaveTextContent('CO');
-    expect(screen.getByTitle('BeWelcome')).toHaveTextContent('BW');
+    expect(screen.getByText('Couchsurfing: member-cs').closest('a')).toBeNull();
+    const travelProfiles = within(
+      screen.getByRole('list', { name: 'Travel and hospitality' }),
+    );
+    expect(travelProfiles.getByTitle('Couchsurfing')).toHaveTextContent(
+      'Couchsurfing: member-cs',
+    );
+    expect(travelProfiles.getByTitle('Couchers.org')).toHaveTextContent(
+      'Couchers.org: member-couchers',
+    );
+    expect(travelProfiles.getByTitle('BeWelcome')).toHaveTextContent(
+      'BeWelcome: member-bw',
+    );
     expect(
-      screen.queryByRole('link', { name: 'CS: member-cs' }),
+      screen.queryByRole('link', { name: 'Couchsurfing: member-cs' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'CS: member-cs' }),
+      screen.queryByRole('button', { name: 'Couchsurfing: member-cs' }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Warmshowers' })).toHaveAttribute(
       'href',
@@ -231,8 +239,8 @@ describe('<ProfileViewBasics />', () => {
     );
     for (const [name, title] of [
       ['GitHub', 'GitHub'],
-      ['CO: member-couchers', 'Couchers.org'],
-      ['BW: member-bw', 'BeWelcome'],
+      ['Couchers.org: member-couchers', 'Couchers.org'],
+      ['BeWelcome: member-bw', 'BeWelcome'],
       ['Warmshowers', 'Warmshowers'],
     ]) {
       const link = screen.getByRole('link', { name });
@@ -251,7 +259,7 @@ describe('<ProfileViewBasics />', () => {
     );
 
     const trigger = screen.getByRole('button', {
-      name: 'CS: fictional/handle?#',
+      name: 'Couchsurfing: fictional/handle?#',
     });
     expect(trigger).not.toHaveAttribute('href');
     fireEvent.click(trigger);
