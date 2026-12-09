@@ -114,13 +114,8 @@ export default function AdminCircles() {
         const selected = circleSlug
           ? data.find(item => item.slug === circleSlug)
           : emptyCircle;
-        setCircle(selected ? { ...selected } : emptyCircle);
-        clearSelectedImage();
-        setRevision(0);
-        setSavedRevision(0);
-        setInvalidDraft(false);
-        setMessage(null);
-        setError(selected ? null : 'Circle not found.');
+        showCircle(selected ?? emptyCircle);
+        if (!selected) setError('Circle not found.');
       })
       .catch(() => {
         if (active) setError('Could not load circles.');
@@ -137,7 +132,7 @@ export default function AdminCircles() {
     if (imageInput.current) imageInput.current.value = '';
   }
 
-  function editCircle(selected: AdminCircle) {
+  function showCircle(selected: AdminCircle) {
     editorVersion.current += 1;
     organiserLookup.current?.abort();
     organiserLookup.current = null;
@@ -151,6 +146,15 @@ export default function AdminCircles() {
     setInvalidDraft(false);
     setMessage(null);
     setError(null);
+  }
+
+  // The URL owns the selection: a Back that lands before the router renders
+  // the new slug must not leave this circle in the form.
+  function editCircle(selected: AdminCircle) {
+    if (selected.slug === circleSlug) {
+      showCircle(selected);
+      return;
+    }
     void navigate({
       to: selected.slug
         ? `/admin/circles/${encodeURIComponent(selected.slug)}`

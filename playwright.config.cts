@@ -82,6 +82,7 @@ const config: PlaywrightTestConfig = defineConfig({
   // limited file-level parallelism once specs isolate mutating state.
   workers,
   retries: process.env.CI ? 2 : 0,
+  failOnFlakyTests: Boolean(process.env.CI),
   reporter: [
     ['list'],
     ['html', { open: 'never' }],
