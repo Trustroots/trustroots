@@ -4,19 +4,43 @@ import { Textarea } from '@trustroots/ui/Textarea';
 import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@trustroots/ui/Button';
 import { useTranslation } from 'react-i18next';
+import { nip19 } from 'nostr-tools';
 
 import ProfileEditPage from './ProfileEditPage.component';
 import CouchsurfingProfileAction from './CouchsurfingProfileAction';
-import { nostrChallenge, removeSocialAccount, update } from '../api/users.api';
+import {
+  nostrChallenge,
+  removeSocialAccount,
+  update,
+  type UserUpdate,
+} from '../api/users.api';
 import {
   hasBrowserNostrSigner,
   NostrSigningError,
   signNostrProof,
-  signWithConnectedNostr,
   withConnectedNostr,
   type NostrEventSigner,
 } from '../services/nostr-proof.client';
 import { publishNostrProfile } from '../services/nostr-profile.client';
+import {
+  clearAndroidRequest,
+  isAndroidRequestValid,
+  readAndroidRequest,
+  saveAndroidRequest,
+  updateAndroidRequestDraft,
+  type AndroidRequest,
+} from '../services/nostr-pending-request.client';
+import {
+  buildNip55Uri,
+  buildNostrConnectUri,
+  connectBunkerSigner,
+  connectNostrConnectSigner,
+  DEFAULT_NOSTR_RELAY,
+  isSignedNostrEvent,
+  NOSTR_SIGNER_TIMEOUT_MS,
+  parseNip55Result,
+  type NostrSigner,
+} from '../services/nostr-signers.client';
 import { saveFailureReason, useAnalytics } from '@trustroots/analytics/client';
 import { useAuth } from '@trustroots/core/auth';
 import type { UserProfile } from '../types';
@@ -47,9 +71,14 @@ declare global {
 
 const LEGACY_SOCIAL_PROVIDERS = ['facebook', 'github', 'twitter'] as const;
 const NPUB_PATTERN = /^(|npub1[ac-hj-np-z02-9]+)$/i;
-
 function normalizeNpub(npub?: string) {
   return (npub || '').trim().toLowerCase();
+}
+
+function withoutNip55Callback(uri: string) {
+  const request = new URL(uri);
+  request.searchParams.delete('callbackUrl');
+  return request.toString();
 }
 
 export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
@@ -68,15 +97,28 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
   );
   const [pairing, setPairing] = useState<{ uri: string; qr: string }>();
   const [signingMethod, setSigningMethod] = useState<
-    'browser' | 'bunker' | 'external'
+    'browser' | 'bunker' | 'external' | 'nip55' | 'connected'
   >('browser');
   const [bunkerUri, setBunkerUri] = useState('');
   const [challengeJson, setChallengeJson] = useState('');
   const [signedJson, setSignedJson] = useState('');
   const [authUrl, setAuthUrl] = useState('');
   const [busy, setBusy] = useState(false);
+  const [suggestedNpub, setSuggestedNpub] = useState('');
+  const [androidHandoff, setAndroidHandoff] = useState<{
+    uri: string;
+    operationId: string;
+  }>();
+  const [remotePairing, setRemotePairing] = useState(false);
+  const remoteSigner = useRef<NostrSigner | undefined>(undefined);
   const operation = useRef<AbortController | null>(null);
-  useEffect(() => () => operation.current?.abort(), []);
+  useEffect(
+    () => () => {
+      operation.current?.abort();
+      void remoteSigner.current?.close();
+    },
+    [],
+  );
 
   useEffect(() => {
     const detectSigner = () =>
@@ -90,18 +132,227 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
     draftUser.mastodonProfileUrl ?? '',
   );
   const matrixUserId = normaliseMatrixUserId(draftUser.matrixUserId ?? '');
-  const signalUsername = normaliseSignalUsername(
-    draftUser.signalUsername ?? '',
-  );
 
   function updateDraft(changes: Partial<UserProfile>) {
     if ('nostrNpub' in changes) {
       setChallengeJson('');
       setSignedJson('');
     }
-    setDraftUser(previous => ({ ...previous, ...changes }));
+    const next = { ...draftUser, ...changes };
+    setDraftUser(next);
+    const operationId = androidHandoff?.operationId;
+    const pending = operationId ? readAndroidRequest() : null;
+    if (operationId && isAndroidRequestValid(pending, user._id, operationId)) {
+      if (
+        pending.purpose === 'sign' &&
+        'nostrNpub' in changes &&
+        normalizeNpub(changes.nostrNpub) !==
+          normalizeNpub(pending.draft.nostrNpub)
+      ) {
+        cancelAndroidRequest(pending.operationId);
+      } else {
+        updateAndroidRequestDraft(pending.operationId, {
+          ...networkFieldsFrom(next),
+          nostrNpub: normalizeNpub(next.nostrNpub),
+        });
+      }
+    }
     setHasChanges(true);
   }
+
+  function networkFieldsFrom(source: UserProfile): UserUpdate {
+    return {
+      extSitesCouchers: source.extSitesCouchers,
+      extSitesBW: source.extSitesBW,
+      extSitesCS: source.extSitesCS,
+      extSitesWS: source.extSitesWS,
+      extSitesServas: source.extSitesServas,
+      extSitesHitchwikiMaps: source.extSitesHitchwikiMaps,
+      extSitesHitchwiki: source.extSitesHitchwiki,
+      mastodonProfileUrl: source.mastodonProfileUrl,
+      matrixUserId: source.matrixUserId,
+      signalUsername: source.signalUsername,
+    };
+  }
+
+  function connectRemote(pair: boolean) {
+    return runNetworkOperation(
+      async signal => {
+        setRemotePairing(true);
+        setStatusMessage('');
+        const timeout = new AbortController();
+        const timer = window.setTimeout(
+          () => timeout.abort(),
+          NOSTR_SIGNER_TIMEOUT_MS,
+        );
+        const pairingSignal = AbortSignal.any([signal, timeout.signal]);
+        let signer: NostrSigner | undefined;
+        try {
+          await remoteSigner.current?.close();
+          remoteSigner.current = undefined;
+          const authorise = (url: string) => {
+            if (new URL(url).protocol === 'https:') setAuthUrl(url);
+          };
+          if (pair) {
+            const { uri, secretKey } = buildNostrConnectUri([
+              DEFAULT_NOSTR_RELAY,
+            ]);
+            const qr = await (
+              await import('qrcode')
+            ).default.toDataURL(uri, { width: 240 });
+            pairingSignal.throwIfAborted();
+            setPairing({ uri, qr });
+            signer = await connectNostrConnectSigner(
+              uri,
+              secretKey,
+              authorise,
+              pairingSignal,
+            );
+          } else {
+            signer = await connectBunkerSigner(
+              bunkerUri,
+              [],
+              authorise,
+              pairingSignal,
+            );
+          }
+          const pubkey = await signer.getPublicKey();
+          pairingSignal.throwIfAborted();
+          setSuggestedNpub(nip19.npubEncode(pubkey));
+          remoteSigner.current = signer;
+          setSigningMethod('connected');
+        } catch (error) {
+          await signer?.close();
+          throw error;
+        } finally {
+          window.clearTimeout(timer);
+          setRemotePairing(false);
+        }
+      },
+      error => {
+        setStatusMessage(
+          t(
+            error instanceof Error
+              ? error.message
+              : 'Could not connect to the NIP-46 signer.',
+          ),
+        );
+      },
+    );
+  }
+
+  async function startAndroidRequest(
+    purpose: AndroidRequest['purpose'],
+    npub = normalizeNpub(draftUser.nostrNpub),
+  ) {
+    setStatusMessage('');
+    try {
+      const operationId = crypto.randomUUID();
+      const pending: AndroidRequest = {
+        operationId,
+        userId: user._id,
+        expiresAt: Date.now() + NOSTR_SIGNER_TIMEOUT_MS,
+        draft: { ...networkFieldsFrom(draftUser), nostrNpub: npub },
+        purpose,
+      };
+      let uri: string;
+      if (purpose === 'sign') {
+        setBusy(true);
+        const decoded = nip19.decode(npub);
+        if (decoded.type !== 'npub')
+          throw new NostrSigningError('Please provide a valid npub.');
+        uri = buildNip55Uri(
+          'sign_event',
+          operationId,
+          await nostrChallenge(npub),
+          decoded.data,
+        );
+      } else {
+        uri = buildNip55Uri('get_public_key', operationId);
+      }
+      saveAndroidRequest(pending);
+      setAndroidHandoff({ uri, operationId });
+    } catch (error) {
+      setStatusMessage(
+        readApiError(error).message ||
+          t('Could not import the Android signer result.'),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function cancelAndroidRequest(operationId: string) {
+    clearAndroidRequest(operationId);
+    setAndroidHandoff(undefined);
+  }
+
+  async function receiveAndroidResult(value: string, operationId: string) {
+    try {
+      const pending = readAndroidRequest();
+      if (!isAndroidRequestValid(pending, user._id, operationId)) {
+        throw new NostrSigningError(
+          'The Android signer response expired or belongs to another request.',
+        );
+      }
+      cancelAndroidRequest(pending.operationId);
+      // The persisted request draft includes edits made in the originating tab.
+      const resultDraft = { ...draftUser, ...pending.draft };
+      setDraftUser(resultDraft);
+      setHasChanges(true);
+      const result = parseNip55Result(value);
+      if (pending.purpose === 'sign') {
+        if (!isSignedNostrEvent(result))
+          throw new NostrSigningError(
+            'The Android signer did not return a signed event.',
+          );
+        await saveNetworks(
+          async (_signal, save) =>
+            save({ npub: pending.draft.nostrNpub!, proof: result }),
+          networkFieldsFrom(resultDraft),
+        );
+        return;
+      }
+      const key =
+        result && typeof result === 'object' && 'pubkey' in result
+          ? result.pubkey
+          : result;
+      if (typeof key !== 'string')
+        throw new NostrSigningError(
+          'The Android signer returned an invalid public key.',
+        );
+      const npub = /^[a-f0-9]{64}$/i.test(key)
+        ? nip19.npubEncode(key.toLowerCase())
+        : key;
+      if (nip19.decode(npub).type !== 'npub')
+        throw new NostrSigningError(
+          'The Android signer returned an invalid public key.',
+        );
+      setSuggestedNpub(npub);
+      setSigningMethod('nip55');
+    } catch (error) {
+      setStatusMessage(
+        t(
+          error instanceof NostrSigningError
+            ? error.message
+            : 'Could not import the Android signer result.',
+        ),
+      );
+    }
+  }
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const result = url.searchParams.get('nostrResult');
+    const operationId = url.searchParams.get('nostrOperation');
+    if (result === null && operationId === null) return;
+    url.searchParams.delete('nostrResult');
+    url.searchParams.delete('nostrOperation');
+    window.history.replaceState(window.history.state, '', url);
+    if (result !== null && operationId)
+      void receiveAndroidResult(result, operationId);
+    // The callback is consumed once when the editor mounts for this member.
+  }, [user._id]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -116,6 +367,10 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
       return;
     }
 
+    if (npub && npub !== savedNpub && signingMethod === 'nip55') {
+      await startAndroidRequest('sign', npub);
+      return;
+    }
     await saveNetworks(async (signal, save) => {
       let proof: unknown;
       if (npub && npub !== savedNpub) {
@@ -127,13 +382,29 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
               'Paste the signed event JSON from your signing tool.',
             );
           }
+        } else if (signingMethod === 'connected') {
+          const signer = remoteSigner.current;
+          const decoded = nip19.decode(npub);
+          if (
+            !signer ||
+            decoded.type !== 'npub' ||
+            (await signer.getPublicKey()) !== decoded.data
+          ) {
+            throw new NostrSigningError(
+              'The signer public key does not match this npub.',
+            );
+          }
+          const challenge = await nostrChallenge(npub);
+          signal.throwIfAborted();
+          proof = await signer.signEvent(challenge);
         } else {
           const event = await nostrChallenge(npub);
           signal.throwIfAborted();
           await signNostrProof(
             event,
             npub,
-            signingMethod,
+            // Android signing returns above when the key has changed.
+            signingMethod as 'browser' | 'bunker',
             bunkerUri,
             setAuthUrl,
             signal,
@@ -154,8 +425,14 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
         sign?: NostrEventSigner,
       ) => Promise<void>,
     ) => Promise<unknown>,
+    networks: UserUpdate = networkFieldsFrom(draftUser),
   ) {
-    if (mastodonProfileUrl === undefined) {
+    const mastodon = normaliseMastodonProfileUrl(
+      networks.mastodonProfileUrl ?? '',
+    );
+    const matrix = normaliseMatrixUserId(networks.matrixUserId ?? '');
+    const signalName = normaliseSignalUsername(networks.signalUsername ?? '');
+    if (mastodon === undefined) {
       setStatusMessage(
         t(
           'Enter a Mastodon profile URL like https://social.example.org/@username.',
@@ -164,11 +441,11 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
       return;
     }
 
-    if (matrixUserId === undefined) {
+    if (matrix === undefined) {
       setStatusMessage(t('Enter a Matrix ID like @alice:example.org.'));
       return;
     }
-    if (signalUsername === undefined) {
+    if (signalName === undefined) {
       setStatusMessage(t('Enter a Signal username like alice.42.'));
       return;
     }
@@ -180,27 +457,19 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
         getProof(signal, async ({ npub, proof }, sign) => {
           signal.throwIfAborted();
           const savedUser = await update({
+            ...networks,
+            mastodonProfileUrl:
+              networks.mastodonProfileUrl === user.mastodonProfileUrl
+                ? undefined
+                : mastodon,
+            matrixUserId:
+              networks.matrixUserId === user.matrixUserId ? undefined : matrix,
+            signalUsername:
+              networks.signalUsername === user.signalUsername
+                ? undefined
+                : signalName,
             nostrNpub: npub,
             ...(proof === undefined ? {} : { nostrProof: proof }),
-            extSitesCouchers: draftUser.extSitesCouchers,
-            extSitesBW: draftUser.extSitesBW,
-            extSitesCS: draftUser.extSitesCS,
-            extSitesWS: draftUser.extSitesWS,
-            extSitesServas: draftUser.extSitesServas,
-            mastodonProfileUrl:
-              draftUser.mastodonProfileUrl === user.mastodonProfileUrl
-                ? undefined
-                : mastodonProfileUrl,
-            matrixUserId:
-              draftUser.matrixUserId === user.matrixUserId
-                ? undefined
-                : matrixUserId,
-            signalUsername:
-              draftUser.signalUsername === user.signalUsername
-                ? undefined
-                : signalUsername,
-            extSitesHitchwikiMaps: draftUser.extSitesHitchwikiMaps,
-            extSitesHitchwiki: draftUser.extSitesHitchwiki,
           });
           setUser(current => ({ ...current, ...savedUser }));
           setDraftUser({ ...savedUser });
@@ -209,6 +478,11 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
           setStatusMessage(t('Hospitality networks updated.'));
           track('profile_section_saved', { section: 'networks' });
           didSave = true;
+          if (remoteSigner.current) {
+            void remoteSigner.current.close();
+            remoteSigner.current = undefined;
+            setSigningMethod('browser');
+          }
           if (
             sign &&
             savedUser.nostrNpub &&
@@ -354,17 +628,28 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
     }
   }
 
-  function linkNostr() {
-    const method = browserSignerAvailable ? 'browser' : 'pair';
-    return saveNetworks((signal, save) =>
-      signWithConnectedNostr(
-        method,
-        nostrChallenge,
-        setPairing,
-        setAuthUrl,
-        signal,
-        save,
-      ),
+  function suggestBrowserKey() {
+    return runNetworkOperation(
+      signal =>
+        withConnectedNostr(
+          'browser',
+          setPairing,
+          setAuthUrl,
+          signal,
+          async npub => {
+            setSuggestedNpub(npub);
+            setSigningMethod('browser');
+          },
+        ),
+      error => {
+        setStatusMessage(
+          t(
+            error instanceof Error
+              ? error.message
+              : 'Could not connect to the Nostr signer.',
+          ),
+        );
+      },
     );
   }
 
@@ -393,11 +678,20 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
               <p>
                 <a href={pairing.uri}>{t('Open signer app')}</a>
               </p>
-              <Button type="button" onClick={() => operation.current?.abort()}>
-                {t('Cancel pairing')}
-              </Button>
+              {remotePairing && (
+                <Input
+                  aria-label={t('Nostr Connect URI')}
+                  value={pairing.uri}
+                  readOnly
+                />
+              )}
             </div>
           </div>
+        )}
+        {(remotePairing || pairing) && (
+          <Button type="button" onClick={() => operation.current?.abort()}>
+            {t('Cancel pairing')}
+          </Button>
         )}
         <fieldset disabled={busy}>
           <div className="panel panel-default">
@@ -408,13 +702,17 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
                 aria-labelledby="edit-nostr"
               >
                 <h4 id="edit-nostr">Nostr</h4>
-                <p>
-                  <Button type="button" intent="primary" onClick={linkNostr}>
-                    {browserSignerAvailable
-                      ? t('Link with browser signer')
-                      : t('Connect a Nostr signer')}
-                  </Button>
-                </p>
+                {browserSignerAvailable && (
+                  <p>
+                    <Button
+                      type="button"
+                      intent="primary"
+                      onClick={suggestBrowserKey}
+                    >
+                      {t('Link with browser signer')}
+                    </Button>
+                  </p>
+                )}
                 <p className="help-block">
                   {t(
                     'Link a signer to publish your public Trustroots Nostr address to the Trustroots relay.',
@@ -431,6 +729,89 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
                 {publicationMessage && (
                   <p className="help-block" role="status">
                     {publicationMessage}
+                  </p>
+                )}
+                <div className="form-group">
+                  <label htmlFor="nostrRemoteBunker">
+                    {t('NIP-46 bunker URI')}
+                  </label>
+                  <Input
+                    id="nostrRemoteBunker"
+                    type="password"
+                    value={bunkerUri}
+                    onChange={event => setBunkerUri(event.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    onClick={() => void connectRemote(false)}
+                  >
+                    {t('Connect with NIP-46')}
+                  </Button>{' '}
+                  <Button
+                    type="button"
+                    onClick={() => void connectRemote(true)}
+                  >
+                    {t('Show Nostr Connect QR')}
+                  </Button>{' '}
+                  <Button
+                    type="button"
+                    onClick={() => void startAndroidRequest('import')}
+                  >
+                    {t('Use Android signer')}
+                  </Button>
+                </div>
+                {androidHandoff && (
+                  <div className="form-group">
+                    <a href={androidHandoff.uri}>
+                      {t('Open in Android signer (return here automatically)')}
+                    </a>{' '}
+                    <a href={withoutNip55Callback(androidHandoff.uri)}>
+                      {t('Open in Android signer (clipboard handoff)')}
+                    </a>
+                    <p>
+                      {t(
+                        'After approving, return here and import the result from the clipboard.',
+                      )}
+                    </p>
+                    <Button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await receiveAndroidResult(
+                            await navigator.clipboard.readText(),
+                            androidHandoff.operationId,
+                          );
+                        } catch {
+                          setStatusMessage(
+                            t('Could not import the Android signer result.'),
+                          );
+                        }
+                      }}
+                    >
+                      {t('Import NIP-55 result from clipboard')}
+                    </Button>{' '}
+                    <Button
+                      type="button"
+                      onClick={() =>
+                        cancelAndroidRequest(androidHandoff.operationId)
+                      }
+                    >
+                      {t('Cancel Android signer request')}
+                    </Button>
+                  </div>
+                )}
+                {suggestedNpub && (
+                  <p className="nostr-signer-suggestion">
+                    {t('Signer suggests')} <code>{suggestedNpub}</code>{' '}
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        updateDraft({ nostrNpub: suggestedNpub });
+                        setSuggestedNpub('');
+                      }}
+                    >
+                      {t('Use this npub')}
+                    </Button>
                   </p>
                 )}
                 <div className="form-group">
@@ -476,6 +857,14 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
                           <option value="external">
                             {t('Sign with another tool')}
                           </option>
+                          <option value="nip55">
+                            {t('Android signer (NIP-55)')}
+                          </option>
+                          {remoteSigner.current && (
+                            <option value="connected">
+                              {t('Connected NIP-46 signer')}
+                            </option>
+                          )}
                         </Select>
                         {signingMethod === 'bunker' && (
                           <>

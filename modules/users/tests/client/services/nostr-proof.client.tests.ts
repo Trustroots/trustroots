@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { BunkerSigner, createNostrConnectURI } from 'nostr-tools/nip46';
 import {
   signNostrProof,
-  signWithConnectedNostr,
+  withConnectedNostr,
 } from '../../../client/services/nostr-proof.client';
 
 const mockDestroy = vi.fn();
@@ -72,6 +72,26 @@ describe('Nostr proof signing transports', () => {
     signer.getPublicKey.mockResolvedValue('33'.repeat(32));
     await expect(run('browser')).rejects.toThrow('does not match');
     expect(signer.signEvent).not.toHaveBeenCalled();
+  });
+  it('signs a profile event through the connected browser extension', async () => {
+    window.nostr = signer;
+    const profile = { ...event, kind: 0, content: '{"name":"Example"}' };
+    const signed = { ...profile, pubkey, id: 'profile', sig: 'signature' };
+    signer.signEvent.mockResolvedValueOnce(signed);
+
+    const result = await withConnectedNostr(
+      'browser',
+      vi.fn(),
+      vi.fn(),
+      new AbortController().signal,
+      async (connectedNpub, sign) => {
+        expect(connectedNpub).toBe(npub);
+        return sign(profile);
+      },
+    );
+
+    expect(signer.signEvent).toHaveBeenCalledWith(profile);
+    expect(result).toEqual(signed);
   });
   it('rejects a non-public key', async () => {
     await expect(
@@ -190,12 +210,15 @@ describe('Nostr proof signing transports', () => {
     const signal = new AbortController().signal;
 
     await expect(
-      signWithConnectedNostr(
+      withConnectedNostr(
         'pair',
-        requestChallenge,
         onPairing,
         onAuth,
         signal,
+        async (npub, sign) => ({
+          npub,
+          proof: await sign(await requestChallenge(npub)),
+        }),
       ),
     ).resolves.toEqual({
       npub,
@@ -231,12 +254,12 @@ describe('Nostr proof signing transports', () => {
     );
     const controller = new AbortController();
     const requestChallenge = vi.fn();
-    const result = signWithConnectedNostr(
+    const result = withConnectedNostr(
       'pair',
-      requestChallenge,
       () => controller.abort(),
       vi.fn(),
       controller.signal,
+      requestChallenge,
     );
     await expect(result).rejects.toThrow('cancelled');
     expect(requestChallenge).not.toHaveBeenCalled();
