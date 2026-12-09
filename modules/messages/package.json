@@ -16,6 +16,7 @@
   "dependencies": {
     "@trustroots/core": "workspace:*",
     "@trustroots/experiences": "workspace:*",
+    "@trustroots/offers": "workspace:*",
     "@trustroots/stats": "workspace:*",
     "@trustroots/users": "workspace:*"
   }

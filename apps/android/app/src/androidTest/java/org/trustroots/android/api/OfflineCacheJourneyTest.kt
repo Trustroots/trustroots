@@ -120,7 +120,7 @@ class OfflineCacheJourneyTest {
         val account = "cache-write-${System.nanoTime()}"
         val session = MemberSession("connect.sid=example", MobileMember(account, "Example Member"))
         val inboxPath = "/api/messages?page=1&limit=50"
-        val threadPath = "/api/messages/member-one?limit=100"
+        val threadPath = "/api/messages/member-one?limit=100&includeHostingReplyStatus=true"
         val ownProfilePath = "/api/users/$account"
         val otherProfilePath = "/api/users/calm-lynx"
         val detailPath = "/api/contacts/member-one"
@@ -180,6 +180,26 @@ class OfflineCacheJourneyTest {
         }
     }
 
+    @Test fun existingThreadSnapshotsRemainAvailableOffline() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val cache = SecureResponseCache(context)
+        val base = ServerSocket(0).use { server -> "http://127.0.0.1:${server.localPort}" }
+        val account = "legacy-message-cache-${System.nanoTime()}"
+        val session = MemberSession("connect.sid=example", MobileMember(account, "Example Member"))
+        try {
+            cache.save(
+                base, account, "/api/messages/member-one?limit=100",
+                """[{"_id":"message-one","content":"A fictional greeting","userFrom":{"username":"calm-lynx"}}]""",
+            )
+
+            val page = MobileApiClient(base, cache, account).conversation(session, "member-one").getOrThrow()
+            assertEquals("A fictional greeting", page.messages.single().content)
+            assertEquals(null, page.hasUnansweredHostingMessage)
+        } finally {
+            cache.clear(base, account)
+        }
+    }
+
     @Test fun recentMessageBodiesSurviveOfflineRestartWithoutPlaintextStorage() = runBlocking {
         val server = ServerSocket(0)
         val responder = thread(isDaemon = true) {
@@ -188,7 +208,7 @@ class OfflineCacheJourneyTest {
                 val input = socket.getInputStream().bufferedReader()
                 input.readLine()
                 while (!input.readLine().isNullOrEmpty()) Unit
-                val body = """[{"_id":"message-one","content":"A private greeting","userFrom":{"username":"calm-lynx"}}]"""
+                val body = """{"messages":[{"_id":"message-one","content":"A private greeting","userFrom":{"username":"calm-lynx"}}],"hasUnansweredHostingMessage":true}"""
                 val bytes = body.toByteArray()
                 socket.getOutputStream().write(
                     "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray(),
@@ -203,12 +223,13 @@ class OfflineCacheJourneyTest {
         val session = MemberSession("connect.sid=example", MobileMember(account, "Example Member"))
         try {
             assertEquals("A private greeting", MobileApiClient(base, cache, account)
-                .conversation(session, "member-one").getOrThrow().single().content)
+                .conversation(session, "member-one").getOrThrow().messages.single().content)
             responder.join(1_000)
             server.close()
             val restarted = MobileApiClient(base, cache, account)
-            assertEquals("A private greeting", restarted.conversation(session, "member-one")
-                .getOrThrow().single().content)
+            val cached = restarted.conversation(session, "member-one").getOrThrow()
+            assertEquals("A private greeting", cached.messages.single().content)
+            assertEquals(true, cached.hasUnansweredHostingMessage)
             assertNotNull(restarted.offlineSavedAt.value)
             val files = File(context.noBackupFilesDir, "response-cache").walkTopDown()
                 .filter(File::isFile).toList()

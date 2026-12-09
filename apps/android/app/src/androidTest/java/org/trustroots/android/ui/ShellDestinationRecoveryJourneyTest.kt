@@ -95,7 +95,7 @@ class ShellDestinationRecoveryJourneyTest {
         compose.onNodeWithText("A fictional message opened from an alert.").assertIsDisplayed()
         compose.onNodeWithTag("navigation-messages").assertIsSelected()
         compose.waitUntil(5_000) { MessageAlerts.destination.value == null }
-        assertTrue(requests.any { it.startsWith("GET /api/messages/member-sender?limit=100 ") })
+        assertTrue(requests.any { it.startsWith("GET /api/messages/member-sender?limit=100&includeHostingReplyStatus=true ") })
     }
 
     @Test fun notificationForAnotherAccountIsClearedWithoutLeavingCircles() {
@@ -106,7 +106,7 @@ class ShellDestinationRecoveryJourneyTest {
         compose.waitUntil(5_000) { MessageAlerts.destination.value == null }
         compose.onNodeWithText("Discover circles").assertIsDisplayed()
         compose.onNodeWithTag("navigation-circles").assertIsSelected()
-        assertTrue(requests.none { it.startsWith("GET /api/messages/member-sender?limit=100 ") })
+        assertTrue(requests.none { it.startsWith("GET /api/messages/member-sender?limit=100&includeHostingReplyStatus=true ") })
     }
 
     @Test fun matchingNotificationLeavesCleanMenuWithoutADiscardPrompt() {
@@ -123,7 +123,7 @@ class ShellDestinationRecoveryJourneyTest {
         waitForText("A fictional message opened from an alert.")
         compose.onNodeWithTag("navigation-messages").assertIsSelected()
         compose.waitUntil(5_000) { MessageAlerts.destination.value == null }
-        assertTrue(requests.any { it.startsWith("GET /api/messages/member-sender?limit=100 ") })
+        assertTrue(requests.any { it.startsWith("GET /api/messages/member-sender?limit=100&includeHostingReplyStatus=true ") })
     }
 
     @Test fun matchingNotificationWaitsForDirtyProfileDecisionBeforeOpeningConversation() {
@@ -141,12 +141,12 @@ class ShellDestinationRecoveryJourneyTest {
         }
         waitForText("Discard changes?")
         compose.onNodeWithText("A changed fictional tagline").assertIsDisplayed()
-        assertTrue(requests.none { it.startsWith("GET /api/messages/member-sender?limit=100 ") })
+        assertTrue(requests.none { it.startsWith("GET /api/messages/member-sender?limit=100&includeHostingReplyStatus=true ") })
 
         compose.onNodeWithText("Discard changes").performClick()
         waitForText("A fictional message opened from an alert.")
         compose.onNodeWithTag("navigation-messages").assertIsSelected()
-        assertTrue(requests.any { it.startsWith("GET /api/messages/member-sender?limit=100 ") })
+        assertTrue(requests.any { it.startsWith("GET /api/messages/member-sender?limit=100&includeHostingReplyStatus=true ") })
         compose.waitUntil(5_000) { MessageAlerts.destination.value == null }
     }
 
@@ -218,7 +218,7 @@ class ShellDestinationRecoveryJourneyTest {
         }
         request.startsWith("GET /api/users/mini/member-sender ") -> "200 OK" to
             """{"_id":"member-sender","username":"quiet-fox","displayName":"Quiet Fox"}"""
-        request.startsWith("GET /api/messages/member-sender?limit=100 ") -> "200 OK" to
+        request.startsWith("GET /api/messages/member-sender?limit=100&includeHostingReplyStatus=true ") -> "200 OK" to
             """[{"_id":"message-one","content":"A fictional message opened from an alert.","userFrom":{"_id":"member-sender","username":"quiet-fox","displayName":"Quiet Fox"},"created":"2025-02-03T04:05:06Z"}]"""
         request.startsWith("GET /api/tribes?limit=150 ") -> "200 OK" to "[]"
         request.startsWith("GET /api/users/memberships ") -> "200 OK" to "[]"

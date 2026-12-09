@@ -4,6 +4,7 @@ import axios from 'axios';
 import {
   fetchMessages,
   fetchMetInRealLife,
+  fetchHostingContext,
   fetchThreads,
   markRead,
   previewMessage,
@@ -51,6 +52,51 @@ describe('messages api', () => {
     );
   });
 
+  it.each([true, false])(
+    'includes an explicit hosting acknowledgement: %s',
+    async acknowledged => {
+      mockedAxios.post.mockResolvedValueOnce({ data: {} });
+      await sendMessage('fictional-host', 'A fictional request.', acknowledged);
+      expect(mockedAxios.post).toHaveBeenCalledWith('/api/messages', {
+        userTo: 'fictional-host',
+        content: 'A fictional request.',
+        read: false,
+        hostingDescriptionAcknowledged: acknowledged,
+      });
+    },
+  );
+  it('includes hosting details when sending a hosting message', async () => {
+    mockedAxios.post.mockResolvedValueOnce({ data: {} });
+    await sendMessage('fictional-host', 'A fictional request.', true, {
+      guests: 2,
+      arrival: '2026-08-10',
+      departure: '2026-08-13',
+    });
+    expect(mockedAxios.post).toHaveBeenCalledWith('/api/messages', {
+      userTo: 'fictional-host',
+      content: 'A fictional request.',
+      read: false,
+      hostingDescriptionAcknowledged: true,
+      hostingDetails: {
+        guests: 2,
+        arrival: '2026-08-10',
+        departure: '2026-08-13',
+      },
+    });
+  });
+  it('fetches the active hosting context for an opted-in conversation', async () => {
+    const context = {
+      description: 'Please arrive before sunset.',
+      acknowledgementRequired: true,
+    };
+    mockedAxios.get.mockResolvedValueOnce({ data: context });
+    await expect(fetchHostingContext('fictional-host')).resolves.toEqual(
+      context,
+    );
+    expect(mockedAxios.get).toHaveBeenCalledWith('/api/messages-hosting', {
+      params: { userTo: 'fictional-host' },
+    });
+  });
   it('formats a draft without sending it', async () => {
     mockedAxios.post.mockResolvedValueOnce({
       data: { content: '<p>Draft</p>' },
@@ -124,14 +170,14 @@ describe('messages api', () => {
     });
 
     expect(mockedAxios.get).toHaveBeenCalledWith('/api/messages/user-1', {
-      params: {},
+      params: { includeHostingReplyStatus: true },
     });
   });
 
   it('fetches messages for a user and extracts next pagination params', async () => {
     const messages = [generateMessage(generateClientUser())];
     mockedAxios.get.mockResolvedValueOnce({
-      data: messages,
+      data: { messages, hasUnansweredHostingMessage: true },
       headers: {
         link: '</api/messages/user-1?before=def456>; rel="next"',
       },
@@ -139,6 +185,7 @@ describe('messages api', () => {
 
     await expect(fetchMessages('user-1')).resolves.toEqual({
       messages,
+      hasUnansweredHostingMessage: true,
       nextParams: { before: 'def456' },
     });
   });

@@ -91,7 +91,7 @@ class MessageNavigationJourneyTest {
                     ]""",
                 )
             }
-            request.path == "/api/messages/member-fox?limit=100" -> {
+            request.path == "/api/messages/member-fox?limit=100&includeHostingReplyStatus=true" -> {
                 conversationReads.incrementAndGet()
                 LocalTransportFixture.Response(
                     """[{"_id":"message-fox","content":"Fictional route message","userFrom":{"_id":"member-fox","username":"quiet-fox","displayName":"Quiet Fox"}}]""",
@@ -327,7 +327,7 @@ class MessageNavigationJourneyTest {
         )
         assertEquals(
             listOf("connect.sid=fictional-session", "connect.sid=renewed-fictional-session"),
-            fixture.requests.filter { it.path == "/api/messages/member-fox?limit=100" }.map { it.cookie },
+            fixture.requests.filter { it.path == "/api/messages/member-fox?limit=100&includeHostingReplyStatus=true" }.map { it.cookie },
         )
         assertEquals(
             List(3) { "connect.sid=fictional-session" } + List(2) { "connect.sid=renewed-fictional-session" },

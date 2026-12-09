@@ -2,6 +2,7 @@ package org.trustroots.android.ui
 
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -54,6 +55,7 @@ class ConversationJourneyTest {
             compose.activity,
         )
         compose.activityRule.scenario.onActivity { activity ->
+            activity.enableEdgeToEdge()
             activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
     }
@@ -69,7 +71,7 @@ class ConversationJourneyTest {
         }
         LocalTransportFixture { request ->
             when {
-                request.path == "/api/messages/member-one?limit=100" -> LocalTransportFixture.Response(messages)
+                request.path == "/api/messages/member-one?limit=100&includeHostingReplyStatus=true" -> LocalTransportFixture.Response(messages)
                 request.path == "/api/users/mini/member-one" -> LocalTransportFixture.Response("""{"_id":"member-one","username":"quiet-fox","displayName":"Quiet Fox"}""")
                 else -> LocalTransportFixture.Response("[]")
             }
@@ -119,7 +121,7 @@ class ConversationJourneyTest {
                 request.method == "POST" && request.path == "/api/messages" -> LocalTransportFixture.Response(
                     """{"_id":"sent-note","content":"My new fictional note","userFrom":{"_id":"self","username":"steady-heron"}}""",
                 )
-                request.path == "/api/messages/member-one?limit=100" -> LocalTransportFixture.Response(messages)
+                request.path == "/api/messages/member-one?limit=100&includeHostingReplyStatus=true" -> LocalTransportFixture.Response(messages)
                 request.path == "/api/users/mini/member-one" -> LocalTransportFixture.Response(
                     """{"_id":"member-one","username":"quiet-fox","displayName":"Quiet Fox"}""",
                 )
@@ -163,7 +165,7 @@ class ConversationJourneyTest {
             when {
                 request.method == "GET" && request.path == "/api/messages?page=1&limit=50" ->
                     LocalTransportFixture.Response("[]")
-                request.method == "GET" && request.path == "/api/messages/member-one?limit=100" ->
+                request.method == "GET" && request.path == "/api/messages/member-one?limit=100&includeHostingReplyStatus=true" ->
                     LocalTransportFixture.Response("[]")
                 request.method == "GET" && request.path == "/api/users/mini/member-one" ->
                     LocalTransportFixture.Response("""{"_id":"member-one","username":"quiet-fox","displayName":"Quiet Fox"}""")
@@ -231,7 +233,7 @@ class ConversationJourneyTest {
                         request.startsWith("POST") ->
                             """{"_id":"message-two","content":"Yes, I can host!","created":"${Instant.now()}","userFrom":{"_id":"mine","username":"steady-heron"}}"""
                         request.contains("/api/messages/") ->
-                            """[{"_id":"message-zero","content":"Can you host?","created":"${Instant.now()}","userFrom":{"_id":"member-one","username":"quiet-fox"}}]"""
+                            """[{"_id":"message-zero","content":"Can you host?","created":"${Instant.now()}","userFrom":{"_id":"member-one","username":"quiet-fox"},"hostingDetails":{"guests":1}}]"""
                         else -> "[]"
                     }
                     val bytes = if (request.contains("/avatar?")) {

@@ -47,7 +47,7 @@ class InboxParticipantWithoutUsernameJourneyTest {
                     LocalTransportFixture.Response(
                         """{"_id":"$participantID","username":"fictional-neighbour","displayName":"Fictional Neighbour"}""",
                     )
-                request.method == "GET" && request.path == "/api/messages/$participantID?limit=100" ->
+                request.method == "GET" && request.path == "/api/messages/$participantID?limit=100&includeHostingReplyStatus=true" ->
                     LocalTransportFixture.Response(
                         """[{"_id":"fictional-message-id","content":"A fictional note from the neighbour.","created":"${Instant.parse("2025-02-03T04:05:06Z")}","userFrom":{"_id":"$participantID","displayName":"Fictional Neighbour"}}]""",
                     )
@@ -80,7 +80,7 @@ class InboxParticipantWithoutUsernameJourneyTest {
 
         compose.waitUntil(10_000) {
             local.requests.any {
-                it.method == "GET" && it.path == "/api/messages/$participantID?limit=100"
+                it.method == "GET" && it.path == "/api/messages/$participantID?limit=100&includeHostingReplyStatus=true"
             } && compose.onAllNodesWithText("A fictional note from the neighbour.")
                 .fetchSemanticsNodes().isNotEmpty()
         }
@@ -89,7 +89,7 @@ class InboxParticipantWithoutUsernameJourneyTest {
 
         val inboxRequest = local.requests.single { it.path == "/api/messages?page=1&limit=50" }
         val memberRequest = local.requests.single { it.path == "/api/users/mini/$participantID" }
-        val threadRequest = local.requests.single { it.path == "/api/messages/$participantID?limit=100" }
+        val threadRequest = local.requests.single { it.path == "/api/messages/$participantID?limit=100&includeHostingReplyStatus=true" }
         assertEquals(session.cookieHeader, inboxRequest.cookie)
         assertEquals(session.cookieHeader, memberRequest.cookie)
         assertEquals(session.cookieHeader, threadRequest.cookie)

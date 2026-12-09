@@ -21,6 +21,14 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], manifest = Config.NONE)
 class SecureResponseCacheColdStartInvalidationTest {
     @Test
+    fun missingLegacyThreadSnapshotReturnsNull() {
+        val cache = SecureResponseCache(RuntimeEnvironment.getApplication())
+        val account = "legacy-thread-${System.nanoTime()}"
+
+        assertNull(cache.load("https://example.invalid", account, "/api/messages/member-one?limit=100"))
+    }
+
+    @Test
     fun successfulMembershipWriteIsSafeBeforeAnySnapshotExists() = runBlocking {
         MockWebServer().use { server ->
             server.start()

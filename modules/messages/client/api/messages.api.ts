@@ -3,23 +3,31 @@ import { nextPageParams } from './pagination';
 import type {
   MarkMessagesReadRequest,
   MarkMessagesReadResponse,
+  MessageConversationPage,
   MessageMember,
   MessagePayload,
   MessageThreadSummary,
   PreviewMessageRequest,
   PreviewMessageResponse,
+  HostingDetails,
   SendMessageRequest,
   UnreadMessageCountResponse,
 } from '../../shared/messages';
 
 export type MessageUser = MessageMember;
 export type Message = MessagePayload;
+export type { HostingDetails };
 export type { MessageThreadSummary };
 
 export type MeetingStatus = {
   confirmedByMe: boolean;
   metInRealLife: boolean;
 };
+
+export interface HostingContext {
+  description: string;
+  acknowledgementRequired: boolean;
+}
 
 export type RequestParams = Record<
   string,
@@ -48,22 +56,42 @@ export async function fetchThreads(
 export async function fetchMessages(
   userId: string,
   params: RequestParams = {},
-): Promise<{ messages: Message[]; nextParams?: PageParams }> {
-  const { data: messages, nextParams } = await fetchWithNextParams<Message[]>(
-    `/api/messages/${userId}`,
-    params,
-  );
-  return { messages, nextParams };
+): Promise<{
+  messages: Message[];
+  hasUnansweredHostingMessage?: boolean;
+  nextParams?: PageParams;
+}> {
+  const { data, nextParams } = await fetchWithNextParams<
+    MessageConversationPage | Message[]
+  >(`/api/messages/${userId}`, { ...params, includeHostingReplyStatus: true });
+  return Array.isArray(data)
+    ? { messages: data, nextParams }
+    : { ...data, nextParams };
+}
+
+export async function fetchHostingContext(
+  userToId: string,
+): Promise<HostingContext> {
+  const { data } = await axios.get<HostingContext>('/api/messages-hosting', {
+    params: { userTo: userToId },
+  });
+  return data;
 }
 
 export async function sendMessage(
   userToId: string,
   content: string,
+  hostingDescriptionAcknowledged?: boolean,
+  hostingDetails?: HostingDetails,
 ): Promise<import('axios').AxiosResponse<Message>> {
   const payload: SendMessageRequest = {
     userTo: userToId,
     content,
     read: false,
+    ...(hostingDescriptionAcknowledged === undefined
+      ? {}
+      : { hostingDescriptionAcknowledged }),
+    ...(hostingDetails === undefined ? {} : { hostingDetails }),
   };
   return await axios.post<Message>('/api/messages', payload);
 }

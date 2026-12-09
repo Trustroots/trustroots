@@ -36,8 +36,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.trustroots.android.api.ConversationPage
 import org.trustroots.android.api.ConversationRecipient
 import org.trustroots.android.api.DirectMessage
+import org.trustroots.android.api.HostingDetails
 import org.trustroots.android.api.MemberSession
 import org.trustroots.android.api.MessageMember
 import org.trustroots.android.api.MobileApiClient
@@ -191,6 +193,7 @@ class ConversationHistoryFailureWhileSendingJourneyTest {
                         id = "fictional-incoming-message",
                         content = "Can you host?",
                         sender = MessageMember("fictional-member-id", "quiet-fox", "Quiet Fox"),
+                        hostingDetails = HostingDetails(guests = 1),
                     ),
                 ),
             ),
@@ -246,12 +249,17 @@ class ConversationHistoryFailureWhileSendingJourneyTest {
         override suspend fun member(memberID: String): Result<ConversationRecipient> =
             Result.success(ConversationRecipient(memberID, "quiet-fox", "Quiet Fox"))
 
-        override suspend fun messages(memberID: String): Result<List<DirectMessage>> {
+        override suspend fun messages(memberID: String): Result<ConversationPage> {
             messageCalls.incrementAndGet()
-            return history.await()
+            return history.await().map { ConversationPage(it) }
         }
 
-        override suspend fun send(memberID: String, content: String): Result<DirectMessage> {
+        override suspend fun send(
+            memberID: String,
+            content: String,
+            hostingDetails: HostingDetails?,
+            hostingDescriptionAcknowledged: Boolean,
+        ): Result<DirectMessage> {
             sendCalls.incrementAndGet()
             sendStarted.complete(Unit)
             return sendResult.await()

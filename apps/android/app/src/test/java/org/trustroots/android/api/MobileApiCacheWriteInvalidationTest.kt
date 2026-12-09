@@ -37,6 +37,7 @@ class MobileApiCacheWriteInvalidationTest {
                 account,
                 "/api/messages?page=1&limit=50" to "inbox",
                 "/api/messages/member-one?limit=100" to "thread",
+                "/api/messages/member-one?limit=100&includeHostingReplyStatus=true" to "thread",
                 "/api/users/member-one" to "profile",
             )
 

@@ -484,7 +484,7 @@ test.describe('seeded message flows', () => {
     );
   });
 
-  test('received messages offer quick reply buttons', async ({
+  test('received hosting messages outside the first page offer quick reply buttons', async ({
     page,
     request,
     browser,
@@ -509,21 +509,32 @@ test.describe('seeded message flows', () => {
       userFrom: senderDoc._id,
       userTo: recipientDoc._id,
       content: 'A fictional member asks about hosting.',
-      created: new Date(),
+      hostingDetails: { guests: 1 },
+      created: new Date(Date.now() - 60_000),
       read: false,
       shadowHidden: false,
     };
+    const newerMessages = Array.from({ length: 31 }, (_, index) => ({
+      _id: new ObjectId(),
+      userFrom: senderDoc._id,
+      userTo: recipientDoc._id,
+      content: 'A fictional member follows up.',
+      created: new Date(message.created.getTime() + index + 1),
+      read: false,
+      shadowHidden: false,
+    }));
+    const newest = newerMessages[newerMessages.length - 1];
     const thread = {
       _id: new ObjectId(),
       userFrom: senderDoc._id,
       userTo: recipientDoc._id,
-      message: message._id,
-      updated: message.created,
+      message: newest._id,
+      updated: newest.created,
       read: false,
     };
     try {
       await withE2eDb(async db => {
-        await db.collection('messages').insertOne(message);
+        await db.collection('messages').insertMany([message, ...newerMessages]);
         await db.collection('threads').insertOne(thread);
       });
       await updateUserByUsername(recipient.username, {
@@ -533,13 +544,27 @@ test.describe('seeded message flows', () => {
       await page.goto(`/messages/${SEEDED_MEMBERS[0].username}`);
       const quickReplies = page.getByTestId('quick-reply');
       await expect(quickReplies).toBeVisible();
+      await expect(page.getByText(message.content)).toHaveCount(0);
       await expect(
         quickReplies.getByRole('button', { name: 'Yes, I can host!' }),
       ).toBeVisible();
+      await quickReplies
+        .getByRole('button', { name: 'Yes, I can host!' })
+        .click();
+      await expect(quickReplies).toHaveCount(0);
+      await page.reload();
+      await expect(
+        page.getByText('Yes, I can host!', { exact: true }),
+      ).toBeVisible();
+      await expect(quickReplies).toHaveCount(0);
     } finally {
       await withE2eDb(async db => {
-        await db.collection('threads').deleteOne({ _id: thread._id });
-        await db.collection('messages').deleteOne({ _id: message._id });
+        await db.collection('threads').deleteMany({
+          $or: [{ userFrom: recipientDoc._id }, { userTo: recipientDoc._id }],
+        });
+        await db.collection('messages').deleteMany({
+          $or: [{ userFrom: recipientDoc._id }, { userTo: recipientDoc._id }],
+        });
       });
       await removeUserByUsername(recipient.username);
     }
