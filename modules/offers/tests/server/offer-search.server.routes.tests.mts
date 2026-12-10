@@ -408,6 +408,37 @@ describe('Offer search tests', function () {
       .map((offer: { _id: string }) => offer._id)
       .should.deepEqual([offer2Id.toString()]);
 
+    const mapUrl = cityUrl.replace('view=place-hosts', 'view=map');
+    const mapOffers = async (
+      filters: Record<string, unknown>,
+      sort = 'name',
+    ) => {
+      const { body } = await requestResult(
+        agent
+          .get(mapUrl)
+          .query({ filters: JSON.stringify(filters), sort })
+          .expect(200),
+      );
+      return body.features.map(
+        ({ properties }: { properties: { id: string } }) => properties.id,
+      );
+    };
+    (await mapOffers({ gender: 'non-binary' })).should.deepEqual([
+      offer2Id.toString(),
+      offerMeet._id.toString(),
+    ]);
+    (await mapOffers({ gender: 'other' })).should.deepEqual([]);
+    (await mapOffers({ canHost: true })).should.deepEqual([
+      offer2Id.toString(),
+    ]);
+    (await mapOffers({ gender: 'unknown' })).should.deepEqual(
+      await mapOffers({}),
+    );
+    (await mapOffers({ types: ['host'] }, 'experiences')).should.deepEqual([
+      offer3Id.toString(),
+      offer2Id.toString(),
+    ]);
+
     await User.updateOne(
       { _id: user2Id },
       { $set: { seen: subYears(new Date(), 1) } },
@@ -512,6 +543,53 @@ describe('Offer search tests', function () {
     await mongoose.connection.collection('experiences').deleteMany({});
     (await idsFor('&sort=experiences')).should.deepEqual(byUser2);
     (await idsFor('&sort=activity')).should.deepEqual(byUser3);
+  });
+
+  it('sorts web map offers by the selected criterion only', async function () {
+    await utils.signIn(credentials, agent);
+    const url = '/api/offers' + testLocations.Europe.queryBoundingBox;
+    const idsFor = async (sort?: string, view?: string) => {
+      const { body } = await requestResult(
+        agent.get(url).query({ sort, view }).expect(200),
+      );
+      return (body.features as OfferFeature[]).map(
+        feature => feature.properties.id,
+      );
+    };
+
+    const unsorted = await idsFor(undefined, 'map');
+    const ordered = [...unsorted].reverse();
+    const [first, second] =
+      ordered[0] === offer2Id.toString()
+        ? [user2Id, user3Id]
+        : [user3Id, user2Id];
+    await User.updateOne(
+      { _id: first },
+      { $set: { displayName: 'Aster', seen: new Date() } },
+    );
+    await User.updateOne(
+      { _id: second },
+      { $set: { displayName: 'Briar', seen: subMonths(new Date(), 1) } },
+    );
+    await mongoose.connection.collection('experiences').insertOne({
+      userFrom: user1._id,
+      userTo: first,
+      public: true,
+    });
+
+    (await idsFor('name', 'map')).should.deepEqual(ordered);
+    (await idsFor('activity', 'map')).should.deepEqual(ordered);
+    (await idsFor('experiences', 'map')).should.deepEqual(ordered);
+    (await idsFor('unknown', 'map')).should.deepEqual(unsorted);
+    (await idsFor('name')).should.deepEqual(await idsFor());
+
+    // Activity and name order differ once the other member is more recent.
+    await User.updateOne(
+      { _id: first },
+      { $set: { seen: subMonths(new Date(), 2) } },
+    );
+    (await idsFor('activity', 'map')).should.deepEqual(unsorted);
+    (await idsFor('experiences', 'map')).should.deepEqual(ordered);
   });
 
   it('applies only a valid positive integer city host offset', async function () {

@@ -41,8 +41,10 @@ import {
 } from './../services/offer-payload.server.service.mts';
 import {
   listPlaceHosts,
+  placeHostSortStages,
   type PlaceHostSearchDocument,
 } from '../services/place-host-search.server.service.mts';
+import { profileGenders } from '../../../users/shared/profile-genders.ts';
 import { offerSharedContactsStages } from '../services/offer-shared-contacts.server.service.mts';
 
 function getUserProfile() {
@@ -601,11 +603,14 @@ async function list(
     }
   }
 
-  if (isPlaceList) {
+  const canHost = isPlaceList
+    ? requestQuery.canHost === 'true'
+    : isWebMap && Reflect.get(filters, 'canHost') === true;
+  if (isPlaceList || canHost) {
     query.push({
       $match: {
         type: 'host',
-        ...(requestQuery.canHost === 'true' && { status: 'yes' }),
+        ...(canHost && { status: 'yes' }),
       },
     });
   }
@@ -648,6 +653,12 @@ async function list(
       },
     },
   });
+
+  const genderFilter = isPlaceList
+    ? requestQuery.gender
+    : isWebMap && Reflect.get(filters, 'gender');
+  const gender = profileGenders.find(value => value === genderFilter);
+  if (gender) query.push({ $match: { 'user.gender': gender } });
 
   // Last seen filter
   if (filters.hasObjectFilter('seen')) {
@@ -801,6 +812,14 @@ async function list(
           requestQuery,
         ),
       );
+    }
+
+    const { sort } = requestQuery;
+    if (
+      isWebMap &&
+      (sort === 'name' || sort === 'activity' || sort === 'experiences')
+    ) {
+      query.push(...placeHostSortStages(sort));
     }
 
     // Pick fields and convert to GeoJson Feature

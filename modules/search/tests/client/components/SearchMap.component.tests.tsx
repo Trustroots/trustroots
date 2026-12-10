@@ -477,6 +477,31 @@ describe('Search', () => {
     expect(layer('offers').points).toEqual([]);
   });
 
+  it('requests the selected sort for the current map area', async () => {
+    mockPersistentMapLocation.zoom = 6;
+    const props = {
+      filters: '{}',
+      isUserPublic: true,
+      onOfferClose: vi.fn(),
+      onOfferOpen: vi.fn(),
+    };
+    const { rerender } = render(<SearchMap {...props} sort="name" />);
+    await waitFor(() =>
+      expect(mockQueryOffers).toHaveBeenLastCalledWith(
+        expect.objectContaining({ view: 'map', sort: 'name' }),
+      ),
+    );
+    const view = mapView();
+
+    rerender(<SearchMap {...props} sort="experiences" />);
+    await waitFor(() =>
+      expect(mockQueryOffers).toHaveBeenLastCalledWith(
+        expect.objectContaining({ view: 'map', sort: 'experiences' }),
+      ),
+    );
+    expect(mapView()).toEqual(view);
+  });
+
   it('counts each move into an area without offers once, without the place', async () => {
     mockPersistentMapLocation = {
       ...mockPersistentMapLocation,

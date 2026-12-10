@@ -726,6 +726,27 @@ describe('<SearchPage />', () => {
     ).toBeChecked();
   });
 
+  it('applies and clears map-area host filters without a city search', () => {
+    renderSearchPage();
+    fireEvent.click(screen.getByRole('tab', { name: /^results$/i }));
+    const gender = screen.getByLabelText('Self-described gender');
+    const canHost = screen.getByRole('checkbox', { name: 'Can host only' });
+
+    fireEvent.change(gender, { target: { value: 'female' } });
+    fireEvent.click(canHost);
+    expect(JSON.parse(searchMapProps.filters)).toMatchObject({
+      gender: 'female',
+      canHost: true,
+    });
+    expect(locationApi.fetchLocationSuggestions).not.toHaveBeenCalled();
+
+    fireEvent.change(gender, { target: { value: '' } });
+    expect(JSON.parse(searchMapProps.filters)).not.toHaveProperty('gender');
+    expect(canHost).toBeChecked();
+    fireEvent.click(canHost);
+    expect(JSON.parse(searchMapProps.filters)).not.toHaveProperty('canHost');
+  });
+
   it.each(['desktop', 'mobile'])(
     'keeps suggestions closed when reopening a selected city on %s',
     async screenSize => {

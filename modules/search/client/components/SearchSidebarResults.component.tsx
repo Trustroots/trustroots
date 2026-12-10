@@ -143,7 +143,7 @@ function CityHostRow({
   onSelect,
 }: {
   host: PlaceHostResult;
-  city: CityResults['city'];
+  city: NonNullable<CityResults['city']>;
   translateStatus: (key: string) => string;
   onSelect: () => void;
 }) {
@@ -248,7 +248,8 @@ export default function SearchSidebarResults({
   const contactsInCommon = offer?.contactsInCommon ?? [];
   const selectedResultId = useRef<string | undefined>(undefined);
   const showList = !offer && !isLoadingOffer;
-  const cityList = cityResults?.active ? cityResults : undefined;
+  const city = cityResults?.active ? cityResults.city : undefined;
+  const cityList = city ? cityResults : undefined;
   const cityQuery = cityList?.query;
   const cityOffers = cityQuery?.data?.pages.flatMap(page => page.offers) ?? [];
   const cityRows = Array.from(
@@ -274,7 +275,7 @@ export default function SearchSidebarResults({
           Offers in this map area: {offers.length}.
         </p>
       )}
-      {showList && cityList && cityRows.length > 0 && (
+      {showList && city && cityList && cityRows.length > 0 && (
         <div className="member-card-surface tw:mx-2.5 tw:mb-3 tw:overflow-hidden tw:p-0!">
           <table
             aria-label="City hosts"
@@ -304,7 +305,7 @@ export default function SearchSidebarResults({
                 <CityHostRow
                   key={host._id}
                   host={host}
-                  city={cityList.city}
+                  city={city}
                   translateStatus={translateStatus}
                   onSelect={() => {
                     selectedResultId.current = host._id;
@@ -380,9 +381,7 @@ export default function SearchSidebarResults({
 
       {showList && cityQuery?.isPending && <p role="status">Loading hosts…</p>}
       {showList && cityQuery?.isSuccess && cityRows.length === 0 && (
-        <p role="status">
-          No hosts match these filters in {cityList?.city.name}.
-        </p>
+        <p role="status">No hosts match these filters in {city?.name}.</p>
       )}
       {showList && cityQuery?.isError && (
         <p role="alert">

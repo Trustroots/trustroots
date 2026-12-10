@@ -114,9 +114,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
   const [bounds, setBounds] = useState<Partial<SearchMapBounds>>({});
   const [city, setCity] = useState<CitySearch>();
   const [showCityResults, setShowCityResults] = useState(false);
-  const [citySort, setCitySort] = useState<PlaceHostSort>('name');
-  const [cityGender, setCityGender] = useState('');
-  const [canHost, setCanHost] = useState(false);
+  const [hostSort, setHostSort] = useState<PlaceHostSort>('name');
   const [placeOfferError, setPlaceOfferError] = useState(false);
   const placeOfferRequest = useRef(0);
   const [location, setLocation] = useState<Partial<SearchMapLocation>>({});
@@ -162,9 +160,9 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     viewer: user?._id,
     bounds: city?.bounds,
     filters: cityFilters,
-    sort: citySort,
-    canHost,
-    gender: cityGender,
+    sort: hostSort,
+    canHost: filters.canHost === true,
+    gender: filters.gender ?? '',
     enabled:
       isUserPublic &&
       isSidebarOpen &&
@@ -213,7 +211,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
   );
 
   const updateFilters = useCallback(
-    (partialFilters: Partial<SearchFilters>) => {
+    (partialFilters: Partial<SearchFilters>, { replace = false } = {}) => {
       const nextFilters = { ...filters, ...partialFilters };
       nextFilters.types = normalizeTypes(
         nextFilters.types,
@@ -228,7 +226,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
           offer: undefined,
           ...(partialFilters.tribes ? { tribe: undefined } : {}),
         },
-        false,
+        replace,
       );
     },
     [clearSelection, filters, updateSearchParams, user?._id],
@@ -666,24 +664,30 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
         >
           <SearchSidebar
             activeTab={sidebarTab}
-            cityResults={
-              city && {
-                city,
-                active: showCityResults,
-                onViewChange: setShowCityResults,
-                sort: citySort,
-                onSortChange: setCitySort,
-                canHost,
-                gender: cityGender,
-                onGenderChange: setCityGender,
-                onCanHostChange: setCanHost,
-                onlyRecent: onlineInPast6Months,
-                onToggleRecent: toggleRecentActivity,
-                query: cityHosts,
-                onSelectHost: previewCityHost,
-                offerError: placeOfferError,
-              }
-            }
+            cityResults={{
+              city,
+              active: showCityResults,
+              onViewChange: setShowCityResults,
+              sort: hostSort,
+              onSortChange: setHostSort,
+              canHost: filters.canHost === true,
+              gender: filters.gender ?? '',
+              onGenderChange: gender =>
+                updateFilters(
+                  { gender: gender || undefined },
+                  { replace: true },
+                ),
+              onCanHostChange: canHost =>
+                updateFilters(
+                  { canHost: canHost || undefined },
+                  { replace: true },
+                ),
+              onlyRecent: onlineInPast6Months,
+              onToggleRecent: toggleRecentActivity,
+              query: cityHosts,
+              onSelectHost: previewCityHost,
+              offerError: placeOfferError,
+            }}
             filters={filters}
             isLoadingOffer={isLoadingOffer}
             offer={offer}
@@ -737,6 +741,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
 
         <SearchMap
           filters={JSON.stringify(filters)}
+          sort={hostSort}
           isUserPublic={isUserPublic}
           location={location}
           locationBounds={bounds}

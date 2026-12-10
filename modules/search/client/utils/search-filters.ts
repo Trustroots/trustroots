@@ -2,6 +2,7 @@ import {
   isOfferSearchRelationship,
   type OfferSearchRelationship,
 } from '@/modules/offers/shared/offer';
+import { profileGenders } from '@/modules/users/shared/profile-genders';
 
 type SearchType = string | { id: string };
 
@@ -13,6 +14,8 @@ export interface SearchFilters {
   relationship: OfferSearchRelationship;
   volunteering?: boolean;
   multipleGuests?: boolean;
+  gender?: string;
+  canHost?: boolean;
   [key: string]: unknown;
 }
 
@@ -41,14 +44,16 @@ function normalizeTypes(
 
 /**
  * How many filters narrow the search beyond the defaults: circles, languages,
- * connections, guest capacity, and limiting the offer types. Analytics only
- * receives the count.
+ * connections, guest capacity, gender, hosting availability and limiting the
+ * offer types. Analytics only receives the count.
  */
 export function countNarrowingFilters(filters: Partial<SearchFilters>): number {
   return [
     Boolean(filters.tribes?.length),
     Boolean(filters.languages?.length),
     filters.multipleGuests === true,
+    Boolean(filters.gender),
+    filters.canHost === true,
     Boolean(filters.relationship && filters.relationship !== 'everyone'),
     Boolean(filters.types) &&
       normalizeTypes(filters.types, filters.volunteering).length < 2,
@@ -62,6 +67,14 @@ function readRelationship(
     return filters.relationship;
   if (filters.contactsOfContactsOnly === true) return 'extended';
   return filters.connectionsOnly === true ? 'connections' : 'everyone';
+}
+
+function readHostFilters(filters: Partial<SearchFilters>) {
+  const gender = profileGenders.find(value => value === filters.gender);
+  return {
+    ...(gender && { gender }),
+    ...(filters.canHost === true && { canHost: true }),
+  };
 }
 
 function getCacheKey(userId?: string | null): string {
@@ -83,11 +96,15 @@ function readCachedFilters(userId?: string | null): SearchFilters {
     const parsed = JSON.parse(cached) as Partial<SearchFilters>;
     delete parsed.communityNotes;
     const relationship = readRelationship(parsed);
+    const hostFilters = readHostFilters(parsed);
+    delete parsed.gender;
+    delete parsed.canHost;
     delete parsed.connectionsOnly;
     delete parsed.contactsOfContactsOnly;
     const filters = {
       ...DEFAULT_FILTERS,
       ...parsed,
+      ...hostFilters,
       relationship,
       multipleGuests: parsed.multipleGuests === true,
     };
@@ -154,6 +171,7 @@ export function readSearchFiltersParam(value?: string): SearchFilters | null {
     relationship: readRelationship(filters),
     volunteering,
     multipleGuests: filters.multipleGuests === true,
+    ...readHostFilters(filters),
   };
 }
 
