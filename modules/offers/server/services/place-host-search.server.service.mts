@@ -10,7 +10,6 @@ import {
   userMiniProjection,
   visibleUserLookupStages,
 } from '../../../users/server/services/user-mini.server.service.mts';
-import { profileGenders } from '../../../users/shared/profile-genders.ts';
 import type { PlaceHostPage, PlaceHostResult } from '../../shared/offer.js';
 
 export type PlaceHostSearchDocument = Omit<
@@ -83,21 +82,9 @@ const countPublicExperiences: PipelineStage[] = [
   },
 ];
 
-export async function listPlaceHosts(
-  aggregate: SearchAggregate,
-  offerStages: PipelineStage[],
-  query: Record<string, unknown>,
-): Promise<PlaceHostPage<Types.ObjectId, Date>> {
-  const offset = typeof query.offset === 'string' ? Number(query.offset) : 0;
-  const start = Number.isSafeInteger(offset) ? Math.max(offset, 0) : 0;
-  const byExperience = query.sort === 'experiences';
-  const nameOrder = { sortName: 1, 'user.username': 1, _id: 1 } as const;
-  const now = new Date();
-
-  const gender = profileGenders.find(value => value === query.gender);
-  const results = await aggregate([
-    ...offerStages,
-    ...(gender ? [{ $match: { 'user.gender': gender } }] : []),
+export function placeHostSortStages(sort: unknown): PipelineStage[] {
+  const byExperience = sort === 'experiences';
+  return [
     ...(byExperience ? countPublicExperiences : []),
     {
       $set: {
@@ -115,13 +102,29 @@ export async function listPlaceHosts(
     {
       $sort: {
         ...(byExperience && { experienceCount: -1 }),
-        ...(query.sort === 'activity' && { 'user.seen': -1 }),
-        ...nameOrder,
+        ...(sort === 'activity' && { 'user.seen': -1 }),
+        sortName: 1,
+        'user.username': 1,
+        _id: 1,
       },
     },
+  ];
+}
+
+export async function listPlaceHosts(
+  aggregate: SearchAggregate,
+  offerStages: PipelineStage[],
+  query: Record<string, unknown>,
+): Promise<PlaceHostPage<Types.ObjectId, Date>> {
+  const offset = typeof query.offset === 'string' ? Number(query.offset) : 0;
+  const start = Number.isSafeInteger(offset) ? Math.max(offset, 0) : 0;
+  const now = new Date();
+  const results = await aggregate([
+    ...offerStages,
+    ...placeHostSortStages(query.sort),
     { $skip: start },
     { $limit: pageSize + 1 },
-    ...(!byExperience ? countPublicExperiences : []),
+    ...(query.sort === 'experiences' ? [] : countPublicExperiences),
     {
       $project: {
         type: 1,

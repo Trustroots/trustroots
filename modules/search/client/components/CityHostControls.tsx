@@ -18,7 +18,7 @@ const genderLabels = {
 } as const satisfies Record<(typeof profileGenders)[number], string>;
 
 export interface CityResults {
-  city: CitySearch;
+  city?: CitySearch;
   active: boolean;
   onViewChange: (active: boolean) => void;
   sort: PlaceHostSort;
@@ -56,70 +56,62 @@ export default function CityHostControls({
       className="member-card-surface tw:mx-2.5 tw:mb-3 tw:grid tw:gap-2"
       data-compact
     >
-      {active && (
+      {city && active && (
         <h2 className="tw:m-0 tw:text-lg tw:font-semibold">
           Hosts in {city.name}
         </h2>
       )}
-      <Button
-        type="button"
-        intent="primary"
-        variant="soft"
-        size="sm"
-        onClick={() => onViewChange(!active)}
-        className="tw:justify-self-start"
-      >
-        {active ? 'Results in this map area' : `Hosts in ${city.name}`}
-      </Button>
-      {active && (
-        <>
-          <label className="tw:grid tw:gap-1 tw:text-text!" htmlFor={sortId}>
-            Sort hosts
-            <Select
-              id={sortId}
-              value={sort}
-              onChange={event =>
-                onSortChange(event.target.value as PlaceHostSort)
-              }
-            >
-              <option value="name">Name</option>
-              <option value="activity">Most recently active</option>
-              <option value="experiences">Most public Experiences</option>
-            </Select>
-          </label>
-          <label className="tw:grid tw:gap-1 tw:text-text!" htmlFor={genderId}>
-            {t('Self-described gender')}
-            <Select
-              id={genderId}
-              value={gender}
-              onChange={event => onGenderChange(event.target.value)}
-            >
-              <option value="">{t('All genders')}</option>
-              {profileGenders.map(value => (
-                <option key={value} value={value}>
-                  {translateGender(genderLabels[value])}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label className="tw:flex tw:items-center tw:gap-2 tw:text-text!">
-            <input
-              type="checkbox"
-              checked={canHost}
-              onChange={event => onCanHostChange(event.target.checked)}
-            />
-            Can host only
-          </label>
-          <label className="tw:flex tw:items-center tw:gap-2 tw:text-text!">
-            <input
-              type="checkbox"
-              checked={onlyRecent}
-              onChange={onToggleRecent}
-            />
-            Active in the past six months
-          </label>
-        </>
+      {city && (
+        <Button
+          type="button"
+          intent="primary"
+          variant="soft"
+          size="sm"
+          onClick={() => onViewChange(!active)}
+          className="tw:justify-self-start"
+        >
+          {active ? 'Results in this map area' : `Hosts in ${city.name}`}
+        </Button>
       )}
+      <label className="tw:grid tw:gap-1 tw:text-text!" htmlFor={sortId}>
+        Sort hosts
+        <Select
+          id={sortId}
+          value={sort}
+          onChange={event => onSortChange(event.target.value as PlaceHostSort)}
+        >
+          <option value="name">Name</option>
+          <option value="activity">Most recently active</option>
+          <option value="experiences">Most public Experiences</option>
+        </Select>
+      </label>
+      <label className="tw:grid tw:gap-1 tw:text-text!" htmlFor={genderId}>
+        {t('Self-described gender')}
+        <Select
+          id={genderId}
+          value={gender}
+          onChange={event => onGenderChange(event.target.value)}
+        >
+          <option value="">{t('All genders')}</option>
+          {profileGenders.map(value => (
+            <option key={value} value={value}>
+              {translateGender(genderLabels[value])}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <label className="tw:flex tw:items-center tw:gap-2 tw:text-text!">
+        <input
+          type="checkbox"
+          checked={canHost}
+          onChange={event => onCanHostChange(event.target.checked)}
+        />
+        Can host only
+      </label>
+      <label className="tw:flex tw:items-center tw:gap-2 tw:text-text!">
+        <input type="checkbox" checked={onlyRecent} onChange={onToggleRecent} />
+        Active in the past six months
+      </label>
     </div>
   );
 }

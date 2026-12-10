@@ -142,6 +142,21 @@ describe('search-filters utils', () => {
     });
   });
 
+  it('restores supported host filters from saved and shared searches', () => {
+    const saved = { gender: 'non-binary', canHost: true };
+    expect(countNarrowingFilters(saved)).toBe(2);
+
+    for (const [filters, expected] of [
+      [saved, { ...DEFAULT_FILTERS, ...saved }],
+      [{ gender: 'unknown', canHost: 'true' }, DEFAULT_FILTERS],
+    ]) {
+      const serialised = JSON.stringify(filters);
+      window.localStorage.setItem('search.filters.user-1', serialised);
+      expect(getSearchFilters('user-1')).toEqual(expected);
+      expect(readSearchFiltersParam(serialised)).toEqual(expected);
+    }
+  });
+
   it('restores the guest capacity filter only for an explicit true value', () => {
     expect(countNarrowingFilters({ multipleGuests: true })).toBe(1);
     expect(

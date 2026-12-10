@@ -905,6 +905,100 @@ test.describe('rendered search map feature coverage', () => {
     await captureSection(card, 'map-meeting-only-mobile');
   });
 
+  test('map-area host controls sort results and filter the visible pins', async ({
+    page,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'search.map', [
+      'Host controls are available after zooming without choosing a city.',
+      'Filtering the list by gender or availability also filters map pins.',
+    ]);
+    await prepareRasterMap(page);
+    const hosts = [
+      {
+        id: '665100000000000000000001',
+        name: 'Aster Host',
+        gender: 'female',
+        status: 'yes',
+        longitude: 13.405,
+      },
+      {
+        id: '665100000000000000000002',
+        name: 'Briar Host',
+        gender: 'non-binary',
+        status: 'maybe',
+        longitude: 13.55,
+      },
+    ];
+    await page.route('**/api/offers?**', route => {
+      const params = new URL(route.request().url()).searchParams;
+      const { gender, canHost } = JSON.parse(params.get('filters') ?? '{}');
+      const matching = hosts.filter(
+        host =>
+          (!gender || host.gender === gender) &&
+          (!canHost || host.status === 'yes'),
+      );
+      if (params.get('sort') === 'activity') matching.reverse();
+      return route.fulfill({
+        json: {
+          type: 'FeatureCollection',
+          features: matching.map(({ id, longitude, status }) => ({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: [longitude, 52.52] },
+            properties: { id, status, type: 'host', offer: `host-${status}` },
+          })),
+        },
+      });
+    });
+    for (const host of hosts) {
+      await page.route(`**/api/offers/${host.id}`, route =>
+        route.fulfill({
+          json: {
+            _id: host.id,
+            location: [52.52, host.longitude],
+            status: host.status,
+            type: 'host',
+            user: {
+              displayName: host.name,
+              username: host.name.toLowerCase().replace(' ', '-'),
+            },
+          },
+        }),
+      );
+    }
+
+    await page.goto('/search');
+    const map = page.locator('.search-map');
+    const pins = map.locator('.leaflet-overlay-pane path.leaflet-interactive');
+    await expect(pins).toHaveCount(2);
+    const initialZoom = await readMapZoom(page);
+    expectPresent(initialZoom);
+    await map.getByRole('button', { name: 'Zoom in', exact: true }).click();
+    await expect.poll(() => readMapZoom(page)).toBeGreaterThan(initialZoom);
+
+    await page.getByRole('tab', { name: 'Results', exact: true }).click();
+    const results = page.getByRole('list', { name: 'Visible search results' });
+    const rows = results.getByRole('button');
+    await expect(rows).toHaveCount(2);
+    await page.getByLabel('Sort hosts').selectOption('activity');
+    await expect(rows.first()).toHaveAccessibleName(/Briar Host/);
+    await expect(pins).toHaveCount(2);
+
+    const gender = page.getByLabel('Self-described gender');
+    await gender.selectOption('non-binary');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toHaveAccessibleName(/Briar Host/);
+    await expect(pins).toHaveCount(1);
+
+    await gender.selectOption('');
+    await expect(rows).toHaveCount(2);
+    await expect(pins).toHaveCount(2);
+    await page.getByRole('checkbox', { name: 'Can host only' }).check();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toHaveAccessibleName(/Aster Host/);
+    await expect(pins).toHaveCount(1);
+    expect(new URL(page.url()).searchParams.has('location')).toBe(false);
+  });
+
   for (const [screen, width] of [
     ['desktop', 1200],
     ['mobile', 390],

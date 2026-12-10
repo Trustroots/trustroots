@@ -408,6 +408,37 @@ describe('Offer search tests', function () {
       .map((offer: { _id: string }) => offer._id)
       .should.deepEqual([offer2Id.toString()]);
 
+    const mapUrl = cityUrl.replace('view=place-hosts', 'view=map');
+    const mapOffers = async (
+      filters: Record<string, unknown>,
+      sort = 'name',
+    ) => {
+      const { body } = await requestResult(
+        agent
+          .get(mapUrl)
+          .query({ filters: JSON.stringify(filters), sort })
+          .expect(200),
+      );
+      return body.features.map(
+        ({ properties }: { properties: { id: string } }) => properties.id,
+      );
+    };
+    (await mapOffers({ gender: 'non-binary' })).should.deepEqual([
+      offer2Id.toString(),
+      offerMeet._id.toString(),
+    ]);
+    (await mapOffers({ gender: 'other' })).should.deepEqual([]);
+    (await mapOffers({ canHost: true })).should.deepEqual([
+      offer2Id.toString(),
+    ]);
+    (await mapOffers({ gender: 'unknown' })).should.deepEqual(
+      await mapOffers({}),
+    );
+    (await mapOffers({ types: ['host'] }, 'experiences')).should.deepEqual([
+      offer3Id.toString(),
+      offer2Id.toString(),
+    ]);
+
     await User.updateOne(
       { _id: user2Id },
       { $set: { seen: subYears(new Date(), 1) } },

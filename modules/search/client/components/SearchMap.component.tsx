@@ -9,6 +9,7 @@ import type { SearchResultOffer } from './SearchSidebarResults.component';
 import type {
   OfferSearchFeatureCollection,
   OfferSearchFeatureProperties,
+  PlaceHostSort,
 } from '@/modules/offers/shared/offer';
 
 // Internal dependencies
@@ -58,6 +59,7 @@ export interface VisibleMapCounts {
 
 interface SearchMapProps {
   filters: string;
+  sort?: PlaceHostSort;
   isUserPublic: boolean;
   location?: Partial<MapLocation> | null;
   locationBounds?: Partial<MapBounds> | null;
@@ -109,6 +111,7 @@ function isCoordinateInViewport(
 const ignoreVisibleCallback = () => {};
 export default function SearchMap({
   filters,
+  sort,
   isUserPublic,
   location,
   locationBounds: bounds,
@@ -312,6 +315,7 @@ export default function SearchMap({
       // @TODO: cancellation when need to re-fetch
       const data = await queryOffers({
         view: 'map',
+        ...(sort && { sort }),
         filters,
         ...boundingBox,
       });
@@ -390,17 +394,17 @@ export default function SearchMap({
     }
   }, [bounds, loaded]);
 
-  // Apply externally changed filters object
-  // Changed by the search sidebar
+  // Clear pins while filtering so offers from the previous search can't open.
   useEffect(() => {
     offerSelectionGeneration.current += 1;
     clearPreviouslySelectedState();
-
-    // Update map offers
-    offersRequestRef.current += 1;
     setOffers({ features: [], type: 'FeatureCollection' });
-    updateOffers();
   }, [filters]);
+
+  useEffect(() => {
+    offersRequestRef.current += 1;
+    updateOffers();
+  }, [filters, sort]);
 
   // Apply externally changed location object
   // Changed by the search shell when loading an offer via the URL
