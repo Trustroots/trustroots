@@ -5,6 +5,21 @@ import {
   type PlaceHostSearchDocument,
 } from '../../server/services/place-host-search.server.service.mts';
 
+describe('City host search ranking', () => {
+  it('counts public Experiences only once when ranking by Experiences', async () => {
+    const aggregate = vi
+      .fn<Parameters<typeof listPlaceHosts>[0]>()
+      .mockResolvedValue([]);
+    await listPlaceHosts(aggregate, [], { sort: 'experiences' });
+
+    const pipeline = aggregate.mock.calls[0]?.[0] ?? [];
+    const experienceLookups = pipeline.filter(
+      stage => '$lookup' in stage && stage.$lookup.from === 'experiences',
+    );
+    expect(experienceLookups).toHaveLength(1);
+  });
+});
+
 describe('City host search age', () => {
   afterEach(() => vi.useRealTimers());
 
