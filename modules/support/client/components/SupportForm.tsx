@@ -153,6 +153,13 @@ export default function SupportForm({ user }: SupportFormProps) {
         </h4>
       </div>
       <div className="panel-body">
+        {category === 'reportMember' && (
+          <p>
+            {t(
+              'Consider writing an experience on the member’s profile. It’s the most useful way to share what happened with other members. Trustroots support can only take action if the member has broken Trustroots rules.',
+            )}
+          </p>
+        )}
         {sendingFailed && (
           <Alert intent="danger" role="alert" ref={errorRef} tabIndex={-1}>
             <strong>{t('Something went wrong sending your message.')}</strong>
