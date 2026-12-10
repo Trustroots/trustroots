@@ -81,6 +81,9 @@ describe('<SupportForm />', () => {
     render(<SupportForm user={supportUser} />);
 
     expect(screen.getByText('Contact us')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/^Consider writing an experience/),
+    ).not.toBeInTheDocument();
     expect(screen.getByText('Sample Member')).toBeInTheDocument();
     expect(screen.getByText('sample-member')).toBeInTheDocument();
     expect(screen.getByText('member@example.test')).toBeInTheDocument();
@@ -231,6 +234,7 @@ describe('<SupportForm />', () => {
     expect(
       screen.getByRole('heading', { name: 'Report member to support' }),
     ).toBeInTheDocument();
+    expect(screen.getByText(/^Consider writing an experience/)).toBeVisible();
 
     fireEvent.change(screen.getByLabelText('Message'), {
       target: { value: 'I need to report Bob' },
