@@ -98,7 +98,9 @@ function runHandler(
       res._nextArg = arg;
       finish();
     };
-    invoke(res as unknown as import('express').Response, next);
+    void Promise.resolve(
+      invoke(res as unknown as import('express').Response, next),
+    ).catch(next);
   });
 }
 

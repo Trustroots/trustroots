@@ -1,3 +1,5 @@
+import express from 'express';
+import request from 'supertest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import errorServiceModule from './../../../server/services/error.server.service.mts';
@@ -242,12 +244,6 @@ describe('Service: error', function () {
       jsonBody(res).message.should.equal('Boom');
     });
 
-    it('uses the default message when err.message is empty', function () {
-      const res = mockResponse('application/json');
-      errorService.errorResponse({ message: '' }, {}, res);
-      jsonBody(res).message.should.startWith('Snap! Something went wrong.');
-    });
-
     it('does not include the error object outside development mode', function () {
       const originalEnv = process.env.NODE_ENV;
       process.env.NODE_ENV = 'test';
@@ -257,6 +253,23 @@ describe('Service: error', function () {
 
       process.env.NODE_ENV = originalEnv;
       should(jsonBody(res).error).be.undefined();
+    });
+
+    it('answers JSON to clients that accept any type, HTML only when asked for it', async function () {
+      const app = express();
+      app.get('/fail', () => {
+        throw Object.assign(new Error('Boom'), { status: 409 });
+      });
+      app.use(errorServiceModule.errorResponse);
+
+      const anyType = await request(app).get('/fail').set('Accept', '*/*');
+      anyType.status.should.equal(409);
+      anyType.type.should.equal('application/json');
+      anyType.body.should.eql({ message: 'Boom' });
+      const page = await request(app)
+        .get('/fail')
+        .set('Accept', 'text/html,*/*;q=0.8');
+      page.type.should.equal('text/html');
     });
 
     it('sends the static error page for text/html requests', function () {
@@ -269,8 +282,31 @@ describe('Service: error', function () {
 
     it('sends a plain message for the default content type', function () {
       const res = mockResponse();
-      errorService.errorResponse(new Error('Boom'), {}, res);
+      errorService.errorResponse(
+        Object.assign(new Error('Boom'), { status: 409 }),
+        {},
+        res,
+      );
       responseBody(res).should.equal('Boom');
+    });
+
+    it('answers an unexpected error with its validation message, not its text', function () {
+      const res = mockResponse('application/json');
+      errorService.errorResponse(
+        Object.assign(new Error('E11000 duplicate key'), {
+          errors: { email: { message: 'Email is taken.' } },
+        }),
+        {},
+        res,
+      );
+      statusCode(res).should.equal(500);
+      jsonBody(res).message.should.equal('Email is taken.');
+    });
+
+    it('answers an unexpected error without validation details with the default message', function () {
+      const res = mockResponse('application/json');
+      errorService.errorResponse(new Error('connection refused'), {}, res);
+      jsonBody(res).message.should.startWith('Snap! Something went wrong.');
     });
 
     it('includes the error object in development mode', function () {

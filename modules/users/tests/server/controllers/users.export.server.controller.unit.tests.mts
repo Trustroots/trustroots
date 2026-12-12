@@ -78,14 +78,12 @@ function loadController({
   messages = [],
   experiences = [],
   offers = [],
-  offersError,
 }: {
   profile: Middleware;
   contacts: Middleware;
   messages?: ExportRecord[];
   experiences?: ExportRecord[];
   offers?: ExportRecord[];
-  offersError?: Error;
 }): typeof controller {
   sinon
     .stub(profilesService, 'userByUsername')
@@ -95,10 +93,7 @@ function loadController({
   sinon.stub(contactsService, 'contactListByUser').callsFake(contacts as never);
   sinon.stub(controller, 'writtenMessages').resolves(messages);
   sinon.stub(controller, 'writtenExperiences').resolves(experiences);
-  const offersStub = sinon
-    .stub(userAccountServices, 'readOwnedOffers')
-    .resolves(offers);
-  if (offersError) offersStub.rejects(offersError);
+  sinon.stub(userAccountServices, 'readOwnedOffers').resolves(offers);
   return controller;
 }
 
@@ -207,18 +202,15 @@ describe('Member data export controller', () => {
         },
       });
       const response = mockResponse();
-      const next = sinon.stub();
 
       await loaded.download(
         userAccountServices,
         { user } as never,
         response as never,
-        next,
       );
 
       assert.equal(responseBody(response).signature, null);
       assert.deepEqual(responseBody(response).contacts, [exportedContact]);
-      assert.equal(next.called, false);
       sinon.assert.calledOnceWithExactly(
         log,
         'warn',
@@ -251,7 +243,6 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user } as never,
       response as never,
-      sinon.stub() as never,
     );
     const file = responseBody(response);
     assert.deepEqual(file.contacts, [exportedContact]);
@@ -320,7 +311,6 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user } as never,
       first as never,
-      sinon.stub() as never,
     );
     clock.tick(60000);
     for (const list of [offers, messages, experiences, contacts])
@@ -330,7 +320,6 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user } as never,
       second as never,
-      sinon.stub() as never,
     );
     assert.notEqual(
       responseBody(first).exportedAt,
@@ -365,15 +354,15 @@ describe('Member data export controller', () => {
       contacts: (_req, _res, next) => next(),
     });
     const response = mockResponse();
-    const next = sinon.stub();
-    await loaded.download(
-      userAccountServices,
-      { user } as never,
-      response as never,
-      next,
+    await assert.rejects(
+      loaded.download(
+        userAccountServices,
+        { user } as never,
+        response as never,
+      ),
+      TypeError,
     );
     assert.equal(response.body, null);
-    assert.ok(next.firstCall.args[0] instanceof TypeError);
   });
 
   it('returns the current member’s sanitised profile, contacts, and offers', async () => {
@@ -417,7 +406,6 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user: { ...user } } as never,
       response as never,
-      sinon.stub() as never,
     );
 
     response.contentType!.should.equal('application/json');
@@ -499,7 +487,6 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user: { ...user } } as never,
       response as never,
-      sinon.stub() as never,
     );
 
     const body = responseBody(response);
@@ -757,84 +744,49 @@ describe('Member data export controller', () => {
     ]);
   });
 
-  it('passes unexpected export errors to the error handler', async () => {
-    const error = new Error('database unavailable');
-    const next = sinon.stub();
-    const controller = loadController({
-      profile: (req, res, callback) => callback(error),
-      contacts: sinon.stub(),
-    });
-
-    await controller.download(
-      userAccountServices,
-      { user: { ...user } } as never,
-      mockResponse() as never,
-      next,
-    );
-
-    next.calledWith(error).should.be.true();
-  });
-
-  it('passes unexpected hosting-offer errors to the error handler', async () => {
-    const error = new Error('offers unavailable');
-    const next = sinon.stub();
-    const controller = loadController({
-      profile: (req, res, callback) => callback(),
-      contacts: (req, res, callback) => callback(),
-      offersError: error,
-    });
-
-    await controller.download(
-      userAccountServices,
-      { user: { ...user } } as never,
-      mockResponse() as never,
-      next,
-    );
-
-    next.calledWith(error).should.be.true();
-  });
-
-  it('passes profile middleware response errors to the error handler', async () => {
-    const next = sinon.stub();
-    const controller = loadController({
-      profile: (_req, response) => {
-        response.status(404).send({ message: 'Profile unavailable' });
+  const failure = new Error('unavailable');
+  const proceed: Middleware = (_req, _res, next) => next();
+  const refuse =
+    (status: number, body: unknown): Middleware =>
+    (_req, res) => {
+      res.status(status).send(body);
+    };
+  const rejections: [string, Middleware, Middleware, object][] = [
+    ['a profile error', (_req, _res, next) => next(failure), proceed, failure],
+    [
+      'a rejected contact middleware',
+      proceed,
+      async () => {
+        throw failure;
       },
-      contacts: sinon.stub(),
-    });
+      failure,
+    ],
+    [
+      'a profile error response',
+      refuse(404, { message: 'Profile unavailable' }),
+      proceed,
+      { message: 'Profile unavailable', statusCode: 404 },
+    ],
+    ...[{}, null, 'Forbidden'].map(
+      (body): [string, Middleware, Middleware, object] => [
+        `contacts refusing with ${JSON.stringify(body)}`,
+        proceed,
+        refuse(403, body),
+        { message: '', statusCode: 403 },
+      ],
+    ),
+  ];
 
-    await controller.download(
-      userAccountServices,
-      { user: { ...user } } as never,
-      mockResponse() as never,
-      next,
-    );
-
-    const error = next.firstCall.args[0] as Error & { statusCode: number };
-    assert.equal(error.message, 'Profile unavailable');
-    assert.equal(error.statusCode, 404);
-  });
-
-  it('passes contact middleware response errors without a message to the error handler', async () => {
-    for (const body of [{}, null, 'Forbidden']) {
-      sinon.restore();
-      const next = sinon.stub();
-      const controller = loadController({
-        profile: (_req, _response, callback) => callback(),
-        contacts: (_req, response) => {
-          response.status(403).send(body);
-        },
-      });
-
-      await controller.download(
-        userAccountServices,
-        { user: { ...user } } as never,
-        mockResponse() as never,
-        next,
+  for (const [reason, profile, contacts, expected] of rejections) {
+    it(`rejects the export on ${reason}`, async () => {
+      await assert.rejects(
+        loadController({ profile, contacts }).download(
+          userAccountServices,
+          { user: { ...user } } as never,
+          mockResponse() as never,
+        ),
+        expected,
       );
-
-      const error = next.firstCall.args[0] as Error & { statusCode: number };
-      assert.deepEqual([error.message, error.statusCode], ['', 403]);
-    }
-  });
+    });
+  }
 });

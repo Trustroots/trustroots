@@ -111,40 +111,36 @@ const plainText = textService.plainText as (
 // Stryker disable next-line StringLiteral: the response copies explicit fields, so loading every field instead of this projection gives the same output
 const recipientFields = '_id username displayName blocked';
 
-service.readReplyRecipient = async function (req, res, next) {
-  try {
-    const recipient = await User.findOne({
-      // Stryker disable next-line MethodExpression: the username schema path lowercases query values, so the case of this string never matters
-      username: String(req.params.recipientUsername).toLowerCase(),
-      public: true,
-      roles: visibleAuthorRoles,
-    })
-      .select(recipientFields)
-      .exec();
-    const incoming =
-      recipient &&
-      (await Experience.exists({
-        userFrom: recipient._id,
-        userTo: req.user._id,
-        removedAt: { $exists: false },
-      }));
-    // Stryker disable next-line OptionalChaining: Mongoose always hydrates the selected blocked path as an array, so it is never undefined
-    const blocked = recipient?.blocked?.some(id => id.equals(req.user._id));
-    if (!recipient || (!incoming && !blocked)) {
-      return errorService.sendNotFound(res);
-    }
-    const own = await findMyExperience(req, String(recipient._id));
-    return res.json({
-      _id: recipient._id,
-      username: recipient.username,
-      displayName: recipient.displayName,
-      ...(own
-        ? { ownExperience: prepareSendingToClient(own, null, req.user._id) }
-        : {}),
-    });
-  } catch (error) {
-    return next(error);
+service.readReplyRecipient = async function (req, res) {
+  const recipient = await User.findOne({
+    // Stryker disable next-line MethodExpression: the username schema path lowercases query values, so the case of this string never matters
+    username: String(req.params.recipientUsername).toLowerCase(),
+    public: true,
+    roles: visibleAuthorRoles,
+  })
+    .select(recipientFields)
+    .exec();
+  const incoming =
+    recipient &&
+    (await Experience.exists({
+      userFrom: recipient._id,
+      userTo: req.user._id,
+      removedAt: { $exists: false },
+    }));
+  // Stryker disable next-line OptionalChaining: Mongoose always hydrates the selected blocked path as an array, so it is never undefined
+  const blocked = recipient?.blocked?.some(id => id.equals(req.user._id));
+  if (!recipient || (!incoming && !blocked)) {
+    return errorService.sendNotFound(res);
   }
+  const own = await findMyExperience(req, String(recipient._id));
+  return res.json({
+    _id: recipient._id,
+    username: recipient.username,
+    displayName: recipient.displayName,
+    ...(own
+      ? { ownExperience: prepareSendingToClient(own, null, req.user._id) }
+      : {}),
+  });
 };
 
 type ObjectIdInput = Parameters<typeof mongoose.Types.ObjectId.isValid>[0];
@@ -156,61 +152,57 @@ function isValidObjectId(value: unknown): value is ObjectIdInput {
  * Return one confirmed, public contact for whom the authenticated member has
  * not yet shared an experience.
  */
-service.getSuggestion = async function getSuggestion(req, res, next) {
-  try {
-    const selfId = req.user._id;
-    const experiencedUserIds = await Experience.distinct('userTo', {
-      userFrom: selfId,
-    }).exec();
-    const excludedUserIds = [selfId, ...experiencedUserIds];
+service.getSuggestion = async function getSuggestion(req, res) {
+  const selfId = req.user._id;
+  const experiencedUserIds = await Experience.distinct('userTo', {
+    userFrom: selfId,
+  }).exec();
+  const excludedUserIds = [selfId, ...experiencedUserIds];
 
-    excludedUserIds.push(...(req.user.blocked || []));
+  excludedUserIds.push(...(req.user.blocked || []));
 
-    const [suggestion] = await Contact.aggregate([
-      {
-        $match: {
-          confirmed: true,
-          $or: [{ userFrom: selfId }, { userTo: selfId }],
+  const [suggestion] = await Contact.aggregate([
+    {
+      $match: {
+        confirmed: true,
+        $or: [{ userFrom: selfId }, { userTo: selfId }],
+      },
+    },
+    {
+      $project: {
+        userId: {
+          $cond: [{ $eq: ['$userFrom', selfId] }, '$userTo', '$userFrom'],
         },
       },
-      {
-        $project: {
-          userId: {
-            $cond: [{ $eq: ['$userFrom', selfId] }, '$userTo', '$userFrom'],
-          },
-        },
+    },
+    { $match: { userId: { $nin: excludedUserIds } } },
+    {
+      $lookup: {
+        from: 'users',
+        localField: 'userId',
+        foreignField: '_id',
+        as: 'user',
       },
-      { $match: { userId: { $nin: excludedUserIds } } },
-      {
-        $lookup: {
-          from: 'users',
-          localField: 'userId',
-          foreignField: '_id',
-          as: 'user',
-        },
+    },
+    { $unwind: '$user' },
+    {
+      $match: {
+        'user.public': true,
+        'user.roles': { $nin: ['shadowban', 'suspended'] },
+        'user.blocked': { $nin: [selfId] },
       },
-      { $unwind: '$user' },
-      {
-        $match: {
-          'user.public': true,
-          'user.roles': { $nin: ['shadowban', 'suspended'] },
-          'user.blocked': { $nin: [selfId] },
-        },
+    },
+    { $sample: { size: 1 } },
+    {
+      $project: {
+        _id: '$user._id',
+        displayName: '$user.displayName',
+        username: '$user.username',
       },
-      { $sample: { size: 1 } },
-      {
-        $project: {
-          _id: '$user._id',
-          displayName: '$user.displayName',
-          username: '$user.username',
-        },
-      },
-    ]).exec();
+    },
+  ]).exec();
 
-    return res.json(suggestion || null);
-  } catch (err) {
-    return next(err);
-  }
+  return res.json(suggestion || null);
 };
 
 /**

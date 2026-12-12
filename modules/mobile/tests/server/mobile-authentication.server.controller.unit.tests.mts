@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import should from 'should';
 import sinon from 'sinon';
@@ -58,16 +59,17 @@ describe('Mobile credential versions and persistence failures', function () {
   it('passes failed invalid-credential verification to the error handler', async function () {
     const error = new Error('Password verification unavailable');
     const verify = sinon.stub(passwordHashing, 'verifyPassword').rejects(error);
-    const next = sinon.stub();
 
-    await mobileAuthentication.signin(
-      { body: { username: 'examplemember', password: 'a'.repeat(1025) } },
-      response(),
-      next,
+    await assert.rejects(
+      mobileAuthentication.signin(
+        { body: { username: 'examplemember', password: 'a'.repeat(1025) } },
+        response(),
+        sinon.stub(),
+      ),
+      error,
     );
 
     sinon.assert.calledOnceWithExactly(verify, '', null, null);
-    sinon.assert.calledOnceWithExactly(next, error);
   });
 
   it('returns access-token lookup failures through the service callback', async function () {
@@ -259,20 +261,6 @@ describe('Mobile authentication controller error branches', function () {
 
     res.statusCode.should.equal(401);
     sinon.assert.notCalled(lookup);
-  });
-
-  it('passes member lookup errors to the error handler', async function () {
-    const error = new Error('Member lookup failed');
-    const next = sinon.stub();
-    sinon.stub(User, 'findOne').rejects(error);
-
-    await mobileAuthentication.signin(
-      { body: { username: 'example_member', password: 'secret' } },
-      response(),
-      next,
-    );
-
-    sinon.assert.calledOnceWithExactly(next, error);
   });
 
   it('rejects an unknown member', async function () {

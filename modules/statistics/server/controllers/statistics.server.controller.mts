@@ -199,11 +199,6 @@ function isOfferStatus(value: string): value is OfferStatus {
   return ['yes', 'maybe', 'no'].indexOf(value) !== -1;
 }
 
-function errorMessage(error: Error): string {
-  // The JavaScript error service always returns its default string when a
-  // validation error does not carry a message; its inferred JS type is wider.
-  return errorService.getErrorMessage(error) as string;
-}
 /** @esmNamed */
 export const clearPublicStatisticsCache = function (): void {
   publicStatisticsCache = undefined;
@@ -902,10 +897,10 @@ export const getRecentActivityStatistics = function (
  * Get all statistics
  * @esmNamed
  */
-export const getPublicStatistics = function (
+export const getPublicStatistics = async function (
   req: StatisticsRequest,
   res: JsonResponse<PublicStatistics>,
-): JsonResponse<PublicStatistics> | void {
+): Promise<JsonResponse<PublicStatistics> | void> {
   const PUBLIC_STATISTICS_CACHE_SECONDS = 60 * 60;
   if (publicStatisticsCache && publicStatisticsCache.expiresAt > Date.now()) {
     return res
@@ -922,7 +917,7 @@ export const getPublicStatistics = function (
     messageInteractions: {},
   };
   req.statistics = state;
-  async function collect(): Promise<void> {
+  try {
     state.total = (await promisify(statisticsService.getUsersCount)())!;
     for (const network of [
       'bewelcome',
@@ -980,13 +975,12 @@ export const getPublicStatistics = function (
         `public, max-age=${PUBLIC_STATISTICS_CACHE_SECONDS}`,
       )
       .json(statistics);
-  }
-  collect().catch(err => {
+  } catch (err) {
     res
       .header('Cache-Control', 'no-store')
       .status(400)
-      .send({ message: errorMessage(err) });
-  });
+      .send({ message: errorService.getErrorMessage(err as Error) });
+  }
 };
 
 /**

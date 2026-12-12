@@ -107,7 +107,7 @@ export default function (
       res.set('Cache-Control', 'private, no-store');
     next();
   }, createNostrLookupLimit());
-  authorVisibility.get(function (req, res) {
+  authorVisibility.get(async function (req, res) {
     const includeProfiles =
       req.query.profiles === '1' &&
       Boolean((req as typeof req & { user?: unknown }).user);
@@ -134,44 +134,42 @@ export default function (
     for (const pubkey of normalizedPubkeys) {
       npubs.push(nip19.npubEncode(String(pubkey)));
     }
-    dependencies.findNostrUsers(npubs).then(
-      users => {
-        const linkedNpubs = new Set(users.map(user => user.nostrNpub));
-        const visibleUsers = new Map(
-          users
-            .filter(
-              user =>
-                user.public &&
-                user.email &&
-                !user.roles.some(role =>
-                  ['suspended', 'shadowban'].includes(role),
-                ),
-            )
-            .map(user => [user.nostrNpub, user.username]),
-        );
-        const visiblePubkeys = normalizedPubkeys.filter(pubkey =>
-          visibleUsers.has(nip19.npubEncode(pubkey)),
-        );
-        return res.json({
-          linkedPubkeys: normalizedPubkeys.filter(pubkey =>
-            linkedNpubs.has(nip19.npubEncode(pubkey)),
-          ),
-          pubkeys: visiblePubkeys,
-          ...(includeProfiles && {
-            usernames: Object.fromEntries(
-              visiblePubkeys.map(pubkey => [
-                pubkey,
-                visibleUsers.get(nip19.npubEncode(pubkey)),
-              ]),
-            ),
-          }),
-        });
-      },
-      () =>
-        res.status(500).send({
-          error: 'Internal server error',
-        }),
+    let users;
+    try {
+      users = await dependencies.findNostrUsers(npubs);
+    } catch {
+      return res.status(500).send({
+        error: 'Internal server error',
+      });
+    }
+    const linkedNpubs = new Set(users.map(user => user.nostrNpub));
+    const visibleUsers = new Map(
+      users
+        .filter(
+          user =>
+            user.public &&
+            user.email &&
+            !user.roles.some(role => ['suspended', 'shadowban'].includes(role)),
+        )
+        .map(user => [user.nostrNpub, user.username]),
     );
+    const visiblePubkeys = normalizedPubkeys.filter(pubkey =>
+      visibleUsers.has(nip19.npubEncode(pubkey)),
+    );
+    return res.json({
+      linkedPubkeys: normalizedPubkeys.filter(pubkey =>
+        linkedNpubs.has(nip19.npubEncode(pubkey)),
+      ),
+      pubkeys: visiblePubkeys,
+      ...(includeProfiles && {
+        usernames: Object.fromEntries(
+          visiblePubkeys.map(pubkey => [
+            pubkey,
+            visibleUsers.get(nip19.npubEncode(pubkey)),
+          ]),
+        ),
+      }),
+    });
   });
 
   // Return a 404 for all undefined api, module or lib routes
@@ -194,7 +192,7 @@ export default function (
     res.set('Access-Control-Allow-Origin', '*');
     next();
   }, createNostrLookupLimit());
-  nip05.get(function (req, res) {
+  nip05.get(async function (req, res) {
     // NIP05 work in progress, https://github.com/Trustroots/trustroots/issues/2692
     const rawName = req.query.name;
     if (rawName === trustrootsNostrServiceName) {
@@ -209,36 +207,35 @@ export default function (
       });
     }
     const name = String(rawName).toLowerCase();
-    dependencies.findNip05User(name).then(
-      user => {
-        const obj: { names: Record<string, string> } = {
-          names: {},
-        };
-        if (!user) {
-          res.json(obj);
-          return;
+    let user;
+    try {
+      user = await dependencies.findNip05User(name);
+    } catch {
+      return res.status(500).send({
+        error: 'Internal server error',
+      });
+    }
+    const obj: { names: Record<string, string> } = {
+      names: {},
+    };
+    if (!user) {
+      res.json(obj);
+      return;
+    }
+    const nostrNpub = user.nostrNpub;
+    try {
+      // Stryker disable next-line ConditionalExpression: decoding a missing key throws, and the catch below also leaves the names empty
+      if (nostrNpub) {
+        const decode: (code: string) => DecodedResult = nip19.decode;
+        const result = decode(nostrNpub);
+        if (result.type === 'npub' && /^[0-9a-f]{64}$/i.test(result.data)) {
+          obj.names[name] = result.data.toLowerCase();
         }
-        const nostrNpub = user.nostrNpub;
-        try {
-          // Stryker disable next-line ConditionalExpression: decoding a missing key throws, and the catch below also leaves the names empty
-          if (nostrNpub) {
-            const decode: (code: string) => DecodedResult = nip19.decode;
-            const result = decode(nostrNpub);
-            if (result.type === 'npub' && /^[0-9a-f]{64}$/i.test(result.data)) {
-              obj.names[name] = result.data.toLowerCase();
-            }
-          }
-        } catch {
-          // Malformed stored Nostr keys should fail closed.
-        }
-        res.json(obj);
-      },
-      () => {
-        res.status(500).send({
-          error: 'Internal server error',
-        });
-      },
-    );
+      }
+    } catch {
+      // Malformed stored Nostr keys should fail closed.
+    }
+    res.json(obj);
   });
 
   // Define application route

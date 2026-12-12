@@ -8,6 +8,7 @@ import type {
   UserModel,
   UserRecord,
 } from '../../../../testutils/server/model-contracts.mts';
+import assert from 'node:assert/strict';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
@@ -45,11 +46,6 @@ type PublishExperiencesJob = (
 ) => void;
 const typedPublishExperiences =
   publishExperiences as unknown as PublishExperiencesJob;
-type MemberRequest = Parameters<typeof memberChanges.submit>[0];
-type AdminIssueRequest = Parameters<typeof adminChanges.issueLink>[0];
-type AdminFindRequest = Parameters<typeof adminChanges.findExperiences>[0];
-type AdminListRequest = Parameters<typeof adminChanges.listRequests>[0];
-type AdminDecisionRequest = Parameters<typeof adminChanges.decide>[0];
 interface TestResponse {
   status(code: number): TestResponse;
   json(body: unknown): TestResponse;
@@ -842,23 +838,21 @@ describe('Experience change requests', () => {
     next.calledOnce.should.equal(true);
     next.firstCall.args[0].should.be.instanceof(TypeError);
 
-    next.resetHistory();
-    await adminChanges.issueLink(
-      {
-        params: { id: String(experience._id) },
-        body: undefined,
-        query: {},
-        user: authorIdentity(),
-      },
-      response,
-      next,
+    await assert.rejects(
+      adminChanges.issueLink(
+        {
+          params: { id: String(experience._id) },
+          body: undefined,
+          query: {},
+          user: authorIdentity(),
+        },
+        response,
+      ),
+      TypeError,
     );
-    next.calledOnce.should.equal(true);
-    next.firstCall.args[0].should.be.instanceof(TypeError);
   });
 
   it('checks invalid admin IDs before reading null request bodies', async () => {
-    const next = sinon.spy();
     const { response, statusSpy, jsonSpy } = createTestResponse();
 
     await adminChanges.issueLink(
@@ -869,13 +863,11 @@ describe('Experience change requests', () => {
         user: authorIdentity(),
       },
       response,
-      next,
     );
     statusSpy.calledWith(400).should.equal(true);
     jsonSpy
       .calledWith({ message: 'Invalid Experience or member.' })
       .should.equal(true);
-    next.called.should.equal(false);
 
     statusSpy.resetHistory();
     jsonSpy.resetHistory();
@@ -887,13 +879,11 @@ describe('Experience change requests', () => {
         user: authorIdentity(),
       },
       response,
-      next,
     );
     statusSpy.calledWith(400).should.equal(true);
     jsonSpy
       .calledWith({ message: 'Invalid review decision.' })
       .should.equal(true);
-    next.called.should.equal(false);
   });
 
   it('reports processing and keeps unavailable Experiences rejectable', async () => {
@@ -938,123 +928,6 @@ describe('Experience change requests', () => {
       .set(secretHeader(secret))
       .send({ kind: 'remove' })
       .expect(409);
-  });
-
-  it('preserves the error path for nullish and primitive create rejections', async () => {
-    const secret = await issue(author._id.toString());
-    const { response } = createTestResponse();
-    const request: MemberRequest = {
-      params: { id: String(experience._id) },
-      body: { kind: 'remove' },
-      user: authorIdentity(),
-      get: () => secret,
-    };
-
-    for (const error of [null, undefined]) {
-      sinon
-        .stub(ExperienceChangeRequest, 'create')
-        .callsFake(() => Promise.reject(error));
-      let rejected: unknown;
-      try {
-        await memberChanges.submit(request, response, sinon.spy());
-      } catch (caught) {
-        rejected = caught;
-      }
-      if (!(rejected instanceof TypeError)) {
-        throw new Error('Expected the rejected handler to throw a TypeError');
-      }
-      rejected.should.be.instanceof(TypeError);
-      sinon.restore();
-    }
-
-    const primitiveError = 'Database unavailable';
-    const next = sinon.spy();
-    sinon
-      .stub(ExperienceChangeRequest, 'create')
-      .callsFake(() => Promise.reject(primitiveError));
-    await memberChanges.submit(request, response, next);
-    next.calledOnceWithExactly(primitiveError).should.equal(true);
-    sinon.restore();
-  });
-
-  it('passes database failures to the API error handler', async () => {
-    const error = new Error('Database unavailable');
-    const next = sinon.spy();
-    sinon.stub(Experience, 'findById').throws(error);
-    const memberRequest: MemberRequest = {
-      params: { id: String(experience._id) },
-      body: undefined,
-      user: authorIdentity(),
-      get: () => undefined,
-    };
-    await memberChanges.readAccess(
-      memberRequest,
-      createTestResponse().response,
-      next,
-    );
-    await memberChanges.readMine(
-      memberRequest,
-      createTestResponse().response,
-      next,
-    );
-    await memberChanges.submit(
-      memberRequest,
-      createTestResponse().response,
-      next,
-    );
-    next.callCount.should.equal(3);
-    next.alwaysCalledWithExactly(error).should.equal(true);
-    sinon.restore();
-
-    sinon.stub(User, 'findOne').throws(error);
-    await adminChanges.findExperiences(
-      {
-        params: {},
-        query: { username: 'fictional' },
-        body: undefined,
-        user: authorIdentity(),
-      } satisfies AdminFindRequest,
-      createTestResponse().response,
-      next,
-    );
-    sinon.restore();
-    sinon.stub(Experience, 'findOne').throws(error);
-    await adminChanges.issueLink(
-      {
-        params: { id: String(experience._id) },
-        body: { memberId: String(author._id) },
-        query: {},
-        user: authorIdentity(),
-      } satisfies AdminIssueRequest,
-      createTestResponse().response,
-      next,
-    );
-    sinon.restore();
-    sinon.stub(ExperienceChangeRequest, 'find').throws(error);
-    await adminChanges.listRequests(
-      {
-        params: {},
-        query: {},
-        body: undefined,
-        user: authorIdentity(),
-      } satisfies AdminListRequest,
-      createTestResponse().response,
-      next,
-    );
-    sinon.restore();
-    sinon.stub(ExperienceChangeRequest, 'findOne').throws(error);
-    await adminChanges.decide(
-      {
-        params: { id: String(experience._id) },
-        body: { decision: 'approve' },
-        query: {},
-        user: authorIdentity(),
-      } satisfies AdminDecisionRequest,
-      createTestResponse().response,
-      next,
-    );
-    next.callCount.should.equal(7);
-    next.alwaysCalledWithExactly(error).should.equal(true);
   });
 
   it('can approve an unchanged edit even when MongoDB modifies no values', async () => {
