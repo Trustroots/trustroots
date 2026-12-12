@@ -16,6 +16,7 @@ import adminAcquisitionStories from './../controllers/admin.acquisition-stories.
 import adminAuditLog from './../controllers/admin.audit-log.server.controller.mts';
 import adminMessages from './../controllers/admin.messages.server.controller.mts';
 import adminNewsletter from './../controllers/admin.newsletter.server.controller.mts';
+import type { Express } from 'express';
 import adminPolicy from './../policies/admin.server.policy.mts';
 import {
   featureNote,
@@ -27,7 +28,7 @@ import {
 import adminThreads from './../controllers/admin.threads.server.controller.mts';
 import adminUsernameChanges from './../controllers/admin.username-changes.server.controller.mts';
 import adminUsers from './../controllers/admin.users.server.controller.mts';
-import type { UserAccountCleanup } from '../../../users/server/services/user-account.server.contract.mts';
+import type { MemberDataProvider } from '../../../core/server/server-module.mts';
 import { deleteMember } from '../controllers/admin.user-deletion.server.controller.mts';
 import * as signupReviewRules from '../controllers/admin.signup-review-rules.server.controller.mts';
 import adminDashboard from './../controllers/admin.dashboard.server.controller.mts';
@@ -73,10 +74,11 @@ interface RouteApp {
 const privileged = [adminPolicy.isAllowed, requireAdminElevation];
 
 const registerRoutes = (
-  app: RouteApp,
-  accountCleanup: UserAccountCleanup,
+  expressApp: Express,
+  memberData: readonly MemberDataProvider[],
   findPublicNip05Usernames: FindPublicNip05Usernames,
 ): void => {
+  const app = expressApp as unknown as RouteApp;
   app
     .route('/api/admin/nostr/chat-activity')
     .all(adminPolicy.isAllowed)
@@ -331,7 +333,7 @@ const registerRoutes = (
   app
     .route('/api/admin/user/delete')
     .all(adminPolicy.isAllowed)
-    .post(deleteMember.bind(null, accountCleanup));
+    .post(deleteMember.bind(null, memberData));
   app
     .route('/api/admin/user/change-role')
     .all(...privileged)

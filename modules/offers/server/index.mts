@@ -1,11 +1,17 @@
-import type { ServerModule } from '../../core/server/server-module.mts';
-import type { UserAccountServices } from '../../users/server/services/user-account.server.contract.mts';
+import { defineServerModule } from '../../core/server/server-module.mts';
+import { memberOffers } from './services/member-offers.server.service.mts';
 
-export default {
+type Routes = typeof import('./routes/offers.server.routes.mts');
+
+export default defineServerModule<{
+  findSearchConnectionIds: Parameters<Routes['default']>[1];
+}>({
   directory: import.meta.dirname,
-  registerRoutes: async (app, services) =>
+  memberData: memberOffers,
+  registerRoutes: async (app, services) => {
     (await import('./routes/offers.server.routes.mts')).default(
       app,
       services.findSearchConnectionIds,
-    ),
-} satisfies ServerModule<Pick<UserAccountServices, 'findSearchConnectionIds'>>;
+    );
+  },
+});

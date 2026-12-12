@@ -21,11 +21,7 @@ import emailServiceModule from './../../../core/server/services/email.server.ser
 import statService from './../../../stats/server/services/stats.server.service.mts';
 import log from '@trustroots/logger';
 import fileRemovalServiceModule from '../../../core/server/services/file-removal.server.service.mts';
-import type {
-  CircleCountRecord,
-  UpdateCircleCount,
-  UserAccountCleanup,
-} from '../services/user-account.server.contract.mts';
+import type { MemberDataProvider } from '../../../core/server/server-module.mts';
 import config from './../../../../config/config.mts';
 import crypto from 'crypto';
 import sanitizeHtml from 'sanitize-html';
@@ -45,11 +41,13 @@ import {
 import { verifyMastodonProfile } from '../services/mastodon-profile.server.service.mts';
 import validator from 'validator';
 import type {
+  CircleCountRecord,
   ProfilePayload,
   ProfileRequest,
   ProfileResponse,
   SanitizedProfileRecord,
   SanitizedProfileRequest,
+  UpdateCircleCount,
   UserProfileController,
 } from './users.profile.server.contracts.mts';
 import type {
@@ -587,7 +585,7 @@ service.cancelProfileRemoval = async function (req, res) {
 /**
  * Remove profile DELETE from email token
  */
-service.removeProfile = function (accountCleanup, req, res) {
+service.removeProfile = function (memberData, req, res) {
   if (!req.user) {
     return errorService.sendForbidden(res);
   }
@@ -613,7 +611,7 @@ service.removeProfile = function (accountCleanup, req, res) {
       report('failed', 'Profile remove token is invalid or has expired.', true);
       return;
     }
-    await deleteUserAccount(user, accountCleanup);
+    await deleteUserAccount(user, memberData);
     report('removed', 'Your profile has been removed.');
   }
   remove().catch(() => report('failed', 'Removing your profile failed.', true));
@@ -622,12 +620,7 @@ service.removeProfile = function (accountCleanup, req, res) {
 /** Shared cleanup for self-service removal and confirmed admin deletion. */
 export async function deleteUserAccount(
   user: UserServerDocument,
-  {
-    clearMessageNotifications,
-    removeOwnedOffers,
-    removeAllContacts,
-    updateCircleCount,
-  }: UserAccountCleanup,
+  memberData: readonly MemberDataProvider[],
   adminDeletion = false,
 ): Promise<{ cleanupIncomplete: boolean }> {
   const removeActivity = () =>
@@ -665,47 +658,15 @@ export async function deleteUserAccount(
       .model('UnifiedPushRegistration')
       .deleteMany({ user: user._id });
   }, true);
-  await cleanup(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        removeOwnedOffers(user._id, err => {
-          if (err) reject(err);
-          else resolve();
-        });
-      }),
-    true,
+  const removals = memberData.flatMap(({ removal }) =>
+    removal ? [removal] : [],
   );
-  await cleanup(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        removeAllContacts(user._id, err => {
-          if (err) reject(err);
-          else resolve();
-        });
-      }),
-    true,
-  );
-  await cleanup(
-    () =>
-      new Promise<void>((resolve, reject) => {
-        clearMessageNotifications(user._id, err =>
-          err ? reject(err) : resolve(),
-        );
-      }),
-  );
-  await Promise.all(
-    user.member.map(membership =>
-      cleanup(
-        () =>
-          new Promise<void>((resolve, reject) => {
-            // Stryker disable next-line BooleanLiteral: the callback ignores the returned tribe, so asking for the updated one changes nothing
-            updateCircleCount(membership.tribe, -1, false, err =>
-              err ? reject(err) : resolve(),
-            );
-          }),
-      ),
-    ),
-  );
+  // Best-effort removals go first, so a failed required one cannot skip them.
+  for (const { remove, bestEffort } of [
+    ...removals.filter(removal => removal.bestEffort),
+    ...removals.filter(removal => !removal.bestEffort),
+  ])
+    await cleanup(() => remove(user), bestEffort);
   await cleanup(() =>
     fileRemovalService.removeLocalPath(
       path.resolve(config.uploadDir) + '/' + user._id,
@@ -1208,15 +1169,12 @@ function changeTribeMembership(
     return sendInvalidJoinReason(res);
   }
   async function change(): Promise<void> {
-    const tribe = await new Promise<CircleCountRecord | null | undefined>(
-      resolve => {
-        updateCircleCount(tribeId!, isJoining ? 1 : -1, true, (_err, tribe) => {
-          // updateCount returns no tribe on failure; both a missing tribe and
-          // a failed lookup receive the existing bad-request response below.
-          resolve(tribe);
-        });
-      },
-    );
+    // A missing circle and a failed update both get the bad-request response.
+    const tribe = await updateCircleCount(
+      tribeId!,
+      isJoining ? 1 : -1,
+      true,
+    ).catch(() => null);
     if (!hasTribeId(tribe)) {
       errorService.sendBadRequest(res);
       return;

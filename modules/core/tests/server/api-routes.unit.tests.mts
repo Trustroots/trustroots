@@ -1,8 +1,6 @@
 import { findDiscoveryOfferLocations } from '../../../offers/server/services/discovery-offers.server.service.mts';
-import {
-  removePendingContacts,
-  userAccountServices,
-} from '../../../../layers/server/user-account.mts';
+import { services as memberServices } from '../../../../layers/server/member-services.mts';
+import { memberData } from '../../../../layers/server/module-registration.mts';
 import assert from 'assert';
 import sinon from 'sinon';
 import proxyquire from './../../../../testutils/server/mock-module.mts';
@@ -428,6 +426,7 @@ describe('API route registrations', () => {
 
   it('registers tribes and support routes', async () => {
     const tribesPolicy = { isAllowed: handler('tribesPolicy.isAllowed') };
+    const usersPolicy = { isAllowed: handler('usersPolicy.isAllowed') };
     const tribes = controller(
       [
         'getTribe',
@@ -446,6 +445,7 @@ describe('API route registrations', () => {
       {
         '../controllers/tribes.server.controller': tribes,
         '../policies/tribes.server.policy': tribesPolicy,
+        '../../../users/server/policies/users.server.policy': usersPolicy,
       },
       findDiscoveryOfferLocations,
     );
@@ -469,9 +469,23 @@ describe('API route registrations', () => {
     assertHandlers(routeByPath(tribeRoutes.routes, '/api/tribes/:tribe').get, [
       tribes.getTribe,
     ]);
+    const membershipPath = '/api/users/memberships/:tribeId';
     tribeRoutes.routes
-      .filter(route => route.path !== '/api/tribes/chat/:room')
+      .filter(
+        route =>
+          !['/api/tribes/chat/:room', membershipPath].includes(route.path),
+      )
       .forEach(route => assertPolicy(route, tribesPolicy));
+    const membership = routeByPath(tribeRoutes.routes, membershipPath);
+    assertPolicy(membership, usersPolicy);
+    assert.deepStrictEqual(
+      [
+        membership.post.length,
+        membership.patch.length,
+        membership.delete.length,
+      ],
+      [1, 1, 1],
+    );
     assert.deepStrictEqual(
       tribeRoutes.params.map(param => [
         param.name,
@@ -612,9 +626,9 @@ describe('API route registrations', () => {
           limits,
         '../policies/users.server.policy': policy,
       },
-      userAccountServices,
+      { ...memberServices, memberData },
     );
-    assert.strictEqual(routes.length, 25);
+    assert.strictEqual(routes.length, 24);
 
     const unsubscribeRoute = routeByPath(routes, '/email/unsubscribe/:token');
     assert.deepStrictEqual(unsubscribeRoute.all, []);
@@ -677,7 +691,7 @@ describe('API route registrations', () => {
         '../controllers/users.block.server.controller': { ...block, blockUser },
         '../policies/users.server.policy': policy,
       },
-      removePendingContacts,
+      memberServices.removePendingContacts,
     );
 
     assertHandlers(routeByPath(routes, '/api/blocked-users').get, [
@@ -690,7 +704,7 @@ describe('API route registrations', () => {
     puts[0]!(req, res);
     sinon.assert.calledOnceWithExactly(
       blockUser,
-      removePendingContacts,
+      memberServices.removePendingContacts,
       req,
       res,
     );
@@ -711,7 +725,7 @@ describe('API route registrations', () => {
       import('../../server/middleware/targeted-request-limit.server.middleware.mts'),
     ]);
     const { app, routes } = createAppRecorder();
-    memberSessionRoutes(app);
+    (memberSessionRoutes as RouteRegistrar)(app);
 
     assert.deepStrictEqual(
       routeByPath(routes, '/api/auth/sessions').all.concat(
@@ -844,7 +858,7 @@ describe('API route registrations', () => {
         '../../../core/server/middleware/targeted-request-limit.server.middleware':
           limits,
       },
-      userAccountServices,
+      memberData,
       async () => new Map(),
     );
 

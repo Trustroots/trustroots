@@ -20,6 +20,7 @@ import winston from 'winston';
 
 import config from './../../../../config/config.mts';
 import offersController from './../../server/controllers/offers.server.controller.mts';
+import { memberOffers } from '../../server/services/member-offers.server.service.mts';
 import { findSearchConnectionIds } from '../../../experiences/server/services/search-connections.server.service.mts';
 import userProfile from './../../../users/server/controllers/users.profile.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -2100,72 +2101,23 @@ describe('Offers controller unit tests', () => {
     });
   });
 
-  describe('removeAllByUserId', () => {
-    it('removes offers without error', done => {
-      offersController.removeAllByUserId(
-        new mongoose.Types.ObjectId(),
-        (err?: Error | null) => {
-          (err === null || err === undefined).should.be.true();
-          done();
-        },
-      );
-    });
-
-    it('removes only the offers of that user', async () => {
+  describe('member data removal', () => {
+    it('removes only the offers of that member', async () => {
       await createOffer(owner._id);
       const kept = await createOffer(stranger._id);
 
-      await new Promise<void>((resolve, reject) =>
-        offersController.removeAllByUserId(owner._id, err =>
-          err ? reject(err) : resolve(),
-        ),
-      );
+      await memberOffers.removal.remove({ _id: owner._id, member: [] });
 
       should(await Offer.findOne({ user: owner._id })).be.null();
       should(await Offer.findById(kept._id)).not.be.null();
     });
 
-    it('passes a failed removal to the callback', async () => {
+    it('rejects when the removal fails', async () => {
       sinon.stub(Offer, 'deleteMany').rejects(new Error('remove failed'));
 
-      const error = await new Promise<Error | null | undefined>(resolve =>
-        offersController.removeAllByUserId(owner._id, resolve),
-      );
-
-      required(error).message.should.equal('remove failed');
-    });
-
-    it('does not raise when a failed removal has no callback', async () => {
-      sinon.stub(Offer, 'deleteMany').rejects(new Error('remove failed'));
-      const unhandled: unknown[] = [];
-      const onUnhandled = (reason: unknown) => unhandled.push(reason);
-      process.on('unhandledRejection', onUnhandled);
-
-      try {
-        offersController.removeAllByUserId(owner._id);
-        await new Promise(resolve => setTimeout(resolve, 50));
-      } finally {
-        process.off('unhandledRejection', onUnhandled);
-      }
-
-      unhandled.should.deepEqual([]);
-    });
-
-    it('does not require a callback', done => {
-      const deleteOffers = sinon.stub(
-        Offer,
-        'deleteMany',
-      ) as unknown as import('sinon').SinonStub<
-        [
-          import('mongoose').QueryFilter<OfferRecord>,
-          (error?: Error | null) => void,
-        ],
-        void
-      >;
-      deleteOffers.resolves({ acknowledged: true, deletedCount: 0 });
-      offersController.removeAllByUserId(new mongoose.Types.ObjectId());
-      sinon.assert.calledOnce(deleteOffers);
-      done();
+      await should(
+        memberOffers.removal.remove({ _id: owner._id, member: [] }),
+      ).be.rejectedWith('remove failed');
     });
   });
 });

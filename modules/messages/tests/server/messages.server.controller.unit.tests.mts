@@ -1,6 +1,7 @@
 import mongoose, { type QueryFilter, type UpdateQuery } from 'mongoose';
 import sinon from 'sinon';
 import messagesController from './../../server/controllers/messages.server.controller.mts';
+import { memberMessages } from '../../server/services/member-messages.server.service.mts';
 import config from './../../../../config/config.mts';
 import messageStatService from './../../server/services/message-stat.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -942,17 +943,7 @@ describe('Messages controller unit tests', () => {
     });
   });
 
-  describe('markAllMessagesToUserNotified', () => {
-    it('updates without error for a user with no messages', done => {
-      messagesController.markAllMessagesToUserNotified(
-        new mongoose.Types.ObjectId().toString(),
-        (err: Error | null) => {
-          (err === null || err === undefined).should.be.true();
-          done();
-        },
-      );
-    });
-
+  describe('member data removal', () => {
     it('marks every message to the user without changing other recipients', async () => {
       const [sender, recipient, otherRecipient] = await utils.saveUsers(
         utils.generateUsers(3, { public: true }),
@@ -975,12 +966,7 @@ describe('Messages controller unit tests', () => {
         },
       ]);
 
-      await new Promise<void>((resolve, reject) => {
-        messagesController.markAllMessagesToUserNotified(
-          recipient._id.toString(),
-          (err: Error | null) => (err ? reject(err) : resolve()),
-        );
-      });
+      await memberMessages.removal.remove({ _id: recipient._id, member: [] });
 
       const messages = await Message.find().sort('content');
       const recipientMessages = messages.filter(message =>
