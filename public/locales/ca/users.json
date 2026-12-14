@@ -246,5 +246,6 @@
     "Online long ago": "",
     "Select an answer (optional)": "",
     "The signer returned an empty result.": "",
-    "The signer returned invalid relay addresses.": ""
+    "The signer returned invalid relay addresses.": "",
+    "Are you sure you want to unblock them? They will be able to see your profile and messaage you again.": ""
 }
