@@ -29,5 +29,20 @@
     "Just making a dinner and would like to invite people over?": "Stai giusto preparando la cena e vorresti invitare gente?",
     "Travelling? Organising an event?": "Stai viaggiando? Organizzi un evento?",
     "Meetups stay visible on map at most one month.": "Gli incontri rimangono visibili sulla mappa al massimo per un mese.",
-    "Add it to map!": "Aggiungi alla mappa!"
+    "Add it to map!": "Aggiungi alla mappa!",
+    "{{count}} total_other": "",
+    "Approximate hosting location": "",
+    "{{count}} total_one": "",
+    "{{count}} neutral_other": "",
+    "{{count}} neutral_one": "",
+    "Might meet": "",
+    "{{count}} negative_one": "",
+    "{{count}} positive_other": "",
+    "No meetups to show.": "",
+    "Are you open to meeting people?": "",
+    "Are you open to meeting people? Set your location and availability.": "",
+    "{{count}} positive_one": "",
+    "{{count}} negative_other": "",
+    "Happy to meet": "",
+    "Edit location": ""
 }
