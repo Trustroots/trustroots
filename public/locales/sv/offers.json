@@ -29,5 +29,20 @@
     "Travelling? Organising an event? Just making a dinner and would like to invite people over?": "Reser du? Ordnar du något kul? Lagar du bara middag och vill bjuda över lite folk?",
     "Meetups stay visible on map at most one month.": "Möten visas på kartan i upp till en månad.",
     "Add it to map!": "Lägg till på kartan!",
-    "Just making a dinner and would like to invite people over?": "Lagar du bara middag och vill bjuda över lite folk?"
+    "Just making a dinner and would like to invite people over?": "Lagar du bara middag och vill bjuda över lite folk?",
+    "{{count}} total_other": "",
+    "Approximate hosting location": "",
+    "{{count}} total_one": "",
+    "{{count}} neutral_other": "",
+    "{{count}} neutral_one": "",
+    "Might meet": "",
+    "{{count}} negative_one": "",
+    "{{count}} positive_other": "",
+    "No meetups to show.": "",
+    "Are you open to meeting people?": "",
+    "Are you open to meeting people? Set your location and availability.": "",
+    "{{count}} positive_one": "",
+    "{{count}} negative_other": "",
+    "Happy to meet": "",
+    "Edit location": ""
 }
