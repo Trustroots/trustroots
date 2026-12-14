@@ -42,5 +42,14 @@
     "(additional {{count}} pending)_other": "({{count}} más pendientes)",
     "Requested {{date, LL}}": "Solicitado {{date, LL}}",
     "Connected since {{date, LL}}": "Conectado desde {{date, LL}}",
-    "Wait a moment…": "Espera un momento…"
+    "Wait a moment…": "Espera un momento…",
+    "Could not load contacts. Please try again.": "",
+    "The “Met in real life” badge appears when both members confirm, including when both have published that they met.": "",
+    "Please wait while your contacts are loaded.": "",
+    "Try again": "",
+    "Close": "",
+    "Loading contacts…": "",
+    "Contacts unavailable": "",
+    "You don't need to add someone as a contact to message them. Only add someone as a contact if you have met them or plan to meet them.": "",
+    "People you connect with on Trustroots will appear here.": ""
 }
