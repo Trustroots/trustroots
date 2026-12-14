@@ -49,7 +49,8 @@ beforeEach(() => {
   );
   const create = L.map;
   vi.spyOn(L, 'map').mockImplementation((...args) => {
-    map = create(...args);
+    // Keep zoom changes synchronous when jsdom exposes CSS transitions.
+    map = create(args[0], { ...args[1], zoomAnimation: false });
     return map;
   });
   vi.spyOn(L, 'circleMarker');

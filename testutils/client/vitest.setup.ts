@@ -43,9 +43,9 @@ if (globalThis.HTMLCanvasElement) {
   Reflect.set(canvasElement.prototype, 'toDataURL', toDataURL);
 }
 
-if (typeof window !== 'undefined' && !window.matchMedia) {
-  // jsdom has no matchMedia; evaluate width/height queries against the
-  // innerWidth/innerHeight tests set, and treat other features as unmatched.
+if (typeof window !== 'undefined') {
+  // Use the dimensions set by tests because jsdom evaluates matchMedia
+  // against its own viewport even when innerWidth or innerHeight is overridden.
   function evaluate(query: string): boolean {
     return query.split(/\s+and\s+/).every(feature => {
       const match = /^\((min|max)-(width|height):\s*(\d+)px\)$/.exec(
