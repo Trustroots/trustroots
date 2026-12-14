@@ -25,5 +25,14 @@
     "{{count}} contacts_one": "{{count}} संपर्क संख्या",
     "{{count}} contacts_other": "{{count}} संपर्क संख्या",
     "{{count}} contacts in common_one": "आपस में एक परिचित सम्पर्क",
-    "{{count}} contacts in common_other": "आपस में {{count}} परिचित सम्पर्क"
+    "{{count}} contacts in common_other": "आपस में {{count}} परिचित सम्पर्क",
+    "Could not load contacts. Please try again.": "",
+    "The “Met in real life” badge appears when both members confirm, including when both have published that they met.": "",
+    "Please wait while your contacts are loaded.": "",
+    "Try again": "",
+    "Close": "",
+    "Loading contacts…": "",
+    "Contacts unavailable": "",
+    "You don't need to add someone as a contact to message them. Only add someone as a contact if you have met them or plan to meet them.": "",
+    "People you connect with on Trustroots will appear here.": ""
 }
