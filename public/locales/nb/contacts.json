@@ -39,5 +39,17 @@
     "{{count}} contacts_other": "{{count}} kontakter",
     "Search contacts": "Søk i kontakter",
     "(additional {{count}} pending)_one": "(flere {{count}} venter)",
-    "(additional {{count}} pending)_other": "(flere {{count}} venter)"
+    "(additional {{count}} pending)_other": "(flere {{count}} venter)",
+    "Could not load contacts. Please try again.": "",
+    "The “Met in real life” badge appears when both members confirm, including when both have published that they met.": "",
+    "Wait a moment…": "",
+    "Please wait while your contacts are loaded.": "",
+    "Requested {{date, LL}}": "",
+    "Try again": "",
+    "Close": "",
+    "Loading contacts…": "",
+    "Connected since {{date, LL}}": "",
+    "Contacts unavailable": "",
+    "You don't need to add someone as a contact to message them. Only add someone as a contact if you have met them or plan to meet them.": "",
+    "People you connect with on Trustroots will appear here.": ""
 }
