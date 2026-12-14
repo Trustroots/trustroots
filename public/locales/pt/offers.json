@@ -19,5 +19,20 @@
     "Can host": "Posso hospedar",
     "Bigger map": "Mapa ampliado",
     "Add it to map!": "Adicionar ao mapa!",
-    "Change": "Alterar"
+    "Change": "Alterar",
+    "{{count}} total_other": "",
+    "Approximate hosting location": "",
+    "{{count}} total_one": "",
+    "{{count}} neutral_other": "",
+    "{{count}} neutral_one": "",
+    "Might meet": "",
+    "{{count}} negative_one": "",
+    "{{count}} positive_other": "",
+    "No meetups to show.": "",
+    "Are you open to meeting people?": "",
+    "Are you open to meeting people? Set your location and availability.": "",
+    "{{count}} positive_one": "",
+    "{{count}} negative_other": "",
+    "Happy to meet": "",
+    "Edit location": ""
 }
