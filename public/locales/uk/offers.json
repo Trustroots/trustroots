@@ -23,5 +23,21 @@
     "Add it to map!": "Додайте на карту!",
     "Meetups stay visible on map at most one month.": "Зустрічі залишаються видимими на карті не більше одного місяця.",
     "Travelling? Organising an event?": "Подорожі? Організація заходу?",
-    "Just making a dinner and would like to invite people over?": "Просто приготування вечері з бажанням запросити людей?"
+    "Just making a dinner and would like to invite people over?": "Просто приготування вечері з бажанням запросити людей?",
+    "{{count}} total_other": "",
+    "Approximate hosting location": "",
+    "{{count}} total_one": "",
+    "At most {{count}} guests._other": "",
+    "{{count}} neutral_other": "",
+    "{{count}} neutral_one": "",
+    "Might meet": "",
+    "{{count}} negative_one": "",
+    "{{count}} positive_other": "",
+    "No meetups to show.": "",
+    "Are you open to meeting people?": "",
+    "Are you open to meeting people? Set your location and availability.": "",
+    "{{count}} positive_one": "",
+    "{{count}} negative_other": "",
+    "Happy to meet": "",
+    "Edit location": ""
 }
