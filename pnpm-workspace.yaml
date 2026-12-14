@@ -3,7 +3,7 @@ packages:
   - 'packages/*'
 
 catalog:
-  qs: '6.17.1'
+  qs: '6.17.2'
 
 overrides:
   'ws@>=8 <8.23.0': '8.23.0'
