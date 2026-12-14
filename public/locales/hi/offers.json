@@ -19,5 +19,20 @@
     "Meetups stay visible on map at most one month.": "Meetups मानचित्र पर अधिक से अधिक एक महीने तक दिखाई देती है।",
     "No guests.": "कोई अतिथि नहीं।",
     "Offering hospitality and welcoming “strangers” to our homes strengthens our faith in each other.": "अपने घरों में आतिथ्य प्रदान करना और \"अनजान नए\" लोगों का स्वागत करना एक दूसरे के प्रति हमारे विश्वास को दृढ़ करता है।",
-    "Travelling? Organising an event? Just making a dinner and would like to invite people over?": "यात्रा? एक कार्यक्रम का आयोजन? अथवा रात्रि भोजन बना रहे हैं और लोगों को आमंत्रित करना चाहते हैं?"
+    "Travelling? Organising an event? Just making a dinner and would like to invite people over?": "यात्रा? एक कार्यक्रम का आयोजन? अथवा रात्रि भोजन बना रहे हैं और लोगों को आमंत्रित करना चाहते हैं?",
+    "{{count}} total_other": "",
+    "Approximate hosting location": "",
+    "{{count}} total_one": "",
+    "{{count}} neutral_other": "",
+    "{{count}} neutral_one": "",
+    "Might meet": "",
+    "{{count}} negative_one": "",
+    "{{count}} positive_other": "",
+    "No meetups to show.": "",
+    "Are you open to meeting people?": "",
+    "Are you open to meeting people? Set your location and availability.": "",
+    "{{count}} positive_one": "",
+    "{{count}} negative_other": "",
+    "Happy to meet": "",
+    "Edit location": ""
 }
