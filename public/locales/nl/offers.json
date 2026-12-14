@@ -19,5 +19,20 @@
     "Just making a dinner and would like to invite people over?": "Maak je avondeten en wil je mensen hiervoor uitnodigen?",
     "Meet people": "Ontmoet mensen",
     "Might be able to host": "Kan misschien ontvangen",
-    "Travelling? Organising an event?": "Aan het reizen? Organiseer je een evenement?"
+    "Travelling? Organising an event?": "Aan het reizen? Organiseer je een evenement?",
+    "{{count}} total_other": "",
+    "Approximate hosting location": "",
+    "{{count}} total_one": "",
+    "{{count}} neutral_other": "",
+    "{{count}} neutral_one": "",
+    "Might meet": "",
+    "{{count}} negative_one": "",
+    "{{count}} positive_other": "",
+    "No meetups to show.": "",
+    "Are you open to meeting people?": "",
+    "Are you open to meeting people? Set your location and availability.": "",
+    "{{count}} positive_one": "",
+    "{{count}} negative_other": "",
+    "Happy to meet": "",
+    "Edit location": ""
 }
