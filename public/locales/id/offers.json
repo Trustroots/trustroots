@@ -18,5 +18,22 @@
     "Travelling? Organising an event?": "Jalan-jalan? Menyelenggarakan acara?",
     "Meetups stay visible on map at most one month.": "Pertemuan tetap terlihat di peta sekitar satu bulan.",
     "Just making a dinner and would like to invite people over?": "Hanya membuat makan malam dan ingin mengundang orang?",
-    "Add it to map!": "Tambahkan ke peta!"
+    "Add it to map!": "Tambahkan ke peta!",
+    "{{count}} total_other": "",
+    "Approximate hosting location": "",
+    "{{count}} total_one": "",
+    "At most {{count}} guests._other": "",
+    "{{count}} neutral_other": "",
+    "{{count}} neutral_one": "",
+    "Might meet": "",
+    "{{count}} negative_one": "",
+    "{{count}} positive_other": "",
+    "No meetups to show.": "",
+    "Are you open to meeting people?": "",
+    "Are you open to meeting people? Set your location and availability.": "",
+    "{{count}} positive_one": "",
+    "At most {{count}} guests._one": "",
+    "{{count}} negative_other": "",
+    "Happy to meet": "",
+    "Edit location": ""
 }
