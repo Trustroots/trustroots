@@ -1,5 +1,5 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 
 /**
  * Rules text component that adds our rules as paragraphs.
@@ -11,24 +11,41 @@ export default function RulesText() {
 
   return (
     <>
-      {/*
-       * Don't add links to this text.
-       * This is embedded also at modal-popup at signup form.
-       * Clicking links there would just break the signup-flow.
-       */}
-
       <p>
         {text(
-          'We want a world that encourages trust, adventure and intercultural connections. For that to happen through Trustroots we have written down some basic rules that apply to everyone. Please respect these rules:',
+          'Trustroots is more than a hosting platform for travellers. We want a world that encourages trust, adventure and intercultural connections. For that to happen through Trustroots, we have written down some basic rules that apply to everyone. Please respect these rules:',
         )}
       </p>
 
       <ul>
         <li>{text('You must be 18 years old or older to use Trustroots.')}</li>
         <li>
-          {text('Be friendly and know when to stop messaging someone.')}{' '}
-          {text('We have no tolerance for abusive members.')}
+          {text(
+            'Harassment and abuse of any kind are not allowed. Be kind, respect boundaries and act with mutual consent.',
+          )}{' '}
+          <Trans t={t} ns="pages">
+            For more information about consent, read our{' '}
+            <a
+              href="https://team.trustroots.org/accountability/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              guidelines on accountability
+            </a>
+            .
+          </Trans>
         </li>
+        <li>
+          {text(
+            'Trustroots is a community for trust, adventure and intercultural connections. Do not use it to look for dates or romantic partners, or for other purposes that could cross people’s boundaries.',
+          )}
+        </li>
+        <li>
+          {text(
+            'We don’t tolerate discrimination based on race, ethnicity, nationality, religion, gender, gender identity, sexual orientation, disability, age, lifestyle or any other personal characteristic.',
+          )}
+        </li>
+        <li>{text('Be friendly and know when to stop messaging someone.')}</li>
         <li>
           {text(
             'We have no tolerance for spam, ads and other objectionable content.',
@@ -50,11 +67,6 @@ export default function RulesText() {
           )}
         </li>
         <li>{text('Be yourself, helpful, kind, responsible.')}</li>
-        <li>
-          {text(
-            'Be respectful of others and restrain from any kind of abusive behaviour.',
-          )}
-        </li>
         <li>
           {text(
             "Our currency is hospitality: don't ask or accept any form of monetary exchange to use Trustroots.",

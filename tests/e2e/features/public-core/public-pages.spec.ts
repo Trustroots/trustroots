@@ -381,6 +381,33 @@ test.describe('public pages and unauthenticated flows', () => {
         ).toBeVisible();
       }
 
+      if (pagePath === '/rules') {
+        await expect(
+          page.getByText(
+            'Trustroots is more than a hosting platform for travellers.',
+          ),
+        ).toBeVisible();
+        await expect(
+          page.getByText(
+            'Be kind, respect boundaries and act with mutual consent.',
+          ),
+        ).toBeVisible();
+        await expect(
+          page.getByText(
+            'Do not use it to look for dates or romantic partners',
+          ),
+        ).toBeVisible();
+        await expect(
+          page.getByText('We don’t tolerate discrimination'),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('link', { name: 'guidelines on accountability' }),
+        ).toHaveAttribute(
+          'href',
+          'https://team.trustroots.org/accountability/',
+        );
+      }
+
       if (pagePath === '/privacy') {
         await expect(
           page.getByText(
