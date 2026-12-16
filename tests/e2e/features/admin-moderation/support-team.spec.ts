@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ObjectId } from 'mongodb';
-import { annotateFeature, expect, test } from '../../support/fixtures.mts';
+import {
+  annotateFeature,
+  captureSection,
+  expect,
+  test,
+} from '../../support/fixtures.mts';
 import {
   createUser,
   SEEDED_ADMIN,
@@ -871,4 +876,43 @@ test('support can shadowban and suspend members and administrators can filter bo
   } finally {
     await context.close();
   }
+});
+
+test('Support finds a signup by email and resends confirmation without a story', async ({
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'admin.support-team', [
+    'Member search by email allows Support to resend signup confirmation.',
+  ]);
+  const support = createUser();
+  const member = createUser();
+  await registerViaApi(request, support);
+  await registerViaApi(request, member);
+  await withE2eDb(async db => {
+    const users = db.collection('users');
+    await users.updateOne(
+      { username: support.username },
+      { $set: { roles: ['user', 'support-team'], public: true } },
+    );
+    await users.updateOne(
+      { username: member.username },
+      {
+        $set: { public: false, emailTemporary: member.email },
+        $unset: { acquisitionStory: '' },
+      },
+    );
+  });
+  await signInViaApi(page, request, support);
+  await page.goto('/admin/support/members');
+  await page.getByLabel('Name, username or email').fill(member.email);
+  await page.getByRole('button', { name: 'Search members' }).click();
+  await page.getByRole('link', { name: new RegExp(member.username) }).click();
+  const resend = page.getByRole('button', {
+    name: 'Resend confirmation email',
+  });
+  await captureSection(resend.locator('..'), 'support-resend-confirmation');
+  await resend.click();
+  await expect(page.getByText('Confirmation email sent.')).toBeVisible();
+  await captureSection(resend.locator('..'), 'support-confirmation-sent');
 });

@@ -772,7 +772,7 @@ describe('API route registrations', () => {
       'support',
     );
     const acquisitionStories = controller(
-      ['list', 'resendConfirmation'],
+      ['list', 'resendConfirmation', 'resendSupportConfirmation'],
       'adminAcquisitionStories',
     );
     const auditLog = controller(
@@ -919,6 +919,13 @@ describe('API route registrations', () => {
         '/api/admin/acquisition-stories/:memberId/resend-confirmation',
       ).post,
       [auditLog.record, acquisitionStories.resendConfirmation],
+    );
+    assertHandlers(
+      routeByPath(
+        routes,
+        '/api/admin/support-members/:memberId/resend-confirmation',
+      ).post,
+      [auditLog.record, acquisitionStories.resendSupportConfirmation],
     );
     assert.strictEqual(
       routes.some(

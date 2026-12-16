@@ -28,6 +28,7 @@ vi.mock('@tanstack/react-router', async () =>
 );
 vi.mock('../../../client/api/support.api', () => ({
   load: vi.fn(),
+  resendSignupConfirmation: vi.fn(),
   setStatus: vi.fn(),
   listRequests: vi.fn(),
   loadConversation: vi.fn(),
@@ -1552,3 +1553,37 @@ test('updates the support profile status after flagging and unflagging', async (
   await screen.findByRole('button', { name: 'Flag for follow-up' });
   expect(screen.queryByText('Flagged for follow-up')).not.toBeInTheDocument();
 });
+
+test('Support can retry a failed confirmation and sees the result', async () => {
+  setViewer({ roles: ['support-team'] });
+  load.mockResolvedValue({
+    ...member,
+    roles: ['user'],
+    pendingDeletion: false,
+  });
+  vi.mocked(api.resendSignupConfirmation)
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce(undefined);
+  renderWithQueries(<SupportMemberPage id={member.username} />);
+  const button = await screen.findByRole('button', {
+    name: 'Resend confirmation email',
+  });
+  fireEvent.click(button);
+  await screen.findByText(/Could not send confirmation email/);
+  fireEvent.click(button);
+  await screen.findByText('Confirmation email sent.');
+  expect(button).toBeDisabled();
+  expect(api.resendSignupConfirmation).toHaveBeenCalledWith(member._id);
+});
+
+test.each([{ public: true }, { emailTemporary: '' }])(
+  'hides confirmation for an ineligible member %j',
+  async state => {
+    load.mockResolvedValue({ ...member, ...state });
+    renderWithQueries(<SupportMemberPage id={member.username} />);
+    await screen.findByText('Notes for target-1');
+    expect(
+      screen.queryByRole('button', { name: 'Resend confirmation email' }),
+    ).not.toBeInTheDocument();
+  },
+);

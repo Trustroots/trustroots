@@ -169,48 +169,61 @@ describe('Admin acquisition stories CRUD tests', () => {
         });
         audits.should.equal(2);
       });
-      it('lets a greeter resend signup confirmation for an unconfirmed acquisition story', async () => {
-        const User = mongoose.model('User');
-        const target = await User.findOne({
-          acquisitionStory: acquisitionStories[2],
-        }).exec();
-        if (!target) throw new Error('Expected an acquisition-story member');
-        await User.updateOne(
-          { _id: target._id },
-          {
-            $set: {
-              public: false,
-              emailTemporary: 'signup-member@example.org',
+      for (const [role, resource] of [
+        ['welcome-team', 'acquisition-stories'],
+        ['support-team', 'support-members'],
+      ] as const) {
+        it(`lets ${role} resend signup confirmation through ${resource}`, async () => {
+          const User = mongoose.model('User');
+          const target = await User.findOne({
+            acquisitionStory: acquisitionStories[2],
+          }).exec();
+          if (!target) throw new Error('Expected an acquisition-story member');
+          await User.updateOne(
+            { _id: target._id },
+            {
+              $set: {
+                ...(role === 'support-team' ? { acquisitionStory: '' } : {}),
+                public: false,
+                emailTemporary: 'signup-member@example.org',
+              },
             },
-          },
-        );
-        await User.updateOne(
-          { username: credentialsRegular.username },
-          { $set: { roles: ['user', 'welcome-team'] } },
-        );
-        const send = sinon
-          .stub(mail, 'sendSignupEmailConfirmation')
-          .callsFake(
-            (
-              _user: Parameters<typeof mail.sendSignupEmailConfirmation>[0],
-              done: Parameters<typeof mail.sendSignupEmailConfirmation>[1],
-            ) => done(),
           );
-        await utils.signIn(credentialsRegular, agent);
+          await User.updateOne(
+            { username: credentialsRegular.username },
+            { $set: { roles: ['user', role] } },
+          );
+          const send = sinon
+            .stub(mail, 'sendSignupEmailConfirmation')
+            .callsFake(
+              (
+                _user: Parameters<typeof mail.sendSignupEmailConfirmation>[0],
+                done: Parameters<typeof mail.sendSignupEmailConfirmation>[1],
+              ) => done(),
+            );
+          await utils.signIn(credentialsRegular, agent);
 
-        const { body }: { body: { message: string } } = await agent
-          .post(
-            `/api/admin/acquisition-stories/${target._id.toString()}/resend-confirmation`,
-          )
-          .set('X-Trustroots-Request', '1')
-          .expect(200);
+          const { body }: { body: { message: string } } = await agent
+            .post(
+              `/api/admin/${resource}/${target._id.toString()}/resend-confirmation`,
+            )
+            .set('X-Trustroots-Request', '1')
+            .expect(200);
 
-        body.message.should.equal('Sent confirmation email.');
-        send.calledOnce.should.equal(true);
-        const updated = await User.findById(target._id).exec();
-        should(updated?.public).equal(false);
-        should(updated?.emailTemporary).equal('signup-member@example.org');
-      });
+          body.message.should.equal('Sent confirmation email.');
+          const updated = await User.findById(target._id).exec();
+          should(updated?.public).equal(false);
+          should(updated?.emailTemporary).equal('signup-member@example.org');
+          await User.updateOne({ _id: target._id }, { $set: { public: true } });
+          await agent
+            .post(
+              `/api/admin/${resource}/${target._id.toString()}/resend-confirmation`,
+            )
+            .set('X-Trustroots-Request', '1')
+            .expect(400);
+          send.calledOnce.should.equal(true);
+        });
+      }
       it('admin users should be allowed to read acquisition stories', async () => {
         await utils.signIn(credentialsAdmin, agent);
         const { body }: { body: AcquisitionStoryRow[] } = await agent

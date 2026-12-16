@@ -32,6 +32,7 @@ export const isAllowed = createRouteAuthorisation({
   '/api/admin/support-message-reviews/:reviewId': support('get'),
   '/api/admin/support-message-reviews/:reviewId/repeated-messages':
     support('get'),
+  '/api/admin/support-members/:memberId/resend-confirmation': support('post'),
   '/api/admin/support-members': support('get'),
   '/api/admin/support-flagged-members': support('get'),
   '/api/admin/support-members/:memberId/flag': support('patch'),

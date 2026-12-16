@@ -188,6 +188,13 @@ const registerRoutes = (
     .all(adminPolicy.isAllowed)
     .get(support.searchMembers);
   app
+    .route('/api/admin/support-members/:memberId/resend-confirmation')
+    .all(adminPolicy.isAllowed)
+    .post(
+      adminAuditLog.record,
+      adminAcquisitionStories.resendSupportConfirmation,
+    );
+  app
     .route('/api/admin/support-members/:memberId')
     .all(adminPolicy.isAllowed)
     .get(support.member);

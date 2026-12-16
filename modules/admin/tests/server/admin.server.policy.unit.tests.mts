@@ -17,6 +17,7 @@ const support = [
   'POST /api/admin/support/:requestId/replies/:messageId/retry',
   'GET /api/admin/support/:requestId/:kind',
   'GET /api/admin/support-message-reviews/:reviewId',
+  'POST /api/admin/support-members/:memberId/resend-confirmation',
   'GET /api/admin/support-members',
   'GET /api/admin/support-flagged-members',
   'PATCH /api/admin/support-members/:memberId/flag',

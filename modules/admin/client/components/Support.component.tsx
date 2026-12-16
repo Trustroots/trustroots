@@ -1113,6 +1113,29 @@ function SupportModerationActions({
   );
 }
 
+function SignupConfirmation({ member }: { member: SupportMember }) {
+  const resend = useMutation({
+    mutationFn: () => api.resendSignupConfirmation(member._id),
+  });
+  return (
+    <div>
+      <p>Unconfirmed email: {member.emailTemporary}</p>
+      <Button
+        disabled={resend.isPending || resend.isSuccess}
+        onClick={() => resend.mutate()}
+      >
+        Resend confirmation email
+      </Button>
+      {resend.isSuccess && <p role="status">Confirmation email sent.</p>}
+      {resend.isError && (
+        <p role="alert">
+          Could not send confirmation email. Refresh the page and try again.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function SupportMemberPage({ id }: { id: string }) {
   const {
     data: member,
@@ -1186,6 +1209,9 @@ export function SupportMemberPage({ id }: { id: string }) {
             />
             {member.pendingDeletion && <p>Pending deletion</p>}
             <p>{member.email}</p>
+            {member.public === false && member.emailTemporary && (
+              <SignupConfirmation key={member._id} member={member} />
+            )}
             <p>{member.tagline}</p>
             <div style={{ whiteSpace: 'pre-wrap' }}>
               {plainText(member.description)}
