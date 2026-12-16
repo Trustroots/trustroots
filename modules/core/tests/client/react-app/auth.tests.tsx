@@ -100,6 +100,7 @@ describe('React AuthProvider', () => {
         fetchMock.mockResolvedValue({ ok: true });
         renderSignedIn();
         await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+        expect(localStorage.getItem('trustroots-view-change')).toBeTruthy();
         expect(fetchMock).toHaveBeenCalledWith(
           '/api/auth/signout',
           expect.objectContaining({
@@ -139,6 +140,7 @@ describe('React AuthProvider', () => {
 
       await waitFor(() => expect(alertMock).toHaveBeenCalled());
       expect(screen.getByText('Authenticated: yes')).toBeInTheDocument();
+      expect(localStorage.getItem('trustroots-view-change')).toBeNull();
       expect(mockNavigate).not.toHaveBeenCalled();
     });
 

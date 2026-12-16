@@ -21,10 +21,25 @@ function answerWithoutTimestamp(): ReferenceThreadData {
 }
 
 afterEach(() => {
+  delete window.viewContext;
   vi.clearAllMocks();
 });
 
 describe('<ReferenceThread />', () => {
+  it.each([true, false])(
+    'keeps reference feedback read-only in a member view (answered %s)',
+    async answered => {
+      window.viewContext = { generation: 'example', username: 'examplemember' };
+      mockedGet.mockResolvedValueOnce(
+        answered ? { reference: 'yes', created: new Date() } : null,
+      );
+      render(<ReferenceThread userToId="user-1" />);
+      await screen.findByText('Have their messages felt kind and respectful?');
+      if (answered) expect(screen.getByText('Yes')).toBeVisible();
+      for (const button of screen.getAllByRole('button'))
+        expect(button).toBeDisabled();
+    },
+  );
   it('renders an existing reference answer', async () => {
     const created = new Date('2020-01-01T00:00:00.000Z');
 

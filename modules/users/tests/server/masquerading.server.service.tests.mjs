@@ -41,6 +41,7 @@ describe('View-only masquerading boundary', function () {
     };
     target.id = String(target._id);
     req = {
+      sessionID: 'example-session',
       user: actor,
       actor,
       path: '/api/messages',
@@ -167,6 +168,26 @@ describe('View-only masquerading boundary', function () {
       res.body.code.should.equal('VIEW_READ_ONLY');
       next.called.should.be.false();
     });
+  for (const path of [
+    '/api/messages/0123456789abcdef01234567/met-in-real-life',
+    '/api/references-thread/0123456789abcdef01234567',
+    '/api/messages-hosting',
+    '/api/tribes/discovery/connections',
+    '/api/experiences/reply-recipient/examplemember',
+  ]) {
+    it('allows only reads for ' + path, async function () {
+      active();
+      req.path = path;
+      await service.middleware(req, res, next);
+      next.calledOnce.should.be.true();
+      audit.firstCall.args[0].body.path.should.equal(path);
+      req.user = actor;
+      req.method = 'PUT';
+      await service.middleware(req, res, next);
+      res.body.code.should.equal('VIEW_READ_ONLY');
+      next.calledOnce.should.be.true();
+    });
+  }
   it('allows document bootstrap without treating it as an API read', async function () {
     active();
     req.path = '/profile/examplemember';

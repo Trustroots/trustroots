@@ -36,12 +36,15 @@ async function findSessionUser(id: string): Promise<UserServerDocument | null> {
   return await findOne.call(User, { _id: id }, '-salt -password');
 }
 
-export type WriteMemberViewAudit = (event: {
-  user: mongoose.Types.ObjectId;
-  ipHash?: string;
-  route: string;
-  body: Record<string, unknown>;
-}) => Promise<unknown>;
+export type WriteMemberViewAudit = (
+  event: {
+    user: mongoose.Types.ObjectId;
+    ipHash?: string;
+    route: string;
+    body: Record<string, unknown>;
+  },
+  expiryId?: string,
+) => Promise<unknown>;
 export default async function (
   app: UsersApplication,
   _db: unknown,

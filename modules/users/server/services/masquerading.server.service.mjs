@@ -1,4 +1,5 @@
-import { randomUUID } from 'node:crypto';
+import { currentSessionId } from './member-session.server.service.mts';
+import { createHash, randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import { consume } from '../../../core/server/services/targeted-request-limits.server.service.mts';
 import { hashIpAddress } from '../../../core/server/services/ip-hash.server.service.mts';
@@ -18,7 +19,11 @@ const readPaths = [
   /^\/api\/(?:users\/memberships|blocked-users|nostr\/author-visibility)$/,
   /^\/api\/users\/mini\/[a-f\d]{24}$/i,
   /^\/api\/users\/[A-Za-z\d._-]{3,34}$/,
-  /^\/api\/messages\/[a-f\d]{24}$/i,
+  /^\/api\/messages\/[a-f\d]{24}(?:\/met-in-real-life)?$/i,
+  /^\/api\/references-thread\/[a-f\d]{24}$/i,
+  /^\/api\/messages-hosting$/,
+  /^\/api\/tribes\/discovery\/connections$/,
+  /^\/api\/experiences\/reply-recipient\/[a-z\d._-]{3,34}$/,
   /^\/api\/offers(?:-by)?\/[a-f\d]{24}$/i,
   /^\/api\/tribes\/[^/]+(?:\/members)?$/,
   /^\/api\/contact(?:-by)?\/[a-f\d]{24}$/i,
@@ -42,27 +47,41 @@ function reject(res, code, message, status = 403) {
 export default function createMasquerading(writeAudit) {
   const service = { consume, register, middleware, start, stop };
   async function audit(req, action, outcome, extra = {}) {
-    await writeAudit({
-      user: req.actor._id,
-      ipHash: hashIpAddress(getClientIpAddress(req)),
-      route: action,
-      body: {
-        target: req.session.masquerade.target,
-        correlation: req.session.masquerade.correlation,
-        outcome,
-        ...extra,
+    // Concurrent tabs may observe the same expiry. Give only that event a
+    // stable MongoDB key, including for views created before this change.
+    const expiryId =
+      outcome === 'expired'
+        ? createHash('sha256')
+            .update(req.session.masquerade.correlation)
+            .digest('hex')
+            .slice(0, 24)
+        : undefined;
+    await writeAudit(
+      {
+        user: req.actor._id,
+        ipHash: hashIpAddress(getClientIpAddress(req)),
+        route: action,
+        body: {
+          target: req.session.masquerade.target,
+          correlation: req.session.masquerade.correlation,
+          outcome,
+          ...extra,
+        },
       },
-    });
+      expiryId,
+    );
   }
 
   function rotate(req, actor, masquerade) {
     const { adminElevatedAt, browserSigninAt } = req.session;
     const previous = req.session.passport?.user;
     const createdAt = req.session.memberSessionCreatedAt;
+    const memberSessionId = currentSessionId(req);
     return new Promise((resolve, rejectPromise) => {
       req.session.regenerate(error => {
         if (error) return rejectPromise(error);
         req.session.memberSessionCreatedAt = createdAt;
+        req.session.memberSessionId = memberSessionId;
         req.session.adminElevatedAt = adminElevatedAt;
         req.session.browserSigninAt = browserSigninAt;
         req.session.passport = {
@@ -144,6 +163,13 @@ export default function createMasquerading(writeAudit) {
     };
     // Expired views remain recoverable, without exposing either account's data.
     req.user = valid ? target : undefined;
+    if (!valid && req.actor) {
+      try {
+        await audit(req, 'masquerade:end', 'expired');
+      } catch (error) {
+        log('error', 'Could not record the end of a member view.', { error });
+      }
+    }
     if (lifecycle) {
       if (path === signoutPath && req.actor) {
         req.user = req.actor;
@@ -162,13 +188,6 @@ export default function createMasquerading(writeAudit) {
       });
     }
     if (!valid) {
-      if (req.actor) {
-        try {
-          await audit(req, 'masquerade:end', 'expired');
-        } catch (error) {
-          log('error', 'Could not record the end of a member view.', { error });
-        }
-      }
       if (!api && safeMethod) return next();
       return reject(
         res,

@@ -39,10 +39,28 @@ describe('View-only masquerading sessions', function () {
     }).save();
     const before = await User.findById(target._id).lean();
     const agent = request.agent(app);
-    await agent
-      .post('/api/auth/signin')
-      .send({ username: actor.username, password })
-      .expect(200);
+    // An eight-day-old login is still active when used every four days.
+    const day = 86400000;
+    const now = Date.now();
+    const loginClock = sinon.useFakeTimers({
+      toFake: ['Date'],
+      now: now - 8 * day,
+    });
+    let originalSession;
+    try {
+      await agent
+        .post('/api/auth/signin')
+        .send({ username: actor.username, password })
+        .expect(200);
+      originalSession = (await agent.get('/api/auth/sessions').expect(200))
+        .body[0];
+      loginClock.setSystemTime(now - 4 * day);
+      (
+        await agent.get('/api/auth/session').expect(200)
+      ).body.userId.should.equal(actor.id);
+    } finally {
+      loginClock.restore();
+    }
     await utils.elevateAdminAccess(agent, password);
     await agent
       .post('/api/auth/masquerade')
@@ -111,6 +129,10 @@ describe('View-only masquerading sessions', function () {
     });
     let stopped;
     try {
+      await Promise.all([
+        agent.get('/api/auth/session').expect(200),
+        agent.get('/signin').expect(200),
+      ]);
       const expired = await agent
         .get(`/api/users/${target.username}`)
         .set(headers)
@@ -131,6 +153,23 @@ describe('View-only masquerading sessions', function () {
     const restored = await agent.get('/api/auth/session').expect(200);
     restored.body.userId.should.equal(actor.id);
     restored.body.viewGeneration.should.not.equal(session.body.viewGeneration);
+    const history = await agent
+      .get('/api/auth/sessions')
+      .set('X-Trustroots-View', restored.body.viewGeneration)
+      .expect(200);
+    history.body.should.have.length(1);
+    history.body[0].id.should.equal(originalSession.id);
+    history.body[0].current.should.be.true();
+    history.body[0].createdAt.should.equal(originalSession.createdAt);
+    const expiries = await AuditLog.find({
+      user: actor._id,
+      route: 'masquerade:end',
+      'body.outcome': 'expired',
+    }).lean();
+    expiries.should.have.length(1);
+    expiries[0].body.correlation.should.equal(
+      events.find(event => event.route === 'masquerade:start').body.correlation,
+    );
     // A stale member tab cannot write as the restored administrator.
     await agent
       .put('/api/users')

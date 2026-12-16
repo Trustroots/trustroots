@@ -74,7 +74,9 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
           type="checkbox"
           className="tw:m-0 tw:size-5 tw:shrink-0 tw:accent-brand-primary"
           checked={status?.confirmedByMe ?? false}
-          disabled={busy || status === null}
+          disabled={
+            busy || status === null || Boolean(window.viewContext?.username)
+          }
           onChange={event =>
             setConfirmation({ open: true, answer: event.target.checked })
           }

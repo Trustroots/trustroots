@@ -61,6 +61,14 @@ test('administrator can inspect a member without changing their account', async 
   await expect(
     page.getByRole('complementary', { name: 'Member view' }),
   ).toBeVisible();
+  await page.goto(`/messages/${SEEDED_MEMBERS[1].username}`);
+  const meeting = page.getByRole('checkbox', { name: 'Met in real life?' });
+  await expect(meeting).toBeVisible();
+  await expect(meeting).toBeDisabled();
+  await expect(
+    page.getByText('Have their messages felt kind and respectful?'),
+  ).toBeVisible();
+  await expect(page.locator('#message-reply-content')).toHaveCount(0);
   const unreadAfter = await (
     await page.request.get('/api/messages-count', { headers })
   ).json();
@@ -83,4 +91,40 @@ test('administrator can inspect a member without changing their account', async 
     otherTab.getByRole('complementary', { name: 'Member view' }),
   ).toHaveCount(0);
   await otherTab.close();
+});
+
+test('signing out of a member view clears a background tab', async ({
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'admin.user-report', [
+    'Administrators can enter and exit an audited read-only member view.',
+  ]);
+  await signInViaApi(page, request, SEEDED_ADMIN);
+  const member = SEEDED_MEMBERS[0];
+  const started = await page.request.post('/api/auth/masquerade', {
+    data: {
+      targetId: member.id,
+      password: SEEDED_ADMIN.password,
+      reason: 'Check sign-out across tabs',
+    },
+  });
+  expect(started.ok()).toBeTruthy();
+  const background = await page.context().newPage();
+  await background.goto('/messages');
+  const view = background.getByRole('complementary', { name: 'Member view' });
+  await expect(view).toBeVisible();
+  await page.bringToFront();
+  await page.goto(`/profile/${member.username}`);
+  const reload = background.waitForEvent('load');
+  await page
+    .getByRole('complementary', { name: 'Member view' })
+    .getByRole('button', { name: 'Sign out' })
+    .click();
+  await reload;
+  await expect(view).toHaveCount(0);
+  expect(
+    (await (await background.request.get('/api/auth/session')).json()).userId,
+  ).toBeNull();
+  await background.close();
 });

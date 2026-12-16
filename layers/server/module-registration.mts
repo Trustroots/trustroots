@@ -80,7 +80,14 @@ export async function initModulesConfiguration(app: Express, db?: Connection) {
     if (file === resolve(users.directory, 'config/users.config.server.mts')) {
       const { AuditLog } =
         await import('../../modules/core/server/models/audit-log.server.model.mts');
-      const writeAudit: WriteMemberViewAudit = event => AuditLog.create(event);
+      const writeAudit: WriteMemberViewAudit = (event, expiryId) =>
+        expiryId
+          ? AuditLog.updateOne(
+              { _id: expiryId },
+              { $setOnInsert: event },
+              { upsert: true },
+            ).exec()
+          : AuditLog.create(event);
       await configure(app, db, writeAudit);
     } else {
       await configure(app, db);

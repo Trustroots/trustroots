@@ -1,13 +1,18 @@
+export function notifyViewChange() {
+  try {
+    window.localStorage.setItem('trustroots-view-change', crypto.randomUUID());
+  } catch {
+    // When storage is unavailable, tabs still recheck the session on focus.
+  }
+}
+
 export const viewNavigation = {
   reload() {
     window.location.reload();
   },
   transition(path: string) {
-    try {
-      window.localStorage.setItem('trustroots-view-change', String(Date.now()));
-    } finally {
-      window.location.assign(path);
-    }
+    notifyViewChange();
+    window.location.assign(path);
   },
 };
 declare global {
