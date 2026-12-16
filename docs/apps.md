@@ -16,6 +16,7 @@ Find travellers, discover circles and share hospitality.
 
 - <a id="android-preview-link" href="{{ site.data.android_releases.download.url }}">Download the latest Android build</a><span id="android-preview-version"> — version {{ site.data.android_releases.download.version }}</span><span id="android-preview-updated"> — updated <time id="android-preview-time" datetime="{{ site.data.android_releases.download.published }}">{{ site.data.android_releases.download.published | date: "%Y-%m-%d %H:%M" }}</time></span>
 - <a href="https://zapstore.dev/apps/org.trustroots.android">Get Android preview updates with Zapstore</a><span id="android-zapstore-version">{% if site.data.android_releases.zapstore.version %} — version {{ site.data.android_releases.zapstore.version }}{% else %} — beta unavailable{% endif %}</span>
+- Trustroots is not yet available on F-Droid. Follow the [submission on GitLab](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/51684#note_3990458518) or [GitHub issue #2390](https://github.com/Trustroots/trustroots/issues/2390).
 - [Read the iOS build guide](https://github.com/Trustroots/trustroots/blob/main/apps/ios/README.md)
 
 Each signed Android build has a version number, such as `0.1.131`. Its GitHub release tag is `v0.1.131`.
