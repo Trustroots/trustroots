@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ObjectId } from 'mongodb';
-import { annotateFeature, expect, test } from '../../support/fixtures.mts';
+import {
+  annotateFeature,
+  captureSection,
+  expect,
+  test,
+} from '../../support/fixtures.mts';
 import {
   createUser,
   SEEDED_ADMIN,
@@ -903,6 +908,11 @@ test('Support finds a signup by email and resends confirmation without a story',
   await page.getByLabel('Name, username or email').fill(member.email);
   await page.getByRole('button', { name: 'Search members' }).click();
   await page.getByRole('link', { name: new RegExp(member.username) }).click();
-  await page.getByRole('button', { name: 'Resend confirmation email' }).click();
+  const resend = page.getByRole('button', {
+    name: 'Resend confirmation email',
+  });
+  await captureSection(resend.locator('..'), 'support-resend-confirmation');
+  await resend.click();
   await expect(page.getByText('Confirmation email sent.')).toBeVisible();
+  await captureSection(resend.locator('..'), 'support-confirmation-sent');
 });
