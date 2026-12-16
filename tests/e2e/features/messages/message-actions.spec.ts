@@ -125,15 +125,29 @@ for (const width of [390, 1280]) {
       await expect(editor).toBeInViewport();
       await editor.fill('A fictional hosting request.');
       await page.getByLabel('Guests').fill('2');
-      await arrival.fill('28022028');
-      await expect(arrival).toHaveValue('28-02-2028');
+      await arrival.fill('28012027');
+      await expect(arrival).toHaveValue('28-01-2027');
       await page.getByRole('button', { name: 'Choose arrival date' }).click();
       const calendar = page.getByRole('dialog', {
         name: 'Choose arrival date',
       });
       await expect(calendar).toBeInViewport();
-      await captureSection(calendar, `arrival-calendar-${width}px`);
+      await calendar
+        .getByRole('combobox', { name: /year/i })
+        .selectOption({ label: '2028' });
+      await calendar
+        .getByRole('combobox', { name: /month/i })
+        .selectOption({ label: 'February' });
+      await expect(arrival).toHaveValue('28-01-2027');
       await calendar.getByText('29', { exact: true }).click();
+      await expect(arrival).toHaveValue('29-02-2028');
+      await page.getByRole('button', { name: 'Choose arrival date' }).click();
+      await captureSection(calendar, `arrival-calendar-${width}px`);
+      await calendar
+        .getByRole('combobox', { name: /month/i })
+        .selectOption({ label: 'April' });
+      await page.keyboard.press('Escape');
+      await expect(calendar).toBeHidden();
       await expect(arrival).toHaveValue('29-02-2028');
       await days.fill('2');
       await expect(page.locator('#messageReplySubmit')).toBeDisabled();

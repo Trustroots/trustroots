@@ -1,5 +1,5 @@
 import React from 'react';
-import { parseDate } from '@internationalized/date';
+import { endOfMonth, parseDate, startOfMonth } from '@internationalized/date';
 import {
   Button as CalendarButton,
   Calendar,
@@ -7,9 +7,11 @@ import {
   CalendarGrid,
   Dialog,
   DialogTrigger,
-  Heading,
+  CalendarMonthPicker,
+  CalendarYearPicker,
   Popover,
 } from 'react-aria-components';
+import { Select } from './Select';
 import { Input } from './Input';
 import { Button } from './Button';
 
@@ -41,7 +43,7 @@ function selectedDay(value: string) {
 }
 
 const navigation =
-  'tw:flex tw:size-10 tw:items-center tw:justify-center tw:rounded-full tw:border-0 tw:bg-transparent tw:text-2xl tw:hover:bg-(--tr-gray-lighter) tw:disabled:opacity-30';
+  'tw:flex tw:size-10 tw:items-center tw:justify-center tw:cursor-pointer tw:rounded-full tw:border-0 tw:bg-transparent tw:text-2xl tw:text-inherit tw:hover:bg-(--tr-gray-lighter) tw:disabled:cursor-default tw:disabled:opacity-30 tw:rtl:rotate-180';
 
 export function DatePicker({
   value,
@@ -58,6 +60,8 @@ export function DatePicker({
   const iso = dayFirst
     ? value.split('-').reverse().join('-')
     : value.slice(0, 10);
+  const minimum = min && parseDate(min);
+  const maximum = max && parseDate(max);
   return (
     <div data-slot="date-picker" className="tw:flex tw:items-stretch tw:gap-1">
       <Input
@@ -78,7 +82,7 @@ export function DatePicker({
       <DialogTrigger>
         <CalendarButton
           aria-label={calendarLabel}
-          className="tw:flex tw:w-10 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-md tw:border tw:border-solid tw:border-(--tr-panel-border) tw:bg-(--tr-panel-bg) tw:text-(--tr-text-color) tw:hover:bg-(--tr-gray-lighter)"
+          className="tw:flex tw:w-11 tw:cursor-pointer tw:shrink-0 tw:items-center tw:justify-center tw:rounded-md tw:border tw:border-solid tw:border-(--tr-panel-border) tw:bg-brand-primary/10 tw:text-teal-800 tw:hover:bg-brand-primary/20"
         >
           <svg
             width="20"
@@ -96,7 +100,7 @@ export function DatePicker({
         </CalendarButton>
         <Popover
           placement="bottom end"
-          className="tw:z-[1100] tw:max-h-[90dvh] tw:overflow-auto tw:rounded-xl tw:border tw:border-solid tw:border-(--tr-panel-border) tw:bg-(--tr-panel-bg) tw:p-3 tw:text-(--tr-text-color) tw:shadow-xl"
+          className="tw:z-[1100] tw:box-border tw:w-[min(344px,calc(100vw-28px))] tw:max-h-[90dvh] tw:overflow-auto tw:rounded-xl tw:border tw:border-solid tw:border-(--tr-panel-border) tw:bg-(--tr-panel-bg) tw:p-2 tw:text-(--tr-text-color) tw:shadow-xl"
         >
           <Dialog aria-label={calendarLabel} className="tw:outline-none">
             {({ close }) => (
@@ -104,8 +108,8 @@ export function DatePicker({
                 <Calendar
                   aria-label={calendarLabel}
                   value={selectedDay(iso)}
-                  minValue={(min && parseDate(min)) || undefined}
-                  maxValue={(max && parseDate(max)) || undefined}
+                  minValue={minimum || undefined}
+                  maxValue={maximum || undefined}
                   onChange={date => {
                     const selected = date.toString();
                     const day = dayFirst
@@ -115,20 +119,63 @@ export function DatePicker({
                     close();
                   }}
                 >
-                  <header className="tw:flex tw:items-center tw:justify-between">
+                  <header className="tw:grid tw:grid-cols-[40px_minmax(0,1fr)_minmax(72px,0.65fr)_40px] tw:items-center tw:gap-1 tw:py-1">
                     <CalendarButton slot="previous" className={navigation}>
                       ‹
                     </CalendarButton>
-                    <Heading className="tw:m-0 tw:text-base tw:font-semibold" />
+                    <CalendarMonthPicker format="long">
+                      {({ items, value, onChange, 'aria-label': label }) => (
+                        <Select
+                          aria-label={label}
+                          className="tw:h-10 tw:cursor-pointer tw:appearance-auto tw:px-1 tw:font-semibold"
+                          value={value}
+                          onChange={event => onChange(event.target.value)}
+                        >
+                          {items.map(({ id, formatted, date }) => (
+                            <option
+                              key={id}
+                              value={id}
+                              disabled={Boolean(
+                                (minimum &&
+                                  endOfMonth(date).compare(minimum) < 0) ||
+                                (maximum &&
+                                  startOfMonth(date).compare(maximum) > 0),
+                              )}
+                            >
+                              {formatted}
+                            </option>
+                          ))}
+                        </Select>
+                      )}
+                    </CalendarMonthPicker>
+                    <CalendarYearPicker visibleYears={51}>
+                      {({ items, value, onChange, 'aria-label': label }) => (
+                        <Select
+                          aria-label={label}
+                          className="tw:h-10 tw:cursor-pointer tw:appearance-auto tw:px-1 tw:font-semibold"
+                          value={value}
+                          onChange={event => onChange(event.target.value)}
+                        >
+                          {items.map(({ id, formatted }) => (
+                            <option key={id} value={id}>
+                              {formatted}
+                            </option>
+                          ))}
+                        </Select>
+                      )}
+                    </CalendarYearPicker>
                     <CalendarButton slot="next" className={navigation}>
                       ›
                     </CalendarButton>
                   </header>
-                  <CalendarGrid className="tw:my-2 tw:text-center tw:text-sm tw:[&_th]:text-center tw:[&_th]:font-medium">
+                  <CalendarGrid
+                    weekdayStyle="short"
+                    className="tw:my-1 tw:w-full tw:table-fixed tw:text-center tw:text-base tw:[&_th]:py-2 tw:[&_th]:text-center tw:[&_th]:text-xs tw:[&_th]:font-semibold tw:[&_th]:text-(--tr-text-muted)"
+                  >
                     {date => (
                       <CalendarCell
                         date={date}
-                        className="tw:flex tw:size-[min(11vw,40px)] tw:cursor-pointer tw:items-center tw:justify-center tw:rounded-full tw:tabular-nums tw:data-hovered:bg-(--tr-gray-lighter) tw:data-selected:bg-(--tr-text-color) tw:data-selected:text-white tw:data-disabled:cursor-default tw:data-disabled:opacity-30 tw:data-outside-month:invisible tw:data-today:underline tw:data-focus-visible:outline-2"
+                        className="tw:flex tw:mx-auto tw:size-[min(11.5vw,44px)] tw:cursor-pointer tw:items-center tw:justify-center tw:rounded-full tw:tabular-nums tw:data-hovered:bg-(--tr-gray-lighter) tw:data-selected:bg-teal-700 tw:data-selected:font-semibold tw:data-selected:text-white tw:data-disabled:cursor-default tw:data-disabled:opacity-30 tw:data-outside-month:invisible tw:data-today:ring-1 tw:data-today:ring-inset tw:data-today:ring-teal-700 tw:data-focus-visible:outline-2"
                       />
                     )}
                   </CalendarGrid>

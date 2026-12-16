@@ -53,6 +53,10 @@ export const Expiry: Story = {
   },
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Choose date' }));
+    await expect(
+      await screen.findByRole('option', { name: 'January' }),
+    ).toBeDisabled();
+    await expect(screen.getByRole('option', { name: 'March' })).toBeDisabled();
     await userEvent.click(await screen.findByText('20'));
     await expect(canvas.getByRole('textbox')).toHaveValue('2028-02-25');
     await userEvent.keyboard('{Escape}');
