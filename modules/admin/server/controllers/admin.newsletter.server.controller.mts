@@ -1,3 +1,4 @@
+import { isValidAdminObjectId } from '../services/admin-object-id.server.service.mts';
 /**
  * Module dependencies.
  */
@@ -175,42 +176,6 @@ function isNewsletterAudienceFormat(
   return NEWSLETTER_AUDIENCE_FORMATS.some(format => format === value);
 }
 
-type ObjectIdInput =
-  | string
-  | Types.ObjectId
-  | { id: string | Buffer; toHexString(): string }
-  | Buffer
-  | Uint8Array;
-
-function isObjectIdLike(value: object): value is {
-  id: string | Buffer;
-  toHexString(): string;
-} {
-  return (
-    'id' in value &&
-    (typeof value.id === 'string' || Buffer.isBuffer(value.id)) &&
-    'toHexString' in value &&
-    typeof value.toHexString === 'function'
-  );
-}
-
-function isObjectIdInput(value: unknown): value is ObjectIdInput {
-  if (
-    typeof value === 'string' ||
-    value instanceof mongoose.Types.ObjectId ||
-    Buffer.isBuffer(value) ||
-    value instanceof Uint8Array
-  ) {
-    return mongoose.Types.ObjectId.isValid(value);
-  }
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    isObjectIdLike(value) &&
-    mongoose.Types.ObjectId.isValid(value)
-  );
-}
-
 function parseAudienceCriteria(
   input: Record<string, unknown> | null = {},
 ): AudienceCriteria {
@@ -279,7 +244,7 @@ function parseAudienceCriteria(
   const rawCircleIds = Array.isArray(body.circleIds)
     ? [...new Set<unknown>(body.circleIds)]
     : [];
-  const circleIds = rawCircleIds.filter(isObjectIdInput);
+  const circleIds = rawCircleIds.filter(isValidAdminObjectId);
   if (
     rawCircleIds.length > MAX_AUDIENCE_CIRCLES ||
     circleIds.length !== rawCircleIds.length
@@ -570,7 +535,7 @@ export const listCircleMembers = async (
   const params = req?.query ?? {};
   const circleId = params.circleId;
 
-  if (!isObjectIdInput(circleId)) return errorService.sendInvalidId(res);
+  if (!isValidAdminObjectId(circleId)) return errorService.sendInvalidId(res);
 
   const onlyNewsletterCircleMembers = !params.onlyNewsletterCircleMembers;
   const query = onlyNewsletterCircleMembers

@@ -1,3 +1,4 @@
+import { isValidObjectId } from '../../../core/server/services/object-id.server.service.mts';
 import mongoose, { type HydratedDocument, type Types } from 'mongoose';
 import errorService from './../../../core/server/services/error.server.service.mts';
 import statService from './../../../stats/server/services/stats.server.service.mts';
@@ -26,7 +27,6 @@ type ReferenceResponseBody =
   | ReferenceThreadDocument
   | { message: string; allowCreatingReference?: boolean }
   | Record<string, never>;
-type ObjectIdInput = Parameters<typeof mongoose.Types.ObjectId.isValid>[0];
 
 type ReferenceNext = (error?: unknown) => unknown;
 type ReferenceController = {
@@ -63,10 +63,6 @@ const Thread = mongoose.model<{
 const User = mongoose.model<ReferenceUser>('User');
 const ReferenceThread =
   mongoose.model<ReferenceThreadRecord>('ReferenceThread');
-
-function isValidObjectId(value: unknown): value is ObjectIdInput {
-  return mongoose.Types.ObjectId.isValid(value as ObjectIdInput);
-}
 
 function sendBadRequest(res: ReferenceResponse, error: unknown) {
   // The legacy error service accepts raw rejection values; keep them unchanged.
