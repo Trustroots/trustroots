@@ -1,3 +1,4 @@
+import { circleColours } from '@/modules/tribes/shared/circle-colours.mts';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { Input } from '@trustroots/ui/Input';
 import { Textarea } from '@trustroots/ui/Textarea';
@@ -12,24 +13,9 @@ import { Button } from '@trustroots/ui/Button';
 
 const autosaveDelay = 500;
 
-const suggestedColours = [
-  '1e3a8a',
-  '1e40af',
-  '065f46',
-  '166534',
-  '854d0e',
-  '92400e',
-  '9a3412',
-  '991b1b',
-  '6b21a8',
-  '86198f',
-  '155e75',
-  '334155',
-];
-
 const emptyCircle: AdminCircle = {
   label: '',
-  color: suggestedColours[0],
+  color: circleColours[0],
   public: true,
   attribution: '',
   attribution_url: '',
@@ -612,7 +598,7 @@ export default function AdminCircles() {
                     value={circle.color || ''}
                   />
                   <datalist id="circle-colours">
-                    {suggestedColours.map(colour => (
+                    {circleColours.map(colour => (
                       <option key={colour} value={colour} />
                     ))}
                   </datalist>
