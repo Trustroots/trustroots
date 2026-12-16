@@ -2,6 +2,7 @@ import React from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent } from 'storybook/test';
 
+import { paint } from '../../.storybook/paint';
 import { intents } from '#lib/intent';
 
 import { Button, type ButtonSize, type ButtonVariant } from './Button';
@@ -10,16 +11,6 @@ const variants: ButtonVariant[] = ['solid', 'outline', 'soft', 'ghost', 'link'];
 const sizes: ButtonSize[] = ['xs', 'sm', 'md', 'lg', 'xl'];
 /** The default size, and `xs`, the smallest padding and radius. */
 const gridSizes: ButtonSize[] = ['md', 'xs'];
-
-/** Resolves a CSS colour the way the browser paints it, as `rgb(…)`. */
-function paint(colour: string) {
-  const probe = document.createElement('span');
-  probe.style.color = colour;
-  document.body.append(probe);
-  const value = getComputedStyle(probe).color;
-  probe.remove();
-  return value;
-}
 
 const meta = {
   component: Button,

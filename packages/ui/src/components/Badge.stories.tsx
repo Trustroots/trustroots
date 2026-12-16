@@ -2,22 +2,13 @@ import React from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 
+import { paint } from '../../.storybook/paint';
 import { intents } from '#lib/intent';
 
 import { Badge, type BadgeProps } from './Badge';
 
 const variants: BadgeProps['variant'][] = ['solid', 'outline'];
 const sizes: NonNullable<BadgeProps['size']>[] = ['md', 'sm'];
-
-/** Resolves a CSS colour the way the browser paints it, as `rgb(…)`. */
-function paint(colour: string) {
-  const probe = document.createElement('span');
-  probe.style.color = colour;
-  document.body.append(probe);
-  const value = getComputedStyle(probe).color;
-  probe.remove();
-  return value;
-}
 
 const meta = {
   component: Badge,
