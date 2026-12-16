@@ -48,7 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        uses: ./.github/actions/setup-buildx
       - name: Build production image
         id: build-production
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
@@ -97,7 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        uses: ./.github/actions/setup-buildx
       - name: Set image tags
         id: image
         run: |
@@ -141,7 +141,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        uses: ./.github/actions/setup-buildx
       - name: Set image reference
         id: image
         run: |
@@ -260,11 +260,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - mongodb: '4.4'
-            shell: mongo
-          - mongodb: '7.0'
-            shell: mongosh
+        mongodb: ['4.4', '7.0']
     needs: changes
     if: >
       github.event_name != 'workflow_run' &&
@@ -283,19 +279,10 @@ jobs:
       TRUSTROOTS_FILE_MAGIC_FALLBACK: true
       SERVER_TEST_WORKERS: 4
       SERVER_TEST_TIMINGS_DIR: coverage/server-timings
-    services:
-      mongodb:
-        image: mongo:${{ matrix.mongodb }}
-        ports:
-          - 27017:27017
-        options: >-
-          --tmpfs /data/db
-          --health-cmd "${{ matrix.shell }} --quiet --eval 'quit(db.adminCommand({ping:1}).ok ? 0 : 1)'"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start MongoDB
+        run: bash scripts/ci/start-mongodb.sh ${{ matrix.mongodb }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Use Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -432,7 +419,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Docker Buildx
         if: needs.build-dev-image.result == 'skipped'
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+        uses: ./.github/actions/setup-buildx
       - name: Log in to GHCR
         if: needs.build-dev-image.result == 'success'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

@@ -1,0 +1,19 @@
+name: Set up Docker Buildx
+description: Prefer Docker Hub and fall back to Google's public cache for CI builds
+runs:
+  using: composite
+  steps:
+    - name: Pull BuildKit
+      id: buildkit
+      shell: bash
+      run: |
+        image=$(bash scripts/ci/pull-image.sh moby/buildkit:buildx-stable-1 mirror.gcr.io)
+        echo "image=$image" >> "$GITHUB_OUTPUT"
+    - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      with:
+        driver-opts: image=${{ steps.buildkit.outputs.image }}
+        # BuildKit tries mirrors in order before the implicit upstream.
+        # Include the upstream endpoint first so the cache is a fallback.
+        buildkitd-config-inline: |
+          [registry."docker.io"]
+            mirrors = ["registry-1.docker.io", "mirror.gcr.io"]
