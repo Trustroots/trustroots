@@ -1,4 +1,5 @@
 import React from 'react';
+import '@/config/client/i18n';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithQueries as render } from '@/testutils/client/query.testutil';
 
@@ -50,6 +51,38 @@ describe('OfferMeetEditPage', () => {
     window.history.pushState({}, '', '/offer/meet/add');
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it.each([2, 30])(
+    'respects a configured %i-day UTC limit without extending the default',
+    async limit => {
+      vi.setSystemTime(new Date('2028-02-28T23:30:00Z'));
+      const settings = {
+        ...window.settings,
+        limits: { maxOfferValidFromNow: { days: limit } },
+      };
+      vi.stubGlobal('settings', settings);
+      render(<OfferMeetEditPage />, { wrapper: analytics.wrapper });
+      const field = await screen.findByLabelText(
+        'How long should this be visible?',
+      );
+      expect(field).toHaveValue(limit === 2 ? '2028-03-01' : '2028-03-06');
+      const latest = limit === 2 ? '2028-03-01' : '2028-03-29';
+      expect(
+        screen.getByText(`Latest expiry date: ${latest} (UTC)`),
+      ).toBeVisible();
+      fireEvent.change(field, { target: { value: latest } });
+      expect(screen.getByText(`Visible through ${latest} (UTC)`)).toBeVisible();
+      fireEvent.change(field, {
+        target: { value: limit === 2 ? '2028-03-02' : '2028-03-30' },
+      });
+      expect(screen.getByRole('alert')).toBeVisible();
+    },
+  );
+
   it('keeps an empty expiry editable and prevents saving until it is valid', async () => {
     offersApiMock.createOffer.mockResolvedValue({ message: 'Offer saved.' });
     render(<OfferMeetEditPage />, { wrapper: analytics.wrapper });
@@ -59,6 +92,14 @@ describe('OfferMeetEditPage', () => {
     fireEvent.change(screen.getByPlaceholderText('Write here...'), {
       target: { value: 'Meet for a walk.' },
     });
+    const outsideRange = new Date(Date.now() + 31 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    fireEvent.change(expiry, { target: { value: outsideRange } });
+    expect(expiry).toHaveValue(outsideRange);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Please choose a valid expiry date.',
+    );
     fireEvent.change(expiry, { target: { value: '' } });
     expect(expiry).toHaveValue('');
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -66,7 +107,7 @@ describe('OfferMeetEditPage', () => {
     );
     fireEvent.submit(document.querySelector('form')!);
     expect(offersApiMock.createOffer).not.toHaveBeenCalled();
-    const date = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+    const date = new Date().toISOString().slice(0, 10);
     fireEvent.change(expiry, { target: { value: date } });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'Location' }));
@@ -76,7 +117,7 @@ describe('OfferMeetEditPage', () => {
     fireEvent.submit(document.querySelector('form')!);
     await waitFor(() =>
       expect(offersApiMock.createOffer).toHaveBeenCalledWith(
-        expect.objectContaining({ validUntil: new Date(date).toISOString() }),
+        expect.objectContaining({ validUntil: `${date}T23:59:59.999Z` }),
       ),
     );
   });
@@ -148,6 +189,7 @@ describe('OfferMeetEditPage', () => {
   });
 
   it('loads and updates an existing meet offer', async () => {
+    const existingExpiry = new Date(Date.now() + 14 * 86400000).toISOString();
     window.history.pushState({}, '', '/offer/meet/offer-1');
     offersApiMock.getOffer.mockResolvedValue({
       _id: 'offer-1',
@@ -155,7 +197,7 @@ describe('OfferMeetEditPage', () => {
       user: { _id: 'user-1', username: 'fictional-user' },
       description: 'Existing meet.',
       location: [51.5, -0.12],
-      validUntil: new Date(Date.now() + 86400000).toISOString(),
+      validUntil: existingExpiry,
     });
     offersApiMock.updateOffer.mockResolvedValue({ message: 'Offer updated.' });
 
@@ -171,6 +213,7 @@ describe('OfferMeetEditPage', () => {
         'offer-1',
         expect.objectContaining({
           description: 'Updated meet description.',
+          validUntil: existingExpiry,
         }),
       );
     });

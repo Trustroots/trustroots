@@ -125,8 +125,42 @@ for (const width of [390, 1280]) {
       await expect(editor).toBeInViewport();
       await editor.fill('A fictional hosting request.');
       await page.getByLabel('Guests').fill('2');
-      await arrival.fill('29-02-2028');
-      await days.fill('2');
+      await arrival.clear();
+      await arrival.pressSequentially('28012027');
+      await expect(arrival).toHaveValue('28-01-2027');
+      await page.getByRole('button', { name: 'Choose arrival date' }).click();
+      const calendar = page.getByRole('dialog', {
+        name: 'Choose arrival date',
+      });
+      await expect(calendar).toBeInViewport();
+      await calendar
+        .getByRole('combobox', { name: /year/i })
+        .selectOption({ label: '2028' });
+      await calendar
+        .getByRole('combobox', { name: /month/i })
+        .selectOption({ label: 'February' });
+      await expect(arrival).toHaveValue('28-01-2027');
+      await calendar.getByText('29', { exact: true }).click();
+      await expect(arrival).toHaveValue('29-02-2028');
+      await page.getByRole('button', { name: 'Choose arrival date' }).click();
+      await captureSection(calendar, `arrival-calendar-${width}px`);
+      await calendar
+        .getByRole('combobox', { name: /month/i })
+        .selectOption({ label: 'April' });
+      await page.keyboard.press('Escape');
+      await expect(calendar).toBeHidden();
+      await expect(arrival).toHaveValue('29-02-2028');
+      const departure = page.getByLabel('Departure', { exact: true });
+      await days.fill('1');
+      await expect(departure).toHaveValue('01-03-2028');
+      await page.getByRole('button', { name: 'Choose departure date' }).click();
+      const departureCalendar = page.getByRole('dialog', {
+        name: 'Choose departure date',
+      });
+      await captureSection(departureCalendar, `departure-calendar-${width}px`);
+      await departureCalendar.getByText('2', { exact: true }).click();
+      await expect(departure).toHaveValue('02-03-2028');
+      await expect(days).toHaveValue('2');
       await expect(page.locator('#messageReplySubmit')).toBeDisabled();
       await captureSection(
         page.locator('.hosting-message-options'),
@@ -215,6 +249,10 @@ for (const width of [390, 1280]) {
         hostPage.getByRole('region', { name: 'Host’s description' }),
       ).toHaveCount(0);
       await expect(hostPage.getByText(/Please read the host/)).toHaveCount(0);
+      await captureSection(
+        hostPage.locator('.hosting-message-details'),
+        `host-reply-details-${width}px`,
+      );
       await replyDetails.uncheck();
       await hostPage.getByRole('button', { name: 'Yes, I can host!' }).click();
       await expect(hostPage.getByTestId('quick-reply')).toHaveCount(0);

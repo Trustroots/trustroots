@@ -487,6 +487,10 @@ describe('<Thread>', () => {
       messages: [createMessage(otherUser)],
     });
     render(<Thread user={me} profileMinimumLength={0} />);
+    const summary = await screen.findByText('Meeting status');
+    expect(summary.closest('.message-recipient')).not.toBeNull();
+    expect(screen.getByText('Met in real life?')).not.toBeVisible();
+    fireEvent.click(summary);
     const checkbox = await screen.findByRole('checkbox', {
       name: 'Met in real life?',
     });
@@ -563,6 +567,7 @@ describe('<Thread>', () => {
   );
 
   it('offers retry when the private meeting status cannot be loaded', async () => {
+    mockIsExtraSmall = false;
     api.messages.fetchMessages.mockResolvedValueOnce({
       messages: [createMessage(otherUser)],
     });
@@ -585,6 +590,7 @@ describe('<Thread>', () => {
   });
 
   it('restores the checkbox when saving the private status fails', async () => {
+    mockIsExtraSmall = false;
     api.messages.fetchMessages.mockResolvedValueOnce({
       messages: [createMessage(otherUser)],
     });

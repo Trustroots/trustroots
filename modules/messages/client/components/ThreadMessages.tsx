@@ -25,6 +25,7 @@ type ThreadMessagesProps = {
   messages: Message[];
   onFetchMore: () => void;
   profileMinimumLength?: number;
+  memberDetails?: React.ReactNode;
   footer?: React.ReactNode;
 };
 
@@ -34,6 +35,7 @@ export default function ThreadMessages({
   otherUser,
   messages,
   onFetchMore,
+  memberDetails,
   footer,
 }: ThreadMessagesProps) {
   const { t, i18n } = useTranslation('messages');
@@ -57,6 +59,7 @@ export default function ThreadMessages({
           <div className="message-recipient panel panel-default">
             <div className="panel-body">
               <MemberIdentity user={otherUser} size={32} profileLink />
+              {memberDetails}
             </div>
           </div>
         </div>

@@ -11,7 +11,10 @@ interface Window {
   settings?: {
     mapbox?: { publicKey?: string };
     flashTimeout?: number;
-    limits?: { maximumExperienceFeedbackPublicLength?: number };
+    limits?: {
+      maximumExperienceFeedbackPublicLength?: number;
+      maxOfferValidFromNow?: import('date-fns').Duration;
+    };
     maxUploadSize?: number;
     profileMinimumLength?: number;
     referencesEnabled?: boolean;

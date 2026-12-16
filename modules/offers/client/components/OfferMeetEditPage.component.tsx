@@ -1,5 +1,8 @@
+import { utc } from '@date-fns/utc';
+import { add, addDays, endOfDay } from 'date-fns';
+import { useTranslation } from 'react-i18next';
 import { Textarea } from '@trustroots/ui/Textarea';
-import { Input } from '@trustroots/ui/Input';
+import { DatePicker } from '@trustroots/ui/DatePicker';
 import { useParams } from '@tanstack/react-router';
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -26,13 +29,24 @@ interface MeetOffer {
   validUntil: string | number | Date;
 }
 
-function defaultValidUntil() {
-  const date = new Date();
-  date.setDate(date.getDate() + 7);
-  return date.toISOString();
+function expiryBounds() {
+  const now = new Date();
+  const limit = window.settings?.limits?.maxOfferValidFromNow ?? { days: 30 };
+  const last = add(now, limit, { in: utc });
+  const initial = Math.min(
+    addDays(now, 7, { in: utc }).getTime(),
+    last.getTime(),
+  );
+  return {
+    earliest: now.toISOString().slice(0, 10),
+    latest: last.toISOString().slice(0, 10),
+    defaultValidUntil: endOfDay(initial, { in: utc }).toISOString(),
+  };
 }
 
 export default function OfferMeetEditPage() {
+  const { t, i18n } = useTranslation('offers');
+  const { earliest, latest, defaultValidUntil } = expiryBounds();
   const { track } = useAnalytics();
   const { offerId } = useParams({ strict: false });
   const isNewOffer = !offerId;
@@ -40,7 +54,7 @@ export default function OfferMeetEditPage() {
     type: 'meet',
     description: '',
     location: null,
-    validUntil: defaultValidUntil(),
+    validUntil: defaultValidUntil,
   }));
   const [draft, setOffer] = useState<MeetOffer>();
   const [activeTab, setActiveTab] = useState(0);
@@ -52,7 +66,7 @@ export default function OfferMeetEditPage() {
       type: 'meet',
       description: data.description || '',
       location: data.location || [DEFAULT_LOCATION.lat, DEFAULT_LOCATION.lng],
-      validUntil: data.validUntil || defaultValidUntil(),
+      validUntil: data.validUntil || defaultValidUntil,
     }),
     enabled: !isNewOffer,
     retry: false,
@@ -85,12 +99,18 @@ export default function OfferMeetEditPage() {
 
   const hasLocation =
     Array.isArray(offer?.location) && offer.location.length === 2;
-  const hasValidExpiry = Boolean(
-    offer && Number.isFinite(new Date(offer.validUntil).getTime()),
-  );
-  const expiryInputValue = hasValidExpiry
-    ? new Date(offer!.validUntil).toISOString().slice(0, 10)
-    : '';
+  const [expiryDraft, setExpiryDraft] = useState<string>();
+  const expiryInputValue =
+    expiryDraft ??
+    (offer && Number.isFinite(new Date(offer.validUntil).getTime())
+      ? new Date(offer.validUntil).toISOString().slice(0, 10)
+      : '');
+  const hasValidExpiry =
+    /^\d{4}-\d{2}-\d{2}$/.test(expiryInputValue) &&
+    expiryInputValue >= earliest &&
+    expiryInputValue <= latest &&
+    Number.isFinite(Date.parse(expiryInputValue)) &&
+    new Date(expiryInputValue).toISOString().startsWith(expiryInputValue);
 
   const loadedOffer = offer;
   if (!loadedOffer) {
@@ -117,7 +137,9 @@ export default function OfferMeetEditPage() {
       type: 'meet',
       description: loadedOffer!.description,
       location: loadedOffer!.location!,
-      validUntil: new Date(loadedOffer!.validUntil).toISOString(),
+      validUntil: expiryDraft
+        ? endOfDay(expiryDraft, { in: utc }).toISOString()
+        : new Date(loadedOffer!.validUntil).toISOString(),
     });
   }
 
@@ -195,15 +217,17 @@ export default function OfferMeetEditPage() {
                     </h4>
                   </div>
                   <div className="panel-body text-center">
-                    <Input
+                    <DatePicker
                       aria-labelledby="offerVisibilityLabel"
                       fieldSize="lg"
-                      max={defaultValidUntil().slice(0, 10)}
-                      min={new Date().toISOString().slice(0, 10)}
-                      onChange={({ target: { value } }) =>
-                        setOffer({ ...loadedOffer, validUntil: value })
-                      }
-                      type="date"
+                      calendarLabel={t('Choose expiry date')}
+                      clearLabel={t('Clear date')}
+                      todayLabel={t('Today')}
+                      locale={i18n.resolvedLanguage || i18n.language}
+                      format="yyyy-mm-dd"
+                      max={latest}
+                      min={earliest}
+                      onChange={setExpiryDraft}
                       value={expiryInputValue}
                     />
                     {!hasValidExpiry && (
@@ -212,17 +236,15 @@ export default function OfferMeetEditPage() {
                     <br />
                     <br />
                     <p className="lead">
-                      Visible through{' '}
                       {hasValidExpiry &&
-                        new Date(loadedOffer.validUntil).toLocaleDateString(
-                          undefined,
-                          {
-                            dateStyle: 'medium',
-                          },
-                        )}
+                        t('Visible through {{date}} (UTC)', {
+                          date: expiryInputValue,
+                        })}
                     </p>
                     <small className="text-muted">
-                      You can set visibility at most one month ahead.
+                      {t('Latest expiry date: {{date}} (UTC)', {
+                        date: latest,
+                      })}
                     </small>
                   </div>
                 </div>

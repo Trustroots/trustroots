@@ -1,3 +1,4 @@
+import { utc } from '@date-fns/utc';
 import { add, startOfDay, type Duration } from 'date-fns';
 
 /**
@@ -21,17 +22,20 @@ function normaliseOfferExpiry(
   const maximumAge = maxValidFromNow || {
     days: 30,
   };
-  const maximumExpiry = add(now, maximumAge);
+  const maximumExpiry = add(utc(now), maximumAge);
   const parsedValidUntil = validUntil
     ? new Date(validUntil as string)
     : new Date(NaN);
-  const expiryDay = startOfDay(parsedValidUntil);
+  const expiryDay = startOfDay(utc(parsedValidUntil));
 
-  // Compare calendar days, retaining the exact timestamp when it is allowed.
-  if (expiryDay >= startOfDay(now) && expiryDay <= startOfDay(maximumExpiry)) {
+  // Compare UTC calendar days, retaining the exact timestamp when it is allowed.
+  if (
+    expiryDay >= startOfDay(utc(now)) &&
+    expiryDay <= startOfDay(maximumExpiry)
+  ) {
     return parsedValidUntil;
   }
-  return maximumExpiry;
+  return new Date(maximumExpiry);
 }
 
 export default normaliseOfferExpiry;

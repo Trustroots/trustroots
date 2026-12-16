@@ -200,10 +200,12 @@ export default function OfferMeetListPage({ user }: OfferMeetListPageProps) {
             </div>
           </div>
           <div className="panel-footer text-muted text-center">
-            Will be hidden{' '}
-            {new Date(offer.validUntil).toLocaleDateString(undefined, {
-              dateStyle: 'medium',
-            })}
+            Will be hidden at{' '}
+            {new Date(offer.validUntil)
+              .toISOString()
+              .slice(0, 16)
+              .replace('T', ' ')}{' '}
+            UTC
           </div>
         </div>
       ))}

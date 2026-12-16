@@ -17,7 +17,13 @@ import {
   setMetInRealLife,
 } from '@/modules/messages/client/api/messages.api';
 
-export default function MeetingCheckbox({ memberId }: { memberId: string }) {
+export default function MeetingCheckbox({
+  memberId,
+  compact,
+}: {
+  memberId: string;
+  compact: boolean;
+}) {
   const { t } = useTranslation('messages');
   const [status, setStatus] = useState<MeetingStatus | null>(null);
   const [confirmation, setConfirmation] = useState({
@@ -63,7 +69,7 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
   }
 
   if (error === 'unavailable') return null;
-  return (
+  const controls = (
     <div>
       <label className="tw:m-0 tw:flex tw:min-h-11 tw:cursor-pointer tw:items-center tw:gap-2 tw:rounded-md tw:px-2 tw:hover:bg-brand-primary/10 tw:focus-within:outline-2 tw:focus-within:outline-brand-primary">
         <span className="tw:grid tw:size-8 tw:shrink-0 tw:place-items-center tw:rounded-full tw:bg-[#dff8ef]">
@@ -80,18 +86,14 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
           }
         />
       </label>
-      {status?.metInRealLife ? (
-        <MetInRealLife />
-      ) : (
-        status?.confirmedByMe && (
-          <span
-            role="status"
-            className="tw:inline-flex tw:items-center tw:gap-2 tw:text-muted"
-          >
-            <MeetingHandshakeIcon />
-            {t('Awaiting their confirmation')}
-          </span>
-        )
+      {!status?.metInRealLife && status?.confirmedByMe && (
+        <span
+          role="status"
+          className="tw:inline-flex tw:items-center tw:gap-2 tw:text-muted"
+        >
+          <MeetingHandshakeIcon />
+          {t('Awaiting their confirmation')}
+        </span>
       )}
       <small className="tw:mt-1 tw:block tw:px-2 tw:text-muted">
         {t('Once you both confirm, Trustroots members can see you’ve met.')}
@@ -149,5 +151,22 @@ export default function MeetingCheckbox({ memberId }: { memberId: string }) {
         </ModalFooter>
       </Modal>
     </div>
+  );
+
+  const badge = status?.metInRealLife && <MetInRealLife />;
+  if (!compact)
+    return (
+      <>
+        {controls}
+        {badge}
+      </>
+    );
+  return (
+    <details>
+      <summary className="tw:w-fit tw:cursor-pointer tw:py-1 tw:text-sm tw:text-muted">
+        {badge || t('Meeting status')}
+      </summary>
+      {controls}
+    </details>
   );
 }

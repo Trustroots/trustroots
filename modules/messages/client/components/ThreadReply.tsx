@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { DatePicker } from '@trustroots/ui/DatePicker';
 import { Button } from '@trustroots/ui/Button';
 import TrEditor from '@/modules/core/client/components/TrEditor';
 import { plainTextLength } from '@/modules/core/client/utils/filters';
@@ -14,6 +15,8 @@ import MessageBubble from './MessageBubble';
 import {
   defaultHostingArrival,
   hostingDateRange,
+  formatHostingDate,
+  stayLength,
 } from '../utils/hosting-dates';
 
 type ThreadReplyProps = {
@@ -41,7 +44,7 @@ export default function ThreadReply({
   onHostingModeChange = () => {},
   onRetryHostingContext = () => {},
 }: ThreadReplyProps) {
-  const { t } = useTranslation('messages');
+  const { t, i18n } = useTranslation('messages');
   const sendShortcut = navigator.platform.startsWith('Mac')
     ? 'Command+Enter'
     : 'Ctrl+Enter';
@@ -60,7 +63,10 @@ export default function ThreadReply({
   const [hostingMode, setHostingMode] = useState(false);
   const [guests, setGuests] = useState(1);
   const [arrival, setArrival] = useState<string | null>(null);
-  const [days, setDays] = useState('');
+  // Keep the last edited field fixed when arrival changes.
+  const [stay, setStay] = useState<
+    { days: string; departure?: never } | { departure: string; days?: never }
+  >({ days: '' });
   const [hostingDescriptionAcknowledged, setHostingDescriptionAcknowledged] =
     useState(false);
 
@@ -72,8 +78,19 @@ export default function ThreadReply({
   }
 
   const arrivalInput = arrival ?? '';
+  const days = stay.days ?? stayLength(arrivalInput, stay.departure);
   const dates = hostingDateRange(arrivalInput, days);
-  const datesValid = (!arrivalInput && !days) || dates !== undefined;
+  const departure =
+    stay.departure ?? (dates ? formatHostingDate(dates.departure) : '');
+  const datesValid =
+    (!arrivalInput && !days && !departure) || dates !== undefined;
+  const dateProps = {
+    format: 'dd-mm-yyyy' as const,
+    locale: i18n.resolvedLanguage || i18n.language,
+    todayLabel: t('Today'),
+    clearLabel: t('Clear date'),
+    'aria-describedby': datesValid ? undefined : 'hosting-visit-help',
+  };
   const guestsValid = Number.isInteger(guests) && guests >= 1 && guests <= 100;
   const hostingDisabled =
     hostingMode &&
@@ -198,7 +215,7 @@ export default function ThreadReply({
       setContent('');
       setGuests(1);
       setArrival(null);
-      setDays('');
+      setStay({ days: '' });
       setHostingDescriptionAcknowledged(false);
       if (hostingMode) toggleHostingMode(false);
       // There is a bug somewhere that means just setting content to '' does not
@@ -247,7 +264,9 @@ export default function ThreadReply({
       style={{ height: composerHeight ?? undefined }}
       onSubmit={event => send(event)}
     >
-      <div className="hosting-message-options">
+      <div
+        className={`hosting-message-options tw:flex-[0_1_auto] tw:min-h-0 tw:overflow-y-auto tw:border tw:border-solid tw:border-(--tr-panel-border) tw:bg-(--tr-panel-bg) tw:px-3 tw:py-2 ${hostingMode ? 'tw:max-h-[57vh] tw:sm:max-h-[45vh]' : 'tw:max-h-[40vh]'}`}
+      >
         <label>
           <input
             type="checkbox"
@@ -325,7 +344,29 @@ export default function ThreadReply({
                 )}
               </>
             )}
-            <div className="hosting-visit-fields">
+            <div className="tw:grid tw:grid-cols-2 tw:sm:grid-cols-[minmax(154px,2fr)_minmax(154px,2fr)_1fr_1fr] tw:gap-2 tw:[&_label]:min-w-0 tw:[&_label]:text-sm tw:[&_label]:font-normal tw:[&_input]:block tw:[&_input]:w-full tw:[&_input]:p-1.5">
+              <div>
+                <label htmlFor="hosting-arrival">{t('Arrival')}</label>
+                <DatePicker
+                  id="hosting-arrival"
+                  {...dateProps}
+                  calendarLabel={t('Choose arrival date')}
+                  max="9998-12-30"
+                  value={arrivalInput}
+                  onChange={setArrival}
+                />
+              </div>
+              <div>
+                <label htmlFor="hosting-departure">{t('Departure')}</label>
+                <DatePicker
+                  id="hosting-departure"
+                  {...dateProps}
+                  calendarLabel={t('Choose departure date')}
+                  min={hostingDateRange(arrivalInput, '1')?.departure}
+                  value={departure}
+                  onChange={value => setStay({ departure: value })}
+                />
+              </div>
               <label>
                 {t('Guests')}
                 <input
@@ -339,19 +380,6 @@ export default function ThreadReply({
                 />
               </label>
               <label>
-                {t('Arrival')}
-                <input
-                  className="form-control"
-                  type="text"
-                  placeholder="dd-mm-yyyy"
-                  aria-describedby={
-                    datesValid ? undefined : 'hosting-visit-help'
-                  }
-                  value={arrivalInput}
-                  onChange={event => setArrival(event.target.value)}
-                />
-              </label>
-              <label>
                 {t('Days')}
                 <input
                   className="form-control"
@@ -362,14 +390,14 @@ export default function ThreadReply({
                     datesValid ? undefined : 'hosting-visit-help'
                   }
                   value={days}
-                  onChange={event => setDays(event.target.value)}
+                  onChange={event => setStay({ days: event.target.value })}
                 />
               </label>
             </div>
             {!datesValid && (
               <p id="hosting-visit-help" className="tw:mb-0 tw:text-sm">
                 {t(
-                  'Enter arrival as dd-mm-yyyy and a whole number of days, or clear both fields.',
+                  'Enter arrival and a later departure (dd-mm-yyyy) or a whole number of days. Clear all three fields for an undated stay.',
                 )}
               </p>
             )}

@@ -508,12 +508,16 @@ test.describe.serial('search offers and circles feature coverage', () => {
 
     await page.goto('/offer/meet/add');
     const expiry = page.getByLabel('How long should this be visible?');
-    const originalExpiry = await expiry.inputValue();
-    await expiry.fill('');
+    const newExpiry = new Date(Date.now() + 14 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    await captureSection(expiry.locator('../..'), 'meetup-expiry');
+    await page.getByRole('button', { name: 'Choose expiry date' }).click();
+    await page.getByRole('button', { name: 'Clear date' }).click();
     await expect(page.getByRole('alert')).toHaveText(
       'Please choose a valid expiry date.',
     );
-    await expiry.fill(originalExpiry);
+    await expiry.fill(newExpiry);
     await expect(page.getByRole('alert')).toHaveCount(0);
     await page
       .getByPlaceholder('Write here...')
@@ -546,6 +550,9 @@ test.describe.serial('search offers and circles feature coverage', () => {
     await page.getByRole('button', { name: 'Finish editing and save' }).click();
     const meetResponse = await savedMeet;
     expect(meetResponse.ok()).toBeTruthy();
+    expect(meetResponse.request().postDataJSON().validUntil).toBe(
+      `${newExpiry}T23:59:59.999Z`,
+    );
     const memberId = await fetchUserIdByUsername(page.request, berlin.username);
     const [meeting] = await findOffersByUser(memberId, {
       type: 'meet',

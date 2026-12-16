@@ -1,4 +1,5 @@
-import { Input } from '@trustroots/ui/Input';
+import { useTranslation } from 'react-i18next';
+import { DatePicker } from '@trustroots/ui/DatePicker';
 import SignupRecovery from './SignupRecovery.component';
 import SparkpostDaily from './SparkpostDaily.component';
 import { useQuery } from '@tanstack/react-query';
@@ -134,6 +135,7 @@ function Preview({ window }: { window: { from: string; to: string } }) {
 }
 
 export default function AdminSparkpost() {
+  const { t, i18n } = useTranslation('core');
   const [days, setDays] = useState('30');
   const [date, setDate] = useState('');
   const [from, setFrom] = useState('2026-10-28 07:30');
@@ -295,26 +297,34 @@ export default function AdminSparkpost() {
         >
           <div className="form-group">
             <label htmlFor="sparkpost-from">From (UTC, inclusive)</label>
-            <Input
+            <DatePicker
               id="sparkpost-from"
-              type="text"
-              placeholder="yyyy-mm-dd hh:mm"
+              calendarLabel={t('Choose start date (UTC)')}
+              clearLabel={t('Clear date')}
+              todayLabel={t('Today')}
+              locale={i18n.language || 'en'}
+              max={new Date().toISOString().slice(0, 10)}
+              format="yyyy-mm-dd hh:mm"
               aria-describedby="sparkpost-date-format"
               required
               value={from}
-              onChange={event => setFrom(event.target.value)}
+              onChange={setFrom}
             />
           </div>
           <div className="form-group">
             <label htmlFor="sparkpost-to">To (UTC, exclusive)</label>
-            <Input
+            <DatePicker
               id="sparkpost-to"
-              type="text"
-              placeholder="yyyy-mm-dd hh:mm"
+              calendarLabel={t('Choose end date (UTC)')}
+              clearLabel={t('Clear date')}
+              todayLabel={t('Today')}
+              locale={i18n.language || 'en'}
+              max={new Date().toISOString().slice(0, 10)}
+              format="yyyy-mm-dd hh:mm"
               aria-describedby="sparkpost-date-format"
               required
               value={to}
-              onChange={event => setTo(event.target.value)}
+              onChange={setTo}
             />
           </div>
           <Button intent="primary" type="submit">

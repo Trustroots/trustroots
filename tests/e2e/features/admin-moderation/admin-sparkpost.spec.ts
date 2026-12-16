@@ -1,5 +1,6 @@
 import {
   annotateFeature,
+  captureSection,
   expect,
   test,
   useElementScreenshot,
@@ -145,7 +146,15 @@ test('admin inspects SparkPost metrics and previews completed email jobs without
     await page.getByRole('button', { name: 'Queue selected emails' }).click();
     await expect(page.getByText(/Queued for delivery/)).toBeVisible();
 
-    await page.getByLabel('From (UTC, inclusive)').fill('2025-01-02 00:00');
+    const from = page.getByLabel('From (UTC, inclusive)');
+    await from.fill('2025-01-01T00:00');
+    await page.getByRole('button', { name: 'Choose start date (UTC)' }).click();
+    await page
+      .getByRole('dialog', { name: 'Choose start date (UTC)' })
+      .getByText('2', { exact: true })
+      .click();
+    await expect(from).toHaveValue('2025-01-02 00:00');
+    await captureSection(from.locator('../..'), 'diagnostic-start-date');
     await page.getByLabel('To (UTC, exclusive)').fill('2025-01-03 00:00');
     await page.getByRole('button', { name: 'Preview completed jobs' }).click();
     await expect(

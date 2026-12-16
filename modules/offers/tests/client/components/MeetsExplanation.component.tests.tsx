@@ -14,7 +14,7 @@ describe('<MeetsExplanation />', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText('Meetups stay visible on map at most one month.'),
+      screen.getByText('Choose how long your meetup stays visible on the map.'),
     ).toBeInTheDocument();
   });
 });

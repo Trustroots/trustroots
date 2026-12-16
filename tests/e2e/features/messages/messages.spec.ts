@@ -104,10 +104,10 @@ test.describe('seeded message flows', () => {
     );
     await expect(mobileFeedbackQuestion).toBeVisible();
     await expect(sections).toHaveCount(2);
-    await expect(sections.first()).toHaveAccessibleName('Message feedback');
-    await expect(sections.last()).toHaveAccessibleName('Meeting status');
+    await expect(sections.last()).toHaveAccessibleName('Message feedback');
+    await expect(sections.first()).toHaveAccessibleName('Meeting status');
     await expect(
-      sections.last().getByText('Met in real life', { exact: true }),
+      sections.first().getByText('Met in real life', { exact: true }),
     ).toBeVisible();
     await captureSection(
       mobileFeedbackQuestion.locator('..'),
@@ -164,7 +164,19 @@ test.describe('seeded message flows', () => {
     await expect(
       meetingStatus.getByText('Met in real life', { exact: true }),
     ).toBeVisible();
-    await captureSection(meetingStatus, 'conversation-meeting-badge-mobile');
+    const question = meetingStatus.getByRole('checkbox', {
+      name: 'Met in real life?',
+    });
+    await expect(question).toBeHidden();
+    await captureSection(
+      page.locator('.message-recipient'),
+      'conversation-meeting-badge-mobile',
+    );
+    const summary = meetingStatus.locator('summary');
+    await summary.click();
+    await expect(question).toBeChecked();
+    await summary.click();
+    await expect(question).toBeHidden();
     await expect(page.getByRole('textbox').last()).toBeVisible();
     await expect(page.locator('#messageReplySubmit')).toBeVisible();
     await captureSection(

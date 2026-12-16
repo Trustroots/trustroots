@@ -20,6 +20,7 @@
     "./ToggleGroup": "./src/components/ToggleGroup.tsx",
     "./Tooltip": "./src/components/Tooltip.tsx",
     "./Textarea": "./src/components/Textarea.tsx",
+    "./DatePicker": "./src/components/DatePicker.tsx",
     "./Input": "./src/components/Input.tsx",
     "./Select": "./src/components/Select.tsx",
     "./MultiCombobox": "./src/components/MultiCombobox.tsx",
@@ -37,8 +38,10 @@
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
+    "@internationalized/date": "3.12.4",
     "class-variance-authority": "0.7.1",
-    "cn": "0.5.2"
+    "cn": "0.5.2",
+    "react-aria-components": "1.23.0"
   },
   "devDependencies": {
     "@storybook/addon-a11y": "11.0.5",
