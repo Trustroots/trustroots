@@ -1,4 +1,5 @@
-import axios, { type AxiosResponse } from 'axios';
+import axios from 'axios';
+import { response } from '@/modules/core/tests/client/api/axios-response';
 import { solveSigninChallenge } from '@/modules/users/client/utils/signin-challenge';
 
 import * as authApi from '@/modules/users/client/api/auth.api';
@@ -10,13 +11,6 @@ vi.mock(
 );
 
 const axiosMock = vi.mocked(axios);
-const AxiosHeaders = (await vi.importActual<typeof import('axios')>('axios'))
-  .AxiosHeaders;
-
-function response<T>(data: T): AxiosResponse<T> {
-  const headers = new AxiosHeaders();
-  return { data, status: 200, statusText: 'OK', headers, config: { headers } };
-}
 
 describe('auth.api', () => {
   it('cancels an email change using the confirmation token', async () => {

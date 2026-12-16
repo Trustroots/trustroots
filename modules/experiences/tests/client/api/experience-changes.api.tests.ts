@@ -1,4 +1,5 @@
-import axios, { type AxiosResponse } from 'axios';
+import axios from 'axios';
+import { response } from '@/modules/core/tests/client/api/axios-response';
 import * as api from '@/modules/experiences/client/api/experience-changes.api';
 import type {
   ExperienceChangeAccess,
@@ -12,13 +13,6 @@ vi.mock(
 );
 
 const axiosMock = vi.mocked(axios);
-const AxiosHeaders = (await vi.importActual<typeof import('axios')>('axios'))
-  .AxiosHeaders;
-
-function response<T>(data: T): AxiosResponse<T> {
-  const headers = new AxiosHeaders();
-  return { data, status: 200, statusText: 'OK', headers, config: { headers } };
-}
 
 afterEach(() => vi.clearAllMocks());
 
