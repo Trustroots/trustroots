@@ -1,3 +1,4 @@
+import { circleColours } from '../../shared/circle-colours.mts';
 import textService from '../../../core/server/services/text.server.service.mts';
 import config from '../../../../config/config.mts';
 import mongoose, { type HydratedDocument, type Types } from 'mongoose';
@@ -36,22 +37,6 @@ type TribeDocument = HydratedDocument<TribeRecord, TribeVirtuals>;
 
 const { Schema } = mongoose;
 const { sanitizeOptions } = textService;
-
-// White circle labels remain readable on every colour in this palette.
-const circleColours = [
-  '1e3a8a',
-  '1e40af',
-  '065f46',
-  '166534',
-  '854d0e',
-  '92400e',
-  '9a3412',
-  '991b1b',
-  '6b21a8',
-  '86198f',
-  '155e75',
-  '334155',
-];
 
 /** Return a dark six-character hex colour without a leading `#`. */
 function randomHex(): string {
