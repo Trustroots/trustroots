@@ -1,5 +1,4 @@
 {
-    "(additional {{amount}} pending)": "",
     "Cancel": "Annulla",
     "Confirm Request": "Conferma richiesta",
     "Connected since {{created, LL}}": "Connessə dal {{created, LL}}",
@@ -42,14 +41,5 @@
     "(additional {{count}} pending)_other": "(ancora {{count}} in attesa)",
     "Wait a moment…": "Si prega di attendere…",
     "Requested {{date, LL}}": "Richiesta del {{date, LL}}",
-    "Connected since {{date, LL}}": "Connessi dal {{date, LL}}",
-    "Could not load contacts. Please try again.": "",
-    "The “Met in real life” badge appears when both members confirm, including when both have published that they met.": "",
-    "Please wait while your contacts are loaded.": "",
-    "Try again": "",
-    "Close": "",
-    "Loading contacts…": "",
-    "Contacts unavailable": "",
-    "You don't need to add someone as a contact to message them. Only add someone as a contact if you have met them or plan to meet them.": "",
-    "People you connect with on Trustroots will appear here.": ""
+    "Connected since {{date, LL}}": "Connessi dal {{date, LL}}"
 }

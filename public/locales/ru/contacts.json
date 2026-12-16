@@ -23,20 +23,5 @@
     "{{count}} contacts_one": "{{count}} контакт",
     "{{count}} contacts_few": "{{count}} контакта",
     "{{count}} contacts_many": "{{count}} контактов",
-    "No contacts yet.": "Пока контактов нет.",
-    "Could not load contacts. Please try again.": "",
-    "The “Met in real life” badge appears when both members confirm, including when both have published that they met.": "",
-    "Please wait while your contacts are loaded.": "",
-    "Try again": "",
-    "Close": "",
-    "{{count}} contacts in common_other": "",
-    "Loading contacts…": "",
-    "(additional {{count}} pending)_one": "",
-    "From <2>{{locationFrom}}</2>": "",
-    "Contacts unavailable": "",
-    "You don't need to add someone as a contact to message them. Only add someone as a contact if you have met them or plan to meet them.": "",
-    "{{count}} contacts_other": "",
-    "People you connect with on Trustroots will appear here.": "",
-    "Lives in <2>{{locationLiving}}</2>": "",
-    "(additional {{count}} pending)_other": ""
+    "No contacts yet.": "Пока контактов нет."
 }

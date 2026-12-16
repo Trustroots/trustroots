@@ -28,14 +28,5 @@
     "(additional {{count}} pending)_other": "(עוד {{count}} ממתינים)",
     "{{count}} contacts in common_one": "איש קשר אחד במשותף",
     "{{count}} contacts in common_two": "שני אנשי קשר במשותף",
-    "{{count}} contacts in common_other": "{{count}} אנשי קשר במשותף",
-    "Could not load contacts. Please try again.": "",
-    "The “Met in real life” badge appears when both members confirm, including when both have published that they met.": "",
-    "Please wait while your contacts are loaded.": "",
-    "Try again": "",
-    "Close": "",
-    "Loading contacts…": "",
-    "Contacts unavailable": "",
-    "You don't need to add someone as a contact to message them. Only add someone as a contact if you have met them or plan to meet them.": "",
-    "People you connect with on Trustroots will appear here.": ""
+    "{{count}} contacts in common_other": "{{count}} אנשי קשר במשותף"
 }
