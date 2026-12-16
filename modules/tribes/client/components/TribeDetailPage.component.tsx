@@ -299,12 +299,14 @@ export default function TribeDetailPage({
         />
       )}
       {tribe.slug === 'hitchhikers' && (
-        <TopicChat
-          roomName="hitchhikers"
-          key={user?._id || 'visitor'}
-          user={user}
-          isCircleMember={isMember}
-        />
+        <div className="tw:page-container tw:relative tw:-mt-5">
+          <TopicChat
+            roomName="hitchhikers"
+            key={user?._id || 'visitor'}
+            user={user}
+            isCircleMember={isMember}
+          />
+        </div>
       )}
       {/* Keep this a reviewed snapshot rendered as JSX text and fixed HTTPS links.
           Do not embed remote wiki HTML, scripts, images or frames here. */}

@@ -9,7 +9,6 @@ import type { UserProfile } from '@/modules/users/client/types';
 import { MAX_CHAT_LENGTH, type ChatRoom } from '../../shared/circle-chat';
 import useCircleProfileUsernames from '../hooks/useCircleProfileUsernames';
 import CircleChatLog from './CircleChatLog';
-import './radio-circle.less';
 
 type Member = Pick<UserProfile, '_id'>;
 
@@ -102,14 +101,18 @@ export default function TopicChat({
   return (
     <section
       aria-label={t(title)}
-      className={roomName === 'radio' ? 'radio-social-panel' : 'topic-chat'}
+      className="tw:min-w-0 tw:self-start tw:overflow-hidden tw:rounded-2xl tw:border tw:border-solid tw:border-black/10 tw:bg-white tw:px-4 tw:pb-4 tw:shadow-sm tw:sm:px-6 tw:[&>p]:mb-0 tw:[&>p[role=status]]:pb-5 tw:[&>p[role=status]]:text-center tw:[&>p[role=status]]:text-muted"
     >
-      <h3>{t(title)}</h3>
+      <h3 className="tw:m-0 tw:-mx-4 tw:mb-4 tw:flex tw:items-center tw:gap-3 tw:bg-brand-primary/10 tw:p-4 tw:text-xl tw:font-semibold tw:sm:-mx-6 tw:sm:px-6">
+        <i aria-hidden="true" className="icon-messages-alt tw:text-teal-700" />
+
+        {t(title)}
+      </h3>
       {canUseChat ? (
         <>
           {chat.isPending && <p role="status">{t('Loading messages…')}</p>}
           {chat.isError && (
-            <div className="radio-chat-recovery">
+            <div className="tw:mb-4">
               <p role="status">{t('Could not load chat messages.')}</p>
               <Button
                 type="button"
@@ -133,11 +136,14 @@ export default function TopicChat({
           />
           <form
             onSubmit={send}
-            className="radio-chat-form"
+            className="tw:flex tw:gap-2"
             aria-describedby={descriptionId}
           >
-            <label htmlFor={messageId}>{t('Message')}</label>
+            <label className="tw:sr-only" htmlFor={messageId}>
+              {t('Message')}
+            </label>
             <Input
+              className="tw:h-11 tw:min-w-0 tw:flex-1 tw:rounded-lg tw:text-base"
               id={messageId}
               maxLength={MAX_CHAT_LENGTH}
               placeholder={t('Write a message…')}
@@ -146,17 +152,23 @@ export default function TopicChat({
               disabled={sending}
             />
             <Button
+              className="tw:rounded-lg tw:px-4"
               intent="primary"
               type="submit"
               disabled={!message.trim() || sending}
             >
+              <i className="icon-send tw:me-1" aria-hidden="true" />
+
               {sending ? t('Sending…') : t('Send')}
             </Button>
           </form>
           {sendError && (
             <p role="alert">{t('Message could not be sent. Try again.')}</p>
           )}
-          <p id={descriptionId} className="radio-chat-description">
+          <p
+            id={descriptionId}
+            className="tw:pt-3 tw:text-xs tw:leading-relaxed tw:text-muted"
+          >
             {t('Trustroots signs your posts and includes your username.')}{' '}
             {t(
               'Messages are visible to people with access to the Trustroots relay. Chat messages expire after 28 days.',
