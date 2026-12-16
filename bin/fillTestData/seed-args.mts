@@ -19,7 +19,12 @@ export function parseSeedArgs(
     version: 'Show version number',
     debug: 'Enable extra database output',
     ...flags,
-    ...(acceptsUserNames ? { userNames: 'List of admin usernames' } : {}),
+    ...(acceptsUserNames
+      ? {
+          userNames:
+            'Test usernames (admin1 gets admin rights outside production)',
+        }
+      : {}),
   };
   const options: ParseArgsOptionsConfig = {};
   for (const name of Object.keys(descriptions)) {
