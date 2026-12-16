@@ -215,6 +215,10 @@ for (const width of [390, 1280]) {
         hostPage.getByRole('region', { name: 'Host’s description' }),
       ).toHaveCount(0);
       await expect(hostPage.getByText(/Please read the host/)).toHaveCount(0);
+      await captureSection(
+        hostPage.locator('.hosting-message-details'),
+        `host-reply-details-${width}px`,
+      );
       await replyDetails.uncheck();
       await hostPage.getByRole('button', { name: 'Yes, I can host!' }).click();
       await expect(hostPage.getByTestId('quick-reply')).toHaveCount(0);
