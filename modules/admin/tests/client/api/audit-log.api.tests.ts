@@ -1,4 +1,5 @@
-import axios, { type AxiosResponse } from 'axios';
+import axios from 'axios';
+import { response } from '@/modules/core/tests/client/api/axios-response';
 
 import {
   getAuditLog,
@@ -9,13 +10,6 @@ import {
 } from '@/modules/admin/client/api/audit-log.api';
 
 const axiosMock = vi.mocked(axios);
-const AxiosHeaders = (await vi.importActual<typeof import('axios')>('axios'))
-  .AxiosHeaders;
-
-function response<T>(data: T): AxiosResponse<T> {
-  const headers = new AxiosHeaders();
-  return { data, status: 200, statusText: 'OK', headers, config: { headers } };
-}
 
 vi.mock(
   'axios',
