@@ -509,7 +509,9 @@ test.describe.serial('search offers and circles feature coverage', () => {
     await page.goto('/offer/meet/add');
     const expiry = page.getByLabel('How long should this be visible?');
     const originalExpiry = await expiry.inputValue();
-    await expiry.fill('');
+    await captureSection(expiry.locator('../..'), 'meetup-expiry');
+    await page.getByRole('button', { name: 'Choose expiry date' }).click();
+    await page.getByRole('button', { name: 'Clear date' }).click();
     await expect(page.getByRole('alert')).toHaveText(
       'Please choose a valid expiry date.',
     );

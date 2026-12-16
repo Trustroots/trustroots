@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { DatePicker } from '@trustroots/ui/DatePicker';
 import { Button } from '@trustroots/ui/Button';
 import TrEditor from '@/modules/core/client/components/TrEditor';
 import { plainTextLength } from '@/modules/core/client/utils/filters';
@@ -325,7 +326,7 @@ export default function ThreadReply({
                 )}
               </>
             )}
-            <div className="hosting-visit-fields">
+            <div className="tw:grid tw:grid-cols-[1fr_minmax(148px,2fr)_1fr] tw:gap-2 tw:[&_label]:min-w-0 tw:[&_label]:text-sm tw:[&_label]:font-normal tw:[&_input]:block tw:[&_input]:w-full tw:[&_input]:p-1.5">
               <label>
                 {t('Guests')}
                 <input
@@ -338,19 +339,20 @@ export default function ThreadReply({
                   onChange={event => setGuests(Number(event.target.value))}
                 />
               </label>
-              <label>
-                {t('Arrival')}
-                <input
-                  className="form-control"
-                  type="text"
-                  placeholder="dd-mm-yyyy"
+              <div>
+                <label htmlFor="hosting-arrival">{t('Arrival')}</label>
+                <DatePicker
+                  id="hosting-arrival"
+                  format="dd-mm-yyyy"
+                  calendarLabel={t('Choose arrival date')}
+                  clearLabel={t('Clear date')}
                   aria-describedby={
                     datesValid ? undefined : 'hosting-visit-help'
                   }
                   value={arrivalInput}
-                  onChange={event => setArrival(event.target.value)}
+                  onChange={setArrival}
                 />
-              </label>
+              </div>
               <label>
                 {t('Days')}
                 <input

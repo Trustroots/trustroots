@@ -1,4 +1,4 @@
-import { Input } from '@trustroots/ui/Input';
+import { DatePicker } from '@trustroots/ui/DatePicker';
 import SignupRecovery from './SignupRecovery.component';
 import SparkpostDaily from './SparkpostDaily.component';
 import { useQuery } from '@tanstack/react-query';
@@ -295,26 +295,28 @@ export default function AdminSparkpost() {
         >
           <div className="form-group">
             <label htmlFor="sparkpost-from">From (UTC, inclusive)</label>
-            <Input
+            <DatePicker
               id="sparkpost-from"
-              type="text"
-              placeholder="yyyy-mm-dd hh:mm"
+              calendarLabel="Choose start date (UTC)"
+              clearLabel="Clear date"
+              format="yyyy-mm-dd hh:mm"
               aria-describedby="sparkpost-date-format"
               required
               value={from}
-              onChange={event => setFrom(event.target.value)}
+              onChange={setFrom}
             />
           </div>
           <div className="form-group">
             <label htmlFor="sparkpost-to">To (UTC, exclusive)</label>
-            <Input
+            <DatePicker
               id="sparkpost-to"
-              type="text"
-              placeholder="yyyy-mm-dd hh:mm"
+              calendarLabel="Choose end date (UTC)"
+              clearLabel="Clear date"
+              format="yyyy-mm-dd hh:mm"
               aria-describedby="sparkpost-date-format"
               required
               value={to}
-              onChange={event => setTo(event.target.value)}
+              onChange={setTo}
             />
           </div>
           <Button intent="primary" type="submit">

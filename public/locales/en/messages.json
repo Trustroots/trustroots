@@ -4,6 +4,8 @@
   "Add hosting details": "Add hosting details",
   "Arrival": "Arrival",
   "Arrival: {{date}}": "Arrival: {{date}}",
+  "Choose arrival date": "Choose arrival date",
+  "Clear date": "Clear date",
   "Could not load the hosting information.": "Could not load the hosting information.",
   "Days": "Days",
   "Enter arrival as dd-mm-yyyy and a whole number of days, or clear both fields.": "Enter arrival as dd-mm-yyyy and a whole number of days, or clear both fields.",

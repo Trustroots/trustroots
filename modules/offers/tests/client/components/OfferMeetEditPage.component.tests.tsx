@@ -59,6 +59,14 @@ describe('OfferMeetEditPage', () => {
     fireEvent.change(screen.getByPlaceholderText('Write here...'), {
       target: { value: 'Meet for a walk.' },
     });
+    const outsideRange = new Date(Date.now() + 10 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    fireEvent.change(expiry, { target: { value: outsideRange } });
+    expect(expiry).toHaveValue(outsideRange);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Please choose a valid expiry date.',
+    );
     fireEvent.change(expiry, { target: { value: '' } });
     expect(expiry).toHaveValue('');
     expect(screen.getByRole('alert')).toHaveTextContent(
