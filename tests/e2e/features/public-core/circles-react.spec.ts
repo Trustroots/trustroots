@@ -1077,7 +1077,7 @@ test('Hackers circle puts community resources below members on desktop and mobil
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/circles/hackers');
     const community = page.locator('.hackers-circle-community');
-    const chat = community.locator('.topic-chat');
+    const chat = community.getByRole('region', { name: 'Hackers chat' });
     const resources = community.locator('.hackers-circle-resources');
     const members = community.locator('.circle-member-discovery');
     await expect(members.locator('.member-search-card')).toHaveCount(2);

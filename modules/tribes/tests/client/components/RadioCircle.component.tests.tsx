@@ -387,7 +387,12 @@ it('resolves a known listener identity without any chat from that key', async ()
   expect(
     screen.queryByText('No shared listening activity yet.'),
   ).not.toBeInTheDocument();
-  expect(document.querySelector('.radio-chat-log')).toBeEmptyDOMElement();
+  expect(
+    within(screen.getByRole('region', { name: 'Radio chat' })).getByRole(
+      'list',
+      { hidden: true },
+    ),
+  ).toBeEmptyDOMElement();
 });
 it('keeps chat readable as plain npubs if the author lookup fails', async () => {
   render(<RadioCircle user={user} isCircleMember />);

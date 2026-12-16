@@ -348,6 +348,7 @@ test('a linked member can chat, listen and save favourites without the extension
       `${SEEDED_ADMIN.username} via Trustroots`,
     );
     await expect(input).toBeEmpty();
+    await captureSection(chat, 'radio-chat');
     expect(privatePublishes).toEqual([
       expect.objectContaining({ content: draft, pubkey: servicePubkey }),
     ]);
@@ -579,6 +580,7 @@ test('volunteering chat reads and publishes on its own Nostr topic', async ({
   );
   const message = chat.getByText(volunteeringMessage, { exact: true });
   await expect(message).toBeVisible();
+  await captureSection(chat, 'volunteering-chat');
   await expect(message.locator('strong')).toHaveCount(0);
   await expect(chat.getByText('A fictional Hackers message')).toHaveCount(0);
   await expect(chat.getByText('A fictional radio message')).toHaveCount(0);
@@ -650,6 +652,13 @@ test('Hitchhikers chat is available only while the account belongs to the circle
       chat.getByText(`${SEEDED_ADMIN.username} via Trustroots`),
     ).toBeVisible();
     await captureSection(chat, 'hitchhikers-mixed-chat');
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(
+      await chat.evaluate(
+        element => element.scrollWidth <= element.clientWidth,
+      ),
+    ).toBe(true);
+    await captureSection(chat, 'hitchhikers-chat-mobile');
 
     await page
       .getByRole('button', { name: 'Leave circle', exact: true })
