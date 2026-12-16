@@ -81,7 +81,6 @@ describe('Member account activity', function () {
     await listActivity(
       { query: {} as Request['query'] },
       anonymousResponse.res as Response,
-      sinon.spy(),
     );
     sinon.assert.calledWith(anonymousResponse.sendStatus, 403);
 
@@ -92,7 +91,6 @@ describe('Member account activity', function () {
         query: { limit: '51' } as Request['query'],
       },
       oversizedResponse.res as Response,
-      sinon.spy(),
     );
     sinon.assert.calledWith(oversizedResponse.status, 400);
 
@@ -103,7 +101,6 @@ describe('Member account activity', function () {
         query: { cursor: ['not-a-cursor'] } as Request['query'],
       },
       arrayCursorResponse.res as Response,
-      sinon.spy(),
     );
     sinon.assert.calledWith(arrayCursorResponse.status, 400);
 
@@ -122,7 +119,6 @@ describe('Member account activity', function () {
         query: { cursor: numericCursorByteStrings },
       },
       numericCursorResponse.res as Response,
-      sinon.spy(),
     );
     sinon.assert.calledWith(numericCursorResponse.status, 400);
   });
@@ -406,16 +402,16 @@ describe('Member account activity', function () {
     sinon.restore();
     sinon.stub(AccountActivity, 'find').returns(failingQuery as never);
     const response = responseStub();
-    const next = sinon.spy();
-    await listActivity(
-      {
-        user: { _id: new mongoose.Types.ObjectId() },
-        query: {} as Request['query'],
-      },
-      response.res as Response,
-      next,
+    await assert.rejects(
+      listActivity(
+        {
+          user: { _id: new mongoose.Types.ObjectId() },
+          query: {} as Request['query'],
+        },
+        response.res as Response,
+      ),
+      controllerError,
     );
-    sinon.assert.calledOnceWithExactly(next, controllerError);
   });
 
   it('retries storage once immediately with the same event identifier and creates retention indexes', async function () {

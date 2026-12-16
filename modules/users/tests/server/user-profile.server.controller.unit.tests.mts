@@ -118,7 +118,7 @@ function runHandler(invoke: Handler): Promise<HandlerOutcome> {
       res._nextArg = arg;
       finish(res);
     };
-    invoke(res, next);
+    void Promise.resolve(invoke(res, next)).catch(next);
   });
 }
 

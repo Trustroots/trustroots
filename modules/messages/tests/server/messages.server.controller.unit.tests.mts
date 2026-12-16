@@ -2961,6 +2961,52 @@ describe('Messages controller unit tests', () => {
         return { viewer, alice, bob, fromAlice, fromBob };
       }
 
+      async function readFirstMessage(
+        viewer: UserDocument,
+        other: UserDocument,
+      ) {
+        const req = {
+          user: viewer,
+          query: { page: 1, limit: 1, includeHostingReplyStatus: 'true' },
+        };
+        const res = deferredResponse();
+        res.locals = {
+          paginate: { href: ({ page }) => `/thread?page=${page}` },
+        };
+        messagesController.threadByUser(
+          req,
+          res,
+          () => messagesController.thread(req, res),
+          other._id.toString(),
+        );
+        return (await res.waitForResponse()).body;
+      }
+
+      it('orders messages created at the same moment newest first', async () => {
+        const [viewer, guest] = await saveMembers(2);
+        const created = new Date('2026-10-01');
+        await Message.create([
+          {
+            userFrom: guest._id,
+            userTo: viewer._id,
+            content: 'First',
+            created,
+          },
+          {
+            userFrom: guest._id,
+            userTo: viewer._id,
+            content: 'Second',
+            created,
+          },
+        ]);
+
+        const page = await readFirstMessage(viewer, guest);
+        bodyField<string>(
+          bodyField<object[]>(page, 'messages')[0],
+          'content',
+        ).should.containEql('Second');
+      });
+
       it('reports an unanswered hosting message across pages and hides it after a reply', async () => {
         const [viewer, guest] = await saveMembers(2);
         const incoming = {
@@ -2969,35 +3015,25 @@ describe('Messages controller unit tests', () => {
           content: 'A fictional hosting request.',
           hostingDetails: { guests: 1 },
         };
-        await Message.create([
-          { ...incoming, created: new Date('2026-10-01') },
-          {
-            userFrom: guest._id,
-            userTo: viewer._id,
-            content: 'A fictional follow-up.',
-            created: new Date('2026-10-02'),
-          },
-        ]);
+        await Message.create({
+          userFrom: guest._id,
+          userTo: viewer._id,
+          content: 'A fictional follow-up.',
+          created: new Date('2026-10-02'),
+        });
+        const readPage = () => readFirstMessage(viewer, guest);
+        bodyField<boolean>(
+          await readPage(),
+          'hasUnansweredHostingMessage',
+        ).should.equal(false);
 
-        async function readPage() {
-          const req = {
-            user: viewer,
-            query: { page: 1, limit: 1, includeHostingReplyStatus: 'true' },
-          };
-          const res = deferredResponse();
-          res.locals = {
-            paginate: { href: ({ page }) => `/thread?page=${page}` },
-          };
-          messagesController.threadByUser(
-            req,
-            res,
-            () => messagesController.thread(req, res),
-            guest._id.toString(),
-          );
-          return (await res.waitForResponse()).body;
-        }
-
+        await Message.create({ ...incoming, created: new Date('2026-10-01') });
+        const findOne = sinon.spy(Message, 'findOne');
         const page = await readPage();
+        findOne
+          .getCalls()
+          .map(call => call.returnValue.projection())
+          .should.containEql({ userFrom: 1 });
         bodyField<object[]>(page, 'messages').length.should.equal(1);
         bodyField<string>(
           bodyField<object[]>(page, 'messages')[0],

@@ -182,7 +182,7 @@ function visibleTribesQuery(req: TribeRequest): Record<string, unknown> {
 }
 
 /** List all public tribes. */
-service.listTribes = function (req, res) {
+service.listTribes = async function (req, res) {
   const queryParams = req.query;
   const sort: Record<string, 'desc'> =
     queryParams.sortBy === 'alphabetically'
@@ -195,73 +195,67 @@ service.listTribes = function (req, res) {
     : parseInt(String(queryParams.limit), 10) || 0;
   const query = visibleTribesQuery(req);
 
-  Tribe.find(query)
-    .select(publicTribeFields)
-    .sort(sort)
-    .limit(limit)
-    .skip((page - 1) * limit)
-    .exec()
-    .then(docs =>
-      Tribe.countDocuments(query).then(total => {
-        const pages = Math.ceil(total / limit);
-        // Stryker disable next-line ConditionalExpression,EqualityOperator: setLinkHeader repeats the same page < pageCount check itself, so calling it on the last page (or with NaN pages) sets no header either way
-        if (pages > page) {
-          paginationService.setLinkHeader(req, res, pages, { relative: true });
-        }
-        res.json(docs);
-      }),
-    )
-    .catch((error: Error) => {
-      errorService.sendBadRequest(res, error);
-    });
+  try {
+    const docs = await Tribe.find(query)
+      .select(publicTribeFields)
+      .sort(sort)
+      .limit(limit)
+      .skip((page - 1) * limit)
+      .exec();
+    const total = await Tribe.countDocuments(query);
+    const pages = Math.ceil(total / limit);
+    // Stryker disable next-line ConditionalExpression,EqualityOperator: setLinkHeader repeats the same page < pageCount check itself, so calling it on the last page (or with NaN pages) sets no header either way
+    if (pages > page) {
+      paginationService.setLinkHeader(req, res, pages, { relative: true });
+    }
+    res.json(docs);
+  } catch (error) {
+    errorService.sendBadRequest(res, error);
+  }
 };
 
 /** Return the circle with the organiser profiles visible to this viewer. */
-service.getTribe = async function (req, res, next) {
+service.getTribe = async function (req, res) {
   res.set('Cache-Control', 'private, no-store');
   const { tribe, user } = req;
   if (!tribe?._id || !user?._id) {
     return res.json(tribe || {});
   }
 
-  try {
-    // Assignment IDs are excluded from the shared catalogue and HTML projection.
-    const assignment = await Tribe.findById(tribe._id)
-      .select('organiserIds')
-      .lean()
-      .exec();
-    const ids = assignment?.organiserIds;
-    if (!ids?.length) return res.json(tribe);
-    const canEdit = mayEditCircle(user) && ids.some(id => id.equals(user._id!));
-    const detail = tribe instanceof Tribe ? tribe.toJSON() : tribe;
-    const editor = canEdit ? { canEdit: true as const } : {};
-    if (!user.public) return res.json({ ...detail, ...editor });
+  // Assignment IDs are excluded from the shared catalogue and HTML projection.
+  const assignment = await Tribe.findById(tribe._id)
+    .select('organiserIds')
+    .lean()
+    .exec();
+  const ids = assignment?.organiserIds;
+  if (!ids?.length) return res.json(tribe);
+  const canEdit = mayEditCircle(user) && ids.some(id => id.equals(user._id!));
+  const detail = tribe instanceof Tribe ? tribe.toJSON() : tribe;
+  const editor = canEdit ? { canEdit: true as const } : {};
+  if (!user.public) return res.json({ ...detail, ...editor });
 
-    const members = await User.find({
-      _id: { $in: ids, $nin: user.blocked || [] },
-      public: true,
-      roles: { $nin: userRolesService.restrictedMessagingRoles },
-      blocked: { $nin: [user._id] },
-    })
-      .select('username displayName')
-      .lean()
-      .exec();
-    const byId = new Map(
-      members.map(({ _id, username, displayName }) => [
-        String(_id),
-        { username, displayName },
-      ]),
-    );
-    const organisers = ids.flatMap(id => {
-      const member = byId.get(String(id));
-      return member?.username
-        ? [{ username: member.username, displayName: member.displayName }]
-        : [];
-    });
-    return res.json({ ...detail, ...editor, organisers });
-  } catch (error) {
-    return next(error);
-  }
+  const members = await User.find({
+    _id: { $in: ids, $nin: user.blocked || [] },
+    public: true,
+    roles: { $nin: userRolesService.restrictedMessagingRoles },
+    blocked: { $nin: [user._id] },
+  })
+    .select('username displayName')
+    .lean()
+    .exec();
+  const byId = new Map(
+    members.map(({ _id, username, displayName }) => [
+      String(_id),
+      { username, displayName },
+    ]),
+  );
+  const organisers = ids.flatMap(id => {
+    const member = byId.get(String(id));
+    return member?.username
+      ? [{ username: member.username, displayName: member.displayName }]
+      : [];
+  });
+  return res.json({ ...detail, ...editor, organisers });
 };
 
 function mayEditCircle(user: UserRecord | undefined) {
@@ -421,56 +415,43 @@ async function listCircleRecommenders(
 }
 
 /** List a signed-in circle member's bounded, privacy-filtered discovery groups. */
-service.listMembers = async function (
-  readDiscoveryOfferLocations,
-  req,
-  res,
-  next,
-) {
-  try {
-    const isMember = req.user.member?.some(member =>
-      member.tribe.equals(req.tribe._id),
-    );
-    if (!isMember) {
-      return errorService.sendForbidden(res);
-    }
-
-    const now = new Date();
-    const contacts = await listCircleContacts(req);
-    const contactIDs = contacts.map(member => member._id);
-    const recommenders = await listCircleRecommenders(req, contactIDs);
-    const recommenderIDs = recommenders.map(member => member._id);
-    const active = await User.find({
-      ...visibleMemberMatch(req, [...contactIDs, ...recommenderIDs]),
-      seen: { $gte: subMonths(now, 1) },
-    })
-      .select(discoverySelect)
-      .sort({ seen: -1, _id: 1 })
-      .limit(8)
-      .maxTimeMS(DISCOVERY_QUERY_TIMEOUT_MS)
-      .lean()
-      .exec();
-
-    const ownerIDs = [...contacts, ...recommenders, ...active].map(
-      member => member._id,
-    );
-    const locations = await readDiscoveryOfferLocations(
-      ownerIDs,
-      ownerIDs,
-      now,
-    );
-    const summarise = (member: MemberView): DiscoveryMember => ({
-      ...memberSummary(member, now),
-      ...(locations.has(member._id.toString()) && { hosting: true }),
-    });
-    return res.json({
-      contacts: contacts.map(summarise),
-      recommenders: recommenders.map(summarise),
-      active: active.map(summarise),
-    });
-  } catch (error) {
-    return next(error);
+service.listMembers = async function (readDiscoveryOfferLocations, req, res) {
+  const isMember = req.user.member?.some(member =>
+    member.tribe.equals(req.tribe._id),
+  );
+  if (!isMember) {
+    return errorService.sendForbidden(res);
   }
+
+  const now = new Date();
+  const contacts = await listCircleContacts(req);
+  const contactIDs = contacts.map(member => member._id);
+  const recommenders = await listCircleRecommenders(req, contactIDs);
+  const recommenderIDs = recommenders.map(member => member._id);
+  const active = await User.find({
+    ...visibleMemberMatch(req, [...contactIDs, ...recommenderIDs]),
+    seen: { $gte: subMonths(now, 1) },
+  })
+    .select(discoverySelect)
+    .sort({ seen: -1, _id: 1 })
+    .limit(8)
+    .maxTimeMS(DISCOVERY_QUERY_TIMEOUT_MS)
+    .lean()
+    .exec();
+
+  const ownerIDs = [...contacts, ...recommenders, ...active].map(
+    member => member._id,
+  );
+  const locations = await readDiscoveryOfferLocations(ownerIDs, ownerIDs, now);
+  const summarise = (member: MemberView): DiscoveryMember => ({
+    ...memberSummary(member, now),
+    ...(locations.has(member._id.toString()) && { hosting: true }),
+  });
+  return res.json({
+    contacts: contacts.map(summarise),
+    recommenders: recommenders.map(summarise),
+    active: active.map(summarise),
+  });
 };
 
 /** Find recent and available connections for the signed-in homepage. */
@@ -478,97 +459,91 @@ service.listConnections = async function (
   readDiscoveryOfferLocations,
   req,
   res,
-  next,
 ) {
-  try {
-    const selfId = req.user._id;
-    const now = new Date();
-    const [outgoing, incoming, recommenders] = await Promise.all([
-      Contact.distinct('userTo', { userFrom: selfId, confirmed: true })
-        .maxTimeMS(DISCOVERY_QUERY_TIMEOUT_MS)
-        .exec(),
-      Contact.distinct('userFrom', { userTo: selfId, confirmed: true })
-        .maxTimeMS(DISCOVERY_QUERY_TIMEOUT_MS)
-        .exec(),
-      Experience.distinct('userFrom', {
-        userTo: selfId,
-        public: true,
-        recommend: 'yes',
-      })
-        .maxTimeMS(DISCOVERY_QUERY_TIMEOUT_MS)
-        .exec(),
-    ]);
-    const match = {
-      $and: [
-        visibleMemberMatch(req, []),
-        { _id: { $in: [...outgoing, ...incoming, ...recommenders] } },
-      ],
-    };
-    const [recent, connections] = await Promise.all([
-      User.find({
-        ...match,
-        seen: { $gte: new Date(now.getTime() - 30 * DAY_MS) },
-      })
-        .select(discoverySelect)
-        .sort({ seen: -1, _id: 1 })
-        .limit(9)
-        .maxTimeMS(DISCOVERY_QUERY_TIMEOUT_MS)
-        .lean<MemberView[]>()
-        .exec(),
-      User.find(match)
-        .select('username displayName member.tribe')
-        .maxTimeMS(DISCOVERY_QUERY_TIMEOUT_MS)
-        .lean<(MemberView & Pick<UserRecord, 'member'>)[]>()
-        .exec(),
-    ]);
-    const viewerCircles = new Set(
-      req.user.member?.map(({ tribe }) => tribe.toString()),
-    );
-    const locations = await readDiscoveryOfferLocations(
-      connections.map(({ _id }) => _id),
-      connections
-        .filter(({ member }) =>
-          member?.some(({ tribe }) => viewerCircles.has(tribe.toString())),
-        )
-        .map(({ _id }) => _id),
-      now,
-      { includeMeetings: true },
-    );
-    const hosts: ConnectionPin[] = [];
-    const meetings: ConnectionPin[] = [];
-    for (const { _id, username, displayName } of connections) {
-      const offer = locations.get(_id.toString());
-      if (!offer || !username || !displayName) continue;
-      const pins = offer.type === 'host' ? hosts : meetings;
-      pins.push({ _id, username, displayName, location: offer.location });
-    }
-    return res.json({
-      recent: recent.map(member => memberSummary(member, now)),
-      hosts,
-      meetings,
-    });
-  } catch (error) {
-    return next(error);
+  const selfId = req.user._id;
+  const now = new Date();
+  const [outgoing, incoming, recommenders] = await Promise.all([
+    Contact.distinct('userTo', { userFrom: selfId, confirmed: true })
+      .maxTimeMS(DISCOVERY_QUERY_TIMEOUT_MS)
+      .exec(),
+    Contact.distinct('userFrom', { userTo: selfId, confirmed: true })
+      .maxTimeMS(DISCOVERY_QUERY_TIMEOUT_MS)
+      .exec(),
+    Experience.distinct('userFrom', {
+      userTo: selfId,
+      public: true,
+      recommend: 'yes',
+    })
+      .maxTimeMS(DISCOVERY_QUERY_TIMEOUT_MS)
+      .exec(),
+  ]);
+  const match = {
+    $and: [
+      visibleMemberMatch(req, []),
+      { _id: { $in: [...outgoing, ...incoming, ...recommenders] } },
+    ],
+  };
+  const [recent, connections] = await Promise.all([
+    User.find({
+      ...match,
+      seen: { $gte: new Date(now.getTime() - 30 * DAY_MS) },
+    })
+      .select(discoverySelect)
+      .sort({ seen: -1, _id: 1 })
+      .limit(9)
+      .maxTimeMS(DISCOVERY_QUERY_TIMEOUT_MS)
+      .lean<MemberView[]>()
+      .exec(),
+    User.find(match)
+      .select('username displayName member.tribe')
+      .maxTimeMS(DISCOVERY_QUERY_TIMEOUT_MS)
+      .lean<(MemberView & Pick<UserRecord, 'member'>)[]>()
+      .exec(),
+  ]);
+  const viewerCircles = new Set(
+    req.user.member?.map(({ tribe }) => tribe.toString()),
+  );
+  const locations = await readDiscoveryOfferLocations(
+    connections.map(({ _id }) => _id),
+    connections
+      .filter(({ member }) =>
+        member?.some(({ tribe }) => viewerCircles.has(tribe.toString())),
+      )
+      .map(({ _id }) => _id),
+    now,
+    { includeMeetings: true },
+  );
+  const hosts: ConnectionPin[] = [];
+  const meetings: ConnectionPin[] = [];
+  for (const { _id, username, displayName } of connections) {
+    const offer = locations.get(_id.toString());
+    if (!offer || !username || !displayName) continue;
+    const pins = offer.type === 'host' ? hosts : meetings;
+    pins.push({ _id, username, displayName, location: offer.location });
   }
+  return res.json({
+    recent: recent.map(member => memberSummary(member, now)),
+    hosts,
+    meetings,
+  });
 };
 
 /** Load a public tribe by slug for the route parameter middleware. */
-service.tribeBySlug = function (req, res, next, slug) {
+service.tribeBySlug = async function (req, res, next, slug) {
   if (!req.user && MEMBER_ONLY_TRIBE_SLUGS.includes(slug)) {
     errorService.sendForbidden(res);
     return;
   }
-  Tribe.findOne({ public: true, slug }, publicTribeFields)
-    .exec()
-    .then(
-      tribe => {
-        req.tribe = tribe;
-        return next();
-      },
-      (error: Error) => {
-        errorService.sendBadRequest(res, error);
-      },
-    );
+  try {
+    req.tribe = await Tribe.findOne(
+      { public: true, slug },
+      publicTribeFields,
+    ).exec();
+  } catch (error) {
+    errorService.sendBadRequest(res, error);
+    return;
+  }
+  return next();
 };
 
 /** Update cached member count for a tribe. */

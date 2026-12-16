@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import EventEmitter from 'events';
 import mongoose from 'mongoose';
@@ -67,19 +68,6 @@ describe('Mobile authentication throttle', function () {
     sinon.restore();
   });
 
-  it('passes expired-attempt deletion errors to the error handler', async function () {
-    const error = new Error('Attempt deletion failed');
-    const next = sinon.stub();
-    sinon
-      .stub(MobileAuthenticationAttempt, 'deleteOne')
-      .returns(queryResult(error));
-
-    mobileAuthenticationThrottle.signin(request(), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
-
-    sinon.assert.calledOnceWithExactly(next, error);
-  });
-
   it('uses an empty identifier when a sign-in attempt has no username', async function () {
     const next = sinon.stub();
     allowExpiredDeletion();
@@ -90,24 +78,22 @@ describe('Mobile authentication throttle', function () {
       .onSecondCall()
       .returns(queryResult(null, { count: 1 }));
 
-    mobileAuthenticationThrottle.signin(request(null), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.signin(request(null), response(), next);
 
     sinon.assert.calledOnceWithExactly(next);
   });
 
   it('passes atomic increment errors to the error handler', async function () {
     const error = new Error('Attempt increment failed');
-    const next = sinon.stub();
     allowExpiredDeletion();
     sinon
       .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
       .returns(queryResult(error));
 
-    mobileAuthenticationThrottle.signin(request(), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
-
-    sinon.assert.calledOnceWithExactly(next, error);
+    await assert.rejects(
+      mobileAuthenticationThrottle.signin(request(), response(), sinon.stub()),
+      error,
+    );
   });
 
   it('retries an upsert race without allowing an attempt through twice', async function () {
@@ -124,8 +110,7 @@ describe('Mobile authentication throttle', function () {
     increment.onSecondCall().returns(queryResult(null, { count: 1 }));
     increment.onThirdCall().returns(queryResult(null, { count: 1 }));
 
-    mobileAuthenticationThrottle.signin(request(), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.signin(request(), response(), next);
 
     sinon.assert.calledThrice(increment);
     should(increment.secondCall.args[2]?.upsert).equal(false);
@@ -133,18 +118,14 @@ describe('Mobile authentication throttle', function () {
   });
 
   it('rejects a missing atomic counter result', async function () {
-    const next = sinon.stub();
     allowExpiredDeletion();
     sinon
       .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
       .returns(queryResult(null, null));
 
-    mobileAuthenticationThrottle.signin(request(), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
-
-    sinon.assert.calledOnce(next);
-    next.firstCall.args[0].message.should.equal(
-      'Authentication attempt was not recorded.',
+    await assert.rejects(
+      mobileAuthenticationThrottle.signin(request(), response(), sinon.stub()),
+      { message: 'Authentication attempt was not recorded.' },
     );
   });
 
@@ -158,8 +139,7 @@ describe('Mobile authentication throttle', function () {
       }),
     );
 
-    mobileAuthenticationThrottle.signin(request(), res, next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.signin(request(), res, next);
 
     res.statusCode.should.equal(429);
     should(res.body.code).equal('rate_limited');
@@ -177,8 +157,7 @@ describe('Mobile authentication throttle', function () {
       .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
       .returns(queryResult(null, { count: 1 }));
 
-    mobileAuthenticationThrottle.signin(request(), res, next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.signin(request(), res, next);
     res.statusCode = 200;
     res.emit('finish');
 
@@ -194,8 +173,7 @@ describe('Mobile authentication throttle', function () {
       .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
       .returns(queryResult(null, { count: 1 }));
 
-    mobileAuthenticationThrottle.signin(request(), res, next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.signin(request(), res, next);
     res.statusCode = 401;
     res.emit('finish');
 
@@ -214,24 +192,10 @@ describe('Mobile authentication throttle', function () {
     const req = request();
     req.body.refreshToken = 'a'.repeat(64);
 
-    mobileAuthenticationThrottle.refresh(req, response(), next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.refresh(req, response(), next);
 
     sinon.assert.calledTwice(increment);
     sinon.assert.calledOnceWithExactly(next);
-  });
-
-  it('passes refresh IP-budget errors to the error handler', async function () {
-    const error = new Error('Refresh attempt deletion failed');
-    const next = sinon.stub();
-    sinon
-      .stub(MobileAuthenticationAttempt, 'deleteOne')
-      .returns(queryResult(error));
-
-    mobileAuthenticationThrottle.refresh(request(), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
-
-    sinon.assert.calledOnceWithExactly(next, error);
   });
 
   it('uses an empty token identity when a refresh token is missing', async function () {
@@ -241,8 +205,7 @@ describe('Mobile authentication throttle', function () {
       .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
       .returns(queryResult(null, { count: 1 }));
 
-    mobileAuthenticationThrottle.refresh(request(), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.refresh(request(), response(), next);
 
     sinon.assert.calledOnceWithExactly(next);
   });

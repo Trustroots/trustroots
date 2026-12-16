@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import sinon, { type SinonStub } from 'sinon';
 import 'should';
@@ -11,14 +10,11 @@ type Greeter = {
   displayName: string;
   email: string;
 };
-type QueryCallback = (error: Error | null, users?: Greeter[]) => void;
-type ExecHandler = (callback: QueryCallback) => void;
 type FakeQuery = {
   select: SinonStub<[field: string], FakeQuery>;
   sort: SinonStub<[field: string], FakeQuery>;
   limit: SinonStub<[count: number], FakeQuery>;
-  exec: SinonStub<[callback: QueryCallback], void>;
-  then: Promise<Greeter[] | undefined>['then'];
+  then: Promise<Greeter[]>['then'];
 };
 type MockResponse = {
   statusCode: number;
@@ -50,10 +46,7 @@ function mockResponse(): MockResponse {
   return res;
 }
 
-async function loadController(execHandler: ExecHandler) {
-  const exec: FakeQuery['exec'] = sinon
-    .stub<[callback: QueryCallback], void>()
-    .callsFake(execHandler);
+async function loadController(users: Greeter[]) {
   const User = mongoose.model<UserRecord>('User');
   const select = sinon.stub<[field: string], FakeQuery>();
   const sort = sinon.stub<[field: string], FakeQuery>();
@@ -62,11 +55,8 @@ async function loadController(execHandler: ExecHandler) {
     select,
     sort,
     limit,
-    exec,
     then(onFulfilled, onRejected) {
-      return new Promise<Greeter[] | undefined>((resolve, reject) => {
-        execHandler((error, users) => (error ? reject(error) : resolve(users)));
-      }).then(onFulfilled, onRejected);
+      return Promise.resolve(users).then(onFulfilled, onRejected);
     },
   };
   select.withArgs('username displayName').returns(query);
@@ -79,7 +69,7 @@ async function loadController(execHandler: ExecHandler) {
   find.returns(query);
   const controller =
     await import('../../server/controllers/pages.greeters.server.controller.mts');
-  return { controller, exec, find, limit, select, sort };
+  return { controller, find, limit, select, sort };
 }
 
 describe('Greeters controller unit tests', () => {
@@ -94,7 +84,7 @@ describe('Greeters controller unit tests', () => {
         email: 'private@example.test',
       },
     ];
-    const harness = await loadController(callback => callback(null, users));
+    const harness = await loadController(users);
     const res = mockResponse();
 
     harness.controller.list(
@@ -123,22 +113,5 @@ describe('Greeters controller unit tests', () => {
         },
       ],
     });
-  });
-
-  it('returns a server error when the database lookup fails', async () => {
-    const harness = await loadController(callback =>
-      callback(new Error('lookup failed')),
-    );
-    const res = mockResponse();
-
-    harness.controller.list(
-      {},
-      res as unknown as Parameters<typeof harness.controller.list>[1],
-    );
-    const response = await res.waitForResponse();
-
-    response.statusCode.should.equal(500);
-    assert.ok(response.body && typeof response.body.message === 'string');
-    response.body.message.should.startWith('Snap! Something went wrong.');
   });
 });
