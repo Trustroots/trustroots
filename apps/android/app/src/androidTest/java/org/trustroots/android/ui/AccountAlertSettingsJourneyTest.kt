@@ -131,7 +131,10 @@ class AccountAlertSettingsJourneyTest {
                         onResetPassword = {},
                         onSignedOut = {},
                         enableMessageAlerts = { _, activeSession, onResult ->
-                            enableCalls.incrementAndGet()
+                            if (enableCalls.incrementAndGet() == 1) {
+                                onResult(MessageAlertStatusMetadata(org.trustroots.android.R.string.message_alerts_install_distributor))
+                                return@AccountSettingsScreen
+                            }
                             preferences.edit()
                                 .putString("account", activeSession.member.username)
                                 .putBoolean("enabled", true)
@@ -148,7 +151,14 @@ class AccountAlertSettingsJourneyTest {
         }
         waitForText("member@example.test")
 
-        compose.onNodeWithText("Install and set up ntfy").performScrollTo().performClick()
+        compose.onNodeWithText("ntfy", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Turn on message alerts").performScrollTo()
+        captureUsabilityScreenshot(compose, "android_message_alerts")
+        compose.onNodeWithText("Turn on message alerts").performScrollTo().performClick()
+        waitForText("Install and set up ntfy")
+        compose.onNodeWithText("Install and set up ntfy").performScrollTo()
+        captureUsabilityScreenshot(compose, "android_message_alerts_missing_provider")
+        compose.onNodeWithText("Install and set up ntfy").performClick()
         org.junit.Assert.assertEquals(
             "https://unifiedpush.org/users/distributors/ntfy/#ntfy-quickstart-guide",
             openedUri.get(),
@@ -156,6 +166,7 @@ class AccountAlertSettingsJourneyTest {
 
         compose.onNodeWithText("Turn on message alerts").performScrollTo().performClick()
         waitForText("Message alerts are ready.")
+        compose.onNodeWithText("ntfy", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Turn off message alerts").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Message alerts are ready.").performScrollTo().assertIsDisplayed()
 
@@ -164,7 +175,7 @@ class AccountAlertSettingsJourneyTest {
         compose.onNodeWithText("Turn on message alerts").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Message alerts are off.").performScrollTo().assertIsDisplayed()
 
-        org.junit.Assert.assertEquals(1, enableCalls.get())
+        org.junit.Assert.assertEquals(2, enableCalls.get())
         org.junit.Assert.assertEquals(1, disableCalls.get())
         responder?.join(1_000)
     }

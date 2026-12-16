@@ -350,8 +350,8 @@ class HostAndAccountTransportJourneysTest {
             "Account", "Email", "Email address", "Community newsletter", "Save email settings",
             "Change password", "Current password", "New password", "Verify new password",
             "Change password", "Forgot your password?", "Message alerts",
-            "Turn on alerts for new messages. If this device needs a separate notification app, install and open one such as ntfy, then come back here.",
-            "Install and set up ntfy", "Turn on message alerts", "Sign out", "Usage analytics", "Check account", "Saving…", "Account saved.",
+            "Turn on alerts for new messages.",
+            "Turn on message alerts", "Sign out", "Usage analytics", "Check account", "Saving…", "Account saved.",
         )
     }
 }
