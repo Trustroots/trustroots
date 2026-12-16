@@ -2,7 +2,7 @@ import React from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent } from 'storybook/test';
 
-import { paint } from '#lib/paint';
+import { paint } from '../../.storybook/paint';
 import { intents } from '#lib/intent';
 
 import { Button, type ButtonSize, type ButtonVariant } from './Button';

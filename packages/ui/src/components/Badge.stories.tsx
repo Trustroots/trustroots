@@ -2,7 +2,7 @@ import React from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 
-import { paint } from '#lib/paint';
+import { paint } from '../../.storybook/paint';
 import { intents } from '#lib/intent';
 
 import { Badge, type BadgeProps } from './Badge';
