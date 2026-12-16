@@ -50,8 +50,8 @@ describe(
 
     it('rejects an invalid status in the offer projection', () => {
       const errors = diagnostics(
-        '...(offer.status === undefined ? {} : { status: offer.status }),',
-        "...(offer.status === undefined ? {} : { status: 'available' }),",
+        '...sharedOfferFields(offer),',
+        "...sharedOfferFields(offer), status: 'available',",
       );
       assert(errors.some(error => error.code === 2322));
     });

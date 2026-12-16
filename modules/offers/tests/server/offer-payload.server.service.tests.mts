@@ -41,6 +41,7 @@ describe('Offer API payload construction', () => {
       showOnlyInMyCircles: false,
       locationFuzzy: [12.1, 34.1],
       reactivateReminderSent: '2026-01-02T12:00:00.000Z',
+      createdAt: '2025-01-01T00:00:00.000Z',
       privateField: 'Internal data',
     };
 

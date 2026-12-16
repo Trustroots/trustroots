@@ -1,3 +1,4 @@
+import { sharedOfferFields } from './offer-payload.server.service.mts';
 import mongoose, { type Types } from 'mongoose';
 
 type ExportRecord = Record<string, unknown>;
@@ -23,19 +24,7 @@ function selectOwnedOffer(offer: ExportOfferRecord): ExportRecord {
     type: offer.type,
     user: offer.user,
     location: offer.location,
-    ...(offer.status === undefined ? {} : { status: offer.status }),
-    ...(offer.description === undefined
-      ? {}
-      : { description: offer.description }),
-    ...(offer.noOfferDescription === undefined
-      ? {}
-      : { noOfferDescription: offer.noOfferDescription }),
-    ...(offer.maxGuests === undefined ? {} : { maxGuests: offer.maxGuests }),
-    ...(offer.updated === undefined ? {} : { updated: offer.updated }),
-    ...(offer.validUntil === undefined ? {} : { validUntil: offer.validUntil }),
-    ...(offer.showOnlyInMyCircles === undefined
-      ? {}
-      : { showOnlyInMyCircles: offer.showOnlyInMyCircles }),
+    ...sharedOfferFields(offer),
     ...(offer.createdAt === undefined ? {} : { createdAt: offer.createdAt }),
   };
 }
