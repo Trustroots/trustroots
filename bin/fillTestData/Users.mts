@@ -12,11 +12,11 @@ interface City {
   lon: number;
 }
 
-interface TribeRecord extends Document {
+interface TribeRecord extends Document<Types.ObjectId> {
   count: number;
 }
 
-interface UserRecord extends Document {
+interface UserRecord extends Document<Types.ObjectId> {
   gender: string;
   firstName: string;
   lastName: string;
@@ -30,11 +30,12 @@ interface UserRecord extends Document {
   languages: string[];
   member: { tribe: Types.ObjectId; since: number }[];
   email: string;
+  roles: string[];
   password: string;
   username: string;
 }
 
-interface OfferRecord extends Document {
+interface OfferRecord extends Document<Types.ObjectId> {
   type: string;
   status: 'yes' | 'maybe';
   description: string;
@@ -101,7 +102,7 @@ const languages = parseLanguages(
 const {
   operands,
   values,
-  userNames: adminUserNames,
+  userNames: testUserNames,
 } = parseSeedArgs(process.argv.slice(2), {
   description: 'Seed database with users and offers',
   positionals: ['numberOfUsers'],
@@ -117,11 +118,6 @@ const numberOfUsers = readSeedNumber(
   1,
 );
 
-/**
- * Globals
- */
-let savedUsers = 0;
-let savedOffers = 0;
 const Offer = mongoose.model<OfferRecord>('Offer');
 
 /**
@@ -165,23 +161,7 @@ function printSummary(countExisting: number, countSaved: number) {
   console.log('');
 }
 
-/**
- * Seeds an offer and adds it to the database. When the last offer
- * is saved calls the callback.
- *
- * @param {string} userID
- * @param {number} maxUsers
- * @param {number} initialUserCount
- * @param {boolean} limit
- * @param {function} callback
- */
-function addOffer(
-  userID: Types.ObjectId,
-  maxUsers: number,
-  initialUserCount: number,
-  limit: boolean,
-  callback: () => void,
-) {
+async function addOffer(userID: Types.ObjectId) {
   const offer = new Offer();
   const city = cities[random(cities.length)];
   if (!city) throw new Error('Cities data must not be empty');
@@ -195,261 +175,107 @@ function addOffer(
   offer.user = userID;
   offer.location = location;
   offer.locationFuzzy = location;
-  function savedOffer(err: Error | null) {
-    if (err != null) console.log(err);
-    else {
-      savedOffers++;
-      // Exit if we have completed saving all users and offers
-      if (
-        (limit &&
-          savedUsers + initialUserCount >= maxUsers &&
-          savedOffers + initialUserCount >= maxUsers) ||
-        (!limit && savedUsers >= maxUsers && savedOffers >= maxUsers)
-      ) {
-        printSummary(initialUserCount, savedUsers);
-        callback();
-      }
-    }
-  }
-  offer.save().then(() => savedOffer(null), savedOffer);
+  await offer.save();
 }
 
-/**
- * Seed and add all the users
- *
- */
-function addUsers(max: number, adminUsers: string[] = []) {
-  let index = 0;
-  let numAdminUsers: number;
-  const debug = values.debug === true;
-  const limit = values.limit === true;
-  numAdminUsers = adminUsers.length;
-  const printWarning = function printWarning() {
-    console.log('Generating ' + max + ' users...');
-    if (max > 2000) {
-      console.log('...this might really take a while... go grab some coffee!');
+async function addUsers() {
+  const Tribe = mongoose.model<TribeRecord>('Tribe');
+  const User = mongoose.model<UserRecord>('User');
+  const [userCount, tribes] = await Promise.all([
+    User.countDocuments(),
+    Tribe.find(),
+  ]);
+  const total = values.limit
+    ? Math.max(0, numberOfUsers - userCount)
+    : numberOfUsers;
+  if (!total) {
+    console.log(userCount + ' users already exist. No users created!');
+    return;
+  }
+  console.log('Generating ' + total + ' users...');
+  const genderPath = User.schema.path('gender');
+  if (!('enumValues' in genderPath) || !Array.isArray(genderPath.enumValues)) {
+    throw new Error('User gender schema must define enum values');
+  }
+  const genderValues = genderPath.enumValues.filter(
+    (gender): gender is string => typeof gender === 'string',
+  );
+  // Await each password hash so a large seed cannot exhaust the KDF queue.
+  for (let index = 0; index < total; index++) {
+    const user = new User();
+    const username = testUserNames[index];
+    // Add mock data
+    user.gender = faker.helpers.arrayElement(genderValues);
+    const gender =
+      user.gender === 'female' || user.gender === 'male'
+        ? user.gender
+        : undefined;
+    user.firstName = faker.person.firstName(gender);
+    user.lastName = faker.person.lastName();
+    user.displayName = user.firstName + ' ' + user.lastName;
+    user.provider = 'local';
+    user.public = true;
+    user.avatarUploaded = false;
+    user.avatarSource = 'none';
+    user.welcomeSequenceStep = 3;
+    user.seen = subSeconds(
+      subHours(subDays(new Date(), Math.random() * 365), Math.random() * 24),
+      Math.random() * 3600,
+    );
+    // 0-4 random languages
+    user.languages = [...Array(random(4))].map(() =>
+      faker.helpers.objectKey(languages),
+    );
+    if (username !== undefined) {
+      user.email = 'admin+' + username + '@example.com';
+      user.password = 'password123';
+      user.username = username;
+      if (username === 'admin1' && process.env.NODE_ENV !== 'production') {
+        user.roles = ['user', 'admin'];
+      }
+    } else {
+      user.username = 'member' + user._id.toString();
+      user.email = user.username + '@example.com';
+      user.password = faker.internet.password();
     }
-  };
-  if (numAdminUsers === 0) {
-    printWarning();
+    for (const tribe of faker.helpers.arrayElements(
+      tribes,
+      random(tribes.length),
+    )) {
+      user.member.push({ tribe: tribe._id, since: Date.now() });
+    }
+    await user.save();
+    await addOffer(user._id);
+    if (username !== undefined) console.log('Created test user: ' + username);
+    process.stdout.write('.');
   }
 
-  // Override debug mode to use the option set by the user
-  config.db.debug = debug;
+  const counts = await User.aggregate<{ _id: Types.ObjectId; count: number }>([
+    { $unwind: '$member' },
+    { $group: { _id: '$member.tribe', count: { $sum: 1 } } },
+  ]);
+  const members = new Map(counts.map(row => [row._id.toString(), row.count]));
+  if (tribes.length) {
+    await Tribe.bulkWrite(
+      tribes.map(tribe => ({
+        updateOne: {
+          filter: { _id: tribe._id },
+          update: { $set: { count: members.get(tribe._id.toString()) ?? 0 } },
+        },
+      })),
+    );
+  }
+  printSummary(userCount, total);
+}
 
-  // Bootstrap db connection
-  mongooseService.connect(() => {
-    mongooseService.loadModels(async () => {
-      const Tribe = mongoose.model<TribeRecord>('Tribe');
-      const User = mongoose.model<UserRecord>('User');
-      let userCount = 0;
-      let tribes: TribeRecord[] = [];
-
-      /**
-       * Gets the users and tribes from the database and saves them into the
-       * global variables
-       *
-       * @returns {Promise} Promise that completes when user and tribe data
-       *  have successfully loaded into global variables.
-       */
-      function getUserCountAndTribes(): Promise<void> {
-        const getUserCount = User.countDocuments();
-        const getTribes = Tribe.find();
-        return Promise.all([getUserCount, getTribes])
-          .then(results => {
-            [userCount, tribes] = results;
-          })
-          .catch(function (err) {
-            console.log(err);
-          });
-      } // getUsersAndTribes()
-
-      /**
-       * Adds the number of users using the options specified by the user
-       *
-       * @returns {Promise} Promise that completes when all users have
-       *  successfully been added.
-       */
-      function addAllUsers(): Promise<void> {
-        return new Promise<void>(resolve => {
-          if (limit) {
-            index = userCount;
-          }
-          if (index >= max) {
-            console.log(userCount + ' users already exist. No users created!');
-            resolve();
-            return;
-          }
-          console.log('--');
-          console.log('Trustroots test user data');
-          console.log('--');
-          const genderPath = User.schema.path('gender');
-          if (
-            !('enumValues' in genderPath) ||
-            !Array.isArray(genderPath.enumValues)
-          ) {
-            throw new Error('User gender schema must define enum values');
-          }
-          const genderValues = genderPath.enumValues.filter(
-            (gender): gender is string => typeof gender === 'string',
-          );
-          while (index < max) {
-            (function addNextUser() {
-              const user = new User();
-              let admin: string | undefined;
-
-              // Check if this is an admin user
-              if (numAdminUsers > 0) {
-                admin = adminUsers[adminUsers.length - numAdminUsers];
-              }
-
-              // Add mock data
-              user.gender = faker.helpers.arrayElement(genderValues);
-              const gender =
-                user.gender === 'female' || user.gender === 'male'
-                  ? user.gender
-                  : undefined;
-              user.firstName = faker.person.firstName(gender);
-              user.lastName = faker.person.lastName();
-              user.displayName = user.firstName + ' ' + user.lastName;
-              user.provider = 'local';
-              user.public = true;
-              user.avatarUploaded = false;
-              user.avatarSource = 'none';
-              user.welcomeSequenceStep = 3;
-              user.seen = subSeconds(
-                subHours(
-                  subDays(new Date(), Math.random() * 365),
-                  Math.random() * 24,
-                ),
-                Math.random() * 3600,
-              );
-              // 0-4 random languages
-              user.languages = [...Array(random(4))].map(() =>
-                faker.helpers.objectKey(languages),
-              );
-              if (admin !== undefined) {
-                // admin user
-                user.email = 'admin+' + admin + '@example.com';
-                user.password = 'password123';
-                user.username = admin;
-              } else {
-                // non admin user
-                user.email = index + faker.internet.email();
-                user.password = faker.internet.password();
-                user.username =
-                  index +
-                  user.displayName
-                    .toLowerCase()
-                    .replace(/'/g, '')
-                    .replace(/\s/g, '');
-              }
-
-              // Add the user to tribes
-              if (tribes.length > 0) {
-                const userNumTribes = random(tribes.length);
-
-                // Randomize indecies
-                let randomTribes: number[] = [];
-                for (let i = 0; i < tribes.length; i++) {
-                  randomTribes[i] = i;
-                }
-                randomTribes = [...randomTribes].sort(
-                  () => Math.random() - 0.5,
-                );
-
-                // Add the tribes using the random indecies
-                for (let j = 0; j < userNumTribes; j++) {
-                  const rand = randomTribes[j];
-                  const tribe = tribes[rand];
-                  if (!tribe) throw new Error('Expected a selected tribe');
-                  user.member.push({
-                    tribe: tribe._id,
-                    since: Date.now(),
-                  });
-                  tribe.count += 1;
-                }
-              }
-
-              // Save the user
-              function savedUser(err: Error | null) {
-                savedUsers++;
-                process.stdout.write('.');
-                if (!err && admin !== undefined) {
-                  console.log(
-                    'Created admin user. Login with: ' + admin + ' / password',
-                  );
-                } else if (err && admin !== undefined) {
-                  console.log('Could not add admin user ' + admin);
-                  console.log(err);
-                } else if (err) {
-                  console.log(err);
-                }
-                addOffer(user._id, max, userCount, limit, () => resolve());
-              }
-              user.save().then(() => savedUser(null), savedUser);
-
-              // No more admin users
-              if (numAdminUsers === 1) {
-                printWarning();
-              }
-              if (admin !== undefined) {
-                numAdminUsers--;
-              }
-            })();
-            index++;
-          }
-        });
-      } // addAllUsers()
-
-      /**
-       * Update tribes with the new tribe counts once all users have been  added
-       *
-       * @returns {Promise} Promise that completes when all the tribes have
-       *  successfully been updated.
-       */
-      function updateTribes(): Promise<void> {
-        return new Promise<void>(resolve => {
-          let numTribesUpdated = 0;
-
-          // If we didn't add any users, tribes do not need to be updated
-          if (savedUsers === 0 || tribes.length === 0) {
-            resolve();
-          } else {
-            // Update tribes
-            for (let j = 0; j < tribes.length; j++) {
-              const tribe = tribes[j];
-              if (!tribe) throw new Error('Expected a selected tribe');
-              Tribe.findByIdAndUpdate(tribe._id, tribe, (err: Error | null) => {
-                if (err) {
-                  console.error(err);
-                }
-                numTribesUpdated += 1;
-                if (tribes.length === numTribesUpdated) {
-                  resolve();
-                }
-              });
-            }
-          }
-        });
-      } // updateTribes()
-
-      // This is the main sequence to add all the users.
-      //    * First get the current number of users and tribe data
-      //    * Then seed all the new users
-      //    * Lastly update the number of users that were added to each tribe
-      try {
-        await getUserCountAndTribes();
-        await addAllUsers();
-        await updateTribes();
-
-        // Disconnect from the database
-        mongooseService.disconnect();
-      } catch (err) {
-        console.log(err);
-      }
-    });
-  });
-} // addUsers()
-
-addUsers(numberOfUsers, adminUserNames);
+config.db.debug = values.debug === true;
+try {
+  const connection = await new Promise<mongoose.Connection>(resolve =>
+    mongooseService.connect(resolve),
+  );
+  if (connection.readyState !== 1)
+    throw new Error('Database connection failed');
+  await addUsers();
+} finally {
+  await mongoose.disconnect();
+}
