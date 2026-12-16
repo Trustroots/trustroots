@@ -1,3 +1,4 @@
+import { isValidAdminObjectId } from '../services/admin-object-id.server.service.mts';
 /**
  * Module dependencies.
  */
@@ -76,26 +77,6 @@ interface ThreadRecord {
 }
 
 type UserDocument = HydratedDocument<UserRecord>;
-type ObjectIdInput =
-  | string
-  | Types.ObjectId
-  | Buffer
-  | Uint8Array
-  | { id: string | Buffer; toHexString(): string };
-
-function isObjectIdInput(value: unknown): value is ObjectIdInput {
-  return (
-    typeof value === 'string' ||
-    Buffer.isBuffer(value) ||
-    value instanceof Uint8Array ||
-    (typeof value === 'object' &&
-      value !== null &&
-      'toHexString' in value &&
-      typeof value.toHexString === 'function' &&
-      'id' in value &&
-      (typeof value.id === 'string' || Buffer.isBuffer(value.id)))
-  );
-}
 
 interface AdminRequest {
   body?: Record<string, unknown>;
@@ -574,7 +555,7 @@ export const getUser = async (
   }
 
   // Check that the search string is provided
-  if (!isObjectIdInput(userId) || !mongoose.Types.ObjectId.isValid(userId)) {
+  if (!isValidAdminObjectId(userId)) {
     return errorService.sendInvalidId(res);
   }
 
@@ -791,12 +772,12 @@ export const changeRole = async (
   const action: 'add' | 'remove' = actionValue;
 
   // Check that the search string is provided
-  if (!isObjectIdInput(userId) || !mongoose.Types.ObjectId.isValid(userId)) {
+  if (!isValidAdminObjectId(userId)) {
     return errorService.sendInvalidId(res);
   }
 
   try {
-    const id = new mongoose.Types.ObjectId(userId as ObjectIdInput);
+    const id = new mongoose.Types.ObjectId(userId);
     let changedUser = false;
 
     // Compare-and-set the role array so overlapping updates cannot overwrite

@@ -1,3 +1,4 @@
+import { isValidAdminObjectId } from '../services/admin-object-id.server.service.mts';
 /**
  * Module dependencies.
  */
@@ -25,40 +26,6 @@ interface NoteResponse {
   json(body: unknown): unknown;
 }
 
-type ObjectIdInput =
-  | string
-  | Types.ObjectId
-  | { id: string | Buffer; toHexString(): string }
-  | Buffer
-  | Uint8Array;
-
-function isObjectIdLike(value: object): value is {
-  id: string | Buffer;
-  toHexString(): string;
-} {
-  return (
-    'id' in value &&
-    (typeof value.id === 'string' || Buffer.isBuffer(value.id)) &&
-    'toHexString' in value &&
-    typeof value.toHexString === 'function'
-  );
-}
-
-function isValidObjectId(value: unknown): value is ObjectIdInput {
-  if (
-    typeof value === 'string' ||
-    value instanceof mongoose.Types.ObjectId ||
-    Buffer.isBuffer(value) ||
-    value instanceof Uint8Array
-  ) {
-    return Boolean(value) && mongoose.Types.ObjectId.isValid(value);
-  }
-  if (typeof value === 'object' && value !== null && isObjectIdLike(value)) {
-    return mongoose.Types.ObjectId.isValid(value);
-  }
-  return false;
-}
-
 const AdminNote = mongoose.model<AdminNoteRecord>('AdminNote');
 
 /**
@@ -77,7 +44,7 @@ export const addNote = async (
   }
 
   // Check that the user id is provided
-  if (!isValidObjectId(userId)) return errorService.sendInvalidId(res);
+  if (!isValidAdminObjectId(userId)) return errorService.sendInvalidId(res);
 
   try {
     const adminNoteItem = new AdminNote({
@@ -105,7 +72,7 @@ export const getNotes = async (
   const userId: unknown = req.query.userId;
 
   // Check that the user id is provided
-  if (!isValidObjectId(userId)) return errorService.sendInvalidId(res);
+  if (!isValidAdminObjectId(userId)) return errorService.sendInvalidId(res);
 
   try {
     const items = await AdminNote.find({

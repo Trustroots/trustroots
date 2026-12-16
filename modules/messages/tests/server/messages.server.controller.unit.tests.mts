@@ -250,6 +250,14 @@ describe('Messages controller unit tests', () => {
       );
     });
 
+    it('checks only the sender of the latest hosting request, breaking ties by id', async () => {
+      const findRequest = sinon.spy(Message, 'findOne');
+      (await context()).statusCode.should.equal(200);
+      const query = findRequest.firstCall.returnValue;
+      query.getOptions().sort!.should.deepEqual({ created: -1, _id: -1 });
+      query.projection()!.should.deepEqual({ userFrom: 1 });
+    });
+
     it('looks up opted-in offers first and selects only hosting context fields', async () => {
       const findOffer = sinon.spy(Offer, 'findOne');
       try {
@@ -2987,16 +2995,6 @@ describe('Messages controller unit tests', () => {
           content: 'A fictional hosting request.',
           hostingDetails: { guests: 1 },
         };
-        await Message.create([
-          { ...incoming, created: new Date('2026-10-01') },
-          {
-            userFrom: guest._id,
-            userTo: viewer._id,
-            content: 'A fictional follow-up.',
-            created: new Date('2026-10-02'),
-          },
-        ]);
-
         async function readPage() {
           const req = {
             user: viewer,
@@ -3014,6 +3012,25 @@ describe('Messages controller unit tests', () => {
           );
           return (await res.waitForResponse()).body;
         }
+
+        const findLatest = sinon.spy(Message, 'findOne');
+        bodyField<boolean>(
+          await readPage(),
+          'hasUnansweredHostingMessage',
+        ).should.equal(false);
+        findLatest.firstCall.returnValue
+          .projection()!
+          .should.deepEqual({ userFrom: 1 });
+
+        await Message.create([
+          { ...incoming, created: new Date('2026-10-01') },
+          {
+            userFrom: guest._id,
+            userTo: viewer._id,
+            content: 'A fictional follow-up.',
+            created: new Date('2026-10-02'),
+          },
+        ]);
 
         const page = await readPage();
         bodyField<object[]>(page, 'messages').length.should.equal(1);
@@ -3040,10 +3057,15 @@ describe('Messages controller unit tests', () => {
         ).should.equal(false);
 
         await Message.create({ ...incoming, created: new Date('2026-10-03') });
+        const tiedPage = await readPage();
         bodyField<boolean>(
-          await readPage(),
+          tiedPage,
           'hasUnansweredHostingMessage',
         ).should.equal(true);
+        bodyField<string>(
+          bodyField<object[]>(tiedPage, 'messages')[0],
+          'content',
+        ).should.containEql(incoming.content);
       });
 
       it('returns a bad request if the hosting reply query fails', async () => {

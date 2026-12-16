@@ -1,3 +1,4 @@
+import { isValidObjectId } from '../../../core/server/services/object-id.server.service.mts';
 import errorService from '../../../core/server/services/error.server.service.mts';
 import textService from '../../../core/server/services/text.server.service.mts';
 import emailService from '../../../core/server/services/email.server.service.mts';
@@ -44,7 +45,6 @@ interface ContactResponse {
 
 type ContactNext = (error?: unknown) => unknown;
 type ContactDocument = HydratedDocument<ContactRecord>;
-type ObjectIdInput = Parameters<typeof mongoose.Types.ObjectId.isValid>[0];
 interface ContactPerson extends ContactUser {
   _id: Types.ObjectId;
 }
@@ -133,10 +133,6 @@ async function isBlockedPair(first: Types.ObjectId, second: Types.ObjectId) {
       { _id: second, blocked: first },
     ],
   });
-}
-
-function isValidObjectId(value: unknown): value is ObjectIdInput {
-  return mongoose.Types.ObjectId.isValid(value as ObjectIdInput);
 }
 
 function sendBadRequest(res: ContactResponse, error: unknown) {

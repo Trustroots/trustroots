@@ -1,3 +1,4 @@
+import { isValidObjectId } from '../../../core/server/services/object-id.server.service.mts';
 import mongoose, { type HydratedDocument, type Types } from 'mongoose';
 import util from 'util';
 import config from '../../../../config/config.mts';
@@ -146,11 +147,6 @@ service.readReplyRecipient = async function (req, res, next) {
     return next(error);
   }
 };
-
-type ObjectIdInput = Parameters<typeof mongoose.Types.ObjectId.isValid>[0];
-function isValidObjectId(value: unknown): value is ObjectIdInput {
-  return mongoose.Types.ObjectId.isValid(value as ObjectIdInput);
-}
 
 /**
  * Return one confirmed, public contact for whom the authenticated member has

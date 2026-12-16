@@ -1,3 +1,7 @@
+import {
+  isValidObjectId,
+  type ObjectIdInput,
+} from '../../../core/server/services/object-id.server.service.mts';
 import sanitizeHtml from 'sanitize-html';
 import { sub } from 'date-fns';
 import mongoose, { type HydratedDocument, type Types } from 'mongoose';
@@ -277,10 +281,6 @@ const User = mongoose.model<MessageUser>(
   'User',
 ) as unknown as UserEndpointModel;
 const Offer = mongoose.model<OfferServerRecord>('Offer');
-type ObjectIdInput = Parameters<typeof mongoose.Types.ObjectId.isValid>[0];
-function isValidObjectId(value: unknown): value is ObjectIdInput {
-  return mongoose.Types.ObjectId.isValid(value as ObjectIdInput);
-}
 function blockedUserIds(user: MessageUser): string[] {
   return (user.blocked || []).map(blockedUser => blockedUser.toString());
 }
