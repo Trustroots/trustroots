@@ -8,22 +8,5 @@
     "Type name, username…": "பெயர் பெயர், பயனர்பெயர்…",
     "Zoom closer to find members.": "உறுப்பினர்களைக் கண்டுபிடிக்க நெருக்கமாக பெரிதாக்கவும்.",
     "{{count}} members found_one": "ஒரு உறுப்பினர் கண்டுபிடித்தார்",
-    "{{count}} members found_other": "{{count}} உறுப்பினர்கள் காணப்பட்டனர்",
-    "Please wait while we find members matching your search.": "",
-    "All genders": "",
-    "Searching members…": "",
-    "Try again": "",
-    "Could not search members. Please try again with a more specific search.": "",
-    "Self-described gender": "",
-    "My connections only": "",
-    "Connections +": "",
-    "Everyone": "",
-    "Try a different name or username.": "",
-    "Connections": "",
-    "Hosts who can accommodate 2+ guests": "",
-    "Member search unavailable": "",
-    "an unavailable circle": "",
-    "Show offers from": "",
-    "Remove circle filter for {{circle}}": "",
-    "Includes your connections and people you share a contact with.": ""
+    "{{count}} members found_other": "{{count}} உறுப்பினர்கள் காணப்பட்டனர்"
 }
