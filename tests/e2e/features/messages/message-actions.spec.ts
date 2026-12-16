@@ -204,6 +204,18 @@ for (const width of [390, 1280]) {
         }
       }
       await expect(hostPage.getByTestId('quick-reply')).toBeVisible();
+      const replyDetails = hostPage.getByRole('checkbox', {
+        name: 'Add hosting details',
+      });
+      await replyDetails.check();
+      await expect(
+        hostPage.getByRole('spinbutton', { name: 'Guests' }),
+      ).toBeVisible();
+      await expect(
+        hostPage.getByRole('region', { name: 'Host’s description' }),
+      ).toHaveCount(0);
+      await expect(hostPage.getByText(/Please read the host/)).toHaveCount(0);
+      await replyDetails.uncheck();
       await hostPage.getByRole('button', { name: 'Yes, I can host!' }).click();
       await expect(hostPage.getByTestId('quick-reply')).toHaveCount(0);
     } finally {

@@ -533,6 +533,26 @@ async function hostingContextFor(
   user: MessageUser,
   userTo: string,
 ): Promise<MessageHostingContext> {
+  // Ordinary replies do not change who requested the stay.
+  const latestRequest = await Message.findOne(
+    excludeBlockedUsers(
+      {
+        hostingDetails: { $exists: true },
+        $or: [
+          { userFrom: user._id, userTo },
+          { userFrom: userTo, userTo: user._id, shadowHidden: { $ne: true } },
+        ],
+      },
+      user,
+    ),
+  )
+    .sort({ created: -1, _id: -1 })
+    .select('userFrom')
+    .exec();
+  if (latestRequest && !latestRequest.userFrom.equals(user._id)) {
+    return { description: '', acknowledgementRequired: false };
+  }
+
   const offer = await Offer.findOne({
     user: new mongoose.Types.ObjectId(userTo),
     type: 'host',
@@ -553,19 +573,7 @@ async function hostingContextFor(
     description = textService.stripContactDetails(description);
   }
   const acknowledgementRequired = Boolean(
-    offer?.requireHostingDescriptionAcknowledgement &&
-    !(await Message.exists(
-      excludeBlockedUsers(
-        {
-          hostingDetails: { $exists: true },
-          $or: [
-            { userFrom: user._id, userTo },
-            { userFrom: userTo, userTo: user._id, shadowHidden: { $ne: true } },
-          ],
-        },
-        user,
-      ),
-    )),
+    offer?.requireHostingDescriptionAcknowledgement && !latestRequest,
   );
   return { description, acknowledgementRequired };
 }

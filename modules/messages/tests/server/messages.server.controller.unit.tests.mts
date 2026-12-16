@@ -232,6 +232,24 @@ describe('Messages controller unit tests', () => {
       required(stored).get('hostingDetails.guests').should.equal(2);
     });
 
+    it('hides the requester’s offer from the host even after an ordinary reply', async () => {
+      (await send(undefined, true)).statusCode.should.equal(200);
+      await new Message({
+        userFrom: sender._id,
+        userTo: host._id,
+        content: 'Let me check the dates.',
+      }).save();
+      (await context()).body.should.deepEqual({
+        description: '',
+        acknowledgementRequired: false,
+      });
+
+      (await send()).statusCode.should.equal(200);
+      bodyField<string>((await context()).body, 'description').should.equal(
+        'Please arrive before sunset.',
+      );
+    });
+
     it('looks up opted-in offers first and selects only hosting context fields', async () => {
       const findOffer = sinon.spy(Offer, 'findOne');
       try {
@@ -371,8 +389,8 @@ describe('Messages controller unit tests', () => {
 
     it('reports history lookup failures without creating a conversation', async () => {
       const stub = sinon
-        .stub(Message, 'exists')
-        .rejects(new Error('Lookup failed'));
+        .stub(Message, 'findOne')
+        .throws(new Error('Lookup failed'));
       try {
         (await send()).statusCode.should.equal(400);
         (await Message.countDocuments({})).should.equal(0);

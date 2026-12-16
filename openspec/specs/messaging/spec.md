@@ -534,12 +534,18 @@ an integer from one to one hundred. Ordinary messages SHALL remain available.
 
 ### Requirement: Hosting description reminder and acknowledgement
 
-Hosting mode SHALL show the recipient's active hosting description and a gentle
-reading reminder. The optional host preference SHALL require an initially
+Hosting mode SHALL show the prospective host's active hosting description and a
+reading reminder to the requester. The optional host preference SHALL require an initially
 unchecked acknowledgement only for the first hosting message visible in the
 conversation. Ordinary message history SHALL not count as a hosting message.
 The server SHALL determine this using all visible history, not a page of results.
 Expired offers and incoming shadow-hidden history SHALL be ignored.
+
+#### Scenario: Host replies to a request
+
+- **GIVEN** the latest visible hosting request came from the other member
+- **WHEN** the host opens hosting details, even after ordinary follow-up messages
+- **THEN** the requester’s hosting description, reminder and acknowledgement are absent
 
 #### Scenario: Ordinary contact
 

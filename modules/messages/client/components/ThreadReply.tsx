@@ -275,11 +275,13 @@ export default function ThreadReply({
             )}
             {hostingContext && !hostingContextLoading && (
               <>
-                <p className="text-muted">
-                  {t(
-                    'Please read the host’s description and discuss the visit together.',
-                  )}
-                </p>
+                {hostingContext.description && (
+                  <p className="text-muted">
+                    {t(
+                      'Please read the host’s description and discuss the visit together.',
+                    )}
+                  </p>
+                )}
                 {(hostingContext.description ||
                   hostingContext.acknowledgementRequired) && (
                   <section
