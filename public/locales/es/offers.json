@@ -37,12 +37,5 @@
     "{{count}} negative_one": "{{count}} negativa",
     "{{count}} negative_other": "{{count}} negativas",
     "{{count}} neutral_one": "{{count}} neutral",
-    "{{count}} neutral_other": "{{count}} neutrales",
-    "Approximate hosting location": "",
-    "Might meet": "",
-    "No meetups to show.": "",
-    "Are you open to meeting people?": "",
-    "Are you open to meeting people? Set your location and availability.": "",
-    "Happy to meet": "",
-    "Edit location": ""
+    "{{count}} neutral_other": "{{count}} neutrales"
 }

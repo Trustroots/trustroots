@@ -30,20 +30,5 @@
     "At most {{count}} guests._one": "Maximálně {{count}} host.",
     "At most {{count}} guests._few": "Maximálně {{count}} hosté.",
     "At most {{count}} guests._other": "Maximálně {{count}} hostů.",
-    "Travelling? Organising an event? Just making a dinner and would like to invite people over?": "Cestuješ? Organizuješ akci? Připravuješ večeři a chceš pozvat lidi?",
-    "{{count}} total_other": "",
-    "Approximate hosting location": "",
-    "{{count}} total_one": "",
-    "{{count}} neutral_other": "",
-    "{{count}} neutral_one": "",
-    "Might meet": "",
-    "{{count}} negative_one": "",
-    "{{count}} positive_other": "",
-    "No meetups to show.": "",
-    "Are you open to meeting people?": "",
-    "Are you open to meeting people? Set your location and availability.": "",
-    "{{count}} positive_one": "",
-    "{{count}} negative_other": "",
-    "Happy to meet": "",
-    "Edit location": ""
+    "Travelling? Organising an event? Just making a dinner and would like to invite people over?": "Cestuješ? Organizuješ akci? Připravuješ večeři a chceš pozvat lidi?"
 }

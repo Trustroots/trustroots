@@ -19,20 +19,5 @@
     "At most {{count}} guests._one": "அதிகபட்சம் ஒரு விருந்தினர்.",
     "At most {{count}} guests._other": "அதிகபட்சம் {{count}} விருந்தினர்கள்.",
     "Bigger map": "பெரிய வரைபடம்",
-    "Can host": "புரவலன் செய்யலாம்",
-    "{{count}} total_other": "",
-    "Approximate hosting location": "",
-    "{{count}} total_one": "",
-    "{{count}} neutral_other": "",
-    "{{count}} neutral_one": "",
-    "Might meet": "",
-    "{{count}} negative_one": "",
-    "{{count}} positive_other": "",
-    "No meetups to show.": "",
-    "Are you open to meeting people?": "",
-    "Are you open to meeting people? Set your location and availability.": "",
-    "{{count}} positive_one": "",
-    "{{count}} negative_other": "",
-    "Happy to meet": "",
-    "Edit location": ""
+    "Can host": "புரவலன் செய்யலாம்"
 }
