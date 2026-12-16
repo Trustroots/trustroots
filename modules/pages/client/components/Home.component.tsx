@@ -296,36 +296,7 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
                     >
                       {t('Join Trustroots now')}
                     </Button>
-                    {/*
-                  {!isNativeMobileApp && (
-                    <div className="home-apps">
-                      <Button
-                        size="lg"
-                        render={
-                          <a
-                            href="https://play.google.com/store/apps/details?id=org.trustroots.trapp"
-                            rel="noopener"
-                          />
-                        }
-                      >
-                        <i className="icon-android"></i>
-                        {t('Play Store')}
-                      </Button>
-                      <Button
-                        size="lg"
-                        render={
-                          <a
-                            href="https://apps.apple.com/nl/app/trustroots-community-app/id6447916847"
-                            rel="noopener"
-                          />
-                        }
-                      >
-                        <i className="icon-apple"></i>
-                        {t('App Store')}
-                      </Button>
-                    </div>
-                  )}
-                  */}
+
                     <div className="home-down tw:max-sm:hidden">
                       <i className="icon-down"></i>
                     </div>
@@ -569,34 +540,6 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
           <div className="tw:grid-row text-center">
             <hr className="hr-white hr-xs" />
             {/*
-            {!isNativeMobileApp && (
-              <div className="home-apps">
-                <Button
-                  size="lg"
-                  render={
-                    <a
-                      href="https://play.google.com/store/apps/details?id=org.trustroots.trapp"
-                      rel="noopener"
-                    />
-                  }
-                >
-                  <i className="icon-android"></i>
-                  {t('Play Store')}
-                </Button>
-                <Button
-                  size="lg"
-                  render={
-                    <a
-                      href="https://apps.apple.com/nl/app/trustroots-community-app/id6447916847"
-                      rel="noopener"
-                    />
-                  }
-                >
-                  <i className="icon-apple"></i>
-                  {t('App Store')}
-                </Button>
-              </div>
-            )}
             <ul className="list-inline home-footer-some">
               <li>
                 <Tooltip id="facebook-tooltip" tooltip="Facebook">
