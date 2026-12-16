@@ -172,6 +172,7 @@ describe('View-only masquerading boundary', function () {
     '/api/messages/0123456789abcdef01234567/met-in-real-life',
     '/api/references-thread/0123456789abcdef01234567',
     '/api/messages-hosting',
+    '/api/nostr/featured-notes',
     '/api/tribes/discovery/connections',
     '/api/experiences/reply-recipient/examplemember',
   ]) {
@@ -188,6 +189,24 @@ describe('View-only masquerading boundary', function () {
       next.calledOnce.should.be.true();
     });
   }
+  it('binds avatar images separately and rejects stale images and unrelated routes', async function () {
+    active();
+    delete req.headers['X-Trustroots-View'];
+    req.path = '/api/users/0123456789abcdef01234567/avatar';
+    req.session.avatarContext = 'image-only';
+    req.query = { avatarContext: 'image-only' };
+    await service.middleware(req, res, next);
+    next.calledOnce.should.be.true();
+    res.locals.viewContext.avatarContext.should.equal('image-only');
+    req.user = actor;
+    req.query.avatarContext = 'stale';
+    await service.middleware(req, res, next);
+    res.statusCode.should.equal(409);
+    req.query.avatarContext = 'image-only';
+    req.path = '/api/messages';
+    await service.middleware(req, res, next);
+    next.calledOnce.should.be.true();
+  });
   it('allows document bootstrap without treating it as an API read', async function () {
     active();
     req.path = '/profile/examplemember';
@@ -272,8 +291,10 @@ describe('View-only masquerading boundary', function () {
     req.session.passport = {
       user: { authenticatedAt: 123, mfaVerified: true },
     };
+    req.session.memberActivityEventId = 'pending-event';
     req.session.memberSessionCreatedAt = 123;
     await service.start(req, res);
+    req.session.memberActivityEventId.should.equal('pending-event');
     req.session.memberSessionCreatedAt.should.equal(123);
     req.session.passport.user.should.deepEqual({
       authenticatedAt: 123,

@@ -1,3 +1,4 @@
+import { avatarUrl } from '@/modules/core/client/services/member-view';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@trustroots/ui/Button';
@@ -55,11 +56,7 @@ export default function Greeters({ user }: { user?: PageUser | null }) {
                     <img
                       alt={displayName || username}
                       className="tw:rounded-[50%]"
-                      src={
-                        user
-                          ? `/api/users/${_id}/avatar?size=256`
-                          : '/img/avatar.png'
-                      }
+                      src={user ? avatarUrl(_id, 256) : '/img/avatar.png'}
                     />
                     <h4>{displayName || username}</h4>
                   </a>

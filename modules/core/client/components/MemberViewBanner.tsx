@@ -1,7 +1,7 @@
 import { Button } from '@trustroots/ui/Button';
 import React, { useEffect, useState } from 'react';
 import http, { getErrorMessage } from '../api/http-client';
-import { viewNavigation } from '../services/member-view';
+import { listenForViewChanges, viewNavigation } from '../services/member-view';
 import { useAuth } from '../react-app/auth';
 
 export default function MemberViewBanner() {
@@ -32,12 +32,14 @@ export default function MemberViewBanner() {
     function changed(event: StorageEvent) {
       if (event.key === 'trustroots-view-change') viewNavigation.reload();
     }
+    const unsubscribe = listenForViewChanges();
     window.addEventListener('focus', checkContext);
     window.addEventListener('storage', changed);
     const timer = view?.username
       ? window.setInterval(() => setNow(Date.now()), 1000)
       : undefined;
     return () => {
+      unsubscribe();
       window.removeEventListener('focus', checkContext);
       window.removeEventListener('storage', changed);
       if (timer !== undefined) window.clearInterval(timer);
@@ -64,19 +66,60 @@ export default function MemberViewBanner() {
   return (
     <aside
       aria-label="Member view"
-      className="tw:sticky tw:top-[var(--tr-header-height,0px)] tw:z-[1000] tw:flex tw:flex-wrap tw:items-center tw:justify-center tw:gap-2 tw:bg-amber-100 tw:px-4 tw:py-2 tw:text-amber-950 tw:shadow-sm"
+      className="tw:w-full tw:border-b-2 tw:border-amber-400 tw:bg-slate-950 tw:text-white tw:shadow-md"
     >
-      <strong>Viewing as {view.username} — read-only.</strong>{' '}
-      {expired
-        ? 'This member view has ended.'
-        : `Ends at ${new Date(view.expiresAt!).toLocaleTimeString()}.`}{' '}
-      <Button type="button" disabled={pending} onClick={leave}>
-        {pending ? 'Returning…' : 'Return to your account'}
-      </Button>{' '}
-      <Button type="button" variant="ghost" onClick={() => signOut()}>
-        Sign out
-      </Button>
-      {error && <p role="alert">{error}</p>}
+      <div className="tw:page-container tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-x-5 tw:gap-y-2 tw:py-2.5">
+        <div className="tw:flex tw:min-w-0 tw:items-center tw:gap-3">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            className="tw:size-6 tw:shrink-0 tw:text-amber-300"
+          >
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+          <div className="tw:min-w-0">
+            <strong className="tw:block tw:text-base tw:wrap-anywhere">
+              Viewing as {view.username}
+            </strong>
+            <div className="tw:flex tw:items-center tw:gap-2 tw:text-sm tw:text-slate-200">
+              <span className="tw:font-semibold tw:text-amber-300">
+                Read-only
+              </span>
+              <span aria-hidden="true">·</span>
+              {expired
+                ? 'This member view has ended.'
+                : `Ends at ${new Date(view.expiresAt!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}`}
+            </div>
+          </div>
+        </div>
+        <div className="tw:flex tw:items-center tw:gap-2 tw:max-sm:w-full">
+          <Button
+            type="button"
+            className="tw:bg-white tw:text-slate-950 tw:max-sm:grow"
+            disabled={pending}
+            onClick={leave}
+          >
+            {pending ? 'Returning…' : 'Return to your account'}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="tw:text-white tw:hover:bg-slate-800 tw:hover:text-white"
+            onClick={() => signOut()}
+          >
+            Sign out
+          </Button>
+        </div>
+        {error && (
+          <p className="tw:m-0 tw:w-full tw:text-amber-300" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
     </aside>
   );
 }

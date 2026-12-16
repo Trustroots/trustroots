@@ -38,6 +38,7 @@ interface AuthRequest {
   query?: Record<string, unknown>;
   user?: AuthenticatedUser;
   session?: {
+    memberSessionId?: string;
     mfaChallenge?: ReturnType<typeof mfaService.createChallenge>;
     browserSigninAt?: number;
     regenerate?(callback: (error?: Error | null) => void): void;
@@ -591,14 +592,33 @@ service.session = function (req, res) {
  */
 service.signout = function (req, res, next) {
   const userId = req.user?._id;
+  // Passport replaces the session on logout. Keep the logical login ID
+  // used across member-view transitions until its history record is closed.
+  const memberSessionId = req.session?.memberSessionId;
   req.logout!(function (err) {
     if (err) {
       return next(err);
     }
     if (userId) {
-      return recordActivity({ userId, eventType: 'session_revoked' }).then(() =>
-        res.redirect('/'),
-      );
+      const closeSession = memberSessionId
+        ? Promise.resolve().then(() =>
+            mongoose
+              .model('MemberSession')
+              .updateOne(
+                { _id: memberSessionId, user: userId },
+                { $set: { revoked: true } },
+              )
+              .exec(),
+          )
+        : Promise.resolve();
+      return closeSession
+        .catch(error =>
+          log('error', 'Could not update session history after sign-out.', {
+            error,
+          }),
+        )
+        .then(() => recordActivity({ userId, eventType: 'session_revoked' }))
+        .then(() => res.redirect('/'));
     }
     return res.redirect('/');
   });

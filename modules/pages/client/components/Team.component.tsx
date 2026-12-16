@@ -1,3 +1,4 @@
+import { avatarUrl } from '@/modules/core/client/services/member-view';
 // External dependencies
 import { Trans, useTranslation } from 'react-i18next';
 import { Button } from '@trustroots/ui/Button';
@@ -66,11 +67,7 @@ export default function Team({ user }: { user?: PageUser | null }) {
                       <img
                         alt={firstName || username}
                         className="tw:rounded-[50%]"
-                        src={
-                          user
-                            ? `/api/users/${_id}/avatar?size=256`
-                            : '/img/avatar.png'
-                        }
+                        src={user ? avatarUrl(_id, 256) : '/img/avatar.png'}
                       />
                       <h4>{firstName || username}</h4>
                     </a>

@@ -51,7 +51,8 @@ describe('member-view banner', () => {
     render(<MemberViewBanner />);
     expect(
       screen.getByRole('complementary', { name: 'Member view' }),
-    ).toHaveTextContent('Viewing as examplemember — read-only');
+    ).toHaveTextContent('Viewing as examplemember');
+    expect(screen.getByText('Read-only')).toBeVisible();
     expect(screen.getByText(/Ends at/)).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole('button', { name: 'Return to your account' }),

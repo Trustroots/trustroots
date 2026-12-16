@@ -14,7 +14,10 @@ const signoutPath = '/api/auth/signout';
 const duration = 15 * 60 * 1000;
 
 // Only reviewed reads: no token handlers, exports, push credentials or admin APIs.
+const avatarPath = /^\/api\/users\/[a-f\d]{24}\/avatar$/;
 const readPaths = [
+  avatarPath,
+  /^\/api\/nostr\/featured-notes$/,
   /^\/api\/(?:languages|volunteers|greeters|statistics|messages|messages-count|messages-sync|users|tribes|offers|experiences|my-experience)$/,
   /^\/api\/(?:users\/memberships|blocked-users|nostr\/author-visibility)$/,
   /^\/api\/users\/mini\/[a-f\d]{24}$/i,
@@ -73,7 +76,8 @@ export default function createMasquerading(writeAudit) {
   }
 
   function rotate(req, actor, masquerade) {
-    const { adminElevatedAt, browserSigninAt } = req.session;
+    const { adminElevatedAt, browserSigninAt, memberActivityEventId } =
+      req.session;
     const previous = req.session.passport?.user;
     const createdAt = req.session.memberSessionCreatedAt;
     const memberSessionId = currentSessionId(req);
@@ -82,6 +86,8 @@ export default function createMasquerading(writeAudit) {
         if (error) return rejectPromise(error);
         req.session.memberSessionCreatedAt = createdAt;
         req.session.memberSessionId = memberSessionId;
+        req.session.memberActivityEventId = memberActivityEventId;
+        req.session.avatarContext = randomUUID();
         req.session.adminElevatedAt = adminElevatedAt;
         req.session.browserSigninAt = browserSigninAt;
         req.session.passport = {
@@ -116,13 +122,21 @@ export default function createMasquerading(writeAudit) {
       req.method === 'POST' && [stopPath, signoutPath].includes(path);
     const requestedGeneration =
       req.get('X-Trustroots-View') || (lifecycle && req.body?.viewGeneration);
-    res.locals.viewContext = generation ? { generation } : null;
+    // Image elements cannot send custom headers. Bind only avatar reads to
+    // a separate per-view value so the API generation stays out of URLs.
+    const avatarContext = req.session.avatarContext;
+    const imageRequest =
+      safeMethod && avatarPath.test(path) && req.query?.avatarContext;
+    const boundImage =
+      imageRequest && avatarContext && imageRequest === avatarContext;
+    res.locals.viewContext = generation ? { generation, avatarContext } : null;
 
     if (
-      (generation || requestedGeneration) &&
+      (generation || requestedGeneration || imageRequest) &&
       (api || !safeMethod) &&
       !sessionRead &&
-      requestedGeneration !== generation
+      !(boundImage && !requestedGeneration) &&
+      (requestedGeneration !== generation || (imageRequest && !boundImage))
     ) {
       return reject(
         res,
@@ -157,6 +171,7 @@ export default function createMasquerading(writeAudit) {
       Date.now() < view.expiresAt;
     res.locals.viewContext = {
       generation,
+      avatarContext,
       username: view.username,
       expiresAt: view.expiresAt,
       expired: !valid,

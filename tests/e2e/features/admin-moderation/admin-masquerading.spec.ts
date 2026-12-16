@@ -43,6 +43,10 @@ test('administrator can inspect a member without changing their account', async 
     page.getByRole('complementary', { name: 'Member view' }),
     'admin-member-view-banner',
   );
+  await captureSection(page.locator('#tr-header'), 'member-view-desktop');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await captureSection(page.locator('#tr-header'), 'member-view-mobile');
+  await page.setViewportSize({ width: 1280, height: 800 });
   const context = await (await page.request.get('/api/auth/session')).json();
   expect(context.userId).toBe(member.id);
   await expect(
@@ -115,6 +119,15 @@ test('signing out of a member view clears a background tab', async ({
   const view = background.getByRole('complementary', { name: 'Member view' });
   await expect(view).toBeVisible();
   await page.bringToFront();
+  // Exercise the alternate notification path when storage is full.
+  await page.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'trustroots-view-change')
+        throw new Error('Storage unavailable');
+      setItem.call(this, key, value);
+    };
+  });
   await page.goto(`/profile/${member.username}`);
   const reload = background.waitForEvent('load');
   await page

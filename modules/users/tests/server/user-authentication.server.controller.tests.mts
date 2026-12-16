@@ -461,6 +461,46 @@ describe('Authentication controller OAuth unit tests', () => {
       next.calledOnceWithExactly(error).should.be.true();
     });
 
+    it('closes the rotated login in session history after logout', async () => {
+      const [saved] = await utils.saveUsers(utils.generateUsers(1));
+      const user = await findUser(saved._id);
+      const res = deferredResponse();
+      const session = { memberSessionId: 'a'.repeat(64) };
+      const Session = mongoose.model('MemberSession');
+      await Session.create({ _id: session.memberSessionId, user: user._id });
+      authController.signout(
+        { user, session, logout: callback => callback() },
+        res,
+        () => {},
+      );
+      await res.waitForResponse();
+      (await Session.findById(session.memberSessionId))!
+        .get('revoked')
+        .should.be.true();
+    });
+    it('continues sign-out if session history is unavailable', async () => {
+      const [saved] = await utils.saveUsers(utils.generateUsers(1));
+      const user = await findUser(saved._id);
+      const res = deferredResponse();
+      const update = sinon
+        .stub(mongoose.model('MemberSession'), 'updateOne')
+        .throws(new Error('unavailable'));
+      try {
+        authController.signout(
+          {
+            user,
+            session: { memberSessionId: 'b'.repeat(64) },
+            logout: callback => callback(),
+          },
+          res,
+          () => {},
+        );
+        await res.waitForResponse();
+        responseRedirect(res).should.equal('/');
+      } finally {
+        update.restore();
+      }
+    });
     it('records a revoked session only after an authenticated logout', async () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       const user = await findUser(saved._id);

@@ -9,6 +9,7 @@ import NavigationLoggedIn from './NavigationLoggedIn';
 import NavigationLoggedOut from './NavigationLoggedOut';
 
 type Props = {
+  children?: React.ReactNode;
   currentPath?: string;
   user?: AuthUser | null;
 };
@@ -17,7 +18,11 @@ type BrowserNavigator = Navigator & {
   userAgentData?: { platform?: string };
 };
 
-export default function AppHeader({ currentPath: routedPath, user }: Props) {
+export default function AppHeader({
+  currentPath: routedPath,
+  user,
+  children,
+}: Props) {
   const { t } = useTranslation('core');
   const browserPath = useLocation({ select: location => location.pathname });
   const currentPath = routedPath || browserPath;
@@ -58,7 +63,7 @@ export default function AppHeader({ currentPath: routedPath, user }: Props) {
     <header
       id="tr-header"
       ref={headerRef}
-      className={`tw:fixed tw:inset-x-0 tw:top-0 tw:z-1030 tw:flex tw:min-h-[43px] tw:items-center tw:bg-brand-primary tw:text-white tw:print:hidden${isAndroid ? ' tw:flex-col' : ''}`}
+      className={`tw:fixed tw:inset-x-0 tw:top-0 tw:z-1030 tw:flex tw:min-h-[43px] tw:items-center tw:bg-brand-primary tw:text-white tw:print:hidden${isAndroid || window.viewContext?.username ? ' tw:flex-col' : ''}`}
     >
       <Button
         intent="primary"
@@ -78,6 +83,7 @@ export default function AppHeader({ currentPath: routedPath, user }: Props) {
       ) : (
         <NavigationLoggedOut currentPath={currentPath} />
       )}
+      {children}
       {isAndroid && (
         <div className="header-android-preview">
           <a href="https://team.trustroots.org/apps/latest-apk/">
