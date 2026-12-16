@@ -100,6 +100,18 @@ describe('<ThreadReply>', () => {
     fireEvent.click(getByRole('checkbox', { name: 'Add hosting details' }));
     expect(getByRole('spinbutton', { name: 'Guests' })).toHaveValue(1);
   });
+  it('omits the reading reminder when replying without a host description', () => {
+    const { getByRole, queryByText, queryByRole } = render(
+      <ThreadReply
+        hostingContext={{ description: '', acknowledgementRequired: false }}
+        onSend={vi.fn()}
+      />,
+    );
+    fireEvent.click(getByRole('checkbox', { name: 'Add hosting details' }));
+    expect(queryByText(/Please read the host/)).toBeNull();
+    expect(queryByRole('region', { name: 'Host’s description' })).toBeNull();
+  });
+
   it('defaults arrival two local calendar days ahead and validates stay details', async () => {
     const onSend: OnSend = vi.fn().mockResolvedValue(true);
     vi.setSystemTime(new Date(2028, 1, 27, 23, 30));

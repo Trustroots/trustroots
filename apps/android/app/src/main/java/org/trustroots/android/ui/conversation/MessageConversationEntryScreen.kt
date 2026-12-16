@@ -265,8 +265,10 @@ internal fun MessageConversationEntryScreen(
                             val description = remember(state.hostingDescription) {
                                 Html.fromHtml(state.hostingDescription, Html.FROM_HTML_MODE_COMPACT).toString().trim()
                             }
-                            if (description.isNotEmpty()) Text(description)
-                            Text("Please read the host’s description before sending your visit details.")
+                            if (description.isNotEmpty()) {
+                                Text(description)
+                                Text("Please read the host’s description before sending your visit details.")
+                            }
                             if (state.hostingAcknowledgementStale) {
                                 Text(
                                     "Review the hosting description and acknowledge it before sending.",

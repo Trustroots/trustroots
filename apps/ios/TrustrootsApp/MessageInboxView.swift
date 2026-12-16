@@ -351,8 +351,10 @@ struct ConversationView: View {
                 Form {
                     if let hostingContext {
                         Section {
-                            Text(hostingDescription)
-                            Text("Please read the host’s description before sharing your visit details.")
+                            if !hostingContext.description.isEmpty {
+                                Text(hostingDescription)
+                                Text("Please read the host’s description before sharing your visit details.")
+                            }
                             if hostingContext.acknowledgementRequired {
                                 Toggle("I have read this host’s hosting description and requirements.", isOn: $acknowledged)
                             }
