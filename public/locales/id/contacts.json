@@ -25,20 +25,5 @@
     "Since {{created, LL}}": "Sejak {{created, LL}}",
     "Requested {{date, LL}}": "Diminta {{date, LL}}",
     "Requested {{created, LL}}": "Diminta {{created, LL}}",
-    "Connected since {{date, LL}}": "Terhubung sejak {{date, LL}}",
-    "Could not load contacts. Please try again.": "",
-    "The “Met in real life” badge appears when both members confirm, including when both have published that they met.": "",
-    "Please wait while your contacts are loaded.": "",
-    "Try again": "",
-    "Close": "",
-    "{{count}} contacts in common_other": "",
-    "{{count}} contacts_one": "",
-    "Loading contacts…": "",
-    "(additional {{count}} pending)_one": "",
-    "Contacts unavailable": "",
-    "You don't need to add someone as a contact to message them. Only add someone as a contact if you have met them or plan to meet them.": "",
-    "{{count}} contacts_other": "",
-    "People you connect with on Trustroots will appear here.": "",
-    "{{count}} contacts in common_one": "",
-    "(additional {{count}} pending)_other": ""
+    "Connected since {{date, LL}}": "Terhubung sejak {{date, LL}}"
 }
