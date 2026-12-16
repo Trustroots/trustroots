@@ -872,3 +872,37 @@ test('support can shadowban and suspend members and administrators can filter bo
     await context.close();
   }
 });
+
+test('Support finds a signup by email and resends confirmation without a story', async ({
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'admin.support-team', [
+    'Member search by email allows Support to resend signup confirmation.',
+  ]);
+  const support = createUser();
+  const member = createUser();
+  await registerViaApi(request, support);
+  await registerViaApi(request, member);
+  await withE2eDb(async db => {
+    const users = db.collection('users');
+    await users.updateOne(
+      { username: support.username },
+      { $set: { roles: ['user', 'support-team'], public: true } },
+    );
+    await users.updateOne(
+      { username: member.username },
+      {
+        $set: { public: false, emailTemporary: member.email },
+        $unset: { acquisitionStory: '' },
+      },
+    );
+  });
+  await signInViaApi(page, request, support);
+  await page.goto('/admin/support/members');
+  await page.getByLabel('Name, username or email').fill(member.email);
+  await page.getByRole('button', { name: 'Search members' }).click();
+  await page.getByRole('link', { name: new RegExp(member.username) }).click();
+  await page.getByRole('button', { name: 'Resend confirmation email' }).click();
+  await expect(page.getByText('Confirmation email sent.')).toBeVisible();
+});

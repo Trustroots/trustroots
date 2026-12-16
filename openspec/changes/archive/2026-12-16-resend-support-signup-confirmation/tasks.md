@@ -1,0 +1,3 @@
+- [x] Add an audited Support endpoint for unconfirmed signups.
+- [x] Offer the action from Support member details.
+- [x] Cover role access, eligibility and the email search workflow with tests.

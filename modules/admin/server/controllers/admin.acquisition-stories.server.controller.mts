@@ -334,12 +334,19 @@ export const list = async (
   return res.send(results);
 };
 
-/** @esmNamed */
-/** Issue a fresh signup confirmation for an acquisition-story member. */
-export const resendConfirmation = async (
+export const resendConfirmation = (req: ResendRequest, res: ResendResponse) =>
+  resendSignupConfirmation(req, res, true);
+
+export const resendSupportConfirmation = (
   req: ResendRequest,
   res: ResendResponse,
-): Promise<unknown> => {
+) => resendSignupConfirmation(req, res, false);
+
+async function resendSignupConfirmation(
+  req: ResendRequest,
+  res: ResendResponse,
+  requireStory: boolean,
+): Promise<unknown> {
   const userId = req.params?.memberId;
   if (typeof userId !== 'string' || !/^[a-f\d]{24}$/i.test(userId)) {
     return res.status(400).send({ message: 'Invalid account.' });
@@ -347,10 +354,13 @@ export const resendConfirmation = async (
 
   try {
     const id = new mongoose.Types.ObjectId(String(userId));
-    const user = await User.findOne({
+    const eligibility = {
       _id: id,
-      acquisitionStory: { $exists: true, $ne: '' },
       public: false,
+      ...(requireStory ? { acquisitionStory: { $exists: true, $ne: '' } } : {}),
+    };
+    const user = await User.findOne({
+      ...eligibility,
       emailTemporary: { $type: 'string', $ne: '' },
     }).exec();
     if (!user) {
@@ -367,9 +377,7 @@ export const resendConfirmation = async (
     setEmailConfirmationToken(user, token);
     const updated = await User.updateOne(
       {
-        _id: id,
-        acquisitionStory: { $exists: true, $ne: '' },
-        public: false,
+        ...eligibility,
         emailTemporary: String(user.emailTemporary),
         emailToken: previousToken ? String(previousToken) : { $in: ['', null] },
       },
@@ -383,8 +391,7 @@ export const resendConfirmation = async (
     ).exec();
     if (updated.modifiedCount !== 1) {
       return res.status(400).send({
-        message:
-          'This account changed. Refresh the acquisition stories and try again.',
+        message: 'This account changed. Refresh the page and try again.',
       });
     }
 
@@ -401,6 +408,6 @@ export const resendConfirmation = async (
       message: 'Could not send the confirmation email. Please try again.',
     });
   }
-};
+}
 
-export default { list, resendConfirmation };
+export default { list, resendConfirmation, resendSupportConfirmation };

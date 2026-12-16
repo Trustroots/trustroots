@@ -121,6 +121,7 @@ export function getAuditDestination({
     case '/api/admin/support-members':
       return { label: 'Support member search', href: '/admin/support/members' };
     case '/api/admin/support-members/:memberId':
+    case '/api/admin/support-members/:memberId/resend-confirmation':
     case '/api/admin/support-members/:memberId/flag': {
       const member = slug(params?.memberId);
       return {

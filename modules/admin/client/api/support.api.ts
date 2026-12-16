@@ -108,6 +108,12 @@ export interface RepeatedMessageReview extends Page<{
 export async function load<T>(path: string): Promise<T> {
   return api.get<T>(path);
 }
+export async function resendSignupConfirmation(id: string) {
+  await http.post(
+    `/api/admin/support-members/${encodeURIComponent(id)}/resend-confirmation`,
+  );
+}
+
 export function getSupportMember(identifier: string) {
   return load<SupportMember>(
     `/api/admin/support-members/${encodeURIComponent(identifier)}`,

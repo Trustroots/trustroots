@@ -1,5 +1,6 @@
 import http from '@trustroots/core/http-client';
 import {
+  resendSignupConfirmation,
   getSupportMember,
   listRequests,
   load,
@@ -21,6 +22,13 @@ test('loads support information and updates request status', async () => {
   expect(http.patch).toHaveBeenCalledWith('/api/admin/support/report%2F1', {
     status: 'solved',
   });
+});
+
+test('requests signup confirmation by member ID only', async () => {
+  await resendSignupConfirmation('member/1');
+  expect(http.post).toHaveBeenCalledWith(
+    '/api/admin/support-members/member%2F1/resend-confirmation',
+  );
 });
 
 test('loads a Support member using an encoded identifier', async () => {

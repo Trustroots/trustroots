@@ -3594,6 +3594,11 @@ const features = [
       ],
       apiRoutes: [
         apiRoute('GET', '/api/admin/support', source.adminServer),
+        apiRoute(
+          'POST',
+          '/api/admin/support-members/:memberId/resend-confirmation',
+          source.adminServer,
+        ),
         apiRoute('POST', '/api/admin/network-connections', source.adminServer),
         apiRoute(
           'GET',
@@ -3605,6 +3610,7 @@ const features = [
     requiredScenarios: [
       'Support can triage requests and inspect linked conversations and experiences.',
       'Support can search for a member from the top of the inbox.',
+      'Member search by email allows Support to resend signup confirmation.',
       'Support can open hidden profiles and see a limited username report.',
       'Support can search external network identifiers and inspect connection history.',
     ],
@@ -3612,6 +3618,10 @@ const features = [
       spec(
         'features/admin-moderation/network-connections.spec.ts',
         'staff can search and inspect external network connections',
+      ),
+      spec(
+        'features/admin-moderation/support-team.spec.ts',
+        'Support finds a signup by email and resends confirmation without a story',
       ),
     ],
   },

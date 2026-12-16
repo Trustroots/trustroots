@@ -956,8 +956,7 @@ describe('Admin acquisition stories controller edge cases', () => {
     const changed = {
       statusCode: 400,
       body: {
-        message:
-          'This account changed. Refresh the acquisition stories and try again.',
+        message: 'This account changed. Refresh the page and try again.',
       },
     };
     const sent = {
