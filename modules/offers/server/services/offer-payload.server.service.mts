@@ -22,6 +22,27 @@ export type OfferUpdateInput = Partial<
   Record<(typeof offerUpdateFields)[number], unknown>
 >;
 
+const sharedOptionalFields = [
+  'status',
+  'description',
+  'noOfferDescription',
+  'maxGuests',
+  'updated',
+  'validUntil',
+  'showOnlyInMyCircles',
+] as const satisfies readonly (keyof OfferPayload)[];
+
+/** Only include defined fields shared by the API and member exports. */
+export function sharedOfferFields<
+  T extends Partial<Record<(typeof sharedOptionalFields)[number], unknown>>,
+>(offer: T) {
+  const fields: Partial<Pick<T, (typeof sharedOptionalFields)[number]>> = {};
+  for (const key of sharedOptionalFields) {
+    if (offer[key] !== undefined) fields[key] = offer[key];
+  }
+  return fields;
+}
+
 /** Pick only the fields exposed by the offer read endpoints. */
 export function prepareOfferPayload<Id, Timestamp>(
   offer: OfferPayload<Id, Timestamp>,
@@ -37,19 +58,7 @@ export function prepareOfferPayload<Id, Timestamp>(
     ...(offer.meetingStatus === undefined
       ? {}
       : { meetingStatus: offer.meetingStatus }),
-    ...(offer.status === undefined ? {} : { status: offer.status }),
-    ...(offer.description === undefined
-      ? {}
-      : { description: offer.description }),
-    ...(offer.noOfferDescription === undefined
-      ? {}
-      : { noOfferDescription: offer.noOfferDescription }),
-    ...(offer.maxGuests === undefined ? {} : { maxGuests: offer.maxGuests }),
-    ...(offer.updated === undefined ? {} : { updated: offer.updated }),
-    ...(offer.validUntil === undefined ? {} : { validUntil: offer.validUntil }),
-    ...(offer.showOnlyInMyCircles === undefined
-      ? {}
-      : { showOnlyInMyCircles: offer.showOnlyInMyCircles }),
+    ...sharedOfferFields(offer),
     ...(offer.requireHostingDescriptionAcknowledgement === undefined
       ? {}
       : {
