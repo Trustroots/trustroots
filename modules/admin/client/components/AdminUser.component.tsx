@@ -949,7 +949,11 @@ export function AdminUserContent({
                     Account access
                   </span>
                   {!isSuspended && !hasRole('admin') && (
-                    <MasqueradeStart targetId={userId} />
+                    <MasqueradeStart
+                      key={userId}
+                      targetId={userId}
+                      username={user.profile.username || userId}
+                    />
                   )}
                   {isSuspended && (
                     <UnsuspendMember

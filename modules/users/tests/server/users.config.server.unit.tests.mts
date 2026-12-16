@@ -44,7 +44,7 @@ async function installSessionHandlers(loadStrategies = false) {
   if (!loadStrategies) sinon.stub(config.utils, 'getGlobbedPaths').returns([]);
   const app = { post: sinon.stub(), use: sinon.stub() };
 
-  await (await import(controllerPath)).default(app);
+  await (await import(controllerPath)).default(app, undefined, sinon.stub());
 
   if (!serialize || !deserialize)
     throw new Error('Passport handlers were not installed');

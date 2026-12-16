@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import masquerading from '../services/masquerading.server.service.mjs';
+import createMasquerading from '../services/masquerading.server.service.mjs';
 import passport from 'passport';
 import type { Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
@@ -36,7 +36,17 @@ async function findSessionUser(id: string): Promise<UserServerDocument | null> {
   return await findOne.call(User, { _id: id }, '-salt -password');
 }
 
-export default async function (app: UsersApplication): Promise<void> {
+export type WriteMemberViewAudit = (event: {
+  user: mongoose.Types.ObjectId;
+  ipHash?: string;
+  route: string;
+  body: Record<string, unknown>;
+}) => Promise<unknown>;
+export default async function (
+  app: UsersApplication,
+  _db: unknown,
+  writeAudit: WriteMemberViewAudit,
+): Promise<void> {
   // Serialize sessions
   passport.serializeUser<UserServerDocument>(function (user, done) {
     done(null, {
@@ -111,5 +121,5 @@ export default async function (app: UsersApplication): Promise<void> {
   app.use(usersSuspended.invalidateSuspendedSessions);
   app.use(checkMemberSession);
   app.use(requireMfaForAccountAccess);
-  masquerading.register(app);
+  createMasquerading(writeAudit).register(app);
 }

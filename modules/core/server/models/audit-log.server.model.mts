@@ -42,4 +42,7 @@ const AuditLogSchema = new Schema<AuditLogRecord>({
     ref: 'User',
   },
 });
-mongoose.model<AuditLogRecord>('AuditLog', AuditLogSchema);
+export const AuditLog = mongoose.model<AuditLogRecord>(
+  'AuditLog',
+  AuditLogSchema,
+);

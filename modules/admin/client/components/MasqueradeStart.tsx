@@ -12,7 +12,13 @@ import {
 import http, { getErrorMessage } from '@/modules/core/client/api/http-client';
 import { viewNavigation } from '@/modules/core/client/services/member-view';
 
-export default function MasqueradeStart({ targetId }: { targetId: string }) {
+export default function MasqueradeStart({
+  targetId,
+  username,
+}: {
+  targetId: string;
+  username: string;
+}) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [reason, setReason] = useState('');
@@ -51,7 +57,7 @@ export default function MasqueradeStart({ targetId }: { targetId: string }) {
       <Modal open={open} onClose={close} dismissible={!pending}>
         <form onSubmit={submit}>
           <ModalHeader>
-            <ModalTitle>View as this member</ModalTitle>
+            <ModalTitle>View as {username}?</ModalTitle>
           </ModalHeader>
           <ModalBody>
             <div className="tw:grid tw:gap-2">

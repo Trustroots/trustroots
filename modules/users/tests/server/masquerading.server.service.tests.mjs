@@ -1,10 +1,9 @@
 import sinon from 'sinon';
 import should from 'should';
 import mongoose from 'mongoose';
-import service from '../../server/services/masquerading.server.service.mjs';
+import createMasquerading from '../../server/services/masquerading.server.service.mjs';
 import { hashIpAddress } from '../../../core/server/services/ip-hash.server.service.mts';
 const User = mongoose.model('User');
-const AuditLog = mongoose.model('AuditLog');
 
 describe('View-only masquerading boundary', function () {
   let actor;
@@ -14,6 +13,7 @@ describe('View-only masquerading boundary', function () {
   let next;
   let find;
   let audit;
+  const service = createMasquerading(event => audit(event));
   const generation = 'example-view-generation';
   function active() {
     req.session.viewGeneration = generation;
@@ -79,7 +79,7 @@ describe('View-only masquerading boundary', function () {
           ? Promise.resolve(actor)
           : { select: sinon.stub().resolves(target) },
       );
-    audit = sinon.stub(AuditLog, 'create').resolves({});
+    audit = sinon.stub().resolves({});
     sinon.stub(service, 'consume').resolves({ allowed: true });
   });
   afterEach(() => sinon.restore());

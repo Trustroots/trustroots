@@ -50,4 +50,4 @@
 <script async src="https://stats.example.test/script.js?a&amp;b" data-website-id="site-&quot;1&quot;" data-do-not-track="true" data-performance="true" data-exclude-search="true" data-exclude-hash="true" data-before-send="trUmamiBeforeSend" nonce="test-nonce">
 </script>
 </template>
-<script nonce="test-nonce">var title = "Trustroots", settings = {"commit":"abc1234"}, env = "test", isNativeMobileApp = false, user = {"displayName":"\u003c/script\u003e\u003cb\u003e"};</script>
+<script nonce="test-nonce">var title = "Trustroots", settings = {"commit":"abc1234"}, env = "test", isNativeMobileApp = false, viewContext = null, user = {"displayName":"\u003c/script\u003e\u003cb\u003e"};</script>

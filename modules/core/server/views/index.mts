@@ -22,7 +22,7 @@ export default function index(
       h('script', {
         nonce: locals.nonce,
         dangerouslySetInnerHTML: {
-          __html: `var title = ${jsonForScript(title)}, settings = ${jsonForScript(appSettings)}, env = ${jsonForScript(env)}, isNativeMobileApp = ${isNativeMobileApp}, viewContext = ${jsonForScript(locals.viewContext ?? null)}, user = ${jsonForScript(user)};`,
+          __html: `var title = ${jsonForScript(title)}, settings = ${jsonForScript(appSettings)}, env = ${jsonForScript(env)}, isNativeMobileApp = ${isNativeMobileApp}, viewContext = ${jsonForScript(locals.viewContext)}, user = ${jsonForScript(user)};`,
         },
       }),
     ),

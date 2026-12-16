@@ -13,7 +13,9 @@ vi.mock('@/modules/core/client/api/http-client', () => ({
 describe('member-view entry', () => {
   afterEach(() => vi.restoreAllMocks());
   function open() {
-    render(<MasqueradeStart targetId="example-member-id" />);
+    render(
+      <MasqueradeStart targetId="example-member-id" username="examplemember" />,
+    );
     fireEvent.click(
       screen.getByRole('button', { name: 'View as this member' }),
     );
@@ -29,6 +31,9 @@ describe('member-view entry', () => {
   it('explains the private-page scope and cancels without making a request', async () => {
     open();
     fill();
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'View as examplemember?',
+    );
     expect(screen.getByText(/including private pages/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
