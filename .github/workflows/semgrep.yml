@@ -21,8 +21,6 @@ jobs:
     name: Scan JavaScript and TypeScript
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    container:
-      image: semgrep/semgrep:1.183.0@sha256:2e45517a85e13a9cca14a2a00df6bb48affd66b8ebfae1b0991cd57578362fb0
     permissions:
       contents: read
       security-events: write
@@ -38,12 +36,18 @@ jobs:
           # The PR merge ref can advance after the event's base SHA is recorded.
           # Keep that comparison base available when scanning or rerunning a job.
           fetch-depth: 0
-      - name: Test local rules
-        run: semgrep scan --test tooling/semgrep/rules
-      - name: Scan source
+      - name: Test local rules and scan source
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SEMGREP_IMAGE: semgrep/semgrep:1.183.0@sha256:2e45517a85e13a9cca14a2a00df6bb48affd66b8ebfae1b0991cd57578362fb0
         run: |
+          image=$(bash scripts/ci/pull-image.sh "$SEMGREP_IMAGE" mirror.gcr.io)
+          semgrep() {
+            docker run --rm --pull never --user "$(id -u):$(id -g)" \
+              -e HOME=/tmp -e SEMGREP_SEND_METRICS -e SEMGREP_ENABLE_VERSION_CHECK \
+              -v "$PWD:/src" -w /src --entrypoint semgrep "$image" "$@"
+          }
+          semgrep scan --test tooling/semgrep/rules
           args=()
           if [ -n "$BASE_SHA" ]; then
             args+=(--baseline-commit "$BASE_SHA" --error)

@@ -90,19 +90,10 @@ jobs:
       TRUSTROOTS_SKIP_LOCAL_CONFIG: true
       TRUSTROOTS_AVATAR_PROCESSOR_FALLBACK: true
       TRUSTROOTS_FILE_MAGIC_FALLBACK: true
-    services:
-      mongodb:
-        image: mongo:4.4
-        ports:
-          - 27017:27017
-        options: >-
-          --tmpfs /data/db
-          --health-cmd "mongo --quiet --eval 'quit(db.adminCommand({ping:1}).ok ? 0 : 1)'"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start MongoDB
+        run: bash scripts/ci/start-mongodb.sh 4.4
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Use Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0

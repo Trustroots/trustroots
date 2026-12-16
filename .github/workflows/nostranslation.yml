@@ -24,9 +24,10 @@ jobs:
       - run: pnpm nostranslation:typecheck
       - run: pnpm test:nostranslation --coverage
       - run: pnpm nostranslation:build
+      - uses: ./.github/actions/setup-buildx
       - name: Build and smoke-test the standalone API image
         run: |
-          docker build -f apps/nostranslation/Dockerfile -t nostranslation-ci .
+          docker buildx build --load -f apps/nostranslation/Dockerfile -t nostranslation-ci .
           docker run --rm -i --network none nostranslation-ci node --input-type=module <<'JS'
           import { once } from 'node:events';
           import { createApp } from './apps/nostranslation/server/app.mts';
