@@ -57,6 +57,9 @@ describe('OfferMeetListPage', () => {
 
     expect(await screen.findByText('Your meetups')).toBeVisible();
     expect(screen.getByText('Coffee meetup.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Will be hidden at 2030-01-01 00:00 UTC'),
+    ).toBeVisible();
     expect(await screen.findByTestId('offer-location')).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Modify this meet offer' }),

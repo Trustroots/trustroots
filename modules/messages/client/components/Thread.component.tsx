@@ -484,23 +484,29 @@ export default function Thread({
   }
 
   const safetyReminder = !userHasReplied && showReply && <SafetyReminder />;
-  const conversationSections = otherUser && messages.length > 0 && (
-    <>
-      <section
-        aria-label={t('Message feedback')}
-        className="panel panel-default tw:m-0 tw:p-3 tw:text-start tw:empty:hidden"
-      >
-        <ReferencePanel userToId={otherUser._id} compact />
-      </section>
-      {!removed && (
-        <section
-          aria-label={t('Meeting status')}
-          className="panel panel-default tw:m-0 tw:p-3 tw:text-start tw:empty:hidden"
-        >
-          <MeetingCheckbox key={cacheKey} memberId={otherUser._id} />
-        </section>
-      )}
-    </>
+  const feedback = otherUser && messages.length > 0 && (
+    <section
+      aria-label={t('Message feedback')}
+      className="panel panel-default tw:m-0 tw:p-3 tw:text-start tw:empty:hidden"
+    >
+      <ReferencePanel userToId={otherUser._id} compact />
+    </section>
+  );
+  const meeting = otherUser && messages.length > 0 && !removed && (
+    <section
+      aria-label={t('Meeting status')}
+      className={
+        isExtraSmall
+          ? 'tw:mt-1 tw:empty:hidden'
+          : 'panel panel-default tw:m-0 tw:p-3 tw:text-start tw:empty:hidden'
+      }
+    >
+      <MeetingCheckbox
+        key={cacheKey}
+        memberId={otherUser._id}
+        compact={isExtraSmall}
+      />
+    </section>
   );
 
   return (
@@ -540,12 +546,13 @@ export default function Thread({
                   messages={messages}
                   profileMinimumLength={profileMinimumLength}
                   onFetchMore={fetchMoreData}
+                  memberDetails={meeting}
                   footer={
                     isExtraSmall && (
                       <>
                         {safetyReminder}
                         <div className="tw:my-1 tw:grid tw:gap-1.5 tw:empty:hidden">
-                          {conversationSections}
+                          {feedback}
                         </div>
                       </>
                     )
@@ -609,7 +616,8 @@ export default function Thread({
                 )}
               </Monkeybox>
             </QueryClientProvider>
-            {conversationSections}
+            {feedback}
+            {meeting}
             <div className="tw:flex tw:flex-col tw:gap-3">
               <ReportMember username={otherUser.username as string} />
               <BlockMember

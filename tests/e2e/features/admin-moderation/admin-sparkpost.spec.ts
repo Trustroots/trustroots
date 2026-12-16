@@ -147,7 +147,7 @@ test('admin inspects SparkPost metrics and previews completed email jobs without
     await expect(page.getByText(/Queued for delivery/)).toBeVisible();
 
     const from = page.getByLabel('From (UTC, inclusive)');
-    await from.fill('2025-01-01 00:00');
+    await from.fill('2025-01-01T00:00');
     await page.getByRole('button', { name: 'Choose start date (UTC)' }).click();
     await page
       .getByRole('dialog', { name: 'Choose start date (UTC)' })

@@ -658,3 +658,29 @@ guidance collapsed initially.
 - **WHEN** a member activates Safety note
 - **THEN** the conversation shows the full safety guidance
 - **AND** the member can collapse it using the same control
+
+### Requirement: Departure selection in the web hosting composer
+
+The web hosting composer SHALL accept a departure date in dd-mm-yyyy format as an alternative to entering the stay length. The departure SHALL be later than arrival.
+
+#### Scenario: Choosing a departure
+
+- **WHEN** a member enters arrival and departure dates
+- **THEN** the composer shows the number of calendar days between them
+- **AND** changing the stay length updates departure
+
+#### Scenario: Changing the arrival
+
+- **WHEN** a member changes arrival after choosing a departure date
+- **THEN** the chosen departure stays fixed and the stay length updates
+- **AND** a departure on or before arrival prevents sending
+
+### Requirement: Compact mobile meeting status
+
+On narrow web screens the conversation SHALL place the meeting control in a collapsed disclosure with the other member’s details and keep a mutual meeting badge visible.
+
+#### Scenario: Reading and replying on a phone
+
+- **WHEN** a member opens a conversation on a phone
+- **THEN** the meeting question is absent from the area above the reply composer
+- **AND** opening the member’s meeting status reveals the confirmation control

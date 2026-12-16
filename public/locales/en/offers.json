@@ -1,4 +1,9 @@
 {
+  "Choose expiry date": "Choose expiry date",
+  "Clear date": "Clear date",
+  "Today": "Today",
+  "Visible through {{date}} (UTC)": "Visible through {{date}} (UTC)",
+  "Latest expiry date: {{date}} (UTC)": "Latest expiry date: {{date}} (UTC)",
   "Approximate hosting location": "Approximate hosting location",
   "Edit location": "Edit location",
   "Accommodation": "Accommodation",
@@ -12,7 +17,7 @@
   "Change": "Change",
   "Just making a dinner and would like to invite people over?": "Just making a dinner and would like to invite people over?",
   "Meet people": "Meet people",
-  "Meetups stay visible on map at most one month.": "Meetups stay visible on map at most one month.",
+  "Choose how long your meetup stays visible on the map.": "Choose how long your meetup stays visible on the map.",
   "Might be able to host": "Might be able to host",
   "Might meet": "Might meet",
   "Modify hosting offer": "Modify hosting offer",

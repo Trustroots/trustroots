@@ -14,23 +14,34 @@ export function defaultHostingArrival(): string {
   ].join('-');
 }
 
+function parseHostingDay(input: string) {
+  if (!/^\d{2}-\d{2}-\d{4}$/.test(input)) return undefined;
+  const iso = formatHostingDate(input);
+  if (iso.startsWith('0000-') || iso.startsWith('9999-')) return undefined;
+  const day = new Date(iso);
+  if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== iso)
+    return undefined;
+  return day;
+}
+
 export function hostingDateRange(arrivalInput: string, daysInput: string) {
   const days = Number(daysInput);
   if (!Number.isSafeInteger(days) || days < 1) return undefined;
-  if (!/^\d{2}-\d{2}-\d{4}$/.test(arrivalInput)) return undefined;
-
-  const arrival = formatHostingDate(arrivalInput);
-  if (arrival.startsWith('0000-')) return undefined;
-  const start = new Date(arrival);
-  if (
-    !Number.isFinite(start.getTime()) ||
-    start.toISOString().slice(0, 10) !== arrival
-  )
-    return undefined;
-
+  const start = parseHostingDay(arrivalInput);
+  if (!start) return undefined;
   const end = new Date(start.getTime() + days * millisecondsPerDay);
-  if (!(end.getUTCFullYear() <= 9999)) return undefined;
-  return { arrival, departure: end.toISOString().slice(0, 10) };
+  if (!(end.getUTCFullYear() <= 9998)) return undefined;
+  return {
+    arrival: start.toISOString().slice(0, 10),
+    departure: end.toISOString().slice(0, 10),
+  };
+}
+
+export function stayLength(arrival: string, departure: string) {
+  const start = parseHostingDay(arrival);
+  const end = parseHostingDay(departure);
+  if (!start || !end || end <= start) return '';
+  return String((end.getTime() - start.getTime()) / millisecondsPerDay);
 }
 
 export function hostingDuration(arrival: string, departure: string): number {

@@ -1,4 +1,4 @@
-import { add, addDays, endOfDay, startOfDay } from 'date-fns';
+import { add, addDays } from 'date-fns';
 import 'should';
 
 import normaliseOfferExpiry from './../../server/services/offer-expiry.server.service.mts';
@@ -33,7 +33,7 @@ describe('Offer expiry service', () => {
   });
 
   it('accepts an expiry on the first day of the allowed range', () => {
-    const firstDay = startOfDay(now);
+    const firstDay = new Date('2026-04-10T00:00:00.000Z');
 
     normaliseOfferExpiry(
       'meet',
@@ -51,8 +51,21 @@ describe('Offer expiry service', () => {
     );
   });
 
+  it('honours the last UTC millisecond across a daylight saving transition', () => {
+    const start = new Date('2026-03-07T23:30:00.000Z');
+    const last = new Date('2026-03-09T23:59:59.999Z');
+    const limit = { days: 2 };
+    normaliseOfferExpiry('meet', last, limit, start)!.should.deepEqual(last);
+    normaliseOfferExpiry(
+      'meet',
+      '2026-03-10T00:00:00.000Z',
+      limit,
+      start,
+    )!.should.deepEqual(new Date('2026-03-09T23:30:00.000Z'));
+  });
+
   it('accepts an expiry on the last day of the allowed range', () => {
-    const lastDay = endOfDay(add(now, maxValidFromNow));
+    const lastDay = new Date('2026-05-10T23:59:59.999Z');
 
     normaliseOfferExpiry(
       'meet',

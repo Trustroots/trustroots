@@ -24,6 +24,8 @@ describe('DatePicker', () => {
           format={format}
           calendarLabel="Choose date"
           clearLabel="Clear date"
+          todayLabel="Today"
+          locale="en"
           min="2028-02-20"
           max="2028-02-29"
         />
@@ -49,6 +51,8 @@ describe('DatePicker', () => {
         format="yyyy-mm-dd hh:mm"
         calendarLabel="Choose date"
         clearLabel="Clear date"
+        todayLabel="Today"
+        locale="en"
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Choose date' }));
@@ -65,7 +69,89 @@ describe('DatePicker', () => {
     expect(onChange).toHaveBeenCalledWith('2028-02-29 16:25');
   });
 
-  it('can clear an invalid date', async () => {
+  it.each([
+    ['2028-2-8 15:45', '15:45'],
+    ['2028-02-28T15:45', '15:45'],
+    ['2028-02-28 1', '00:00'],
+    ['2028-02-28 24:60', '00:00'],
+  ])('repairs %s when selecting today in UTC', async (value, time) => {
+    const onChange = vi.fn();
+    render(
+      <DatePicker
+        value={value}
+        onChange={onChange}
+        format="yyyy-mm-dd hh:mm"
+        calendarLabel="Choose date"
+        clearLabel="Clear date"
+        todayLabel="Today"
+        locale="en"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Choose date' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Today' }));
+    expect(onChange).toHaveBeenCalledWith(
+      new Date().toISOString().slice(0, 10) + ' ' + time,
+    );
+  });
+
+  it('limits extreme years while keeping the entered value editable', async () => {
+    const onChange = vi.fn();
+    render(
+      <DatePicker
+        value="31-12-9999"
+        onChange={onChange}
+        format="dd-mm-yyyy"
+        calendarLabel="Datum"
+        clearLabel="Löschen"
+        todayLabel="Heute"
+        locale="de_DE"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Datum' }));
+    expect(
+      await screen.findByRole('option', { name: 'Dezember' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('option', { name: '9999' })).toBeNull();
+    expect(screen.getByRole('option', { name: '9998' })).toBeVisible();
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Heute' }));
+    const local = new Date();
+    expect(onChange).toHaveBeenCalledWith(
+      [local.getDate(), local.getMonth() + 1, local.getFullYear()]
+        .map(n => String(n).padStart(2, '0'))
+        .join('-'),
+    );
+  });
+
+  it('inserts separators as digits are appended and allows backspacing', () => {
+    const onChange = vi.fn();
+    const field = (value: string) => (
+      <DatePicker
+        value={value}
+        onChange={onChange}
+        format="yyyy-mm-dd hh:mm"
+        calendarLabel="Choose date"
+        clearLabel="Clear date"
+        todayLabel="Today"
+        locale="en"
+      />
+    );
+    const { rerender } = render(field('2028'));
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: '20280' } });
+    expect(onChange).toHaveBeenLastCalledWith('2028-0');
+    rerender(field('2028-0'));
+    fireEvent.change(input, { target: { value: '2028-' } });
+    expect(onChange).toHaveBeenLastCalledWith('2028-');
+    fireEvent.change(input, { target: { value: '202802281545' } });
+    expect(onChange).toHaveBeenLastCalledWith('2028-02-28 15:45');
+    fireEvent.change(input, {
+      target: { value: '2027-02-28 15:45', selectionStart: 4 },
+    });
+    expect(onChange).toHaveBeenLastCalledWith('2027-02-28 15:45');
+  });
+
+  it('can clear an invalid date even with a malformed language preference', async () => {
     const onChange = vi.fn();
     render(
       <DatePicker
@@ -74,6 +160,8 @@ describe('DatePicker', () => {
         format="dd-mm-yyyy"
         calendarLabel="Choose date"
         clearLabel="Clear date"
+        todayLabel="Today"
+        locale="invalid--locale"
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Choose date' }));

@@ -21,7 +21,7 @@ export default function MeetsExplanation() {
         </strong>
         <br />
         <br />
-        {String(t('Meetups stay visible on map at most one month.'))}
+        {String(t('Choose how long your meetup stays visible on the map.'))}
       </p>
     </>
   );

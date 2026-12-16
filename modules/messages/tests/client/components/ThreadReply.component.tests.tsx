@@ -169,6 +169,50 @@ describe('<ThreadReply>', () => {
     }
   });
 
+  it('synchronises departure and days and rejects incomplete or reversed stays', async () => {
+    const onSend: OnSend = vi.fn().mockResolvedValue(true);
+    const { getByRole } = render(
+      <ThreadReply
+        hostingContext={{ description: '', acknowledgementRequired: false }}
+        onSend={onSend}
+      />,
+    );
+    fireEvent.change(getByRole('textbox'), {
+      target: { value: 'A fictional visit.' },
+    });
+    fireEvent.click(getByRole('checkbox', { name: 'Add hosting details' }));
+    const arrival = getByRole('textbox', { name: 'Arrival' });
+    const departure = getByRole('textbox', { name: 'Departure' });
+    const days = getByRole('spinbutton', { name: 'Days' });
+    const send = getByRole('button', { name: /Send/ });
+    fireEvent.change(arrival, { target: { value: '' } });
+    fireEvent.change(departure, { target: { value: '01-03-2028' } });
+    expect(send).toBeDisabled();
+    fireEvent.change(arrival, { target: { value: '28-02-2028' } });
+    expect(days).toHaveValue(2);
+    fireEvent.change(arrival, { target: { value: '01-03-2028' } });
+    expect(days).toHaveValue(null);
+    expect(send).toBeDisabled();
+    fireEvent.change(arrival, { target: { value: '29-02-2028' } });
+    expect(days).toHaveValue(1);
+    fireEvent.change(days, { target: { value: '3' } });
+    expect(departure).toHaveValue('03-03-2028');
+    for (const value of ['28-02-2028', '31-02-2028', '01-01-9999', '']) {
+      fireEvent.change(departure, { target: { value } });
+      expect(days).toHaveValue(null);
+      expect(send).toBeDisabled();
+    }
+    fireEvent.change(departure, { target: { value: '02-03-2028' } });
+    fireEvent.click(send);
+    await waitFor(() =>
+      expect(onSend).toHaveBeenCalledWith(
+        'A fictional visit.',
+        { guests: 1, arrival: '2028-02-29', departure: '2028-03-02' },
+        undefined,
+      ),
+    );
+  });
+
   it('keeps the retry control safe when no retry callback is provided', () => {
     const { getByRole } = render(
       <ThreadReply hostingContextError onSend={vi.fn()} />,

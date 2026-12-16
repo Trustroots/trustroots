@@ -22,6 +22,8 @@ const meta = {
   args: {
     calendarLabel: 'Choose date',
     clearLabel: 'Clear date',
+    todayLabel: 'Today',
+    locale: 'en',
     value: '28-02-2028',
     onChange: () => {},
     format: 'dd-mm-yyyy',
