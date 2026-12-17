@@ -58,6 +58,35 @@ describe('<BottomNavigationSmall />', () => {
     unmount();
   });
 
+  it('stops tracking contacts when the last contact is removed', () => {
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const profile = (count: number) => (
+      <>
+        <section id="profile-section-accommodation" />
+        {count > 0 && <section id="profile-section-contacts" />}
+        <BottomNavigationSmall
+          continuous
+          contactCount={count}
+          isSelf={false}
+          username="alice"
+        />
+      </>
+    );
+    const { rerender } = render(profile(1));
+    fireEvent.scroll(window);
+    expect(screen.getByRole('tab', { name: /Contacts/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    rerender(profile(0));
+    fireEvent.scroll(window);
+    expect(screen.getByRole('tab', { name: 'Hosting' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
+
   it('renders mobile profile tabs and marks the current path active', () => {
     render(<BottomNavigationSmall contactCount={4} isSelf username="alice" />);
 

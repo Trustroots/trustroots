@@ -74,7 +74,7 @@ export default function BottomNavigationSmall({
     function updateActive() {
       const top = sectionTop() + 2;
       for (const section of sections) {
-        if (section.getBoundingClientRect().top <= top) {
+        if (section.isConnected && section.getBoundingClientRect().top <= top) {
           setActive(
             section.id.slice('profile-section-'.length) as ProfileViewTab,
           );
