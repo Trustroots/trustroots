@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import * as testutils from './../../../../../testutils/server/server.testutil.mts';
 import assert from 'node:assert/strict';
-import 'should';
 import createSendEmailJob from './../../../server/jobs/send-email.server.job.mts';
 import { canDeliverNotificationEmail } from '../../../../users/server/services/notification-email.server.service.mts';
 import { deliverSignupReminder } from '../../../../users/server/services/signup-reminder.server.service.mts';
@@ -71,8 +71,8 @@ describe('job: send email', function () {
 
     sendEmailJobHandler(job, function (err?: Error | null) {
       config.mailer.options.send = originalSend;
-      err!.should.be.Error();
-      sentEmails.length.should.equal(0);
+      expect(err!).toBeInstanceOf(Error);
+      expect(sentEmails.length).toBe(0);
       done();
     });
   });
@@ -95,7 +95,7 @@ describe('job: send email', function () {
     };
     sendEmailJobHandler(job, function (err?: Error | null) {
       if (err) return done(err);
-      sentEmails.length.should.equal(1);
+      expect(sentEmails.length).toBe(1);
       const sentEmail = sentEmails[0];
       assert.ok(sentEmail);
       assert.equal(sentEmail.data.subject, job.attrs.data.subject);

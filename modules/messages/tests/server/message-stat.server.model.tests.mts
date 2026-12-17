@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import type {
@@ -64,14 +64,14 @@ describe('MessageStats Model', function () {
       firstMessageCreated: message.created,
       firstMessageLength: message.content!.length,
     });
-    messageStat.should.have.property('_id');
-    messageStat.should.have.property('firstMessageUserFrom');
-    messageStat.should.have.property('firstMessageUserTo');
-    messageStat.should.have.property('firstMessageCreated');
-    messageStat.should.have.property('firstMessageLength');
-    messageStat.should.have.property('firstReplyCreated', null);
-    messageStat.should.have.property('firstReplyLength', null);
-    messageStat.should.have.property('timeToFirstReply', null);
+    expect(messageStat).toHaveProperty('_id');
+    expect(messageStat).toHaveProperty('firstMessageUserFrom');
+    expect(messageStat).toHaveProperty('firstMessageUserTo');
+    expect(messageStat).toHaveProperty('firstMessageCreated');
+    expect(messageStat).toHaveProperty('firstMessageLength');
+    expect(messageStat).toHaveProperty('firstReplyCreated', null);
+    expect(messageStat).toHaveProperty('firstReplyLength', null);
+    expect(messageStat).toHaveProperty('timeToFirstReply', null);
   });
   // the expected fields:
   // firstMessageUserFrom: id of the first sender
@@ -92,7 +92,6 @@ describe('MessageStats Model', function () {
     messageStat
       .save()
       .then(() => {
-        should.not.exist(null);
         return done();
       })
       .catch(done);

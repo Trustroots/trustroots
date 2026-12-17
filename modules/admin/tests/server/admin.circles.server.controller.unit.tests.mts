@@ -1,3 +1,8 @@
+import { expect, vi, type Mock } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+} from '../../../../testutils/server/mocks.mts';
 import assert from 'assert';
 import mongoose from 'mongoose';
 import realFs from 'node:fs';
@@ -7,9 +12,8 @@ import os from 'node:os';
 import path from 'node:path';
 import realSharp from 'sharp';
 import { default as urlslugs } from '../../../../config/lib/mongoose-url-slugs.mts';
-import sinon from 'sinon';
 import mockModule from '../../../../testutils/server/mock-module.mts';
-type Stub = import('sinon').SinonStub;
+type Stub = Mock;
 type CircleFields = Partial<
   import('../../../../testutils/server/model-contracts.mts').TribeRecord
 > & { _id: string };
@@ -73,7 +77,7 @@ describe('Admin circles controller', () => {
   const missing = Object.assign(new Error('Missing'), { code: 'ENOENT' });
 
   afterEach(() => {
-    sinon.restore();
+    restoreMocks();
   });
 
   beforeEach(async () => {
@@ -82,54 +86,54 @@ describe('Admin circles controller', () => {
       slug: 'walkers',
       image: false,
       public: false,
-      save: sinon.stub(),
-      validate: sinon.stub().resolves(),
+      save: vi.fn(),
+      validate: vi.fn().mockResolvedValue(undefined),
       toJSON: () => ({ ...circle }),
     };
-    circle.save.resolves(circle);
+    circle.save.mockResolvedValue(circle);
     Tribe = Object.assign(
-      sinon.stub().callsFake((data: Partial<CircleFields>) => {
+      vi.fn(function (data: Partial<CircleFields>) {
         Object.assign(circle, data);
         return circle;
       }),
       {
-        find: sinon.stub(),
-        findById: sinon.stub(),
-        findByIdAndDelete: sinon.stub(),
+        find: vi.fn(),
+        findById: vi.fn(),
+        findByIdAndDelete: vi.fn(),
       },
     );
     query = {
-      select: sinon.stub().returnsThis(),
-      sort: sinon.stub().returnsThis(),
-      exec: sinon.stub().resolves(circle),
+      select: vi.fn().mockReturnThis(),
+      sort: vi.fn().mockReturnThis(),
+      exec: vi.fn().mockResolvedValue(circle),
     };
-    Tribe.find = sinon.stub().returns(query);
-    Tribe.findById = sinon.stub().returns(query);
-    Tribe.findByIdAndDelete = sinon.stub().resolves();
+    Tribe.find = vi.fn().mockReturnValue(query);
+    Tribe.findById = vi.fn().mockReturnValue(query);
+    Tribe.findByIdAndDelete = vi.fn().mockResolvedValue(undefined);
     lockHandle = {
-      writeFile: sinon.stub().resolves(),
-      close: sinon.stub().resolves(),
+      writeFile: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn().mockResolvedValue(undefined),
     };
     fs = {
-      mkdir: sinon.stub().resolves(),
-      chmod: sinon.stub().resolves(),
-      open: sinon.stub().resolves(lockHandle),
-      rename: sinon.stub().resolves(),
-      rm: sinon.stub().resolves(),
-      stat: sinon.stub().resolves({ mtimeMs: 0 }),
+      mkdir: vi.fn().mockResolvedValue(undefined),
+      chmod: vi.fn().mockResolvedValue(undefined),
+      open: vi.fn().mockResolvedValue(lockHandle),
+      rename: vi.fn().mockResolvedValue(undefined),
+      rm: vi.fn().mockResolvedValue(undefined),
+      stat: vi.fn().mockResolvedValue({ mtimeMs: 0 }),
     };
     image = {
-      metadata: sinon.stub().resolves({ width: 8, height: 8 }),
-      rotate: sinon.stub().returnsThis(),
-      jpeg: sinon.stub().returnsThis(),
-      webp: sinon.stub().returnsThis(),
-      resize: sinon.stub().returnsThis(),
-      toFile: sinon.stub().resolves(),
+      metadata: vi.fn().mockResolvedValue({ width: 8, height: 8 }),
+      rotate: vi.fn().mockReturnThis(),
+      jpeg: vi.fn().mockReturnThis(),
+      webp: vi.fn().mockReturnThis(),
+      resize: vi.fn().mockReturnThis(),
+      toFile: vi.fn().mockResolvedValue(undefined),
     };
-    sharp = sinon.stub().returns(image);
-    uploadFile = sinon.stub();
-    findOrganisers = sinon.stub();
-    countOrganisers = sinon.stub();
+    sharp = vi.fn().mockReturnValue(image);
+    uploadFile = vi.fn();
+    findOrganisers = vi.fn();
+    countOrganisers = vi.fn();
     config = { circleImagesDir: '/circle-images' };
     controller = (
       await mockModule<{ default: Controller }>(
@@ -160,17 +164,21 @@ describe('Admin circles controller', () => {
   });
 
   it('lists the catalogue sorted by label', async () => {
-    query.exec.resolves([circle]);
+    query.exec.mockResolvedValue([circle]);
     await controller.list({}, res);
     assert.deepStrictEqual(res.body, [circle]);
-    sinon.assert.calledWith(query.sort, { label: 1 });
-    sinon.assert.calledOnce(query.select);
+    expect(query.sort.mock.calls.map(args => args.slice(0, 1))).toContainEqual([
+      { label: 1 },
+    ]);
+    expect(query.select).toHaveBeenCalledTimes(1);
   });
 
   it('reads an existing circle', async () => {
     await controller.get({ params: { circle: 'circle-1' } }, res);
     assert.strictEqual(res.body, circle);
-    sinon.assert.calledWith(Tribe.findById, 'circle-1');
+    expect(
+      Tribe.findById.mock.calls.map(args => args.slice(0, 1)),
+    ).toContainEqual(['circle-1']);
   });
 
   it('resolves current organiser details and retains deleted assignments', async () => {
@@ -182,9 +190,9 @@ describe('Admin circles controller', () => {
       organiserIds: undefined,
       toJSON: () => ({ label: 'Unassigned' }),
     };
-    query.exec.resolves([circle, unassigned]);
-    const select = sinon.stub().returnsThis();
-    findOrganisers.returns({
+    query.exec.mockResolvedValue([circle, unassigned]);
+    const select = vi.fn().mockReturnThis();
+    findOrganisers.mockReturnValue({
       select,
       lean: () => ({
         exec: async () => [
@@ -197,10 +205,10 @@ describe('Admin circles controller', () => {
       }),
     });
     await controller.list({}, res);
-    sinon.assert.calledOnceWithExactly(findOrganisers, {
+    expect(findOrganisers).toHaveBeenCalledExactlyOnceWith({
       _id: { $in: [String(existing), String(deleted)] },
     });
-    sinon.assert.calledOnceWithExactly(select, 'username displayName');
+    expect(select).toHaveBeenCalledExactlyOnceWith('username displayName');
     const result = res.body as unknown as { organisers: unknown[] }[];
     assert.deepStrictEqual(result[0].organisers, [
       {
@@ -215,14 +223,14 @@ describe('Admin circles controller', () => {
 
   it('checks and saves organiser assignments when creating a circle', async () => {
     const organiser = new mongoose.Types.ObjectId();
-    countOrganisers.returns({ exec: async () => 1 });
+    countOrganisers.mockReturnValue({ exec: async () => 1 });
     await controller.create(
       { body: { label: 'Walkers', organiserIds: [String(organiser)] } },
       res,
     );
     assert.strictEqual(res.statusCode, 201);
     assert.deepStrictEqual(res.body.organiserIds, [organiser]);
-    sinon.assert.calledOnceWithExactly(countOrganisers, {
+    expect(countOrganisers).toHaveBeenCalledExactlyOnceWith({
       _id: { $in: [String(organiser)] },
     });
   });
@@ -236,16 +244,16 @@ describe('Admin circles controller', () => {
       organiserIds: JSON.stringify([String(existing), String(added)]),
     };
     const request = { params: { circle: 'circle-1' }, body };
-    countOrganisers.returns({ exec: async () => 1 });
+    countOrganisers.mockReturnValue({ exec: async () => 1 });
     await controller.update(request, res);
     assert.deepStrictEqual(res.body.organiserIds, [existing, added]);
-    sinon.assert.calledWithExactly(countOrganisers, {
+    expect(countOrganisers).toHaveBeenCalledWith({
       _id: { $in: [String(added)] },
     });
 
-    countOrganisers.returns({ exec: async () => 0 });
+    countOrganisers.mockReturnValue({ exec: async () => 0 });
     const malformed = 'Enter valid organiser IDs.';
-    countOrganisers.resetHistory();
+    countOrganisers.mockClear();
     const invalidJson = response();
     await controller.update(
       { ...request, body: { ...body, organiserIds: '{' } },
@@ -272,7 +280,7 @@ describe('Admin circles controller', () => {
       assert.strictEqual(invalid.statusCode, 400);
       assert.strictEqual(invalid.body.message, malformed);
     }
-    sinon.assert.notCalled(countOrganisers);
+    expect(countOrganisers).not.toHaveBeenCalled();
 
     const duplicate = response();
     await controller.update(
@@ -309,12 +317,12 @@ describe('Admin circles controller', () => {
       res,
     );
     assert.deepStrictEqual(res.body.organiserIds, []);
-    sinon.assert.calledTwice(circle.save);
+    expect(circle.save).toHaveBeenCalledTimes(2);
   });
 
   for (const method of ['get', 'update'] as const) {
     it(`${method} returns 404 for an absent circle`, async () => {
-      query.exec.resolves(null);
+      query.exec.mockResolvedValue(null);
       await controller[method]({ params: { circle: 'missing' } }, res);
       assert.strictEqual(res.statusCode, 404);
       assert.strictEqual(res.body.message, 'Circle not found.');
@@ -323,7 +331,7 @@ describe('Admin circles controller', () => {
 
   for (const method of ['list', 'get', 'update'] as const) {
     it(`${method} reports database errors`, async () => {
-      query.exec.rejects(failure);
+      query.exec.mockRejectedValue(failure);
       await controller[method]({ params: { circle: 'circle-1' } }, res);
       assert.strictEqual(res.statusCode, 400);
       assert.strictEqual(res.body.message, failure.message);
@@ -353,7 +361,7 @@ describe('Admin circles controller', () => {
       assert.strictEqual(res.body.public, expected);
       assert.strictEqual(res.body.attribution, undefined);
       assert.strictEqual(res.body.attribution_url, undefined);
-      sinon.assert.notCalled(sharp);
+      expect(sharp).not.toHaveBeenCalled();
     });
   }
 
@@ -386,54 +394,67 @@ describe('Admin circles controller', () => {
         res,
       );
       assert.strictEqual(res.body.image, true);
-      sinon.assert.calledOnce(circle.save);
-      sinon.assert.calledWith(
-        fs.mkdir,
-        sinon.match(/\/circle-images\/\.staging-walkers-[^/]+\/variants$/),
-        sinon.match({ recursive: true }),
-      );
-      sinon.assert.calledWith(image.toFile, sinon.match(/\/canonical\.jpg$/));
+      expect(circle.save).toHaveBeenCalledTimes(1);
+      expect(fs.mkdir.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+        expect.stringMatching(
+          /\/circle-images\/\.staging-walkers-[^/]+\/variants$/,
+        ),
+        expect.objectContaining({ recursive: true }),
+      ]);
+      expect(
+        image.toFile.mock.calls.map(args => args.slice(0, 1)),
+      ).toContainEqual([expect.stringMatching(/\/canonical\.jpg$/)]);
       for (const size of ['120x120', '742x496', '906x240', '1400x900']) {
         for (const ext of ['jpg', 'webp'])
-          sinon.assert.calledWith(
-            image.toFile,
-            sinon.match(new RegExp(`/variants/${size}\\.${ext}$`)),
-          );
+          expect(
+            image.toFile.mock.calls.map(args => args.slice(0, 1)),
+          ).toContainEqual([
+            expect.stringMatching(new RegExp(`/variants/${size}\\.${ext}$`)),
+          ]);
       }
-      sinon.assert.calledWith(
-        fs.rename,
-        sinon.match(/\/canonical\.jpg$/),
-        '/circle-images/walkers.jpg',
+      expect(fs.rename.mock.calls.map(args => args.slice(0, 2))).toContainEqual(
+        [
+          expect.stringMatching(/\/canonical\.jpg$/),
+          '/circle-images/walkers.jpg',
+        ],
       );
-      sinon.assert.calledWith(
-        fs.rename,
-        sinon.match(/\/variants$/),
-        '/circle-images/walkers',
+      expect(fs.rename.mock.calls.map(args => args.slice(0, 2))).toContainEqual(
+        [expect.stringMatching(/\/variants$/), '/circle-images/walkers'],
       );
-      sinon.assert.calledWith(image.rotate);
-      sinon.assert.calledWith(sharp, '/upload.png', {
-        animated: false,
-        limitInputPixels: 50_000_000,
-      });
-      sinon.assert.calledWith(
-        fs.open,
+      expect(
+        image.rotate.mock.calls.map(args => args.slice(0, 0)),
+      ).toContainEqual([]);
+      expect(sharp.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+        '/upload.png',
+        {
+          animated: false,
+          limitInputPixels: 50_000_000,
+        },
+      ]);
+      expect(fs.open.mock.calls.map(args => args.slice(0, 3))).toContainEqual([
         '/circle-images/.staging-lock-walkers',
         'wx',
         0o600,
-      );
-      sinon.assert.calledWith(fs.rm, '/circle-images/.staging-lock-walkers', {
-        recursive: true,
-        force: true,
-      });
-      sinon.assert.calledWith(fs.rm, '/upload.png', {
-        recursive: true,
-        force: true,
-      });
+      ]);
+      expect(fs.rm.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+        '/circle-images/.staging-lock-walkers',
+        {
+          recursive: true,
+          force: true,
+        },
+      ]);
+      expect(fs.rm.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+        '/upload.png',
+        {
+          recursive: true,
+          force: true,
+        },
+      ]);
     });
   }
 
   it('explains how to correct an unsupported or corrupt image upload', async () => {
-    image.metadata.callsFake(() =>
+    image.metadata.mockImplementation(() =>
       Promise.reject('Input file contains unsupported image format'),
     );
     await controller.create(
@@ -443,27 +464,29 @@ describe('Admin circles controller', () => {
     assert.strictEqual(res.statusCode, 400);
     assert.match(res.body.message || '', /valid JPEG, PNG, or GIF/i);
     assert.match(res.body.message || '', /50 million pixels/i);
-    sinon.assert.notCalled(circle.save);
-    sinon.assert.notCalled(fs.rename);
+    expect(circle.save).not.toHaveBeenCalled();
+    expect(fs.rename).not.toHaveBeenCalled();
   });
 
   it('keeps unexpected image metadata failures generic and creates no staging files', async () => {
-    image.metadata.rejects(failure);
+    image.metadata.mockRejectedValue(failure);
     await controller.create(
       { body: { label: 'Walkers' }, file: { path: '/upload.png' } },
       res,
     );
     assert.strictEqual(res.statusCode, 400);
     assert.strictEqual(res.body.message, failure.message);
-    sinon.assert.notCalled(circle.save);
-    sinon.assert.calledOnceWithExactly(fs.mkdir, '/circle-images', {
+    expect(circle.save).not.toHaveBeenCalled();
+    expect(fs.mkdir).toHaveBeenCalledExactlyOnceWith('/circle-images', {
       recursive: true,
     });
-    sinon.assert.notCalled(fs.rename);
+    expect(fs.rename).not.toHaveBeenCalled();
   });
 
   it('converts decoder failures during canonical output into an image error', async () => {
-    image.toFile.rejects(new Error('Input buffer has corrupt header'));
+    image.toFile.mockRejectedValue(
+      new Error('Input buffer has corrupt header'),
+    );
     await controller.create(
       { body: { label: 'Walkers' }, file: { path: '/corrupt.png' } },
       res,
@@ -471,34 +494,37 @@ describe('Admin circles controller', () => {
     assert.strictEqual(res.statusCode, 400);
     assert.match(res.body.message || '', /valid JPEG, PNG, or GIF/i);
     assert.match(res.body.message || '', /50 million pixels/i);
-    sinon.assert.notCalled(circle.save);
-    sinon.assert.notCalled(fs.rename);
+    expect(circle.save).not.toHaveBeenCalled();
+    expect(fs.rename).not.toHaveBeenCalled();
   });
 
   it('rejects images whose dimensions exceed the pixel limit before publication', async () => {
-    image.metadata.resolves({ width: 7100, height: 7100 });
+    image.metadata.mockResolvedValue({ width: 7100, height: 7100 });
     await controller.create(
       { body: { label: 'Walkers' }, file: { path: '/large.png' } },
       res,
     );
     assert.strictEqual(res.statusCode, 400);
     assert.match(res.body.message || '', /50 million pixels/i);
-    sinon.assert.notCalled(circle.save);
-    sinon.assert.notCalled(fs.rename);
+    expect(circle.save).not.toHaveBeenCalled();
+    expect(fs.rename).not.toHaveBeenCalled();
   });
 
   it('continues to bounded decoding when metadata does not report dimensions', async () => {
-    image.metadata.resolves({});
+    image.metadata.mockResolvedValue({});
     await controller.create(
       { body: { label: 'Walkers' }, file: { path: '/upload.png' } },
       res,
     );
     assert.strictEqual(res.statusCode, 201);
     assert.strictEqual(res.body.image, true);
-    sinon.assert.calledWith(sharp, '/upload.png', {
-      animated: false,
-      limitInputPixels: 50_000_000,
-    });
+    expect(sharp.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+      '/upload.png',
+      {
+        animated: false,
+        limitInputPixels: 50_000_000,
+      },
+    ]);
   });
 
   it('publishes real image variants with web-server traversal permissions', async () => {
@@ -507,11 +533,11 @@ describe('Admin circles controller', () => {
     );
     config.circleImagesDir = directory;
     for (const name of Object.keys(fs) as Array<keyof FileSystem>) {
-      fs[name].callsFake((...args: unknown[]) =>
+      fs[name].mockImplementation((...args: unknown[]) =>
         Reflect.apply(realFs.promises[name], realFs.promises, args),
       );
     }
-    sharp.callsFake(realSharp);
+    sharp.mockImplementation(realSharp);
     const upload = path.join(directory, 'upload.png');
     try {
       await realSharp({
@@ -549,11 +575,11 @@ describe('Admin circles controller', () => {
     const directory = path.join(parent, 'uploads-circle');
     config.circleImagesDir = directory;
     for (const name of Object.keys(fs) as Array<keyof FileSystem>) {
-      fs[name].callsFake((...args: unknown[]) =>
+      fs[name].mockImplementation((...args: unknown[]) =>
         Reflect.apply(realFs.promises[name], realFs.promises, args),
       );
     }
-    sharp.callsFake(realSharp);
+    sharp.mockImplementation(realSharp);
     const upload = path.join(parent, 'upload.png');
     try {
       await realSharp({
@@ -588,35 +614,38 @@ describe('Admin circles controller', () => {
       mongoose.model('AdminCircleCollisionProbe', schema);
     const available = Probe.find();
     const occupied = Probe.find();
-    sinon.stub(available, 'exec').resolves([]);
-    sinon.stub(occupied, 'exec').resolves([{ get: () => 'walkers' }]);
-    const find = sinon.stub(Probe, 'find');
-    find.onFirstCall().returns(available);
+    stubMethod(available, 'exec').mockResolvedValue([]);
+    stubMethod(occupied, 'exec').mockResolvedValue([{ get: () => 'walkers' }]);
+    const find = stubMethod(Probe, 'find');
+    find.mockReturnValueOnce(available);
     // A competing create commits after initial validation. A second validation
     // would silently choose walkers-2, after publishing this upload at walkers.
-    find.returns(occupied);
+    find.mockReturnValue(occupied);
     const duplicate = Object.assign(new Error('Duplicate slug'), {
       code: 11000,
     });
-    const insert = sinon.stub(Probe.collection, 'insertOne').rejects(duplicate);
-    Tribe.callsFake(data => new Probe(data));
+    const insert = stubMethod(Probe.collection, 'insertOne').mockRejectedValue(
+      duplicate,
+    );
+    Tribe.mockImplementation(function (data) {
+      return new Probe(data);
+    });
     await controller.create(
       { body: { label: 'Walkers!' }, file: { path: '/upload.png' } },
       res,
     );
     assert.strictEqual(res.statusCode, 400);
-    sinon.assert.calledOnce(find);
-    sinon.assert.calledOnce(insert);
-    assert.strictEqual(insert.firstCall.args[0].slug, 'walkers');
-    sinon.assert.calledWith(
-      fs.rename,
-      sinon.match(/previous-variants$/),
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledTimes(1);
+    assert.strictEqual(insert.mock.calls[0][0].slug, 'walkers');
+    expect(fs.rename.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+      expect.stringMatching(/previous-variants$/),
       '/circle-images/walkers',
-    );
+    ]);
   });
 
   it('keeps existing images when setting publication permissions fails', async () => {
-    fs.chmod.rejects(failure);
+    fs.chmod.mockRejectedValue(failure);
     await controller.update(
       {
         params: { circle: 'circle-1' },
@@ -626,29 +655,32 @@ describe('Admin circles controller', () => {
       res,
     );
     assert.strictEqual(res.statusCode, 400);
-    sinon.assert.notCalled(circle.save);
-    sinon.assert.notCalled(fs.rename);
+    expect(circle.save).not.toHaveBeenCalled();
+    expect(fs.rename).not.toHaveBeenCalled();
   });
 
   it('reports validation failures before any circle is saved', async () => {
-    circle.save.rejects(failure);
+    circle.save.mockRejectedValue(failure);
     await controller.create({ body: {} }, res);
     assert.strictEqual(res.statusCode, 400);
-    sinon.assert.notCalled(Tribe.findByIdAndDelete);
+    expect(Tribe.findByIdAndDelete).not.toHaveBeenCalled();
   });
 
   it('cleans failed uploads even before the first save', async () => {
-    circle.save.rejects(failure);
+    circle.save.mockRejectedValue(failure);
     await controller.create({ body: {}, file: { path: '/upload.png' } }, res);
     assert.strictEqual(res.statusCode, 400);
-    sinon.assert.calledWith(fs.rm, '/upload.png', {
-      recursive: true,
-      force: true,
-    });
+    expect(fs.rm.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+      '/upload.png',
+      {
+        recursive: true,
+        force: true,
+      },
+    ]);
   });
 
   it('leaves existing assets in place when image generation fails', async () => {
-    image.toFile.rejects(failure);
+    image.toFile.mockRejectedValue(failure);
     await controller.create(
       {
         body: { label: 'Walkers', color: '1e3a8a' },
@@ -658,30 +690,33 @@ describe('Admin circles controller', () => {
     );
     assert.strictEqual(res.statusCode, 400);
     assert.strictEqual(res.body.message, failure.message);
-    sinon.assert.notCalled(circle.save);
-    sinon.assert.notCalled(Tribe.findByIdAndDelete);
-    sinon.assert.notCalled(fs.rename);
-    sinon.assert.calledWith(fs.rm, sinon.match(/\/\.staging-walkers-/), {
-      recursive: true,
-      force: true,
-    });
+    expect(circle.save).not.toHaveBeenCalled();
+    expect(Tribe.findByIdAndDelete).not.toHaveBeenCalled();
+    expect(fs.rename).not.toHaveBeenCalled();
+    expect(fs.rm.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+      expect.stringMatching(/\/\.staging-walkers-/),
+      {
+        recursive: true,
+        force: true,
+      },
+    ]);
   });
 
   it('cleans an upload when the update target is absent', async () => {
-    query.exec.resolves(null);
+    query.exec.mockResolvedValue(null);
     await controller.update({ params: {}, file: { path: '/upload.png' } }, res);
     assert.strictEqual(res.statusCode, 404);
-    sinon.assert.calledOnce(fs.rm);
+    expect(fs.rm).toHaveBeenCalledTimes(1);
   });
 
   it('ignores missing temporary uploads during cleanup', async () => {
-    fs.rm.rejects(missing);
+    fs.rm.mockRejectedValue(missing);
     await controller.create({ body: {}, file: { path: '/upload.png' } }, res);
     assert.strictEqual(res.statusCode, 201);
   });
 
   it('surfaces unexpected cleanup failures', async () => {
-    fs.rm.rejects(failure);
+    fs.rm.mockRejectedValue(failure);
     await assert.rejects(
       controller.update(
         { params: {}, body: {}, file: { path: '/upload.png' } },
@@ -693,24 +728,24 @@ describe('Admin circles controller', () => {
 
   it('keeps image files on the original slug when a save changes it', async () => {
     circle.image = true;
-    circle.save.callsFake(async () => {
+    circle.save.mockImplementation(async () => {
       circle.slug = 'renamed';
       return circle;
     });
     await controller.update({ params: {}, body: {} }, res);
     assert.strictEqual(res.statusCode, 200);
-    sinon.assert.notCalled(fs.rename);
-    sinon.assert.notCalled(fs.open);
+    expect(fs.rename).not.toHaveBeenCalled();
+    expect(fs.open).not.toHaveBeenCalled();
   });
 
   it('passes JSON requests through the upload middleware', () => {
-    const next = sinon.spy();
+    const next = vi.fn();
     const req = Object.assign(new IncomingMessage(new Socket()), {
       is: () => false,
     });
     controller.processImageUpload(req, res, next);
-    sinon.assert.calledOnce(next);
-    sinon.assert.notCalled(uploadFile);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(uploadFile).not.toHaveBeenCalled();
   });
 
   it('rejects a non-hexadecimal colour before saving or processing', async () => {
@@ -719,8 +754,8 @@ describe('Admin circles controller', () => {
       assert.strictEqual(res.statusCode, 400);
       assert.strictEqual(res.body.message, 'Please choose a valid colour.');
     }
-    sinon.assert.notCalled(circle.save);
-    sinon.assert.notCalled(sharp);
+    expect(circle.save).not.toHaveBeenCalled();
+    expect(sharp).not.toHaveBeenCalled();
   });
 
   it('rejects an oversized or non-text description before saving', async () => {
@@ -735,7 +770,7 @@ describe('Admin circles controller', () => {
         'Please keep the description under 4000 characters.',
       );
     }
-    sinon.assert.notCalled(circle.save);
+    expect(circle.save).not.toHaveBeenCalled();
   });
 
   it('keeps the stored colour when the submitted colour is blank', async () => {
@@ -767,8 +802,8 @@ describe('Admin circles controller', () => {
         res.body.message,
         'Circle slug is not safe for image storage.',
       );
-      sinon.assert.notCalled(sharp);
-      sinon.assert.notCalled(circle.save);
+      expect(sharp).not.toHaveBeenCalled();
+      expect(circle.save).not.toHaveBeenCalled();
     });
   }
 
@@ -799,10 +834,10 @@ describe('Admin circles controller', () => {
       image: false,
       slug: 'walkers',
     });
-    stored.save = sinon.stub().resolves(stored);
-    stored.validate = sinon.stub().resolves();
+    stored.save = vi.fn().mockResolvedValue(stored);
+    stored.validate = vi.fn().mockResolvedValue(undefined);
     stored.toJSON = () => stored.toObject();
-    query.exec.resolves(stored);
+    query.exec.mockResolvedValue(stored);
     await controller.update(
       {
         params: { circle: 'circle-1' },
@@ -827,7 +862,7 @@ describe('Admin circles controller', () => {
 
   it('restores the previous image when saving fails after processing', async () => {
     circle.image = true;
-    circle.save.rejects(failure);
+    circle.save.mockRejectedValue(failure);
     await controller.update(
       {
         params: { circle: 'circle-1' },
@@ -837,20 +872,18 @@ describe('Admin circles controller', () => {
       res,
     );
     assert.strictEqual(res.statusCode, 400);
-    sinon.assert.calledWith(
-      fs.rename,
-      sinon.match(/previous-canonical\.jpg$/),
+    expect(fs.rename.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+      expect.stringMatching(/previous-canonical\.jpg$/),
       '/circle-images/walkers.jpg',
-    );
-    sinon.assert.calledWith(
-      fs.rename,
-      sinon.match(/previous-variants$/),
+    ]);
+    expect(fs.rename.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+      expect.stringMatching(/previous-variants$/),
       '/circle-images/walkers',
-    );
+    ]);
   });
 
   it('publishes generated images when no previous files exist', async () => {
-    fs.rename.callsFake(async (_from: string, to: string) => {
+    fs.rename.mockImplementation(async (_from: string, to: string) => {
       if (String(to).includes('previous-')) throw missing;
     });
     await controller.create(
@@ -861,15 +894,14 @@ describe('Admin circles controller', () => {
       res,
     );
     assert.strictEqual(res.statusCode, 201);
-    sinon.assert.calledWith(
-      fs.rename,
-      sinon.match(/\/canonical\.jpg$/),
+    expect(fs.rename.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+      expect.stringMatching(/\/canonical\.jpg$/),
       '/circle-images/walkers.jpg',
-    );
+    ]);
   });
 
   it('restores previous files when publication fails', async () => {
-    fs.rename.callsFake(async (from: string, to: string) => {
+    fs.rename.mockImplementation(async (from: string, to: string) => {
       if (
         String(from).endsWith('/variants') &&
         to === '/circle-images/walkers'
@@ -885,16 +917,15 @@ describe('Admin circles controller', () => {
       res,
     );
     assert.strictEqual(res.statusCode, 400);
-    sinon.assert.notCalled(circle.save);
-    sinon.assert.calledWith(
-      fs.rename,
-      sinon.match(/previous-canonical\.jpg$/),
+    expect(circle.save).not.toHaveBeenCalled();
+    expect(fs.rename.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+      expect.stringMatching(/previous-canonical\.jpg$/),
       '/circle-images/walkers.jpg',
-    );
+    ]);
   });
 
   it('restores a moved canonical image when variant backup fails', async () => {
-    fs.rename.callsFake(async (_from: string, to: string) => {
+    fs.rename.mockImplementation(async (_from: string, to: string) => {
       if (String(to).endsWith('previous-variants')) throw failure;
     });
     await controller.create(
@@ -905,16 +936,15 @@ describe('Admin circles controller', () => {
       res,
     );
     assert.strictEqual(res.statusCode, 400);
-    sinon.assert.notCalled(circle.save);
-    sinon.assert.calledWith(
-      fs.rename,
-      sinon.match(/previous-canonical\.jpg$/),
+    expect(circle.save).not.toHaveBeenCalled();
+    expect(fs.rename.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+      expect.stringMatching(/previous-canonical\.jpg$/),
       '/circle-images/walkers.jpg',
-    );
+    ]);
   });
 
   it('discards a failed publication when the circle has no previous files', async () => {
-    fs.rename.callsFake(async (from: string, to: string) => {
+    fs.rename.mockImplementation(async (from: string, to: string) => {
       if (String(to).includes('previous-')) throw missing;
       if (
         String(from).endsWith('/variants') &&
@@ -931,15 +961,15 @@ describe('Admin circles controller', () => {
       res,
     );
     assert.strictEqual(res.statusCode, 400);
-    sinon.assert.notCalled(circle.save);
+    expect(circle.save).not.toHaveBeenCalled();
   });
 
   const busy = Object.assign(new Error('busy'), { code: 'EEXIST' });
 
   it('waits while another update holds the image lock', async () => {
-    fs.open.onCall(0).rejects(busy);
-    fs.open.onCall(1).resolves(lockHandle);
-    fs.stat.resolves({ mtimeMs: Date.now() });
+    fs.open.mockRejectedValueOnce(busy);
+    fs.open.mockResolvedValueOnce(lockHandle);
+    fs.stat.mockResolvedValue({ mtimeMs: Date.now() });
     await controller.update(
       {
         params: { circle: 'circle-1' },
@@ -949,13 +979,13 @@ describe('Admin circles controller', () => {
       res,
     );
     assert.strictEqual(res.statusCode, 200);
-    sinon.assert.calledTwice(fs.open);
+    expect(fs.open).toHaveBeenCalledTimes(2);
   });
 
   it('replaces a stale image lock', async () => {
-    fs.open.onCall(0).rejects(busy);
-    fs.open.onCall(1).resolves(lockHandle);
-    fs.stat.resolves({ mtimeMs: Date.now() - 130_000 });
+    fs.open.mockRejectedValueOnce(busy);
+    fs.open.mockResolvedValueOnce(lockHandle);
+    fs.stat.mockResolvedValue({ mtimeMs: Date.now() - 130_000 });
     await controller.update(
       {
         params: { circle: 'circle-1' },
@@ -965,16 +995,19 @@ describe('Admin circles controller', () => {
       res,
     );
     assert.strictEqual(res.statusCode, 200);
-    sinon.assert.calledWith(fs.rm, '/circle-images/.staging-lock-walkers', {
-      recursive: true,
-      force: true,
-    });
+    expect(fs.rm.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+      '/circle-images/.staging-lock-walkers',
+      {
+        recursive: true,
+        force: true,
+      },
+    ]);
   });
 
   it('retries when the image lock disappears while waiting', async () => {
-    fs.open.onCall(0).rejects(busy);
-    fs.open.onCall(1).resolves(lockHandle);
-    fs.stat.rejects(missing);
+    fs.open.mockRejectedValueOnce(busy);
+    fs.open.mockResolvedValueOnce(lockHandle);
+    fs.stat.mockRejectedValue(missing);
     await controller.update(
       {
         params: { circle: 'circle-1' },
@@ -984,12 +1017,12 @@ describe('Admin circles controller', () => {
       res,
     );
     assert.strictEqual(res.statusCode, 200);
-    sinon.assert.calledTwice(fs.open);
+    expect(fs.open).toHaveBeenCalledTimes(2);
   });
 
   it('reports an image-lock status failure', async () => {
-    fs.open.rejects(busy);
-    fs.stat.rejects(failure);
+    fs.open.mockRejectedValue(busy);
+    fs.stat.mockRejectedValue(failure);
     await controller.update(
       {
         params: { circle: 'circle-1' },
@@ -1000,11 +1033,11 @@ describe('Admin circles controller', () => {
     );
     assert.strictEqual(res.statusCode, 400);
     assert.strictEqual(res.body.message, failure.message);
-    sinon.assert.notCalled(sharp);
+    expect(sharp).not.toHaveBeenCalled();
   });
 
   it('reports a failure to create the image lock', async () => {
-    fs.open.rejects(failure);
+    fs.open.mockRejectedValue(failure);
     await controller.update(
       {
         params: { circle: 'circle-1' },
@@ -1015,13 +1048,13 @@ describe('Admin circles controller', () => {
     );
     assert.strictEqual(res.statusCode, 400);
     assert.strictEqual(res.body.message, failure.message);
-    sinon.assert.notCalled(sharp);
+    expect(sharp).not.toHaveBeenCalled();
   });
 
   it('stops waiting when an image update stays locked', async () => {
-    const clock = sinon.useFakeTimers({ now: 1_000_000 });
-    fs.open.rejects(busy);
-    fs.stat.resolves({ mtimeMs: 1_000_000 });
+    const clock = vi.useFakeTimers({ now: 1_000_000 });
+    fs.open.mockRejectedValue(busy);
+    fs.stat.mockResolvedValue({ mtimeMs: 1_000_000 });
     const pending = controller.update(
       {
         params: { circle: 'circle-1' },
@@ -1030,30 +1063,31 @@ describe('Admin circles controller', () => {
       },
       res,
     );
-    await clock.tickAsync(31_000);
+    await clock.advanceTimersByTimeAsync(31_000);
     await pending;
     assert.strictEqual(res.statusCode, 400);
     assert.strictEqual(
       res.body.message,
       'Another update of this circle image is in progress.',
     );
-    sinon.assert.notCalled(sharp);
+    expect(sharp).not.toHaveBeenCalled();
   });
 
   it('validates multipart images through the shared upload handler', () => {
     const req = Object.assign(new IncomingMessage(new Socket()), {
-      is: sinon.stub().returns(true),
+      is: vi.fn().mockReturnValue(true),
     });
-    const next = sinon.spy();
+    const next = vi.fn();
     controller.processImageUpload(req, res, next);
-    sinon.assert.calledWith(req.is, 'multipart/form-data');
-    sinon.assert.calledWith(
-      uploadFile,
+    expect(req.is.mock.calls.map(args => args.slice(0, 1))).toContainEqual([
+      'multipart/form-data',
+    ]);
+    expect(uploadFile.mock.calls.map(args => args.slice(0, 5))).toContainEqual([
       ['image/gif', 'image/jpeg', 'image/jpg', 'image/png'],
       'image',
       req,
       res,
       next,
-    );
+    ]);
   });
 });

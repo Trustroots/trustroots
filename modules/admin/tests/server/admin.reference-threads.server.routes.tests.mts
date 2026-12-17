@@ -1,8 +1,8 @@
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import 'should';
 
 const ReferenceThread =
   mongoose.model<
@@ -58,7 +58,7 @@ describe('Admin Reference thread CRUD tests', () => {
       const { body } = await agent
         .get('/api/admin/reference-threads')
         .expect(403);
-      body.message.should.equal('Forbidden.');
+      expect(body.message).toBe('Forbidden.');
     });
     describe('As authenticated user...', () => {
       afterEach(async () => {
@@ -69,7 +69,7 @@ describe('Admin Reference thread CRUD tests', () => {
         const { body } = await agent
           .get('/api/admin/reference-threads')
           .expect(403);
-        body.message.should.equal('Forbidden.');
+        expect(body.message).toBe('Forbidden.');
       });
       it('admin users should be allowed to read reference threads', async () => {
         await utils.signIn(_users[0], agent);
@@ -78,10 +78,10 @@ describe('Admin Reference thread CRUD tests', () => {
           .expect(200);
 
         // Should contain only "no" references
-        body.items.length.should.equal(2);
-        body.items[0].reference.should.equal('no');
-        body.topNegativeRecipients.length.should.equal(1);
-        body.topNegativeRecipients[0].count.should.equal(1);
+        expect(body.items.length).toBe(2);
+        expect(body.items[0].reference).toBe('no');
+        expect(body.topNegativeRecipients.length).toBe(1);
+        expect(body.topNegativeRecipients[0].count).toBe(1);
       });
     });
   });

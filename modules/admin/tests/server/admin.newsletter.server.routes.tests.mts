@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
@@ -5,7 +6,6 @@ import errorService from './../../../core/server/services/error.server.service.m
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import type { Application } from 'express';
 import type { ServerUserFixture } from '../../../../testutils/common/data.common.testutil.mts';
-import 'should';
 
 type NewsletterUserFixture = ServerUserFixture & {
   member?: Array<{ tribe: import('mongoose').Types.ObjectId; since: Date }>;
@@ -128,14 +128,14 @@ describe('Admin Newsletter subscribers API tests', () => {
         'newsletter.csv',
       )
       .expect(200);
-    body.totalEmailCount.should.equal(5);
-    body.outputFormat.should.equal('csv');
-    body.subscribedCount.should.equal(1);
-    body.unsubscribedCount.should.equal(4);
-    body.subscribedContent.should.equal(
+    expect(body.totalEmailCount).toBe(5);
+    expect(body.outputFormat).toBe('csv');
+    expect(body.subscribedCount).toBe(1);
+    expect(body.unsubscribedCount).toBe(4);
+    expect(body.subscribedContent).toBe(
       'Email Address,First Name,Last Name\nactive@example.com,Active,Subscriber',
     );
-    body.unsubscribedContent.should.equal(
+    expect(body.unsubscribedContent).toBe(
       [
         'Email Address,First Name,Last Name,Reason',
         'inactive@example.com,Inactive,Subscriber,Newsletter disabled',
@@ -165,16 +165,16 @@ describe('Admin Newsletter subscribers API tests', () => {
         },
       )
       .expect(200);
-    body.totalEmailCount.should.equal(2);
-    body.outputFormat.should.equal('ndjson');
-    body.subscribedCount.should.equal(1);
-    body.unsubscribedCount.should.equal(1);
-    JSON.parse(body.subscribedContent).should.containDeep({
+    expect(body.totalEmailCount).toBe(2);
+    expect(body.outputFormat).toBe('ndjson');
+    expect(body.subscribedCount).toBe(1);
+    expect(body.unsubscribedCount).toBe(1);
+    expect(JSON.parse(body.subscribedContent)).toMatchObject({
       displayName: 'Active Subscriber',
       email: 'active@example.com',
       username: _users[2].username.toLowerCase(),
     });
-    body.unsubscribedContent.should.match(
+    expect(body.unsubscribedContent).toMatch(
       /"email":"inactive@example.com".*"reason":"Newsletter disabled"/,
     );
     await utils.signOut(agent);
@@ -184,8 +184,8 @@ describe('Admin Newsletter subscribers API tests', () => {
     const { type, text } = await agent
       .get('/api/admin/newsletter-subscribers')
       .expect(200);
-    type.should.equal('text/csv');
-    text.should.equal(
+    expect(type).toBe('text/csv');
+    expect(text).toBe(
       'Email Address,First Name,Last Name\nactive@example.com,Active,Subscriber',
     );
     await utils.signOut(agent);
@@ -195,8 +195,8 @@ describe('Admin Newsletter subscribers API tests', () => {
     const { type, text } = await agent
       .get(`/api/admin/newsletter-subscribers/circle?circleId=${circleId}`)
       .expect(200);
-    type.should.equal('text/csv');
-    text.should.equal(
+    expect(type).toBe('text/csv');
+    expect(text).toBe(
       'Email Address,First Name,Last Name\nactive@example.com,Active,Subscriber',
     );
     await utils.signOut(agent);
@@ -212,7 +212,7 @@ describe('Admin Newsletter subscribers API tests', () => {
       .post('/api/admin/newsletter-subscribers/audience')
       .send(criteria)
       .expect(200);
-    preview.body.should.deepEqual({
+    expect(preview.body).toEqual({
       count: 1,
     });
     const { type, text } = await agent
@@ -222,8 +222,8 @@ describe('Admin Newsletter subscribers API tests', () => {
         format: 'csv',
       })
       .expect(200);
-    type.should.equal('text/csv');
-    text.should.equal(
+    expect(type).toBe('text/csv');
+    expect(text).toBe(
       'Email Address,First Name,Last Name\nactive@example.com,Active,Subscriber',
     );
     await utils.signOut(agent);
@@ -233,7 +233,7 @@ describe('Admin Newsletter subscribers API tests', () => {
     const response = await agent
       .get('/api/admin/newsletter-subscribers/circle')
       .expect(400);
-    response.body.message.should.equal(
+    expect(response.body.message).toBe(
       errorService.getErrorMessageByKey('invalid-id'),
     );
     await utils.signOut(agent);
@@ -244,7 +244,7 @@ describe('Admin Newsletter subscribers API tests', () => {
       .post('/api/admin/newsletter-subscribers/split')
       .set('X-Trustroots-Request', '1')
       .expect(422);
-    response.body.should.deepEqual({
+    expect(response.body).toEqual({
       message: errorService.getErrorMessageByKey('unprocessable-entity'),
     });
     await utils.signOut(agent);
@@ -259,7 +259,7 @@ describe('Admin Newsletter subscribers API tests', () => {
         filename: 'newsletter.json',
       })
       .expect(415);
-    response.body.message.should.equal(
+    expect(response.body.message).toBe(
       errorService.getErrorMessageByKey('unsupported-media-type'),
     );
     await utils.signOut(agent);

@@ -1,5 +1,6 @@
+import { vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import assert from 'node:assert/strict';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import * as diagnostics from '../../server/services/sparkpost.server.service.mts';
@@ -10,18 +11,18 @@ let axios: typeof import('axios', {
 describe('SparkPost diagnostics service', () => {
   const savedKey = process.env.SPARKPOST_API_KEY;
   const savedBase = process.env.SPARKPOST_API_BASE;
-  let get: import('sinon').SinonStub;
+  let get: Mock;
   before(async () => {
     axios = (await import('axios')).default;
   });
   beforeEach(() => {
     process.env.SPARKPOST_API_KEY = 'fictional-api-key';
     delete process.env.SPARKPOST_API_BASE;
-    get = sinon.stub(axios, 'get');
-    get.resolves({ data: { results: [] } });
+    get = stubMethod(axios, 'get');
+    get.mockResolvedValue({ data: { results: [] } });
   });
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     if (savedKey === undefined) delete process.env.SPARKPOST_API_KEY;
     else process.env.SPARKPOST_API_KEY = savedKey;
     if (savedBase === undefined) delete process.env.SPARKPOST_API_BASE;
@@ -83,8 +84,8 @@ describe('SparkPost diagnostics service', () => {
     it('requests daily UTC metrics with bounded, authenticated calls', async () => {
       process.env.SPARKPOST_API_KEY = '  fictional-api-key  ';
       await diagnostics.overview(7, now);
-      assert.equal(get.callCount, 1);
-      const [url, options] = get.firstCall.args;
+      assert.equal(get.mock.calls.length, 1);
+      const [url, options] = get.mock.calls[0];
       assert.equal(
         url,
         'https://api.eu.sparkpost.com/api/v1/metrics/deliverability/time-series',
@@ -111,7 +112,7 @@ describe('SparkPost diagnostics service', () => {
     it('treats a blank API key as disabled', async () => {
       process.env.SPARKPOST_API_KEY = '   ';
       assert.equal((await diagnostics.overview(7, now)).provider, 'disabled');
-      assert.equal(get.callCount, 0);
+      assert.equal(get.mock.calls.length, 0);
     });
 
     it('counts whole UTC days up to now and reads provider metrics', async () => {
@@ -125,7 +126,7 @@ describe('SparkPost diagnostics service', () => {
           }),
         ),
       ]);
-      get.resolves({
+      get.mockResolvedValue({
         data: {
           results: [
             {
@@ -196,7 +197,7 @@ describe('SparkPost diagnostics service', () => {
         subject: 'Fictional subject',
         rcpt_to: rcpt,
       });
-      get.resolves({
+      get.mockResolvedValue({
         data: {
           results: [
             event('Public@Example.test'),
@@ -208,7 +209,7 @@ describe('SparkPost diagnostics service', () => {
         },
       });
       const result = await diagnostics.events('2026-10-30', now);
-      const [url, options] = get.firstCall.args;
+      const [url, options] = get.mock.calls[0];
       assert.equal(url, 'https://api.eu.sparkpost.com/api/v1/events/message');
       assert.deepEqual(options.params, {
         from: '2026-10-30T00:00:00.000Z',
@@ -271,7 +272,7 @@ describe('SparkPost diagnostics service', () => {
     it('limits the event page cursor to 2048 characters', async () => {
       const cursor = 'c'.repeat(2048);
       await diagnostics.events('2026-10-30', now, cursor);
-      assert.equal(get.firstCall.args[1].params.cursor, cursor);
+      assert.equal(get.mock.calls[0][1].params.cursor, cursor);
       await assert.rejects(
         diagnostics.events('2026-10-30', now, cursor + 'c'),
         { message: 'Invalid event page.' },
@@ -279,7 +280,7 @@ describe('SparkPost diagnostics service', () => {
     });
 
     it('refuses provider pages of more than 100 events', async () => {
-      get.resolves({
+      get.mockResolvedValue({
         data: {
           results: Array.from({ length: 101 }, () => ({
             timestamp: '2026-10-30T13:00:00Z',
@@ -300,7 +301,7 @@ describe('SparkPost diagnostics service', () => {
       await assert.rejects(diagnostics.events('2026-10-30', now), {
         message: 'Unsupported SparkPost region.',
       });
-      assert.equal(get.callCount, 0);
+      assert.equal(get.mock.calls.length, 0);
     });
   });
 

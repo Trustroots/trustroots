@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import assert from 'node:assert/strict';
 import { promisify } from 'node:util';
 import createSendEmailJob from '../../../../core/server/jobs/send-email.server.job.mts';
@@ -6,7 +7,6 @@ import { deliverSignupReminder } from '../../../server/services/signup-reminder.
 import type { RenderedEmail } from '../../../../core/server/services/email.server.service.mts';
 import { emailConfirmationTokenQuery } from '../../../server/services/email-confirmation.server.service.mts';
 import runSignupReminders from '../../../server/jobs/user-finish-signup.server.job.mts';
-import should from 'should';
 import * as testutils from '../../../../../testutils/server/server.testutil.mts';
 import config from './../../../../../config/config.mts';
 import { sub } from 'date-fns';
@@ -151,7 +151,7 @@ describe('Job: user finish signup', function () {
         { attrs: { _id: { toString: () => 'fixture-job-id' } } },
         function (err: Error | null | undefined) {
           if (err) return done(err);
-          jobs.length.should.equal(0);
+          expect(jobs.length).toBe(0);
           done();
         },
       );
@@ -164,22 +164,22 @@ describe('Job: user finish signup', function () {
       function (err: Error | null | undefined) {
         if (err) return done(err);
 
-        jobs.length.should.equal(1);
-        jobs[0].type.should.equal('deliver signup reminder');
-        jobs[0].data.subject.should.equal('Complete your signup to Trustroots');
-        jobs[0].data.to.address.should.equal(_unConfirmedUser.email);
+        expect(jobs.length).toBe(1);
+        expect(jobs[0].type).toBe('deliver signup reminder');
+        expect(jobs[0].data.subject).toBe('Complete your signup to Trustroots');
+        expect(jobs[0].data.to.address).toBe(_unConfirmedUser.email);
         (['html', 'text'] as const).forEach(function (format) {
-          jobs[0].data[format].should.containEql(
+          expect(jobs[0].data[format]).toContain(
             'This is a reminder 1/3, after which we will stop sending you emails.',
           );
-          jobs[0].data[format].should.containEql('4 hours ago');
+          expect(jobs[0].data[format]).toContain('4 hours ago');
         });
 
         findUserByEmail(_unConfirmedUser.email, function (err, user) {
           if (err) return done(err);
           if (!user) return done(new Error('Expected reminder user'));
-          user.publicReminderCount!.should.equal(1);
-          should.exist(user.publicReminderSent);
+          expect(user.publicReminderCount!).toBe(1);
+          expect(user.publicReminderSent).to.exist;
           done();
         });
       },
@@ -270,24 +270,24 @@ describe('Job: user finish signup', function () {
         function (err: Error | null | undefined) {
           if (err) return done(err);
 
-          jobs.length.should.equal(1);
-          jobs[0].type.should.equal('deliver signup reminder');
-          jobs[0].data.subject.should.equal(
+          expect(jobs.length).toBe(1);
+          expect(jobs[0].type).toBe('deliver signup reminder');
+          expect(jobs[0].data.subject).toBe(
             'Complete your signup to Trustroots',
           );
-          jobs[0].data.to.address.should.equal(_unConfirmedUser.email);
+          expect(jobs[0].data.to.address).toBe(_unConfirmedUser.email);
           (['html', 'text'] as const).forEach(function (format) {
-            jobs[0].data[format].should.containEql(
+            expect(jobs[0].data[format]).toContain(
               'This is a reminder 2/3, after which we will stop sending you emails.',
             );
-            jobs[0].data[format].should.containEql('4 hours ago');
+            expect(jobs[0].data[format]).toContain('4 hours ago');
           });
 
           findUserByEmail(_unConfirmedUser.email, function (err, user) {
             if (err) return done(err);
             if (!user) return done(new Error('Expected reminder user'));
-            user.publicReminderCount!.should.equal(2);
-            should.exist(user.publicReminderSent);
+            expect(user.publicReminderCount!).toBe(2);
+            expect(user.publicReminderSent).to.exist;
             done();
           });
         },
@@ -305,24 +305,24 @@ describe('Job: user finish signup', function () {
         function (err: Error | null | undefined) {
           if (err) return done(err);
 
-          jobs.length.should.equal(1);
-          jobs[0].type.should.equal('deliver signup reminder');
-          jobs[0].data.subject.should.equal(
+          expect(jobs.length).toBe(1);
+          expect(jobs[0].type).toBe('deliver signup reminder');
+          expect(jobs[0].data.subject).toBe(
             'Last chance to complete your signup to Trustroots!',
           );
-          jobs[0].data.to.address.should.equal(_unConfirmedUser.email);
+          expect(jobs[0].data.to.address).toBe(_unConfirmedUser.email);
           (['html', 'text'] as const).forEach(function (format) {
-            jobs[0].data[format].should.containEql(
+            expect(jobs[0].data[format]).toContain(
               'This is our last reminder, after which we will stop sending you emails.',
             );
-            jobs[0].data[format].should.containEql('4 hours ago');
+            expect(jobs[0].data[format]).toContain('4 hours ago');
           });
 
           findUserByEmail(_unConfirmedUser.email, function (err, user) {
             if (err) return done(err);
             if (!user) return done(new Error('Expected reminder user'));
-            user.publicReminderCount!.should.equal(3);
-            should.exist(user.publicReminderSent);
+            expect(user.publicReminderCount!).toBe(3);
+            expect(user.publicReminderSent).to.exist;
             done();
           });
         },
@@ -340,7 +340,7 @@ describe('Job: user finish signup', function () {
           if (err) return done(err);
 
           (['html', 'text'] as const).forEach(function (format) {
-            jobs[0].data[format].should.containEql('8 days ago');
+            expect(jobs[0].data[format]).toContain('8 days ago');
           });
           done();
         },
@@ -361,16 +361,16 @@ describe('Job: user finish signup', function () {
           function (err: Error | null | undefined) {
             if (err) return done(err);
 
-            jobs.length.should.equal(1);
-            jobs[0].type.should.equal('deliver signup reminder');
-            jobs[0].data.subject.should.equal(
+            expect(jobs.length).toBe(1);
+            expect(jobs[0].type).toBe('deliver signup reminder');
+            expect(jobs[0].data.subject).toBe(
               'Complete your signup to Trustroots',
             );
 
             findUserByEmail(_unConfirmedUser.email, function (err, user) {
               if (err) return done(err);
               if (!user) return done(new Error('Expected reminder user'));
-              user.publicReminderCount!.should.equal(1);
+              expect(user.publicReminderCount!).toBe(1);
               done();
             });
           },
@@ -397,16 +397,16 @@ describe('Job: user finish signup', function () {
             function (err: Error | null | undefined) {
               if (err) return done(err);
 
-              jobs.length.should.equal(1);
-              jobs[0].type.should.equal('deliver signup reminder');
-              jobs[0].data.subject.should.equal(
+              expect(jobs.length).toBe(1);
+              expect(jobs[0].type).toBe('deliver signup reminder');
+              expect(jobs[0].data.subject).toBe(
                 'Complete your signup to Trustroots',
               );
 
               findUserByEmail(_unConfirmedUser.email, function (err, user) {
                 if (err) return done(err);
                 if (!user) return done(new Error('Expected reminder user'));
-                user.publicReminderCount!.should.equal(2);
+                expect(user.publicReminderCount!).toBe(2);
                 done();
               });
             },
@@ -425,12 +425,12 @@ describe('Job: user finish signup', function () {
         { attrs: { _id: { toString: () => 'fixture-job-id' } } },
         function (err: Error | null | undefined) {
           if (err) return done(err);
-          jobs.length.should.equal(0);
+          expect(jobs.length).toBe(0);
           findUserByEmail(_unConfirmedUser.email, function (err, user) {
             if (err) return done(err);
             if (!user) return done(new Error('Expected reminder user'));
-            user.publicReminderCount!.should.equal(3);
-            should.exist(user.publicReminderSent);
+            expect(user.publicReminderCount!).toBe(3);
+            expect(user.publicReminderSent).to.exist;
             done();
           });
         },
@@ -463,7 +463,7 @@ describe('Job: user finish signup', function () {
           function (err: Error | null | undefined) {
             if (err) return done(err);
 
-            jobs.length.should.equal(config.limits.maxProcessSignupReminders);
+            expect(jobs.length).toBe(config.limits.maxProcessSignupReminders);
             done();
           },
         );
@@ -484,7 +484,7 @@ describe('Job: user finish signup', function () {
             { attrs: { _id: { toString: () => 'fixture-job-id' } } },
             function (err: Error | null | undefined) {
               if (err) return done(err);
-              jobs.length.should.equal(0);
+              expect(jobs.length).toBe(0);
               done();
             },
           );

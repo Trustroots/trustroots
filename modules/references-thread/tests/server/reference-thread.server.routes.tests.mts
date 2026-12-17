@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import request from 'supertest';
 import { differenceInHours, sub } from 'date-fns';
 import mongoose from 'mongoose';
@@ -169,8 +169,8 @@ describe('Reference Thread CRUD tests', function () {
     const response = await agent
       .get('/api/references-thread/' + referenceUserToId)
       .expect(404);
-    response.body.message.should.equal('Not found.');
-    response.body.allowCreatingReference.should.equal(true);
+    expect(response.body.message).toBe('Not found.');
+    expect(response.body.allowCreatingReference).toBe(true);
 
     await agent
       .post('/api/auth/signin')
@@ -179,10 +179,10 @@ describe('Reference Thread CRUD tests', function () {
     const participantResponse = await agent
       .get('/api/references-thread/' + referenceUserToId)
       .expect(200);
-    participantResponse.body.userFrom.should.equal(
+    expect(participantResponse.body.userFrom).toBe(
       referenceUserNonPublicId.toString(),
     );
-    participantResponse.body.thread.should.equal(threadNonpublicId.toString());
+    expect(participantResponse.body.thread).toBe(threadNonpublicId.toString());
   });
   it('should not be able to create reference if not logged in', function (done) {
     agent
@@ -190,7 +190,7 @@ describe('Reference Thread CRUD tests', function () {
       .send(referenceThread)
       .expect(403)
       .end(function (referenceSaveErr, referenceSaveRes) {
-        referenceSaveRes.body.message.should.equal('Forbidden.');
+        expect(referenceSaveRes.body.message).toBe('Forbidden.');
 
         // Call the assertion callback
         return done(referenceSaveErr);
@@ -214,7 +214,7 @@ describe('Reference Thread CRUD tests', function () {
           .end(function (referenceSaveErr, referenceSaveRes) {
             // Handle reference save error
             if (referenceSaveErr) return done(referenceSaveErr);
-            referenceSaveRes.body.message.should.equal(
+            expect(referenceSaveRes.body.message).toBe(
               'Thread does not exist.',
             );
             return done();
@@ -238,15 +238,15 @@ describe('Reference Thread CRUD tests', function () {
           .end(function (referenceSaveErr, referenceSaveRes) {
             // Handle reference save error
             if (referenceSaveErr) return done(referenceSaveErr);
-            referenceSaveRes.body.userFrom.should.equal(
+            expect(referenceSaveRes.body.userFrom).toBe(
               referenceUserFromId.toString(),
             );
-            referenceSaveRes.body.userTo.should.equal(
+            expect(referenceSaveRes.body.userTo).toBe(
               referenceUserToId.toString(),
             );
-            referenceSaveRes.body.thread.should.equal(threadId.toString());
-            referenceSaveRes.body.reference.should.equal('yes');
-            should.exist(referenceSaveRes.body.created);
+            expect(referenceSaveRes.body.thread).toBe(threadId.toString());
+            expect(referenceSaveRes.body.reference).toBe('yes');
+            expect(referenceSaveRes.body.created).to.exist;
             return done();
           });
       });
@@ -297,34 +297,30 @@ describe('Reference Thread CRUD tests', function () {
                     if (referenceThreadFindErr) return done(referenceSaveErr);
 
                     // We should have two references
-                    referenceThreadFindRes.length.should.equal(2);
+                    expect(referenceThreadFindRes.length).toBe(2);
 
                     // They should be identical...
-                    referenceThreadFindRes[0].userTo
-                      .toString()
-                      .should.equal(
-                        referenceThreadFindRes[1].userTo.toString(),
-                      );
-                    referenceThreadFindRes[0].userFrom
-                      .toString()
-                      .should.equal(
-                        referenceThreadFindRes[1].userFrom.toString(),
-                      );
-                    referenceThreadFindRes[0].thread
-                      .toString()
-                      .should.equal(
-                        referenceThreadFindRes[1].thread.toString(),
-                      );
+                    expect(referenceThreadFindRes[0].userTo.toString()).toBe(
+                      referenceThreadFindRes[1].userTo.toString(),
+                    );
+                    expect(referenceThreadFindRes[0].userFrom.toString()).toBe(
+                      referenceThreadFindRes[1].userFrom.toString(),
+                    );
+                    expect(referenceThreadFindRes[0].thread.toString()).toBe(
+                      referenceThreadFindRes[1].thread.toString(),
+                    );
 
                     // Apart from this:
-                    referenceThreadFindRes[0].reference.should.equal('no');
-                    referenceThreadFindRes[1].reference.should.equal('yes');
+                    expect(referenceThreadFindRes[0].reference).toBe('no');
+                    expect(referenceThreadFindRes[1].reference).toBe('yes');
 
                     // Dates should have ~24h difference (when rounded, there might be a few seconds extra due time it takes to run tests)
-                    differenceInHours(
-                      new Date(),
-                      referenceThreadFindRes[1].created!,
-                    ).should.equal(24);
+                    expect(
+                      differenceInHours(
+                        new Date(),
+                        referenceThreadFindRes[1].created!,
+                      ),
+                    ).toBe(24);
 
                     // Read reference
                     agent
@@ -332,17 +328,17 @@ describe('Reference Thread CRUD tests', function () {
                       .expect(200)
                       .end(function (referenceReadErr, referenceReadRes) {
                         if (referenceReadErr) return done(referenceReadErr);
-                        referenceReadRes.body.userFrom.should.equal(
+                        expect(referenceReadRes.body.userFrom).toBe(
                           referenceUserFromId.toString(),
                         );
-                        referenceReadRes.body.userTo.should.equal(
+                        expect(referenceReadRes.body.userTo).toBe(
                           referenceUserToId.toString(),
                         );
-                        referenceReadRes.body.thread.should.equal(
+                        expect(referenceReadRes.body.thread).toBe(
                           threadId.toString(),
                         );
-                        referenceReadRes.body.reference.should.equal('no');
-                        should.exist(referenceReadRes.body.created);
+                        expect(referenceReadRes.body.reference).toBe('no');
+                        expect(referenceReadRes.body.created).to.exist;
 
                         // Call the assertion callback
                         return done();

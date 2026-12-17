@@ -4,8 +4,7 @@ import {
   getPublicKey,
 } from 'nostr-tools/pure';
 import * as nip19 from 'nostr-tools/nip19';
-import 'should';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import * as canonical from '../../../server/services/data-export-canonical.server.service.mts';
 import * as signingService from '../../../server/services/data-export-signing.server.service.mts';
 import * as verification from '../../../server/services/data-export-verification.server.service.mts';
@@ -54,13 +53,13 @@ describe('Member data export verification', () => {
   it('accepts an untouched signed export', () => {
     const report = verification.verifyExport(buildFile(), { keyHistory });
 
-    report.valid.should.be.true();
-    report.problems.should.be.empty();
-    report.signed.should.be.true();
-    report.sections.profile.status.should.equal('verified');
-    report.root!.status.should.equal('verified');
-    report.event!.status.should.equal('verified');
-    report.event!.claimedAt!.should.equal(
+    expect(report.valid).toBe(true);
+    expect(report.problems).to.be.empty;
+    expect(report.signed).toBe(true);
+    expect(report.sections.profile.status).toBe('verified');
+    expect(report.root!.status).toBe('verified');
+    expect(report.event!.status).toBe('verified');
+    expect(report.event!.claimedAt!).toBe(
       new Date(report.event!.createdAt! * 1000).toISOString(),
     );
   });
@@ -80,31 +79,34 @@ describe('Member data export verification', () => {
       secretKey,
     );
 
-    verification.verifyExport(file, { keyHistory }).valid.should.be.true();
+    expect(verification.verifyExport(file, { keyHistory }).valid).toBe(true);
   });
 
   it('rejects a file that is not a JSON object', () => {
-    verification.verifyExport(null).valid.should.be.false();
-    verification
-      .verifyExport('nope')
-      .problems.should.matchAny(/not a JSON object/);
+    expect(verification.verifyExport(null).valid).toBe(false);
+    expect(verification.verifyExport('nope').problems).toContainEqual(
+      expect.stringMatching(/not a JSON object/),
+    );
   });
 
   it('rejects an unrecognised format or version', () => {
-    verification
-      .verifyExport(buildFile({ format: 'something-else' }))
-      .problems.should.matchAny(/format/);
-    verification
-      .verifyExport(buildFile({ version: 99 }))
-      .problems.should.matchAny(/version/);
+    expect(
+      verification.verifyExport(buildFile({ format: 'something-else' }))
+        .problems,
+    ).toContainEqual(expect.stringMatching(/format/));
+    expect(
+      verification.verifyExport(buildFile({ version: 99 })).problems,
+    ).toContainEqual(expect.stringMatching(/version/));
   });
 
   it('reports an unsigned export without claiming it is valid', () => {
     const report = verification.verifyExport(buildFile({ signature: null }));
 
-    report.signed.should.be.false();
-    report.valid.should.be.false();
-    report.problems.should.matchAny(/no signature/);
+    expect(report.signed).toBe(false);
+    expect(report.valid).toBe(false);
+    expect(report.problems).toContainEqual(
+      expect.stringMatching(/no signature/),
+    );
   });
 
   it('treats a signature that is not an object as no signature', () => {
@@ -112,8 +114,8 @@ describe('Member data export verification', () => {
       buildFile({ signature: 'signed' }),
     );
 
-    report.signed.should.be.false();
-    report.problems.should.deepEqual([
+    expect(report.signed).toBe(false);
+    expect(report.problems).toEqual([
       'This export carries no signature, so nothing about its origin can be checked.',
     ]);
   });
@@ -122,9 +124,9 @@ describe('Member data export verification', () => {
     const file = buildFile();
     file.signature.alg = 'pgp';
 
-    verification
-      .verifyExport(file, { keyHistory })
-      .problems.should.matchAny(/algorithm/);
+    expect(
+      verification.verifyExport(file, { keyHistory }).problems,
+    ).toContainEqual(expect.stringMatching(/algorithm/));
   });
 
   it('rejects a signature with no section digests', () => {
@@ -133,19 +135,19 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.valid.should.be.false();
-    report.problems.should.matchAny(/no section digests/);
+    expect(report.valid).toBe(false);
+    expect(report.problems).toContainEqual(
+      expect.stringMatching(/no section digests/),
+    );
   });
 
   it('rejects section digests that are not an object', () => {
     const file = buildFile();
     file.signature.sections = 'digests';
 
-    verification
-      .verifyExport(file, { keyHistory })
-      .problems.should.deepEqual([
-        'The signature carries no section digests, so there is nothing to check the data against.',
-      ]);
+    expect(verification.verifyExport(file, { keyHistory }).problems).toEqual([
+      'The signature carries no section digests, so there is nothing to check the data against.',
+    ]);
   });
 
   it('fails the tampered section while verifying the unchanged root', () => {
@@ -154,11 +156,11 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.valid.should.be.false();
-    report.sections.contacts.status.should.equal('mismatch');
-    report.sections.profile.status.should.equal('verified');
-    report.root!.status.should.equal('verified');
-    report.problems.should.deepEqual([
+    expect(report.valid).toBe(false);
+    expect(report.sections.contacts.status).toBe('mismatch');
+    expect(report.sections.profile.status).toBe('verified');
+    expect(report.root!.status).toBe('verified');
+    expect(report.problems).toEqual([
       'Section "contacts" does not match the signed digest; it has been altered.',
     ]);
   });
@@ -169,9 +171,9 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.sections.profile.status.should.equal('mismatch');
-    report.root!.status.should.equal('mismatch');
-    report.problems.should.containEql(
+    expect(report.sections.profile.status).toBe('mismatch');
+    expect(report.root!.status).toBe('mismatch');
+    expect(report.problems).toContain(
       'The root digest does not match the section digests it claims to cover.',
     );
   });
@@ -182,9 +184,9 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.sections.profile.status.should.equal('verified');
-    report.root!.status.should.equal('mismatch');
-    report.problems.should.containEql(
+    expect(report.sections.profile.status).toBe('verified');
+    expect(report.root!.status).toBe('mismatch');
+    expect(report.problems).toContain(
       'The root digest does not match the section digests it claims to cover.',
     );
   });
@@ -197,15 +199,15 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.sections.contacts.status.should.equal('absent');
-    report.sections.profile.status.should.equal('verified');
-    report.root!.status.should.equal('verified');
-    report.partial.should.be.true();
-    report.valid.should.be.true();
-    report.problems.should.be.empty();
-    verification
-      .describeReport(report)
-      .should.containEql('OK (partial export)');
+    expect(report.sections.contacts.status).toBe('absent');
+    expect(report.sections.profile.status).toBe('verified');
+    expect(report.root!.status).toBe('verified');
+    expect(report.partial).toBe(true);
+    expect(report.valid).toBe(true);
+    expect(report.problems).to.be.empty;
+    expect(verification.describeReport(report)).toContain(
+      'OK (partial export)',
+    );
   });
 
   it('rejects a partial export with a changed section or withheld digest', () => {
@@ -216,11 +218,11 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.partial.should.be.true();
-    report.valid.should.be.false();
-    report.sections.profile.status.should.equal('mismatch');
-    report.root!.status.should.equal('mismatch');
-    verification.describeReport(report).should.containEql('FAILED');
+    expect(report.partial).toBe(true);
+    expect(report.valid).toBe(false);
+    expect(report.sections.profile.status).toBe('mismatch');
+    expect(report.root!.status).toBe('mismatch');
+    expect(verification.describeReport(report)).toContain('FAILED');
   });
 
   it('rejects a file containing only the attestation', () => {
@@ -229,8 +231,8 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.valid.should.be.false();
-    report.problems.should.deepEqual([
+    expect(report.valid).toBe(false);
+    expect(report.problems).toEqual([
       'The export contains no data sections to verify.',
     ]);
   });
@@ -249,9 +251,11 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.valid.should.be.false();
-    report.event!.status.should.equal('invalid');
-    report.problems.should.matchAny(/export attestation kind/);
+    expect(report.valid).toBe(false);
+    expect(report.event!.status).toBe('invalid');
+    expect(report.problems).toContainEqual(
+      expect.stringMatching(/export attestation kind/),
+    );
   });
 
   it('fails when the event does not attest the signature root', () => {
@@ -262,8 +266,8 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.event!.status.should.equal('mismatch');
-    report.problems.should.deepEqual([
+    expect(report.event!.status).toBe('mismatch');
+    expect(report.problems).toEqual([
       'The Nostr event does not attest the root digest of this file.',
     ]);
   });
@@ -274,8 +278,8 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.event!.status.should.equal('invalid');
-    report.problems.should.deepEqual([
+    expect(report.event!.status).toBe('invalid');
+    expect(report.problems).toEqual([
       'The Nostr event signature is not valid for its stated public key.',
     ]);
   });
@@ -286,17 +290,19 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.event!.status.should.equal('absent');
-    report.problems.should.matchAny(/no Nostr event/);
+    expect(report.event!.status).toBe('absent');
+    expect(report.problems).toContainEqual(
+      expect.stringMatching(/no Nostr event/),
+    );
   });
 
   it('reports an event that is not an object as absent', () => {
     const file = buildFile();
     file.signature.event = 'event';
 
-    verification
-      .verifyExport(file, { keyHistory })
-      .event!.status.should.equal('absent');
+    expect(verification.verifyExport(file, { keyHistory }).event!.status).toBe(
+      'absent',
+    );
   });
 
   it('accepts a key history entry with no validity window', () => {
@@ -304,34 +310,34 @@ describe('Member data export verification', () => {
       keyHistory: [{ pubkey: publicKey, status: 'active' }],
     });
 
-    report.valid.should.be.true();
+    expect(report.valid).toBe(true);
   });
 
   it('survives a hostile file whose event tags contain holes', () => {
     const file = buildFile();
     file.signature.event.tags = [null, ...file.signature.event.tags];
 
-    verification
-      .verifyExport(file, { keyHistory })
-      .event!.status.should.equal('invalid');
+    expect(verification.verifyExport(file, { keyHistory }).event!.status).toBe(
+      'invalid',
+    );
   });
 
   it('survives a hostile file whose event signature is not a string', () => {
     const file = buildFile();
     file.signature.event.sig = 12345;
 
-    verification
-      .verifyExport(file, { keyHistory })
-      .event!.status.should.equal('invalid');
+    expect(verification.verifyExport(file, { keyHistory }).event!.status).toBe(
+      'invalid',
+    );
   });
 
   it('fails when the event carries no tags at all', () => {
     const file = buildFile();
     delete file.signature.event.tags;
 
-    verification
-      .verifyExport(file, { keyHistory })
-      .event!.status.should.equal('mismatch');
+    expect(verification.verifyExport(file, { keyHistory }).event!.status).toBe(
+      'mismatch',
+    );
   });
 
   it('reports a missing event timestamp instead of throwing', () => {
@@ -340,11 +346,11 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.event!.status.should.equal('invalid');
-    report.problems.should.containEql(
+    expect(report.event!.status).toBe('invalid');
+    expect(report.problems).toContain(
       'The Nostr event has no valid timestamp or tag list, so it cannot be checked.',
     );
-    verification.describeReport(report).should.containEql('FAILED');
+    expect(verification.describeReport(report)).toContain('FAILED');
   });
 
   it('reports an out-of-range event timestamp instead of throwing', () => {
@@ -353,8 +359,8 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.valid.should.be.false();
-    report.event!.status.should.equal('invalid');
+    expect(report.valid).toBe(false);
+    expect(report.event!.status).toBe('invalid');
   });
 
   it('reports a non-array tag container instead of throwing', () => {
@@ -363,8 +369,8 @@ describe('Member data export verification', () => {
 
     const report = verification.verifyExport(file, { keyHistory });
 
-    report.valid.should.be.false();
-    report.event!.status.should.equal('invalid');
+    expect(report.valid).toBe(false);
+    expect(report.event!.status).toBe('invalid');
   });
 
   it('rejects a compromised key with no recorded revocation date', () => {
@@ -372,8 +378,10 @@ describe('Member data export verification', () => {
       keyHistory: [{ pubkey: publicKey, status: 'compromised' }],
     });
 
-    report.valid.should.be.false();
-    report.problems.should.matchAny(/after the key was revoked/);
+    expect(report.valid).toBe(false);
+    expect(report.problems).toContainEqual(
+      expect.stringMatching(/after the key was revoked/),
+    );
   });
 
   it('reports a key that is absent from the pinned history', () => {
@@ -381,9 +389,11 @@ describe('Member data export verification', () => {
       keyHistory: [{ pubkey: otherPublicKey, status: 'active' }],
     });
 
-    report.key!.status.should.equal('unknown');
-    report.valid.should.be.false();
-    report.problems.should.matchAny(/pinned key history/);
+    expect(report.key!.status).toBe('unknown');
+    expect(report.valid).toBe(false);
+    expect(report.problems).toContainEqual(
+      expect.stringMatching(/pinned key history/),
+    );
   });
 
   it('accepts a signature from a retired key made inside its validity window', () => {
@@ -398,8 +408,8 @@ describe('Member data export verification', () => {
       ],
     });
 
-    report.key!.status.should.equal('retired');
-    report.valid.should.be.true();
+    expect(report.key!.status).toBe('retired');
+    expect(report.valid).toBe(true);
   });
 
   it('rejects a signature dated outside the key validity window', () => {
@@ -414,8 +424,10 @@ describe('Member data export verification', () => {
       ],
     });
 
-    report.valid.should.be.false();
-    report.problems.should.matchAny(/validity window/);
+    expect(report.valid).toBe(false);
+    expect(report.problems).toContainEqual(
+      expect.stringMatching(/validity window/),
+    );
   });
 
   it('rejects a signature dated before the key became valid', () => {
@@ -429,7 +441,9 @@ describe('Member data export verification', () => {
       ],
     });
 
-    report.problems.should.matchAny(/validity window/);
+    expect(report.problems).toContainEqual(
+      expect.stringMatching(/validity window/),
+    );
   });
 
   it('accepts a signature dated exactly at both ends of the validity window', () => {
@@ -445,7 +459,7 @@ describe('Member data export verification', () => {
       ],
     });
 
-    report.valid.should.be.true();
+    expect(report.valid).toBe(true);
   });
 
   it('rejects a compromised-key signature dated exactly at the revocation', () => {
@@ -460,7 +474,9 @@ describe('Member data export verification', () => {
       ],
     });
 
-    report.problems.should.matchAny(/after the key was revoked/);
+    expect(report.problems).toContainEqual(
+      expect.stringMatching(/after the key was revoked/),
+    );
   });
 
   it('reports a compromised key and says the claimed date is unproven', () => {
@@ -475,9 +491,11 @@ describe('Member data export verification', () => {
       ],
     });
 
-    report.key!.status.should.equal('compromised');
-    report.valid.should.be.false();
-    report.problems.should.matchAny(/cannot be proven/);
+    expect(report.key!.status).toBe('compromised');
+    expect(report.valid).toBe(false);
+    expect(report.problems).toContainEqual(
+      expect.stringMatching(/cannot be proven/),
+    );
   });
 
   it('rejects a compromised-key signature dated after the revocation', () => {
@@ -492,51 +510,51 @@ describe('Member data export verification', () => {
       ],
     });
 
-    report.valid.should.be.false();
-    report.problems.should.matchAny(/after the key was revoked/);
+    expect(report.valid).toBe(false);
+    expect(report.problems).toContainEqual(
+      expect.stringMatching(/after the key was revoked/),
+    );
   });
 
   it('reports an unknown key when no pinned history is supplied', () => {
-    verification.verifyExport(buildFile()).key!.status.should.equal('unknown');
+    expect(verification.verifyExport(buildFile()).key!.status).toBe('unknown');
   });
 
   describe('describeReport', () => {
     it('renders a human-readable report of a good export', () => {
       const now = new Date('2026-09-05T12:00:00.000Z');
-      verification
-        .describeReport(
+      expect(
+        verification.describeReport(
           verification.verifyExport(buildFile({}, now), { keyHistory }),
-        )
-        .should.equal(
-          [
-            'Format:      trustroots-data-export version 2',
-            'Exported at: 2026-09-05T12:00:00.000Z (not signed)',
-            ...canonical.SECTION_NAMES.map(name => `Section ${name}: verified`),
-            'Root digest: verified',
-            'Attestation: verified',
-            `Signed by:   ${publicKey}`,
-            'Claimed at:  2026-09-05T12:00:00.000Z (signer-chosen, unproven)',
-            'Key status:  active',
-            'Result:      OK',
-          ].join('\n'),
-        );
+        ),
+      ).toBe(
+        [
+          'Format:      trustroots-data-export version 2',
+          'Exported at: 2026-09-05T12:00:00.000Z (not signed)',
+          ...canonical.SECTION_NAMES.map(name => `Section ${name}: verified`),
+          'Root digest: verified',
+          'Attestation: verified',
+          `Signed by:   ${publicKey}`,
+          'Claimed at:  2026-09-05T12:00:00.000Z (signer-chosen, unproven)',
+          'Key status:  active',
+          'Result:      OK',
+        ].join('\n'),
+      );
     });
 
     it('renders a report for a file that is not an export at all', () => {
-      verification
-        .describeReport(verification.verifyExport(null))
-        .should.equal(
-          [
-            'Format:      undefined version undefined',
-            'Exported at: not stated (not signed)',
-            ...canonical.SECTION_NAMES.map(
-              name => `Section ${name}: not checked`,
-            ),
-            'Root digest: not checked',
-            'Problem:     The export is not a JSON object.',
-            'Result:      FAILED',
-          ].join('\n'),
-        );
+      expect(verification.describeReport(verification.verifyExport(null))).toBe(
+        [
+          'Format:      undefined version undefined',
+          'Exported at: not stated (not signed)',
+          ...canonical.SECTION_NAMES.map(
+            name => `Section ${name}: not checked`,
+          ),
+          'Root digest: not checked',
+          'Problem:     The export is not a JSON object.',
+          'Result:      FAILED',
+        ].join('\n'),
+      );
     });
 
     it('renders the problems of a bad export', () => {
@@ -544,8 +562,8 @@ describe('Member data export verification', () => {
         verification.verifyExport(buildFile({ signature: null })),
       );
 
-      text.should.match(/FAILED/);
-      text.should.match(/no signature/);
+      expect(text).toMatch(/FAILED/);
+      expect(text).toMatch(/no signature/);
     });
   });
 });

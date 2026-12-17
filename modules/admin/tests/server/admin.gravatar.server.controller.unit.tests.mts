@@ -1,5 +1,6 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import { strict as assert } from 'node:assert';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import controller from '../../server/controllers/admin.gravatar.server.controller.mts';
@@ -21,7 +22,7 @@ async function list(query?: Parameters<typeof controller.list>[0]['query']) {
 
 describe('Admin Gravatar controller pages', () => {
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
 
@@ -45,7 +46,10 @@ describe('Admin Gravatar controller pages', () => {
   });
 
   it('uses name collation only for text sorts and keeps undated members last', async () => {
-    const aggregate = sinon.stub(mongoose.model('User'), 'aggregate').returns({
+    const aggregate = stubMethod(
+      mongoose.model('User'),
+      'aggregate',
+    ).mockReturnValue({
       exec: async () => [{ total: [], members: [] }],
     } as never);
     const collation = { collation: { locale: 'en', strength: 2 } };
@@ -69,10 +73,10 @@ describe('Admin Gravatar controller pages', () => {
     ] as const) {
       const { statusCode } = await list(query);
       assert.equal(statusCode, 200);
-      const [pipeline, queryOptions]: [
+      const [pipeline, queryOptions] = aggregate.mock.calls.at(-1)! as [
         import('mongoose').PipelineStage[],
         unknown?,
-      ] = aggregate.lastCall.args;
+      ];
       const { $facet } = pipeline[2] as { $facet: { members: unknown[] } };
       assert.deepEqual(pipeline[0], { $match: { avatarSource: 'gravatar' } });
       assert.deepEqual($facet.members, [

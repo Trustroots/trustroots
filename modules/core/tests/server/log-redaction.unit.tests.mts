@@ -1,5 +1,5 @@
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import assert from 'assert';
-import sinon from 'sinon';
 import proxyquire from './../../../../testutils/server/mock-module.mts';
 import logRedaction from '@trustroots/logger/log-redaction';
 
@@ -385,17 +385,17 @@ describe('diagnostic log redaction', () => {
         return returnValue;
       },
     };
-    const consoleLog = sinon.stub(console, 'log');
+    const consoleLog = stubMethod(console, 'log');
     let logger: typeof import('@trustroots/logger').default;
     try {
       ({ default: logger } = await proxyquire<
         typeof import('@trustroots/logger')
       >(new URL(import.meta.resolve('@trustroots/logger')), { winston }));
-      assert.deepStrictEqual(consoleLog.args, [
+      assert.deepStrictEqual(consoleLog.mock.calls, [
         ['Logger just started #SQrUgw'],
       ]);
     } finally {
-      consoleLog.restore();
+      consoleLog.mockRestore();
     }
     assert.deepStrictEqual(
       calls.map(call => call.args),

@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   Credentials,
   TestAgent,
@@ -10,7 +11,6 @@ import type {
   UserRecord,
 } from '../../../../testutils/server/model-contracts.mts';
 import type { OfferServerRecord } from '../../server/models/offer.server.types.mts';
-import should from 'should';
 import request from 'supertest';
 import { addDays, sub, subDays, subMonths, subYears } from 'date-fns';
 import mongoose, { type HydratedDocument } from 'mongoose';
@@ -89,7 +89,7 @@ interface OfferFeature {
   };
 }
 function assertPresent<T>(value: T | null | undefined): asserts value is T {
-  should.exist(value);
+  expect(value).to.exist;
 }
 function requestResult(
   test: import('supertest').Test,
@@ -263,9 +263,9 @@ describe('Offer search tests', function () {
       .expect(200);
     for (const response of [webResponse, mobileResponse]) {
       const features = response.body.features as OfferFeature[];
-      features
-        .map(feature => feature.properties.id)
-        .should.eql([String(offer2Id)]);
+      expect(features.map(feature => feature.properties.id)).toEqual([
+        String(offer2Id),
+      ]);
     }
   });
 
@@ -367,24 +367,25 @@ describe('Offer search tests', function () {
     const { body: byName } = await requestResult(
       agent.get(cityUrl).expect(200),
     );
-    byName.offers
-      .map((offer: { _id: string }) => offer._id)
-      .should.deepEqual([offer2Id.toString(), offer3Id.toString()]);
-    byName.offers[0].should.containEql({
+    expect(byName.offers.map((offer: { _id: string }) => offer._id)).toEqual([
+      offer2Id.toString(),
+      offer3Id.toString(),
+    ]);
+    expect(byName.offers[0]).toMatchObject({
       activity: 'past-six-months',
       experienceCount: 0,
       recommendations: { positive: 0, negative: 0, neutral: 0 },
       age: 30,
     });
-    byName.offers[0].user.should.containEql({
+    expect(byName.offers[0].user).toMatchObject({
       _id: user2Id.toString(),
       displayName: 'Aster Host',
       username: credentials2.username,
     });
-    byName.offers[0].user.should.not.have.property('birthdate');
-    byName.offers[0].user.should.not.have.property('seen');
-    byName.offers[0].location.should.deepEqual(offer2.locationFuzzy);
-    byName.offers[1].should.containEql({
+    expect(byName.offers[0].user).not.toHaveProperty('birthdate');
+    expect(byName.offers[0].user).not.toHaveProperty('seen');
+    expect(byName.offers[0].location).toEqual(offer2.locationFuzzy);
+    expect(byName.offers[1]).toMatchObject({
       activity: 'past-month',
       experienceCount: 7,
       recommendations: { positive: 2, negative: 3, neutral: 1 },
@@ -393,20 +394,20 @@ describe('Offer search tests', function () {
     const { body: matchingGender } = await requestResult(
       agent.get(cityUrl).query({ gender: 'non-binary' }).expect(200),
     );
-    matchingGender.offers
-      .map((offer: { _id: string }) => offer._id)
-      .should.deepEqual([offer2Id.toString()]);
+    expect(
+      matchingGender.offers.map((offer: { _id: string }) => offer._id),
+    ).toEqual([offer2Id.toString()]);
     const { body: noMatch } = await requestResult(
       agent.get(cityUrl).query({ gender: 'other' }).expect(200),
     );
-    noMatch.offers.should.deepEqual([]);
+    expect(noMatch.offers).toEqual([]);
 
     const { body: filtered } = await requestResult(
       agent.get(cityUrl + '&canHost=true').expect(200),
     );
-    filtered.offers
-      .map((offer: { _id: string }) => offer._id)
-      .should.deepEqual([offer2Id.toString()]);
+    expect(filtered.offers.map((offer: { _id: string }) => offer._id)).toEqual([
+      offer2Id.toString(),
+    ]);
 
     const mapUrl = cityUrl.replace('view=place-hosts', 'view=map');
     const mapOffers = async (
@@ -423,18 +424,14 @@ describe('Offer search tests', function () {
         ({ properties }: { properties: { id: string } }) => properties.id,
       );
     };
-    (await mapOffers({ gender: 'non-binary' })).should.deepEqual([
+    expect(await mapOffers({ gender: 'non-binary' })).toEqual([
       offer2Id.toString(),
       offerMeet._id.toString(),
     ]);
-    (await mapOffers({ gender: 'other' })).should.deepEqual([]);
-    (await mapOffers({ canHost: true })).should.deepEqual([
-      offer2Id.toString(),
-    ]);
-    (await mapOffers({ gender: 'unknown' })).should.deepEqual(
-      await mapOffers({}),
-    );
-    (await mapOffers({ types: ['host'] }, 'experiences')).should.deepEqual([
+    expect(await mapOffers({ gender: 'other' })).toEqual([]);
+    expect(await mapOffers({ canHost: true })).toEqual([offer2Id.toString()]);
+    expect(await mapOffers({ gender: 'unknown' })).toEqual(await mapOffers({}));
+    expect(await mapOffers({ types: ['host'] }, 'experiences')).toEqual([
       offer3Id.toString(),
       offer2Id.toString(),
     ]);
@@ -448,18 +445,18 @@ describe('Offer search tests', function () {
       { $set: { seen: subYears(new Date(), 3) } },
     );
     const { body: older } = await requestResult(agent.get(cityUrl).expect(200));
-    older.offers
-      .map((offer: { activity: string }) => offer.activity)
-      .should.deepEqual(['past-two-years', 'older']);
+    expect(
+      older.offers.map((offer: { activity: string }) => offer.activity),
+    ).toEqual(['past-two-years', 'older']);
     const { body: withinTwoYears } = await requestResult(
       agent
         .get(cityUrl)
         .query({ filters: JSON.stringify({ seen: { months: 24 } }) })
         .expect(200),
     );
-    withinTwoYears.offers
-      .map((offer: { _id: string }) => offer._id)
-      .should.deepEqual([offer2Id.toString()]);
+    expect(
+      withinTwoYears.offers.map((offer: { _id: string }) => offer._id),
+    ).toEqual([offer2Id.toString()]);
 
     await User.updateOne(
       { _id: user3Id },
@@ -468,9 +465,9 @@ describe('Offer search tests', function () {
     const { body: blocked } = await requestResult(
       agent.get(cityUrl).expect(200),
     );
-    blocked.offers
-      .map((offer: { _id: string }) => offer._id)
-      .should.deepEqual([offer2Id.toString()]);
+    expect(blocked.offers.map((offer: { _id: string }) => offer._id)).toEqual([
+      offer2Id.toString(),
+    ]);
 
     await User.updateOne(
       { _id: user1._id },
@@ -479,7 +476,7 @@ describe('Offer search tests', function () {
     const { body: blockedByViewer } = await requestResult(
       agent.get(cityUrl).expect(200),
     );
-    blockedByViewer.offers.should.deepEqual([]);
+    expect(blockedByViewer.offers).toEqual([]);
   });
 
   it('orders city hosts by name, public Experiences or recent activity', async function () {
@@ -509,18 +506,18 @@ describe('Offer search tests', function () {
     // empty or missing.
     await User.updateOne({ _id: user2Id }, { $set: { displayName: 'banana' } });
     await User.updateOne({ _id: user3Id }, { $set: { displayName: 'Cherry' } });
-    (await idsFor()).should.deepEqual(byUser2);
+    expect(await idsFor()).toEqual(byUser2);
     await User.updateOne({ _id: user2Id }, { $set: { displayName: 'Cherry' } });
     await User.updateOne({ _id: user3Id }, { $set: { displayName: 'banana' } });
-    (await idsFor()).should.deepEqual(byUser3);
+    expect(await idsFor()).toEqual(byUser3);
     await User.updateOne({ _id: user2Id }, { $set: { displayName: 'banana' } });
     await User.updateOne({ _id: user3Id }, { $set: { displayName: '' } });
-    (await idsFor()).should.deepEqual(byUser2);
+    expect(await idsFor()).toEqual(byUser2);
     await User.updateOne({ _id: user3Id }, { $unset: { displayName: 1 } });
-    (await idsFor()).should.deepEqual(byUser2);
+    expect(await idsFor()).toEqual(byUser2);
     await User.updateOne({ _id: user2Id }, { $set: { displayName: 'Aster' } });
     await User.updateOne({ _id: user3Id }, { $set: { displayName: 'Briar' } });
-    (await idsFor()).should.deepEqual(byUser2);
+    expect(await idsFor()).toEqual(byUser2);
 
     // User 3 has the only public Experience, but user 2 was seen most recently.
     await mongoose.connection.collection('experiences').insertOne({
@@ -529,20 +526,20 @@ describe('Offer search tests', function () {
       public: true,
     });
     await setSeen(recent, old);
-    (await idsFor('&sort=name')).should.deepEqual(byUser2);
-    (await idsFor('&sort=experiences')).should.deepEqual(byUser3);
-    (await idsFor('&sort=activity')).should.deepEqual(byUser2);
+    expect(await idsFor('&sort=name')).toEqual(byUser2);
+    expect(await idsFor('&sort=experiences')).toEqual(byUser3);
+    expect(await idsFor('&sort=activity')).toEqual(byUser2);
 
     // Now user 3 is both the most active and the most experienced.
     await setSeen(old, recent);
-    (await idsFor()).should.deepEqual(byUser2);
-    (await idsFor('&sort=experiences')).should.deepEqual(byUser3);
-    (await idsFor('&sort=activity')).should.deepEqual(byUser3);
+    expect(await idsFor()).toEqual(byUser2);
+    expect(await idsFor('&sort=experiences')).toEqual(byUser3);
+    expect(await idsFor('&sort=activity')).toEqual(byUser3);
 
     // Equal counts fall back to name order rather than activity.
     await mongoose.connection.collection('experiences').deleteMany({});
-    (await idsFor('&sort=experiences')).should.deepEqual(byUser2);
-    (await idsFor('&sort=activity')).should.deepEqual(byUser3);
+    expect(await idsFor('&sort=experiences')).toEqual(byUser2);
+    expect(await idsFor('&sort=activity')).toEqual(byUser3);
   });
 
   it('sorts web map offers by the selected criterion only', async function () {
@@ -577,19 +574,19 @@ describe('Offer search tests', function () {
       public: true,
     });
 
-    (await idsFor('name', 'map')).should.deepEqual(ordered);
-    (await idsFor('activity', 'map')).should.deepEqual(ordered);
-    (await idsFor('experiences', 'map')).should.deepEqual(ordered);
-    (await idsFor('unknown', 'map')).should.deepEqual(unsorted);
-    (await idsFor('name')).should.deepEqual(await idsFor());
+    expect(await idsFor('name', 'map')).toEqual(ordered);
+    expect(await idsFor('activity', 'map')).toEqual(ordered);
+    expect(await idsFor('experiences', 'map')).toEqual(ordered);
+    expect(await idsFor('unknown', 'map')).toEqual(unsorted);
+    expect(await idsFor('name')).toEqual(await idsFor());
 
     // Activity and name order differ once the other member is more recent.
     await User.updateOne(
       { _id: first },
       { $set: { seen: subMonths(new Date(), 2) } },
     );
-    (await idsFor('activity', 'map')).should.deepEqual(unsorted);
-    (await idsFor('experiences', 'map')).should.deepEqual(ordered);
+    expect(await idsFor('activity', 'map')).toEqual(unsorted);
+    expect(await idsFor('experiences', 'map')).toEqual(ordered);
   });
 
   it('applies only a valid positive integer city host offset', async function () {
@@ -608,8 +605,8 @@ describe('Offer search tests', function () {
     };
     const both = [offer2Id.toString(), offer3Id.toString()];
 
-    (await idsFor('&offset=1')).should.deepEqual([offer3Id.toString()]);
-    (await idsFor('&offset=2')).should.deepEqual([]);
+    expect(await idsFor('&offset=1')).toEqual([offer3Id.toString()]);
+    expect(await idsFor('&offset=2')).toEqual([]);
     for (const offset of [
       '0',
       '-1',
@@ -620,12 +617,12 @@ describe('Offer search tests', function () {
       '',
       '9007199254740993',
     ]) {
-      (await idsFor('&offset=' + encodeURIComponent(offset))).should.deepEqual(
+      expect(await idsFor('&offset=' + encodeURIComponent(offset))).toEqual(
         both,
       );
     }
-    (await idsFor('&offset[]=1')).should.deepEqual(both);
-    (await idsFor('&offset=1&offset=1')).should.deepEqual(both);
+    expect(await idsFor('&offset[]=1')).toEqual(both);
+    expect(await idsFor('&offset=1&offset=1')).toEqual(both);
   });
 
   it('reports a next city host page only when more than one page remains', async function () {
@@ -658,24 +655,24 @@ describe('Offer search tests', function () {
     // Two hosts exist already, so 28 more fill exactly one page.
     await insertHosts(28);
     const full = await page();
-    full.offers.should.have.length(30);
-    full.should.not.have.property('nextOffset');
+    expect(full.offers).toHaveLength(30);
+    expect(full).not.toHaveProperty('nextOffset');
 
     // One extra host is only a lookahead for the next page.
     await insertHosts(1);
     const overflow = await page();
-    overflow.offers.should.have.length(30);
-    overflow.nextOffset!.should.equal(30);
+    expect(overflow.offers).toHaveLength(30);
+    expect(overflow.nextOffset!).toBe(30);
     const last = await page(30);
-    last.offers.should.have.length(1);
-    last.should.not.have.property('nextOffset');
+    expect(last.offers).toHaveLength(1);
+    expect(last).not.toHaveProperty('nextOffset');
 
     // Later pages advance from their own offset.
     await insertHosts(30);
     const middle = await page(30);
-    middle.offers.should.have.length(30);
-    middle.nextOffset!.should.equal(60);
-    (await page(60)).offers.should.have.length(1);
+    expect(middle.offers).toHaveLength(30);
+    expect(middle.nextOffset!).toBe(60);
+    expect((await page(60)).offers).toHaveLength(1);
   });
 
   it('paginates city hosts in stable order', async function () {
@@ -700,15 +697,15 @@ describe('Offer search tests', function () {
     const { body: page1 } = await requestResult(
       agent.get(cityUrl + '&offset=invalid').expect(200),
     );
-    ids(page1).should.have.length(30);
-    page1.nextOffset.should.equal(30);
+    expect(ids(page1)).toHaveLength(30);
+    expect(page1.nextOffset).toBe(30);
     const { body: page2 } = await requestResult(
       agent.get(cityUrl + '&offset=' + page1.nextOffset).expect(200),
     );
-    ids(page2).should.have.length(2);
-    ids(page2).should.containEql(offer3Id.toString());
-    new Set([...ids(page1), ...ids(page2)]).size.should.equal(32);
-    page2.should.not.have.property('nextOffset');
+    expect(ids(page2)).toHaveLength(2);
+    expect(ids(page2)).toContain(offer3Id.toString());
+    expect(new Set([...ids(page1), ...ids(page2)]).size).toBe(32);
+    expect(page2).not.toHaveProperty('nextOffset');
   });
 
   it('saves volunteering on hosting offers and preserves it when updates omit it', async function () {
@@ -726,14 +723,14 @@ describe('Offer search tests', function () {
       agent.get(`/api/offers-by/${user1._id}?types=host`).expect(200),
     );
     const saved = own.body[0];
-    saved.volunteering.should.equal(true);
+    expect(saved.volunteering).toBe(true);
     await requestResult(
       agent.put(`/api/offers/${saved._id}`).send(payload).expect(200),
     );
     const retained = await requestResult(
       agent.get(`/api/offers/${saved._id}`).expect(200),
     );
-    retained.body.volunteering.should.equal(true);
+    expect(retained.body.volunteering).toBe(true);
     await requestResult(
       agent
         .put(`/api/offers/${saved._id}`)
@@ -743,7 +740,7 @@ describe('Offer search tests', function () {
     const disabled = await requestResult(
       agent.get(`/api/offers/${saved._id}`).expect(200),
     );
-    disabled.body.volunteering.should.equal(false);
+    expect(disabled.body.volunteering).toBe(false);
 
     for (const volunteering of ['true', 'false', 1, 0, null, [], {}]) {
       for (const operation of [
@@ -753,7 +750,7 @@ describe('Offer search tests', function () {
         const invalid = await requestResult(
           operation.send({ ...payload, volunteering }).expect(400),
         );
-        invalid.body.message.should.equal('Invalid volunteering option.');
+        expect(invalid.body.message).toBe('Invalid volunteering option.');
       }
     }
     await requestResult(
@@ -774,7 +771,7 @@ describe('Offer search tests', function () {
           .send({ ...payload, type: 'meet', volunteering: true })
           .expect(400),
       );
-      invalid.body.message.should.equal('Invalid volunteering option.');
+      expect(invalid.body.message).toBe('Invalid volunteering option.');
     }
   });
 
@@ -817,40 +814,40 @@ describe('Offer search tests', function () {
     const soloHost = offer3._id.toString();
     const meeting = offerMeet._id.toString();
     for (const disabled of [undefined, false, 'true', 1]) {
-      should((await searchMap(disabled)).get(soloHost)).equal('host');
+      expect((await searchMap(disabled)).get(soloHost)).toBe('host');
     }
     const combined = await searchMap(true);
-    should(combined.get(groupHost)).equal('host');
-    should(combined.get(soloHost)).equal('meet');
-    should((await searchMap(true, ['meet'])).get(soloHost)).equal('meet');
-    should(combined.get(meeting)).equal('meet');
-    Array.from((await searchMap(true, ['host'])).keys()).should.eql([
+    expect(combined.get(groupHost)).toBe('host');
+    expect(combined.get(soloHost)).toBe('meet');
+    expect((await searchMap(true, ['meet'])).get(soloHost)).toBe('meet');
+    expect(combined.get(meeting)).toBe('meet');
+    expect(Array.from((await searchMap(true, ['host'])).keys())).toEqual([
       groupHost,
     ]);
 
     const city = await search('place-hosts', true);
-    city.offers
-      .map((offer: { _id: string }) => offer._id)
-      .should.eql([groupHost]);
+    expect(city.offers.map((offer: { _id: string }) => offer._id)).toEqual([
+      groupHost,
+    ]);
 
     offer3.meetingStatus = 'no';
     await offer3.save();
-    (await searchMap(true)).has(soloHost).should.equal(false);
+    expect((await searchMap(true)).has(soloHost)).toBe(false);
 
     await Offer.collection.updateOne(
       { _id: offer2._id },
       { $unset: { maxGuests: '' } },
     );
-    (await searchMap(true, ['host'])).size.should.equal(0);
-    should((await searchMap(true)).get(groupHost)).equal('meet');
+    expect((await searchMap(true, ['host'])).size).toBe(0);
+    expect((await searchMap(true)).get(groupHost)).toBe('meet');
 
     // Historical records can contain a string instead of a numeric capacity.
     await Offer.collection.updateOne(
       { _id: offer2._id },
       { $set: { maxGuests: '2' } },
     );
-    (await searchMap(true, ['host'])).size.should.equal(0);
-    should((await searchMap(true)).get(groupHost)).equal('meet');
+    expect((await searchMap(true, ['host'])).size).toBe(0);
+    expect((await searchMap(true)).get(groupHost)).toBe('meet');
   });
 
   it('narrows volunteering search to active eligible hosts and retains ordinary search', async function () {
@@ -873,30 +870,34 @@ describe('Offer search tests', function () {
         feature => feature.properties.id,
       );
     };
-    (await search({ volunteering: true })).should.eql([offer2._id.toString()]);
-    (await search({ volunteering: true, types: ['meet'] })).should.eql([]);
+    expect(await search({ volunteering: true })).toEqual([
+      offer2._id.toString(),
+    ]);
+    expect(await search({ volunteering: true, types: ['meet'] })).toEqual([]);
     for (const volunteering of [false, 'true', 1]) {
-      (await search({ volunteering })).should.containEql(offer3._id.toString());
+      expect(await search({ volunteering })).toContain(offer3._id.toString());
     }
     await Offer.collection.updateOne(
       { _id: offer3._id },
       { $unset: { volunteering: '' } },
     );
-    (await search({ volunteering: true })).should.eql([offer2._id.toString()]);
-    (await search({})).should.containEql(offer3._id.toString());
+    expect(await search({ volunteering: true })).toEqual([
+      offer2._id.toString(),
+    ]);
+    expect(await search({})).toContain(offer3._id.toString());
     offer2.status = 'no';
     offer2.meetingStatus = 'yes';
     await offer2.save();
-    (await search({ volunteering: true })).should.eql([]);
+    expect(await search({ volunteering: true })).toEqual([]);
     offer2.status = 'maybe';
     await offer2.save();
-    (await search({ volunteering: true })).should.eql([offer2._id.toString()]);
+    expect(await search({ volunteering: true })).toEqual([
+      offer2._id.toString(),
+    ]);
     offer2.volunteering = false;
     await offer2.save();
-    (await search({ volunteering: true })).should.eql([]);
-    (await search({ types: ['host'] })).should.containEql(
-      offer2._id.toString(),
-    );
+    expect(await search({ volunteering: true })).toEqual([]);
+    expect(await search({ types: ['host'] })).toContain(offer2._id.toString());
   });
 
   it('combines eligible map categories and returns overlapping offers once', async function () {
@@ -928,7 +929,7 @@ describe('Offer search tests', function () {
       const byId = new Map(
         features.map(feature => [feature.properties.id, feature.properties]),
       );
-      byId.size.should.equal(features.length);
+      expect(byId.size).toBe(features.length);
       return byId;
     };
 
@@ -936,32 +937,34 @@ describe('Offer search tests', function () {
     const host = offer3._id.toString();
     const meeting = offerMeet._id.toString();
     const combined = await searchMap(['host', 'meet']);
-    combined.size.should.equal(3);
-    should(combined.get(volunteer)).containEql({
+    expect(combined.size).toBe(3);
+    expect(combined.get(volunteer)).toMatchObject({
       type: 'host',
       meeting: true,
       volunteering: true,
     });
-    should(combined.get(host)).containEql({ type: 'host', meeting: true });
-    should(combined.get(meeting)).containEql({ type: 'meet' });
-    should(combined.get(host)).not.have.property('volunteering');
-    should(combined.get(meeting)).not.have.property('volunteering');
+    expect(combined.get(host)).toMatchObject({ type: 'host', meeting: true });
+    expect(combined.get(meeting)).toMatchObject({ type: 'meet' });
+    expect(combined.get(host)).not.toHaveProperty('volunteering');
+    expect(combined.get(meeting)).not.toHaveProperty('volunteering');
 
     const volunteeringAndMeetings = await searchMap(['meet']);
-    should(volunteeringAndMeetings.get(volunteer)).containEql({ type: 'host' });
-    should(volunteeringAndMeetings.get(host)).containEql({ type: 'meet' });
-    Array.from((await searchMap([])).keys()).should.eql([volunteer]);
+    expect(volunteeringAndMeetings.get(volunteer)).toMatchObject({
+      type: 'host',
+    });
+    expect(volunteeringAndMeetings.get(host)).toMatchObject({ type: 'meet' });
+    expect(Array.from((await searchMap([])).keys())).toEqual([volunteer]);
 
     const meetingsOnly = await searchMap(['meet'], false);
-    should(meetingsOnly.get(volunteer)).containEql({ type: 'meet' });
-    should(meetingsOnly.get(volunteer)).not.have.property('volunteering');
+    expect(meetingsOnly.get(volunteer)).toMatchObject({ type: 'meet' });
+    expect(meetingsOnly.get(volunteer)).not.toHaveProperty('volunteering');
 
     offer2.status = 'no';
     await offer2.save();
-    should((await searchMap(['meet'])).get(volunteer)).containEql({
+    expect((await searchMap(['meet'])).get(volunteer)).toMatchObject({
       type: 'meet',
     });
-    (await searchMap([])).size.should.equal(0);
+    expect((await searchMap([])).size).toBe(0);
   });
 
   it('keeps volunteering hosts subject to circle and member visibility restrictions', async function () {
@@ -982,15 +985,15 @@ describe('Offer search tests', function () {
           feature.properties.id === offer2._id.toString(),
       );
     };
-    (await visible()).should.equal(true);
+    expect(await visible()).toBe(true);
     offer2.showOnlyInMyCircles = true;
     await offer2.save();
-    (await visible()).should.equal(false);
+    expect(await visible()).toBe(false);
     offer2.showOnlyInMyCircles = false;
     await offer2.save();
     user2.public = false;
     await user2.save();
-    (await visible()).should.equal(false);
+    expect(await visible()).toBe(false);
   });
 
   it('saves non-host meeting availability, shares fuzzy location and filters each state independently', async function () {
@@ -1011,9 +1014,9 @@ describe('Offer search tests', function () {
       agent.get(`/api/offers-by/${user1._id}?types=host`).expect(200),
     );
     const saved = own.body[0];
-    saved.meetingStatus.should.equal('yes');
-    saved.status.should.equal('no');
-    saved.location.should.eql([51, 12]);
+    expect(saved.meetingStatus).toBe('yes');
+    expect(saved.status).toBe('no');
+    expect(saved.location).toEqual([51, 12]);
     const search = async (types: string[]) => {
       const response = await requestResult(
         agent
@@ -1027,10 +1030,10 @@ describe('Offer search tests', function () {
     };
     const meeting = await search(['meet']);
     assertPresent(meeting);
-    meeting.properties.type.should.equal('meet');
-    meeting.properties.status.should.equal('yes');
-    meeting.geometry.coordinates.should.not.eql([12, 51]);
-    should.not.exist(
+    expect(meeting.properties.type).toBe('meet');
+    expect(meeting.properties.status).toBe('yes');
+    expect(meeting.geometry.coordinates).not.toEqual([12, 51]);
+    expect(
       (
         await requestResult(
           agent
@@ -1042,9 +1045,9 @@ describe('Offer search tests', function () {
         (feature: OfferFeature) =>
           feature.properties.id === offerMeet._id.toString(),
       ),
-    );
-    should.not.exist(await search(['host']));
-    should.exist(await search(['host', 'meet']));
+    ).not.to.exist;
+    expect(await search(['host'])).not.to.exist;
+    expect(await search(['host', 'meet'])).to.exist;
     const stranger = request.agent(app);
     await requestResult(
       stranger.post('/api/auth/signin').send(credentials2).expect(200),
@@ -1052,9 +1055,11 @@ describe('Offer search tests', function () {
     const read = await requestResult(
       stranger.get(`/api/offers/${saved._id}`).expect(200),
     );
-    read.body.location.should.eql([...meeting.geometry.coordinates].reverse());
-    read.body.status.should.equal('no');
-    read.body.meetingStatus.should.equal('yes');
+    expect(read.body.location).toEqual(
+      [...meeting.geometry.coordinates].reverse(),
+    );
+    expect(read.body.status).toBe('no');
+    expect(read.body.meetingStatus).toBe('yes');
     for (const status of ['yes', 'maybe']) {
       await requestResult(
         agent
@@ -1062,9 +1067,9 @@ describe('Offer search tests', function () {
           .send({ ...payload, status })
           .expect(200),
       );
-      (await search(['host']))!.properties.status.should.equal(status);
-      (await search(['meet']))!.properties.type.should.equal('meet');
-      (await search(['host', 'meet']))!.properties.type.should.equal('host');
+      expect((await search(['host']))!.properties.status).toBe(status);
+      expect((await search(['meet']))!.properties.type).toBe('meet');
+      expect((await search(['host', 'meet']))!.properties.type).toBe('host');
     }
     await requestResult(
       agent
@@ -1072,15 +1077,15 @@ describe('Offer search tests', function () {
         .send({ ...payload, status: 'yes', meetingStatus: 'no' })
         .expect(200),
     );
-    should.not.exist(await search(['meet']));
-    should.exist(await search(['host']));
+    expect(await search(['meet'])).not.to.exist;
+    expect(await search(['host'])).to.exist;
     await requestResult(
       agent
         .put(`/api/offers/${saved._id}`)
         .send({ ...payload, meetingStatus: 'no' })
         .expect(200),
     );
-    should.not.exist(await search(['host', 'meet']));
+    expect(await search(['host', 'meet'])).not.to.exist;
     for (const meetingStatus of ['yes', 'maybe', 'no', 'not-set']) {
       await requestResult(
         agent
@@ -1090,13 +1095,13 @@ describe('Offer search tests', function () {
       );
       const result = await search(['meet']);
       if (meetingStatus === 'yes' || meetingStatus === 'maybe')
-        should.exist(result);
-      else should.not.exist(result);
+        expect(result).to.exist;
+      else expect(result).not.to.exist;
       const updated = await requestResult(
         agent.get(`/api/offers/${saved._id}`).expect(200),
       );
-      updated.body.meetingStatus.should.equal(meetingStatus);
-      updated.body.status.should.equal('no');
+      expect(updated.body.meetingStatus).toBe(meetingStatus);
+      expect(updated.body.status).toBe('no');
     }
     for (const meetingStatus of [
       'true',
@@ -1114,14 +1119,14 @@ describe('Offer search tests', function () {
           .send({ ...payload, meetingStatus })
           .expect(400),
       );
-      createResponse.body.message.should.equal('Invalid meeting availability.');
+      expect(createResponse.body.message).toBe('Invalid meeting availability.');
       const updateResponse = await requestResult(
         agent
           .put(`/api/offers/${saved._id}`)
           .send({ ...payload, meetingStatus })
           .expect(400),
       );
-      updateResponse.body.message.should.equal('Invalid meeting availability.');
+      expect(updateResponse.body.message).toBe('Invalid meeting availability.');
     }
   });
 
@@ -1144,25 +1149,25 @@ describe('Offer search tests', function () {
           feature.properties.id === offer2._id.toString(),
       );
     };
-    (await visible()).should.equal(true);
+    expect(await visible()).toBe(true);
     offer2.showOnlyInMyCircles = true;
     await offer2.save();
-    (await visible()).should.equal(false);
+    expect(await visible()).toBe(false);
     user1.member = [{ tribe: tribe2Id, since: new Date() }];
     await user1.save();
-    (await visible()).should.equal(true);
+    expect(await visible()).toBe(true);
     for (const roles of [
       ['user', 'suspended'],
       ['user', 'shadowban'],
     ]) {
       user2.roles = roles;
       await user2.save();
-      (await visible()).should.equal(false);
+      expect(await visible()).toBe(false);
     }
     user2.roles = ['user'];
     user2.public = false;
     await user2.save();
-    (await visible()).should.equal(false);
+    expect(await visible()).toBe(false);
   });
 
   it('should be able to get empty list from an area where there are no offers', function (done) {
@@ -1187,7 +1192,7 @@ describe('Offer search tests', function () {
             // Handle offer get error
             if (offersGetErr) return done(offersGetErr);
             // Set assertions
-            offersGetRes.body.features.length.should.equal(0);
+            expect(offersGetRes.body.features.length).toBe(0);
             // Call the assertion callback
             return done();
           });
@@ -1215,7 +1220,7 @@ describe('Offer search tests', function () {
             // Handle offer get error
             if (offersGetErr) return done(offersGetErr);
             // Set assertions
-            offersGetRes.body.features.length.should.equal(2);
+            expect(offersGetRes.body.features.length).toBe(2);
             // Call the assertion callback
             return done();
           });
@@ -1264,13 +1269,14 @@ describe('Offer search tests', function () {
                 // Handle offer get error
                 if (offersGetErr) return done(offersGetErr);
                 // Set assertions
-                offersGetRes.body.features
-                  .map(
-                    (offer: { properties: { type: string } }) =>
-                      offer.properties.type,
-                  )
-                  .sort()
-                  .should.eql(['host', 'host', 'meet']);
+                expect(
+                  offersGetRes.body.features
+                    .map(
+                      (offer: { properties: { type: string } }) =>
+                        offer.properties.type,
+                    )
+                    .sort(),
+                ).toEqual(['host', 'host', 'meet']);
                 // Call the assertion callback
                 return done();
               });
@@ -1299,13 +1305,13 @@ describe('Offer search tests', function () {
                 // Handle offer get error
                 if (offersGetErr) return done(offersGetErr);
                 // Set assertions
-                offersGetRes.body.features.should.have.lengthOf(2);
+                expect(offersGetRes.body.features).toHaveLength(2);
                 // Only "host" offers here
                 // Note that these are in random order from Mongo but it doesn't matter here
-                offersGetRes.body.features[0].properties.type.should.equal(
+                expect(offersGetRes.body.features[0].properties.type).toBe(
                   'host',
                 );
-                offersGetRes.body.features[1].properties.type.should.equal(
+                expect(offersGetRes.body.features[1].properties.type).toBe(
                   'host',
                 );
                 // Call the assertion callback
@@ -1353,13 +1359,13 @@ describe('Offer search tests', function () {
                     user3Order = 1;
                   }
                   // Set assertions
-                  offersGetRes.body.features.should.have.lengthOf(2);
-                  offersGetRes.body.features[
-                    user2Order
-                  ].properties.type.should.equal(offer2.type);
-                  offersGetRes.body.features[
-                    user3Order
-                  ].properties.type.should.equal(offer3.type);
+                  expect(offersGetRes.body.features).toHaveLength(2);
+                  expect(
+                    offersGetRes.body.features[user2Order].properties.type,
+                  ).toBe(offer2.type);
+                  expect(
+                    offersGetRes.body.features[user3Order].properties.type,
+                  ).toBe(offer3.type);
                   // Call the assertion callback
                   return done();
                 });
@@ -1394,13 +1400,14 @@ describe('Offer search tests', function () {
                   // Handle offer get error
                   if (offersGetErr) return done(offersGetErr);
                   // Set assertions
-                  offersGetRes.body.features
-                    .map(
-                      (offer: { properties: { type: string } }) =>
-                        offer.properties.type,
-                    )
-                    .sort()
-                    .should.eql(['host', 'host', 'meet']);
+                  expect(
+                    offersGetRes.body.features
+                      .map(
+                        (offer: { properties: { type: string } }) =>
+                          offer.properties.type,
+                      )
+                      .sort(),
+                  ).toEqual(['host', 'host', 'meet']);
                   // Call the assertion callback
                   return done();
                 });
@@ -1434,8 +1441,8 @@ describe('Offer search tests', function () {
               // Handle offer get error
               if (offersGetErr) return done(offersGetErr);
               // Set assertions
-              offersGetRes.body.features.should.have.lengthOf(1);
-              offersGetRes.body.features[0].properties.id.should.equal(
+              expect(offersGetRes.body.features).toHaveLength(1);
+              expect(offersGetRes.body.features[0].properties.id).toBe(
                 offer2._id.toString(),
               );
               // Call the assertion callback
@@ -1477,11 +1484,11 @@ describe('Offer search tests', function () {
                 user3Order = 1;
               }
               // Set assertions
-              offersGetRes.body.features.should.have.lengthOf(2);
-              offersGetRes.body.features[user2Order].properties.id.should.equal(
+              expect(offersGetRes.body.features).toHaveLength(2);
+              expect(offersGetRes.body.features[user2Order].properties.id).toBe(
                 offer2._id.toString(),
               );
-              offersGetRes.body.features[user3Order].properties.id.should.equal(
+              expect(offersGetRes.body.features[user3Order].properties.id).toBe(
                 offer3._id.toString(),
               );
               // Call the assertion callback
@@ -1515,18 +1522,18 @@ describe('Offer search tests', function () {
               // Handle offer get error
               if (offersGetErr) return done(offersGetErr);
               // Set assertions
-              offersGetRes.body.features.should.have.lengthOf(1);
+              expect(offersGetRes.body.features).toHaveLength(1);
               const offerA = offersGetRes.body.features[0];
-              offerA.properties.id.should.equal(offer2Id.toString());
-              offerA.properties.status.should.equal(offer2.status);
-              offerA.properties.type.should.equal(offer2.type);
-              offerA.geometry.coordinates.should.have.lengthOf(2);
+              expect(offerA.properties.id).toBe(offer2Id.toString());
+              expect(offerA.properties.status).toBe(offer2.status);
+              expect(offerA.properties.type).toBe(offer2.type);
+              expect(offerA.geometry.coordinates).toHaveLength(2);
               assertPresent(offer2.locationFuzzy);
-              offerA.geometry.coordinates[0].should.be.approximately(
+              expect(offerA.geometry.coordinates[0]).to.be.approximately(
                 offer2.locationFuzzy[1],
                 0.0000000000001,
               );
-              offerA.geometry.coordinates[1].should.be.approximately(
+              expect(offerA.geometry.coordinates[1]).to.be.approximately(
                 offer2.locationFuzzy[0],
                 0.0000000000001,
               );
@@ -1540,9 +1547,8 @@ describe('Offer search tests', function () {
       user3
         .save()
         .then(user3res => {
-          should.not.exist(null);
           assertPresent(user3res.member);
-          user3res.member.length.should.equal(0);
+          expect(user3res.member.length).toBe(0);
           agent
             .post('/api/auth/signin')
             .send(credentials)
@@ -1566,17 +1572,17 @@ describe('Offer search tests', function () {
                   // Handle offer get error
                   if (offersGetErr) return done(offersGetErr);
                   // Set assertions
-                  offersGetRes.body.features.should.have.lengthOf(1);
+                  expect(offersGetRes.body.features).toHaveLength(1);
                   const offerA = offersGetRes.body.features[0];
-                  offerA.properties.status.should.equal(offer2.status);
-                  offerA.properties.type.should.equal(offer2.type);
-                  offerA.geometry.coordinates.should.have.lengthOf(2);
+                  expect(offerA.properties.status).toBe(offer2.status);
+                  expect(offerA.properties.type).toBe(offer2.type);
+                  expect(offerA.geometry.coordinates).toHaveLength(2);
                   assertPresent(offer2.locationFuzzy);
-                  offerA.geometry.coordinates[0].should.be.approximately(
+                  expect(offerA.geometry.coordinates[0]).to.be.approximately(
                     offer2.locationFuzzy[1],
                     0.0000000000001,
                   );
-                  offerA.geometry.coordinates[1].should.be.approximately(
+                  expect(offerA.geometry.coordinates[1]).to.be.approximately(
                     offer2.locationFuzzy[0],
                     0.0000000000001,
                   );
@@ -1611,7 +1617,7 @@ describe('Offer search tests', function () {
               // Handle offer get error
               if (offersGetErr) return done(offersGetErr);
               // Set assertions
-              offersGetRes.body.features.should.have.lengthOf(2);
+              expect(offersGetRes.body.features).toHaveLength(2);
               // MongoDb returns these in random order, figure out order here
               let user2Order = 1;
               let user3Order = 0;
@@ -1625,30 +1631,30 @@ describe('Offer search tests', function () {
               const offerA = offersGetRes.body.features[user2Order];
               const offerB = offersGetRes.body.features[user3Order];
               // User 2 offer
-              offerA.properties.id.should.equal(offer2Id.toString());
-              offerA.properties.status.should.equal(offer2.status);
-              offerA.properties.type.should.equal(offer2.type);
-              offerA.geometry.coordinates.should.have.lengthOf(2);
+              expect(offerA.properties.id).toBe(offer2Id.toString());
+              expect(offerA.properties.status).toBe(offer2.status);
+              expect(offerA.properties.type).toBe(offer2.type);
+              expect(offerA.geometry.coordinates).toHaveLength(2);
               assertPresent(offer2.locationFuzzy);
-              offerA.geometry.coordinates[0].should.be.approximately(
+              expect(offerA.geometry.coordinates[0]).to.be.approximately(
                 offer2.locationFuzzy[1],
                 0.0000000000001,
               );
-              offerA.geometry.coordinates[1].should.be.approximately(
+              expect(offerA.geometry.coordinates[1]).to.be.approximately(
                 offer2.locationFuzzy[0],
                 0.0000000000001,
               );
               // User 3 offer
-              offerB.properties.id.should.equal(offer3Id.toString());
-              offerB.properties.status.should.equal(offer3.status);
-              offerB.properties.type.should.equal(offer2.type);
-              offerB.geometry.coordinates.should.have.lengthOf(2);
+              expect(offerB.properties.id).toBe(offer3Id.toString());
+              expect(offerB.properties.status).toBe(offer3.status);
+              expect(offerB.properties.type).toBe(offer2.type);
+              expect(offerB.geometry.coordinates).toHaveLength(2);
               assertPresent(offer3.locationFuzzy);
-              offerB.geometry.coordinates[0].should.be.approximately(
+              expect(offerB.geometry.coordinates[0]).to.be.approximately(
                 offer3.locationFuzzy[1],
                 0.0000000000001,
               );
-              offerB.geometry.coordinates[1].should.be.approximately(
+              expect(offerB.geometry.coordinates[1]).to.be.approximately(
                 offer3.locationFuzzy[0],
                 0.0000000000001,
               );
@@ -1693,8 +1699,8 @@ describe('Offer search tests', function () {
                   if (offersGetErr) return done(offersGetErr);
                   // Set assertions
                   // User2's offer should be filtered out
-                  offersGetRes.body.features.should.be.have.lengthOf(1);
-                  offersGetRes.body.features[0].properties.id.should.equal(
+                  expect(offersGetRes.body.features).toHaveLength(1);
+                  expect(offersGetRes.body.features[0].properties.id).toBe(
                     offer3Id.toString(),
                   );
                   // Call the assertion callback
@@ -1799,7 +1805,7 @@ describe('Offer search tests', function () {
     );
     // Verify the offers.
     const features = offersGetRes.body.features as OfferFeature[];
-    features.should.have.lengthOf(2);
+    expect(features).toHaveLength(2);
     // The offers are returned in any order.
     let offerRes1: OfferFeature;
     let offerRes3: OfferFeature;
@@ -1810,7 +1816,7 @@ describe('Offer search tests', function () {
       offerRes1 = features[1];
       offerRes3 = features[0];
     }
-    offerRes1.properties.id.should.equal(offer1Id.toString());
-    offerRes3.properties.id.should.equal(offer3Id.toString());
+    expect(offerRes1.properties.id).toBe(offer1Id.toString());
+    expect(offerRes3.properties.id).toBe(offer3Id.toString());
   });
 });

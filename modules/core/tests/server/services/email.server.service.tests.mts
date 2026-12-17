@@ -1,5 +1,9 @@
-import should from 'should';
-import sinon from 'sinon';
+import { expect } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import imported2 from './../../../../../config/lib/agenda.mts';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -103,8 +107,6 @@ let emailService: EmailService;
 describe('Service: email', function () {
   let jobs: EmailJob[];
 
-  const sandbox = sinon.createSandbox();
-
   function job(index: number): EmailJob {
     const savedJob = jobs[index];
     if (!savedJob) throw new Error(`Expected email job at index ${index}`);
@@ -112,10 +114,10 @@ describe('Service: email', function () {
   }
 
   function loadEmailService(stubs: DependencyStubs = {}): EmailService {
-    sandbox.restore();
+    restoreMocks();
     jobs = [];
     const enqueue = stubs['../../../../config/lib/agenda'];
-    sandbox.stub(agenda, 'now').callsFake(
+    stubMethod(agenda, 'now').mockImplementation(
       enqueue
         ? enqueue.now
         : (type, data) => {
@@ -127,14 +129,14 @@ describe('Service: email', function () {
     if (overrides) {
       for (const key of Object.keys(overrides) as Array<keyof typeof config>) {
         if (overrides[key] !== config[key])
-          sandbox.stub(config, key).value(overrides[key]);
+          overrideProperty(config, key, overrides[key]);
       }
     }
     return imported7 as EmailService;
   }
 
   afterEach(function () {
-    sandbox.restore();
+    restoreMocks();
   });
 
   beforeEach(function () {
@@ -150,21 +152,21 @@ describe('Service: email', function () {
     };
     emailService.sendSignupEmailConfirmation(user, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).type.should.equal('send email');
-      job(0).data.subject.should.equal('Confirm Email');
-      job(0).data.to.name!.should.equal(user.displayName);
-      job(0).data.to.address.should.equal(user.emailTemporary);
+      expect(jobs.length).toBe(1);
+      expect(job(0).type).toBe('send email');
+      expect(job(0).data.subject).toBe('Confirm Email');
+      expect(job(0).data.to.name!).toBe(user.displayName);
+      expect(job(0).data.to.address).toBe(user.emailTemporary);
       (['html', 'text'] as const).forEach(function (format) {
-        job(0).data[format]!.should.containEql(
+        expect(job(0).data[format]!).toContain(
           'Thank you very much for signing up with us.',
         );
-        job(0).data[format]!.should.containEql(
+        expect(job(0).data[format]!).toContain(
           'Confirm your email address (' +
             user.emailTemporary +
             ') to complete your Trustroots account.',
         );
-        job(0).data[format]!.should.containEql(
+        expect(job(0).data[format]!).toContain(
           '/confirm-email/' + user.emailToken,
         );
       });
@@ -181,9 +183,9 @@ describe('Service: email', function () {
 
     emailService.sendSignupEmailConfirmation(user, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).data.to.address.should.equal(user.email);
-      job(0).data.text.should.containEql(user.email);
+      expect(jobs.length).toBe(1);
+      expect(job(0).data.to.address).toBe(user.email);
+      expect(job(0).data.text).toContain(user.email);
       done();
     });
   });
@@ -200,17 +202,17 @@ describe('Service: email', function () {
       ['support', 'trustroots'],
       function (err) {
         if (err) return done(err);
-        jobs.length.should.equal(1);
-        job(0).type.should.equal('send email');
-        job(0).data.to.address.should.equal(config.supportEmail);
-        job(0).data.subject.should.equal(
+        expect(jobs.length).toBe(1);
+        expect(job(0).type).toBe('send email');
+        expect(job(0).data.to.address).toBe(config.supportEmail);
+        expect(job(0).data.subject).toBe(
           'Signup matched safety-review keywords',
         );
-        job(0).data.text.should.containEql('support, trustroots');
-        job(0).data.text.should.containEql(user.displayName);
-        job(0).data.text.should.containEql('@' + user.username);
-        job(0).data.text.should.containEql('/admin/user?id=' + user._id);
-        should(job(0).data.html).equal(undefined);
+        expect(job(0).data.text).toContain('support, trustroots');
+        expect(job(0).data.text).toContain(user.displayName);
+        expect(job(0).data.text).toContain('@' + user.username);
+        expect(job(0).data.text).toContain('/admin/user?id=' + user._id);
+        expect(job(0).data.html).toBe(undefined);
         done();
       },
     );
@@ -225,16 +227,16 @@ describe('Service: email', function () {
     };
     emailService.sendChangeEmailConfirmation(user, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).type.should.equal('send email');
-      job(0).data.subject.should.equal('Confirm email change');
-      job(0).data.to.name!.should.equal(user.displayName);
-      job(0).data.to.address.should.equal(user.emailTemporary);
+      expect(jobs.length).toBe(1);
+      expect(job(0).type).toBe('send email');
+      expect(job(0).data.subject).toBe('Confirm email change');
+      expect(job(0).data.to.name!).toBe(user.displayName);
+      expect(job(0).data.to.address).toBe(user.emailTemporary);
       (['html', 'text'] as const).forEach(function (format) {
-        job(0).data[format]!.should.containEql(
+        expect(job(0).data[format]!).toContain(
           'You initiated an email change at Trustroots.',
         );
-        job(0).data[format]!.should.containEql(
+        expect(job(0).data[format]!).toContain(
           'Please click the confirmation link below to confirm your new email address: ' +
             user.emailTemporary,
         );
@@ -253,18 +255,18 @@ describe('Service: email', function () {
     };
     emailService.sendResetPassword(user, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).type.should.equal('send email');
-      job(0).data.subject.should.equal('Password Reset');
-      job(0).data.deliveryDeadline!.should.equal(expires.toISOString());
+      expect(jobs.length).toBe(1);
+      expect(job(0).type).toBe('send email');
+      expect(job(0).data.subject).toBe('Password Reset');
+      expect(job(0).data.deliveryDeadline!).toBe(expires.toISOString());
       (['html', 'text'] as const).forEach(function (format) {
-        job(0).data[format]!.should.containEql(user.resetPasswordToken);
-        job(0).data[format]!.should.containEql(
+        expect(job(0).data[format]!).toContain(user.resetPasswordToken);
+        expect(job(0).data[format]!).toContain(
           '/api/auth/reset/' + user.resetPasswordToken,
         );
       });
-      job(0).data.to.name!.should.equal(user.displayName);
-      job(0).data.to.address.should.equal(user.email);
+      expect(job(0).data.to.name!).toBe(user.displayName);
+      expect(job(0).data.to.address).toBe(user.email);
       done();
     });
   });
@@ -278,8 +280,8 @@ describe('Service: email', function () {
       },
       function (err) {
         if (err) return done(err);
-        jobs.length.should.equal(1);
-        should(job(0).data.deliveryDeadline).be.undefined();
+        expect(jobs.length).toBe(1);
+        expect(job(0).data.deliveryDeadline).toBeUndefined();
         done();
       },
     );
@@ -293,11 +295,11 @@ describe('Service: email', function () {
     };
     emailService.sendResetPasswordConfirm(user, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).type.should.equal('send email');
-      job(0).data.subject.should.equal('Your password has been changed');
-      job(0).data.to.name!.should.equal(user.displayName);
-      job(0).data.to.address.should.equal(user.email);
+      expect(jobs.length).toBe(1);
+      expect(job(0).type).toBe('send email');
+      expect(job(0).data.subject).toBe('Your password has been changed');
+      expect(job(0).data.to.name!).toBe(user.displayName);
+      expect(job(0).data.to.address).toBe(user.email);
       done();
     });
   });
@@ -313,17 +315,17 @@ describe('Service: email', function () {
     };
     emailService.sendReactivateHosts(user, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).type.should.equal('send email');
-      job(0).data.subject.should.equal(
+      expect(jobs.length).toBe(1);
+      expect(job(0).type).toBe('send email');
+      expect(job(0).data.subject).toBe(
         user.firstName + ', start hosting on Trustroots again?',
       );
-      job(0).data.to.name!.should.equal(user.displayName);
-      job(0).data.to.address.should.equal(user.email);
-      job(0).data.html!.should.containEql('Hi ' + user.firstName + ',');
-      job(0).data.text.should.containEql('Hi ' + user.firstName + ',');
-      job(0).data.html!.should.containEql(urlOffer);
-      job(0).data.text.should.containEql(urlOffer);
+      expect(job(0).data.to.name!).toBe(user.displayName);
+      expect(job(0).data.to.address).toBe(user.email);
+      expect(job(0).data.html!).toContain('Hi ' + user.firstName + ',');
+      expect(job(0).data.text).toContain('Hi ' + user.firstName + ',');
+      expect(job(0).data.html!).toContain(urlOffer);
+      expect(job(0).data.text).toContain(urlOffer);
       done();
     });
   });
@@ -342,9 +344,9 @@ describe('Service: email', function () {
       const surveyUrl = config.surveyReactivateHosts;
       config.surveyReactivateHosts = originalSurveyUrl;
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).data.html!.should.containEql(surveyUrl);
-      job(0).data.text.should.containEql(surveyUrl);
+      expect(jobs.length).toBe(1);
+      expect(job(0).data.html!).toContain(surveyUrl);
+      expect(job(0).data.text).toContain(surveyUrl);
       done();
     });
   });
@@ -365,9 +367,9 @@ describe('Service: email', function () {
 
     service.sendReactivateHosts(user, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).data.html!.should.not.containEql('ideas.trustroots.org');
-      job(0).data.text.should.not.containEql('ideas.trustroots.org');
+      expect(jobs.length).toBe(1);
+      expect(job(0).data.html!).not.toContain('ideas.trustroots.org');
+      expect(job(0).data.text).not.toContain('ideas.trustroots.org');
       done();
     });
   });
@@ -399,32 +401,32 @@ describe('Service: email', function () {
       notification,
       function (err) {
         if (err) return done(err);
-        jobs.length.should.equal(1);
-        job(0).type.should.equal('send email');
-        job(0).data.subject.should.equal(
+        expect(jobs.length).toBe(1);
+        expect(job(0).type).toBe('send email');
+        expect(job(0).data.subject).toBe(
           userFrom.displayName + ' wrote you from Trustroots',
         );
-        job(0).data.text.should.containEql(
+        expect(job(0).data.text).toContain(
           'You have one unread message from ' + userFrom.displayName + ' http',
         );
         notification.messages.forEach(function (notification) {
-          job(0).data.text.should.containEql(notification.content);
+          expect(job(0).data.text).toContain(notification.content);
         });
-        job(0).data.text.should.containEql(
+        expect(job(0).data.text).toContain(
           'Trustroots will never ask you for your ID, credit card details, or payment of any kind.',
         );
-        job(0).data.html!.should.containEql(
+        expect(job(0).data.html!).toContain(
           'Trustroots will never ask you for your ID, credit card details, or payment of any kind.',
         );
         const guidance =
           'Asking for payment breaks our community rules. Never share credit card details with other members. We discourage hosts and guests from requesting ID or passports. If you agree to a check, do it in person and avoid making or keeping digital copies.';
-        job(0).data.text.should.containEql(guidance);
-        job(0).data.html!.should.containEql(guidance);
-        job(0).data.text.should.containEql('/messages/' + userFrom.username);
-        job(0).data.text.should.containEql('/profile/' + userFrom.username);
-        job(0).data.html!.should.containEql('/messages/' + userFrom.username);
-        job(0).data.to.name!.should.equal(userTo.displayName);
-        job(0).data.to.address.should.equal(userTo.email);
+        expect(job(0).data.text).toContain(guidance);
+        expect(job(0).data.html!).toContain(guidance);
+        expect(job(0).data.text).toContain('/messages/' + userFrom.username);
+        expect(job(0).data.text).toContain('/profile/' + userFrom.username);
+        expect(job(0).data.html!).toContain('/messages/' + userFrom.username);
+        expect(job(0).data.to.name!).toBe(userTo.displayName);
+        expect(job(0).data.to.address).toBe(userTo.email);
         done();
       },
     );
@@ -455,8 +457,8 @@ describe('Service: email', function () {
       notification,
       function (err) {
         if (err) return done(err);
-        jobs.length.should.equal(1);
-        job(0).data.from!.should.equal(
+        expect(jobs.length).toBe(1);
+        expect(job(0).data.from!).toBe(
           'Trustroots Support <' + config.supportEmail + '>',
         );
         done();
@@ -493,8 +495,8 @@ describe('Service: email', function () {
       notification,
       function (err) {
         if (err) return done(err);
-        jobs.length.should.equal(1);
-        job(0).data.subject.should.equal(
+        expect(jobs.length).toBe(1);
+        expect(job(0).data.subject).toBe(
           userFrom.displayName + ' is still waiting for a reply on Trustroots',
         );
         done();
@@ -539,31 +541,31 @@ describe('Service: email', function () {
       notification,
       function (err) {
         if (err) return done(err);
-        jobs.length.should.equal(1);
-        job(0).data.html!.should.containEql(
+        expect(jobs.length).toBe(1);
+        expect(job(0).data.html!).toContain(
           'Visit https[:]//example[.]invalid/payment.',
         );
-        job(0).data.text.should.containEql(
+        expect(job(0).data.text).toContain(
           'Visit https[:]//example[.]invalid/payment.',
         );
-        job(0).data.html!.should.not.containEql('https://example.invalid');
-        job(0).data.text.should.not.containEql('https://example.invalid');
-        job(0).data.html!.should.containEql(
+        expect(job(0).data.html!).not.toContain('https://example.invalid');
+        expect(job(0).data.text).not.toContain('https://example.invalid');
+        expect(job(0).data.html!).toContain(
           'Or visit https[:]//scammetyscammetyscam[.]example[.]com/.',
         );
-        job(0).data.text.should.containEql(
+        expect(job(0).data.text).toContain(
           'Or visit https[:]//scammetyscammetyscam[.]example[.]com/.',
         );
-        job(0).data.html!.should.containEql(
+        expect(job(0).data.html!).toContain(
           'The domain is scammetyscammetyscam[.]example[.]com.',
         );
-        job(0).data.text.should.containEql(
+        expect(job(0).data.text).toContain(
           'The domain is scammetyscammetyscam[.]example[.]com.',
         );
-        job(0).data.html!.should.not.containEql(
+        expect(job(0).data.html!).not.toContain(
           'scammetyscammetyscam.example.com',
         );
-        job(0).data.text.should.not.containEql(
+        expect(job(0).data.text).not.toContain(
           'scammetyscammetyscam.example.com',
         );
         done();
@@ -601,7 +603,7 @@ describe('Service: email', function () {
       notification,
       function (err) {
         if (err) return done(err);
-        jobs.length.should.equal(0);
+        expect(jobs.length).toBe(0);
         done();
       },
     );
@@ -636,57 +638,57 @@ describe('Service: email', function () {
     };
     emailService.sendSupportRequest(replyTo, supportRequest, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).type.should.equal('send email');
-      job(0).data.subject.should.equal(
+      expect(jobs.length).toBe(1);
+      expect(job(0).type).toBe('send email');
+      expect(job(0).data.subject).toBe(
         'Support request [Report a member] from ' +
           supportRequest.username +
           ' (' +
           supportRequest.displayName +
           ')',
       );
-      job(0).data.replyTo!.email.should.equal(replyTo.email);
-      should.not.exist(job(0).data.replyTo!.name!);
-      job(0).data.to.address.should.equal(config.supportEmail);
-      job(0).data.to.name!.should.equal('Trustroots Support');
-      job(0).data.from!.should.equal(
+      expect(job(0).data.replyTo!.email).toBe(replyTo.email);
+      expect(job(0).data.replyTo!.name!).not.to.exist;
+      expect(job(0).data.to.address).toBe(config.supportEmail);
+      expect(job(0).data.to.name!).toBe('Trustroots Support');
+      expect(job(0).data.from!).toBe(
         'Trustroots Support <' + config.supportEmail + '>',
       );
-      should.not.exist(job(0).data.html);
-      should.exist(job(0).data.text);
-      job(0).data.text.should.containEql('test-support-message');
-      job(0).data.text.should.containEql('Category: Report a member');
-      job(0).data.text.should.containEql(
+      expect(job(0).data.html).not.to.exist;
+      expect(job(0).data.text).to.exist;
+      expect(job(0).data.text).toContain('test-support-message');
+      expect(job(0).data.text).toContain('Category: Report a member');
+      expect(job(0).data.text).toContain(
         'Reported member: ' + supportRequest.reportMember,
       );
-      job(0).data.text.should.containEql(
+      expect(job(0).data.text).toContain(
         'From username: ' + supportRequest.username,
       );
-      job(0).data.text.should.containEql('Email: ' + supportRequest.email);
-      job(0).data.text.should.containEql(
+      expect(job(0).data.text).toContain('Email: ' + supportRequest.email);
+      expect(job(0).data.text).toContain(
         'Authenticated: ' + supportRequest.authenticated,
       );
-      job(0).data.text.should.containEql(
+      expect(job(0).data.text).toContain(
         'Browser: ' + supportRequest.userAgent,
       );
-      job(0).data.text.should.containEql(
+      expect(job(0).data.text).toContain(
         'Code version: ' +
           supportRequest.build.committedAt +
           ' UTC (' +
           supportRequest.build.shortCommit +
           ')',
       );
-      job(0).data.text.should.containEql(
+      expect(job(0).data.text).toContain(
         'Branch: ' + supportRequest.build.branch,
       );
-      job(0).data.text.should.containEql(
+      expect(job(0).data.text).toContain(
         'Commit: <' + supportRequest.build.commitUrl + '>',
       );
-      job(0).data.text.should.containEql('ID: ' + supportRequest.userId);
-      job(0).data.text.should.containEql(
+      expect(job(0).data.text).toContain('ID: ' + supportRequest.userId);
+      expect(job(0).data.text).toContain(
         'Signup confirmed: ' + supportRequest.profilePublic,
       );
-      job(0).data.text.should.containEql(
+      expect(job(0).data.text).toContain(
         'Signup date: ' + supportRequest.signupDate,
       );
       done();
@@ -706,8 +708,8 @@ describe('Service: email', function () {
 
     emailService.sendSupportRequest(replyTo, supportRequest, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).data.subject.should.equal('Support request [Other]');
+      expect(jobs.length).toBe(1);
+      expect(job(0).data.subject).toBe('Support request [Other]');
       done();
     });
   });
@@ -723,19 +725,19 @@ describe('Service: email', function () {
     };
     emailService.sendSignupEmailReminder(user, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).type.should.equal('send email');
-      job(0).data.subject.should.equal('Complete your signup to Trustroots');
-      job(0).data.text.should.containEql(
+      expect(jobs.length).toBe(1);
+      expect(job(0).type).toBe('send email');
+      expect(job(0).data.subject).toBe('Complete your signup to Trustroots');
+      expect(job(0).data.text).toContain(
         "Your profile will not be visible to others if you don't confirm your email address (" +
           user.emailTemporary +
           ').',
       );
-      job(0).data.text.should.containEql(
+      expect(job(0).data.text).toContain(
         '/confirm-email/' + user.emailToken + '?signup=true',
       );
-      job(0).data.to.name!.should.equal(user.displayName);
-      job(0).data.to.address.should.equal(user.email);
+      expect(job(0).data.to.name!).toBe(user.displayName);
+      expect(job(0).data.to.address).toBe(user.email);
       done();
     });
   });
@@ -753,9 +755,9 @@ describe('Service: email', function () {
 
     emailService.sendSignupEmailReminder(user, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).type.should.equal('send email');
-      job(0).data.subject.should.equal(
+      expect(jobs.length).toBe(1);
+      expect(job(0).type).toBe('send email');
+      expect(job(0).data.subject).toBe(
         'Last chance to complete your signup to Trustroots!',
       );
       done();
@@ -773,25 +775,25 @@ describe('Service: email', function () {
 
     emailService.sendSignupEmailReminder(user, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).data.to.address.should.equal(user.email);
-      job(0).data.text.should.containEql(user.email);
+      expect(jobs.length).toBe(1);
+      expect(job(0).data.to.address).toBe(user.email);
+      expect(job(0).data.text).toContain(user.email);
       done();
     });
   });
 
   it('returns an empty object when base template params are invalid', function () {
-    emailService.addEmailBaseTemplateParams(null).should.deepEqual({});
+    expect(emailService.addEmailBaseTemplateParams(null)).toEqual({});
   });
 
   it('builds HTTPS account links when loaded with production proxy settings', async function () {
-    sandbox.stub(config, 'https').value(true);
-    sandbox.stub(config, 'domain').value('secure.example.test');
+    overrideProperty(config, 'https', true);
+    overrideProperty(config, 'domain', 'secure.example.test');
     const secureModule = (await import(
       `${pathToFileURL(path.resolve(import.meta.dirname, '../../../server/services/email.server.service.mts')).href}?production-https`
     )) as { default: EmailService };
     const { default: secureService } = secureModule;
-    const send = sandbox.stub(secureService, 'renderEmailAndSend');
+    const send = stubMethod(secureService, 'renderEmailAndSend');
     secureService.sendResetPassword(
       {
         displayName: 'Example Member',
@@ -800,7 +802,7 @@ describe('Service: email', function () {
       },
       function () {},
     );
-    send.firstCall.args[1].urlConfirmPlainText!.should.equal(
+    expect(send.mock.calls[0][1].urlConfirmPlainText!).toBe(
       'https://secure.example.test/api/auth/reset/fictional-token',
     );
   });
@@ -813,24 +815,24 @@ describe('Service: email', function () {
     };
     emailService.sendRemoveProfile(user, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).data.subject.should.equal(
+      expect(jobs.length).toBe(1);
+      expect(job(0).data.subject).toBe(
         'Confirm removing your Trustroots profile',
       );
-      job(0).data.html!.should.containEql('Review account deletion');
-      job(0).data.html!.should.containEql('Cancel account deletion');
-      job(0).data.html!.should.containEql('/profile/edit/account#remove');
-      job(0).data.text.should.containEql('Cancel account deletion');
-      job(0).data.text.should.containEql('/profile/edit/account#remove');
-      job(0).data.html!.should.containEql('Deletion is permanent');
-      job(0).data.text.should.containEql('Deletion is permanent');
-      job(0).data.html!.should.containEql(
+      expect(job(0).data.html!).toContain('Review account deletion');
+      expect(job(0).data.html!).toContain('Cancel account deletion');
+      expect(job(0).data.html!).toContain('/profile/edit/account#remove');
+      expect(job(0).data.text).toContain('Cancel account deletion');
+      expect(job(0).data.text).toContain('/profile/edit/account#remove');
+      expect(job(0).data.html!).toContain('Deletion is permanent');
+      expect(job(0).data.text).toContain('Deletion is permanent');
+      expect(job(0).data.html!).toContain(
         'Your account will not be deleted unless you confirm there.',
       );
-      job(0).data.text.should.containEql(
+      expect(job(0).data.text).toContain(
         'Your account will not be deleted unless you confirm there.',
       );
-      job(0).data.text.should.containEql('/remove/remove-token');
+      expect(job(0).data.text).toContain('/remove/remove-token');
       done();
     });
   });
@@ -842,8 +844,8 @@ describe('Service: email', function () {
     };
     emailService.sendRemoveProfileConfirmed(user, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).data.subject.should.equal(
+      expect(jobs.length).toBe(1);
+      expect(job(0).data.subject).toBe(
         'Your Trustroots profile has been removed',
       );
       done();
@@ -861,18 +863,18 @@ describe('Service: email', function () {
 
     emailService.sendWelcomeSequenceFirst(user, function (err) {
       if (err) return done(err);
-      jobs.length.should.equal(1);
-      job(0).data.subject.should.containEql('Welcome to Trustroots');
+      expect(jobs.length).toBe(1);
+      expect(job(0).data.subject).toContain('Welcome to Trustroots');
 
       emailService.sendWelcomeSequenceSecond(user, function (err2) {
         if (err2) return done(err2);
-        jobs.length.should.equal(2);
-        job(1).data.subject.should.containEql('Meet new people');
+        expect(jobs.length).toBe(2);
+        expect(job(1).data.subject).toContain('Meet new people');
 
         emailService.sendWelcomeSequenceThird(user, function (err3) {
           if (err3) return done(err3);
-          jobs.length.should.equal(3);
-          job(2).data.subject.should.containEql('How is it going');
+          expect(jobs.length).toBe(3);
+          expect(job(2).data.subject).toContain('How is it going');
           done();
         });
       });
@@ -891,7 +893,7 @@ describe('Service: email', function () {
     emailService.sendWelcomeSequenceThird(user, function (err) {
       if (err) return done(err);
       const sparkpostHeader = JSON.parse(job(0).data.headers!['X-MSYS-API']);
-      sparkpostHeader.campaign_id.should.containEql('fill-profile');
+      expect(sparkpostHeader.campaign_id).toContain('fill-profile');
       done();
     });
   });
@@ -908,7 +910,7 @@ describe('Service: email', function () {
     emailService.sendWelcomeSequenceThird(user, function (err) {
       if (err) return done(err);
       const sparkpostHeader = JSON.parse(job(0).data.headers!['X-MSYS-API']);
-      sparkpostHeader.campaign_id.should.containEql('feedback');
+      expect(sparkpostHeader.campaign_id).toContain('feedback');
       done();
     });
   });
@@ -937,7 +939,7 @@ describe('Service: email', function () {
             resolve,
           ),
         );
-        jobs.should.have.length(0);
+        expect(jobs).toHaveLength(0);
       });
     }
   }
@@ -960,8 +962,8 @@ describe('Service: email', function () {
       userTo,
       function (err) {
         if (err) return done(err);
-        jobs.length.should.equal(1);
-        job(0).data.subject.should.containEql('shared their experience');
+        expect(jobs.length).toBe(1);
+        expect(job(0).data.subject).toContain('shared their experience');
 
         emailService.sendExperienceNotificationSecond(
           userFrom,
@@ -969,11 +971,11 @@ describe('Service: email', function () {
           experience,
           function (err2) {
             if (err2) return done(err2);
-            jobs.length.should.equal(2);
-            job(1).data.subject.should.containEql(
+            expect(jobs.length).toBe(2);
+            expect(job(1).data.subject).toContain(
               'shared also their experience',
             );
-            job(1).data.text.should.containEql('experience-id');
+            expect(job(1).data.text).toContain('experience-id');
             done();
           },
         );
@@ -989,7 +991,7 @@ describe('Service: email', function () {
     };
     emailService.sendResetPasswordConfirm(user, function (err) {
       if (err) return done(err);
-      job(0).data.headers!.should.deepEqual({
+      expect(job(0).data.headers!).toEqual({
         'X-MSYS-API': JSON.stringify({
           options: { transactional: true },
           campaign_id: 'reset-password-confirm',
@@ -1006,7 +1008,7 @@ describe('Service: email', function () {
       'no-such-email',
       { subject: 'test', name: 'test', email: 'test@test.com' },
       function (err) {
-        err!.message.should.equal('Unknown email: no-such-email');
+        expect(err!.message).toBe('Unknown email: no-such-email');
         done();
       },
     );
@@ -1019,8 +1021,8 @@ describe('Service: email', function () {
       'no-such-email',
       { subject: 'test', name: 'test', email: 'test@test.com' },
       function (err) {
-        err!.message.should.equal('Unknown email: no-such-email');
-        jobs.length.should.equal(0);
+        expect(err!.message).toBe('Unknown email: no-such-email');
+        expect(jobs.length).toBe(0);
         done();
       },
     );
@@ -1028,13 +1030,13 @@ describe('Service: email', function () {
 
   it('returns an error without queueing when the renderer supplies no message', function (done) {
     const service = loadEmailService();
-    sandbox
-      .stub(service, 'renderEmail')
-      .callsFake((_template, _params, callback) => callback(null));
+    stubMethod(service, 'renderEmail').mockImplementation(
+      (_template, _params, callback) => callback(null),
+    );
 
     service.renderEmailAndSend('signup-reminder', {}, function (err) {
-      err!.message.should.equal('Email renderer returned no message');
-      jobs.length.should.equal(0);
+      expect(err!.message).toBe('Email renderer returned no message');
+      expect(jobs.length).toBe(0);
       done();
     });
   });
@@ -1058,8 +1060,8 @@ describe('Service: email', function () {
     });
 
     it('contains the contact confirm url', function () {
-      job(0).data.html!.should.containEql('/contact-confirm/' + contact._id);
-      job(0).data.text.should.containEql('/contact-confirm/' + contact._id);
+      expect(job(0).data.html!).toContain('/contact-confirm/' + contact._id);
+      expect(job(0).data.text).toContain('/contact-confirm/' + contact._id);
     });
 
     it('suppresses confirm contact email for banned sender', function (done) {
@@ -1075,7 +1077,7 @@ describe('Service: email', function () {
         messageHTML,
         function (err) {
           if (err) return done(err);
-          jobs.length.should.equal(0);
+          expect(jobs.length).toBe(0);
           done();
         },
       );

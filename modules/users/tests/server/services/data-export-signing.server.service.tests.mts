@@ -1,7 +1,6 @@
 import { generateSecretKey, getPublicKey, verifyEvent } from 'nostr-tools/pure';
 import * as nip19 from 'nostr-tools/nip19';
-import 'should';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import * as canonical from '../../../server/services/data-export-canonical.server.service.mts';
 import * as service from '../../../server/services/data-export-signing.server.service.mts';
 
@@ -29,40 +28,40 @@ describe('Member data export signing', () => {
     new Map(event.tags as [string, string][]);
 
   it('returns no signature when no signing key is configured', () => {
-    (
-      loadService('').signPayload(payload, { username: 'member' }) === null
-    ).should.be.true();
+    expect(
+      loadService('').signPayload(payload, { username: 'member' }) === null,
+    ).toBe(true);
   });
 
   it('returns no signature when the configured key cannot be decoded', () => {
-    (
+    expect(
       loadService('not-an-nsec').signPayload(payload, {
         username: 'member',
-      }) === null
-    ).should.be.true();
+      }) === null,
+    ).toBe(true);
   });
 
   it('returns no signature when the configured key is not an nsec', () => {
     const npub = nip19.npubEncode(publicKey);
 
-    (
-      loadService(npub).signPayload(payload, { username: 'member' }) === null
-    ).should.be.true();
+    expect(
+      loadService(npub).signPayload(payload, { username: 'member' }) === null,
+    ).toBe(true);
   });
 
   it('returns no signature when the decoded key is not a usable secp256k1 secret', () => {
-    (
+    expect(
       loadService(nip19.nsecEncode(new Uint8Array(32))).signPayload(payload, {
         username: 'member',
-      }) === null
-    ).should.be.true();
+      }) === null,
+    ).toBe(true);
   });
 
   it('signs the payload digests with a valid Nostr event', () => {
     const signature = sign({ username: 'member' });
 
-    signature.alg.should.equal(canonical.SIGNATURE_ALGORITHM);
-    signature.signed.should.deepEqual([
+    expect(signature.alg).toBe(canonical.SIGNATURE_ALGORITHM);
+    expect(signature.signed).toEqual([
       'format',
       'version',
       'profile',
@@ -72,40 +71,40 @@ describe('Member data export signing', () => {
       'messages',
       'experiences',
     ]);
-    signature.sections.should.deepEqual(
+    expect(signature.sections).toEqual(
       canonical.digestPayload(payload).sections,
     );
-    signature.root.should.equal(canonical.digestPayload(payload).root);
-    signature.event.pubkey.should.equal(publicKey);
-    signature.event.kind.should.equal(30410);
-    verifyEvent(signature.event).should.be.true();
+    expect(signature.root).toBe(canonical.digestPayload(payload).root);
+    expect(signature.event.pubkey).toBe(publicKey);
+    expect(signature.event.kind).toBe(30410);
+    expect(verifyEvent(signature.event)).toBe(true);
   });
 
   it('tags the event with the root digest, media type, and member', () => {
     const { event, root } = sign({ username: 'member' });
     const tags = tagsOf(event);
 
-    tags.get('x')!.should.equal(root);
-    tags.get('m')!.should.equal('application/json');
-    tags.get('d')!.should.equal('member');
-    tags.get('alt')!.should.equal('Trustroots member data export attestation');
-    event.content.should.equal('');
+    expect(tags.get('x')!).toBe(root);
+    expect(tags.get('m')!).toBe('application/json');
+    expect(tags.get('d')!).toBe('member');
+    expect(tags.get('alt')!).toBe('Trustroots member data export attestation');
+    expect(event.content).toBe('');
   });
 
   it('uses the same service key precedence as NIP-05', () => {
     const legacy = generateSecretKey();
     vi.stubEnv('TRUSTROOTS_NOSTR_EXPORT_NSEC', nip19.nsecEncode(legacy));
-    sign().event.pubkey.should.equal(publicKey);
+    expect(sign().event.pubkey).toBe(publicKey);
     vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', undefined);
-    service
-      .signPayload(payload)!
-      .event.pubkey.should.equal(getPublicKey(legacy));
+    expect(service.signPayload(payload)!.event.pubkey).toBe(
+      getPublicKey(legacy),
+    );
     vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', 'invalid');
-    (service.signPayload(payload) === null).should.be.true();
+    expect(service.signPayload(payload) === null).toBe(true);
   });
 
   it('attests the same root for repeated exports of unchanged data', () => {
-    sign({ username: 'member' }).root.should.equal(
+    expect(sign({ username: 'member' }).root).toBe(
       sign({ username: 'member' }).root,
     );
   });
@@ -114,7 +113,7 @@ describe('Member data export signing', () => {
     const { event } = sign();
     const tags = tagsOf(event);
 
-    tags.get('d')!.should.equal('');
+    expect(tags.get('d')!).toBe('');
   });
 
   it('stamps the signing time in seconds', () => {
@@ -123,6 +122,6 @@ describe('Member data export signing', () => {
       now: new Date('2026-09-05T12:00:00.000Z'),
     });
 
-    event.created_at.should.equal(1788609600);
+    expect(event.created_at).toBe(1788609600);
   });
 });

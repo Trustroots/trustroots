@@ -1,7 +1,12 @@
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import type { Request, Response } from 'express';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import winston from 'winston';
 import { mailMode } from '../../../../config/config.mts';
 import {
@@ -14,7 +19,7 @@ describe('Admin email queue health', () => {
   const db = mongoose.connection.db!;
   const jobs = db.collection('agendaJobs');
 
-  afterEach(() => sinon.restore());
+  afterEach(() => restoreMocks());
 
   it('reports current aggregates without job data', async () => {
     const now = new Date();
@@ -28,13 +33,13 @@ describe('Admin email queue health', () => {
       { name: recoverEmailJobName, type: 'single', lastFinishedAt: now },
     ]);
 
-    const json = sinon.spy();
-    const set = sinon.spy();
+    const json = vi.fn();
+    const set = vi.fn();
     try {
       await queueHealth({} as Request, { json, set } as unknown as Response);
-      sinon.assert.calledWithExactly(set, 'Cache-Control', 'no-store');
-      sinon.assert.calledOnce(json);
-      const snapshot = json.firstCall.firstArg;
+      expect(set).toHaveBeenCalledWith('Cache-Control', 'no-store');
+      expect(json).toHaveBeenCalledTimes(1);
+      const snapshot = json.mock.calls[0][0];
       assert.ok(Date.parse(snapshot.capturedAt) >= now.getTime());
       assert.equal(snapshot.mailMode, mailMode);
       assert.ok(snapshot.queued >= 1);
@@ -47,46 +52,48 @@ describe('Admin email queue health', () => {
   });
 
   it('returns a sanitised unavailable response without a database connection', async () => {
-    sinon.stub(mongoose.connection, 'db').value(undefined);
-    const logged = sinon.stub(winston, 'log');
-    const json = sinon.spy();
-    const status = sinon.stub().returns({ json });
+    overrideProperty(mongoose.connection, 'db', undefined);
+    const logged = stubMethod(winston, 'log');
+    const json = vi.fn();
+    const status = vi.fn().mockReturnValue({ json });
 
     await queueHealth(
       {} as Request,
       {
-        set: sinon.spy(),
+        set: vi.fn(),
         status,
       } as unknown as Response,
     );
-    sinon.assert.calledWithExactly(status, 503);
-    sinon.assert.calledWithExactly(json, {
+    expect(status).toHaveBeenCalledWith(503);
+    expect(json).toHaveBeenCalledWith({
       message: 'Email queue health is unavailable.',
     });
-    sinon.assert.neverCalledWith(
-      logged,
+    expect(logged.mock.calls.map(args => args.slice(0, 2))).not.toContainEqual([
       'error',
       'Could not inspect email queue',
-    );
+    ]);
   });
 
   it('returns a sanitised unavailable response when the query fails', async () => {
-    sinon.stub(db, 'collection').throws(new Error('Private fixture'));
-    const logged = sinon.stub(winston, 'log');
-    const json = sinon.spy();
-    const status = sinon.stub().returns({ json });
+    stubMethod(db, 'collection').mockThrow(new Error('Private fixture'));
+    const logged = stubMethod(winston, 'log');
+    const json = vi.fn();
+    const status = vi.fn().mockReturnValue({ json });
 
     await queueHealth(
       {} as Request,
       {
-        set: sinon.spy(),
+        set: vi.fn(),
         status,
       } as unknown as Response,
     );
-    sinon.assert.calledWithExactly(status, 503);
-    sinon.assert.calledWithExactly(json, {
+    expect(status).toHaveBeenCalledWith(503);
+    expect(json).toHaveBeenCalledWith({
       message: 'Email queue health is unavailable.',
     });
-    sinon.assert.calledWith(logged, 'error', 'Could not inspect email queue');
+    expect(logged.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+      'error',
+      'Could not inspect email queue',
+    ]);
   });
 });

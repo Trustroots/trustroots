@@ -1,4 +1,4 @@
-import 'should';
+import { expect } from 'vitest';
 import policy from '../../server/policies/offers.server.policy.mts';
 import {
   assertGrants,
@@ -47,7 +47,7 @@ describe('Offers policy unit tests', () => {
       permitted = true;
     });
 
-    permitted.should.be.true();
+    expect(permitted).toBe(true);
   });
 
   it('does not let a user manipulate an offer owned by someone else', () => {
@@ -57,7 +57,7 @@ describe('Offers policy unit tests', () => {
       throw new Error('A member changed somebody else’s offer');
     });
 
-    res.statusCode.should.equal(403);
+    expect(res.statusCode).toBe(403);
   });
 
   it('returns 403 for unpublished users, even on their own offer', () => {
@@ -70,7 +70,7 @@ describe('Offers policy unit tests', () => {
       throw new Error('An unpublished member reached offers');
     });
 
-    res.statusCode.should.equal(403);
-    res.body!.should.deepEqual({ message: 'Forbidden.' });
+    expect(res.statusCode).toBe(403);
+    expect(res.body!).toEqual({ message: 'Forbidden.' });
   });
 });

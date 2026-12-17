@@ -1,3 +1,5 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import type {
   ExperienceDocument,
   ExperienceModel,
@@ -6,8 +8,6 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
-import should from 'should';
 
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import memberChanges from '../../server/controllers/experience-changes.server.controller.mts';
@@ -132,15 +132,15 @@ describe('Experience member change controller', () => {
   });
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
 
   describe('readAccess', () => {
     it('rejects an invalid Experience id', async () => {
       const out = await call(memberChanges.readAccess, author, { id: 'nope' });
-      out.status!.should.equal(400);
-      out.body!.should.deepEqual({ message: 'Invalid Experience identifier.' });
+      expect(out.status!).toBe(400);
+      expect(out.body!).toEqual({ message: 'Invalid Experience identifier.' });
     });
 
     it('hides missing, removed and unrelated Experiences', async () => {
@@ -148,28 +148,28 @@ describe('Experience member change controller', () => {
       const missing = await call(memberChanges.readAccess, author, {
         id: String(new mongoose.Types.ObjectId()),
       });
-      missing.status!.should.equal(404);
-      missing.body!.should.deepEqual({ message: 'Experience not found.' });
+      expect(missing.status!).toBe(404);
+      expect(missing.body!).toEqual({ message: 'Experience not found.' });
 
       const unrelated = await call(memberChanges.readAccess, outsider);
-      unrelated.status!.should.equal(404);
-      unrelated.body!.should.deepEqual({ message: 'Experience not found.' });
+      expect(unrelated.status!).toBe(404);
+      expect(unrelated.body!).toEqual({ message: 'Experience not found.' });
 
       await Experience.updateOne(
         { _id: experience._id },
         { $set: { removedAt: new Date() } },
       );
       const removed = await call(memberChanges.readAccess, author);
-      removed.status!.should.equal(404);
-      removed.body!.should.deepEqual({ message: 'Experience not found.' });
+      expect(removed.status!).toBe(404);
+      expect(removed.body!).toEqual({ message: 'Experience not found.' });
     });
 
     it('lets the recipient see the Experience too', async () => {
       await link(recipient);
       const out = await call(memberChanges.readAccess, recipient);
-      should(out.nextCalled).be.false();
-      should(out.status).be.undefined();
-      out.body!.should.deepEqual({
+      expect(out.nextCalled).toBe(false);
+      expect(out.status).toBeUndefined();
+      expect(out.body!).toEqual({
         _id: experience._id,
         public: true,
         canEdit: false,
@@ -186,7 +186,7 @@ describe('Experience member change controller', () => {
       );
       await link(author);
       const out = await call(memberChanges.readAccess, author);
-      (out.body as { feedbackPublic: string }).feedbackPublic.should.equal('');
+      expect((out.body as { feedbackPublic: string }).feedbackPublic).toBe('');
     });
 
     it('shows a private Experience content only to its author', async () => {
@@ -196,7 +196,7 @@ describe('Experience member change controller', () => {
       );
       await link(recipient);
       const asRecipient = await call(memberChanges.readAccess, recipient);
-      asRecipient.body!.should.deepEqual({
+      expect(asRecipient.body!).toEqual({
         _id: experience._id,
         public: false,
         canEdit: false,
@@ -205,7 +205,7 @@ describe('Experience member change controller', () => {
       await ExperienceChangeLink.deleteMany();
       await link(author);
       const asAuthor = await call(memberChanges.readAccess, author);
-      asAuthor.body!.should.deepEqual({
+      expect(asAuthor.body!).toEqual({
         _id: experience._id,
         public: false,
         canEdit: true,
@@ -229,22 +229,22 @@ describe('Experience member change controller', () => {
       for (const token of malformed) {
         if (token) await link(author, token);
         const out = await call(memberChanges.readAccess, author, { token });
-        out.status!.should.equal(403, String(token));
-        out.body!.should.deepEqual(expected);
+        expect(out.status!, String(token)).toBe(403);
+        expect(out.body!).toEqual(expected);
         await ExperienceChangeLink.deleteMany();
       }
 
       await link(author, secret, new Date(Date.now() - 1000));
       const expired = await call(memberChanges.readAccess, author);
-      expired.status!.should.equal(403);
-      expired.body!.should.deepEqual(expected);
+      expect(expired.status!).toBe(403);
+      expect(expired.body!).toEqual(expected);
     });
 
     it('forwards unexpected failures to next', async () => {
       const failure = new Error('db down');
-      sinon.stub(Experience, 'findById').throws(failure);
+      stubMethod(Experience, 'findById').mockThrow(failure);
       const out = await call(memberChanges.readAccess, author);
-      out.error!.should.equal(failure);
+      expect(out.error!).toBe(failure);
     });
   });
 
@@ -253,19 +253,19 @@ describe('Experience member change controller', () => {
       const invalid = await call(memberChanges.readMine, author, {
         id: 'nope',
       });
-      invalid.status!.should.equal(400);
-      invalid.body!.should.deepEqual({
+      expect(invalid.status!).toBe(400);
+      expect(invalid.body!).toEqual({
         message: 'Invalid Experience identifier.',
       });
 
       const hidden = await call(memberChanges.readMine, outsider);
-      hidden.status!.should.equal(404);
-      hidden.body!.should.deepEqual({ message: 'Experience not found.' });
+      expect(hidden.status!).toBe(404);
+      expect(hidden.body!).toEqual({ message: 'Experience not found.' });
     });
 
     it('returns null without a request', async () => {
       const out = await call(memberChanges.readMine, author);
-      should(out.body).be.null();
+      expect(out.body).toBeNull();
     });
 
     it('returns the latest summary of the caller only', async () => {
@@ -309,7 +309,7 @@ describe('Experience member change controller', () => {
         status: 'pending',
         createdAt: new Date('2024-04-01'),
       });
-      should(older._id).not.equal(newer._id);
+      expect(older._id).not.toBe(newer._id);
 
       // Without the compound index the order must come from the query itself.
       await ExperienceChangeRequest.collection.dropIndex(
@@ -321,7 +321,7 @@ describe('Experience member change controller', () => {
       } finally {
         await ExperienceChangeRequest.createIndexes();
       }
-      mine.body!.should.deepEqual({
+      expect(mine.body!).toEqual({
         _id: newer._id,
         kind: 'edit',
         status: 'approved',
@@ -330,8 +330,8 @@ describe('Experience member change controller', () => {
       });
 
       const theirs = await call(memberChanges.readMine, recipient);
-      (theirs.body as { kind: string }).kind.should.equal('remove');
-      (theirs.body as { status: string }).status.should.equal('pending');
+      expect((theirs.body as { kind: string }).kind).toBe('remove');
+      expect((theirs.body as { status: string }).status).toBe('pending');
     });
 
     it('still reports requests for removed Experiences', async () => {
@@ -347,37 +347,37 @@ describe('Experience member change controller', () => {
         { $set: { removedAt: new Date() } },
       );
       const out = await call(memberChanges.readMine, author);
-      should(out.status).be.undefined();
-      (out.body as { _id: unknown })._id!.should.deepEqual(request._id);
+      expect(out.status).toBeUndefined();
+      expect((out.body as { _id: unknown })._id!).toEqual(request._id);
     });
 
     it('forwards unexpected failures to next', async () => {
       const failure = new Error('db down');
-      sinon.stub(Experience, 'findById').throws(failure);
+      stubMethod(Experience, 'findById').mockThrow(failure);
       const out = await call(memberChanges.readMine, author);
-      out.error!.should.equal(failure);
+      expect(out.error!).toBe(failure);
     });
   });
 
   describe('submit', () => {
     it('rejects invalid ids, strangers and invalid links', async () => {
       const invalid = await call(memberChanges.submit, author, { id: 'nope' });
-      invalid.status!.should.equal(400);
-      invalid.body!.should.deepEqual({
+      expect(invalid.status!).toBe(400);
+      expect(invalid.body!).toEqual({
         message: 'Invalid Experience identifier.',
       });
 
       const stranger = await call(memberChanges.submit, outsider, {
         body: { kind: 'remove' },
       });
-      stranger.status!.should.equal(404);
-      stranger.body!.should.deepEqual({ message: 'Experience not found.' });
+      expect(stranger.status!).toBe(404);
+      expect(stranger.body!).toEqual({ message: 'Experience not found.' });
 
       const noLink = await call(memberChanges.submit, author, {
         body: { kind: 'remove' },
       });
-      noLink.status!.should.equal(403);
-      noLink.body!.should.deepEqual({
+      expect(noLink.status!).toBe(403);
+      expect(noLink.body!).toEqual({
         message: 'This link is invalid or has expired.',
       });
     });
@@ -386,22 +386,22 @@ describe('Experience member change controller', () => {
       await link(author);
       for (const body of [{}, { kind: 'invalid' }, { kind: 1 }]) {
         const out = await call(memberChanges.submit, author, { body });
-        out.status!.should.equal(400);
-        out.body!.should.deepEqual({ message: 'Invalid request type.' });
+        expect(out.status!).toBe(400);
+        expect(out.body!).toEqual({ message: 'Invalid request type.' });
       }
     });
 
     it('reports a null body as a TypeError naming the missing field', async () => {
       await link(author);
       const out = await call(memberChanges.submit, author, { body: null });
-      (out.error as Error).should.be.instanceof(TypeError);
-      (out.error as Error).message.should.equal(
+      expect(out.error as Error).toBeInstanceOf(TypeError);
+      expect((out.error as Error).message).toBe(
         "Cannot read properties of null (reading 'kind')",
       );
       const missing = await call(memberChanges.submit, author, {
         body: undefined,
       });
-      (missing.error as Error).message.should.equal(
+      expect((missing.error as Error).message).toBe(
         "Cannot read properties of undefined (reading 'kind')",
       );
     });
@@ -411,11 +411,11 @@ describe('Experience member change controller', () => {
       const out = await call(memberChanges.submit, recipient, {
         body: { kind: 'edit', proposed: VALID_EDIT },
       });
-      out.status!.should.equal(403);
-      out.body!.should.deepEqual({
+      expect(out.status!).toBe(403);
+      expect(out.body!).toEqual({
         message: 'Only the author can propose an edit.',
       });
-      (await ExperienceChangeRequest.countDocuments()).should.equal(0);
+      expect(await ExperienceChangeRequest.countDocuments()).toBe(0);
     });
 
     it('stores a valid edit with the original and the link issuer', async () => {
@@ -423,20 +423,20 @@ describe('Experience member change controller', () => {
       const out = await call(memberChanges.submit, author, {
         body: { kind: 'edit', proposed: VALID_EDIT },
       });
-      out.status!.should.equal(201);
+      expect(out.status!).toBe(201);
       const stored =
         await ExperienceChangeRequest.findOne().lean<StoredChangeRequest>();
-      out.body!.should.deepEqual({
+      expect(out.body!).toEqual({
         _id: stored!._id,
         kind: 'edit',
         status: 'pending',
         createdAt: stored!.createdAt,
       });
-      should(stored!.requester).deepEqual(author._id);
-      should(stored!.linkIssuedBy).deepEqual(outsider._id);
-      should(stored!.experience).deepEqual(experience._id);
-      should(stored!.proposed).deepEqual(VALID_EDIT);
-      should(stored!.original).deepEqual({
+      expect(stored!.requester).toEqual(author._id);
+      expect(stored!.linkIssuedBy).toEqual(outsider._id);
+      expect(stored!.experience).toEqual(experience._id);
+      expect(stored!.proposed).toEqual(VALID_EDIT);
+      expect(stored!.original).toEqual({
         feedbackPublic: 'Original text',
         recommend: 'yes',
         interactions: { met: true, host: false, guest: false },
@@ -455,11 +455,11 @@ describe('Experience member change controller', () => {
           proposed: { ...VALID_EDIT, feedbackPublic: '<b>Bold</b>\nwords' },
         },
       });
-      out.status!.should.equal(201);
+      expect(out.status!).toBe(201);
       const stored =
         await ExperienceChangeRequest.findOne().lean<StoredChangeRequest>();
-      stored!.original!.feedbackPublic.should.equal('');
-      stored!.proposed!.feedbackPublic!.should.equal('Bold\nwords');
+      expect(stored!.original!.feedbackPublic).toBe('');
+      expect(stored!.proposed!.feedbackPublic!).toBe('Bold\nwords');
     });
 
     it('rejects malformed edits', async () => {
@@ -497,10 +497,10 @@ describe('Experience member change controller', () => {
       ];
       for (const body of bodies) {
         const out = await call(memberChanges.submit, author, { body });
-        out.status!.should.equal(400, JSON.stringify(body));
-        out.body!.should.deepEqual({ message: 'Invalid change request.' });
+        expect(out.status!, JSON.stringify(body)).toBe(400);
+        expect(out.body!).toEqual({ message: 'Invalid change request.' });
       }
-      (await ExperienceChangeRequest.countDocuments()).should.equal(0);
+      expect(await ExperienceChangeRequest.countDocuments()).toBe(0);
     });
 
     it('accepts every recommendation and a single interaction flag', async () => {
@@ -515,11 +515,11 @@ describe('Experience member change controller', () => {
               proposed: { ...VALID_EDIT, recommend, interactions },
             },
           });
-          out.status!.should.equal(201, `${recommend} ${only}`);
+          expect(out.status!, `${recommend} ${only}`).toBe(201);
           const stored =
             await ExperienceChangeRequest.findOne().lean<StoredChangeRequest>();
-          should(stored!.proposed!.recommend).equal(recommend);
-          should(stored!.proposed!.interactions).deepEqual(interactions);
+          expect(stored!.proposed!.recommend).toBe(recommend);
+          expect(stored!.proposed!.interactions).toEqual(interactions);
           await ExperienceChangeRequest.deleteMany();
           await ExperienceChangeLink.deleteMany();
         }
@@ -535,7 +535,7 @@ describe('Experience member change controller', () => {
           proposed: { ...VALID_EDIT, feedbackPublic: 'x'.repeat(limit) },
         },
       });
-      atLimit.status!.should.equal(201);
+      expect(atLimit.status!).toBe(201);
       await ExperienceChangeRequest.deleteMany();
       const over = await call(memberChanges.submit, author, {
         body: {
@@ -543,7 +543,7 @@ describe('Experience member change controller', () => {
           proposed: { ...VALID_EDIT, feedbackPublic: 'x'.repeat(limit + 1) },
         },
       });
-      over.status!.should.equal(400);
+      expect(over.status!).toBe(400);
     });
 
     it('stores a removal and rejects extra fields on it', async () => {
@@ -553,18 +553,18 @@ describe('Experience member change controller', () => {
         { kind: 'remove', extra: 1 },
       ]) {
         const out = await call(memberChanges.submit, recipient, { body });
-        out.status!.should.equal(400);
-        out.body!.should.deepEqual({ message: 'Invalid change request.' });
+        expect(out.status!).toBe(400);
+        expect(out.body!).toEqual({ message: 'Invalid change request.' });
       }
       const ok = await call(memberChanges.submit, recipient, {
         body: { kind: 'remove' },
       });
-      ok.status!.should.equal(201);
+      expect(ok.status!).toBe(201);
       const stored =
         await ExperienceChangeRequest.findOne().lean<StoredChangeRequest>();
-      should(stored!.kind).equal('remove');
-      should(stored!.requester).deepEqual(recipient._id);
-      should(stored!.proposed?.feedbackPublic).be.undefined();
+      expect(stored!.kind).toBe('remove');
+      expect(stored!.requester).toEqual(recipient._id);
+      expect(stored!.proposed?.feedbackPublic).toBeUndefined();
     });
 
     it('blocks a second open request but not after a decision', async () => {
@@ -579,8 +579,8 @@ describe('Experience member change controller', () => {
         const out = await call(memberChanges.submit, author, {
           body: { kind: 'remove' },
         });
-        out.status!.should.equal(409, status);
-        out.body!.should.deepEqual({
+        expect(out.status!, status).toBe(409);
+        expect(out.body!).toEqual({
           message: 'An Experience change is already pending.',
         });
         await ExperienceChangeRequest.deleteOne({ _id: existing._id });
@@ -597,7 +597,7 @@ describe('Experience member change controller', () => {
         const out = await call(memberChanges.submit, author, {
           body: { kind: 'remove' },
         });
-        out.status!.should.equal(409, `inactive ${status}`);
+        expect(out.status!, `inactive ${status}`).toBe(409);
         await ExperienceChangeRequest.deleteOne({ _id: legacy._id });
       }
       for (const status of ['approved', 'rejected']) {
@@ -612,7 +612,7 @@ describe('Experience member change controller', () => {
       const out = await call(memberChanges.submit, author, {
         body: { kind: 'remove' },
       });
-      out.status!.should.equal(201);
+      expect(out.status!).toBe(201);
     });
 
     it('reports a lost race on the unique index as a conflict', async () => {
@@ -621,40 +621,42 @@ describe('Experience member change controller', () => {
         { code: 11000 },
         Object.assign(() => undefined, { code: 11000 }),
       ]) {
-        sinon.stub(ExperienceChangeRequest, 'create').rejects(rejection);
+        stubMethod(ExperienceChangeRequest, 'create').mockRejectedValue(
+          rejection,
+        );
         const out = await call(memberChanges.submit, author, {
           body: { kind: 'remove' },
         });
-        out.status!.should.equal(409);
-        out.body!.should.deepEqual({
+        expect(out.status!).toBe(409);
+        expect(out.body!).toEqual({
           message: 'An Experience change is already pending.',
         });
-        sinon.restore();
+        vi.restoreAllMocks();
       }
     });
 
     it('forwards other rejections to next', async () => {
       await link(author);
       for (const rejection of [{ code: 1 }, 'plain', 11000]) {
-        sinon
-          .stub(ExperienceChangeRequest, 'create')
-          .callsFake(() => Promise.reject(rejection));
+        stubMethod(ExperienceChangeRequest, 'create').mockImplementation(() =>
+          Promise.reject(rejection),
+        );
         const out = await call(memberChanges.submit, author, {
           body: { kind: 'remove' },
         });
-        out.nextCalled.should.be.true();
-        should(out.error).equal(rejection);
-        should(out.status).be.undefined();
-        sinon.restore();
+        expect(out.nextCalled).toBe(true);
+        expect(out.error).toBe(rejection);
+        expect(out.status).toBeUndefined();
+        vi.restoreAllMocks();
       }
     });
 
     it('names the rejected value when it is nullish', async () => {
       await link(author);
       for (const rejection of [null, undefined]) {
-        sinon
-          .stub(ExperienceChangeRequest, 'create')
-          .callsFake(() => Promise.reject(rejection));
+        stubMethod(ExperienceChangeRequest, 'create').mockImplementation(() =>
+          Promise.reject(rejection),
+        );
         let thrown: unknown;
         try {
           await call(memberChanges.submit, author, {
@@ -663,10 +665,10 @@ describe('Experience member change controller', () => {
         } catch (error) {
           thrown = error;
         }
-        (thrown as Error).message.should.equal(
+        expect((thrown as Error).message).toBe(
           `Cannot read properties of ${rejection} (reading 'code')`,
         );
-        sinon.restore();
+        vi.restoreAllMocks();
       }
     });
   });

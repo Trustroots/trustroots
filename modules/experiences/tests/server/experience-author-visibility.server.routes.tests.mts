@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   ExperienceModel,
   ExperienceRecord,
@@ -6,7 +7,6 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import should from 'should';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import express from './../../../../config/lib/express.mts';
 import * as testutils from '../../../../testutils/server/server.testutil.mts';
@@ -62,8 +62,8 @@ describe('Experience author moderation visibility', () => {
           recommend: 'yes',
         })
         .expect(404);
-      should(await Experience.countDocuments()).equal(4);
-      should(jobs).have.length(0);
+      expect(await Experience.countDocuments()).toBe(4);
+      expect(jobs).toHaveLength(0);
     });
     it(`hides ${role} authors from another member's profile and count, then restores them when unbanned`, async () => {
       for (const index of [2, 4]) {
@@ -73,15 +73,15 @@ describe('Experience author moderation visibility', () => {
       const list = await agent
         .get(`/api/experiences?userTo=${users[1].id}`)
         .expect(200);
-      should(
+      expect(
         (list.body as ExperienceListResponse).map(
           experience => experience.userFrom._id,
         ),
-      ).eql([users[3].id]);
+      ).toEqual([users[3].id]);
       const count = await agent
         .get(`/api/experiences/count?userTo=${users[1].id}`)
         .expect(200);
-      should(count.body).eql({
+      expect(count.body).toEqual({
         count: 1,
       });
       await agent.get(`/api/experiences/${experiences[0].id}`).expect(404);
@@ -90,15 +90,15 @@ describe('Experience author moderation visibility', () => {
       const restoredList = await agent
         .get(`/api/experiences?userTo=${users[1].id}`)
         .expect(200);
-      should(restoredList.body).have.length(2);
+      expect(restoredList.body).toHaveLength(2);
       const restoredCount = await agent
         .get(`/api/experiences/count?userTo=${users[1].id}`)
         .expect(200);
-      should(restoredCount.body).eql({
+      expect(restoredCount.body).toEqual({
         count: 2,
       });
       await agent.get(`/api/experiences/${experiences[0].id}`).expect(200);
-      should(await Experience.countDocuments()).equal(4);
+      expect(await Experience.countDocuments()).toBe(4);
     });
     it(`hides ${role} authors from the recipient's own profile, pending indicator and paired responses`, async () => {
       for (const index of [2, 4]) {
@@ -110,15 +110,15 @@ describe('Experience author moderation visibility', () => {
       const list = await agent
         .get(`/api/experiences?userTo=${users[1].id}`)
         .expect(200);
-      should(
+      expect(
         (list.body as ExperienceListResponse).map(
           experience => experience.userFrom._id,
         ),
-      ).eql([users[3].id]);
+      ).toEqual([users[3].id]);
       const count = await agent
         .get(`/api/experiences/count?userTo=${users[1].id}`)
         .expect(200);
-      should(count.body).eql({
+      expect(count.body).toEqual({
         count: 1,
         hasPending: false,
       });
@@ -126,12 +126,12 @@ describe('Experience author moderation visibility', () => {
       const detail = await agent
         .get(`/api/experiences/${experiences[3].id}`)
         .expect(200);
-      should(detail.body.response).be.null();
+      expect(detail.body.response).toBeNull();
       const mine = await agent
         .get(`/api/my-experience?userWith=${users[2].id}`)
         .expect(200);
-      should(mine.body._id).equal(experiences[3].id);
-      should(mine.body.response).be.null();
+      expect(mine.body._id).toBe(experiences[3].id);
+      expect(mine.body.response).toBeNull();
       await agent.get(`/api/my-experience?userWith=${users[4].id}`).expect(404);
     });
   }
@@ -163,11 +163,11 @@ describe('Experience author moderation visibility', () => {
           feedbackPublic: 'Hidden author feedback.',
         })
         .expect(201);
-      should(created.body.public).be.false();
-      should(created.body.response).be.null();
-      should(jobs).have.length(0);
+      expect(created.body.public).toBe(false);
+      expect(created.body.response).toBeNull();
+      expect(jobs).toHaveLength(0);
       if (opposite) {
-        should((await Experience.findById(opposite.id))?.public).equal(
+        expect((await Experience.findById(opposite.id))?.public).toBe(
           oppositeVisibility,
         );
       }
@@ -176,16 +176,16 @@ describe('Experience author moderation visibility', () => {
       const received = await agent
         .get(`/api/experiences?userTo=${users[1].id}`)
         .expect(200);
-      should(
+      expect(
         (received.body as Array<{ _id: string }>).some(
           experience => experience._id === created.body._id,
         ),
-      ).be.false();
+      ).toBe(false);
       await agent.get(`/api/experiences/${created.body._id}`).expect(404);
       const mine = await agent
         .get(`/api/my-experience?userWith=${users[0].id}`)
         .expect(opposite ? 200 : 404);
-      if (opposite) should(mine.body.response).be.null();
+      if (opposite) expect(mine.body.response).toBeNull();
     });
   }
   it('returns an empty list and zero count when all authors are hidden', async () => {
@@ -196,11 +196,11 @@ describe('Experience author moderation visibility', () => {
     const list = await agent
       .get(`/api/experiences?userTo=${users[1].id}`)
       .expect(200);
-    should(list.body).eql([]);
+    expect(list.body).toEqual([]);
     const count = await agent
       .get(`/api/experiences/count?userTo=${users[1].id}`)
       .expect(200);
-    should(count.body).eql({
+    expect(count.body).toEqual({
       count: 0,
     });
   });

@@ -1,22 +1,22 @@
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../../testutils/server/mocks.mts';
 import type { StatObject } from '../../../server/services/stats.server.service.mts';
 
-import should from 'should';
 import statsService from './../../../server/services/stats.server.service.mts';
 import influxService from './../../../server/services/influx.server.service.mts';
-import sinon, { type SinonStub } from 'sinon';
 
 describe('General Stats API Service Unit Tests', function () {
-  let influxStat: SinonStub;
+  let influxStat: Mock;
 
   beforeEach(function () {
     // replace the influx service stat() function with fake version
-    influxStat = sinon.stub(influxService, 'stat');
-    influxStat.callsArgAsync(1);
+    influxStat = stubMethod(influxService, 'stat');
+    influxStat.mockImplementation((...args) => queueMicrotask(() => args[1]()));
   });
 
   afterEach(function () {
     // restore the stubbed services
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   describe('The stat(stat) function', function () {
@@ -26,7 +26,7 @@ describe('General Stats API Service Unit Tests', function () {
           { namespace: null } as unknown as StatObject,
           function (e: Error | null | undefined) {
             try {
-              should(e?.message).equal('The stat.namespace should be a string');
+              expect(e?.message).toBe('The stat.namespace should be a string');
               return done();
             } catch (e) {
               return done(e);

@@ -1,8 +1,8 @@
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
 import config from './../../../../config/config.mts';
-import 'should';
 
 type SparkPostEvent = {
   msys: {
@@ -52,10 +52,10 @@ describe('Sparkpost CRUD tests', function () {
         .post('/api/sparkpost/webhook')
         .expect(401)
         .end(function (err, res) {
-          res.headers['www-authenticate'].should.equal(
+          expect(res.headers['www-authenticate']).toBe(
             'Basic realm="Knock Knock"',
           );
-          res.body.message.should.equal('Access denied');
+          expect(res.body.message).toBe('Access denied');
 
           // Call the assertion callback
           return done(err);

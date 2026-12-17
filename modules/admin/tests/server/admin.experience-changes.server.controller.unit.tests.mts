@@ -1,5 +1,6 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose, { type Types } from 'mongoose';
-import sinon from 'sinon';
 import { strict as assert } from 'node:assert';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import mockModule from '../../../../testutils/server/mock-module.mts';
@@ -55,7 +56,7 @@ describe('Admin Experience changes controller', () => {
   });
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
 
@@ -368,7 +369,7 @@ describe('Admin Experience changes controller', () => {
       const pending = await removal();
       const findById = Experience.findById.bind(Experience);
       // The parties lookup runs between the pending check and the claim.
-      sinon.stub(Experience, 'findById').callsFake((id: unknown) => {
+      stubMethod(Experience, 'findById').mockImplementation((id: unknown) => {
         const query = findById(id);
         const exec = query.exec.bind(query);
         query.exec = async () => {

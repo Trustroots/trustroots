@@ -1,6 +1,10 @@
+import { expect } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
-import should from 'should';
 import config from '../../../../config/config.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import controller from '../../server/controllers/admin.support.server.controller.mts';
@@ -113,8 +117,8 @@ function plain<T>(res: MockResponse): T {
 }
 
 function expectError(res: MockResponse, status: number, message: string) {
-  res.statusCode.should.equal(status);
-  should(res.body).deepEqual({ message });
+  expect(res.statusCode).toBe(status);
+  expect(res.body).toEqual({ message });
 }
 
 function hexId(): string {
@@ -143,13 +147,13 @@ async function listIds(query: Record<string, unknown>): Promise<string[]> {
   const res = await call(controller.list, {
     query: { status: 'all', ...query },
   });
-  res.statusCode.should.equal(200);
+  expect(res.statusCode).toBe(200);
   return plain<ListBody>(res).items.map(item => item._id);
 }
 
 function stubFailingTextSearch(): void {
   const originalFind = User.find;
-  sinon.stub(User, 'find').callsFake(function (
+  stubMethod(User, 'find').mockImplementation(function (
     this: typeof User,
     ...args: Parameters<typeof User.find>
   ) {
@@ -173,7 +177,7 @@ function stubFailingTextSearch(): void {
 
 describe('Admin support controller unit tests', () => {
   afterEach(async () => {
-    sinon.restore();
+    restoreMocks();
     await utils.clearDatabase();
   });
 
@@ -185,8 +189,8 @@ describe('Admin support controller unit tests', () => {
         'Invalid page.',
       );
       const res = await call(controller.list, { query: { page: '12' } });
-      res.statusCode.should.equal(200);
-      plain<ListBody>(res).page.should.equal(12);
+      expect(res.statusCode).toBe(200);
+      expect(plain<ListBody>(res).page).toBe(12);
     });
 
     it('validates request ids and reports missing requests', async () => {
@@ -209,9 +213,10 @@ describe('Admin support controller unit tests', () => {
     });
 
     it('limits searches to 200 characters', async () => {
-      (
-        await call(controller.list, { query: { q: 'x'.repeat(200) } })
-      ).statusCode.should.equal(200);
+      expect(
+        (await call(controller.list, { query: { q: 'x'.repeat(200) } }))
+          .statusCode,
+      ).toBe(200);
       expectError(
         await call(controller.list, { query: { q: 'x'.repeat(201) } }),
         400,
@@ -220,7 +225,7 @@ describe('Admin support controller unit tests', () => {
     });
 
     it('hides unexpected errors behind a generic message', async () => {
-      sinon.stub(SupportRequest, 'findById').throws(new Error('db down'));
+      stubMethod(SupportRequest, 'findById').mockThrow(new Error('db down'));
       expectError(
         await call(controller.detail, { params: { requestId: hexId() } }),
         500,
@@ -248,14 +253,12 @@ describe('Admin support controller unit tests', () => {
       const audits = (await AuditLog.find({ user: staff._id })
         .sort({ _id: 1 })
         .lean()) as unknown as StoredAudit[];
-      audits
-        .map(item => item.query)
-        .should.deepEqual([
-          { status: 'all', page: '1', hasSearch: true },
-          { category: 'account' },
-          undefined,
-        ]);
-      should(audits[2].body).deepEqual({ status: 'open' });
+      expect(audits.map(item => item.query)).toEqual([
+        { status: 'all', page: '1', hasSearch: true },
+        { category: 'account' },
+        undefined,
+      ]);
+      expect(audits[2].body).toEqual({ status: 'open' });
     });
   });
 
@@ -293,8 +296,8 @@ describe('Admin support controller unit tests', () => {
         [`z${byId._id}`],
         [`${byId._id}z`],
       ] as Array<[string, { _id: unknown }?]>)
-        (await listIds({ q })).should.deepEqual(id(expected));
-      (await listIds({ q: '   ' })).length.should.equal(8);
+        expect(await listIds({ q })).toEqual(id(expected));
+      expect((await listIds({ q: '   ' })).length).toBe(8);
     });
 
     it('orders by latest activity then newest id and returns only list fields', async () => {
@@ -315,24 +318,20 @@ describe('Admin support controller unit tests', () => {
 
       const res = await call(controller.list, { query: { status: 'all' } });
       const { items } = plain<ListBody>(res);
-      items
-        .map(item => [item._id, item.status])
-        .should.deepEqual([
-          [String(a._id), 'solved'],
-          [String(b._id), 'new'],
-          [String(d._id), 'pending'],
-          [String(c._id), 'hold'],
-        ]);
-      Object.keys(items[0])
-        .sort()
-        .should.deepEqual([
-          '_id',
-          'category',
-          'lastActivityAt',
-          'sent',
-          'status',
-          'statusProvenance',
-        ]);
+      expect(items.map(item => [item._id, item.status])).toEqual([
+        [String(a._id), 'solved'],
+        [String(b._id), 'new'],
+        [String(d._id), 'pending'],
+        [String(c._id), 'hold'],
+      ]);
+      expect(Object.keys(items[0]).sort()).toEqual([
+        '_id',
+        'category',
+        'lastActivityAt',
+        'sent',
+        'status',
+        'statusProvenance',
+      ]);
     });
 
     it('lists only explicitly open requests as open and missing statuses as unconfirmed', async () => {
@@ -346,8 +345,8 @@ describe('Admin support controller unit tests', () => {
       });
       await SupportRequest.create({ message: 'new' });
 
-      (await listIds({ status: 'open' })).should.deepEqual([String(open._id)]);
-      (await listIds({ status: 'unconfirmed' })).should.deepEqual([
+      expect(await listIds({ status: 'open' })).toEqual([String(open._id)]);
+      expect(await listIds({ status: 'unconfirmed' })).toEqual([
         String(legacy.insertedId),
       ]);
     });
@@ -359,18 +358,20 @@ describe('Admin support controller unit tests', () => {
       const full = plain<ListBody>(
         await call(controller.list, { query: { status: 'all' } }),
       );
-      full.matchingTotal.should.equal(50);
-      full.hasMore.should.equal(false);
+      expect(full.matchingTotal).toBe(50);
+      expect(full.hasMore).toBe(false);
 
       await SupportRequest.create({ message: 'one more' });
-      plain<ListBody>(
-        await call(controller.list, { query: { status: 'all' } }),
-      ).hasMore.should.equal(true);
+      expect(
+        plain<ListBody>(
+          await call(controller.list, { query: { status: 'all' } }),
+        ).hasMore,
+      ).toBe(true);
       const second = plain<ListBody>(
         await call(controller.list, { query: { status: 'all', page: 2 } }),
       );
-      second.items.length.should.equal(1);
-      second.hasMore.should.equal(false);
+      expect(second.items.length).toBe(1);
+      expect(second.hasMore).toBe(false);
     });
   });
 
@@ -386,22 +387,20 @@ describe('Admin support controller unit tests', () => {
         params: { requestId: String(report._id) },
       });
       const body = plain<Record<string, unknown>>(res);
-      body.status!.should.equal('solved');
-      body.statusProvenance!.should.equal('explicit');
-      Object.keys(body)
-        .sort()
-        .should.deepEqual([
-          '_id',
-          'category',
-          'initialAttachments',
-          'message',
-          'oversized',
-          'sent',
-          'status',
-          'statusProvenance',
-          'statusRevision',
-          'truncated',
-        ]);
+      expect(body.status!).toBe('solved');
+      expect(body.statusProvenance!).toBe('explicit');
+      expect(Object.keys(body).sort()).toEqual([
+        '_id',
+        'category',
+        'initialAttachments',
+        'message',
+        'oversized',
+        'sent',
+        'status',
+        'statusProvenance',
+        'statusRevision',
+        'truncated',
+      ]);
 
       for (const status of [undefined, null]) {
         const { insertedId } = await SupportRequest.collection.insertOne({
@@ -413,8 +412,8 @@ describe('Admin support controller unit tests', () => {
             params: { requestId: String(insertedId) },
           }),
         );
-        legacy.status!.should.equal('open');
-        legacy.statusProvenance!.should.equal('missing');
+        expect(legacy.status!).toBe('open');
+        expect(legacy.statusProvenance!).toBe('missing');
       }
     });
   });
@@ -433,24 +432,24 @@ describe('Admin support controller unit tests', () => {
 
       for (const status of ['closed', 'solved']) {
         const res = await setStatus(status);
-        should(res.body).deepEqual({ status });
+        expect(res.body).toEqual({ status });
         const saved = await storedRequest(report._id);
-        saved.status.should.equal(status);
-        should(saved.resolvedAt).be.instanceOf(Date);
-        String(saved.resolvedBy).should.equal(String(staff._id));
-        saved.statusChangedAt.should.be.instanceOf(Date);
+        expect(saved.status).toBe(status);
+        expect(saved.resolvedAt).toBeInstanceOf(Date);
+        expect(String(saved.resolvedBy)).toBe(String(staff._id));
+        expect(saved.statusChangedAt).toBeInstanceOf(Date);
       }
       await setStatus('open');
       const reopened = await storedRequest(report._id);
-      should(reopened.resolvedAt).be.null();
-      should(reopened.resolvedBy).be.null();
-      reopened.statusRevision.should.equal(3);
+      expect(reopened.resolvedAt).toBeNull();
+      expect(reopened.resolvedBy).toBeNull();
+      expect(reopened.statusRevision).toBe(3);
 
       await setStatus('resolved');
-      (await storedRequest(report._id)).status.should.equal('solved');
+      expect((await storedRequest(report._id)).status).toBe('solved');
       const untouched = await storedRequest(other._id);
-      untouched.status.should.equal('new');
-      untouched.statusRevision.should.equal(0);
+      expect(untouched.status).toBe('new');
+      expect(untouched.statusRevision).toBe(0);
     });
 
     it('rejects missing and unknown statuses', async () => {
@@ -482,22 +481,24 @@ describe('Admin support controller unit tests', () => {
         status: 'new',
       });
 
-      (
-        await call(controller.setStatus, {
-          params: { requestId: String(legacyUnchanged.insertedId) },
-          body: { status: 'pending' },
-        })
-      ).statusCode.should.equal(200);
-      (
-        await storedRequest(legacyUnchanged.insertedId)
-      ).statusRevision!.should.equal(1);
+      expect(
+        (
+          await call(controller.setStatus, {
+            params: { requestId: String(legacyUnchanged.insertedId) },
+            body: { status: 'pending' },
+          })
+        ).statusCode,
+      ).toBe(200);
+      expect(
+        (await storedRequest(legacyUnchanged.insertedId)).statusRevision!,
+      ).toBe(1);
 
       const save = AuditLog.prototype.save;
       const concurrentChanges: Record<string, unknown> = {
         [String(report._id)]: 4,
         [String(legacyId)]: null,
       };
-      sinon.stub(AuditLog.prototype, 'save').callsFake(async function (
+      stubMethod(AuditLog.prototype, 'save').mockImplementation(async function (
         this: InstanceType<typeof AuditLog>,
       ) {
         const requestId = (
@@ -521,7 +522,7 @@ describe('Admin support controller unit tests', () => {
           409,
           'This request changed. Reload before updating it.',
         );
-        (await storedRequest(requestId)).status.should.equal('new');
+        expect((await storedRequest(requestId)).status).toBe('new');
       }
     });
   });
@@ -561,10 +562,10 @@ describe('Admin support controller unit tests', () => {
           params: { requestId: String(report._id) },
         }).finally(() => SupportMessage.collection.createIndex(index)),
       );
-      first.items.length.should.equal(50);
-      first.hasMore.should.equal(false);
+      expect(first.items.length).toBe(50);
+      expect(first.hasMore).toBe(false);
       const { attachments, ...initial } = first.items[0];
-      should(initial).deepEqual({
+      expect(initial).toEqual({
         _id: `initial-${report._id}`,
         request: String(report._id),
         kind: 'initial',
@@ -576,34 +577,30 @@ describe('Admin support controller unit tests', () => {
         oversized: true,
         truncated: false,
       });
-      (attachments as Array<{ filename: string }>)
-        .map(item => item.filename)
-        .should.deepEqual(['a.txt']);
+      expect(
+        (attachments as Array<{ filename: string }>).map(item => item.filename),
+      ).toEqual(['a.txt']);
       const replies = first.items.slice(1);
-      replies
-        .every(item => item.request === String(report._id))
-        .should.equal(true);
-      replies
-        .map(item => item.createdAt)
-        .should.deepEqual(
-          Array.from({ length: 49 }, (_, index) =>
-            day(152 + index).toISOString(),
-          ),
-        );
-      Object.keys(replies[0])
-        .sort()
-        .should.deepEqual([
-          '_id',
-          'attachments',
-          'body',
-          'createdAt',
-          'deliveryState',
-          'direction',
-          'kind',
-          'oversized',
-          'request',
-          'truncated',
-        ]);
+      expect(replies.every(item => item.request === String(report._id))).toBe(
+        true,
+      );
+      expect(replies.map(item => item.createdAt)).toEqual(
+        Array.from({ length: 49 }, (_, index) =>
+          day(152 + index).toISOString(),
+        ),
+      );
+      expect(Object.keys(replies[0]).sort()).toEqual([
+        '_id',
+        'attachments',
+        'body',
+        'createdAt',
+        'deliveryState',
+        'direction',
+        'kind',
+        'oversized',
+        'request',
+        'truncated',
+      ]);
 
       const second = plain<PagedBody>(
         await call(controller.conversation, {
@@ -611,17 +608,18 @@ describe('Admin support controller unit tests', () => {
           query: { page: 2 },
         }),
       );
-      second.items.length.should.equal(50);
-      second.items[0].createdAt!.should.equal(day(50).toISOString());
-      second.hasMore.should.equal(true);
+      expect(second.items.length).toBe(50);
+      expect(second.items[0].createdAt!).toBe(day(50).toISOString());
+      expect(second.hasMore).toBe(true);
     });
   });
 
   describe('replies', () => {
     it('passes missing reply input on to the support inbox validation', async () => {
-      sinon
-        .stub(config, 'supportInbox')
-        .value({ ...config.supportInbox, enabled: true });
+      overrideProperty(config, 'supportInbox', {
+        ...config.supportInbox,
+        enabled: true,
+      });
       const report = await SupportRequest.create({
         message: 'Fictional',
         email: 'requester@example.test',
@@ -716,21 +714,21 @@ describe('Admin support controller unit tests', () => {
         );
 
       const messages = await investigate('messages');
-      messages.items.length.should.equal(50);
-      messages.hasMore.should.equal(false);
-      Object.keys(messages.items[0])
-        .sort()
-        .should.deepEqual([
-          '_id',
-          'content',
-          'created',
-          'shadowHidden',
-          'userFrom',
-          'userTo',
-        ]);
-      Object.keys(messages.items[0].userFrom as object)
-        .sort()
-        .should.deepEqual(['_id', 'displayName', 'username']);
+      expect(messages.items.length).toBe(50);
+      expect(messages.hasMore).toBe(false);
+      expect(Object.keys(messages.items[0]).sort()).toEqual([
+        '_id',
+        'content',
+        'created',
+        'shadowHidden',
+        'userFrom',
+        'userTo',
+      ]);
+      expect(Object.keys(messages.items[0].userFrom as object).sort()).toEqual([
+        '_id',
+        'displayName',
+        'username',
+      ]);
 
       await Message.create({
         content: 'One more',
@@ -738,23 +736,21 @@ describe('Admin support controller unit tests', () => {
         userTo: reported._id,
       });
       const more = await investigate('messages');
-      more.items.length.should.equal(50);
-      more.hasMore.should.equal(true);
+      expect(more.items.length).toBe(50);
+      expect(more.hasMore).toBe(true);
 
       const experiences = await investigate('experiences');
-      experiences.items.length.should.equal(1);
-      Object.keys(experiences.items[0])
-        .sort()
-        .should.deepEqual([
-          '_id',
-          'created',
-          'feedbackPublic',
-          'interactions',
-          'public',
-          'recommend',
-          'userFrom',
-          'userTo',
-        ]);
+      expect(experiences.items.length).toBe(1);
+      expect(Object.keys(experiences.items[0]).sort()).toEqual([
+        '_id',
+        'created',
+        'feedbackPublic',
+        'interactions',
+        'public',
+        'recommend',
+        'userFrom',
+        'userTo',
+      ]);
     });
   });
 
@@ -779,7 +775,7 @@ describe('Admin support controller unit tests', () => {
 
     async function searchNames(term: string): Promise<string[]> {
       const res = await search(term);
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       return plain<MemberBody[]>(res).map(item => item.username);
     }
 
@@ -791,8 +787,8 @@ describe('Admin support controller unit tests', () => {
           'Enter at least three characters.',
         );
       }
-      (await search('abc')).statusCode.should.equal(200);
-      (await search('x'.repeat(254))).statusCode.should.equal(200);
+      expect((await search('abc')).statusCode).toBe(200);
+      expect((await search('x'.repeat(254))).statusCode).toBe(200);
     });
 
     it('matches username and email prefixes literally and case-insensitively', async () => {
@@ -804,26 +800,24 @@ describe('Admin support controller unit tests', () => {
         }),
       ]);
 
-      (await searchNames('AB.CD')).should.deepEqual(['fictional-dot-x']);
-      (await searchNames('  ab.cd  ')).should.deepEqual(['fictional-dot-x']);
-      (await searchNames('fictional-dot')).should.deepEqual([
+      expect(await searchNames('AB.CD')).toEqual(['fictional-dot-x']);
+      expect(await searchNames('  ab.cd  ')).toEqual(['fictional-dot-x']);
+      expect(await searchNames('fictional-dot')).toEqual([
         'fictional-dot-x',
         'fictional-dot-y',
       ]);
 
       const [member] = plain<MemberBody[]>(await search('ab.cd'));
-      member.pendingDeletion!.should.equal(true);
-      Object.keys(member)
-        .sort()
-        .should.deepEqual([
-          '_id',
-          'displayName',
-          'email',
-          'pendingDeletion',
-          'public',
-          'roles',
-          'username',
-        ]);
+      expect(member.pendingDeletion!).toBe(true);
+      expect(Object.keys(member).sort()).toEqual([
+        '_id',
+        'displayName',
+        'email',
+        'pendingDeletion',
+        'public',
+        'roles',
+        'username',
+      ]);
     });
 
     it('adds text matches by relevance after indexed matches, up to one page', async () => {
@@ -833,7 +827,7 @@ describe('Admin support controller unit tests', () => {
         rawMember('fictional-low', { tagline: 'alphafish' }),
         rawMember('fictional-high', { firstName: 'zebrafish' }),
       ]);
-      (await searchNames('alphafish zebrafish')).should.deepEqual([
+      expect(await searchNames('alphafish zebrafish')).toEqual([
         'fictional-high',
         'fictional-low',
       ]);
@@ -846,11 +840,10 @@ describe('Admin support controller unit tests', () => {
         rawMember('fictional-d', { tagline: 'slicefix' }),
       ]);
       const names = await searchNames('slicefix');
-      names.length.should.equal(50);
-      names
-        .slice(0, 49)
-        .every(name => name.startsWith('slicefix'))
-        .should.be.true();
+      expect(names.length).toBe(50);
+      expect(
+        names.slice(0, 49).every(name => name.startsWith('slicefix')),
+      ).toBe(true);
     });
 
     it('falls back to case-insensitive name patterns without text search', async () => {
@@ -861,7 +854,7 @@ describe('Admin support controller unit tests', () => {
         rawMember('fallback-d', { displayName: 'Grace Hopper' }),
         rawMember('fallback-b', { firstName: 'ada lovelace' }),
       ]);
-      (await searchNames('ada lovelace')).should.deepEqual([
+      expect(await searchNames('ada lovelace')).toEqual([
         'fallback-a',
         'fallback-b',
         'fallback-c',
@@ -897,10 +890,10 @@ describe('Admin support controller unit tests', () => {
           })),
       );
       const first = plain<PagedBody>(await call(controller.flaggedMembers));
-      first.items
-        .map(item => item._id)
-        .should.deepEqual(ids.slice(0, 50).map(String));
-      first.hasMore.should.equal(false);
+      expect(first.items.map(item => item._id)).toEqual(
+        ids.slice(0, 50).map(String),
+      );
+      expect(first.hasMore).toBe(false);
 
       await User.collection.insertOne({
         _id: ids[50],
@@ -908,9 +901,9 @@ describe('Admin support controller unit tests', () => {
         email: 'flagged-last@example.test',
         roles: ['user', 'flagged'],
       });
-      plain<PagedBody>(
-        await call(controller.flaggedMembers),
-      ).hasMore.should.equal(true);
+      expect(
+        plain<PagedBody>(await call(controller.flaggedMembers)).hasMore,
+      ).toBe(true);
     });
 
     it('sets flags and rejects invalid input or missing members', async () => {
@@ -922,10 +915,11 @@ describe('Admin support controller unit tests', () => {
         params: { memberId: String(insertedId) },
         body: { flagged: true },
       });
-      should(res.body).deepEqual({ flagged: true });
-      (
-        (await User.findById(insertedId).lean()) as unknown as StoredMember
-      ).roles.should.deepEqual(['user', 'flagged']);
+      expect(res.body).toEqual({ flagged: true });
+      expect(
+        ((await User.findById(insertedId).lean()) as unknown as StoredMember)
+          .roles,
+      ).toEqual(['user', 'flagged']);
       expectError(
         await call(controller.setFlag, {
           params: { memberId: String(insertedId) },

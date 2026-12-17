@@ -1,4 +1,4 @@
-import 'should';
+import { expect } from 'vitest';
 import policy, {
   isSupportProfileRead,
 } from '../../server/policies/users.server.policy.mts';
@@ -92,7 +92,7 @@ describe('Users policy unit tests', () => {
   it('recognises only support-team GET requests to the username profile route', () => {
     const user = { roles: ['support-team'] };
     const route = { path: profilePath };
-    isSupportProfileRead({ user, route, method: 'GET' }).should.be.true();
+    expect(isSupportProfileRead({ user, route, method: 'GET' })).toBe(true);
     for (const request of [
       { user, method: 'GET' },
       { user, route: { path: avatarPath }, method: 'GET' },
@@ -101,22 +101,22 @@ describe('Users policy unit tests', () => {
       { user: {}, route, method: 'GET' },
       { user: { roles: ['admin'] }, route, method: 'GET' },
     ]) {
-      isSupportProfileRead(request).should.be.false();
+      expect(isSupportProfileRead(request)).toBe(false);
     }
   });
 
   it('hides unpublished profiles from other members with 404', () => {
-    decide({ roles: ['user'], viewerPublic: true }).should.equal(hidden);
+    expect(decide({ roles: ['user'], viewerPublic: true })).toBe(hidden);
   });
 
   it('refuses unpublished members browsing other profiles with 403', () => {
-    decide({ roles: ['user'], profilePublic: true }).should.equal(
+    expect(decide({ roles: ['user'], profilePublic: true })).toBe(
       '403 Forbidden.',
     );
   });
 
   it('lets members past the visibility checks on their own profile', () => {
-    decide({ roles: ['user'], ownProfile: true }).should.equal('next');
+    expect(decide({ roles: ['user'], ownProfile: true })).toBe('next');
   });
 
   it('applies the hidden profile exceptions only to the intended staff reads', () => {
@@ -132,7 +132,7 @@ describe('Users policy unit tests', () => {
       [undefined, profilePath, 'GET', hidden],
       [undefined, avatarPath, 'GET', hidden],
     ] as const) {
-      decide({ roles: roles && [...roles], path, method }).should.equal(status);
+      expect(decide({ roles: roles && [...roles], path, method })).toBe(status);
     }
   });
 });

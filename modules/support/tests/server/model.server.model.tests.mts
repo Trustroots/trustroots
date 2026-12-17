@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 /**
  * Module dependencies.
  */
-import should from 'should';
 import mongoose from 'mongoose';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 type SupportRequestRecord = {
@@ -73,25 +73,24 @@ describe('Support request Model Unit Tests:', function () {
           ..._support,
           category,
         }).save();
-        saved.category!.should.equal(category);
+        expect(saved.category!).toBe(category);
       });
     }
     it('rejects unsupported categories', function () {
       const invalid = new SupportRequest({ ..._support, category: 'unknown' });
-      should.exist(invalid.validateSync()?.errors?.category);
+      expect(invalid.validateSync()?.errors?.category).to.exist;
     });
     it('should be able to save without problems', function (done) {
       support
         .save()
         .then(supportRes => {
-          should.not.exist(null);
-          supportRes.email!.should.equal(_support.email);
-          supportRes.username!.should.equal(_support.username);
-          supportRes.message.should.equal(_support.message);
-          supportRes.userAgent!.should.equal(_support.userAgent);
-          supportRes.reportMember!.should.equal(_support.reportMember);
-          supportRes.category!.should.equal('other');
-          should.exist(supportRes.sent);
+          expect(supportRes.email!).toBe(_support.email);
+          expect(supportRes.username!).toBe(_support.username);
+          expect(supportRes.message).toBe(_support.message);
+          expect(supportRes.userAgent!).toBe(_support.userAgent);
+          expect(supportRes.reportMember!).toBe(_support.reportMember);
+          expect(supportRes.category!).toBe('other');
+          expect(supportRes.sent).to.exist;
           return done();
         })
         .catch(done);
@@ -101,8 +100,7 @@ describe('Support request Model Unit Tests:', function () {
       supportWithoutUser
         .save()
         .then(supportRes => {
-          should.not.exist(null);
-          should.not.exist(supportRes.user);
+          expect(supportRes.user).not.to.exist;
           return done();
         })
         .catch(done);
@@ -117,7 +115,7 @@ describe('Support request Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             return done();
           },
         )
@@ -130,14 +128,13 @@ describe('Support request Model Unit Tests:', function () {
       supportOnlyMessage
         .save()
         .then(supportRes => {
-          should.not.exist(null);
-          should.exist(supportRes.sent);
-          supportRes.message.should.equal(_support.message);
-          should.not.exist(supportRes.user);
-          should.not.exist(supportRes.username);
-          should.not.exist(supportRes.email);
-          should.not.exist(supportRes.reportUser);
-          should.not.exist(supportRes.userAgent);
+          expect(supportRes.sent).to.exist;
+          expect(supportRes.message).toBe(_support.message);
+          expect(supportRes.user).not.to.exist;
+          expect(supportRes.username).not.to.exist;
+          expect(supportRes.email).not.to.exist;
+          expect(supportRes.reportUser).not.to.exist;
+          expect(supportRes.userAgent).not.to.exist;
           return done();
         })
         .catch(done);

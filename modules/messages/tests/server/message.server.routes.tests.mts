@@ -1,9 +1,9 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import { once } from 'node:events';
-import should from 'should';
 import request from 'supertest';
 import { addMinutes } from 'date-fns';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import winston from 'winston';
 import push from '../../../users/server/services/unified-push.server.service.mts';
 import { webPush } from '../../../users/server/services/web-push.server.transport.mts';
@@ -111,7 +111,7 @@ describe('Message CRUD tests', function () {
     });
 
     afterEach(function () {
-      sinon.restore();
+      vi.restoreAllMocks();
     });
 
     it('persists a due-now push job for a saved message and delivers it to the recipient', async function () {
@@ -126,9 +126,11 @@ describe('Message CRUD tests', function () {
         nextRunAt: Date;
         data: { messageId: string };
       }>('agendaJobs');
-      const sent = sinon.stub(webPush, 'sendNotification').resolves();
+      const sent = stubMethod(webPush, 'sendNotification').mockResolvedValue(
+        undefined,
+      );
       // Run the real push processor without starting unrelated recurring jobs.
-      sinon.stub(agenda, 'every').resolves();
+      stubMethod(agenda, 'every').mockResolvedValue(undefined);
       await User.updateOne({ _id: userToId }, { blocked: null });
       await push.register(userFromId, {
         ...registration,
@@ -146,17 +148,17 @@ describe('Message CRUD tests', function () {
       if (!job)
         throw new Error('The message route did not persist a push job.');
       try {
-        job.nextRunAt.getTime().should.be.within(before, Date.now());
-        sent.called.should.equal(false);
+        expect(job.nextRunAt.getTime()).to.be.within(before, Date.now());
+        expect(sent).not.toHaveBeenCalled();
         await Promise.all([
           once(agenda, `success:${messagePushJobName}`, {
             signal: AbortSignal.timeout(6_000),
           }),
           worker.start({ maxAttempts: 3, retryDelaySeconds: 3 }),
         ]);
-        sent.calledOnce.should.equal(true);
-        sent.firstCall.args[0].endpoint.should.equal(registration.endpoint);
-        should(sent.firstCall.args[1]).equal(
+        expect(sent).toHaveBeenCalledTimes(1);
+        expect(sent.mock.calls[0][0].endpoint).toBe(registration.endpoint);
+        expect(sent.mock.calls[0][1]).toBe(
           JSON.stringify({ senderId: String(userFromId) }),
         );
       } finally {
@@ -170,21 +172,23 @@ describe('Message CRUD tests', function () {
     it('keeps a saved message available when push scheduling fails', async function () {
       const { default: agenda } =
         await import('../../../../config/lib/agenda.mts');
-      const schedule = sinon
-        .stub(agenda, 'schedule')
-        .rejects(new Error('Agenda unavailable'));
-      const log = sinon.stub(winston.Logger.prototype, 'log');
+      const schedule = stubMethod(agenda, 'schedule').mockRejectedValue(
+        new Error('Agenda unavailable'),
+      );
+      const log = stubMethod(winston.Logger.prototype, 'log');
 
       const response = await agent
         .post('/api/messages')
         .send(message)
         .expect(200);
-      schedule.calledOnce.should.equal(true);
+      expect(schedule).toHaveBeenCalledTimes(1);
       const saved = await Message.findById(String(response.body._id));
-      should(saved?.content).equal(message.content);
+      expect(saved?.content).toBe(message.content);
       const warning = 'Could not queue Android message notification.';
-      const entry = log.getCalls().find(call => call.args[1] === warning);
-      should(entry?.args).deepEqual([
+      const entry = log.mock.calls
+        .map(args => ({ args }))
+        .find(call => call.args[1] === warning);
+      expect(entry?.args).toEqual([
         'error',
         warning,
         { error: { name: 'Error' } },
@@ -194,21 +198,21 @@ describe('Message CRUD tests', function () {
     it('skips scheduling for members without a registration', async function () {
       const { default: agenda } =
         await import('../../../../config/lib/agenda.mts');
-      const schedule = sinon.spy(agenda, 'schedule');
+      const schedule = vi.spyOn(agenda, 'schedule');
       await push.unregister(userToId, registration.endpoint);
       await push.register(userFromId, registration);
       await agent.post('/api/messages').send(message).expect(200);
-      schedule.called.should.equal(false);
+      expect(schedule).not.toHaveBeenCalled();
     });
 
     it('skips scheduling when an admin writes to a restricted recipient', async function () {
       const { default: agenda } =
         await import('../../../../config/lib/agenda.mts');
-      const schedule = sinon.spy(agenda, 'schedule');
+      const schedule = vi.spyOn(agenda, 'schedule');
       await User.updateOne({ _id: userFromId }, { roles: ['user', 'admin'] });
       await User.updateOne({ _id: userToId }, { roles: ['user', 'shadowban'] });
       await agent.post('/api/messages').send(message).expect(200);
-      schedule.called.should.equal(false);
+      expect(schedule).not.toHaveBeenCalled();
     });
   });
 
@@ -218,11 +222,11 @@ describe('Message CRUD tests', function () {
       .post('/api/messages-preview')
       .send({ content: '<p><strong>Anonymous draft</strong></p>' })
       .expect(200);
-    response.body.should.deepEqual({
+    expect(response.body).toEqual({
       content: '<p><b>Anonymous draft</b></p>',
     });
-    (await Message.countDocuments()).should.equal(0);
-    (await Thread.countDocuments()).should.equal(0);
+    expect(await Message.countDocuments()).toBe(0);
+    expect(await Thread.countDocuments()).toBe(0);
     await agent.post('/api/messages-preview').send({ content: 42 }).expect(400);
   });
   it('should be able to send and read messages if logged in', function (done) {
@@ -262,11 +266,11 @@ describe('Message CRUD tests', function () {
                   );
                 } else {
                   // Set assertions
-                  thread[0].userFrom._id.should.equal(userFromId.toString());
-                  thread[0].userTo._id.should.equal(userToId.toString());
-                  thread[0].content.should.equal('Message content');
-                  thread[0].read.should.equal(false);
-                  should.not.exist(thread[0].notified);
+                  expect(thread[0].userFrom._id).toBe(userFromId.toString());
+                  expect(thread[0].userTo._id).toBe(userToId.toString());
+                  expect(thread[0].content).toBe('Message content');
+                  expect(thread[0].read).toBe(false);
+                  expect(thread[0].notified).not.to.exist;
 
                   // Call the assertion callback
                   return done();
@@ -301,14 +305,14 @@ describe('Message CRUD tests', function () {
     const unrelatedThread = await agent
       .get('/api/messages/' + userToId)
       .expect(200);
-    unrelatedThread.body.should.be.empty();
+    expect(unrelatedThread.body).to.be.empty;
 
     await agent.post('/api/auth/signin').send(credentials).expect(200);
     const participantThread = await agent
       .get('/api/messages/' + userToId)
       .expect(200);
-    participantThread.body.length.should.equal(1);
-    participantThread.body[0].content.should.equal('Message content');
+    expect(participantThread.body.length).toBe(1);
+    expect(participantThread.body[0].content).toBe('Message content');
   });
   it('should hide all messages from a blocked member', async function () {
     await agent.post('/api/auth/signin').send(credentials).expect(200);
@@ -331,9 +335,9 @@ describe('Message CRUD tests', function () {
       .get('/api/messages/' + userFromId + '/met-in-real-life')
       .expect(404)
       .expect({ message: 'Conversation not found.' });
-    threadResponse.body.should.be.empty();
-    inboxResponse.body.should.be.empty();
-    unreadResponse.body.unread.should.equal(0);
+    expect(threadResponse.body).to.be.empty;
+    expect(inboxResponse.body).to.be.empty;
+    expect(unreadResponse.body.unread).toBe(0);
   });
   it('should be able to send and read own messages when with role "shadowban"', function (done) {
     userFrom.roles = ['user', 'shadowban'];
@@ -341,13 +345,13 @@ describe('Message CRUD tests', function () {
       function () {
         const saveErr = null;
 
-        should.not.exist(saveErr);
+        expect(saveErr).not.to.exist;
         agent
           .post('/api/auth/signin')
           .send(credentials)
           .expect(200)
           .end(function (signinErr) {
-            should.not.exist(signinErr);
+            expect(signinErr).not.to.exist;
 
             // Save a new message
             agent
@@ -355,14 +359,14 @@ describe('Message CRUD tests', function () {
               .send(message)
               .expect(200)
               .end(function (messageSaveErr) {
-                should.not.exist(messageSaveErr);
+                expect(messageSaveErr).not.to.exist;
 
                 // Get a list of messages
                 agent
                   .get('/api/messages/' + userToId)
                   .expect(200)
                   .end(function (messagesGetErr, messagesGetRes) {
-                    should.not.exist(messagesGetErr);
+                    expect(messagesGetErr).not.to.exist;
                     if (
                       !messagesGetRes.body[0] ||
                       !messagesGetRes.body[0].content
@@ -386,13 +390,13 @@ describe('Message CRUD tests', function () {
       function () {
         const saveErr = null;
 
-        should.not.exist(saveErr);
+        expect(saveErr).not.to.exist;
         agent
           .post('/api/auth/signin')
           .send(credentials)
           .expect(200)
           .end(function (signinErr) {
-            should.not.exist(signinErr);
+            expect(signinErr).not.to.exist;
 
             // Get a list of messages
             agent
@@ -413,13 +417,13 @@ describe('Message CRUD tests', function () {
       function () {
         const saveErr = null;
 
-        should.not.exist(saveErr);
+        expect(saveErr).not.to.exist;
         agent
           .post('/api/auth/signin')
           .send(credentials)
           .expect(200)
           .end(function (signinErr) {
-            should.not.exist(signinErr);
+            expect(signinErr).not.to.exist;
 
             // Save a new message
             agent.post('/api/messages').send(message).expect(404).end(done);
@@ -438,19 +442,19 @@ describe('Message CRUD tests', function () {
       function () {
         const saveErr = null;
 
-        should.not.exist(saveErr);
+        expect(saveErr).not.to.exist;
         userTo
           .save()
           .then(function () {
             const saveErr = null;
 
-            should.not.exist(saveErr);
+            expect(saveErr).not.to.exist;
             agent
               .post('/api/auth/signin')
               .send(credentials)
               .expect(200)
               .end(function (signinErr) {
-                should.not.exist(signinErr);
+                expect(signinErr).not.to.exist;
 
                 // Save a new message
                 agent.post('/api/messages').send(message).expect(200).end(done);
@@ -512,7 +516,7 @@ describe('Message CRUD tests', function () {
                   );
                 } else {
                   // Set assertions
-                  thread[0].content.should.equal(htmlMessage.content);
+                  expect(thread[0].content).toBe(htmlMessage.content);
 
                   // Call the assertion callback
                   return done();
@@ -570,7 +574,7 @@ describe('Message CRUD tests', function () {
                     '<a href="https://www.trustroots.org/">link</a>' +
                     '<a href="http://www.trustroots.org">www.trustroots.org</a>' +
                     ' </p>';
-                  thread[0].content.should.equal(output);
+                  expect(thread[0].content).toBe(output);
 
                   // Call the assertion callback
                   return done();
@@ -619,7 +623,7 @@ describe('Message CRUD tests', function () {
                   );
                 } else {
                   // Set assertions
-                  thread[0].content.should.equal(
+                  expect(thread[0].content).toBe(
                     '<a href="https://www.trustroots.org/">This is nice!</a>',
                   );
 
@@ -659,7 +663,7 @@ describe('Message CRUD tests', function () {
               // Check for pagination header
               const url =
                 (config.https ? 'https' : 'http') + '://' + config.domain;
-              messagesGetRes.headers.link.should.equal(
+              expect(messagesGetRes.headers.link).toBe(
                 '<' +
                   url +
                   '/api/messages/' +
@@ -675,11 +679,11 @@ describe('Message CRUD tests', function () {
                 );
               } else {
                 // Pagination gives 20 messages at once
-                thread.length.should.equal(20);
+                expect(thread.length).toBe(20);
 
                 // Set assertions for first and last message
-                thread[0].content.should.equal('Message content 25');
-                thread[19].content.should.equal('Message content 6');
+                expect(thread[0].content).toBe('Message content 25');
+                expect(thread[19].content).toBe('Message content 6');
 
                 // Get the 2nd page
                 agent
@@ -690,7 +694,7 @@ describe('Message CRUD tests', function () {
                     if (messagesGetErr) return done(messagesGetErr);
 
                     // There are no more pages to paginate, link header shouldn't exist
-                    should.not.exist(messagesGetRes.headers.link);
+                    expect(messagesGetRes.headers.link).not.to.exist;
 
                     // Get messages list
                     const thread = messagesGetRes.body;
@@ -700,11 +704,11 @@ describe('Message CRUD tests', function () {
                       );
                     } else {
                       // Pagination gives 20 messages at once but there are only 5 left for the 2nd page
-                      thread.length.should.equal(5);
+                      expect(thread.length).toBe(5);
 
                       // Set assertions for first and last message
-                      thread[0].content.should.equal('Message content 5');
-                      thread[4].content.should.equal('Message content 1');
+                      expect(thread[0].content).toBe('Message content 5');
+                      expect(thread[4].content).toBe('Message content 1');
 
                       // Call the assertion callback
                       return done();
@@ -735,7 +739,7 @@ describe('Message CRUD tests', function () {
           .send(messageToMyself)
           .expect(403)
           .end(function (messageSaveErr, messageSaveRes) {
-            messageSaveRes.body.message.should.equal(
+            expect(messageSaveRes.body.message).toBe(
               'Recepient cannot be currently authenticated user.',
             );
 
@@ -758,7 +762,7 @@ describe('Message CRUD tests', function () {
           .send(message)
           .expect(400)
           .end(function (messageSaveErr, messageSaveRes) {
-            messageSaveRes.body.message.should.equal('Missing `userTo` field.');
+            expect(messageSaveRes.body.message).toBe('Missing `userTo` field.');
 
             // Call the assertion callback
             return done(messageSaveErr);
@@ -779,7 +783,7 @@ describe('Message CRUD tests', function () {
           .send(message)
           .expect(400)
           .end(function (messageSaveErr, messageSaveRes) {
-            messageSaveRes.body.message.should.equal('Cannot interpret id.');
+            expect(messageSaveRes.body.message).toBe('Cannot interpret id.');
 
             // Call the assertion callback
             return done(messageSaveErr);
@@ -800,7 +804,7 @@ describe('Message CRUD tests', function () {
           .send(message)
           .expect(404)
           .end(function (messageSaveErr, messageSaveRes) {
-            messageSaveRes.body.message.should.equal(
+            expect(messageSaveRes.body.message).toBe(
               'Member you are writing to does not exist.',
             );
 
@@ -828,7 +832,7 @@ describe('Message CRUD tests', function () {
               .send(message)
               .expect(404)
               .end(function (messageSaveErr, messageSaveRes) {
-                messageSaveRes.body.message.should.equal(
+                expect(messageSaveRes.body.message).toBe(
                   'Member you are writing to does not exist.',
                 );
 
@@ -853,7 +857,7 @@ describe('Message CRUD tests', function () {
         userFrom
           .save()
           .then(function (userFromSaveRes) {
-            userFromSaveRes.description!.should.equal('short');
+            expect(userFromSaveRes.description!).toBe('short');
 
             // Save a new message
             agent
@@ -861,11 +865,11 @@ describe('Message CRUD tests', function () {
               .send(message)
               .expect(400)
               .end(function (messageSaveErr, messageSaveRes) {
-                messageSaveRes.body.error.should.equal('empty-profile');
-                messageSaveRes.body.limit.should.equal(
+                expect(messageSaveRes.body.error).toBe('empty-profile');
+                expect(messageSaveRes.body.limit).toBe(
                   config.profileMinimumLength,
                 );
-                messageSaveRes.body.message.should.equal(
+                expect(messageSaveRes.body.message).toBe(
                   'Please write longer profile description before you send messages.',
                 );
 
@@ -913,7 +917,7 @@ describe('Message CRUD tests', function () {
                 userFrom
                   .save()
                   .then(function (userFromSaveRes) {
-                    userFromSaveRes.description!.should.equal('short');
+                    expect(userFromSaveRes.description!).toBe('short');
 
                     // Save a new message
                     agent
@@ -922,17 +926,17 @@ describe('Message CRUD tests', function () {
                       .expect(200)
                       .end(function (messageSaveErr, messageSaveRes) {
                         // Set assertions
-                        messageSaveRes.body.userFrom._id.should.equal(
+                        expect(messageSaveRes.body.userFrom._id).toBe(
                           userFromId.toString(),
                         );
-                        messageSaveRes.body.userTo._id.should.equal(
+                        expect(messageSaveRes.body.userTo._id).toBe(
                           userToId.toString(),
                         );
-                        messageSaveRes.body.content.should.equal(
+                        expect(messageSaveRes.body.content).toBe(
                           'Message content',
                         );
-                        messageSaveRes.body.read.should.equal(false);
-                        should.not.exist(messageSaveRes.body.notified);
+                        expect(messageSaveRes.body.read).toBe(false);
+                        expect(messageSaveRes.body.notified).not.to.exist;
 
                         // Call the assertion callback
                         return done(messageSaveErr);
@@ -964,7 +968,7 @@ describe('Message CRUD tests', function () {
           .get('/api/messages-count')
           .expect(200)
           .end(function (countReadErr, countReadRes) {
-            countReadRes.body.unread.should.equal(0);
+            expect(countReadRes.body.unread).toBe(0);
 
             // Call the assertion callback
             return done(countReadErr);
@@ -1027,7 +1031,7 @@ describe('Message CRUD tests', function () {
                         // Although we saved two messages,
                         // but because we saved them to same thread,
                         // we should get `1` as a count.
-                        countReadRes.body.unread.should.equal(1);
+                        expect(countReadRes.body.unread).toBe(1);
 
                         // Call the assertion callback
                         return done(countReadErr);
@@ -1103,30 +1107,29 @@ describe('Message CRUD tests', function () {
                       .get('/api/messages-sync')
                       .expect(200)
                       .end(function (syncReadErr, syncReadRes) {
-                        should.not.exist(
-                          syncReadRes.body.messages[userFromId.toString()],
-                        );
+                        expect(syncReadRes.body.messages[userFromId.toString()])
+                          .not.to.exist;
                         const messages =
                           syncReadRes.body.messages[userToId.toString()];
-                        messages.length.should.equal(2);
-                        should.exist(messages[0]._id);
-                        should.exist(messages[0].created);
-                        messages[0].read.should.equal(false);
-                        messages[0].userTo.should.equal(userToId.toString());
-                        messages[0].userFrom.should.equal(
+                        expect(messages.length).toBe(2);
+                        expect(messages[0]._id).to.exist;
+                        expect(messages[0].created).to.exist;
+                        expect(messages[0].read).toBe(false);
+                        expect(messages[0].userTo).toBe(userToId.toString());
+                        expect(messages[0].userFrom).toBe(
                           userFromId.toString(),
                         );
-                        messages[0].content.should.equal('Two');
-                        should.exist(messages[1]._id);
-                        should.exist(messages[1].created);
-                        messages[1].read.should.equal(false);
-                        messages[1].userTo.should.equal(userToId.toString());
-                        messages[1].userFrom.should.equal(
+                        expect(messages[0].content).toBe('Two');
+                        expect(messages[1]._id).to.exist;
+                        expect(messages[1].created).to.exist;
+                        expect(messages[1].read).toBe(false);
+                        expect(messages[1].userTo).toBe(userToId.toString());
+                        expect(messages[1].userFrom).toBe(
                           userFromId.toString(),
                         );
-                        messages[1].content.should.equal('One');
+                        expect(messages[1].content).toBe('One');
                         const users = syncReadRes.body.users;
-                        users.length.should.equal(2);
+                        expect(users.length).toBe(2);
                         const syncedUserFrom = users.find(
                           (user: { _id: string }) =>
                             user._id === userFromId.toString(),
@@ -1135,18 +1138,18 @@ describe('Message CRUD tests', function () {
                           (user: { _id: string }) =>
                             user._id === userToId.toString(),
                         );
-                        should.exist(syncedUserFrom);
-                        syncedUserFrom.username.should.equal(userFrom.username);
-                        should.exist(syncedUserFrom.emailHash);
-                        should.exist(syncedUserFrom.displayName);
-                        should.exist(syncedUserFrom.avatarUploaded);
-                        should.exist(syncedUserFrom.avatarSource);
-                        should.exist(syncedUserTo);
-                        syncedUserTo.username.should.equal(userTo.username);
-                        should.exist(syncedUserTo.emailHash);
-                        should.exist(syncedUserTo.displayName);
-                        should.exist(syncedUserTo.avatarUploaded);
-                        should.exist(syncedUserTo.avatarSource);
+                        expect(syncedUserFrom).to.exist;
+                        expect(syncedUserFrom.username).toBe(userFrom.username);
+                        expect(syncedUserFrom.emailHash).to.exist;
+                        expect(syncedUserFrom.displayName).to.exist;
+                        expect(syncedUserFrom.avatarUploaded).to.exist;
+                        expect(syncedUserFrom.avatarSource).to.exist;
+                        expect(syncedUserTo).to.exist;
+                        expect(syncedUserTo.username).toBe(userTo.username);
+                        expect(syncedUserTo.emailHash).to.exist;
+                        expect(syncedUserTo.displayName).to.exist;
+                        expect(syncedUserTo.avatarUploaded).to.exist;
+                        expect(syncedUserTo.avatarSource).to.exist;
 
                         // Call the assertion callback
                         return done(syncReadErr);
@@ -1222,38 +1225,37 @@ describe('Message CRUD tests', function () {
                       .get('/api/messages-sync')
                       .expect(200)
                       .end(function (syncReadErr, syncReadRes) {
-                        should.not.exist(
-                          syncReadRes.body.messages[userToId.toString()],
-                        );
+                        expect(syncReadRes.body.messages[userToId.toString()])
+                          .not.to.exist;
                         const messages =
                           syncReadRes.body.messages[userFromId.toString()];
-                        messages.length.should.equal(2);
-                        should.exist(messages[0]._id);
-                        should.exist(messages[0].created);
-                        messages[0].read.should.equal(false);
-                        messages[0].userFrom.should.equal(userToId.toString());
-                        messages[0].userTo.should.equal(userFromId.toString());
-                        messages[0].content.should.equal('Two');
-                        should.exist(messages[1]._id);
-                        should.exist(messages[1].created);
-                        messages[1].read.should.equal(false);
-                        messages[1].userFrom.should.equal(userToId.toString());
-                        messages[1].userTo.should.equal(userFromId.toString());
-                        messages[1].content.should.equal('One');
+                        expect(messages.length).toBe(2);
+                        expect(messages[0]._id).to.exist;
+                        expect(messages[0].created).to.exist;
+                        expect(messages[0].read).toBe(false);
+                        expect(messages[0].userFrom).toBe(userToId.toString());
+                        expect(messages[0].userTo).toBe(userFromId.toString());
+                        expect(messages[0].content).toBe('Two');
+                        expect(messages[1]._id).to.exist;
+                        expect(messages[1].created).to.exist;
+                        expect(messages[1].read).toBe(false);
+                        expect(messages[1].userFrom).toBe(userToId.toString());
+                        expect(messages[1].userTo).toBe(userFromId.toString());
+                        expect(messages[1].content).toBe('One');
                         const users = syncReadRes.body.users;
-                        users.length.should.equal(2);
-                        users[0]._id.should.equal(userFromId.toString());
-                        users[0].username.should.equal(userFrom.username);
-                        should.exist(users[0].emailHash);
-                        should.exist(users[0].displayName);
-                        should.exist(users[0].avatarUploaded);
-                        should.exist(users[0].avatarSource);
-                        users[1]._id.should.equal(userToId.toString());
-                        users[1].username.should.equal(userTo.username);
-                        should.exist(users[1].emailHash);
-                        should.exist(users[1].displayName);
-                        should.exist(users[1].avatarUploaded);
-                        should.exist(users[1].avatarSource);
+                        expect(users.length).toBe(2);
+                        expect(users[0]._id).toBe(userFromId.toString());
+                        expect(users[0].username).toBe(userFrom.username);
+                        expect(users[0].emailHash).to.exist;
+                        expect(users[0].displayName).to.exist;
+                        expect(users[0].avatarUploaded).to.exist;
+                        expect(users[0].avatarSource).to.exist;
+                        expect(users[1]._id).toBe(userToId.toString());
+                        expect(users[1].username).toBe(userTo.username);
+                        expect(users[1].emailHash).to.exist;
+                        expect(users[1].displayName).to.exist;
+                        expect(users[1].avatarUploaded).to.exist;
+                        expect(users[1].avatarSource).to.exist;
 
                         // Call the assertion callback
                         return done(syncReadErr);
@@ -1282,32 +1284,31 @@ describe('Message CRUD tests', function () {
       function () {
         const saveErr = null;
 
-        should.not.exist(saveErr);
+        expect(saveErr).not.to.exist;
         agent
           .post('/api/auth/signin')
           .send(credentials)
           .expect(200)
           .end(function (signinErr) {
-            should.not.exist(signinErr);
+            expect(signinErr).not.to.exist;
             agent
               .post('/api/messages')
               .send(message)
               .expect(200)
               .end(function (messageSaveErr) {
-                should.not.exist(messageSaveErr);
+                expect(messageSaveErr).not.to.exist;
                 agent
                   .get('/api/messages-sync')
                   .expect(200)
                   .end(function (syncReadErr, syncReadRes) {
                     if (syncReadErr) return done(syncReadErr);
-                    should.exist(syncReadRes.body.messages);
-                    should.exist(syncReadRes.body.users);
-                    should.exist(
-                      syncReadRes.body.messages[userToId.toString()],
-                    );
-                    syncReadRes.body.messages[
-                      userToId.toString()
-                    ].length.should.equal(1);
+                    expect(syncReadRes.body.messages).to.exist;
+                    expect(syncReadRes.body.users).to.exist;
+                    expect(syncReadRes.body.messages[userToId.toString()]).to
+                      .exist;
+                    expect(
+                      syncReadRes.body.messages[userToId.toString()].length,
+                    ).toBe(1);
                     done();
                   });
               });
@@ -1325,19 +1326,19 @@ describe('Message CRUD tests', function () {
       function () {
         const saveErr = null;
 
-        should.not.exist(saveErr);
+        expect(saveErr).not.to.exist;
         agent
           .post('/api/auth/signin')
           .send(credentials)
           .expect(200)
           .end(function (signinErr) {
-            should.not.exist(signinErr);
+            expect(signinErr).not.to.exist;
             agent
               .post('/api/messages')
               .send(message)
               .expect(200)
               .end(function (messageSaveErr) {
-                should.not.exist(messageSaveErr);
+                expect(messageSaveErr).not.to.exist;
                 const recipientAgent: TestAgent = request.agent(app);
                 recipientAgent
                   .post('/api/auth/signin')
@@ -1347,13 +1348,13 @@ describe('Message CRUD tests', function () {
                   })
                   .expect(200)
                   .end(function (recipientSigninErr) {
-                    should.not.exist(recipientSigninErr);
+                    expect(recipientSigninErr).not.to.exist;
                     recipientAgent
                       .get('/api/messages/' + userFromId)
                       .expect(200)
                       .end(function (messagesGetErr, messagesGetRes) {
-                        should.not.exist(messagesGetErr);
-                        messagesGetRes.body.length.should.equal(0);
+                        expect(messagesGetErr).not.to.exist;
+                        expect(messagesGetRes.body.length).toBe(0);
                         done();
                       });
                   });
@@ -1372,19 +1373,19 @@ describe('Message CRUD tests', function () {
       function () {
         const saveErr = null;
 
-        should.not.exist(saveErr);
+        expect(saveErr).not.to.exist;
         agent
           .post('/api/auth/signin')
           .send(credentials)
           .expect(200)
           .end(function (signinErr) {
-            should.not.exist(signinErr);
+            expect(signinErr).not.to.exist;
             agent
               .post('/api/messages')
               .send(message)
               .expect(200)
               .end(function (messageSaveErr) {
-                should.not.exist(messageSaveErr);
+                expect(messageSaveErr).not.to.exist;
                 const recipientAgent: TestAgent = request.agent(app);
                 recipientAgent
                   .post('/api/auth/signin')
@@ -1394,15 +1395,14 @@ describe('Message CRUD tests', function () {
                   })
                   .expect(200)
                   .end(function (recipientSigninErr) {
-                    should.not.exist(recipientSigninErr);
+                    expect(recipientSigninErr).not.to.exist;
                     recipientAgent
                       .get('/api/messages-sync')
                       .expect(200)
                       .end(function (syncReadErr, syncReadRes) {
                         if (syncReadErr) return done(syncReadErr);
-                        should.not.exist(
-                          syncReadRes.body.messages[userFromId.toString()],
-                        );
+                        expect(syncReadRes.body.messages[userFromId.toString()])
+                          .not.to.exist;
                         done();
                       });
                   });
@@ -1438,14 +1438,14 @@ describe('Message CRUD tests', function () {
       .sort();
     const pair = { firstMember, secondMember };
 
-    const update = sinon
-      .stub(Relationship, 'updateOne')
-      .throws(new Error('Write unavailable'));
+    const update = stubMethod(Relationship, 'updateOne').mockThrow(
+      new Error('Write unavailable'),
+    );
     try {
       await confirmMeeting().expect(500);
-      should(await Relationship.countDocuments(pair)).equal(0);
+      expect(await Relationship.countDocuments(pair)).toBe(0);
     } finally {
-      update.restore();
+      update.mockRestore();
     }
 
     const confirmSuccessfully = () =>
@@ -1454,11 +1454,11 @@ describe('Message CRUD tests', function () {
         .expect({ confirmedByMe: true, metInRealLife: false });
     await Promise.all([confirmSuccessfully(), confirmSuccessfully()]);
     const indexes = await Relationship.collection.indexes();
-    should(
+    expect(
       indexes.find(index => index.name === 'firstMember_1_secondMember_1')
         ?.unique,
-    ).equal(true);
-    should(await Relationship.countDocuments(pair)).equal(1);
+    ).toBe(true);
+    expect(await Relationship.countDocuments(pair)).toBe(1);
     await agent
       .get(markerUrl)
       .expect(200)

@@ -66,12 +66,14 @@ jobs:
             shards="$(node scripts/mutation/server-scope.cts --full)"
           fi
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          # Large plans can exceed the runner's single-argument size limit.
           node -e '
-            for (const shard of JSON.parse(process.argv[1])) {
+            const shards = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            for (const shard of shards) {
               console.log(`${shard.name}: ${shard.files.length} files`);
               for (const reason of shard.reasons) console.log(`  ${reason}`);
             }
-          ' "$shards"
+          ' <<< "$shards"
 
   mutate:
     name: Mutate ${{ matrix.shard.name }}

@@ -1,11 +1,11 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import { userAccountServices } from '../../../../layers/server/user-account.mts';
 import { userMessaging } from '../../../../layers/server/user-messaging.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import profileController from './../../server/controllers/users.profile.server.controller.mts';
 import emailService from './../../../core/server/services/email.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 import {
   deferredResponse,
   type DeferredResponse,
@@ -46,14 +46,14 @@ describe('Profile controller mongoose error handling', () => {
   });
 
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
   it('update continues when the email availability lookup rejects', async () => {
     const userDoc = await User.findById(saved._id);
     if (!userDoc) throw new Error('Expected the saved user');
-    sinon.stub(User, 'findOne').rejects(new Error('db down'));
+    stubMethod(User, 'findOne').mockRejectedValue(new Error('db down'));
 
     const { res } = await runHandler(res =>
       profileController.update(
@@ -65,18 +65,18 @@ describe('Profile controller mongoose error handling', () => {
       ),
     );
 
-    res.statusCode.should.equal(200);
+    expect(res.statusCode).toBe(200);
   });
 
   it('initializeRemoveProfile reports failure when the user no longer exists', async () => {
-    sinon.stub(User, 'findOneAndUpdate').resolves(null);
-    sinon
-      .stub(emailService, 'sendRemoveProfile')
-      .callsFake((_user: unknown, callback: unknown) => {
+    stubMethod(User, 'findOneAndUpdate').mockResolvedValue(null);
+    stubMethod(emailService, 'sendRemoveProfile').mockImplementation(
+      (_user: unknown, callback: unknown) => {
         if (typeof callback !== 'function')
           throw new Error('Expected an email callback');
         callback(new Error('no user'));
-      });
+      },
+    );
 
     const { res } = await runHandler(res =>
       profileController.initializeRemoveProfile(
@@ -85,11 +85,11 @@ describe('Profile controller mongoose error handling', () => {
       ),
     );
 
-    res.statusCode.should.equal(400);
+    expect(res.statusCode).toBe(400);
   });
 
   it('removeProfile responds with 400 when the token lookup rejects', async () => {
-    sinon.stub(User, 'findOne').rejects(new Error('db down'));
+    stubMethod(User, 'findOne').mockRejectedValue(new Error('db down'));
 
     const { res } = await runHandler(res =>
       profileController.removeProfile(
@@ -99,8 +99,8 @@ describe('Profile controller mongoose error handling', () => {
       ),
     );
 
-    res.statusCode.should.equal(400);
-    should(res.body).have.property(
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toHaveProperty(
       'message',
       'Profile remove token is invalid or has expired.',
     );
@@ -112,7 +112,9 @@ describe('Profile controller mongoose error handling', () => {
     userDoc.removeProfileToken = 'valid-remove-token';
     userDoc.removeProfileExpires = new Date(Date.now() + 3600000);
     await userDoc.save();
-    sinon.stub(User, 'findOneAndDelete').rejects(new Error('db down'));
+    stubMethod(User, 'findOneAndDelete').mockRejectedValue(
+      new Error('db down'),
+    );
 
     const { res } = await runHandler(res =>
       profileController.removeProfile(
@@ -125,11 +127,11 @@ describe('Profile controller mongoose error handling', () => {
       ),
     );
 
-    res.statusCode.should.equal(400);
+    expect(res.statusCode).toBe(400);
   });
 
   it('userMiniByID responds with 404 when the lookup rejects', async () => {
-    sinon.stub(User, 'findById').rejects(new Error('db down'));
+    stubMethod(User, 'findById').mockRejectedValue(new Error('db down'));
 
     const { res } = await runHandler((res, next) =>
       profileController.userMiniByID(
@@ -140,11 +142,11 @@ describe('Profile controller mongoose error handling', () => {
       ),
     );
 
-    res.statusCode.should.equal(404);
+    expect(res.statusCode).toBe(404);
   });
 
   it('userByUsername responds with 404 when the lookup rejects', async () => {
-    sinon.stub(User, 'findOne').returns({
+    stubMethod(User, 'findOne').mockReturnValue({
       populate: () => Promise.reject(new Error('db down')),
     } as unknown as ReturnType<typeof User.findOne>);
 
@@ -158,6 +160,6 @@ describe('Profile controller mongoose error handling', () => {
       ),
     );
 
-    res.statusCode.should.equal(404);
+    expect(res.statusCode).toBe(404);
   });
 });

@@ -1,5 +1,9 @@
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
-import sinon from 'sinon';
 import winston from 'winston';
 import config from './../../../../../config/config.mts';
 import agenda from './../../../../../config/lib/agenda.mts';
@@ -93,7 +97,7 @@ describe('Service: email (sent content)', function () {
 
   beforeEach(function () {
     sent = [];
-    sinon.stub(agenda, 'now').callsFake((async (
+    stubMethod(agenda, 'now').mockImplementation((async (
       type: string,
       data: unknown,
     ) => {
@@ -104,7 +108,7 @@ describe('Service: email (sent content)', function () {
   });
 
   afterEach(function () {
-    sinon.restore();
+    restoreMocks();
   });
 
   async function send(name: string, ...args: unknown[]): Promise<SentEmail> {
@@ -367,14 +371,14 @@ describe('Service: email (sent content)', function () {
   }
 
   it('can sign the welcome sequence with any support volunteer', async function () {
-    sinon.stub(config, 'supportVolunteerNames').value(['Dee', 'Eve']);
-    sinon.stub(Math, 'random').returns(0.99);
+    overrideProperty(config, 'supportVolunteerNames', ['Dee', 'Eve']);
+    stubMethod(Math, 'random').mockReturnValue(0.99);
     const email = await send('sendWelcomeSequenceFirst', member);
     assert.equal((email.from as Address).name, 'Eve');
   });
 
   it('sends host reactivation without a survey link when none is configured', async function () {
-    sinon.stub(config, 'surveyReactivateHosts').value(false);
+    overrideProperty(config, 'surveyReactivateHosts', false);
     const email = await send('sendReactivateHosts', member);
     assert.equal(email.subject, 'Ann, start hosting on Trustroots again?');
     assert.deepEqual(campaignHeader(email), {
@@ -393,9 +397,11 @@ describe('Service: email (sent content)', function () {
   });
 
   it('sends host reactivation with a tracked survey link when configured', async function () {
-    sinon
-      .stub(config, 'surveyReactivateHosts')
-      .value('https://survey.example.test/reactivate');
+    overrideProperty(
+      config,
+      'surveyReactivateHosts',
+      'https://survey.example.test/reactivate',
+    );
     const email = await send('sendReactivateHosts', member);
     assert.ok(
       links(email).includes(
@@ -610,11 +616,11 @@ describe('Service: email (sent content)', function () {
 
   describe('addEmailBaseTemplateParams', function () {
     it('logs and returns nothing for values that are not objects', function () {
-      const log = sinon.stub(winston, 'log');
+      const log = stubMethod(winston, 'log');
       assert.deepEqual(emailService.addEmailBaseTemplateParams('text'), {});
       assert.deepEqual(emailService.addEmailBaseTemplateParams(null), {});
-      const calls = log
-        .getCalls()
+      const calls = log.mock.calls
+        .map(args => ({ args }))
         .map(call => call.args.slice(0, 2))
         .filter(([level]) => level === 'error');
       assert.deepEqual(calls, [
@@ -630,7 +636,7 @@ describe('Service: email (sent content)', function () {
     });
 
     it('adds plain and tracked base links, with a profile link for a username', function () {
-      sinon.stub(config, 'https').value(true);
+      overrideProperty(config, 'https', true);
       const secure = 'https://' + config.domain;
       const track = (url: string, content: string) =>
         `${url}?utm_source=transactional-email&utm_medium=email&utm_campaign=transactional-email&utm_content=${content}`;

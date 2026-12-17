@@ -1,8 +1,9 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
 import express from '../../../../config/lib/express.mts';
 import config from '../../../../config/config.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -44,7 +45,7 @@ describe('Combined account access flows', function () {
       mfaRecoveryCodeHashes: [mfa.hashRecoveryCode(recovery)],
     });
   });
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
   afterEach(utils.clearDatabase);
   const signin = (agent: ReturnType<typeof request.agent>) =>
     agent
@@ -178,7 +179,7 @@ describe('Combined account access flows', function () {
     await signin(agent).expect(200);
     assert.equal(await MemberSession.countDocuments(), 0);
     const now = Date.now();
-    sinon.stub(Date, 'now').returns(now + 8 * 86400000);
+    stubMethod(Date, 'now').mockReturnValue(now + 8 * 86400000);
     assert.equal((await agent.get('/api/auth/session')).body.userId, null);
   });
   it('revokes all verified sessions and leaves a staged MFA challenge unusable', async () => {

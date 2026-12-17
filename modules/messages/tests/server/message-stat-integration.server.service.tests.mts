@@ -1,6 +1,6 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import should from 'should';
-import sinon from 'sinon';
 import config from './../../../../config/config.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import messageStatService from './../../server/services/message-stat.server.service.mts';
@@ -24,15 +24,15 @@ describe('Integration of the MessageStat service', function () {
   });
   beforeEach(function () {
     // stub the updateMessageStat to emit an event which we could catch in a test
-    sinon.stub(messageStatService, 'updateMessageStat').callsFake(function (
-      ...args
-    ) {
-      reachEventEmitter.emit('reachedUpdateMessageStat', args);
-    });
+    stubMethod(messageStatService, 'updateMessageStat').mockImplementation(
+      function (...args) {
+        reachEventEmitter.emit('reachedUpdateMessageStat', args);
+      },
+    );
   });
   // reverting the stubbing of updateMessageStat
   afterEach(function () {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
   // creating some users before each test
   let user1: UserDocument;
@@ -97,17 +97,17 @@ describe('Integration of the MessageStat service', function () {
     reachEventEmitter.once(
       'reachedUpdateMessageStat',
       function (args: StatUpdateArgs) {
-        args[0].should.have.property('userFrom', user1._id);
-        args[0].should.have.property('userTo', user2._id);
-        args[0].should.have.property('_id');
+        expect(args[0]).toHaveProperty('userFrom', user1._id);
+        expect(args[0]).toHaveProperty('userTo', user2._id);
+        expect(args[0]).toHaveProperty('_id');
         // check that the message is already saved to database
         // at the time of updating stats
         Message.findById(args[0]._id)
           .exec()
           .then(msg => {
             try {
-              should(msg).not.equal(null);
-              should(msg).have.property('userFrom', user1._id);
+              expect(msg).not.toBe(null);
+              expect(msg).toHaveProperty('userFrom', user1._id);
               return done();
             } catch (e) {
               if (e) return done(e);

@@ -1,6 +1,10 @@
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import agenda from '../../../../config/lib/agenda.mts';
 import config from '../../../../config/config.mts';
 import emailService, {
@@ -33,14 +37,14 @@ describe('Message throttle support alerts', () => {
 
   beforeEach(() => {
     queued = [];
-    sinon.stub(agenda, 'now').callsFake(async (_name, data) => {
+    stubMethod(agenda, 'now').mockImplementation(async (_name, data) => {
       queued.push(data as RenderedEmail);
       return { attrs: { name: 'send email' } } as import('agenda').Job;
     });
   });
 
   afterEach(async () => {
-    sinon.restore();
+    restoreMocks();
     await Alert.deleteMany({});
     await Review.deleteMany({});
   });
@@ -117,7 +121,7 @@ describe('Message throttle support alerts', () => {
   });
 
   it('uses HTTPS for admin links on HTTPS deployments', async () => {
-    sinon.stub(config, 'https').value(true);
+    overrideProperty(config, 'https', true);
     await alerts.notify(user, 16, window);
     assert.ok(
       queued[0]!.text.includes(
@@ -132,12 +136,13 @@ describe('Message throttle support alerts', () => {
   });
 
   it('passes sender, campaign and an HTTP admin link to the email renderer on HTTP deployments', async () => {
-    sinon.stub(config, 'https').value(false);
-    const send = sinon
-      .stub(emailService, 'renderEmailAndSend')
-      .callsFake((_template, _params, callback) => callback());
+    overrideProperty(config, 'https', false);
+    const send = stubMethod(
+      emailService,
+      'renderEmailAndSend',
+    ).mockImplementation((_template, _params, callback) => callback());
     await alerts.notify(user, 16, window);
-    const [template, params] = send.firstCall.args as [
+    const [template, params] = send.mock.calls[0] as [
       string,
       Record<string, unknown>,
       unknown,
@@ -153,32 +158,32 @@ describe('Message throttle support alerts', () => {
 
   it('allows a later hit to retry after a queue failure', async () => {
     const error = new Error('Queue unavailable');
-    sinon
-      .stub(emailService, 'renderEmailAndSend')
-      .onFirstCall()
-      .callsFake((_template, _params, callback) => callback(error));
+    stubMethod(emailService, 'renderEmailAndSend').mockImplementationOnce(
+      (_template, _params, callback) => callback(error),
+    );
     await assert.rejects(alerts.notify(user, 16, window), error);
     assert.equal(await Alert.countDocuments({}), 0);
     const saved = await Review.findOne({ sender: user._id }).orFail();
-    sinon.restore();
-    const send = sinon
-      .stub(emailService, 'renderEmailAndSend')
-      .callsFake((_template, _params, callback) => callback());
+    restoreMocks();
+    const send = stubMethod(
+      emailService,
+      'renderEmailAndSend',
+    ).mockImplementation((_template, _params, callback) => callback());
     await alerts.notify(user, 16, window);
-    assert.equal(send.callCount, 1);
+    assert.equal(send.mock.calls.length, 1);
     assert.ok(await Review.exists({ _id: saved._id }));
   });
 
   it('propagates claim storage errors without queuing mail', async () => {
     const error = new Error('Storage unavailable');
-    sinon.stub(Alert, 'findOneAndUpdate').rejects(error);
+    stubMethod(Alert, 'findOneAndUpdate').mockRejectedValue(error);
     await assert.rejects(alerts.notify(user, 16, window), error);
     assert.equal(queued.length, 0);
   });
 
   it('releases the alert claim when saving the review fails', async () => {
     const error = new Error('Review storage unavailable');
-    sinon.stub(Review, 'create').rejects(error);
+    stubMethod(Review, 'create').mockRejectedValue(error);
     await assert.rejects(alerts.notify(user, 16, window), error);
     assert.equal(queued.length, 0);
     assert.equal(await Alert.countDocuments({}), 0);
@@ -187,14 +192,14 @@ describe('Message throttle support alerts', () => {
   it('does not release a newer claim when a delayed queue operation fails', async () => {
     const newerClaim = new mongoose.Types.ObjectId();
     const error = new Error('Delayed queue failure');
-    sinon
-      .stub(emailService, 'renderEmailAndSend')
-      .callsFake((_template, _params, callback) => {
+    stubMethod(emailService, 'renderEmailAndSend').mockImplementation(
+      (_template, _params, callback) => {
         Alert.updateOne(
           { _id: user._id },
           { $set: { claim: newerClaim } },
         ).then(() => callback(error), callback);
-      });
+      },
+    );
     await assert.rejects(alerts.notify(user, 16, window), error);
     assert.equal(
       (await Alert.findById(user._id).orFail()).claim.toString(),

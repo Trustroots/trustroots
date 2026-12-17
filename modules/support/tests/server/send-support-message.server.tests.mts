@@ -1,7 +1,8 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import config from '../../../../config/config.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import winston from 'winston';
 import * as sendJob from '../../server/jobs/send-support-message.server.job.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -135,7 +136,7 @@ describe('Support message send job', () => {
   });
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     config.mailer.options = originalMailerOptions;
     Object.assign(config.supportInbox, originalInbox);
     await utils.clearDatabase();
@@ -144,12 +145,12 @@ describe('Support message send job', () => {
   describe('claiming', () => {
     it('does nothing without a message id', async () => {
       const queued = await message();
-      const update = sinon.spy(SupportMessage, 'updateOne');
-      const claim = sinon.spy(SupportMessage, 'findOneAndUpdate');
+      const update = vi.spyOn(SupportMessage, 'updateOne');
+      const claim = vi.spyOn(SupportMessage, 'findOneAndUpdate');
       await run();
       await run({ messageId: '' });
-      assert.equal(update.callCount, 0);
-      assert.equal(claim.callCount, 0);
+      assert.equal(update.mock.calls.length, 0);
+      assert.equal(claim.mock.calls.length, 0);
       assert.equal(await stateOf(queued), 'queued');
     });
 
@@ -303,12 +304,12 @@ describe('Support message send job', () => {
   describe('outcomes', () => {
     it('captures messages sent through the JSON transport', async () => {
       config.mailer.options = { jsonTransport: true };
-      const info = sinon.stub(winston, 'log');
+      const info = stubMethod(winston, 'log');
       const bystander = await message({ deliveryState: 'sending' });
       const { doc, after } = await sendNew({ errorCode: 'queue_failed' });
       assert.deepEqual(outcome(after), ['captured', undefined]);
       assert.equal(await stateOf(bystander), 'sending');
-      assert.deepEqual(info.args, [
+      assert.deepEqual(info.mock.calls, [
         [
           'info',
           'Support email captured by JSON transport #TV9sJq',
@@ -319,7 +320,7 @@ describe('Support message send job', () => {
 
     it('records acceptance, applies request activity and logs it', async () => {
       transport({ accepted: ['one@example.org', 'two@example.org'] });
-      const log = sinon.stub(winston, 'log');
+      const log = stubMethod(winston, 'log');
       const bystander = await message({ deliveryState: 'sending' });
       const reply = await message({ errorCode: 'queue_failed' });
       await updateRequest({
@@ -338,7 +339,7 @@ describe('Support message send job', () => {
       const request = await SupportRequest.findById(requestId).lean();
       assert.equal(request?.status, 'pending');
       assert.equal(request?.statusRevision, 1);
-      assert.deepEqual(log.args, [
+      assert.deepEqual(log.mock.calls, [
         [
           'info',
           'Support email accepted by mail transport #Pmx4kC',
@@ -376,11 +377,11 @@ describe('Support message send job', () => {
 
   describe('delivery errors', () => {
     it('keeps a sanitised error code and marks transport-rejected mail failed', async () => {
-      const log = sinon.stub(winston, 'log');
+      const log = stubMethod(winston, 'log');
       failingTransport(rejectedWith({ code: 'EN VELOPE!', responseCode: 550 }));
       const { doc, after } = await sendNew({ errorCode: 'stale' });
       assert.deepEqual(outcome(after), ['failed', 'ENVELOPE']);
-      assert.deepEqual(log.args, [
+      assert.deepEqual(log.mock.calls, [
         [
           'error',
           'Support email delivery did not complete #Qe8pLs',
@@ -395,12 +396,12 @@ describe('Support message send job', () => {
     });
 
     it('marks the outcome uncertain when the error says nothing about delivery, without touching other messages', async () => {
-      const log = sinon.stub(winston, 'log');
+      const log = stubMethod(winston, 'log');
       const bystander = await message({ deliveryState: 'sending' });
       failingTransport(new Error('Connection lost'));
       const { doc, after } = await sendNew();
       assert.deepEqual(outcome(after), ['uncertain', undefined]);
-      assert.deepEqual((log.args[0] as unknown[])[2], {
+      assert.deepEqual((log.mock.calls[0] as unknown[])[2], {
         messageId: String(doc._id),
         errorCode: 'uncertain',
       });
@@ -415,9 +416,9 @@ describe('Support message send job', () => {
 
     it('marks only the addressed sending message uncertain when the claim itself errors', async () => {
       const bystander = await message({ deliveryState: 'sending' });
-      sinon
-        .stub(SupportMessage, 'findOneAndUpdate')
-        .rejects(new Error('temporary database failure'));
+      stubMethod(SupportMessage, 'findOneAndUpdate').mockRejectedValue(
+        new Error('temporary database failure'),
+      );
       assert.equal((await sendNew()).after.deliveryState, 'queued');
       const { after } = await sendNew({ deliveryState: 'sending' });
       assert.equal(after.deliveryState, 'uncertain');

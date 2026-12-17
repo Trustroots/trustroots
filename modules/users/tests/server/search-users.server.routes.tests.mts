@@ -1,9 +1,13 @@
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import importedDependency0 from './../../server/controllers/users.profile.server.controller.mts';
 import { promisify } from 'node:util';
 import request from 'supertest';
-import sinon from 'sinon';
 import mongoose from 'mongoose';
-import should from 'should';
 import config from './../../../../config/config.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import express from './../../../../config/lib/express.mts';
@@ -41,7 +45,7 @@ describe('Search users: GET /users?search=string', function () {
   // initialize the testing environment
   before(async function () {
     // Stub the limit value
-    sinon.stub(config.limits, 'paginationLimit').value(limit);
+    overrideProperty(config.limits, 'paginationLimit', limit);
     // the limit is used in this config, so we needed to stub limit before importing this
 
     // Get application
@@ -56,7 +60,7 @@ describe('Search users: GET /users?search=string', function () {
   });
   afterEach(utils.clearDatabase);
   after(function () {
-    sinon.restore();
+    restoreMocks();
   });
   function createUsers(
     users: NewSearchUser[],
@@ -235,18 +239,21 @@ describe('Search users: GET /users?search=string', function () {
             .sort();
         }
 
-        (await matches('&limit=1')).should.eql([noOffer.username]);
-        (await matches('&types=host&limit=1')).should.have.length(1);
-        (await matches('&types=host')).should.eql(['dualmember', 'openhost']);
-        (await matches('&types=meet')).should.eql([
+        expect(await matches('&limit=1')).toEqual([noOffer.username]);
+        expect(await matches('&types=host&limit=1')).toHaveLength(1);
+        expect(await matches('&types=host')).toEqual([
+          'dualmember',
+          'openhost',
+        ]);
+        expect(await matches('&types=meet')).toEqual([
           'dualmember',
           'legacymeeting',
           'openmeeting',
         ]);
-        (await matches('&types=meet&volunteering=true')).should.eql([
+        expect(await matches('&types=meet&volunteering=true')).toEqual([
           'dualmember',
         ]);
-        (await matches('&volunteering=true')).should.eql([
+        expect(await matches('&volunteering=true')).toEqual([
           'dualmember',
           'openhost',
         ]);
@@ -256,43 +263,40 @@ describe('Search users: GET /users?search=string', function () {
           userTo: host._id,
           confirmed: true,
         });
-        const aggregate = sinon.spy(User, 'aggregate');
+        const aggregate = vi.spyOn(User, 'aggregate');
         try {
           const connections = await agent
             .get(
               '/api/users?search=Rankedplace&types=host&connectionsOnly=true',
             )
             .expect(200);
-          should(aggregate.firstCall.returnValue.options.maxTimeMS).equal(2000);
+          expect(aggregate.mock.results[0].value.options.maxTimeMS).toBe(2000);
           const [connection] = connections.body as SearchResponse;
-          should(connection.username).equal('openhost');
-          should(connection).have.property('score');
-          should(connection).not.have.properties(
-            'blocked',
-            'searchOffers',
-            'email',
-          );
+          expect(connection.username).toBe('openhost');
+          expect(connection).toHaveProperty('score');
+          for (const key of ['blocked', 'searchOffers', 'email'])
+            expect(connection).not.toHaveProperty(key);
         } finally {
-          aggregate.restore();
+          aggregate.mockRestore();
         }
 
         await User.updateOne(
           { _id: loggedUser._id },
           { $set: { member: [{ tribe: circleId, since: new Date() }] } },
         );
-        (await matches('&types=host&tribes=' + circleId.toString())).should.eql(
-          ['circlemember'],
-        );
+        expect(
+          await matches('&types=host&tribes=' + circleId.toString()),
+        ).toEqual(['circlemember']);
 
-        const offerLookup = sinon
-          .stub(User, 'aggregate')
-          .throws(new Error('Lookup failed'));
+        const offerLookup = stubMethod(User, 'aggregate').mockThrow(
+          new Error('Lookup failed'),
+        );
         try {
           await agent
             .get('/api/users?search=Rankedplace&types=host')
             .expect(500);
         } finally {
-          offerLookup.restore();
+          offerLookup.mockRestore();
         }
       });
 
@@ -334,13 +338,13 @@ describe('Search users: GET /users?search=string', function () {
               ',',
           )
           .expect(200);
-        (response.body as SearchResponse)
-          .map(member => member.username)
-          .should.eql(['activewalker']);
+        expect(
+          (response.body as SearchResponse).map(member => member.username),
+        ).toEqual(['activewalker']);
         const emptyLanguage = await agent
           .get('/api/users?search=Filteredford&languages=,&limit=1')
           .expect(200);
-        should(emptyLanguage.body).have.length(1);
+        expect(emptyLanguage.body).toHaveLength(1);
         await agent
           .get('/api/users?search=Filteredford&tribes=invalid')
           .expect(400);
@@ -376,17 +380,17 @@ describe('Search users: GET /users?search=string', function () {
           { userFrom: loggedUser._id, userTo: pending._id, confirmed: false },
         ]);
         const response = await agent.get(endpoint).expect(200);
-        (response.body as SearchResponse)
-          .map(member => member.username)
-          .should.eql(['fernwalker']);
+        expect(
+          (response.body as SearchResponse).map(member => member.username),
+        ).toEqual(['fernwalker']);
 
-        const lookup = sinon
-          .stub(Contact, 'find')
-          .throws(new Error('Lookup failed'));
+        const lookup = stubMethod(Contact, 'find').mockThrow(
+          new Error('Lookup failed'),
+        );
         try {
           await agent.get(endpoint).expect(500);
         } finally {
-          lookup.restore();
+          lookup.mockRestore();
         }
       });
 
@@ -456,14 +460,15 @@ describe('Search users: GET /users?search=string', function () {
         const response = await agent
           .get('/api/users?search=Sampleville&connectionsOnly=true')
           .expect(200);
-        (response.body as SearchResponse)
-          .map(member => member.username)
-          .sort()
-          .should.eql([
-            'incomingpositive',
-            'outgoingpositive',
-            'privatelynegative',
-          ]);
+        expect(
+          (response.body as SearchResponse)
+            .map(member => member.username)
+            .sort(),
+        ).toEqual([
+          'incomingpositive',
+          'outgoingpositive',
+          'privatelynegative',
+        ]);
       });
 
       it('caps result count even when a larger limit is requested', function (done) {
@@ -488,7 +493,7 @@ describe('Search users: GET /users?search=string', function () {
               .expect(200)
               .end(function (error, response) {
                 if (error) return done(error);
-                (response.body as SearchResponse).should.have.length(50);
+                expect(response.body as SearchResponse).toHaveLength(50);
                 done();
               });
           })
@@ -519,9 +524,11 @@ describe('Search users: GET /users?search=string', function () {
                   .expect(200)
                   .end(function (error, response) {
                     if (error) return done(error);
-                    (response.body as SearchResponse)
-                      .map(member => member.username)
-                      .should.eql(['visiblemember']);
+                    expect(
+                      (response.body as SearchResponse).map(
+                        member => member.username,
+                      ),
+                    ).toEqual(['visiblemember']);
                     done();
                   });
               })
@@ -562,15 +569,17 @@ describe('Search users: GET /users?search=string', function () {
               .expect(200)
               .end(function (error, response) {
                 if (error) return done(error);
-                (response.body as SearchResponse)
-                  .map(member => member.username)
-                  .should.eql([
-                    'riverside',
-                    'locationmatch',
-                    'originmatch',
-                    'taglinematch',
-                  ]);
-                (response.body as SearchResponse)[3]!.tagline!.should.eql(
+                expect(
+                  (response.body as SearchResponse).map(
+                    member => member.username,
+                  ),
+                ).toEqual([
+                  'riverside',
+                  'locationmatch',
+                  'originmatch',
+                  'taglinematch',
+                ]);
+                expect((response.body as SearchResponse)[3]!.tagline!).toEqual(
                   'Riverside pottery enthusiast',
                 );
                 done();
@@ -614,7 +623,7 @@ describe('Search users: GET /users?search=string', function () {
             foundUsers: SearchResponse,
             cb: FinishedCallback,
           ) {
-            should(foundUsers).length(1);
+            expect(foundUsers).toHaveLength(1);
             cb();
           })(step1!);
           return step2;
@@ -662,7 +671,7 @@ describe('Search users: GET /users?search=string', function () {
             foundUsers: SearchResponse,
             cb: FinishedCallback,
           ) {
-            should(foundUsers).length(2);
+            expect(foundUsers).toHaveLength(2);
             cb();
           })(step1!);
           return step2;
@@ -719,7 +728,7 @@ describe('Search users: GET /users?search=string', function () {
             foundUsers: SearchResponse,
             cb: FinishedCallback,
           ) {
-            should(foundUsers).length(2);
+            expect(foundUsers).toHaveLength(2);
             cb();
           })(step1!);
           return step2;
@@ -777,7 +786,7 @@ describe('Search users: GET /users?search=string', function () {
             foundUsers: SearchResponse,
             cb: FinishedCallback,
           ) {
-            should(foundUsers).length(6);
+            expect(foundUsers).toHaveLength(6);
             cb();
           })(step1!);
           return step2;
@@ -822,7 +831,7 @@ describe('Search users: GET /users?search=string', function () {
             foundUsers: SearchResponse,
             cb: FinishedCallback,
           ) {
-            should(foundUsers).length(0);
+            expect(foundUsers).toHaveLength(0);
             cb();
           })(step1!);
           return step2;
@@ -855,7 +864,7 @@ describe('Search users: GET /users?search=string', function () {
             foundUsers: SearchResponse,
             cb: FinishedCallback,
           ) {
-            should(foundUsers).length(1);
+            expect(foundUsers).toHaveLength(1);
             // _id is not specified in userSearchProfileFields, but gets included anyways
             // that's just how mongo works
             const expectedFields = userHandler.userSearchProfileFields
@@ -865,7 +874,7 @@ describe('Search users: GET /users?search=string', function () {
             const unexpectedFields = actualFields.filter(
               field => !expectedFields.includes(field),
             );
-            should(unexpectedFields).eql(['score']);
+            expect(unexpectedFields).toEqual(['score']);
             cb();
           })(step1!);
           return step2;
@@ -963,7 +972,7 @@ describe('Search users: GET /users?search=string', function () {
                   foundUsers: SearchResponse,
                   cb: FinishedCallback,
                 ) {
-                  should(foundUsers).length(test.expected);
+                  expect(foundUsers).toHaveLength(test.expected);
                   cb();
                 })(step0!);
                 return step1;
@@ -1008,7 +1017,7 @@ describe('Search users: GET /users?search=string', function () {
             foundUsers: SearchResponse,
             cb: FinishedCallback,
           ) {
-            should(foundUsers).length(3);
+            expect(foundUsers).toHaveLength(3);
             cb();
           })(step1!);
           return step2;
@@ -1060,7 +1069,7 @@ describe('Search users: GET /users?search=string', function () {
             foundUsers: SearchResponse,
             cb: FinishedCallback,
           ) {
-            should(foundUsers).length(2);
+            expect(foundUsers).toHaveLength(2);
             cb();
           })(step1!);
           return step2;
@@ -1076,8 +1085,8 @@ describe('Search users: GET /users?search=string', function () {
           .get('/api/users?search=aa')
           .expect(400)
           .end(function (err, res) {
-            should(res.body.message).eql('Bad request.');
-            should(res.body.detail).eql(
+            expect(res.body.message).toEqual('Bad request.');
+            expect(res.body.detail).toEqual(
               'Query string should contain between 3 and 120 characters.',
             );
             done(err);

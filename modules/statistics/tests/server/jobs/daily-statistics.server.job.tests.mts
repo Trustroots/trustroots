@@ -1,9 +1,13 @@
+import { expect, type Mock } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import statisticsController from './../../../server/controllers/statistics.server.controller.mts';
 // test whether the daily statistics job reaches influxdb via Stats api
 
-import should from 'should';
 import influx from 'influx';
-import sinon from 'sinon';
 import winston from 'winston';
 
 import config from './../../../../../config/config.mts';
@@ -41,32 +45,33 @@ type StatisticsController = {
     callback: (error: Error | null, count?: number) => void,
   ): void;
 };
-let writeMeasurementStub: import('sinon').SinonStub<
-  Parameters<typeof influx.InfluxDB.prototype.writeMeasurement>,
-  ReturnType<typeof influx.InfluxDB.prototype.writeMeasurement>
+let writeMeasurementStub: Mock<
+  (
+    ...args: Parameters<typeof influx.InfluxDB.prototype.writeMeasurement>
+  ) => ReturnType<typeof influx.InfluxDB.prototype.writeMeasurement>
 >;
 
 describe('Daily Statistics Job - Unit Test', function () {
   afterEach(function () {
     // restore the stubbed services
-    sinon.restore();
+    restoreMocks();
   });
 
   // stub the influx endpoint
   beforeEach(function () {
     // stub the influx endpoint(s)
-    writeMeasurementStub = sinon.stub(
+    writeMeasurementStub = stubMethod(
       influx.InfluxDB.prototype,
       'writeMeasurement',
     );
 
     // and writeMeasurement returns a Promise
-    writeMeasurementStub.callsFake(
+    writeMeasurementStub.mockImplementation(
       () => new Promise<void>(resolve => process.nextTick(resolve)),
     );
 
     // provide config options for influxdb
-    sinon.stub(config.influxdb, 'options').value({
+    overrideProperty(config.influxdb, 'options', {
       host: 'localhost',
       port: 8086,
       protocol: 'http',
@@ -87,15 +92,14 @@ describe('Daily Statistics Job - Unit Test', function () {
 
     beforeEach(function () {
       // stub enable influx in config
-      sinon.stub(config.influxdb, 'enabled').value(true);
+      overrideProperty(config.influxdb, 'enabled', true);
     });
 
     it('continues when fetching the user count fails', function (done) {
-      sinon
-        .stub(statistics, 'getUsersCount')
-        .callsFake((cb: Parameters<StatisticsController['getUsersCount']>[0]) =>
+      stubMethod(statistics, 'getUsersCount').mockImplementation(
+        (cb: Parameters<StatisticsController['getUsersCount']>[0]) =>
           cb(new Error('db down')),
-        );
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -104,12 +108,10 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when fetching host offer counts fails', function (done) {
-      sinon
-        .stub(statistics, 'getHostOffersCount')
-        .callsFake(
-          (cb: Parameters<StatisticsController['getHostOffersCount']>[0]) =>
-            cb(new Error('offers db down')),
-        );
+      stubMethod(statistics, 'getHostOffersCount').mockImplementation(
+        (cb: Parameters<StatisticsController['getHostOffersCount']>[0]) =>
+          cb(new Error('offers db down')),
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -118,12 +120,10 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when fetching meet offer count fails', function (done) {
-      sinon
-        .stub(statistics, 'getMeetOffersCount')
-        .callsFake(
-          (cb: Parameters<StatisticsController['getMeetOffersCount']>[0]) =>
-            cb(new Error('meet db down')),
-        );
+      stubMethod(statistics, 'getMeetOffersCount').mockImplementation(
+        (cb: Parameters<StatisticsController['getMeetOffersCount']>[0]) =>
+          cb(new Error('meet db down')),
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -132,14 +132,12 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when fetching spoken language counts fails', function (done) {
-      sinon
-        .stub(statistics, 'getUserLanguagesCount')
-        .callsFake(
-          (
-            limit: number,
-            cb: Parameters<StatisticsController['getUserLanguagesCount']>[1],
-          ) => cb(new Error('languages db down')),
-        );
+      stubMethod(statistics, 'getUserLanguagesCount').mockImplementation(
+        (
+          limit: number,
+          cb: Parameters<StatisticsController['getUserLanguagesCount']>[1],
+        ) => cb(new Error('languages db down')),
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -148,23 +146,20 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('writes language statistics when spoken language counts are available', function (done) {
-      sinon
-        .stub(statistics, 'getUserLanguagesCount')
-        .callsFake(
-          (
-            limit: number,
-            cb: Parameters<StatisticsController['getUserLanguagesCount']>[1],
-          ) =>
-            cb(null, [
-              { _id: 'en', count: 3 },
-              { _id: 'fi', count: 1 },
-            ]),
-        );
-      sinon
-        .stub(statistics, 'getUsersCount')
-        .callsFake((cb: Parameters<StatisticsController['getUsersCount']>[0]) =>
+      stubMethod(statistics, 'getUserLanguagesCount').mockImplementation(
+        (
+          limit: number,
+          cb: Parameters<StatisticsController['getUserLanguagesCount']>[1],
+        ) =>
+          cb(null, [
+            { _id: 'en', count: 3 },
+            { _id: 'fi', count: 1 },
+          ]),
+      );
+      stubMethod(statistics, 'getUsersCount').mockImplementation(
+        (cb: Parameters<StatisticsController['getUsersCount']>[0]) =>
           cb(null, 4),
-        );
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -173,14 +168,12 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when collecting last-seen statistics fails', function (done) {
-      sinon
-        .stub(statistics, 'getLastSeenStatistic')
-        .callsFake(
-          (
-            since: unknown,
-            cb: Parameters<StatisticsController['getLastSeenStatistic']>[1],
-          ) => cb(new Error('last seen db down')),
-        );
+      stubMethod(statistics, 'getLastSeenStatistic').mockImplementation(
+        (
+          since: unknown,
+          cb: Parameters<StatisticsController['getLastSeenStatistic']>[1],
+        ) => cb(new Error('last seen db down')),
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -208,11 +201,10 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when writing to influx fails with a general error', function (done) {
-      sinon
-        .stub(statsService, 'deliver')
-        .callsFake((statObject: StatObject, cb: (error?: unknown) => void) =>
+      stubMethod(statsService, 'deliver').mockImplementation(
+        (statObject: StatObject, cb: (error?: unknown) => void) =>
           cb(new Error('influx unavailable')),
-        );
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -221,14 +213,13 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when writing to influx fails with an influx-specific error', function (done) {
-      sinon
-        .stub(statsService, 'deliver')
-        .callsFake((statObject: StatObject, cb: (error?: unknown) => void) =>
+      stubMethod(statsService, 'deliver').mockImplementation(
+        (statObject: StatObject, cb: (error?: unknown) => void) =>
           cb({
             message: 'Writing to Influx service failed.',
             errors: { influx: new Error('influx write failed') },
           }),
-        );
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -237,13 +228,12 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when an influx-specific error lacks nested details', function (done) {
-      sinon
-        .stub(statsService, 'deliver')
-        .callsFake((statObject: StatObject, cb: (error?: unknown) => void) =>
+      stubMethod(statsService, 'deliver').mockImplementation(
+        (statObject: StatObject, cb: (error?: unknown) => void) =>
           cb({
             message: 'Writing to Influx service failed.',
           }),
-        );
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -259,19 +249,17 @@ describe('Daily Statistics Job - Unit Test', function () {
           // test influx endpoint
 
           // Called once per each remaining daily stat write
-          sinon.assert.callCount(writeMeasurementStub, 16);
+          expect(writeMeasurementStub).toHaveBeenCalledTimes(16);
 
           // Member count stat point
-          const memberMeasurement = writeMeasurementStub.getCall(0).args[0];
-          const memberPoints = writeMeasurementStub.getCall(0).args[1];
+          const memberMeasurement = writeMeasurementStub.mock.calls[0][0];
+          const memberPoints = writeMeasurementStub.mock.calls[0][1];
           const memberPoint = memberPoints[0];
-          should(memberPoints.length).eql(1);
-          should(memberMeasurement).eql('members');
-          should(memberPoint).have.propertyByPath('fields', 'count').eql(0);
-          should(memberPoint)
-            .have.propertyByPath('tags', 'members')
-            .eql('members');
-          should(memberPoint).not.have.property('timestamp');
+          expect(memberPoints.length).toEqual(1);
+          expect(memberMeasurement).toEqual('members');
+          expect(memberPoint).toHaveProperty(['fields', 'count'], 0);
+          expect(memberPoint).toHaveProperty(['tags', 'members'], 'members');
+          expect(memberPoint).not.toHaveProperty('timestamp');
 
           return done();
         } catch (e) {
@@ -291,20 +279,20 @@ describe('Daily Statistics Job - Unit Test', function () {
       unknown
     >;
     let delivered: Delivered[];
-    let logStub: import('sinon').SinonStub;
+    let logStub: Mock;
     let lastSeenSince: unknown[];
 
     function coded(code: string): Error {
       return Object.assign(new Error('boom'), { code });
     }
 
-    let statisticStubs: Record<string, import('sinon').SinonStub>;
+    let statisticStubs: Record<string, Mock>;
 
     function stubStatistic(name: string, fake: (...args: never[]) => void) {
       if (!statisticStubs[name]) {
-        statisticStubs[name] = sinon.stub(statistics, name);
+        statisticStubs[name] = stubMethod(statistics, name);
       }
-      statisticStubs[name].callsFake(fake);
+      statisticStubs[name].mockImplementation(fake);
     }
 
     function runJob(): Promise<unknown[]> {
@@ -313,19 +301,17 @@ describe('Daily Statistics Job - Unit Test', function () {
       });
     }
 
-    function stubDeliver(
-      fail?: (statObject: Delivered) => unknown,
-    ): import('sinon').SinonStub {
-      return sinon
-        .stub(statsService, 'deliver')
-        .callsFake((statObject: StatObject, cb: (error?: unknown) => void) => {
+    function stubDeliver(fail?: (statObject: Delivered) => unknown): Mock {
+      return stubMethod(statsService, 'deliver').mockImplementation(
+        (statObject: StatObject, cb: (error?: unknown) => void) => {
           delivered.push(statObject as unknown as Delivered);
           cb(fail ? fail(statObject as unknown as Delivered) : undefined);
-        });
+        },
+      );
     }
 
     function logged(): unknown[][] {
-      return logStub.getCalls().map(call => call.args);
+      return logStub.mock.calls;
     }
 
     function namespaces(): string[] {
@@ -336,7 +322,7 @@ describe('Daily Statistics Job - Unit Test', function () {
       delivered = [];
       lastSeenSince = [];
       statisticStubs = {};
-      logStub = sinon.stub(winston, 'log');
+      logStub = stubMethod(winston, 'log');
       stubStatistic('getUsersCount', (cb: (e: null, n: number) => void) =>
         cb(null, 200),
       );
@@ -374,9 +360,9 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(logged()).eql([]);
-      should(delivered).eql([
+      expect(args).toEqual([]);
+      expect(logged()).toEqual([]);
+      expect(delivered).toEqual([
         {
           namespace: 'members',
           values: { count: 200 },
@@ -426,7 +412,7 @@ describe('Daily Statistics Job - Unit Test', function () {
           tags: { language: 'fi' },
         },
       ]);
-      should(lastSeenSince).eql([
+      expect(lastSeenSince).toEqual([
         { days: 7 },
         { days: 14 },
         { days: 30 },
@@ -456,8 +442,8 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       await runJob();
 
-      should(limits).eql([40]);
-      should(sites).eql([
+      expect(limits).toEqual([40]);
+      expect(sites).toEqual([
         'couchsurfing',
         'warmshowers',
         'bewelcome',
@@ -475,15 +461,15 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(namespaces()).not.containEql('members');
-      should(namespaces()).containEql('offers');
-      should(logged()).have.length(1);
-      should(logged()[0][0]).equal('error');
-      should(logged()[0][1]).equal(
+      expect(args).toEqual([]);
+      expect(namespaces()).not.toContain('members');
+      expect(namespaces()).toContain('offers');
+      expect(logged()).toHaveLength(1);
+      expect(logged()[0][0]).toBe('error');
+      expect(logged()[0][1]).toBe(
         'Daily statistics: failed fetching user count.',
       );
-      should(logged()[0][2]).have.property('code', 'E_COUNT');
+      expect(logged()[0][2]).toHaveProperty('code', 'E_COUNT');
     });
 
     it('skips host offer writes and logs when host offer counts fail', async function () {
@@ -494,14 +480,14 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       await runJob();
 
-      should(delivered.filter(stat => stat.tags.type === 'host')).eql([]);
-      should(namespaces()).containEql('language');
-      should(logged()).have.length(1);
-      should(logged()[0][0]).equal('error');
-      should(logged()[0][1]).equal(
+      expect(delivered.filter(stat => stat.tags.type === 'host')).toEqual([]);
+      expect(namespaces()).toContain('language');
+      expect(logged()).toHaveLength(1);
+      expect(logged()[0][0]).toBe('error');
+      expect(logged()[0][1]).toBe(
         'Daily statistics: failed fetching hosting offer counts.',
       );
-      should(logged()[0][2]).have.property('code', 'E_HOST');
+      expect(logged()[0][2]).toHaveProperty('code', 'E_HOST');
     });
 
     it('skips the meet offer write and logs when the meet count fails', async function () {
@@ -512,14 +498,14 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       await runJob();
 
-      should(delivered.filter(stat => stat.tags.type === 'meet')).eql([]);
-      should(namespaces()).containEql('membersInNetworks');
-      should(logged()).have.length(1);
-      should(logged()[0][0]).equal('error');
-      should(logged()[0][1]).equal(
+      expect(delivered.filter(stat => stat.tags.type === 'meet')).toEqual([]);
+      expect(namespaces()).toContain('membersInNetworks');
+      expect(logged()).toHaveLength(1);
+      expect(logged()[0][0]).toBe('error');
+      expect(logged()[0][1]).toBe(
         'Daily statistics: failed fetching meet count.',
       );
-      should(logged()[0][2]).have.property('code', 'E_MEET');
+      expect(logged()[0][2]).toHaveProperty('code', 'E_MEET');
     });
 
     it('writes a meet count of zero', async function () {
@@ -530,7 +516,7 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       await runJob();
 
-      should(delivered.filter(stat => stat.tags.type === 'meet')).eql([
+      expect(delivered.filter(stat => stat.tags.type === 'meet')).toEqual([
         { namespace: 'offers', values: { count: 0 }, tags: { type: 'meet' } },
       ]);
     });
@@ -544,14 +530,14 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(namespaces()).not.containEql('language');
-      should(logged()).have.length(1);
-      should(logged()[0][0]).equal('error');
-      should(logged()[0][1]).equal(
+      expect(args).toEqual([]);
+      expect(namespaces()).not.toContain('language');
+      expect(logged()).toHaveLength(1);
+      expect(logged()[0][0]).toBe('error');
+      expect(logged()[0][1]).toBe(
         'Daily statistics: failed fetching spoken languages counts.',
       );
-      should(logged()[0][2]).have.property('code', 'E_LANG');
+      expect(logged()[0][2]).toHaveProperty('code', 'E_LANG');
     });
 
     it('stops and logs both failures when a network count fails', async function () {
@@ -564,22 +550,22 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(
+      expect(args).toEqual([]);
+      expect(
         delivered
           .filter(stat => stat.namespace === 'membersInNetworks')
           .map(stat => stat.tags.network),
-      ).eql(['couchsurfing', 'warmshowers']);
-      should(namespaces()).not.containEql('language');
-      should(logged()).have.length(2);
-      should(logged()[0][0]).equal('error');
-      should(logged()[0][1]).equal(
+      ).toEqual(['couchsurfing', 'warmshowers']);
+      expect(namespaces()).not.toContain('language');
+      expect(logged()).toHaveLength(2);
+      expect(logged()[0][0]).toBe('error');
+      expect(logged()[0][1]).toBe(
         'Daily statistics: failed fetching network "bewelcome" count.',
       );
-      should(logged()[0][2]).have.property('code', 'E_NET');
-      should(logged()[1][0]).equal('error');
-      should(logged()[1][1]).equal('Daily statistics error');
-      should(logged()[1][2]).have.property('code', 'E_NET');
+      expect(logged()[0][2]).toHaveProperty('code', 'E_NET');
+      expect(logged()[1][0]).toBe('error');
+      expect(logged()[1][1]).toBe('Daily statistics error');
+      expect(logged()[1][2]).toHaveProperty('code', 'E_NET');
     });
 
     it('stops and logs when a last-seen count fails', async function () {
@@ -591,12 +577,12 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(namespaces()).eql(['members']);
-      should(logged()).have.length(1);
-      should(logged()[0][0]).equal('error');
-      should(logged()[0][1]).equal('Daily statistics error');
-      should(logged()[0][2]).have.property('code', 'E_SEEN');
+      expect(args).toEqual([]);
+      expect(namespaces()).toEqual(['members']);
+      expect(logged()).toHaveLength(1);
+      expect(logged()[0][0]).toBe('error');
+      expect(logged()[0][1]).toBe('Daily statistics error');
+      expect(logged()[0][2]).toHaveProperty('code', 'E_SEEN');
     });
 
     it('logs a general write failure for every statistic and still completes', async function () {
@@ -604,15 +590,15 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(delivered).have.length(18);
-      should(logged()).have.length(18);
+      expect(args).toEqual([]);
+      expect(delivered).toHaveLength(18);
+      expect(logged()).toHaveLength(18);
       for (const entry of logged()) {
-        should(entry[0]).equal('error');
-        should(entry[1]).equal(
+        expect(entry[0]).toBe('error');
+        expect(entry[1]).toBe(
           'Daily statistics: failed writing to some endpoints.',
         );
-        should(entry[2]).have.property('code', 'E_WRITE');
+        expect(entry[2]).toHaveProperty('code', 'E_WRITE');
       }
     });
 
@@ -624,11 +610,11 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       await runJob();
 
-      should(logged()).have.length(18);
+      expect(logged()).toHaveLength(18);
       for (const entry of logged()) {
-        should(entry[0]).equal('error');
-        should(entry[1]).equal('Daily statistics: failed writing to influx');
-        should(entry[2]).have.property('code', 'E_INFLUX');
+        expect(entry[0]).toBe('error');
+        expect(entry[1]).toBe('Daily statistics: failed writing to influx');
+        expect(entry[2]).toHaveProperty('code', 'E_INFLUX');
       }
     });
 
@@ -641,9 +627,9 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(delivered).have.length(18);
-      should(logged()).eql([]);
+      expect(args).toEqual([]);
+      expect(delivered).toHaveLength(18);
+      expect(logged()).toEqual([]);
     });
 
     it('logs a general failure when other errors carry influx details', async function () {
@@ -654,8 +640,8 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       await runJob();
 
-      should(logged()).have.length(18);
-      should(logged()[0][1]).equal(
+      expect(logged()).toHaveLength(18);
+      expect(logged()[0][1]).toBe(
         'Daily statistics: failed writing to some endpoints.',
       );
     });

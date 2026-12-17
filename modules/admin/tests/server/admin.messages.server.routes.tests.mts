@@ -1,9 +1,9 @@
-import sinon from 'sinon';
+import { expect } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 type TestAgent =
   import('../../../../testutils/server/model-contracts.mts').TestAgent;
 
@@ -140,7 +140,7 @@ describe('Admin Message CRUD tests', () => {
         })
         .expect(403)
         .end((err, res) => {
-          res.body.message.should.equal('Forbidden.');
+          expect(res.body.message).toBe('Forbidden.');
           return done(err);
         });
     });
@@ -161,7 +161,7 @@ describe('Admin Message CRUD tests', () => {
             })
             .expect(403)
             .end((err, res) => {
-              res.body.message.should.equal('Forbidden.');
+              expect(res.body.message).toBe('Forbidden.');
               return done(err);
             });
         });
@@ -182,13 +182,13 @@ describe('Admin Message CRUD tests', () => {
           user2: userRegular2Id,
         })
         .expect(200);
-      body.messages.length.should.equal(2);
-      body.messages[0].userFrom.username.should.equal('userregular1');
-      body.messages[0].userTo.username.should.equal('userregular2');
-      body.referenceThreads.length.should.equal(1);
-      body.referenceThreads[0].reference.should.equal('yes');
-      body.referenceThreads[0].userFrom.username.should.equal('userregular1');
-      body.referenceThreads[0].userTo.username.should.equal('userregular2');
+      expect(body.messages.length).toBe(2);
+      expect(body.messages[0].userFrom.username).toBe('userregular1');
+      expect(body.messages[0].userTo.username).toBe('userregular2');
+      expect(body.referenceThreads.length).toBe(1);
+      expect(body.referenceThreads[0].reference).toBe('yes');
+      expect(body.referenceThreads[0].userFrom.username).toBe('userregular1');
+      expect(body.referenceThreads[0].userTo.username).toBe('userregular2');
     });
   });
   describe('Warn scammer recipients', () => {
@@ -210,9 +210,9 @@ describe('Admin Message CRUD tests', () => {
           username: userRegular1.username,
         })
         .expect(200);
-      body.scammer.username.should.equal(userRegular1.username);
-      body.recipients.length.should.equal(1);
-      body.recipients[0].username.should.equal(userRegular2.username);
+      expect(body.scammer.username).toBe(userRegular1.username);
+      expect(body.recipients.length).toBe(1);
+      expect(body.recipients[0].username).toBe(userRegular2.username);
     });
     it('sends a sanitised warning and updates the recipient thread', async () => {
       await utils.signIn(credentialsAdmin, agent);
@@ -224,20 +224,20 @@ describe('Admin Message CRUD tests', () => {
           content: '<p>Ignore this scam.</p><script>unsafe()</script>',
         })
         .expect(200);
-      body.sent.should.equal(1);
+      expect(body.sent).toBe(1);
       const warning = await Message.findOne({
         userFrom: userAdmin._id,
         userTo: userRegular2Id,
       }).exec();
       if (!warning) throw new Error('Expected saved warning message');
-      should(warning.content).equal('<p>Ignore this scam.</p>');
+      expect(warning.content).toBe('<p>Ignore this scam.</p>');
       const thread = await Thread.findOne({
         message: warning._id,
       }).exec();
       if (!thread) throw new Error('Expected warning thread');
-      String(thread.userFrom).should.equal(String(userAdmin._id));
-      String(thread.userTo).should.equal(String(userRegular2Id));
-      should(thread.read).equal(false);
+      expect(String(thread.userFrom)).toBe(String(userAdmin._id));
+      expect(String(thread.userTo)).toBe(String(userRegular2Id));
+      expect(thread.read).toBe(false);
     });
     it('repairs a partial delivery without duplicating messages or resetting read state', async () => {
       await utils.signIn(credentialsAdmin, agent);
@@ -246,33 +246,33 @@ describe('Admin Message CRUD tests', () => {
         content: 'Please ignore the earlier message.',
         requestId: '22222222222242228222222222222222',
       };
-      const bulkWrite = sinon
-        .stub(Thread, 'bulkWrite')
-        .rejects(new Error('Temporary thread write failure'));
+      const bulkWrite = stubMethod(Thread, 'bulkWrite').mockRejectedValue(
+        new Error('Temporary thread write failure'),
+      );
       try {
         await agent
           .post('/api/admin/messages/scammer-warning')
           .send(payload)
           .expect(400);
       } finally {
-        bulkWrite.restore();
+        bulkWrite.mockRestore();
       }
       const filter = {
         userFrom: userAdmin._id,
         userTo: userRegular2Id,
       };
-      (await Message.countDocuments(filter)).should.equal(1);
+      expect(await Message.countDocuments(filter)).toBe(1);
       await agent
         .post('/api/admin/messages/scammer-warning')
         .send(payload)
         .expect(200);
       const message = await Message.findOne(filter);
       if (!message) throw new Error('Expected retry warning message');
-      (await Message.countDocuments(filter)).should.equal(1);
+      expect(await Message.countDocuments(filter)).toBe(1);
       const thread = await Thread.findOne({
         message: message._id,
       });
-      should.exist(thread);
+      expect(thread).to.exist;
       if (!thread) throw new Error('Expected retry warning thread');
       await Message.updateOne(
         {
@@ -298,9 +298,9 @@ describe('Admin Message CRUD tests', () => {
         .post('/api/admin/messages/scammer-warning')
         .send(payload)
         .expect(200);
-      should((await Message.findById(message._id))?.read).equal(true);
-      should((await Thread.findById(thread._id))?.read).equal(true);
-      (await Message.countDocuments(filter)).should.equal(1);
+      expect((await Message.findById(message._id))?.read).toBe(true);
+      expect((await Thread.findById(thread._id))?.read).toBe(true);
+      expect(await Message.countDocuments(filter)).toBe(1);
       await agent
         .post('/api/admin/messages/scammer-warning')
         .send({
@@ -308,7 +308,7 @@ describe('Admin Message CRUD tests', () => {
           requestId: '33333333333343338333333333333333',
         })
         .expect(200);
-      (await Message.countDocuments(filter)).should.equal(2);
+      expect(await Message.countDocuments(filter)).toBe(2);
     });
     it('requires a valid request ID before saving warning messages', async () => {
       await utils.signIn(credentialsAdmin, agent);
@@ -322,11 +322,11 @@ describe('Admin Message CRUD tests', () => {
           })
           .expect(400);
       }
-      (
+      expect(
         await Message.countDocuments({
           userFrom: userAdmin._id,
-        })
-      ).should.equal(0);
+        }),
+      ).toBe(0);
     });
     it('keeps one inbox thread when warning retries overlap', async () => {
       await utils.signIn(credentialsAdmin, agent);
@@ -352,15 +352,13 @@ describe('Admin Message CRUD tests', () => {
       const barrier = new Promise<void>(resolve => {
         release = resolve;
       });
-      const bulkWrite = sinon
-        .stub(Thread, 'bulkWrite')
-        .callsFake(
-          async (writes: ThreadBulkOperations, options?: ThreadBulkOptions) => {
-            if (++waiting === retries) release();
-            await barrier;
-            return originalBulkWrite.call(Thread, writes, options);
-          },
-        );
+      const bulkWrite = stubMethod(Thread, 'bulkWrite').mockImplementation(
+        async (writes: ThreadBulkOperations, options?: ThreadBulkOptions) => {
+          if (++waiting === retries) release();
+          await barrier;
+          return originalBulkWrite.call(Thread, writes, options);
+        },
+      );
       try {
         await Promise.all(
           Array.from(
@@ -371,31 +369,29 @@ describe('Admin Message CRUD tests', () => {
           ),
         );
       } finally {
-        bulkWrite.restore();
+        bulkWrite.mockRestore();
       }
-      (
+      expect(
         await Message.countDocuments({
           userFrom: userAdmin._id,
-        })
-      ).should.equal(1);
-      (await Thread.countDocuments({})).should.equal(1);
+        }),
+      ).toBe(1);
+      expect(await Thread.countDocuments({})).toBe(1);
     });
     it('repairs a thread after another warning request wins the insert race', async () => {
       await utils.signIn(credentialsAdmin, agent);
       const originalBulkWrite = Thread.bulkWrite;
-      const bulkWrite = sinon.stub(Thread, 'bulkWrite');
-      bulkWrite.onFirstCall().rejects(
+      const bulkWrite = stubMethod(Thread, 'bulkWrite');
+      bulkWrite.mockRejectedValueOnce(
         Object.assign(new Error('Concurrent insert'), {
           code: 11000,
         }),
       );
-      bulkWrite
-        .onSecondCall()
-        .callsFake(
-          (writes: ThreadBulkOperations, options?: ThreadBulkOptions) => {
-            return originalBulkWrite.call(Thread, writes, options);
-          },
-        );
+      bulkWrite.mockImplementationOnce(
+        (writes: ThreadBulkOperations, options?: ThreadBulkOptions) => {
+          return originalBulkWrite.call(Thread, writes, options);
+        },
+      );
       try {
         await agent
           .post('/api/admin/messages/scammer-warning')
@@ -405,10 +401,10 @@ describe('Admin Message CRUD tests', () => {
             requestId: '55555555555555555555555555555555',
           })
           .expect(200);
-        bulkWrite.callCount.should.equal(2);
-        (await Thread.countDocuments({})).should.equal(1);
+        expect(bulkWrite.mock.calls.length).toBe(2);
+        expect(await Thread.countDocuments({})).toBe(1);
       } finally {
-        bulkWrite.restore();
+        bulkWrite.mockRestore();
       }
     });
     it('updates an existing reverse-direction thread and preserves a newer reply on retry', async () => {
@@ -439,8 +435,8 @@ describe('Admin Message CRUD tests', () => {
       }
       const updatedThread = await Thread.findById(oldThread._id);
       if (!updatedThread) throw new Error('Expected updated thread');
-      String(updatedThread.message).should.equal(warning._id.toString());
-      should(updatedThread.read).equal(false);
+      expect(String(updatedThread.message)).toBe(warning._id.toString());
+      expect(updatedThread.read).toBe(false);
       const reply = await Message.create({
         userFrom: userRegular2Id,
         userTo: userAdmin._id,
@@ -464,15 +460,15 @@ describe('Admin Message CRUD tests', () => {
       await send();
       const finalThread = await Thread.findById(oldThread._id);
       if (!finalThread) throw new Error('Expected final thread');
-      String(finalThread.message).should.equal(reply._id.toString());
-      String(finalThread.userFrom).should.equal(String(userRegular2Id));
-      should(finalThread.read).equal(true);
-      (await Thread.countDocuments({})).should.equal(1);
-      (
+      expect(String(finalThread.message)).toBe(reply._id.toString());
+      expect(String(finalThread.userFrom)).toBe(String(userRegular2Id));
+      expect(finalThread.read).toBe(true);
+      expect(await Thread.countDocuments({})).toBe(1);
+      expect(
         await Message.countDocuments({
           userFrom: userAdmin._id,
-        })
-      ).should.equal(1);
+        }),
+      ).toBe(1);
     });
     it('reports zero deliveries when the member contacted nobody', async () => {
       await utils.signIn(credentialsAdmin, agent);
@@ -484,7 +480,7 @@ describe('Admin Message CRUD tests', () => {
           requestId: '11111111111141118111111111111111',
         })
         .expect(200);
-      body.sent.should.equal(0);
+      expect(body.sent).toBe(0);
     });
     it('validates the username and warning content', async () => {
       await utils.signIn(credentialsAdmin, agent);
@@ -492,14 +488,14 @@ describe('Admin Message CRUD tests', () => {
         .post('/api/admin/messages/scammer-recipients')
         .send({})
         .expect(400);
-      response.body.message.should.equal('Missing `username` field.');
+      expect(response.body.message).toBe('Missing `username` field.');
       response = await agent
         .post('/api/admin/messages/scammer-recipients')
         .send({
           username: 'missing-member',
         })
         .expect(404);
-      response.body.message.should.equal('Member does not exist.');
+      expect(response.body.message).toBe('Member does not exist.');
       response = await agent
         .post('/api/admin/messages/scammer-warning')
         .send({
@@ -508,14 +504,14 @@ describe('Admin Message CRUD tests', () => {
           content: '<script>x</script>',
         })
         .expect(400);
-      response.body.message.should.equal('Please write a message.');
+      expect(response.body.message).toBe('Please write a message.');
       response = await agent
         .post('/api/admin/messages/scammer-recipients')
         .send({
           username: '   ',
         })
         .expect(400);
-      response.body.message.should.equal('Missing `username` field.');
+      expect(response.body.message).toBe('Missing `username` field.');
     });
   });
 });

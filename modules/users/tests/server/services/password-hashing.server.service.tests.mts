@@ -1,27 +1,27 @@
+import { expect, type Mock } from 'vitest';
+import { stubMethod } from '../../../../../testutils/server/mocks.mts';
 import crypto from 'node:crypto';
-import sinon from 'sinon';
-import 'should';
 import passwordHashing from '../../../server/services/password-hashing.server.service.mts';
 
 describe('Service: password hashing', { timeout: 15000 }, function () {
   it('exposes active and queued counts without credential data', function () {
     const state = passwordHashing.getKdfState();
-    Object.keys(state).sort().should.deepEqual(['active', 'queued']);
-    state.active.should.be.a.Number();
-    state.queued.should.be.a.Number();
+    expect(Object.keys(state).sort()).toEqual(['active', 'queued']);
+    expect(state.active).toBeTypeOf('number');
+    expect(state.queued).toBeTypeOf('number');
   });
 
   it('bounds production work to one active and 64 queued derivations', async function () {
     let releaseFirst: (() => void) | undefined;
-    const scryptStub = sinon
-      .stub(crypto, 'scrypt')
-      .callsFake((password, salt, keyLength, options, callback) => {
+    const scryptStub = stubMethod(crypto, 'scrypt').mockImplementation(
+      (password, salt, keyLength, options, callback) => {
         if (!releaseFirst) {
           releaseFirst = () => callback(null, Buffer.alloc(keyLength, 1));
           return;
         }
         callback(null, Buffer.alloc(keyLength, 1));
-      });
+      },
+    );
 
     try {
       const requests = Array.from({ length: 66 }, () =>
@@ -35,19 +35,19 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
       );
 
       await new Promise(resolve => setImmediate(resolve));
-      passwordHashing.getKdfState().should.deepEqual({ active: 1, queued: 64 });
+      expect(passwordHashing.getKdfState()).toEqual({ active: 1, queued: 64 });
       releaseFirst!();
 
       const settled = await Promise.all(results);
-      settled.filter(Boolean).should.have.length(1);
+      expect(settled.filter(Boolean)).toHaveLength(1);
       const overloaded = settled.find(
         (value): value is Error => value instanceof Error,
       );
       if (!overloaded) throw new Error('expected one rejected KDF request');
-      overloaded.should.be.instanceOf(passwordHashing.KdfOverloadedError);
-      passwordHashing.getKdfState().should.deepEqual({ active: 0, queued: 0 });
+      expect(overloaded).toBeInstanceOf(passwordHashing.KdfOverloadedError);
+      expect(passwordHashing.getKdfState()).toEqual({ active: 0, queued: 0 });
     } finally {
-      scryptStub.restore();
+      scryptStub.mockRestore();
     }
   });
 
@@ -72,12 +72,12 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
       const third = scheduler.run(async () => order.push('third'));
 
       await new Promise(resolve => setImmediate(resolve));
-      scheduler.getState().should.deepEqual({ active: 1, queued: 2 });
+      expect(scheduler.getState()).toEqual({ active: 1, queued: 2 });
       releaseFirst!();
       await Promise.all([first, second, third]);
 
-      order.should.deepEqual(['first', 'second', 'third']);
-      scheduler.getState().should.deepEqual({ active: 0, queued: 0 });
+      expect(order).toEqual(['first', 'second', 'third']);
+      expect(scheduler.getState()).toEqual({ active: 0, queued: 0 });
     });
 
     it('rejects excess work and invalid scheduler configuration', async function () {
@@ -93,10 +93,10 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
           }),
       );
       await new Promise(resolve => setImmediate(resolve));
-      await scheduler
-        .run(() => {})
-        .should.be.rejectedWith(passwordHashing.KdfOverloadedError);
-      new passwordHashing.KdfOverloadedError().should.match({
+      await expect(scheduler.run(() => {})).rejects.toThrow(
+        passwordHashing.KdfOverloadedError,
+      );
+      expect(new passwordHashing.KdfOverloadedError()).toMatchObject({
         message: 'Password service is temporarily busy. Please try again.',
         name: 'KdfOverloadedError',
         code: 'KDF_OVERLOADED',
@@ -106,24 +106,23 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
       release!();
       await active;
 
-      (() =>
+      expect(() =>
         passwordHashing.createKdfScheduler({
           maxActive: 0,
           maxQueued: 0,
-        })).should.throw(TypeError, {
-        message: 'maxActive must be a positive integer.',
-      });
-      (() =>
+        }),
+      ).toThrow(new TypeError('maxActive must be a positive integer.'));
+      expect(() =>
         passwordHashing.createKdfScheduler({
           maxActive: 1,
           maxQueued: -1,
-        })).should.throw(TypeError, {
-        message: 'maxQueued must be a non-negative integer.',
-      });
-      await passwordHashing
-        .createKdfScheduler({ maxActive: 1, maxQueued: 0 })
-        .run(null)
-        .should.be.rejectedWith('task must be a function.');
+        }),
+      ).toThrow(new TypeError('maxQueued must be a non-negative integer.'));
+      await expect(
+        passwordHashing
+          .createKdfScheduler({ maxActive: 1, maxQueued: 0 })
+          .run(null),
+      ).rejects.toHaveProperty('message', 'task must be a function.');
     });
 
     it('releases capacity after a task throws or rejects', async function () {
@@ -131,16 +130,16 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
         maxActive: 1,
         maxQueued: 1,
       });
-      await scheduler
-        .run(() => {
+      await expect(
+        scheduler.run(() => {
           throw new Error('failure');
-        })
-        .should.be.rejected();
-      await scheduler
-        .run(() => Promise.reject(new Error('failure')))
-        .should.be.rejected();
-      scheduler.getState().should.deepEqual({ active: 0, queued: 0 });
-      (await scheduler.run(async () => 'available')).should.equal('available');
+        }),
+      ).rejects.toBeDefined();
+      await expect(
+        scheduler.run(() => Promise.reject(new Error('failure'))),
+      ).rejects.toBeDefined();
+      expect(scheduler.getState()).toEqual({ active: 0, queued: 0 });
+      expect(await scheduler.run(async () => 'available')).toBe('available');
     });
   });
 
@@ -154,12 +153,12 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
     });
 
     it('stores a versioned scrypt hash with a fresh random salt', async function () {
-      storedPassword.should.match(
+      expect(storedPassword).toMatch(
         /^\$scrypt\$v=1\$ln=17,r=8,p=1\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/,
       );
-      (
-        await passwordHashing.hashPassword('correct horse battery staple')
-      ).should.not.equal(storedPassword);
+      expect(
+        await passwordHashing.hashPassword('correct horse battery staple'),
+      ).not.toBe(storedPassword);
     });
 
     it('verifies the current hash asynchronously and rejects a wrong password', async function () {
@@ -171,35 +170,37 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
         ['correct horse battery staple', fixture, true],
         ['incorrect password', storedPassword, false],
       ] as const) {
-        (await passwordHashing.verifyPassword(password, hash)).should.deepEqual(
-          { valid, needsRehash: false },
-        );
+        expect(await passwordHashing.verifyPassword(password, hash)).toEqual({
+          valid,
+          needsRehash: false,
+        });
       }
     });
 
     it('hashes plaintext even when it resembles a tagged hash', async function () {
       const plaintext = '$scrypt$v=1$ln=17,r=8,p=1$not-a-salt$not-a-key';
       const hashed = await passwordHashing.hashPassword(plaintext);
-      hashed.should.not.equal(plaintext);
-      (
-        await passwordHashing.verifyPassword(plaintext, hashed)
-      ).valid.should.be.true();
+      expect(hashed).not.toBe(plaintext);
+      expect(
+        (await passwordHashing.verifyPassword(plaintext, hashed)).valid,
+      ).toBe(true);
     });
 
     it('rejects non-string passwords for hashing and uses dummy work for unknown records', async function () {
-      await passwordHashing
-        .hashPassword(null)
-        .should.be.rejectedWith('password must be a string.');
+      await expect(passwordHashing.hashPassword(null)).rejects.toHaveProperty(
+        'message',
+        'password must be a string.',
+      );
       for (const [password, stored, salt] of [
         ['candidate', 'unknown-format', undefined],
         ['candidate', null, ''],
         [null, 'unknown-format', undefined],
       ]) {
-        (
-          await passwordHashing.verifyPassword(password, stored, salt)
-        ).should.deepEqual({ valid: false, needsRehash: false });
+        expect(
+          await passwordHashing.verifyPassword(password, stored, salt),
+        ).toEqual({ valid: false, needsRehash: false });
       }
-      (await passwordHashing.dummyVerifyPassword(null)).should.be.false();
+      expect(await passwordHashing.dummyVerifyPassword(null)).toBe(false);
     });
 
     describe('with a stubbed scrypt', function () {
@@ -212,18 +213,17 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
         value.slice(0, -1) +
         String.fromCharCode(value.charCodeAt(value.length - 1) + 1);
       let derived: Uint8Array;
-      let scrypt: sinon.SinonStub;
+      let scrypt: Mock;
 
       beforeEach(function () {
         derived = Buffer.alloc(32, 1);
-        scrypt = sinon
-          .stub(crypto, 'scrypt')
-          .callsFake((password, salt, keyLength, options, callback) =>
+        scrypt = stubMethod(crypto, 'scrypt').mockImplementation(
+          (password, salt, keyLength, options, callback) =>
             callback(null, derived as NonSharedBuffer),
-          );
+        );
       });
       afterEach(function () {
-        scrypt.restore();
+        scrypt.mockRestore();
       });
 
       it('accepts only the exact current format without a legacy salt', async function () {
@@ -242,9 +242,9 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
           [`${hash(salt, key)}=`, undefined, false],
         ];
         for (const [stored, legacySalt, valid] of cases) {
-          (
-            await passwordHashing.verifyPassword('pw', stored, legacySalt)
-          ).should.deepEqual({ valid, needsRehash: false });
+          expect(
+            await passwordHashing.verifyPassword('pw', stored, legacySalt),
+          ).toEqual({ valid, needsRehash: false });
         }
       });
 
@@ -254,9 +254,9 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
           Buffer.alloc(31, 1),
         ]) {
           derived = value;
-          (
-            await passwordHashing.verifyPassword('pw', hash(salt, key))
-          ).should.deepEqual({ valid: false, needsRehash: false });
+          expect(
+            await passwordHashing.verifyPassword('pw', hash(salt, key)),
+          ).toEqual({ valid: false, needsRehash: false });
         }
       });
 
@@ -264,7 +264,7 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
         await passwordHashing.dummyVerifyPassword('pw');
         await passwordHashing.dummyVerifyPassword(null);
         await passwordHashing.verifyPassword(null, hash(salt, key));
-        scrypt.args.map(args => args[0]).should.deepEqual(['pw', '', '']);
+        expect(scrypt.mock.calls.map(args => args[0])).toEqual(['pw', '', '']);
       });
 
       it('verifies legacy PBKDF2 hashes and runs dummy work only on failure', async function () {
@@ -291,43 +291,45 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
           ['candidate', 'bad-key', 'AA==', false, 1],
         ];
         for (const [password, stored, salt, valid, dummyRuns] of cases) {
-          scrypt.resetHistory();
-          (
-            await passwordHashing.verifyPassword(password, stored, salt)
-          ).should.deepEqual({ valid, needsRehash: valid });
-          scrypt.callCount.should.equal(dummyRuns);
+          scrypt.mockClear();
+          expect(
+            await passwordHashing.verifyPassword(password, stored, salt),
+          ).toEqual({ valid, needsRehash: valid });
+          expect(scrypt.mock.calls.length).toBe(dummyRuns);
         }
       });
     });
 
     it('propagates KDF provider errors and releases the scheduler slot', async function () {
-      const scryptStub = sinon
-        .stub(crypto, 'scrypt')
-        .callsFake((password, salt, keyLength, options, callback) => {
+      const scryptStub = stubMethod(crypto, 'scrypt').mockImplementation(
+        (password, salt, keyLength, options, callback) => {
           callback(new Error('scrypt unavailable'), Buffer.alloc(keyLength));
-        });
-      const pbkdf2Stub = sinon
-        .stub(crypto, 'pbkdf2')
-        .callsFake(
-          (password, salt, iterations, keyLength, digest, callback) => {
-            callback(new Error('pbkdf2 unavailable'), Buffer.alloc(keyLength));
-          },
-        );
+        },
+      );
+      const pbkdf2Stub = stubMethod(crypto, 'pbkdf2').mockImplementation(
+        (password, salt, iterations, keyLength, digest, callback) => {
+          callback(new Error('pbkdf2 unavailable'), Buffer.alloc(keyLength));
+        },
+      );
       try {
-        await passwordHashing
-          .hashPassword('candidate')
-          .should.be.rejectedWith('scrypt unavailable');
+        await expect(
+          passwordHashing.hashPassword('candidate'),
+        ).rejects.toHaveProperty('message', 'scrypt unavailable');
 
         const validLegacyKey = Buffer.alloc(64).toString('base64');
         const validLegacySalt = Buffer.alloc(16).toString('base64');
-        await passwordHashing
-          .verifyPassword('candidate', validLegacyKey, validLegacySalt)
-          .should.be.rejectedWith('pbkdf2 unavailable');
+        await expect(
+          passwordHashing.verifyPassword(
+            'candidate',
+            validLegacyKey,
+            validLegacySalt,
+          ),
+        ).rejects.toHaveProperty('message', 'pbkdf2 unavailable');
       } finally {
-        scryptStub.restore();
-        pbkdf2Stub.restore();
+        scryptStub.mockRestore();
+        pbkdf2Stub.mockRestore();
       }
-      (await passwordHashing.hashPassword('capacity restored')).should.match(
+      expect(await passwordHashing.hashPassword('capacity restored')).toMatch(
         /^\$scrypt\$/,
       );
     });

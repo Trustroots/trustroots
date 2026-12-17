@@ -1,8 +1,9 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import { notificationEmail } from '../../../core/server/services/notification-email-envelope.server.service.mts';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import config from '../../../../config/config.mts';
 import {
   confirmUnsubscribe,
@@ -15,7 +16,7 @@ const User = mongoose.model<UserRecord>('User');
 
 describe('Notification email unsubscribe service', function () {
   afterEach(async function () {
-    sinon.restore();
+    vi.restoreAllMocks();
     await User.deleteMany({ username: 'notificationservicefixture' });
   });
 
@@ -51,11 +52,11 @@ describe('Notification email unsubscribe service', function () {
       `${String(user._id)}.messages.${expectedMessageSignature}`,
     );
 
-    const findById = sinon.spy(User, 'findById');
-    const updateOne = sinon.spy(User, 'updateOne');
+    const findById = vi.spyOn(User, 'findById');
+    const updateOne = vi.spyOn(User, 'updateOne');
     assert.equal(await confirmUnsubscribe(messageToken), true);
-    assert.equal(findById.firstCall.args[1], 'email');
-    assert.deepEqual(updateOne.firstCall.args[0], {
+    assert.equal(findById.mock.calls[0][1], 'email');
+    assert.deepEqual(updateOne.mock.calls[0][0], {
       _id: String(user._id),
       email: user.email,
     });
@@ -67,8 +68,8 @@ describe('Notification email unsubscribe service', function () {
     assert.equal(preferences?.hostingReminderEmails, true);
 
     assert.equal(await confirmUnsubscribe(token('hosting')), true);
-    assert.equal(findById.thirdCall.args[1], 'email');
-    assert.deepEqual(updateOne.secondCall.args[0], {
+    assert.equal(findById.mock.calls[2][1], 'email');
+    assert.deepEqual(updateOne.mock.calls[1][0], {
       _id: String(user._id),
       email: user.email,
     });
@@ -92,7 +93,9 @@ describe('Notification email unsubscribe service', function () {
     });
     const link = notificationEmail(user, 'messages');
     const token = new URL(link.unsubscribeUrl!).pathname.split('/').at(-1)!;
-    sinon.stub(User, 'updateOne').resolves({ matchedCount: 0 } as never);
+    stubMethod(User, 'updateOne').mockResolvedValue({
+      matchedCount: 0,
+    } as never);
 
     assert.equal(await confirmUnsubscribe(token), false);
   });
@@ -108,7 +111,7 @@ describe('Notification email unsubscribe service', function () {
       public: true,
       messageEmailFrequency: 'weekly',
     });
-    const findById = sinon.spy(User, 'findById');
+    const findById = vi.spyOn(User, 'findById');
     const mail = notificationEmail(user, 'messages', 'weekly');
 
     assert.equal(
@@ -116,7 +119,7 @@ describe('Notification email unsubscribe service', function () {
       true,
     );
     assert.equal(
-      findById.firstCall.args[1],
+      findById.mock.calls[0][1],
       'email messageEmailFrequency hostingReminderEmails',
     );
   });

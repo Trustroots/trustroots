@@ -1,9 +1,10 @@
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import sinon from 'sinon';
 import {
   // @ts-expect-error CommonJS script exports are invisible to TypeScript
   createPlan,
@@ -18,7 +19,7 @@ type Worker = { database: string; files: string[]; size: number };
 type SpawnOptions = import('node:child_process').SpawnOptions;
 type FakeChild = InstanceType<typeof import('node:events').EventEmitter> & {
   options: SpawnOptions;
-  kill: import('sinon').SinonSpy;
+  kill: Mock;
 };
 
 function serverTestFile(jsPath: string): string {
@@ -40,12 +41,12 @@ const token = '012345abcdef';
 function fakeWorkers(plan: Worker[], options: Record<string, unknown> = {}) {
   const signals = new EventEmitter();
   const children: FakeChild[] = [];
-  const cleanup = sinon.stub().resolves();
-  const spawnProcess = sinon.spy(
+  const cleanup = vi.fn().mockResolvedValue(undefined);
+  const spawnProcess = vi.fn(
     (_executable: string, _args: string[], spawnOptions: SpawnOptions) => {
       const child = Object.assign(new EventEmitter(), {
         options: spawnOptions,
-        kill: sinon.spy((signal: NodeJS.Signals) =>
+        kill: vi.fn((signal: NodeJS.Signals) =>
           child.emit('exit', null, signal),
         ),
       }) as FakeChild;
@@ -69,7 +70,7 @@ function fakeWorkers(plan: Worker[], options: Record<string, unknown> = {}) {
 }
 
 describe('Parallel server test orchestration', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   it('balances measured durations and estimates new files without losing any tests', () => {
     const durations = { [files[0]]: 1000, [files[1]]: 10, [files[2]]: 20 };
@@ -171,7 +172,7 @@ describe('Parallel server test orchestration', () => {
   it('runs workers concurrently with isolated test-only configuration and waits for all', async () => {
     const plan: Worker[] = createPlan(files, 2, token);
     const run = fakeWorkers(plan);
-    assert.equal(run.spawnProcess.callCount, 2);
+    assert.equal(run.spawnProcess.mock.calls.length, 2);
     run.children.forEach((child, index) => {
       const childEnv = child.options.env;
       assert.ok(childEnv);
@@ -190,10 +191,10 @@ describe('Parallel server test orchestration', () => {
     });
     run.children[0].emit('exit', 0, null);
     await Promise.resolve();
-    sinon.assert.notCalled(run.cleanup);
+    expect(run.cleanup).not.toHaveBeenCalled();
     run.children[1].emit('exit', 0, null);
     assert.equal(await run.result, 0);
-    sinon.assert.calledOnce(run.cleanup);
+    expect(run.cleanup).toHaveBeenCalledTimes(1);
     assert.equal(run.signals.listenerCount('SIGINT'), 0);
     assert.equal(run.signals.listenerCount('SIGTERM'), 0);
   });
@@ -203,7 +204,7 @@ describe('Parallel server test orchestration', () => {
     run.children[0].emit('exit', 1, null);
     run.children[1].emit('exit', 0, null);
     assert.equal(await run.result, 1);
-    sinon.assert.calledOnce(run.cleanup);
+    expect(run.cleanup).toHaveBeenCalledTimes(1);
   });
 
   it('handles asynchronous and synchronous spawn failures', async () => {
@@ -211,14 +212,14 @@ describe('Parallel server test orchestration', () => {
     const run = fakeWorkers(plan);
     run.children[0].emit('error', new Error('unavailable'));
     assert.equal(await run.result, 1);
-    sinon.assert.calledOnce(run.cleanup);
+    expect(run.cleanup).toHaveBeenCalledTimes(1);
     const failed = fakeWorkers(plan, {
       spawnProcess: () => {
         throw new Error('unavailable');
       },
     });
     assert.equal(await failed.result, 1);
-    sinon.assert.calledOnce(failed.cleanup);
+    expect(failed.cleanup).toHaveBeenCalledTimes(1);
   });
 
   for (const [signal, code] of [
@@ -230,15 +231,15 @@ describe('Parallel server test orchestration', () => {
       run.signals.emit(signal);
       assert.equal(await run.result, code);
       run.children.forEach(child =>
-        sinon.assert.calledOnceWithExactly(child.kill, signal),
+        expect(child.kill).toHaveBeenCalledExactlyOnceWith(signal),
       );
-      sinon.assert.calledOnce(run.cleanup);
+      expect(run.cleanup).toHaveBeenCalledTimes(1);
     });
   }
 
   it('reports cleanup failures and still removes signal handlers', async () => {
     const run = fakeWorkers(createPlan(files, 1, token), {
-      cleanup: sinon.stub().rejects(new Error('cleanup failed')),
+      cleanup: vi.fn().mockRejectedValue(new Error('cleanup failed')),
     });
     run.children[0].emit('exit', 0, null);
     await assert.rejects(run.result, /cleanup failed/);
@@ -247,35 +248,44 @@ describe('Parallel server test orchestration', () => {
 
   it('drops only the planned worker databases and closes the MongoDB client', async () => {
     const mockDatabase = new MongoClient('mongodb://127.0.0.1').db('fixture');
-    const dropDatabase = sinon.stub(mockDatabase, 'dropDatabase').resolves();
-    const database = sinon
-      .stub(MongoClient.prototype, 'db')
-      .returns(mockDatabase);
-    sinon.stub(MongoClient.prototype, 'connect').resolves();
-    const close = sinon.stub(MongoClient.prototype, 'close').resolves();
+    const dropDatabase = stubMethod(
+      mockDatabase,
+      'dropDatabase',
+    ).mockResolvedValue(undefined);
+    const database = stubMethod(MongoClient.prototype, 'db').mockReturnValue(
+      mockDatabase,
+    );
+    stubMethod(MongoClient.prototype, 'connect').mockResolvedValue(undefined);
+    const close = stubMethod(MongoClient.prototype, 'close').mockResolvedValue(
+      undefined,
+    );
     const plan: Worker[] = createPlan(files, 2, token);
     await cleanupDatabases(plan, {
       DB_1_PORT_27017_TCP_ADDR: '127.0.0.1:27017',
     });
     assert.deepEqual(
-      database.args.map(([name]) => name ?? ''),
+      database.mock.calls.map(([name]) => name ?? ''),
       plan.map(worker => worker.database),
     );
-    assert.equal(dropDatabase.callCount, 2);
-    sinon.assert.calledOnce(close);
+    assert.equal(dropDatabase.mock.calls.length, 2);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('closes the client when database cleanup fails', async () => {
     const mockDatabase = new MongoClient('mongodb://127.0.0.1').db('fixture');
-    sinon.stub(mockDatabase, 'dropDatabase').rejects(new Error('drop failed'));
-    sinon.stub(MongoClient.prototype, 'connect').resolves();
-    sinon.stub(MongoClient.prototype, 'db').returns(mockDatabase);
-    const close = sinon.stub(MongoClient.prototype, 'close').resolves();
+    stubMethod(mockDatabase, 'dropDatabase').mockRejectedValue(
+      new Error('drop failed'),
+    );
+    stubMethod(MongoClient.prototype, 'connect').mockResolvedValue(undefined);
+    stubMethod(MongoClient.prototype, 'db').mockReturnValue(mockDatabase);
+    const close = stubMethod(MongoClient.prototype, 'close').mockResolvedValue(
+      undefined,
+    );
     await assert.rejects(
       cleanupDatabases(createPlan(files, 1, token), {}),
       /drop failed/,
     );
-    sinon.assert.calledOnce(close);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 
   it('accepts only test-worker database names in the test environment', async () => {

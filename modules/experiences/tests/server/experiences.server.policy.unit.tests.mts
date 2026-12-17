@@ -1,4 +1,4 @@
-import 'should';
+import { expect } from 'vitest';
 import policy from '../../server/policies/experiences.server.policy.mts';
 import {
   assertGrants,
@@ -55,7 +55,7 @@ describe('Experiences policy unit tests', () => {
   });
 
   it('keeps unpublished members out of experiences', () => {
-    unpublishedDecision(policy.isAllowed).should.deepEqual({
+    expect(unpublishedDecision(policy.isAllowed)).toEqual({
       permitted: false,
       statusCode: 403,
       body: { message: 'Forbidden.' },
@@ -63,6 +63,6 @@ describe('Experiences policy unit tests', () => {
   });
 
   it('lets unpublished members request experience changes', () => {
-    unpublishedDecision(policy.isAllowedChange).permitted.should.be.true();
+    expect(unpublishedDecision(policy.isAllowedChange).permitted).toBe(true);
   });
 });

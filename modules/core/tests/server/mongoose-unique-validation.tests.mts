@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import assert from 'node:assert/strict';
 import uniqueValidation from './../../../../config/lib/mongoose-unique-validation.mts';
-import 'should';
 
 type HookName = 'findOneAndUpdate' | 'save' | 'updateMany' | 'updateOne';
 type HookCallback = (error?: Error | null) => void;
@@ -41,14 +41,12 @@ describe('Mongoose unique validation adapter', function () {
 
   it('registers duplicate handlers for save and update methods', function () {
     const { handlers } = makeSchema('name', 'Name is taken.');
-    Object.keys(handlers)
-      .sort()
-      .should.deepEqual([
-        'findOneAndUpdate',
-        'save',
-        'updateMany',
-        'updateOne',
-      ]);
+    expect(Object.keys(handlers).sort()).toEqual([
+      'findOneAndUpdate',
+      'save',
+      'updateMany',
+      'updateOne',
+    ]);
   });
 
   it('handles nested paths and converts duplicate errors', function (done) {
@@ -56,7 +54,7 @@ describe('Mongoose unique validation adapter', function () {
       'profile.handle',
       'Handle is taken.',
     );
-    schemaType.options.unique.should.equal(true);
+    expect(schemaType.options.unique).toBe(true);
     handlers.updateMany(
       {
         code: 11000,
@@ -66,7 +64,7 @@ describe('Mongoose unique validation adapter', function () {
       null,
       function (error?: Error | null) {
         assert.ok(error instanceof mongoose.Error.ValidationError);
-        error.errors['profile.handle'].message.should.equal('Handle is taken.');
+        expect(error.errors['profile.handle'].message).toBe('Handle is taken.');
         done();
       },
     );
@@ -79,7 +77,7 @@ describe('Mongoose unique validation adapter', function () {
       null,
       function (error?: Error | null) {
         assert.ok(error instanceof mongoose.Error.ValidationError);
-        error.errors.name.message.should.equal(
+        expect(error.errors.name.message).toBe(
           'Path `name` (x) is not unique.',
         );
         const original = new Error('database unavailable');

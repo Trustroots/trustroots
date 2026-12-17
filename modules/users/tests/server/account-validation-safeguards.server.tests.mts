@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from '../../../../config/lib/express.mts';
@@ -13,7 +13,7 @@ import type {
 
 const User = mongoose.model<UserRecord, UserModel>('User');
 function assertPresent<T>(value: T | null | undefined): asserts value is T {
-  should.exist(value);
+  expect(value).to.exist;
   if (value === null || value === undefined)
     throw new Error('Expected a value');
 }
@@ -77,16 +77,16 @@ describe('Account validation safeguards', function () {
     it(
       'reserves ' + username + ' in configuration and signup',
       async function () {
-        defaults.illegalStrings.should.containEql(username);
-        config.illegalStrings.should.containEql(username);
+        expect(defaults.illegalStrings).toContain(username);
+        expect(config.illegalStrings).toContain(username);
         const validation = await request(app)
           .post('/api/auth/signup/validate')
           .send({
             username,
           })
           .expect(200);
-        validation.body.valid.should.be.false();
-        validation.body.message.should.equal('Username is not available.');
+        expect(validation.body.valid).toBe(false);
+        expect(validation.body.message).toBe('Username is not available.');
         await request(app)
           .post('/api/auth/signup')
           .send({
@@ -95,11 +95,11 @@ describe('Account validation safeguards', function () {
             username,
           })
           .expect(400);
-        should.not.exist(
+        expect(
           await User.findOne({
             username,
           }),
-        );
+        ).not.to.exist;
       },
     );
   }
@@ -135,8 +135,8 @@ describe('Account validation safeguards', function () {
       await agent.put('/api/users').send(body).expect(200);
       const saved = await User.findById(user._id);
       assertPresent(saved);
-      saved.username.should.equal('nostr');
-      saved.lastName.should.equal('River');
+      expect(saved.username).toBe('nostr');
+      expect(saved.lastName).toBe('River');
     }
   });
   for (const email of [
@@ -160,13 +160,13 @@ describe('Account validation safeguards', function () {
             email,
           })
           .expect(400);
-        response.body.message.should.equal(
+        expect(response.body.message).toBe(
           'Please enter a valid email address.',
         );
         const saved = await User.findById(user._id);
         assertPresent(saved);
-        saved.email.should.equal(member().email);
-        present(saved.emailTemporary).should.equal('');
+        expect(saved.email).toBe(member().email);
+        expect(present(saved.emailTemporary)).toBe('');
       },
     );
   }
@@ -182,7 +182,7 @@ describe('Account validation safeguards', function () {
       .expect(200);
     const saved = await User.findById(user._id);
     assertPresent(saved);
-    saved.email.should.equal(member().email);
+    expect(saved.email).toBe(member().email);
   });
   for (const step of ['first', 'second', 'third']) {
     it(
@@ -200,13 +200,13 @@ describe('Account validation safeguards', function () {
         let calls = 0;
         const jobCount = jobs.length;
         handler({}, function (err: Error | null) {
-          should.not.exist(err);
+          expect(err).not.to.exist;
           calls += 1;
         });
-        calls.should.equal(1);
+        expect(calls).toBe(1);
         handler({});
         handler({}, null);
-        jobs.length.should.equal(jobCount);
+        expect(jobs.length).toBe(jobCount);
       },
     );
   }

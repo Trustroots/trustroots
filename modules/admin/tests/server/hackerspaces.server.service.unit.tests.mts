@@ -1,5 +1,9 @@
+import { vi } from 'vitest';
+import {
+  stubMethod,
+  whenCalledWith,
+} from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import { nip19 } from 'nostr-tools';
 import assert from 'node:assert/strict';
 type CollectorOptions =
@@ -442,7 +446,7 @@ describe('SpaceAPI import preview controller', () => {
   });
   afterEach(() => {
     global.fetch = originalFetch;
-    sinon.restore();
+    vi.restoreAllMocks();
   });
   function response(): PreviewResponse {
     const res: PreviewResponse = {
@@ -469,30 +473,32 @@ describe('SpaceAPI import preview controller', () => {
     assert.deepEqual(res.body, []);
   });
   it('looks up only an eligible public Trustroots identity by the stored npub', async () => {
-    const exec = sinon.stub().resolves({ username: 'fictional-workshop' });
-    const select = sinon.stub().returns({ lean: () => ({ exec }) });
-    const findOne = sinon.stub().returns({ select });
-    sinon.stub(mongoose, 'model').withArgs('User').returns({ findOne });
+    const exec = vi.fn().mockResolvedValue({ username: 'fictional-workshop' });
+    const select = vi.fn().mockReturnValue({ lean: () => ({ exec }) });
+    const findOne = vi.fn().mockReturnValue({ select });
+    whenCalledWith(stubMethod(mongoose, 'model'), 'User').mockReturnValue({
+      findOne,
+    });
     const res = response();
     await controller.signerIdentity(
       { query: { publicKey: 'A'.repeat(64) } },
       res,
     );
     assert.deepEqual(res.body, { nip05: 'fictional-workshop@trustroots.org' });
-    assert.deepEqual(findOne.firstCall.args[0], {
+    assert.deepEqual(findOne.mock.calls[0][0], {
       nostrNpub: nip19.npubEncode('a'.repeat(64)),
       public: true,
       email: { $exists: true, $nin: ['', null] },
       roles: { $nin: ['suspended', 'shadowban'] },
     });
-    assert.equal(select.firstCall.args[0], 'username -_id');
-    exec.resolves(null);
+    assert.equal(select.mock.calls[0][0], 'username -_id');
+    exec.mockResolvedValue(null);
     await controller.signerIdentity(
       { query: { publicKey: 'a'.repeat(64) } },
       res,
     );
     assert.deepEqual(res.body, { nip05: null });
-    exec.rejects(new Error('Database unavailable'));
+    exec.mockRejectedValue(new Error('Database unavailable'));
     await controller.signerIdentity(
       { query: { publicKey: 'a'.repeat(64) } },
       res,
@@ -505,7 +511,7 @@ describe('SpaceAPI import preview controller', () => {
   });
 
   it('rejects malformed and structured public-key inputs before querying MongoDB', async () => {
-    const model = sinon.stub(mongoose, 'model');
+    const model = stubMethod(mongoose, 'model');
     for (const publicKey of [
       undefined,
       null,
@@ -525,7 +531,7 @@ describe('SpaceAPI import preview controller', () => {
         'A valid Nostr public key is required.',
       );
     }
-    assert.equal(model.called, false);
+    assert.equal(model.mock.calls.length > 0, false);
   });
   it('reports upstream failures and handles missing error messages', async () => {
     for (const error of [

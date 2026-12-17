@@ -1,6 +1,6 @@
+import { expect } from 'vitest';
 import analytics from './../../../server/controllers/analytics.server.controller.mts';
 import winston from 'winston';
-import 'should';
 
 describe('Controller: analytics', function () {
   describe('appendUTMParams', function () {
@@ -16,24 +16,27 @@ describe('Controller: analytics', function () {
         term: 'running shoes',
         content: 'textlink',
       });
-      result.should.containEql('utm_term=running%20shoes');
-      result.should.containEql('utm_content=textlink');
+      expect(result).toContain('utm_term=running%20shoes');
+      expect(result).toContain('utm_content=textlink');
     });
 
     it('appends only the required parameters when optional ones are absent', function () {
-      analytics
-        .appendUTMParams('https://www.trustroots.org/search?q=a#top', utmParams)
-        .should.equal(
-          'https://www.trustroots.org/search?q=a&utm_source=transactional_email&utm_medium=email&utm_campaign=password_reset_email#top',
-        );
+      expect(
+        analytics.appendUTMParams(
+          'https://www.trustroots.org/search?q=a#top',
+          utmParams,
+        ),
+      ).toBe(
+        'https://www.trustroots.org/search?q=a&utm_source=transactional_email&utm_medium=email&utm_campaign=password_reset_email#top',
+      );
     });
 
     it('keeps relative URLs relative', function () {
-      analytics
-        .appendUTMParams('/profile/edit?tab=about#photo', utmParams)
-        .should.equal(
-          '/profile/edit?tab=about&utm_source=transactional_email&utm_medium=email&utm_campaign=password_reset_email#photo',
-        );
+      expect(
+        analytics.appendUTMParams('/profile/edit?tab=about#photo', utmParams),
+      ).toBe(
+        '/profile/edit?tab=about&utm_source=transactional_email&utm_medium=email&utm_campaign=password_reset_email#photo',
+      );
     });
 
     it('logs which required UTM params are present when the source is missing', function () {
@@ -43,17 +46,17 @@ describe('Controller: analytics', function () {
         calls.push(args);
       } as never;
       try {
-        analytics
-          .appendUTMParams('https://www.trustroots.org/', {
+        expect(
+          analytics.appendUTMParams('https://www.trustroots.org/', {
             medium: 'email',
             campaign: 'password_reset_email',
-          })
-          .should.equal('https://www.trustroots.org/');
+          }),
+        ).toBe('https://www.trustroots.org/');
       } finally {
         winston.log = originalLog;
       }
-      calls.length.should.equal(1);
-      (calls[0][2] as Record<string, boolean>).should.eql({
+      expect(calls.length).toBe(1);
+      expect(calls[0][2] as Record<string, boolean>).toEqual({
         hasTrackUrl: true,
         hasSource: false,
         hasMedium: true,
@@ -65,29 +68,29 @@ describe('Controller: analytics', function () {
       const result = analytics.appendUTMParams('https://www.trustroots.org/', {
         source: 'transactional_email',
       });
-      result.should.equal('https://www.trustroots.org/');
+      expect(result).toBe('https://www.trustroots.org/');
     });
 
     it('returns the original URL when the UTM params object is missing', function () {
       const result = analytics.appendUTMParams('https://www.trustroots.org/');
-      result.should.equal('https://www.trustroots.org/');
+      expect(result).toBe('https://www.trustroots.org/');
     });
 
     it('returns an empty string when no URL is given', function () {
       const result = analytics.appendUTMParams('', {
         source: 'transactional_email',
       });
-      result.should.equal('');
+      expect(result).toBe('');
     });
 
     it('returns an empty string when neither URL nor UTM params are given', function () {
       const result = analytics.appendUTMParams();
-      result.should.equal('');
+      expect(result).toBe('');
     });
 
     it('returns the original URL when it cannot be parsed', function () {
       const result = analytics.appendUTMParams('http://', utmParams);
-      result.should.equal('http://');
+      expect(result).toBe('http://');
     });
 
     it('logs only UTM presence when validation fails', function () {
@@ -117,18 +120,18 @@ describe('Controller: analytics', function () {
 
       const loggedArguments = calls[0];
 
-      loggedArguments[0].should.equal('error');
-      loggedArguments[1].should.equal(
+      expect(loggedArguments[0]).toBe('error');
+      expect(loggedArguments[1]).toBe(
         'utmTrackify() missing one of the required variables.',
       );
-      loggedArguments[2].should.eql({
+      expect(loggedArguments[2]).toEqual({
         hasTrackUrl: true,
         hasSource: true,
         hasMedium: false,
         hasCampaign: false,
       });
-      JSON.stringify(loggedArguments).should.not.containEql('private-token');
-      JSON.stringify(loggedArguments).should.not.containEql(
+      expect(JSON.stringify(loggedArguments)).not.toContain('private-token');
+      expect(JSON.stringify(loggedArguments)).not.toContain(
         'private-source-value',
       );
     });

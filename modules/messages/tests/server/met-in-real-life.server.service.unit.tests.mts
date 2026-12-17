@@ -1,6 +1,6 @@
+import { expect, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import { clearDatabase } from '../../../../testutils/server/data.server.testutil.mts';
 import type { ExperienceRecord } from '../../../experiences/server/models/experiences.server.model.mts';
 import type { RelationshipRecord } from '../../../core/server/models/relationship.server.model.mts';
@@ -16,15 +16,15 @@ const User = mongoose.model('User');
 const id = () => new mongoose.Types.ObjectId();
 
 describe('Effective meeting status', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
   afterEach(clearDatabase);
 
   it('skips both lookups for an empty contact list', async () => {
-    const markers = sinon.spy(Marker, 'find');
-    const experiences = sinon.spy(Experience, 'find');
+    const markers = vi.spyOn(Marker, 'find');
+    const experiences = vi.spyOn(Experience, 'find');
     assert.deepEqual(await effectiveMetInRealLifeForPairs(id(), []), new Set());
-    sinon.assert.notCalled(markers);
-    sinon.assert.notCalled(experiences);
+    expect(markers).not.toHaveBeenCalled();
+    expect(experiences).not.toHaveBeenCalled();
   });
 
   it('preserves both answers when the members create the relationship concurrently', async () => {
@@ -33,9 +33,9 @@ describe('Effective meeting status', () => {
     const setMetInRealLife = createMeetingWriter();
     // Simulate first use with automatic indexing disabled in production.
     await Marker.collection.dropIndex('firstMember_1_secondMember_1');
-    const createIndexes = sinon.stub(Marker, 'createIndexes');
-    createIndexes.onFirstCall().rejects(new Error('Index unavailable'));
-    createIndexes.callThrough();
+    const createIndexes = vi.spyOn(Marker, 'createIndexes');
+    createIndexes.mockRejectedValueOnce(new Error('Index unavailable'));
+
     await assert.rejects(
       setMetInRealLife(first, second, true),
       /Index unavailable/,
@@ -45,7 +45,7 @@ describe('Effective meeting status', () => {
       setMetInRealLife(first, second, true),
       setMetInRealLife(second, first, true),
     ]);
-    sinon.assert.calledTwice(createIndexes);
+    expect(createIndexes).toHaveBeenCalledTimes(2);
     assert.equal(await Marker.countDocuments(), 1);
     assert.deepEqual(await effectiveMetInRealLife(second, first), {
       confirmedByMe: true,
@@ -118,13 +118,13 @@ describe('Effective meeting status', () => {
       },
       { userFrom: viewer, userTo: suspended, interactions: met, public: true },
     ]);
-    const markerFind = sinon.spy(Marker, 'find');
-    const find = sinon.spy(Experience, 'find');
+    const markerFind = vi.spyOn(Marker, 'find');
+    const find = vi.spyOn(Experience, 'find');
     assert.deepEqual(
       await effectiveMetInRealLifeForPairs(viewer, peers),
       new Set([String(mutual)]),
     );
-    const experienceQuery = find.firstCall.returnValue;
+    const experienceQuery = find.mock.results[0].value;
     // Scope the database lookup in both directions before grouping the results.
     assert.deepEqual(experienceQuery.getFilter().$or, [
       { userFrom: viewer, userTo: { $in: peers } },
@@ -134,7 +134,7 @@ describe('Effective meeting status', () => {
       userFrom: 1,
       userTo: 1,
     });
-    assert.deepEqual(markerFind.firstCall.returnValue.projection(), {
+    assert.deepEqual(markerFind.mock.results[0].value.projection(), {
       firstMember: 1,
       secondMember: 1,
       firstMet: 1,

@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import mongoosePaginate from './../../../../config/lib/mongoose-paginate.mts';
 
@@ -44,12 +44,12 @@ describe('Mongoose paginate plugin', function () {
   it('returns the first page by default', async function () {
     const result = await Paginated.paginate({}, { sort: 'order', limit: 2 });
 
-    result.docs.map(doc => doc.order).should.eql([1, 2]);
-    result.total.should.equal(5);
-    result.limit.should.equal(2);
-    should(result.offset).equal(0);
-    should(result.page).equal(1);
-    should(result.pages).equal(3);
+    expect(result.docs.map(doc => doc.order)).toEqual([1, 2]);
+    expect(result.total).toBe(5);
+    expect(result.limit).toBe(2);
+    expect(result.offset).toBe(0);
+    expect(result.page).toBe(1);
+    expect(result.pages).toBe(3);
   });
 
   it('supports page and select options', async function () {
@@ -58,10 +58,10 @@ describe('Mongoose paginate plugin', function () {
       { sort: 'order', limit: 2, page: 3, select: 'order' },
     );
 
-    result.docs.map(doc => doc.order).should.eql([5]);
-    should.not.exist(result.docs[0].name);
-    should(result.page).equal(3);
-    should.not.exist(result.offset);
+    expect(result.docs.map(doc => doc.order)).toEqual([5]);
+    expect(result.docs[0].name).not.to.exist;
+    expect(result.page).toBe(3);
+    expect(result.offset).not.to.exist;
   });
 
   it('supports offset instead of page', async function () {
@@ -70,17 +70,17 @@ describe('Mongoose paginate plugin', function () {
       { sort: 'order', limit: 2, offset: 1 },
     );
 
-    result.docs.map(doc => doc.order).should.eql([3, 4]);
-    result.total.should.equal(4);
-    should(result.offset).equal(1);
-    should.not.exist(result.page);
+    expect(result.docs.map(doc => doc.order)).toEqual([3, 4]);
+    expect(result.total).toBe(4);
+    expect(result.offset).toBe(1);
+    expect(result.page).not.to.exist;
   });
 
   it('returns only the total when limit is 0', async function () {
     const result = await Paginated.paginate({}, { limit: 0 });
 
-    result.docs.should.eql([]);
-    result.total.should.equal(5);
+    expect(result.docs).toEqual([]);
+    expect(result.total).toBe(5);
   });
 
   it('adds ids to lean documents and populates', async function () {
@@ -89,7 +89,7 @@ describe('Mongoose paginate plugin', function () {
       { sort: 'order', limit: 1, lean: true, populate: [] },
     );
 
-    should(result.docs[0].id).equal(String(result.docs[0]._id));
+    expect(result.docs[0].id).toBe(String(result.docs[0]._id));
   });
 
   it('can skip ids on lean documents', async function () {
@@ -98,21 +98,21 @@ describe('Mongoose paginate plugin', function () {
       { limit: 1, lean: true, leanWithId: false },
     );
 
-    should.not.exist(result.docs[0].id);
+    expect(result.docs[0].id).not.to.exist;
   });
 
   it('calls the callback with the result', function (done) {
     Paginated.paginate({}, { limit: 1 }, (error, result) => {
-      should.not.exist(error);
+      expect(error).not.to.exist;
       if (!result) return done(new Error('Expected a pagination result'));
-      result.total.should.equal(5);
+      expect(result.total).toBe(5);
       done();
     });
   });
 
   it('calls the callback with errors', function (done) {
     Paginated.paginate({ order: { $badOperator: 1 } }, {}, error => {
-      should.exist(error);
+      expect(error).to.exist;
       done();
     });
   });

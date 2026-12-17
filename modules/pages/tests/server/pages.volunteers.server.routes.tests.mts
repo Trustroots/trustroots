@@ -1,4 +1,4 @@
-import 'should';
+import { expect } from 'vitest';
 import type { Express } from 'express';
 import mongoose from 'mongoose';
 import request, { type Agent } from 'supertest';
@@ -71,13 +71,17 @@ describe('Volunteers page route tests', function () {
       },
     ]);
     const response = await agent.get('/api/greeters').expect(200);
-    response.body.greeters
-      .map(({ displayName }: { displayName: string }) => displayName)
-      .should.deepEqual(['Ada Greeter', 'Zed Greeter']);
+    expect(
+      response.body.greeters.map(
+        ({ displayName }: { displayName: string }) => displayName,
+      ),
+    ).toEqual(['Ada Greeter', 'Zed Greeter']);
     response.body.greeters.forEach((greeter: Record<string, unknown>) => {
-      Object.keys(greeter)
-        .sort()
-        .should.deepEqual(['_id', 'displayName', 'username']);
+      expect(Object.keys(greeter).sort()).toEqual([
+        '_id',
+        'displayName',
+        'username',
+      ]);
     });
   });
 });

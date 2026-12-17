@@ -1,9 +1,9 @@
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import config from './../../../../config/config.mts';
 import express from './../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import 'should';
 import type { ServerUserFixture } from '../../../../testutils/common/data.common.testutil.mts';
 
 describe('User Avatar CRUD tests', () => {
@@ -102,7 +102,7 @@ describe('User Avatar CRUD tests', () => {
         const { res } = (await agent
           .get(`/api/users/5eefc92b4f63d31861f91f57/avatar`)
           .expect(302)) as ResponseWithRawText;
-        res.text.should.equal(defaultRedirect);
+        expect(res.text).toBe(defaultRedirect);
       });
       it('Get 404 response for non public users', async () => {
         await agent.get(`/api/users/${nonPublicUser}/avatar`).expect(404);
@@ -114,19 +114,19 @@ describe('User Avatar CRUD tests', () => {
         const { res } = (await agent
           .get(`/api/users/${shadowbannedUser}/avatar`)
           .expect(302)) as ResponseWithRawText;
-        res.text.should.equal(defaultRedirect);
+        expect(res.text).toBe(defaultRedirect);
       });
       it('Get default image when no profile picture', async () => {
         const { res } = (await agent
           .get(`/api/users/${noneUser}/avatar`)
           .expect(302)) as ResponseWithRawText;
-        res.text.should.equal(defaultRedirect);
+        expect(res.text).toBe(defaultRedirect);
       });
       it('Authenticated user can receive their own avatar from different source', async () => {
         const { res } = (await agent
           .get(`/api/users/${gravatarUser}/avatar?source=local`)
           .expect(302)) as ResponseWithRawText;
-        res.text.should.equal(
+        expect(res.text).toBe(
           `Found. Redirecting to http://${config.domain}/uploads-profile/${gravatarUser}/avatar/1024.jpg?`,
         );
       });
@@ -134,7 +134,7 @@ describe('User Avatar CRUD tests', () => {
         const { res } = (await agent
           .get(`/api/users/${localUser}/avatar?source=gravatar`)
           .expect(302)) as ResponseWithRawText;
-        res.text.should.equal(
+        expect(res.text).toBe(
           `Found. Redirecting to http://${config.domain}/uploads-profile/${localUser}/avatar/1024.jpg?`,
         );
       });
@@ -152,13 +152,13 @@ describe('User Avatar CRUD tests', () => {
         const response = await agent
           .get(`/api/users/${gravatarUser}/avatar`)
           .expect(302);
-        response.headers.location.should.containEql('/img/avatar-1024.png');
+        expect(response.headers.location).toContain('/img/avatar-1024.png');
       });
       it('Get Gravatar image', async () => {
         const { res } = (await agent
           .get(`/api/users/${gravatarUser}/avatar`)
           .expect(302)) as ResponseWithRawText;
-        res.text.should.equal(
+        expect(res.text).toBe(
           `Found. Redirecting to https://gravatar.com/avatar/${gravatarHash}?s=1024&d=https%3A%2F%2Ftrustroots.org%2Fimg%2Favatar-1024.png`,
         );
       });
@@ -166,7 +166,7 @@ describe('User Avatar CRUD tests', () => {
         const { res } = (await agent
           .get(`/api/users/${localUser}/avatar`)
           .expect(302)) as ResponseWithRawText;
-        res.text.should.equal(
+        expect(res.text).toBe(
           `Found. Redirecting to http://${config.domain}/uploads-profile/${localUser}/avatar/1024.jpg?`,
         );
       });
@@ -174,7 +174,7 @@ describe('User Avatar CRUD tests', () => {
         const { res } = (await agent
           .get(`/api/users/${facebookUser}/avatar`)
           .expect(302)) as ResponseWithRawText;
-        res.text.should.equal(defaultRedirect);
+        expect(res.text).toBe(defaultRedirect);
       });
 
       it('rejects Facebook as an explicit avatar source', async () => {

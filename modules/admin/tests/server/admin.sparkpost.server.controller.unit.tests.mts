@@ -1,5 +1,6 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import assert from 'node:assert/strict';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import * as controller from '../../server/controllers/admin.sparkpost.server.controller.mts';
@@ -58,7 +59,7 @@ describe('SparkPost admin controller', () => {
     original = { domain: config.domain, options: config.mailer.options };
   });
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     config.domain = original.domain;
     config.mailer.options = original.options;
     for (const [name, value] of Object.entries({
@@ -151,9 +152,9 @@ describe('SparkPost admin controller', () => {
     process.env.TRUSTROOTS_MAIL_MODE = 'live';
     config.domain = 'www.trustroots.org';
     config.mailer.options = { host: 'smtp.example.test' };
-    sinon
-      .stub(mongoose.model('User'), 'findOne')
-      .rejects(new Error('Fictional private failure'));
+    stubMethod(mongoose.model('User'), 'findOne').mockRejectedValue(
+      new Error('Fictional private failure'),
+    );
     const failed = await recover({
       user,
       body: { date: '2026-10-30', keys: ['signup:000000000000000000000000'] },

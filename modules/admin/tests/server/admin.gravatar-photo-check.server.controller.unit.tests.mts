@@ -1,6 +1,7 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import { strict as assert } from 'node:assert';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import mockModule from '../../../../testutils/server/mock-module.mts';
 import { setImmediate as drain } from 'node:timers/promises';
 const User = mongoose.model('User');
@@ -49,7 +50,7 @@ function stubMemberQuery() {
     },
   };
   const projections: unknown[] = [];
-  sinon.stub(User, 'find').returns({
+  stubMethod(User, 'find').mockReturnValue({
     select(projection: unknown) {
       projections.push(projection);
       return {
@@ -63,12 +64,12 @@ function stubMemberQuery() {
 }
 
 describe('Admin Gravatar photo check controller', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   it('loads avatar versions and counts retired photos during cleanup', async () => {
     const { member, projections } = stubMemberQuery();
-    const checkPhoto = sinon.stub().resolves('unavailable');
-    const clearPhoto = sinon.stub().resolves(true);
+    const checkPhoto = vi.fn().mockResolvedValue('unavailable');
+    const clearPhoto = vi.fn().mockResolvedValue(true);
     const controller = await loadController(checkPhoto, clearPhoto);
     const { captured, res } = response();
 
@@ -79,8 +80,8 @@ describe('Admin Gravatar photo check controller', () => {
     await drain();
 
     assert.deepEqual(projections, [{ emailHash: 1, avatarVersion: 1 }]);
-    sinon.assert.calledOnceWithExactly(checkPhoto, member.emailHash);
-    sinon.assert.calledOnceWithExactly(clearPhoto, member);
+    expect(checkPhoto).toHaveBeenCalledExactlyOnceWith(member.emailHash);
+    expect(clearPhoto).toHaveBeenCalledExactlyOnceWith(member);
     assert.equal(captured.status, 202);
     assert.equal(captured.body?.state, 'complete');
     assert.equal(captured.body?.retired, 1);
@@ -88,8 +89,8 @@ describe('Admin Gravatar photo check controller', () => {
 
   it('does not retire photos during a check without cleanup mode', async () => {
     const { member, projections } = stubMemberQuery();
-    const checkPhoto = sinon.stub().resolves('unavailable');
-    const clearPhoto = sinon.stub().resolves(true);
+    const checkPhoto = vi.fn().mockResolvedValue('unavailable');
+    const clearPhoto = vi.fn().mockResolvedValue(true);
     const controller = await loadController(checkPhoto, clearPhoto);
     const { captured, res } = response();
 
@@ -97,8 +98,8 @@ describe('Admin Gravatar photo check controller', () => {
     await drain();
 
     assert.deepEqual(projections, [{ emailHash: 1, _id: 0 }]);
-    sinon.assert.calledOnceWithExactly(checkPhoto, member.emailHash);
-    sinon.assert.notCalled(clearPhoto);
+    expect(checkPhoto).toHaveBeenCalledExactlyOnceWith(member.emailHash);
+    expect(clearPhoto).not.toHaveBeenCalled();
     assert.equal(captured.body?.state, 'complete');
     assert.equal(Object.hasOwn(captured.body ?? {}, 'retired'), false);
   });
