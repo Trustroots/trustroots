@@ -46,8 +46,26 @@ export default function ProfileTabs({
           })}
           role="presentation"
         >
-          <a href={`/profile/${username}`} role="tab">
+          <a
+            href={`/profile/${username}`}
+            role="tab"
+            aria-selected={pathName === 'profile.about'}
+          >
             {t('About')}
+          </a>
+        </li>
+        <li
+          className={cn('tw:max-sm:hidden', {
+            active: pathName === 'profile.accommodation',
+          })}
+          role="presentation"
+        >
+          <a
+            href={`/profile/${username}/accommodation`}
+            role="tab"
+            aria-selected={pathName === 'profile.accommodation'}
+          >
+            {t('Hosting')}
           </a>
         </li>
         {(contactsCount || isOWnProfile) && (
@@ -58,6 +76,7 @@ export default function ProfileTabs({
             role="presentation"
           >
             <a
+              aria-selected={pathName === 'profile.contacts'}
               aria-label={t('{{count}} contacts', {
                 count: contactsCount,
               })}
@@ -110,6 +129,7 @@ export function ProfileExperiencesLink({
   if (experiencesCount < 0 && !isSelf) return null;
   const link = (
     <a
+      aria-selected={active}
       aria-label={t('{{count}} experiences', {
         count: experiencesCount,
       })}

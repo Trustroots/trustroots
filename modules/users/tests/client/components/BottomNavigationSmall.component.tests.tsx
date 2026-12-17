@@ -58,6 +58,37 @@ describe('<BottomNavigationSmall />', () => {
     unmount();
   });
 
+  it('falls back to Overview when the linked section is missing', () => {
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    render(
+      <BottomNavigationSmall
+        continuous
+        contactCount={0}
+        isSelf
+        username="alice"
+      />,
+    );
+    expect(scrollBy).not.toHaveBeenCalled();
+    fireEvent.scroll(window);
+    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
+  it('leaves modified clicks to the browser without switching tabs', () => {
+    render(<BottomNavigationSmall contactCount={0} isSelf username="alice" />);
+    expect(
+      fireEvent.click(screen.getByRole('tab', { name: 'About' }), {
+        ctrlKey: true,
+      }),
+    ).toBe(true);
+    expect(screen.getByRole('tab', { name: 'Hosting' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
   it('stops tracking contacts when the last contact is removed', () => {
     const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
     const profile = (count: number) => (

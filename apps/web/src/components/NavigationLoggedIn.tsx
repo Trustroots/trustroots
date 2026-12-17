@@ -10,6 +10,7 @@ import {
   type NavigationItem,
 } from '@trustroots/analytics/client';
 import { useAuth, type AuthUser } from '@trustroots/core/auth';
+import { memberSearchHref } from '@/modules/search/client/components/SearchNavigation';
 import Avatar from '@/modules/users/client/components/Avatar.component';
 import UnreadCount from '@/modules/messages/client/components/UnreadCount.component';
 import Icon from '@/modules/core/client/components/Icon';
@@ -19,9 +20,18 @@ import { listMemberships } from '@/modules/tribes/client/api/tribes.api';
 
 type Props = {
   currentPath: string;
+  search?: string;
   user: AuthUser;
 };
-export default function NavigationLoggedIn({ currentPath, user }: Props) {
+export default function NavigationLoggedIn({
+  currentPath,
+  search = '',
+  user,
+}: Props) {
+  const membersHref =
+    currentPath === '/search'
+      ? memberSearchHref(undefined, search)
+      : '/search/members';
   const { t } = useTranslation('core');
   const { signOut } = useAuth();
   const { track } = useAnalytics();
@@ -166,7 +176,7 @@ export default function NavigationLoggedIn({ currentPath, user }: Props) {
           submenu={
             <ul className="header-shortcut-list tw:navigation-panel tw:max-sm:hidden">
               <li>
-                <a className="tw:navigation-panel-item" href="/search/members">
+                <a className="tw:navigation-panel-item" href={membersHref}>
                   {t('Find member by name')}
                 </a>
               </li>
@@ -251,7 +261,7 @@ export default function NavigationLoggedIn({ currentPath, user }: Props) {
           </a>
           <a
             className="tw:navigation-panel-item"
-            href="/search/members"
+            href={membersHref}
             onClick={trackNav('find_people')}
           >
             {t('Find people')}

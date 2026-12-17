@@ -504,11 +504,7 @@ export default function ProfilePage<AuthoredExperience>({
     }
   };
 
-  function renderTab(section: ProfileViewTab) {
-    if (!profile?._id) {
-      return null;
-    }
-
+  function renderTab(section: ProfileViewTab, profile: ResolvedUserProfile) {
     switch (section) {
       case 'overview':
         return (
@@ -741,7 +737,7 @@ export default function ProfilePage<AuthoredExperience>({
                       id={`profile-section-${section}`}
                       className="tw:min-w-0 tw:last:min-h-[calc(100dvh-180px)]"
                     >
-                      {renderTab(section)}
+                      {renderTab(section, profile)}
                     </section>
                   ),
                 )}
@@ -749,7 +745,9 @@ export default function ProfilePage<AuthoredExperience>({
             ) : (
               <div className="tw:grid-row">
                 {tab === 'overview' ? (
-                  <div className="tw:sm:grid-col-12">{renderTab(tab)}</div>
+                  <div className="tw:sm:grid-col-12">
+                    {renderTab(tab, profile)}
+                  </div>
                 ) : (
                   <>
                     <div className="tw:sm:grid-col-3 tw:max-sm:hidden">
@@ -832,7 +830,7 @@ export default function ProfilePage<AuthoredExperience>({
                             userId={profile._id}
                             username={profile.username}
                           />
-                          {renderTab(tab)}
+                          {renderTab(tab, profile)}
                         </div>
                       </div>
                     </div>

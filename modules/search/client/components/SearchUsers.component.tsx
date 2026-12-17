@@ -1,4 +1,8 @@
-import { MemberNavigation } from './SearchNavigation';
+import {
+  MemberNavigation,
+  MINIMUM_QUERY_LENGTH,
+  MAXIMUM_QUERY_LENGTH,
+} from './SearchNavigation';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -16,8 +20,6 @@ import SearchCirclesToggle from './SearchCirclesToggle.component';
 import SearchFilterLanguage from './SearchFilterLanguage.component';
 import SearchFilterSwitch from './SearchFilterSwitch.component';
 import UsersResults from './UsersResults';
-
-const MINIMUM_QUERY_LENGTH = 3;
 
 function readList(param: unknown) {
   return typeof param === 'string' && param ? param.split(',') : [];
@@ -119,7 +121,7 @@ export default function SearchUsers() {
               setDraft({ submitted: submittedQuery, value })
             }
             placeholder={t('Name, username, location or tagline…')}
-            maxLength={120}
+            maxLength={MAXIMUM_QUERY_LENGTH}
             tabIndex={0}
             type="text"
             value={draft.value}
@@ -247,7 +249,11 @@ export default function SearchUsers() {
         !searchFailed &&
         matchesSubmittedQuery &&
         submittedQuery && (
-          <UsersResults users={results.data ?? []} query={submittedQuery} />
+          <UsersResults
+            users={results.data ?? []}
+            query={submittedQuery}
+            mapQuery={params.mapQuery}
+          />
         )}
     </section>
   );

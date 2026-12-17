@@ -1473,6 +1473,26 @@ describe('<SearchPage />', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
   });
 
+  it('offers the desktop place text as a member query without overwriting the selected map location', () => {
+    window.history.pushState({}, '', '/search?location=Berlin&tribe=walkers');
+    renderSearchPage();
+    const input = screen.getByRole('textbox', { name: 'Search places' });
+    fireEvent.change(input, { target: { value: '  Porto & Gaia  ' } });
+    const link = screen.getByRole<HTMLAnchorElement>('link', {
+      name: 'Find members matching “Porto & Gaia”',
+    });
+    const params = new URL(link.href).searchParams;
+    expect(params.get('search')).toBe('Porto & Gaia');
+    expect(params.get('mapQuery')).toBe('location=Berlin&tribe=walkers');
+    for (const value of ['ab', 'x'.repeat(121)]) {
+      fireEvent.change(input, { target: { value } });
+      const fallback = screen.getByRole<HTMLAnchorElement>('link', {
+        name: 'Find members by name or location',
+      });
+      expect(new URL(fallback.href).searchParams.has('search')).toBe(false);
+    }
+  });
+
   it('keeps the selected offer and map filters on the way to Members', () => {
     const offer = '1234567890abcdef12345678';
     window.history.pushState(

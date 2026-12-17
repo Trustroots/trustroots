@@ -228,6 +228,14 @@ test('switching profile tabs keeps the loaded profile visible', async ({
   await page.getByRole('tab', { name: /contacts/i }).click();
   await expect(page).toHaveURL(`/profile/${member.username}/contacts`);
   await expect(page.locator('.profile-tabs')).toBeVisible();
+  const hosting = page.getByRole('tab', { name: 'Hosting', exact: true });
+  await hosting.click();
+  await expect(page).toHaveURL(`/profile/${member.username}/accommodation`);
+  await expect(hosting).toHaveAttribute('aria-selected', 'true');
+  await captureSection(
+    page.locator('.profile-tabs'),
+    'desktop-profile-hosting-tabs',
+  );
   await page.getByRole('tab', { name: /about/i }).click();
   await expect(page).toHaveURL(`/profile/${member.username}`);
   await expect(page.locator('.profile-tabs')).toBeVisible();

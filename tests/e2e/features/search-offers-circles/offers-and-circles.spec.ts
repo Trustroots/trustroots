@@ -1704,6 +1704,25 @@ test('member search is reachable by keyboard and explains location matches', asy
       path: '.artifacts/member-search-desktop.png',
       fullPage: true,
     });
+    const desktopResults = page.url();
+    await card.click();
+    await expect(page).toHaveURL(`/profile/${berlin.username}`);
+    await page.goBack();
+    await expect(page).toHaveURL(desktopResults);
+    await expect(input).toHaveValue('Exampleville');
+    await expect(card).toBeVisible();
+    await page.getByRole('link', { name: 'Back to map' }).click();
+    await page
+      .getByPlaceholder('Search Places')
+      .filter({ visible: true })
+      .fill('Exampleville');
+    const shortcut = page.getByRole('link', {
+      name: 'Find members matching “Exampleville”',
+    });
+    await captureSection(shortcut, 'desktop-map-member-search');
+    await shortcut.click();
+    await expect(input).toHaveValue('Exampleville');
+    await expect(card).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({
       path: '.artifacts/member-search-mobile.png',

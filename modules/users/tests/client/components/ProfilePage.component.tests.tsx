@@ -46,14 +46,31 @@ vi.mock(
 );
 vi.mock('@/modules/users/client/components/ProfileOverview.component', () => ({
   __esModule: true,
-  default: ({ profile }: { profile: UserProfile }) => (
-    <div>{profile.displayName}</div>
+  default: ({
+    profile,
+    avatarModal: [open, setOpen],
+  }: {
+    profile: UserProfile;
+    avatarModal: [boolean, (open: boolean) => void];
+  }) => (
+    <div>
+      {profile.displayName}
+      <button type="button" onClick={() => setOpen(!open)}>
+        {open ? 'Close photo' : 'Open photo'}
+      </button>
+    </div>
   ),
 }));
-vi.mock('@/modules/users/client/components/ProfileTabs.component', () => ({
-  __esModule: true,
-  default: () => <div data-testid="profile-tabs" />,
-}));
+vi.mock(
+  '@/modules/users/client/components/ProfileTabs.component',
+  async importOriginal => ({
+    ...(await importOriginal<
+      typeof import('@/modules/users/client/components/ProfileTabs.component')
+    >()),
+    __esModule: true,
+    default: () => <div data-testid="profile-tabs" />,
+  }),
+);
 vi.mock('@/modules/users/client/components/AboutMe.component', () => ({
   __esModule: true,
   default: ({ profile }: { profile: UserProfile }) => (
@@ -431,6 +448,35 @@ describe('ProfilePage', () => {
     expect(screen.queryByText('Contact list')).not.toBeInTheDocument();
   });
 
+  it('keeps the photo open when switching to the mobile overview and allows closing it', async () => {
+    vi.mocked(experiencesApi.getCount).mockResolvedValue({
+      count: 2,
+      hasPending: false,
+    });
+    renderPage(authUser, '/profile/bob', { referencesEnabled: true });
+    fireEvent.click(await screen.findByText('Open photo'));
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 390,
+    });
+    window.history.pushState({}, '', '/profile/bob/overview');
+    fireEvent.popState(window);
+    expect(await screen.findByText('Mobile Bob Example')).toBeVisible();
+    expect(screen.getByRole('link', { name: /experiences/i })).toHaveAttribute(
+      'href',
+      '/profile/bob/experiences',
+    );
+    fireEvent.click(screen.getByText('Close photo'));
+    expect(screen.getByText('Open photo')).toBeVisible();
+  });
+
+  it('shows the overview while the desktop redirect is pending', async () => {
+    vi.spyOn(profileRoutes, 'getMobileProfileRedirect').mockReturnValue(null);
+    renderPage(authUser, '/profile/bob/overview');
+    expect(await screen.findByText('Mobile Bob Example')).toBeVisible();
+    expect(screen.queryByText('About Bob Example')).not.toBeInTheDocument();
+  });
+
   it('renders an embedded profile for its explicit subject without page navigation', async () => {
     fetchProfile.mockResolvedValue({ ...profile, username: 'alice' });
     const mobileRedirect = vi.spyOn(profileRoutes, 'getMobileProfileRedirect');
@@ -479,6 +525,19 @@ describe('ProfilePage', () => {
     expect(
       screen.queryByRole('link', { name: 'Send a message' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('opens desktop Hosting directly and returns to About without reloading the profile', async () => {
+    renderPage(authUser, '/profile/bob/accommodation');
+    expect(await screen.findByText('Offers panel')).toBeVisible();
+    expect(window.location.pathname).toBe('/profile/bob/accommodation');
+    expect(screen.queryByText('About Bob Example')).not.toBeInTheDocument();
+
+    window.history.pushState({}, '', '/profile/bob');
+    fireEvent.popState(window);
+    expect(screen.getByText('About Bob Example')).toBeVisible();
+    expect(screen.getAllByText('Offers panel')).toHaveLength(1);
+    expect(usersApi.fetch).toHaveBeenCalledTimes(1);
   });
 
   it('changes tabs without reloading the profile', async () => {

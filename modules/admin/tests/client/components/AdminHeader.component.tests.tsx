@@ -52,6 +52,18 @@ describe('<AdminHeader />', () => {
     expect(window.location.pathname).toBe('/admin');
   });
 
+  it('prompts staff to choose a section on an unlisted mobile route', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 390,
+    });
+    window.history.pushState({}, '', '/admin/messages');
+    render(<AdminHeader />);
+    expect(
+      screen.getByRole('combobox', { name: 'Admin menu' }),
+    ).toHaveDisplayValue('Go to section…');
+  });
+
   it('groups administrator links by task', () => {
     render(<AdminHeader />);
 

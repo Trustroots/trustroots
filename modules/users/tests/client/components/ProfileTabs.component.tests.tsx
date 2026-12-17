@@ -65,6 +65,28 @@ describe('<ProfileTabs getExperiencesCount={getCount} />', () => {
     expect(link.querySelector('[data-slot="badge-indicator"]')).toBeVisible();
   });
 
+  it('marks Hosting as selected on a desktop accommodation link', () => {
+    render(
+      <ProfileTabs
+        getExperiencesCount={getCount}
+        contactsCount={1}
+        initialPathName="profile.accommodation"
+        isExperiencesEnabled={false}
+        isOWnProfile={false}
+        userId="user-1"
+        username="alice"
+      />,
+    );
+
+    const hosting = screen.getByRole('tab', {
+      name: 'Hosting',
+      selected: true,
+    });
+    expect(hosting).toHaveAttribute('href', '/profile/alice/accommodation');
+    expect(hosting.closest('li')).toHaveClass('active');
+    expect(screen.getByRole('tab', { selected: true })).toBe(hosting);
+  });
+
   it('updates the active tab when the route prop changes', () => {
     const { rerender } = render(
       <ProfileTabs

@@ -71,6 +71,23 @@ describe('<NavigationLoggedIn />', () => {
     displayName: 'Alice Example',
   };
 
+  it('keeps the active map in both member search shortcuts', () => {
+    render(
+      <NavigationLoggedIn
+        currentPath="/search"
+        search="?location=Exampleville&tribe=travel"
+        user={user}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Profile menu' }));
+    for (const name of ['Find member by name', 'Find people']) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute(
+        'href',
+        '/search/members?mapQuery=location%3DExampleville%26tribe%3Dtravel',
+      );
+    }
+  });
+
   it('renders primary links and menu items for signed-in users', () => {
     render(<NavigationLoggedIn currentPath="/search" user={user} />);
 
