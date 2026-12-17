@@ -348,7 +348,11 @@ describe('Search users: GET /users?search=string', function () {
 
       it('reports whether the viewer has search connections without exposing IDs', async function () {
         const path = '/api/users/me/search-connections';
-        await agent.get(path).expect(200, { hasConnections: false });
+        await agent
+          .get(path)
+          .expect('Cache-Control', 'no-store')
+          .expect('Vary', /Cookie/)
+          .expect(200, { hasConnections: false });
         const [other] = await promisify(createUsers)([
           { username: 'hillwalker' },
         ]);
