@@ -751,12 +751,34 @@ for (const width of [390, 480, 481, 600, 767]) {
         );
       }
       await expect(navigation.locator('li.active')).toHaveText('Overview');
+      const overview = page.locator('#profile-section-overview');
+      const hosting = page.locator('#profile-section-accommodation');
+      await expect(overview).toBeInViewport();
+      await expect(hosting).toHaveCount(1);
+      const documentStart = await page.evaluate(() => performance.timeOrigin);
+      if (width === 390 && member === SEEDED_MEMBERS[1]) {
+        await captureSection(
+          page.locator('.navbar-fixed-top-below'),
+          'profile-actions-mobile',
+        );
+      }
 
       await navigation
         .getByRole('tab', { name: 'Hosting', exact: true })
         .click();
       await expect(page).toHaveURL(`${prefix}/accommodation`);
       await expect(navigation.locator('li.active')).toHaveText('Hosting');
+      await expect(hosting).toBeInViewport();
+      await expect(overview).toHaveCount(1);
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(
+        documentStart,
+      );
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(navigation.locator('li.active')).toHaveText('Overview');
+      await navigation
+        .getByRole('tab', { name: 'Hosting', exact: true })
+        .click();
+      await expect(hosting).toBeInViewport();
       await expect(page.locator('.profile-view .offer-view')).toBeVisible();
 
       await page.reload();

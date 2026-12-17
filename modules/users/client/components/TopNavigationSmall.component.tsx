@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { Button } from '@trustroots/ui/Button';
+import { cn } from '@trustroots/ui/cn';
 import { rememberOutreachSource } from '@trustroots/analytics/client';
 import { getAdminUserHref } from '@/modules/core/client/utils/admin-member-link';
 import { useTranslation } from 'react-i18next';
@@ -44,6 +46,18 @@ export default function TopNavigationSmall({
       contact.userTo = contact.userTo._id;
     }
   }
+
+  const actions = useRef<HTMLElement>(null);
+  const [height, setHeight] = useState(56);
+  useLayoutEffect(() => {
+    const bar = actions.current!;
+    const measure = () => setHeight(bar.offsetHeight);
+    measure();
+    if (!window.ResizeObserver) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
 
   const [showRemoveModal, setShowRemoveModal] = useState(false);
 
@@ -130,18 +144,33 @@ export default function TopNavigationSmall({
           onCancel={() => setShowRemoveModal(false)}
         />
       )}
-      <nav className="navbar navbar-white navbar-fixed-top navbar-fixed-top-below tw:block tw:sm:hidden">
-        <div className="tw:page-container tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:px-0">
-          <ul className="nav navbar-nav" role="navigation">
-            {links.map(({ id, label, link, onClick }) => (
-              <li key={id}>
-                <a href={link} onClick={onClick}>
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
+      <div
+        aria-hidden="true"
+        className="tw:mt-[var(--tr-header-height,44px)] tw:sm:hidden"
+        style={{ height }}
+      />
+      <nav
+        ref={actions}
+        className="navbar-fixed-top-below tw:fixed tw:inset-x-0 tw:flex tw:gap-1.5 tw:overflow-x-auto tw:max-[360px]:gap-1 tw:max-[360px]:px-2! tw:border-0 tw:border-b tw:border-solid tw:border-[#e1e9e7] tw:bg-white tw:px-4 tw:py-2 tw:sm:hidden"
+      >
+        {links.map(({ id, label, link, onClick }) => (
+          <Button
+            key={id}
+            render={link ? <a href={link} aria-label={label} /> : undefined}
+            onClick={onClick}
+            size="sm"
+            variant="soft"
+            intent="primary"
+            className={cn(
+              'tw:inline-flex tw:grow tw:items-center tw:justify-center tw:min-h-10 tw:min-w-min tw:max-w-full tw:rounded-lg tw:px-1.5 tw:text-[13px] tw:leading-tight tw:font-medium tw:whitespace-normal tw:break-words tw:text-[#116755]! tw:max-[360px]:px-1 tw:max-[360px]:text-xs',
+              id === 'send-message' || id === 'edit-profile'
+                ? 'tw:border-[#b6e2d7] tw:bg-[#e6f7f2]'
+                : 'tw:border-[#dce6e3] tw:bg-[#f8fbfa]',
+            )}
+          >
+            {label}
+          </Button>
+        ))}
       </nav>
     </>
   );

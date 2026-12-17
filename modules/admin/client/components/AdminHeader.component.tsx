@@ -1,12 +1,20 @@
 // External dependencies
 import { cn } from '@trustroots/ui/cn';
-import { useLocation } from '@tanstack/react-router';
+import useMediaQuery from '@/modules/core/client/hooks/use-media-query';
+import { Select } from '@trustroots/ui/Select';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import React, { useEffect } from 'react';
 import { useAuth } from '@trustroots/core/auth';
 import { registerAdminElevationInterceptor } from '../api/admin-elevation';
 import AdminElevationPrompt from './AdminElevationPrompt.component';
 
+function adminHref(path: string) {
+  return path ? `/admin/${path}` : '/admin';
+}
+
 export default function AdminHeader() {
+  const compact = useMediaQuery('(max-width: 991px)');
+  const navigate = useNavigate();
   const { hasRole } = useAuth();
   const isAdmin = hasRole('admin');
   const isSupport = hasRole('support-team');
@@ -100,6 +108,10 @@ export default function AdminHeader() {
     }))
     .filter(group => group.pages.length > 0);
 
+  const currentPage = groups
+    .flatMap(group => group.pages)
+    .find(page => page.path === currentPath);
+
   const isActivePage = (path: string) => {
     if (path === 'support') {
       return (
@@ -116,10 +128,7 @@ export default function AdminHeader() {
     const active = isActivePage(path);
     return (
       <li key={path} className={cn({ active })}>
-        <a
-          href={path ? `/admin/${path}` : '/admin'}
-          aria-current={active ? 'page' : undefined}
-        >
+        <a href={adminHref(path)} aria-current={active ? 'page' : undefined}>
           {label}
         </a>
       </li>
@@ -130,28 +139,60 @@ export default function AdminHeader() {
     <>
       <AdminElevationPrompt />
       <nav
-        className="navbar navbar-white navbar-admin"
+        className="navbar navbar-white navbar-admin tw:max-md:py-2!"
         aria-label="Administration"
       >
         <div className="tw:page-container">
-          <div className="admin-nav-groups">
-            {groups.map(group => (
-              <div className="admin-nav-group" key={group.id}>
-                <div
-                  className="admin-nav-group__label"
-                  id={`admin-nav-${group.id}`}
-                >
-                  {group.label}
+          {compact ? (
+            <label className="tw:m-0! tw:flex tw:w-full tw:items-center tw:gap-3">
+              <span className="tw:shrink-0 tw:text-sm tw:font-semibold tw:text-[#36534d]">
+                Admin menu
+              </span>
+              <Select
+                className="tw:h-11 tw:min-w-0 tw:flex-1 tw:appearance-auto tw:rounded-lg tw:text-base"
+                value={currentPage ? adminHref(currentPage.path) : ''}
+                onChange={event => {
+                  void navigate({ to: event.currentTarget.value });
+                }}
+              >
+                {!currentPage && (
+                  <option value="" disabled>
+                    {currentPath.startsWith('user/')
+                      ? 'Member details'
+                      : 'Go to section…'}
+                  </option>
+                )}
+                {groups.map(group => (
+                  <optgroup key={group.id} label={group.label}>
+                    {group.pages.map(page => (
+                      <option key={page.path} value={adminHref(page.path)}>
+                        {page.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </Select>
+            </label>
+          ) : (
+            <div className="admin-nav-groups">
+              {groups.map(group => (
+                <div className="admin-nav-group" key={group.id}>
+                  <div
+                    className="admin-nav-group__label"
+                    id={`admin-nav-${group.id}`}
+                  >
+                    {group.label}
+                  </div>
+                  <ul
+                    className="nav navbar-nav"
+                    aria-labelledby={`admin-nav-${group.id}`}
+                  >
+                    {group.pages.map(renderTab)}
+                  </ul>
                 </div>
-                <ul
-                  className="nav navbar-nav"
-                  aria-labelledby={`admin-nav-${group.id}`}
-                >
-                  {group.pages.map(renderTab)}
-                </ul>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </nav>
     </>

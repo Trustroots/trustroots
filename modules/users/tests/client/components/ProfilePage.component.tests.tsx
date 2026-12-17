@@ -414,6 +414,23 @@ describe('ProfilePage', () => {
     });
   });
 
+  it('replaces the mobile profile URL without adding a history entry', async () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 390,
+    });
+    const replace = vi.spyOn(window.history, 'replaceState');
+    renderPage(authUser, '/profile/bob');
+    await waitFor(() =>
+      expect(window.location.pathname).toBe('/profile/bob/overview'),
+    );
+    expect(replace).toHaveBeenCalled();
+    expect(await screen.findByText('Mobile Bob Example')).toBeVisible();
+    expect(screen.getByText('About Bob Example')).toBeVisible();
+    expect(screen.getAllByText('Offers panel')).toHaveLength(1);
+    expect(screen.queryByText('Contact list')).not.toBeInTheDocument();
+  });
+
   it('renders an embedded profile for its explicit subject without page navigation', async () => {
     fetchProfile.mockResolvedValue({ ...profile, username: 'alice' });
     const mobileRedirect = vi.spyOn(profileRoutes, 'getMobileProfileRedirect');
@@ -694,6 +711,10 @@ describe('ProfilePage', () => {
   });
 
   it('renders overview, accommodation, contacts, tribes, and experience tabs', async () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 390,
+    });
     renderPage(authUser, '/profile/bob/overview');
     expect(await screen.findByText('Mobile Bob Example')).toBeVisible();
 

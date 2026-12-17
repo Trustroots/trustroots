@@ -1709,6 +1709,18 @@ test('member search is reachable by keyboard and explains location matches', asy
       path: '.artifacts/member-search-mobile.png',
       fullPage: true,
     });
+    const resultsUrl = page.url();
+    const documentStart = await page.evaluate(() => performance.timeOrigin);
+    await card.click();
+    await expect(page).toHaveURL(
+      new RegExp(`/profile/${berlin.username}/overview$`),
+    );
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(
+      documentStart,
+    );
+    await page.goBack();
+    await expect(page).toHaveURL(resultsUrl);
+    await expect(card).toBeVisible();
     await page.goto('/search');
     await page.getByRole('link', { name: 'Members', exact: true }).click();
     await expect(page).toHaveURL(/\/search\/members$/);

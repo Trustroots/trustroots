@@ -6,7 +6,8 @@ import React, {
   useState,
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useParams } from '@tanstack/react-router';
+import { useLocation, useNavigate, useParams } from '@tanstack/react-router';
+import useMediaQuery from '@/modules/core/client/hooks/use-media-query';
 import { Button } from '@trustroots/ui/Button';
 import { getAdminUserHref } from '@/modules/core/client/utils/admin-member-link';
 import { useTranslation } from 'react-i18next';
@@ -31,6 +32,7 @@ import {
   getMobileProfileRedirect,
   getProfileViewTab,
   getProfileViewTabStateName,
+  type ProfileViewTab,
 } from '../utils/profile-routes';
 import { getProfileExperiencesPath } from '@trustroots/core/navigation-links';
 import {
@@ -79,9 +81,8 @@ const unresolvedContacts: ProfileContactList = Object.assign([], {
   $resolved: false,
 });
 
-const ReportMemberButton = ReportMember as unknown as React.ComponentType<{
-  username: string;
-}>;
+const safetyAction =
+  'tw:inline-flex tw:items-center tw:justify-center tw:gap-1.5 tw:min-h-10 tw:flex-auto tw:rounded-lg tw:border-[#dce6e3] tw:bg-white tw:px-3 tw:text-[#52635f]! tw:whitespace-normal';
 
 function normalizeContact(contact: ProfileContact | null): ContactState {
   if (!contact) {
@@ -111,7 +112,7 @@ function ProfileAboutTab({
   profile,
   profileMinimumLength,
 }: {
-  ProfileOffers: ProfileOffersComponent;
+  ProfileOffers?: ProfileOffersComponent;
   ContactsCommon: ProfileContacts['Common'];
   authUser: UserProfile;
   circles: ProfileCircles;
@@ -128,7 +129,7 @@ function ProfileAboutTab({
   const showCircles = isSelf || (profile.member && profile.member.length > 0);
 
   return (
-    <div className="tw:grid-row">
+    <div className="tw:grid-row tw:max-sm:gap-y-4">
       <div className="tw:md:grid-col-6">
         <AboutMe
           readCircles={circles.read}
@@ -138,9 +139,9 @@ function ProfileAboutTab({
         />
       </div>
       <div className="tw:md:grid-col-6">
-        <div className="tw:max-sm:hidden">
+        {ProfileOffers && (
           <ProfileOffers authUser={authUser} profile={profile} />
-        </div>
+        )}
         {showContactsCommon && <ContactsCommon profileId={profile._id} />}
         {showCircles && (
           <section className="panel panel-default">
@@ -298,6 +299,7 @@ export default function ProfilePage<AuthoredExperience>({
   const { setUser } = useAuth() as { setUser: (user: UserProfile) => void };
   const { track } = useAnalytics();
   const viewedProfileId = useRef<string | null>(null);
+  const navigate = useNavigate();
   const browserPath = useLocation({ select: location => location.pathname });
   const routeParams = useParams({ strict: false });
   const username = profileUsername || routeParams.username;
@@ -311,6 +313,11 @@ export default function ProfilePage<AuthoredExperience>({
   const [showRemoveModal, setShowRemoveModal] = useState(false);
 
   const tab = getProfileViewTab(currentPath, username);
+  const mobile = useMediaQuery('(max-width: 767px)');
+  const continuous =
+    mobile &&
+    !embedded &&
+    ['overview', 'about', 'accommodation', 'contacts'].includes(tab);
   const activePathName = getProfileViewTabStateName(currentPath, username);
   const canLoadReply = referencesEnabled && !embedded;
   const isCreatingExperience = tab === 'experiences-new';
@@ -463,9 +470,14 @@ export default function ProfilePage<AuthoredExperience>({
     const redirectPath = getMobileProfileRedirect(currentPath, username);
 
     if (redirectPath && redirectPath !== currentPath) {
-      window.location.assign(redirectPath);
+      void navigate({
+        to: redirectPath,
+        replace: true,
+        search: true,
+        hash: true,
+      });
     }
-  }, [currentPath, embedded, username]);
+  }, [currentPath, embedded, navigate, username]);
 
   useEffect(() => {
     // Count each profile once while this page stays mounted.
@@ -485,12 +497,12 @@ export default function ProfilePage<AuthoredExperience>({
     }
   };
 
-  const tabContent = useMemo(() => {
+  function renderTab(section: ProfileViewTab) {
     if (!profile?._id) {
       return null;
     }
 
-    switch (tab) {
+    switch (section) {
       case 'overview':
         return (
           <>
@@ -501,11 +513,13 @@ export default function ProfilePage<AuthoredExperience>({
               canOpenCouchsurfing={Boolean(authUser.extSitesCS?.trim())}
             />
             {!isSelf && (
-              <div className="profile-flags">
-                <ReportMemberButton username={profile.username} />
-                <br />
-                <br />
+              <div className="tw:flex tw:flex-wrap tw:gap-2">
+                <ReportMember
+                  className={safetyAction}
+                  username={profile.username}
+                />
                 <BlockMember
+                  className={safetyAction}
                   isBlocked={authUser.blocked?.includes(profile._id) === true}
                   username={profile.username}
                 />
@@ -559,7 +573,7 @@ export default function ProfilePage<AuthoredExperience>({
         return (
           <ProfileAboutTab
             ContactsCommon={contactFeatures.Common}
-            ProfileOffers={ProfileOffers}
+            ProfileOffers={continuous ? undefined : ProfileOffers}
             circles={circles}
             authUser={authUser}
             contacts={contacts}
@@ -569,21 +583,7 @@ export default function ProfilePage<AuthoredExperience>({
           />
         );
     }
-  }, [
-    ProfileOffers,
-    authUser,
-    circles,
-    contactFeatures,
-    contacts,
-    experienceAction,
-    experiences,
-    isSelf,
-    profile,
-    profileMinimumLength,
-    referencesEnabled,
-    removeContact,
-    tab,
-  ]);
+  }
 
   const pendingIncomingContact =
     contact.$resolved &&
@@ -595,7 +595,7 @@ export default function ProfilePage<AuthoredExperience>({
     return (
       <section className="tw:page-container container-spacer">
         <MemberIdentity user={profile} size={64} heading />
-        <ReportMemberButton username={profile.username} />
+        <ReportMember username={profile.username} />
         {isCreatingExperience ? (
           <experiences.Create userFrom={authUser} userTo={profile} />
         ) : ownExperience ? (
@@ -632,6 +632,7 @@ export default function ProfilePage<AuthoredExperience>({
       )}
       {!embedded && (
         <BottomNavigationSmall
+          continuous={continuous && !isLoading && Boolean(profile?.username)}
           contactCount={contacts.length || 0}
           isSelf={isSelf}
           username={profile?.username || username}
@@ -642,7 +643,7 @@ export default function ProfilePage<AuthoredExperience>({
         className={
           embedded
             ? 'container-spacer profile-view profile-view-embedded'
-            : 'tw:page-container container-spacer profile-view'
+            : 'tw:page-container container-spacer profile-view tw:max-sm:mt-4! tw:max-sm:pt-0! tw:max-sm:pb-20! tw:max-sm:px-4!'
         }
       >
         {profile && (authUser.blocked || []).includes(profile._id) && (
@@ -710,93 +711,118 @@ export default function ProfilePage<AuthoredExperience>({
               </div>
             )}
 
-            <div className="tw:grid-row">
-              {tab === 'overview' ? (
-                <div className="tw:sm:grid-col-12">{tabContent}</div>
-              ) : (
-                <>
-                  <div className="tw:sm:grid-col-3 tw:max-sm:hidden">
-                    <ProfileOverview
-                      profile={profile}
-                      isSelf={isSelf}
-                      canOpenCouchsurfing={Boolean(authUser.extSitesCS?.trim())}
-                    />
-                    {!isSelf && (
-                      <div className="profile-flags">
-                        <ReportMemberButton username={profile.username} />
-                        <br />
-                        <br />
-                        <BlockMember
-                          isBlocked={(authUser.blocked || []).includes(
-                            profile._id,
-                          )}
-                          username={profile.username}
-                        />
-                      </div>
-                    )}
-                  </div>
-                  <div className="tw:sm:grid-col-9">
-                    <div className="tw:grid-row tw:max-sm:hidden">
-                      <div className="tw:grid-col-12">
-                        <div className="tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
-                          <MemberIdentity
-                            user={profile}
-                            size={64}
-                            className="tw:text-xl"
-                            heading
-                          />
-                          {isSelf && (
-                            <Button
-                              intent="primary"
-                              render={<a href="/profile/edit" />}
-                            >
-                              {t('Edit your profile') as string}
-                            </Button>
-                          )}
-                        </div>
-                        {profile.tagline && (
-                          <div className="profile-tagline">
-                            {profile.tagline}
-                          </div>
+            {continuous ? (
+              <div className="tw:flex tw:flex-col tw:gap-5 tw:[&_.panel]:mb-4 tw:[&_.panel:last-child]:mb-0 tw:[&_.profile-overview]:text-sm! tw:[&_.panel]:rounded-xl tw:[&_.panel]:shadow-none">
+                {(
+                  ['overview', 'about', 'accommodation', 'contacts'] as const
+                ).map(section =>
+                  section === 'contacts' &&
+                  !isSelf &&
+                  !contacts.length &&
+                  tab !== 'contacts' ? null : (
+                    <section
+                      key={section}
+                      id={`profile-section-${section}`}
+                      className="tw:min-w-0 tw:last:min-h-[calc(100dvh-180px)]"
+                    >
+                      {renderTab(section)}
+                    </section>
+                  ),
+                )}
+              </div>
+            ) : (
+              <div className="tw:grid-row">
+                {tab === 'overview' ? (
+                  <div className="tw:sm:grid-col-12">{renderTab(tab)}</div>
+                ) : (
+                  <>
+                    <div className="tw:sm:grid-col-3 tw:max-sm:hidden">
+                      <ProfileOverview
+                        profile={profile}
+                        isSelf={isSelf}
+                        canOpenCouchsurfing={Boolean(
+                          authUser.extSitesCS?.trim(),
                         )}
-                      </div>
+                      />
+                      {!isSelf && (
+                        <div className="profile-flags">
+                          <ReportMember username={profile.username} />
+                          <br />
+                          <br />
+                          <BlockMember
+                            isBlocked={(authUser.blocked || []).includes(
+                              profile._id,
+                            )}
+                            username={profile.username}
+                          />
+                        </div>
+                      )}
                     </div>
-
-                    {(!isSelf || authUser.roles?.includes('admin')) && (
+                    <div className="tw:sm:grid-col-9">
                       <div className="tw:grid-row tw:max-sm:hidden">
                         <div className="tw:grid-col-12">
-                          <ProfileDesktopActions
-                            isAdmin={authUser.roles?.includes('admin') || false}
-                            isSelf={isSelf}
-                            contact={contact}
-                            contactResolved={contact.$resolved}
-                            onRemoveClick={() => setShowRemoveModal(true)}
-                            profile={profile}
-                            experienceAction={experienceAction}
-                          />
+                          <div className="tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
+                            <MemberIdentity
+                              user={profile}
+                              size={64}
+                              className="tw:text-xl"
+                              heading
+                            />
+                            {isSelf && (
+                              <Button
+                                intent="primary"
+                                render={<a href="/profile/edit" />}
+                              >
+                                {t('Edit your profile') as string}
+                              </Button>
+                            )}
+                          </div>
+                          {profile.tagline && (
+                            <div className="profile-tagline">
+                              {profile.tagline}
+                            </div>
+                          )}
                         </div>
                       </div>
-                    )}
 
-                    <div className="tw:grid-row">
-                      <div className="tw:grid-col-12">
-                        <ProfileTabs
-                          activePathName={activePathName}
-                          contactsCount={contacts.length || 0}
-                          initialPathName={activePathName}
-                          getExperiencesCount={experiences.getCount}
-                          isExperiencesEnabled={referencesEnabled}
-                          isOWnProfile={isSelf}
-                          userId={profile._id}
-                          username={profile.username}
-                        />
-                        {tabContent}
+                      {(!isSelf || authUser.roles?.includes('admin')) && (
+                        <div className="tw:grid-row tw:max-sm:hidden">
+                          <div className="tw:grid-col-12">
+                            <ProfileDesktopActions
+                              isAdmin={
+                                authUser.roles?.includes('admin') || false
+                              }
+                              isSelf={isSelf}
+                              contact={contact}
+                              contactResolved={contact.$resolved}
+                              onRemoveClick={() => setShowRemoveModal(true)}
+                              profile={profile}
+                              experienceAction={experienceAction}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="tw:grid-row">
+                        <div className="tw:grid-col-12">
+                          <ProfileTabs
+                            activePathName={activePathName}
+                            contactsCount={contacts.length || 0}
+                            initialPathName={activePathName}
+                            getExperiencesCount={experiences.getCount}
+                            isExperiencesEnabled={referencesEnabled}
+                            isOWnProfile={isSelf}
+                            userId={profile._id}
+                            username={profile.username}
+                          />
+                          {renderTab(tab)}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </>
-              )}
-            </div>
+                  </>
+                )}
+              </div>
+            )}
           </>
         )}
       </section>

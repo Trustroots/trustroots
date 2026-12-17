@@ -15,6 +15,49 @@ describe('<BottomNavigationSmall />', () => {
     window.history.pushState({}, 'Profile', '/profile/alice/accommodation');
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('scrolls below the action bar, tracks scrolling and allows returning to the same section', () => {
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const position = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect');
+    position.mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(
+        0,
+        this.id === 'profile-section-accommodation' ? 500 : 0,
+        320,
+        80,
+      );
+    });
+    const { unmount } = render(
+      <>
+        <nav className="navbar-fixed-top-below" />
+        <section id="profile-section-about" />
+        <section id="profile-section-accommodation" />
+        <BottomNavigationSmall
+          continuous
+          contactCount={0}
+          isSelf
+          username="alice"
+        />
+      </>,
+    );
+    expect(scrollBy).toHaveBeenCalledWith({ top: 404, behavior: 'instant' });
+    fireEvent.scroll(window);
+    expect(screen.getByRole('tab', { name: 'About' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Hosting' }));
+    expect(scrollBy).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(window.location.pathname).toBe('/profile/alice/overview');
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
+    unmount();
+  });
+
   it('renders mobile profile tabs and marks the current path active', () => {
     render(<BottomNavigationSmall contactCount={4} isSelf username="alice" />);
 
