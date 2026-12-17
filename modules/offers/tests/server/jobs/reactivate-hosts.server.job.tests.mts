@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   OfferDocument,
   OfferModel,
@@ -9,7 +10,6 @@ import type {
 /**
  * Module dependencies.
  */
-import should from 'should';
 import * as testutils from '../../../../../testutils/server/server.testutil.mts';
 import config from './../../../../../config/config.mts';
 import { sub } from 'date-fns';
@@ -74,21 +74,21 @@ describe('Job: reactivate members with hosting offer status set to "no"', functi
 
   it('Send reactivation email for offers modified longer than configured limit ago', function (done) {
     // This should not be there before notifications are sent
-    should.not.exist(offerHost.reactivateReminderSent);
+    expect(offerHost.reactivateReminderSent).not.to.exist;
 
     reactivateHostsJobHandler({}, function (err: Error | null | undefined) {
       if (err) return done(err);
 
-      jobs.length.should.equal(1);
-      jobs[0].type.should.equal('send email');
-      jobs[0].data.subject.should.equal(
+      expect(jobs.length).toBe(1);
+      expect(jobs[0].type).toBe('send email');
+      expect(jobs[0].data.subject).toBe(
         _user.firstName + ', start hosting on Trustroots again?',
       );
-      jobs[0].data.to.address.should.equal(_user.email);
+      expect(jobs[0].data.to.address).toBe(_user.email);
 
       Offer.findOne({ user: user._id })
         .then(function (offerRes) {
-          should.exist(offerRes?.reactivateReminderSent);
+          expect(offerRes?.reactivateReminderSent).to.exist;
           done();
         })
         .catch(err => done(err));
@@ -102,7 +102,7 @@ describe('Job: reactivate members with hosting offer status set to "no"', functi
       .then(function () {
         reactivateHostsJobHandler({}, function (err: Error | null | undefined) {
           if (err) return done(err);
-          jobs.length.should.equal(0);
+          expect(jobs.length).toBe(0);
           done();
         });
       })

@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   UserModel,
   UserModelDocument,
@@ -7,7 +8,6 @@ import type { OfferServerRecord } from '../../server/models/offer.server.types.m
 /**
  * Module dependencies.
  */
-import should from 'should';
 import mongoose, { type HydratedDocument } from 'mongoose';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 const User = mongoose.model<UserRecord, UserModel>('User');
@@ -24,11 +24,11 @@ let offerMeet: HydratedDocument<OfferServerRecord>;
 describe('Offer Model Unit Tests:', function () {
   it('defaults hosting acknowledgement off and persists the explicit preference', async () => {
     const offer = new Offer({ type: 'host', location: [12, 34] });
-    should(offer.requireHostingDescriptionAcknowledgement).equal(false);
+    expect(offer.requireHostingDescriptionAcknowledgement).toBe(false);
     offer.requireHostingDescriptionAcknowledgement = true;
     await offer.save();
     const saved = await Offer.findById(offer._id);
-    should(saved?.requireHostingDescriptionAcknowledgement).equal(true);
+    expect(saved?.requireHostingDescriptionAcknowledgement).toBe(true);
   });
   beforeEach(function (done) {
     user = new User({
@@ -44,7 +44,6 @@ describe('Offer Model Unit Tests:', function () {
     user
       .save()
       .then(user => {
-        should.not.exist(null);
         offerHost = new Offer({
           type: 'host',
           user: user._id,
@@ -71,32 +70,31 @@ describe('Offer Model Unit Tests:', function () {
   });
   afterEach(utils.clearDatabase);
   it('defaults volunteering to false and persists both hosting choices', async () => {
-    should(offerHost.volunteering).equal(false);
-    should(offerMeet.volunteering).equal(false);
+    expect(offerHost.volunteering).toBe(false);
+    expect(offerMeet.volunteering).toBe(false);
     for (const volunteering of [true, false]) {
       offerHost.volunteering = volunteering;
       await offerHost.save();
       const saved = await Offer.findById(offerHost._id);
-      should(saved?.volunteering).equal(volunteering);
+      expect(saved?.volunteering).toBe(volunteering);
     }
   });
   it('defaults meeting availability to not-set and accepts only explicit choices', async () => {
-    should(offerHost.meetingStatus).equal('not-set');
+    expect(offerHost.meetingStatus).toBe('not-set');
     for (const meetingStatus of ['yes', 'maybe', 'no', 'not-set'] as const) {
       offerHost.meetingStatus = meetingStatus;
       await offerHost.save();
       const saved = await Offer.findById(offerHost._id);
-      should(saved?.meetingStatus).equal(meetingStatus);
+      expect(saved?.meetingStatus).toBe(meetingStatus);
     }
     offerHost.set('meetingStatus', 'unknown');
-    should(offerHost.validateSync()?.errors.meetingStatus).be.ok();
+    expect(offerHost.validateSync()?.errors.meetingStatus).toBeTruthy();
   });
   describe('Method Save', function () {
     it('should be able to save host offer without problems', function (done) {
       offerHost
         .save()
         .then(() => {
-          should.not.exist(null);
           return done();
         })
         .catch(done);
@@ -105,7 +103,6 @@ describe('Offer Model Unit Tests:', function () {
       offerMeet
         .save()
         .then(() => {
-          should.not.exist(null);
           return done();
         })
         .catch(done);
@@ -116,7 +113,6 @@ describe('Offer Model Unit Tests:', function () {
       offerHost
         .save()
         .then(() => {
-          should.not.exist(null);
           return done();
         })
         .catch(done);
@@ -128,9 +124,8 @@ describe('Offer Model Unit Tests:', function () {
       offerHost
         .save()
         .then(updatedofferHost => {
-          should.not.exist(null);
-          updatedofferHost.description!.should.equal(html);
-          updatedofferHost.noOfferDescription!.should.equal(html);
+          expect(updatedofferHost.description!).toBe(html);
+          expect(updatedofferHost.noOfferDescription!).toBe(html);
           return done();
         })
         .catch(done);
@@ -144,9 +139,8 @@ describe('Offer Model Unit Tests:', function () {
       offerHost
         .save()
         .then(updatedofferHost => {
-          should.not.exist(null);
-          updatedofferHost.description!.should.equal(htmlClean);
-          updatedofferHost.noOfferDescription!.should.equal(htmlClean);
+          expect(updatedofferHost.description!).toBe(htmlClean);
+          expect(updatedofferHost.noOfferDescription!).toBe(htmlClean);
           return done();
         })
         .catch(done);
@@ -158,9 +152,8 @@ describe('Offer Model Unit Tests:', function () {
       offerHost
         .save()
         .then(updatedofferHost => {
-          should.not.exist(null);
-          updatedofferHost.description!.should.equal('');
-          updatedofferHost.noOfferDescription!.should.equal('');
+          expect(updatedofferHost.description!).toBe('');
+          expect(updatedofferHost.noOfferDescription!).toBe('');
           return done();
         })
         .catch(done);
@@ -174,7 +167,7 @@ describe('Offer Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             return done();
           },
         )
@@ -189,7 +182,7 @@ describe('Offer Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             return done();
           },
         )
@@ -205,7 +198,7 @@ describe('Offer Model Unit Tests:', function () {
               throw new Error('Expected the operation to reject');
             },
             err => {
-              should.exist(err);
+              expect(err).to.exist;
               return done();
             },
           )
@@ -220,7 +213,7 @@ describe('Offer Model Unit Tests:', function () {
               throw new Error('Expected the operation to reject');
             },
             err => {
-              should.exist(err);
+              expect(err).to.exist;
               return done();
             },
           )
@@ -235,7 +228,7 @@ describe('Offer Model Unit Tests:', function () {
               throw new Error('Expected the operation to reject');
             },
             err => {
-              should.exist(err);
+              expect(err).to.exist;
               return done();
             },
           )
@@ -250,7 +243,7 @@ describe('Offer Model Unit Tests:', function () {
               throw new Error('Expected the operation to reject');
             },
             err => {
-              should.exist(err);
+              expect(err).to.exist;
               return done();
             },
           )
@@ -261,7 +254,6 @@ describe('Offer Model Unit Tests:', function () {
         offerHost
           .save()
           .then(() => {
-            should.not.exist(null);
             return done();
           })
           .catch(done);
@@ -271,7 +263,6 @@ describe('Offer Model Unit Tests:', function () {
         offerHost
           .save()
           .then(() => {
-            should.not.exist(null);
             return done();
           })
           .catch(done);

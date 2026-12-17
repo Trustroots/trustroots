@@ -1,7 +1,8 @@
+import { vi, expect } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
 import {
   finalizeEvent,
   generateSecretKey,
@@ -9,7 +10,6 @@ import {
   verifyEvent,
 } from 'nostr-tools';
 import { Relay } from 'nostr-tools/relay';
-import { vi } from 'vitest';
 import winston from 'winston';
 import express from '../../../../config/lib/express.mts';
 import * as users from '../../../../testutils/server/data.server.testutil.mts';
@@ -130,7 +130,9 @@ describe('Admin featured Nostr notes', () => {
       vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nip19.nsecEncode(author));
       const createdAt = Math.floor(Date.now() / 1000);
       vi.spyOn(Date, 'now').mockReturnValue(createdAt * 1000 + 123);
-      const connect = vi.spyOn(Relay.prototype, 'connect').mockResolvedValue();
+      const connect = vi
+        .spyOn(Relay.prototype, 'connect')
+        .mockResolvedValue(undefined);
       const close = vi
         .spyOn(Relay.prototype, 'close')
         .mockImplementation(() => {});
@@ -156,15 +158,15 @@ describe('Admin featured Nostr notes', () => {
       assert.equal(close.mock.calls.length, 1);
       const relayError = new Error('relay unavailable');
       publish.mockRejectedValueOnce(relayError);
-      const logged = sinon.stub(winston, 'log');
+      const logged = stubMethod(winston, 'log');
       await publishProfile().set('cf-ray', 'ray-1').expect(502, {
         message:
           'The relay did not confirm publication. Refresh status to check for the profile.',
       });
       // Winston's overload omits the third metadata argument sent at runtime.
-      const [, , meta] = logged.lastCall.args as readonly unknown[];
+      const [, , meta] = logged.mock.calls.at(-1)! as readonly unknown[];
       assert.equal((meta as { rayId?: string }).rayId, 'ray-1');
-      logged.restore();
+      logged.mockRestore();
       connect.mockRejectedValueOnce(new Error('Connection refused'));
       await publishProfile().expect(502, {
         message: 'The server could not connect to relay.trustroots.org.',
@@ -186,7 +188,9 @@ describe('Admin featured Nostr notes', () => {
         profile: 'unchecked',
       });
       vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nip19.nsecEncode(author));
-      const connect = vi.spyOn(Relay.prototype, 'connect').mockResolvedValue();
+      const connect = vi
+        .spyOn(Relay.prototype, 'connect')
+        .mockResolvedValue(undefined);
       const close = vi
         .spyOn(Relay.prototype, 'close')
         .mockImplementation(() => {});
@@ -272,7 +276,7 @@ describe('Admin featured Nostr notes', () => {
     vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nip19.nsecEncode(author));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
-      vi.spyOn(Relay.prototype, 'connect').mockResolvedValue();
+      vi.spyOn(Relay.prototype, 'connect').mockResolvedValue(undefined);
       vi.spyOn(Relay.prototype, 'close').mockImplementation(() => {});
       const subscribe = vi.spyOn(Relay.prototype, 'subscribe');
       const lookup = async (answer: 'oneose' | 'onclose') => {
@@ -304,7 +308,7 @@ describe('Admin featured Nostr notes', () => {
     vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nip19.nsecEncode(author));
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
-      vi.spyOn(Relay.prototype, 'connect').mockResolvedValue();
+      vi.spyOn(Relay.prototype, 'connect').mockResolvedValue(undefined);
       vi.spyOn(Relay.prototype, 'close').mockImplementation(() => {});
       const subscribe = vi.spyOn(Relay.prototype, 'subscribe');
       subscribe.mockReturnValue({} as ReturnType<Relay['subscribe']>);
@@ -383,27 +387,27 @@ describe('Admin featured Nostr notes', () => {
       })),
     );
 
-    const sort = sinon.spy(mongoose.Query.prototype, 'sort');
+    const sort = vi.spyOn(mongoose.Query.prototype, 'sort');
     try {
       const response = await request(app).get(publicPath).expect(200);
       // MongoDB can return index order even without an explicit sort.
-      sinon.assert.calledWithExactly(sort, { featuredAt: -1, _id: 1 });
+      expect(sort).toHaveBeenCalledWith({ featuredAt: -1, _id: 1 });
       assert.deepEqual(
         response.body.map((note: { id: string }) => note.id),
         ['b'.repeat(64), 'c'.repeat(64), 'a'.repeat(64)],
       );
     } finally {
-      sort.restore();
+      sort.mockRestore();
     }
   });
 
   it('returns an empty list without a member lookup', async () => {
-    const lookup = sinon.spy(mongoose.model('User'), 'find');
+    const lookup = vi.spyOn(mongoose.model('User'), 'find');
     try {
       await request(app).get(publicPath).expect(200, []);
-      sinon.assert.notCalled(lookup);
+      expect(lookup).not.toHaveBeenCalled();
     } finally {
-      lookup.restore();
+      lookup.mockRestore();
     }
   });
 
@@ -724,19 +728,19 @@ describe('Admin featured Nostr notes', () => {
     assert.equal(revised.id, original.id);
     assert.equal(revised.article.eventId, latest.id);
     assert.equal(revised.article.identifier, 'fictional:update');
-    const update = sinon.spy(FeaturedNote, 'findOneAndUpdate');
+    const update = vi.spyOn(FeaturedNote, 'findOneAndUpdate');
     try {
       await admin
         .post(featurePath)
         .send({ event: latest })
         .expect(200, revised);
       assert.equal(
-        update.callCount,
+        update.mock.calls.length,
         1,
         'an already featured revision requires no second write',
       );
     } finally {
-      update.restore();
+      update.mockRestore();
     }
     await admin.delete(path).set('X-Trustroots-Request', '1').expect(204);
     await admin.post(featurePath).send({ event: previous }).expect(409, {
@@ -958,16 +962,17 @@ describe('Admin featured Nostr notes', () => {
       author,
     );
     const findOneAndUpdate = FeaturedNote.findOneAndUpdate.bind(FeaturedNote);
-    const update = sinon
-      .stub(FeaturedNote, 'findOneAndUpdate')
-      .callsFake((...args) =>
-        findOneAndUpdate(...args).pre(async () => {
-          await FeaturedNote.updateOne(
-            { _id: event.id },
-            { $set: { featuredAt: null } },
-          );
-        }),
-      );
+    const update = stubMethod(
+      FeaturedNote,
+      'findOneAndUpdate',
+    ).mockImplementation((...args) =>
+      findOneAndUpdate(...args).pre(async () => {
+        await FeaturedNote.updateOne(
+          { _id: event.id },
+          { $set: { featuredAt: null } },
+        );
+      }),
+    );
     const conflict = {
       message: 'This update changed. Reload the page and try again.',
     };
@@ -982,7 +987,7 @@ describe('Admin featured Nostr notes', () => {
         .send({ event: revision })
         .expect(409, conflict);
     } finally {
-      update.restore();
+      update.mockRestore();
     }
     await request(app).get(publicPath).expect(200, []);
     assert.equal(

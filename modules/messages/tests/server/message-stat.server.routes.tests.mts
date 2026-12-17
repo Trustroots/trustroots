@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
@@ -133,8 +133,8 @@ describe('Display Message Statistics in User Route', function () {
         if (err) return done(err);
         try {
           const response = resp.body;
-          should(response).have.property('replyRate');
-          should(response).have.property('replyTime');
+          expect(response).toHaveProperty('replyRate');
+          expect(response).toHaveProperty('replyTime');
           return done();
         } catch (e) {
           if (e) return done(e);
@@ -150,8 +150,8 @@ describe('Display Message Statistics in User Route', function () {
         if (err) return done(err);
         try {
           const response = resp.body;
-          should(response).have.property('replyRate', '');
-          should(response).have.property('replyTime', '');
+          expect(response).toHaveProperty('replyRate', '');
+          expect(response).toHaveProperty('replyTime', '');
           return done();
         } catch (e) {
           if (e) return done(e);
@@ -167,8 +167,8 @@ describe('Display Message Statistics in User Route', function () {
         if (err) return done(err);
         try {
           const response = resp.body;
-          should(response).have.property('replyRate', '0%');
-          should(response).have.property('replyTime', '');
+          expect(response).toHaveProperty('replyRate', '0%');
+          expect(response).toHaveProperty('replyTime', '');
           return done();
         } catch (e) {
           if (e) return done(e);
@@ -184,11 +184,11 @@ describe('Display Message Statistics in User Route', function () {
         if (err) return done(err);
         try {
           const response = resp.body;
-          should(response).have.property(
+          expect(response).toHaveProperty(
             'replyRate',
             Math.round((5 / 12) * 100) + '%',
           );
-          should(response).have.property('replyTime', '3 hours');
+          expect(response).toHaveProperty('replyTime', '3 hours');
           return done();
         } catch (e) {
           if (e) return done(e);

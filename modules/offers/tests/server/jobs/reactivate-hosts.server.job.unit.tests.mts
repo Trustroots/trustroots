@@ -1,3 +1,5 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../../testutils/server/mocks.mts';
 import type {
   OfferDocument,
   OfferModel,
@@ -9,7 +11,6 @@ import type {
 /**
  * Unit tests for uncovered reactivate-hosts job error paths.
  */
-import sinon from 'sinon';
 import mongoose from 'mongoose';
 import winston from 'winston';
 
@@ -18,7 +19,6 @@ import reactivateHostsJobHandler from './../../../server/jobs/reactivate-hosts.s
 import * as testutils from '../../../../../testutils/server/server.testutil.mts';
 import config from './../../../../../config/config.mts';
 import { sub } from 'date-fns';
-import should from 'should';
 
 const User = mongoose.model<UserRecord, UserModel>('User');
 const Offer = mongoose.model<OfferRecord, OfferModel>('Offer');
@@ -61,7 +61,7 @@ describe('Job: reactivate hosts unit tests', () => {
   });
 
   afterEach(function (done) {
-    sinon.restore();
+    vi.restoreAllMocks();
     Offer.deleteMany()
       .exec()
       .then(function () {
@@ -73,26 +73,27 @@ describe('Job: reactivate hosts unit tests', () => {
   });
 
   it('hands the reminder the contact details of the host', function (done) {
-    const send = sinon
-      .stub(emailService, 'sendReactivateHosts')
-      .callsFake((_, cb) => cb());
+    const send = stubMethod(
+      emailService,
+      'sendReactivateHosts',
+    ).mockImplementation((_, cb) => cb());
 
     reactivateHostsJobHandler({}, function (err?: Error | null) {
       if (err) return done(err);
-      send.callCount.should.equal(1);
-      const recipient = send.firstCall.args[0] as unknown as {
+      expect(send.mock.calls.length).toBe(1);
+      const recipient = send.mock.calls[0][0] as unknown as {
         public: boolean;
         email: string;
         firstName: string;
         displayName: string;
         username?: string;
       };
-      recipient.public.should.equal(true);
-      recipient.email.should.equal('reactivate-unit@test.com');
-      recipient.firstName.should.equal('Full');
-      recipient.displayName.should.equal('Full Name');
+      expect(recipient.public).toBe(true);
+      expect(recipient.email).toBe('reactivate-unit@test.com');
+      expect(recipient.firstName).toBe('Full');
+      expect(recipient.displayName).toBe('Full Name');
       // Only the contact fields are loaded, not the whole member
-      should(recipient.username).be.undefined();
+      expect(recipient.username).toBeUndefined();
       done();
     });
   });
@@ -102,46 +103,47 @@ describe('Job: reactivate hosts unit tests', () => {
       { _id: user._id },
       { $set: { hostingReminderEmails: false } },
     );
-    const send = sinon.stub(emailService, 'sendReactivateHosts');
+    const send = stubMethod(emailService, 'sendReactivateHosts');
     await new Promise<void>((resolve, reject) => {
       reactivateHostsJobHandler({}, error =>
         error ? reject(error) : resolve(),
       );
     });
-    sinon.assert.notCalled(send);
-    jobs.length.should.equal(0);
+    expect(send).not.toHaveBeenCalled();
+    expect(jobs.length).toBe(0);
   });
 
   it('finishes without logging when the reminders went out', function (done) {
-    const log = sinon.stub(winston, 'log');
-    sinon.stub(emailService, 'sendReactivateHosts').callsFake((_, cb) => cb());
+    const log = stubMethod(winston, 'log');
+    stubMethod(emailService, 'sendReactivateHosts').mockImplementation(
+      (_, cb) => cb(),
+    );
 
     reactivateHostsJobHandler({}, function (err?: Error | null) {
-      (err === undefined || err === null).should.be.true();
-      log.called.should.be.false();
+      expect(err === undefined || err === null).toBe(true);
+      expect(log).not.toHaveBeenCalled();
       done();
     });
   });
 
   it('logs a failure before passing it to agenda', function (done) {
-    const log = sinon.stub(winston, 'log');
-    sinon
-      .stub(emailService, 'sendReactivateHosts')
-      .callsFake((_, cb) => cb(new Error('mail failed')));
+    const log = stubMethod(winston, 'log');
+    stubMethod(emailService, 'sendReactivateHosts').mockImplementation(
+      (_, cb) => cb(new Error('mail failed')),
+    );
 
     reactivateHostsJobHandler({}, function () {
-      sinon.assert.calledOnce(log);
-      sinon.assert.calledWithMatch(
-        log,
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(log.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
         'error',
         'Failure in reactivate hosts background job.',
-      );
+      ]);
       done();
     });
   });
 
   it('passes lookup errors to agenda', function (done) {
-    sinon.stub(Offer, 'find').returns({
+    stubMethod(Offer, 'find').mockReturnValue({
       populate: () => ({
         exec: () => Promise.reject(new Error('lookup failed')),
       }),
@@ -149,35 +151,38 @@ describe('Job: reactivate hosts unit tests', () => {
 
     reactivateHostsJobHandler({}, function (err?: Error | null) {
       if (!err) return done(new Error('Expected lookup failure'));
-      err.message.should.equal('lookup failed');
-      jobs.length.should.equal(0);
+      expect(err.message).toBe('lookup failed');
+      expect(jobs.length).toBe(0);
       done();
     });
   });
 
   it('passes email send errors to agenda', function (done) {
-    sinon
-      .stub(emailService, 'sendReactivateHosts')
-      .callsFake((offerUser, cb) => cb(new Error('mail failed')));
+    stubMethod(emailService, 'sendReactivateHosts').mockImplementation(
+      (offerUser, cb) => cb(new Error('mail failed')),
+    );
 
     reactivateHostsJobHandler({}, function (err?: Error | null) {
       if (!err) return done(new Error('Expected email failure'));
-      err.message.should.equal('mail failed');
-      jobs.length.should.equal(0);
+      expect(err.message).toBe('mail failed');
+      expect(jobs.length).toBe(0);
       done();
     });
   });
 
   it('stops after an update fails', function (done) {
-    const send = sinon
-      .stub(emailService, 'sendReactivateHosts')
-      .callsFake((_, cb) => cb());
-    sinon.stub(Offer, 'findByIdAndUpdate').rejects(new Error('update failed'));
+    const send = stubMethod(
+      emailService,
+      'sendReactivateHosts',
+    ).mockImplementation((_, cb) => cb());
+    stubMethod(Offer, 'findByIdAndUpdate').mockRejectedValue(
+      new Error('update failed'),
+    );
 
     reactivateHostsJobHandler({}, function (err?: Error | null) {
       if (!err) return done(new Error('Expected update failure'));
-      err.message.should.equal('update failed');
-      send.callCount.should.equal(1);
+      expect(err.message).toBe('update failed');
+      expect(send.mock.calls.length).toBe(1);
       done();
     });
   });

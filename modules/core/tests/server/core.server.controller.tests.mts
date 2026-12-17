@@ -1,11 +1,10 @@
-import { vi } from 'vitest';
-import sinon from 'sinon';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import winston from 'winston';
 import languagesObject from './../../../../config/languages/languages.json' with { type: 'json' };
 import languagesArray from './../../../../config/languages/languages-array.json' with { type: 'json' };
 import deprecatedLanguages from './../../../../config/languages/deprecated.mts';
 import assert from 'node:assert/strict';
-import should from 'should';
 import coreController from './../../server/controllers/core.server.controller.mts';
 
 const sanitizeOwnProfile = (user: { username?: string }) => ({
@@ -141,7 +140,7 @@ function mockResponse(acceptType?: string): MockResponse {
 
 describe('Controller: core', function () {
   afterEach(function () {
-    sinon.restore();
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });
   describe('renderIndex', function () {
@@ -164,31 +163,31 @@ describe('Controller: core', function () {
       const res = mockResponse();
       const error = new Error('template failed');
       res.renderError = error;
-      const next = sinon.spy();
+      const next = vi.fn();
       await renderIndex({ path: '/' }, res, next);
-      sinon.assert.calledOnceWithExactly(next, error);
-      should(res.body).be.null();
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
+      expect(res.body).toBeNull();
     });
 
     it('renders anonymous visitors with only an empty user', async function () {
       const res = mockResponse();
       await renderIndex({ path: '/definitely-not-a-route' }, res, fail);
-      res.rendered.should.equal('index');
+      expect(res.rendered).toBe('index');
       assert.deepStrictEqual(renderVars(res), { user: null });
     });
 
     it('marks the signup page as an invite', async function () {
       const res = mockResponse();
       await renderIndex({ path: '/signup' }, res, fail);
-      res.rendered.should.equal('index');
-      should(renderVars(res).invite).be.true();
+      expect(res.rendered).toBe('index');
+      expect(renderVars(res).invite).toBe(true);
     });
 
     it('renders the React index for redirecting, guarded and unknown paths', async function () {
       for (const path of ['/about', '/admin', '/definitely-not-a-route']) {
         const res = mockResponse();
         await renderIndex({ path }, res, fail);
-        res.rendered.should.equal('index');
+        expect(res.rendered).toBe('index');
       }
     });
 
@@ -196,7 +195,7 @@ describe('Controller: core', function () {
       const res = mockResponse();
       const user = { username: 'alice' };
       await renderIndex({ path: '/', user }, res, fail);
-      should(renderVars(res).user).deepEqual({
+      expect(renderVars(res).user).toEqual({
         sanitized: true,
         username: 'alice',
       });
@@ -209,7 +208,7 @@ describe('Controller: core', function () {
         roles: ['user', 'flagged', 'admin'],
       };
       await renderIndex({ path: '/', user }, res, fail);
-      should(renderVars(res).user).deepEqual({
+      expect(renderVars(res).user).toEqual({
         sanitized: true,
         username: 'alice',
         roles: ['user', 'admin'],
@@ -220,7 +219,7 @@ describe('Controller: core', function () {
       const tribe = { slug: 'test-tribe', label: 'Test Tribe' };
       const res = mockResponse();
       await renderIndex({ path: '/tribes/test-tribe', tribe }, res, fail);
-      should(renderVars(res).tribe).equal(tribe);
+      expect(renderVars(res).tribe).toBe(tribe);
     });
   });
 
@@ -232,8 +231,8 @@ describe('Controller: core', function () {
     it('returns a JSON not-found message', function () {
       const res = mockResponse('application/json');
       renderNotFound({ path: '/api/nope' }, res, fail);
-      res.statusCode.should.equal(404);
-      should(responseMessage(res)).equal('Not found.');
+      expect(res.statusCode).toBe(404);
+      expect(responseMessage(res)).toBe('Not found.');
     });
 
     it('renders the sanitised member profile on an HTML 404', async function () {
@@ -243,8 +242,8 @@ describe('Controller: core', function () {
       await vi.waitFor(() =>
         assert.match(String(res.body), /^<!DOCTYPE html>/),
       );
-      res.statusCode.should.equal(404);
-      res.rendered.should.equal('index');
+      expect(res.statusCode).toBe(404);
+      expect(res.rendered).toBe('index');
       assert.deepEqual(renderVars(res).user, {
         sanitized: true,
         username: 'member',
@@ -256,33 +255,37 @@ describe('Controller: core', function () {
       vi.stubEnv('NODE_ENV', 'development');
       vi.stubEnv('TRUSTROOTS_VITE_DEV_SERVER', 'true');
       const error = new Error('shell failed to load');
-      sinon.stub(globalThis, 'fetch').rejects(error);
+      stubMethod(globalThis, 'fetch').mockRejectedValue(error);
       const res = mockResponse('text/html');
-      const next = sinon.spy();
+      const next = vi.fn();
 
       renderNotFound({ path: '/api/nope' }, res, next);
 
-      await vi.waitFor(() => sinon.assert.calledOnceWithExactly(next, error));
-      res.rendered.should.equal('');
-      should(res.body).be.null();
+      await vi.waitFor(() =>
+        expect(next).toHaveBeenCalledExactlyOnceWith(error),
+      );
+      expect(res.rendered).toBe('');
+      expect(res.body).toBeNull();
     });
 
     it('forwards errors thrown while starting the HTML render', async function () {
       const error = new Error('render setup failed');
       const res = mockResponse('text/html');
-      sinon.stub(res, 'render').throws(error);
-      const next = sinon.spy();
+      stubMethod(res, 'render').mockThrow(error);
+      const next = vi.fn();
 
       renderNotFound({ path: '/api/nope' }, res, next);
 
-      await vi.waitFor(() => sinon.assert.calledOnceWithExactly(next, error));
-      should(res.body).be.null();
+      await vi.waitFor(() =>
+        expect(next).toHaveBeenCalledExactlyOnceWith(error),
+      );
+      expect(res.body).toBeNull();
     });
 
     it('sends a plain message for other content types', function () {
       const res = mockResponse();
       renderNotFound({ path: '/api/nope' }, res, fail);
-      should(res.body).equal('Not found.');
+      expect(res.body).toBe('Not found.');
     });
   });
 
@@ -301,7 +304,7 @@ describe('Controller: core', function () {
     it('responds with status 204 when a report body is present', function () {
       const res = mockResponse();
       coreController.receiveCSPViolationReport({ body: { foo: 'bar' } }, res);
-      res.statusCode.should.equal(204);
+      expect(res.statusCode).toBe(204);
     });
 
     it('redacts report URLs before logging security reports', function () {
@@ -327,7 +330,7 @@ describe('Controller: core', function () {
           ([level, event]) =>
             level === 'warn' && event === 'CSP violation report #ljeanw',
         );
-        should(report?.[2]).deepEqual({ report: '[REDACTED]' });
+        expect(report?.[2]).toEqual({ report: '[REDACTED]' });
       } finally {
         winston.log = originalLog;
       }
@@ -357,8 +360,8 @@ describe('Controller: core', function () {
       const reports = captureLogs(() =>
         coreController.receiveCSPViolationReport({ body: null }, res),
       );
-      res.statusCode.should.equal(204);
-      should(reports).deepEqual([
+      expect(res.statusCode).toBe(204);
+      expect(reports).toEqual([
         ['warn', 'CSP violation report #ljeanw', { report: '[REDACTED]' }],
       ]);
     });
@@ -370,8 +373,8 @@ describe('Controller: core', function () {
       const reports = captureLogs(() =>
         coreController.receiveCSPViolationReport({ body: { foo: 'bar' } }, res),
       );
-      res.statusCode.should.equal(204);
-      should(reports).deepEqual([]);
+      expect(res.statusCode).toBe(204);
+      expect(reports).toEqual([]);
     });
   });
 
@@ -379,37 +382,37 @@ describe('Controller: core', function () {
     it('returns the languages array when format=array', function () {
       const res = mockResponse();
       coreController.getLanguages({ query: { format: 'array' } }, res);
-      languageArray(res).should.deepEqual(
+      expect(languageArray(res)).toEqual(
         languagesArray.map(language => ({
           ...language,
           deprecated: deprecatedLanguages.has(language.value),
         })),
       );
-      languageArray(res)
-        .filter(language => language.deprecated)
-        .length.should.equal(20);
-      should(findLanguage(res, 'enm').deprecated).be.true();
-      should(findLanguage(res, 'iso_639_3-lfn').deprecated).be.true();
-      should(findLanguage(res, 'grc').deprecated).be.false();
-      should(findLanguage(res, 'lat').deprecated).be.false();
-      should(findLanguage(res, 'lim').label).equal('Limburgish');
+      expect(
+        languageArray(res).filter(language => language.deprecated).length,
+      ).toBe(20);
+      expect(findLanguage(res, 'enm').deprecated).toBe(true);
+      expect(findLanguage(res, 'iso_639_3-lfn').deprecated).toBe(true);
+      expect(findLanguage(res, 'grc').deprecated).toBe(false);
+      expect(findLanguage(res, 'lat').deprecated).toBe(false);
+      expect(findLanguage(res, 'lim').label).toBe('Limburgish');
     });
 
     it('returns the languages object without a query or request', function () {
       const withoutQuery = mockResponse();
       coreController.getLanguages({}, withoutQuery);
-      languageObject(withoutQuery).should.deepEqual(languagesObject);
+      expect(languageObject(withoutQuery)).toEqual(languagesObject);
       const withoutRequest = mockResponse();
       coreController.getLanguages(undefined, withoutRequest);
-      languageObject(withoutRequest).should.deepEqual(languagesObject);
+      expect(languageObject(withoutRequest)).toEqual(languagesObject);
     });
 
     it('returns the languages object by default', function () {
       const res = mockResponse();
       coreController.getLanguages({ query: {} }, res);
-      languageObject(res).should.deepEqual(languagesObject);
-      languageObject(res).lim.should.equal('Limburgish');
-      languageObject(res).enm.should.equal('Middle English (1100-1500)');
+      expect(languageObject(res)).toEqual(languagesObject);
+      expect(languageObject(res).lim).toBe('Limburgish');
+      expect(languageObject(res).enm).toBe('Middle English (1100-1500)');
     });
   });
 });

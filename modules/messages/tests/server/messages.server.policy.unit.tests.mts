@@ -1,4 +1,4 @@
-import 'should';
+import { expect } from 'vitest';
 import policy from '../../server/policies/messages.server.policy.mts';
 import {
   assertGrants,
@@ -30,7 +30,7 @@ describe('Messages policy unit tests', () => {
       throw new Error('An unpublished member reached messages');
     });
 
-    res.statusCode.should.equal(403);
-    res.body!.message.should.equal('Forbidden.');
+    expect(res.statusCode).toBe(403);
+    expect(res.body!.message).toBe('Forbidden.');
   });
 });

@@ -1,5 +1,6 @@
+import { vi } from 'vitest';
+import { restoreMocks } from '../../../../testutils/server/mocks.mts';
 import assert from 'assert/strict';
-import sinon from 'sinon';
 import {
   createServerAnalytics,
   requestsNoTracking,
@@ -23,32 +24,32 @@ const DELIVERY_TIMEOUT_MS = 1000;
 function useDeadlineClock() {
   // Keep timer fakes out of the shared sandbox: restoring an already-restored
   // spy later can reinstall the fake timer it wrapped.
-  const sandbox = sinon.createSandbox();
-  const clock = sandbox.useFakeTimers({
+
+  const clock = vi.useFakeTimers({
     toFake: ['setTimeout', 'clearTimeout'],
   });
-  const setSpy = sandbox.spy(global, 'setTimeout');
-  const clearSpy = sandbox.spy(global, 'clearTimeout');
+  const setSpy = vi.spyOn(global, 'setTimeout');
+  const clearSpy = vi.spyOn(global, 'clearTimeout');
   return {
     clock,
     /** The deadline timer the analytics code created, if any. */
     deadlineTimer(): unknown {
-      const index = setSpy.args.findIndex(
+      const index = setSpy.mock.calls.findIndex(
         ([, delay]) => delay === DELIVERY_TIMEOUT_MS,
       );
-      return index === -1 ? undefined : setSpy.returnValues[index];
+      return index === -1 ? undefined : setSpy.mock.results[index].value;
     },
     assertDeadlineCleared() {
       const timer = this.deadlineTimer();
       assert.notEqual(timer, undefined, 'deadline timer was never created');
       assert.equal(
-        clearSpy.args.some(([cleared]) => cleared === timer),
+        clearSpy.mock.calls.some(([cleared]) => cleared === timer),
         true,
         'deadline timer was not cleared',
       );
     },
     restore() {
-      sandbox.restore();
+      restoreMocks();
     },
   };
 }
@@ -107,10 +108,10 @@ describe('@trustroots/analytics/server', function () {
   });
 
   it('cancels the response body after delivery', async function () {
-    const cancel = sinon.spy();
+    const cancel = vi.fn();
     global.fetch = async () => new Response(new ReadableStream({ cancel }));
     await createServerAnalytics(options).track({}, 'signin_succeeded');
-    assert.equal(cancel.callCount, 1);
+    assert.equal(cancel.mock.calls.length, 1);
   });
 
   it('clears the deadline after an empty response', async function () {
@@ -164,9 +165,9 @@ describe('@trustroots/analytics/server', function () {
         resolved = true;
       });
 
-      await clock.tickAsync(999);
+      await clock.advanceTimersByTimeAsync(999);
       assert.equal(resolved, false);
-      await clock.tickAsync(1);
+      await clock.advanceTimersByTimeAsync(1);
       await assert.doesNotReject(delivery);
       assert.equal(signal?.aborted, true);
       assert.equal(resolved, true);

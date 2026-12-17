@@ -1,4 +1,4 @@
-import 'should';
+import { expect } from 'vitest';
 import * as esmService from '../../../server/services/profile-response.server.service.mts';
 import type {
   MiniProfile,
@@ -62,16 +62,16 @@ describe('Service: profile-response', function () {
   };
 
   it('queries only the approved public profile fields', function () {
-    esmService.profileQueryFields.should.containEql(
+    expect(esmService.profileQueryFields).toContain(
       'additionalProvidersData.facebook.id',
     );
-    esmService.profileQueryFields.should.containEql('avatarVersion');
-    esmService.profileQueryFields.should.containEql('extSitesServas');
-    esmService.profileQueryFields.should.containEql('extSitesHitchwikiMaps');
-    esmService.profileQueryFields.should.containEql('extSitesHitchwiki');
-    esmService.profileQueryFields.should.not.containEql('lastIpHash');
-    esmService.profileQueryFields.should.not.containEql('lastIpAddress');
-    esmService.profileQueryFields.should.not.containEql('pushRegistration');
+    expect(esmService.profileQueryFields).toContain('avatarVersion');
+    expect(esmService.profileQueryFields).toContain('extSitesServas');
+    expect(esmService.profileQueryFields).toContain('extSitesHitchwikiMaps');
+    expect(esmService.profileQueryFields).toContain('extSitesHitchwiki');
+    expect(esmService.profileQueryFields).not.toContain('lastIpHash');
+    expect(esmService.profileQueryFields).not.toContain('lastIpAddress');
+    expect(esmService.profileQueryFields).not.toContain('pushRegistration');
   });
 
   it('selects only persisted profile update fields and leaves email to its flow', function () {
@@ -85,18 +85,18 @@ describe('Service: profile-response', function () {
       emailTemporary: 'pending@example.test',
       providerData: { accessToken: 'private' },
     };
-    selectProfileUpdateFields(updateWithUnpersistedFields).should.deepEqual({
+    expect(selectProfileUpdateFields(updateWithUnpersistedFields)).toEqual({
       firstName: 'Fictional',
       newsletter: false,
     });
 
-    selectProfileUpdateFields({ description: undefined }).should.have.property(
-      'description',
-    );
+    expect(
+      selectProfileUpdateFields({ description: undefined }),
+    ).toHaveProperty('description');
   });
 
   it('omits every editable field absent from the update request', function () {
-    selectProfileUpdateFields({}).should.deepEqual({});
+    expect(selectProfileUpdateFields({})).toEqual({});
   });
 
   it('selects each accepted editable field', function () {
@@ -126,7 +126,7 @@ describe('Service: profile-response', function () {
       email: 'member@example.test',
     };
 
-    selectProfileUpdateFields(request).should.deepEqual({
+    expect(selectProfileUpdateFields(request)).toEqual({
       firstName: 'Fictional',
       lastName: 'Member',
       tagline: 'A fictional profile',
@@ -155,15 +155,15 @@ describe('Service: profile-response', function () {
   it('returns only public fields for another member', function () {
     const response = esmService.selectProfileResponse(profile, false);
 
-    response.username.should.equal('fictional-member');
-    response.extSitesServas!.should.equal('household/fictional-host');
-    response.extSitesHitchwikiMaps!.should.equal('fictional-hiker');
-    response.extSitesHitchwiki!.should.equal('fictional-editor');
-    response.avatarVersion!.should.equal('0123456789abcdef0123456789abcdef');
+    expect(response.username).toBe('fictional-member');
+    expect(response.extSitesServas!).toBe('household/fictional-host');
+    expect(response.extSitesHitchwikiMaps!).toBe('fictional-hiker');
+    expect(response.extSitesHitchwiki!).toBe('fictional-editor');
+    expect(response.avatarVersion!).toBe('0123456789abcdef0123456789abcdef');
     const providerIdentities = response.additionalProvidersData!;
-    providerIdentities.facebook!.id!.should.equal('fictional-facebook-id');
-    providerIdentities.twitter!.screen_name!.should.equal('fictional-twitter');
-    providerIdentities.github!.login!.should.equal('fictional-github');
+    expect(providerIdentities.facebook!.id!).toBe('fictional-facebook-id');
+    expect(providerIdentities.twitter!.screen_name!).toBe('fictional-twitter');
+    expect(providerIdentities.github!.login!).toBe('fictional-github');
     for (const field of [
       'email',
       'emailTemporary',
@@ -181,13 +181,13 @@ describe('Service: profile-response', function () {
       'providerData',
       'futurePrivateField',
     ]) {
-      hasRuntimeField(response, field).should.be.false();
+      expect(hasRuntimeField(response, field)).toBe(false);
     }
   });
 
   it('keeps account-editing fields for the account holder only', function () {
     const response = esmService.selectProfileResponse(profile, true);
-    response.avatarVersion!.should.equal('0123456789abcdef0123456789abcdef');
+    expect(response.avatarVersion!).toBe('0123456789abcdef0123456789abcdef');
 
     for (const field of [
       'firstName',
@@ -201,13 +201,13 @@ describe('Service: profile-response', function () {
       'usernameUpdated',
       'usernameUpdateAllowed',
     ]) {
-      hasRuntimeField(response, field).should.be.true();
+      expect(hasRuntimeField(response, field)).toBe(true);
     }
-    hasRuntimeField(response, 'futurePrivateField').should.be.false();
-    hasRuntimeField(response, 'lastIpHash').should.be.false();
-    hasRuntimeField(response, 'lastIpAddress').should.be.false();
-    hasRuntimeField(response, 'pushRegistration').should.be.false();
-    hasRuntimeField(response, 'providerData').should.be.false();
+    expect(hasRuntimeField(response, 'futurePrivateField')).toBe(false);
+    expect(hasRuntimeField(response, 'lastIpHash')).toBe(false);
+    expect(hasRuntimeField(response, 'lastIpAddress')).toBe(false);
+    expect(hasRuntimeField(response, 'pushRegistration')).toBe(false);
+    expect(hasRuntimeField(response, 'providerData')).toBe(false);
   });
 
   it('returns only the approved mini-profile identity fields', function () {
@@ -241,14 +241,14 @@ describe('Service: profile-response', function () {
     };
     const mini = selectMiniProfileResponse(miniInput);
 
-    mini.username.should.equal('fictional-member');
+    expect(mini.username).toBe('fictional-member');
     const miniProviders = mini.additionalProvidersData!;
-    miniProviders.facebook!.id!.should.equal('fictional-facebook-id');
-    hasRuntimeField(miniProviders.facebook!, 'accessToken').should.be.false();
+    expect(miniProviders.facebook!.id!).toBe('fictional-facebook-id');
+    expect(hasRuntimeField(miniProviders.facebook!, 'accessToken')).toBe(false);
     for (const field of ['public', 'roles', 'email', 'futureField']) {
-      hasRuntimeField(mini, field).should.be.false();
+      expect(hasRuntimeField(mini, field)).toBe(false);
     }
-    mini.blocked!.should.deepEqual(['fictional-blocked-id']);
+    expect(mini.blocked!).toEqual(['fictional-blocked-id']);
   });
 
   it('omits provider identities when they are absent from a profile', function () {
@@ -259,8 +259,8 @@ describe('Service: profile-response', function () {
     const publicProfile = selectProfileResponse(profileWithoutProviders, false);
     const miniProfile = selectMiniProfileResponse(profileWithoutProviders);
 
-    publicProfile.additionalProvidersData!.should.deepEqual({});
-    miniProfile.additionalProvidersData!.should.deepEqual({});
+    expect(publicProfile.additionalProvidersData!).toEqual({});
+    expect(miniProfile.additionalProvidersData!).toEqual({});
 
     const profileWithoutProviderField = {
       ...profile,
@@ -273,11 +273,11 @@ describe('Service: profile-response', function () {
     const miniProfileWithoutProviders = selectMiniProfileResponse(
       profileWithoutProviderField,
     );
-    (
-      publicProfileWithoutProviders.additionalProvidersData === undefined
-    ).should.be.true();
-    (
-      miniProfileWithoutProviders.additionalProvidersData === undefined
-    ).should.be.true();
+    expect(
+      publicProfileWithoutProviders.additionalProvidersData === undefined,
+    ).toBe(true);
+    expect(
+      miniProfileWithoutProviders.additionalProvidersData === undefined,
+    ).toBe(true);
   });
 });

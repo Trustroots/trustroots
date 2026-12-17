@@ -1,9 +1,9 @@
+import { expect, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import sinon from 'sinon';
 import config from './../../../../../config/config.mts';
 import {
   readUpload,
@@ -11,7 +11,6 @@ import {
   type UploadedFile,
 } from './../../../server/services/file-upload.service.mts';
 import errorService from './../../../server/services/error.server.service.mts';
-import 'should';
 
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00]);
@@ -110,7 +109,7 @@ describe('file-upload.service unit tests', () => {
   });
 
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     fs.rmSync(uploadDirectory, { recursive: true, force: true });
     config.uploadTmpDir = originalTmpDir as string;
     if (originalFallback === undefined) {
@@ -125,9 +124,9 @@ describe('file-upload.service unit tests', () => {
       const req = multipart([{ name: 'note', content: 'hello' }, image(png)]);
       const { file, fields } = (await readUpload(req, 'avatar', 1024))!;
       assert.deepEqual(fields, { note: 'hello' });
-      file.buffer.equals(png).should.be.true();
-      file.mimetype.should.equal('image/png');
-      file.originalname.should.equal('photo.png');
+      expect(file.buffer.equals(png)).toBe(true);
+      expect(file.mimetype).toBe('image/png');
+      expect(file.originalname).toBe('photo.png');
     });
 
     it('recognises multipart content types regardless of their casing', async () => {
@@ -137,7 +136,7 @@ describe('file-upload.service unit tests', () => {
         'Multipart/Form-Data ',
       );
       const file = await readUpload(req, 'avatar', 1024);
-      file!.file.buffer.equals(png).should.be.true();
+      expect(file!.file.buffer.equals(png)).toBe(true);
     });
 
     it('resolves to undefined when the request has no file', async () => {
@@ -146,7 +145,7 @@ describe('file-upload.service unit tests', () => {
         'avatar',
         1024,
       );
-      (result === undefined).should.be.true();
+      expect(result === undefined).toBe(true);
     });
 
     it('treats an unselected file input as no upload', async () => {
@@ -157,7 +156,7 @@ describe('file-upload.service unit tests', () => {
         'avatar',
         1024,
       );
-      (result === undefined).should.be.true();
+      expect(result === undefined).toBe(true);
     });
 
     it('accepts a file of exactly the maximum size', async () => {
@@ -166,23 +165,21 @@ describe('file-upload.service unit tests', () => {
         'avatar',
         100,
       );
-      file!.file.buffer.length.should.equal(100);
+      expect(file!.file.buffer.length).toBe(100);
     });
 
     it('rejects a file one byte over the maximum', async () => {
-      await readUpload(
-        multipart([image(Buffer.alloc(101, 1))]),
-        'avatar',
-        100,
-      ).should.be.rejectedWith({ code: 'LIMIT_FILE_SIZE' });
+      await expect(
+        readUpload(multipart([image(Buffer.alloc(101, 1))]), 'avatar', 100),
+      ).rejects.toMatchObject({ code: 'LIMIT_FILE_SIZE' });
     });
 
     it('rejects a declared length far over the maximum without reading it', async () => {
       const req = multipart([image(png)], { 'content-length': '999999999' });
-      await readUpload(req, 'avatar', 100).should.be.rejectedWith({
+      await expect(readUpload(req, 'avatar', 100)).rejects.toMatchObject({
         code: 'LIMIT_FILE_SIZE',
       });
-      (req.readableFlowing === null).should.be.true();
+      expect(req.readableFlowing === null).toBe(true);
     });
 
     it('rejects oversized form fields even when the file and declared length fit', async () => {
@@ -190,7 +187,7 @@ describe('file-upload.service unit tests', () => {
         [image(png), { name: 'note', content: 'a'.repeat(200 * 1024) }],
         { 'content-length': '10' },
       );
-      await readUpload(req, 'avatar', 100).should.be.rejectedWith({
+      await expect(readUpload(req, 'avatar', 100)).rejects.toMatchObject({
         code: 'LIMIT_FILE_SIZE',
       });
     });
@@ -211,16 +208,16 @@ describe('file-upload.service unit tests', () => {
     });
 
     it('rejects files in unexpected fields and more than one file', async () => {
-      await readUpload(
-        multipart([image(png, 'image/png', 'other')]),
-        'avatar',
-        1024,
-      ).should.be.rejectedWith({ code: 'LIMIT_UNEXPECTED_FILE' });
-      await readUpload(
-        multipart([image(png), image(png)]),
-        'avatar',
-        1024,
-      ).should.be.rejectedWith({ code: 'LIMIT_UNEXPECTED_FILE' });
+      await expect(
+        readUpload(
+          multipart([image(png, 'image/png', 'other')]),
+          'avatar',
+          1024,
+        ),
+      ).rejects.toMatchObject({ code: 'LIMIT_UNEXPECTED_FILE' });
+      await expect(
+        readUpload(multipart([image(png), image(png)]), 'avatar', 1024),
+      ).rejects.toMatchObject({ code: 'LIMIT_UNEXPECTED_FILE' });
     });
 
     it('rejects more parts than the limit', async () => {
@@ -228,17 +225,15 @@ describe('file-upload.service unit tests', () => {
         name: `field${index}`,
         content: 'x',
       }));
-      await readUpload(
-        multipart([...fields, image(png)]),
-        'avatar',
-        1024,
-      ).should.be.rejectedWith({ code: 'LIMIT_UNEXPECTED_FILE' });
+      await expect(
+        readUpload(multipart([...fields, image(png)]), 'avatar', 1024),
+      ).rejects.toMatchObject({ code: 'LIMIT_UNEXPECTED_FILE' });
       const result = await readUpload(
         multipart([...fields.slice(1), image(png)]),
         'avatar',
         1024,
       );
-      result!.file.buffer.equals(png).should.be.true();
+      expect(result!.file.buffer.equals(png)).toBe(true);
     });
 
     it('resolves to undefined for requests that are not multipart', async () => {
@@ -250,7 +245,7 @@ describe('file-upload.service unit tests', () => {
       ]) {
         const req = Object.assign(Readable.from(['{}']), { headers });
         const result = await readUpload(req, 'avatar', 1024);
-        (result === undefined).should.be.true();
+        expect(result === undefined).toBe(true);
       }
     });
 
@@ -262,7 +257,7 @@ describe('file-upload.service unit tests', () => {
         const req = Object.assign(Readable.from([Buffer.from('broken')]), {
           headers: { 'content-type': contentType },
         });
-        await readUpload(req, 'avatar', 1024).should.be.rejectedWith({
+        await expect(readUpload(req, 'avatar', 1024)).rejects.toMatchObject({
           code: 'INVALID_MULTIPART',
         });
       }
@@ -276,7 +271,7 @@ describe('file-upload.service unit tests', () => {
           headers: { 'content-type': 'multipart/form-data; boundary=missing' },
         },
       );
-      await readUpload(req, 'avatar', fileLimit).should.be.rejectedWith({
+      await expect(readUpload(req, 'avatar', fileLimit)).rejects.toMatchObject({
         code: 'INVALID_MULTIPART',
       });
     });
@@ -290,7 +285,7 @@ describe('file-upload.service unit tests', () => {
         { name: 'organiserIds', content: '["example-one"]' },
       ]);
       const result = await run(req, undefined, 'image');
-      result.passed.should.be.true();
+      expect(result.passed).toBe(true);
       assert.deepEqual(
         { ...req.body },
         {
@@ -299,10 +294,10 @@ describe('file-upload.service unit tests', () => {
         },
       );
       const stored = req.file!.path!;
-      path.dirname(stored).should.equal(path.resolve(uploadDirectory));
-      path.basename(stored).should.match(/^[a-f0-9]{32}$/);
-      fs.readFileSync(stored).equals(png).should.be.true();
-      (fs.statSync(stored).mode & 0o777).should.equal(0o600);
+      expect(path.dirname(stored)).toBe(path.resolve(uploadDirectory));
+      expect(path.basename(stored)).toMatch(/^[a-f0-9]{32}$/);
+      expect(fs.readFileSync(stored).equals(png)).toBe(true);
+      expect(fs.statSync(stored).mode & 0o777).toBe(0o600);
     });
 
     it('exposes the text fields of the form as req.body, like multer did', async () => {
@@ -319,7 +314,7 @@ describe('file-upload.service unit tests', () => {
       config.uploadTmpDir = '';
       const req = multipart([image(png)]);
       await run(req);
-      path.dirname(req.file!.path!).should.equal(os.tmpdir());
+      expect(path.dirname(req.file!.path!)).toBe(os.tmpdir());
       fs.rmSync(req.file!.path!);
     });
 
@@ -327,21 +322,22 @@ describe('file-upload.service unit tests', () => {
       for (const type of ['application/octet-stream', undefined]) {
         const req = multipart([image(jpeg, type as string)]);
         const result = await run(req);
-        result.passed.should.be.true(String(type));
+        expect(result.passed).toBe(true);
       }
     });
 
     it('uses its own detector on request and for content file-type does not know', async () => {
       process.env.TRUSTROOTS_FILE_MAGIC_FALLBACK = 'true';
       for (const content of [png, jpeg, Buffer.from('GIF89a')]) {
-        (
-          await run(multipart([image(content, 'image/png')]))
-        ).passed.should.be.true();
+        expect(
+          (await run(multipart([image(content, 'image/png')]))).passed,
+        ).toBe(true);
       }
       delete process.env.TRUSTROOTS_FILE_MAGIC_FALLBACK;
-      (
-        await run(multipart([image(Buffer.from('GIF89a'), 'image/gif')]))
-      ).passed.should.be.true();
+      expect(
+        (await run(multipart([image(Buffer.from('GIF89a'), 'image/gif')])))
+          .passed,
+      ).toBe(true);
     });
 
     it('recognises only the full JPEG and PNG signatures as images', async () => {
@@ -353,7 +349,7 @@ describe('file-upload.service unit tests', () => {
         Buffer.from([0x00, 0x50, 0x4e, 0x47]),
         Buffer.from([0x89, 0x41, 0x42, 0x43]),
       ]) {
-        (await run(multipart([image(content)]))).status!.should.equal(415);
+        expect((await run(multipart([image(content)]))).status!).toBe(415);
       }
     });
 
@@ -368,9 +364,7 @@ describe('file-upload.service unit tests', () => {
         ['plain text', 'application/octet-stream'],
       ] as const) {
         const req = multipart([image(Buffer.from(text), mime)]);
-        (await run(req, undefined, 'avatar', [mime])).passed.should.be.true(
-          text,
-        );
+        expect((await run(req, undefined, 'avatar', [mime])).passed).toBe(true);
       }
     });
 
@@ -384,7 +378,7 @@ describe('file-upload.service unit tests', () => {
         'avatar',
         [type],
       );
-      fallback.passed.should.be.true();
+      expect(fallback.passed).toBe(true);
 
       process.env.TRUSTROOTS_FILE_MAGIC_FALLBACK = 'false';
       const native = await run(
@@ -393,16 +387,16 @@ describe('file-upload.service unit tests', () => {
         'avatar',
         [type],
       );
-      native.status!.should.equal(415);
+      expect(native.status!).toBe(415);
     });
 
     it('rejects declared types outside the list even when the bytes are an image', async () => {
       const result = await run(multipart([image(png, 'image/webp')]));
-      result.status!.should.equal(415);
-      result.message!.should.equal(
+      expect(result.status!).toBe(415);
+      expect(result.message!).toBe(
         errorService.getErrorMessageByKey('unsupported-media-type'),
       );
-      fs.readdirSync(uploadDirectory).should.be.empty();
+      expect(fs.readdirSync(uploadDirectory)).to.be.empty;
     });
 
     it('rejects content that is not an accepted image whatever its declared type', async () => {
@@ -413,19 +407,20 @@ describe('file-upload.service unit tests', () => {
         Buffer.from('<svg></svg>'),
         Buffer.from('plain text'),
       ]) {
-        (await run(multipart([image(content)]))).status!.should.equal(415);
+        expect((await run(multipart([image(content)]))).status!).toBe(415);
       }
       delete process.env.TRUSTROOTS_FILE_MAGIC_FALLBACK;
-      (
-        await run(multipart([image(Buffer.from('plain text'), 'image/png')]))
-      ).status!.should.equal(415);
-      fs.readdirSync(uploadDirectory).should.be.empty();
+      expect(
+        (await run(multipart([image(Buffer.from('plain text'), 'image/png')])))
+          .status!,
+      ).toBe(415);
+      expect(fs.readdirSync(uploadDirectory)).to.be.empty;
     });
 
     it('answers 422 when no file was sent', async () => {
       const result = await run(multipart([{ name: 'note', content: 'x' }]));
-      result.status!.should.equal(422);
-      result.message!.should.equal(
+      expect(result.status!).toBe(422);
+      expect(result.message!).toBe(
         errorService.getErrorMessageByKey('unprocessable-entity'),
       );
     });
@@ -435,21 +430,23 @@ describe('file-upload.service unit tests', () => {
         multipart([image(Buffer.alloc(1024 * 1024 + 1, 1))]),
         1024 * 1024,
       );
-      result.status!.should.equal(413);
-      result.message!.should.equal(
+      expect(result.status!).toBe(413);
+      expect(result.message!).toBe(
         'Image too big. Please maximum 1.00 Mb files.',
       );
     });
 
     it('accepts a file above the general limit using the larger limit it is given', async () => {
       const big = Buffer.concat([png, Buffer.alloc(config.maxUploadSize + 1)]);
-      (await run(multipart([image(big)]), big.length)).passed.should.be.true();
+      expect((await run(multipart([image(big)]), big.length)).passed).toBe(
+        true,
+      );
     });
 
     it('answers 400 naming the field when the file is in another one', async () => {
       const result = await run(multipart([image(png, 'image/png', 'other')]));
-      result.status!.should.equal(400);
-      result.message!.should.equal('Missing "avatar" field from the API call.');
+      expect(result.status!).toBe(400);
+      expect(result.message!).toBe('Missing "avatar" field from the API call.');
     });
 
     it('answers 400 with the default message for malformed bodies', async () => {
@@ -457,8 +454,8 @@ describe('file-upload.service unit tests', () => {
         headers: { 'content-type': 'multipart/form-data; boundary=missing' },
       });
       const result = await run(req as never);
-      result.status!.should.equal(400);
-      result.message!.should.equal(errorService.getErrorMessageByKey());
+      expect(result.status!).toBe(400);
+      expect(result.message!).toBe(errorService.getErrorMessageByKey());
     });
   });
 });

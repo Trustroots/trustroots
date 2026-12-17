@@ -1,4 +1,4 @@
-import 'should';
+import { expect } from 'vitest';
 import policy from '../../server/policies/contacts.server.policy.mts';
 import {
   assertGrants,
@@ -41,7 +41,7 @@ describe('Contacts policy unit tests', () => {
       policy.isAllowed(req, policyResponse(), () => {
         permitted = true;
       });
-      permitted.should.be.true();
+      expect(permitted).toBe(true);
     }
   });
 
@@ -52,7 +52,7 @@ describe('Contacts policy unit tests', () => {
       policy.isAllowed(req, res, () => {
         throw new Error('Someone outside the contact deleted it');
       });
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     }
   });
 
@@ -65,7 +65,7 @@ describe('Contacts policy unit tests', () => {
       throw new Error('An unpublished member reached contacts');
     });
 
-    res.statusCode.should.equal(403);
-    res.body!.should.deepEqual({ message: 'Forbidden.' });
+    expect(res.statusCode).toBe(403);
+    expect(res.body!).toEqual({ message: 'Forbidden.' });
   });
 });

@@ -1,10 +1,13 @@
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  whenCalledWith,
+} from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import contactsController from './../../server/controllers/contacts.server.controller.mts';
 import emailService from './../../../core/server/services/email.server.service.mts';
 import errorService from './../../../core/server/services/error.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 import { deferredResponse } from '../../../../testutils/server/response.server.testutil.mts';
 /**
  * Contacts controller behaviour when the underlying Mongoose calls reject.
@@ -21,7 +24,7 @@ const Contact =
 
 describe('Contacts controller mongoose error handling', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
@@ -30,9 +33,13 @@ describe('Contacts controller mongoose error handling', () => {
       const [user1, user2] = await utils.saveUsersWithCachedPasswords(
         utils.generateUsersWithSharedPassword(2, { public: true }),
       );
-      const findOne = sinon.stub(User, 'findOne').callThrough();
-      findOne.withArgs(sinon.match.has('roles')).rejects(new Error('db down'));
-      const sendBadRequest = sinon.spy(errorService, 'sendBadRequest');
+      const original = User.findOne.bind(User);
+      const findOne = vi.spyOn(User, 'findOne').mockImplementation(original);
+      whenCalledWith(
+        findOne,
+        expect.objectContaining({ roles: expect.anything() }),
+      ).mockRejectedValue(new Error('db down'));
+      const sendBadRequest = vi.spyOn(errorService, 'sendBadRequest');
 
       const res = deferredResponse();
       contactsController.add(
@@ -41,8 +48,8 @@ describe('Contacts controller mongoose error handling', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(400);
-      (sendBadRequest.firstCall.args[1] as Error).message.should.equal(
+      expect(res.statusCode).toBe(400);
+      expect((sendBadRequest.mock.calls[0][1] as Error).message).toBe(
         'db down',
       );
     });
@@ -51,15 +58,17 @@ describe('Contacts controller mongoose error handling', () => {
       const [user1, user2] = await utils.saveUsersWithCachedPasswords(
         utils.generateUsersWithSharedPassword(2, { public: true }),
       );
-      sinon
-        .stub(emailService, 'sendConfirmContact')
-        .callsFake((...args: unknown[]) => {
+      stubMethod(emailService, 'sendConfirmContact').mockImplementation(
+        (...args: unknown[]) => {
           const callback = args[args.length - 1];
           if (typeof callback !== 'function')
             throw new Error('Expected an email callback');
           callback(new Error('smtp down'));
-        });
-      sinon.stub(Contact.prototype, 'deleteOne').rejects(new Error('gone'));
+        },
+      );
+      stubMethod(Contact.prototype, 'deleteOne').mockRejectedValue(
+        new Error('gone'),
+      );
 
       const res = deferredResponse();
       contactsController.add(
@@ -68,31 +77,33 @@ describe('Contacts controller mongoose error handling', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
   describe('removeAllByUserId', () => {
     it('passes the error to the callback when deleteMany rejects', done => {
       const failure = new Error('delete failed');
-      sinon.stub(Contact, 'deleteMany').rejects(failure);
+      stubMethod(Contact, 'deleteMany').mockRejectedValue(failure);
 
       contactsController.removeAllByUserId(
         new mongoose.Types.ObjectId(),
         (err: unknown) => {
-          should(err).equal(failure);
+          expect(err).toBe(failure);
           done();
         },
       );
     });
 
     it('does not throw without a callback when deleteMany rejects', async () => {
-      const stub = sinon.stub(Contact, 'deleteMany').rejects(new Error('fail'));
+      const stub = stubMethod(Contact, 'deleteMany').mockRejectedValue(
+        new Error('fail'),
+      );
 
       contactsController.removeAllByUserId(new mongoose.Types.ObjectId());
       await new Promise(resolve => setImmediate(resolve));
 
-      stub.calledOnce.should.be.true();
+      expect(stub).toHaveBeenCalledTimes(1);
     });
   });
 });

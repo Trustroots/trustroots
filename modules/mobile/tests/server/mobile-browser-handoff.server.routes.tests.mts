@@ -1,9 +1,14 @@
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
 import config from '../../../../config/config.mts';
 import express from '../../../../config/lib/express.mts';
 import { clearDatabase } from '../../../../testutils/server/data.server.testutil.mts';
@@ -80,7 +85,7 @@ describe('Mobile browser sign-in handoff', () => {
       public: true,
     });
   });
-  afterEach(() => sinon.restore());
+  afterEach(() => restoreMocks());
   afterEach(clearDatabase);
 
   function transaction(platform = 'ios') {
@@ -289,22 +294,24 @@ describe('Mobile browser sign-in handoff', () => {
       .send({ csrf: flow.csrf })
       .expect(403);
     assert.equal(await Session.countDocuments(), 0);
-    const findPending = sinon.spy(Handoff, 'findOne');
+    const findPending = vi.spyOn(Handoff, 'findOne');
     await flow.browser
       .post('/auth/mobile/confirm/invalid')
       .type('form')
       .send({ csrf: flow.csrf })
       .expect(400);
     await flow.browser.get('/auth/mobile/confirm/invalid').expect(400);
-    sinon.assert.notCalled(findPending);
-    findPending.restore();
-    const claim = sinon.stub(Handoff, 'findOneAndUpdate').resolves(null);
+    expect(findPending).not.toHaveBeenCalled();
+    findPending.mockRestore();
+    const claim = stubMethod(Handoff, 'findOneAndUpdate').mockResolvedValue(
+      null,
+    );
     await flow.browser
       .post(flow.confirmation)
       .type('form')
       .send({ csrf: flow.csrf })
       .expect(400);
-    claim.restore();
+    claim.mockRestore();
     const input = await issue(flow);
     const invalidConfirmation = await flow.browser
       .get(flow.confirmation)
@@ -408,21 +415,20 @@ describe('Mobile browser sign-in handoff', () => {
         body: { csrf },
       };
       const response = {
-        redirect: sinon.spy(),
-        send: sinon.spy(),
-        set: sinon.stub().returnsThis(),
-        status: sinon.stub().returnsThis(),
-        type: sinon.stub().returnsThis(),
+        redirect: vi.fn(),
+        send: vi.fn(),
+        set: vi.fn().mockReturnThis(),
+        status: vi.fn().mockReturnThis(),
+        type: vi.fn().mockReturnThis(),
       };
       await handoffController.confirmation(browserRequest, response);
-      sinon.assert.calledOnceWithExactly(
-        response.redirect,
+      expect(response.redirect).toHaveBeenCalledExactlyOnceWith(
         303,
-        sinon.match.string,
+        expect.any(String),
       );
-      sinon.assert.notCalled(response.send);
+      expect(response.send).not.toHaveBeenCalled();
       await handoffController.issue(browserRequest, response);
-      sinon.assert.calledOnceWithExactly(response.status, 400);
+      expect(response.status).toHaveBeenCalledExactlyOnceWith(400);
     }
     assert.equal(
       await Handoff.countDocuments({ codeHash: { $exists: true } }),
@@ -431,12 +437,12 @@ describe('Mobile browser sign-in handoff', () => {
   });
 
   it('rejects a malformed session confirmation proof before accessing storage', async () => {
-    const pending = sinon.spy(Handoff, 'findOne');
+    const pending = vi.spyOn(Handoff, 'findOne');
     for (const malformed of ['invalid', 123]) {
       const response = {
-        send: sinon.spy(),
-        set: sinon.stub().returnsThis(),
-        status: sinon.stub().returnsThis(),
+        send: vi.fn(),
+        set: vi.fn().mockReturnThis(),
+        status: vi.fn().mockReturnThis(),
       };
       await handoffController.issue(
         {
@@ -446,9 +452,9 @@ describe('Mobile browser sign-in handoff', () => {
         },
         response,
       );
-      sinon.assert.calledOnceWithExactly(response.status, 403);
+      expect(response.status).toHaveBeenCalledExactlyOnceWith(403);
     }
-    sinon.assert.notCalled(pending);
+    expect(pending).not.toHaveBeenCalled();
   });
 
   it('rejects invalid inputs, expired requests and credential changes', async () => {
@@ -480,7 +486,7 @@ describe('Mobile browser sign-in handoff', () => {
       .expect(401, unavailableExchange);
     const flow = await authorize();
     const input = await issue(flow);
-    const consume = sinon.spy(Handoff, 'findOneAndDelete');
+    const consume = vi.spyOn(Handoff, 'findOneAndDelete');
     for (const invalid of [
       { ...input, code: 'bad' },
       { ...input, codeVerifier: 'bad' },
@@ -493,8 +499,8 @@ describe('Mobile browser sign-in handoff', () => {
         .send(invalid)
         .expect(401, unavailableExchange);
     }
-    sinon.assert.notCalled(consume);
-    consume.restore();
+    expect(consume).not.toHaveBeenCalled();
+    consume.mockRestore();
     await User.updateOne({ _id: user._id }, { $inc: { authVersion: 1 } });
     await request(app).post(exchangePath).send(input).expect(401);
     const expired = await authorize();
@@ -521,9 +527,9 @@ describe('Mobile browser sign-in handoff', () => {
 
   it('consumes the handoff even when the resulting session cannot be saved', async () => {
     const input = await issue(await authorize());
-    sinon
-      .stub(Session.prototype, 'save')
-      .rejects(new Error('database unavailable'));
+    stubMethod(Session.prototype, 'save').mockRejectedValue(
+      new Error('database unavailable'),
+    );
     await request(app).post(exchangePath).send(input).expect(500);
     await request(app).post(exchangePath).send(input).expect(401);
   });
@@ -549,7 +555,7 @@ describe('Mobile browser sign-in handoff', () => {
   it('uses only the configured Android App Link and shows an explicit return link', async () => {
     const { query } = transaction('android');
     await request(app).get('/auth/mobile/start').query(query).expect(400);
-    sinon.stub(config, 'domain').value('www.trustroots.org');
+    overrideProperty(config, 'domain', 'www.trustroots.org');
     await request(app)
       .get('/auth/mobile/start')
       .query({ ...query, platform: 'other' })
@@ -583,12 +589,12 @@ describe('Mobile browser sign-in handoff', () => {
       .post(exchangePath)
       .send({ ...body, platform: 'ios' })
       .expect(401);
-    sinon.restore();
+    restoreMocks();
     await request(app)
       .post(exchangePath)
       .send({ ...body, platform: 'android' })
       .expect(401, unavailableExchange);
-    sinon.stub(config, 'domain').value('www.trustroots.org');
+    overrideProperty(config, 'domain', 'www.trustroots.org');
     await request(app)
       .post(exchangePath)
       .send({ ...body, platform: 'android' })
@@ -596,9 +602,9 @@ describe('Mobile browser sign-in handoff', () => {
   });
 
   it('stops browser approval if Android links are no longer configured', async () => {
-    const domain = sinon.stub(config, 'domain').value('www.trustroots.org');
+    const domain = overrideProperty(config, 'domain', 'www.trustroots.org');
     const flow = await authorize('android');
-    domain.restore();
+    domain.mockRestore();
     await flow.browser.get(flow.confirmation).expect(400);
     await flow.browser
       .post(flow.confirmation)

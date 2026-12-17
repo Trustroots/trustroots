@@ -1,15 +1,14 @@
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import './../../../users/server/models/user.server.model.mts';
 import './../../../offers/server/models/offer.server.model.mts';
 import { Readable } from 'stream';
-import sinon from 'sinon';
 import mongoose from 'mongoose';
 import config from './../../../../config/config.mts';
 import userRolesService from '../../../core/server/services/user-roles.server.service.mts';
 import errorService from './../../../core/server/services/error.server.service.mts';
 import controller from './../../server/controllers/admin.newsletter.server.controller.mts';
 import type { Readable as ReadableStream } from 'node:stream';
-
-import 'should';
 
 interface NewsletterResponseBody {
   message?: string;
@@ -72,8 +71,8 @@ async function loadController({
 }: { findResults?: NewsletterUser[] } = {}) {
   const User = mongoose.model('User');
   const findStub = (
-    sinon.stub(User, 'find') as unknown as sinon.SinonStub
-  ).returns({
+    stubMethod(User, 'find') as unknown as Mock
+  ).mockReturnValue({
     exec: async () => findResults,
   });
   const roles = userRolesService.restrictedMessagingRoles;
@@ -109,7 +108,7 @@ function multipartRequest(field: string, filename: string, content: string) {
 
 describe('Admin newsletter controller edge-case unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     if (roleReset) {
       roleReset.roles.length = roleReset.rolesLength;
       roleReset = undefined;
@@ -133,8 +132,8 @@ describe('Admin newsletter controller edge-case unit tests', () => {
       );
       await res.done;
 
-      res.statusCode.should.equal(413);
-      res.body.message!.should.equal(
+      expect(res.statusCode).toBe(413);
+      expect(res.body.message!).toBe(
         `File too big. Please maximum ${(limit / 1048576).toFixed(2)} Mb files.`,
       );
     });
@@ -154,8 +153,8 @@ describe('Admin newsletter controller edge-case unit tests', () => {
       );
       await res.done;
 
-      res.statusCode.should.equal(400);
-      res.body.message!.should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message!).toBe(
         'Missing "newsletterCsv" field from the API call.',
       );
     });
@@ -178,8 +177,8 @@ describe('Admin newsletter controller edge-case unit tests', () => {
       controller.uploadSubscribersCsv(malformedRequest as never, res, () => {});
       await res.done;
 
-      res.statusCode.should.equal(400);
-      res.body.message!.should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message!).toBe(
         errorService.getErrorMessageByKey('default'),
       );
     });
@@ -199,8 +198,8 @@ describe('Admin newsletter controller edge-case unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
-      res.body.message!.should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message!).toBe(
         'Could not find any email addresses in the uploaded file.',
       );
     });
@@ -231,11 +230,11 @@ describe('Admin newsletter controller edge-case unit tests', () => {
         res,
       );
 
-      findStub.calledOnce.should.equal(true);
-      res.statusCode.should.equal(200);
-      res.body.totalEmailCount!.should.equal(1);
-      res.body.subscribedCount!.should.equal(1);
-      res.body.unsubscribedCount!.should.equal(0);
+      expect(findStub).toHaveBeenCalledTimes(1);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.totalEmailCount!).toBe(1);
+      expect(res.body.subscribedCount!).toBe(1);
+      expect(res.body.unsubscribedCount!).toBe(0);
     });
 
     it('covers quoted CSV parsing and reason fallbacks', async () => {
@@ -304,12 +303,12 @@ describe('Admin newsletter controller edge-case unit tests', () => {
         res,
       );
 
-      findStub.calledOnce.should.equal(true);
-      res.statusCode.should.equal(200);
-      res.body.subscribedCount!.should.equal(0);
-      res.body.unsubscribedCount!.should.equal(5);
-      res.body.outputFormat!.should.equal('csv');
-      res.body.unsubscribedContent!.should.equal(
+      expect(findStub).toHaveBeenCalledTimes(1);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.subscribedCount!).toBe(0);
+      expect(res.body.unsubscribedCount!).toBe(5);
+      expect(res.body.outputFormat!).toBe('csv');
+      expect(res.body.unsubscribedContent!).toBe(
         [
           'Email Address,First Name,Last Name,Reason',
           'shadow@example.com,Shadow,User,Account shadowbanned',

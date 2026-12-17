@@ -1,5 +1,6 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
-import sinon from 'sinon';
 import {
   mastodonProfileResponses,
   stubMastodonRemote,
@@ -13,19 +14,24 @@ describe('Mastodon verification', () => {
   let remote: ReturnType<typeof stubMastodonRemote>;
 
   afterEach(() => {
-    remote.restore();
-    sinon.restore();
+    remote.mockRestore();
+    vi.restoreAllMocks();
   });
 
   it('pins both read-only requests to the checked public address with the original TLS name', async () => {
     remote = stubMastodonRemote(...mastodonProfileResponses());
-    remote.lookup.resolves([{ address: '2606:4700:4700::1111', family: 6 }]);
+    remote.lookup.mockResolvedValue([
+      { address: '2606:4700:4700::1111', family: 6 },
+    ]);
 
     assert.equal(await verifyMastodonProfile(url.toUpperCase() + '/'), true);
-    sinon.assert.calledOnceWithExactly(remote.lookup, 'social.example.org', {
-      all: true,
-    });
-    sinon.assert.calledTwice(remote.get);
+    expect(remote.lookup).toHaveBeenCalledExactlyOnceWith(
+      'social.example.org',
+      {
+        all: true,
+      },
+    );
+    expect(remote.get).toHaveBeenCalledTimes(2);
     for (const [path, accept] of [
       ['/nodeinfo/2.0', 'application/json'],
       [
@@ -33,16 +39,20 @@ describe('Mastodon verification', () => {
         'application/jrd+json',
       ],
     ] as const) {
-      sinon.assert.calledWithMatch(remote.get, {
-        hostname: '2606:4700:4700::1111',
-        servername: 'social.example.org',
-        port: 443,
-        path,
-        headers: { Host: 'social.example.org', Accept: accept },
-        agent: false,
-        rejectUnauthorized: true,
-        signal: sinon.match.instanceOf(AbortSignal),
-      });
+      expect(
+        remote.get.mock.calls.map(args => args.slice(0, 1)),
+      ).toContainEqual([
+        {
+          hostname: '2606:4700:4700::1111',
+          servername: 'social.example.org',
+          port: 443,
+          path,
+          headers: { Host: 'social.example.org', Accept: accept },
+          agent: false,
+          rejectUnauthorized: true,
+          signal: expect.any(AbortSignal),
+        },
+      ]);
     }
   });
 
@@ -59,8 +69,8 @@ describe('Mastodon verification', () => {
         false,
       );
     }
-    sinon.assert.notCalled(remote.lookup);
-    sinon.assert.notCalled(remote.get);
+    expect(remote.lookup).not.toHaveBeenCalled();
+    expect(remote.get).not.toHaveBeenCalled();
   });
 
   it('accepts a JSON response at the byte limit', async () => {
@@ -77,7 +87,7 @@ describe('Mastodon verification', () => {
 
   it('rejects empty or mixed DNS answers with a non-public address', async () => {
     remote = stubMastodonRemote();
-    remote.lookup.resolves([]);
+    remote.lookup.mockResolvedValue([]);
     assert.equal(await verifyMastodonProfile(url), false);
     for (const [address, family] of [
       ['10.0.0.1', 4],
@@ -86,13 +96,13 @@ describe('Mastodon verification', () => {
       ['fc00::1', 6],
       ['4000::1', 6],
     ] as const) {
-      remote.lookup.resolves([
+      remote.lookup.mockResolvedValue([
         { address: '1.1.1.1', family: 4 },
         { address, family },
       ]);
       assert.equal(await verifyMastodonProfile(url), false);
     }
-    sinon.assert.notCalled(remote.get);
+    expect(remote.get).not.toHaveBeenCalled();
   });
 
   it('rejects a redirect or oversized response even if its JSON describes Mastodon', async () => {
@@ -106,7 +116,7 @@ describe('Mastodon verification', () => {
 
     assert.equal(await verifyMastodonProfile(url), false);
     assert.equal(await verifyMastodonProfile(url), false);
-    sinon.assert.calledTwice(remote.get);
+    expect(remote.get).toHaveBeenCalledTimes(2);
     assert.deepEqual(
       remote.incoming.map(response => response.destroyed),
       [true, true],
@@ -173,27 +183,30 @@ describe('Mastodon verification', () => {
     it('rejects ' + label, async () => {
       remote = stubMastodonRemote(...responses);
       assert.equal(await verifyMastodonProfile(url), false);
-      assert.equal(remote.get.callCount, responses.length);
+      assert.equal(remote.get.mock.calls.length, responses.length);
     });
   }
 
   it('bounds simultaneous DNS lookups and releases their slots on timeout', async () => {
     remote = stubMastodonRemote();
-    remote.lookup.returns(new Promise(() => {}));
+    remote.lookup.mockReturnValue(new Promise(() => {}));
     const deadline = new AbortController();
-    const timeout = sinon.stub(AbortSignal, 'timeout').returns(deadline.signal);
+    const timeout = stubMethod(AbortSignal, 'timeout').mockReturnValue(
+      deadline.signal,
+    );
     const pending = Array.from({ length: 8 }, () => verifyMastodonProfile(url));
 
     const excess = verifyMastodonProfile(url);
-    assert.equal(remote.lookup.callCount, 8);
+    assert.equal(remote.lookup.mock.calls.length, 8);
     assert.equal(await excess, false);
-    sinon.assert.alwaysCalledWithExactly(timeout, 4000);
+    expect(timeout).toHaveBeenCalled();
+    for (const args of timeout.mock.calls) expect(args).toEqual([4000]);
     deadline.abort();
     assert.deepEqual(await Promise.all(pending), Array(8).fill(false));
-    sinon.assert.notCalled(remote.get);
+    expect(remote.get).not.toHaveBeenCalled();
 
-    remote.lookup.rejects(new Error('DNS unavailable'));
+    remote.lookup.mockRejectedValue(new Error('DNS unavailable'));
     assert.equal(await verifyMastodonProfile(url), false);
-    assert.equal(remote.lookup.callCount, 9);
+    assert.equal(remote.lookup.mock.calls.length, 9);
   });
 });

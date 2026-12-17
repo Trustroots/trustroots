@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import express from './../../../../config/lib/express.mts';
@@ -6,8 +7,6 @@ import type {
   TestExpressApp,
   TestAgent,
 } from '../../../../testutils/server/model-contracts.mts';
-
-import 'should';
 
 describe('Admin access route tests', () => {
   let app: TestExpressApp;
@@ -157,7 +156,7 @@ describe('Admin access route tests', () => {
         pendingRequest = pendingRequest.send(adminRequest.body);
       }
       const { body } = await pendingRequest.expect(403);
-      body.message.should.equal('Forbidden.');
+      expect(body.message).toBe('Forbidden.');
     }
   }
   beforeEach(async () => {

@@ -1,10 +1,10 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import './../../server/models/request-limit.server.model.mts';
 import * as requestLimitService from './../../server/services/targeted-request-limits.server.service.mts';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import config from './../../../../config/config.mts';
-import 'should';
 
 const RequestLimit = mongoose.model<{
   count: number;
@@ -38,12 +38,12 @@ describe('Targeted request limit storage', function () {
       ),
     );
 
-    results.every(result => result.allowed).should.be.true();
+    expect(results.every(result => result.allowed)).toBe(true);
     const records = await RequestLimit.find({});
-    records.length.should.equal(1);
-    records[0].count.should.equal(40);
-    records[0].key.should.not.containEql('198.51.100.9');
-    records[0].key.should.not.containEql('sample');
+    expect(records.length).toBe(1);
+    expect(records[0].count).toBe(40);
+    expect(records[0].key).not.toContain('198.51.100.9');
+    expect(records[0].key).not.toContain('sample');
   });
 
   it('starts a fresh counter in the next bounded window', async function () {
@@ -67,13 +67,13 @@ describe('Targeted request limit storage', function () {
       now: 2000,
     });
 
-    first.allowed.should.be.true();
-    limited.allowed.should.be.false();
-    limited.retryAfterSeconds.should.equal(1);
-    nextWindow.allowed.should.be.true();
+    expect(first.allowed).toBe(true);
+    expect(limited.allowed).toBe(false);
+    expect(limited.retryAfterSeconds).toBe(1);
+    expect(nextWindow.allowed).toBe(true);
     const records = await RequestLimit.find({});
-    records.length.should.equal(2);
-    records.map(record => record.expiresAt.getTime()).should.containEql(2000);
+    expect(records.length).toBe(2);
+    expect(records.map(record => record.expiresAt.getTime())).toContain(2000);
   });
 
   it('propagates database errors so middleware can fail closed', async function () {
@@ -84,13 +84,13 @@ describe('Targeted request limit storage', function () {
         new Error('database offline'),
       )) as unknown as typeof RequestLimit.findOneAndUpdate;
     try {
-      await requestLimitService
-        .consume({
+      await expect(
+        requestLimitService.consume({
           operation: 'storage-error-test',
           dimensions: [{ name: 'ip', value: '198.51.100.11', limit: 1 }],
           windowMs: 1000,
-        })
-        .should.be.rejectedWith('database offline');
+        }),
+      ).rejects.toHaveProperty('message', 'database offline');
     } finally {
       RequestLimit.findOneAndUpdate = original;
     }
@@ -113,8 +113,8 @@ describe('Targeted request limit storage', function () {
         dimensions: [{ name: 'ip', value: '198.51.100.14', limit: 1 }],
         windowMs: 1000,
       });
-      result.allowed.should.be.true();
-      calls.should.equal(2);
+      expect(result.allowed).toBe(true);
+      expect(calls).toBe(2);
     } finally {
       RequestLimit.findOneAndUpdate = original;
     }
@@ -152,14 +152,14 @@ describe('Targeted request limit storage', function () {
         : Promise.resolve({ count: 1 });
     }) as unknown as typeof RequestLimit.findOneAndUpdate;
     try {
-      await requestLimitService
-        .consume({
+      await expect(
+        requestLimitService.consume({
           operation: 'other-error-test',
           dimensions: [{ name: 'ip', value: '198.51.100.22', limit: 1 }],
           windowMs: 1000,
-        })
-        .should.be.rejectedWith('write conflict');
-      calls.should.equal(1);
+        }),
+      ).rejects.toHaveProperty('message', 'write conflict');
+      expect(calls).toBe(1);
     } finally {
       RequestLimit.findOneAndUpdate = original;
     }

@@ -1,10 +1,10 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import express from './../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import sinon from 'sinon';
 import mail from '../../../core/server/services/email.server.service.mts';
-import should from 'should';
 type Credentials = { username: string; password: string };
 type AcquisitionStoryRow = {
   _id: string;
@@ -57,7 +57,7 @@ describe('Admin acquisition stories CRUD tests', () => {
     });
     describe('As authenticated user...', () => {
       afterEach(async () => {
-        sinon.restore();
+        vi.restoreAllMocks();
         await utils.signOut(agent);
       });
       it('non-admin users should not be allowed to read acquisition stories', async () => {
@@ -82,14 +82,12 @@ describe('Admin acquisition stories CRUD tests', () => {
         const target = body.find(
           row => row.acquisitionStory === acquisitionStories[2],
         );
-        target!.restrictionStatuses.should.deepEqual([
-          'suspended',
-          'shadowban',
-        ]);
-        body.every(row => !Object.hasOwn(row, 'email')).should.equal(true);
-        body
-          .find(row => row.username === credentialsRegular.username)!
-          .restrictionStatuses.should.deepEqual([]);
+        expect(target!.restrictionStatuses).toEqual(['suspended', 'shadowban']);
+        expect(body.every(row => !Object.hasOwn(row, 'email'))).toBe(true);
+        expect(
+          body.find(row => row.username === credentialsRegular.username)!
+            .restrictionStatuses,
+        ).toEqual([]);
         await agent
           .post('/api/admin/user/change-role')
           .set('X-Trustroots-Request', '1')
@@ -152,22 +150,22 @@ describe('Admin acquisition stories CRUD tests', () => {
           .send({ flagged: false })
           .expect(200, { flagged: true });
         const saved = await User.findById(target._id).orFail();
-        saved.roles.should.deepEqual([...target.roles, 'flagged']);
-        should(saved.public).equal(target.public);
+        expect(saved.roles).toEqual([...target.roles, 'flagged']);
+        expect(saved.public).toBe(target.public);
         const { body }: { body: AcquisitionStoryRow[] } = await agent
           .post('/api/admin/acquisition-stories')
           .set('X-Trustroots-Request', '1')
           .expect(200);
-        body
-          .find(row => row.username === target.username)!
-          .flagged.should.equal(true);
+        expect(
+          body.find(row => row.username === target.username)!.flagged,
+        ).toBe(true);
         const audits = await mongoose.model('AuditLog').countDocuments({
           user: greeter._id,
           route: '/api/admin/acquisition-stories/:memberId/flag',
           'params.memberId': String(target._id),
           'body.flagged': true,
         });
-        audits.should.equal(2);
+        expect(audits).toBe(2);
       });
       for (const [role, resource] of [
         ['welcome-team', 'acquisition-stories'],
@@ -193,14 +191,15 @@ describe('Admin acquisition stories CRUD tests', () => {
             { username: credentialsRegular.username },
             { $set: { roles: ['user', role] } },
           );
-          const send = sinon
-            .stub(mail, 'sendSignupEmailConfirmation')
-            .callsFake(
-              (
-                _user: Parameters<typeof mail.sendSignupEmailConfirmation>[0],
-                done: Parameters<typeof mail.sendSignupEmailConfirmation>[1],
-              ) => done(),
-            );
+          const send = stubMethod(
+            mail,
+            'sendSignupEmailConfirmation',
+          ).mockImplementation(
+            (
+              _user: Parameters<typeof mail.sendSignupEmailConfirmation>[0],
+              done: Parameters<typeof mail.sendSignupEmailConfirmation>[1],
+            ) => done(),
+          );
           await utils.signIn(credentialsRegular, agent);
 
           const { body }: { body: { message: string } } = await agent
@@ -210,10 +209,10 @@ describe('Admin acquisition stories CRUD tests', () => {
             .set('X-Trustroots-Request', '1')
             .expect(200);
 
-          body.message.should.equal('Sent confirmation email.');
+          expect(body.message).toBe('Sent confirmation email.');
           const updated = await User.findById(target._id).exec();
-          should(updated?.public).equal(false);
-          should(updated?.emailTemporary).equal('signup-member@example.org');
+          expect(updated?.public).toBe(false);
+          expect(updated?.emailTemporary).toBe('signup-member@example.org');
           await User.updateOne({ _id: target._id }, { $set: { public: true } });
           await agent
             .post(
@@ -221,7 +220,7 @@ describe('Admin acquisition stories CRUD tests', () => {
             )
             .set('X-Trustroots-Request', '1')
             .expect(400);
-          send.calledOnce.should.equal(true);
+          expect(send).toHaveBeenCalledTimes(1);
         });
       }
       it('admin users should be allowed to read acquisition stories', async () => {
@@ -230,22 +229,23 @@ describe('Admin acquisition stories CRUD tests', () => {
           .post('/api/admin/acquisition-stories')
           .set('X-Trustroots-Request', '1')
           .expect(200);
-        body.length.should.equal(acquisitionStories.length);
+        expect(body.length).toBe(acquisitionStories.length);
         const member = await mongoose
           .model('User')
           .findOne({ username: credentialsRegular.username })
           .exec();
-        should(
+        expect(
           body.find(row => row.username === credentialsRegular.username),
-        ).have.property('email', member!.email);
-        body
-          .every(row => !Object.hasOwn(row, 'emailTemporary'))
-          .should.equal(true);
-        body.every(row => !Object.hasOwn(row, 'emailToken')).should.equal(true);
-        body
-          .find(row => row.acquisitionStory === acquisitionStories[2])!
-          .restrictionStatuses.should.deepEqual(['suspended', 'shadowban']);
-        body.every(row => !Object.hasOwn(row, 'roles')).should.equal(true);
+        ).toHaveProperty('email', member!.email);
+        expect(body.every(row => !Object.hasOwn(row, 'emailTemporary'))).toBe(
+          true,
+        );
+        expect(body.every(row => !Object.hasOwn(row, 'emailToken'))).toBe(true);
+        expect(
+          body.find(row => row.acquisitionStory === acquisitionStories[2])!
+            .restrictionStatuses,
+        ).toEqual(['suspended', 'shadowban']);
+        expect(body.every(row => !Object.hasOwn(row, 'roles'))).toBe(true);
       });
     });
   });

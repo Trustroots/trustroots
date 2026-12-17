@@ -1,5 +1,11 @@
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+  whenCalledWith,
+} from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import assert from 'node:assert/strict';
 import { captureAgendaInventory } from '../../server/services/agenda-inventory.server.service.mts';
 import { BSON } from 'mongodb';
@@ -9,7 +15,6 @@ import {
 } from '../../server/services/agenda-storage.server.service.mts';
 import * as adminMongo from '../../server/controllers/admin.mongo.server.controller.mts';
 import { readMongoIndexInventory } from '../../server/services/mongo-index-inventory.server.service.mts';
-import 'should';
 
 type MongoBody =
   import('../../shared/mongo-diagnostics.mts').MongoDiagnosticsSnapshot;
@@ -55,7 +60,7 @@ describe('Admin Mongo diagnostics', () => {
   const history = db.collection<{ _id: string }>('agendaStorageSnapshots');
 
   afterEach(async () => {
-    sinon.restore();
+    restoreMocks();
     await agenda.deleteMany({});
     await archived.deleteMany({});
     await history.deleteMany({});
@@ -68,15 +73,15 @@ describe('Admin Mongo diagnostics', () => {
       key: { category: 1, _fts: 'text', _ftsx: 1, created: -1 },
       weights: { title: 2 },
     };
-    const list = sinon.stub(db, 'listCollections').returns({
+    const list = stubMethod(db, 'listCollections').mockReturnValue({
       toArray: async () => [
         { name: 'users' },
         { name: 'system.profile' },
         { name: 'experiences' },
       ],
     } as never);
-    const collection = sinon.stub(db, 'collection');
-    collection.withArgs('users').returns({
+    const collection = stubMethod(db, 'collection');
+    whenCalledWith(collection, 'users').mockReturnValue({
       listIndexes: () => ({
         toArray: async () => [
           textIndex,
@@ -88,7 +93,7 @@ describe('Admin Mongo diagnostics', () => {
         ],
       }),
     } as never);
-    collection.withArgs('experiences').returns({
+    whenCalledWith(collection, 'experiences').mockReturnValue({
       listIndexes: () => ({
         toArray: async () => [
           {
@@ -128,20 +133,21 @@ describe('Admin Mongo diagnostics', () => {
         fields: ['member.tribe (1)', 'seen (-1)', '_id (1)'],
       },
     ]);
-    sinon.assert.calledOnceWithExactly(
-      list,
+    expect(list).toHaveBeenCalledExactlyOnceWith(
       { type: { $in: ['collection', 'timeseries'] } },
       { nameOnly: true, timeoutMS: 5_000 },
     );
   });
 
   it('reports changed key order and index options as definition differences', async () => {
-    sinon.stub(db, 'listCollections').returns({
+    stubMethod(db, 'listCollections').mockReturnValue({
       toArray: async () => [{ name: 'users' }],
     } as never);
     const users = db.collection('users');
-    sinon.stub(db, 'collection').withArgs('users').returns(users);
-    const listIndexes = sinon.stub(users, 'listIndexes');
+    whenCalledWith(stubMethod(db, 'collection'), 'users').mockReturnValue(
+      users,
+    );
+    const listIndexes = stubMethod(users, 'listIndexes');
     const differences = {
       'key order': { key: { seen: -1, 'member.tribe': 1, _id: 1 } },
       uniqueness: { unique: true },
@@ -152,7 +158,7 @@ describe('Admin Mongo diagnostics', () => {
     };
 
     for (const [description, difference] of Object.entries(differences)) {
-      listIndexes.returns({
+      listIndexes.mockReturnValue({
         toArray: async () => [
           {
             name: 'circle_discovery_member_seen',
@@ -167,12 +173,14 @@ describe('Admin Mongo diagnostics', () => {
   });
 
   it('distinguishes unreadable indexes from missing indexes', async () => {
-    sinon.stub(db, 'listCollections').returns({
+    stubMethod(db, 'listCollections').mockReturnValue({
       toArray: async () => [{ name: 'users' }],
     } as never);
     const users = db.collection('users');
-    sinon.stub(db, 'collection').withArgs('users').returns(users);
-    const listIndexes = sinon.stub(users, 'listIndexes').throws();
+    whenCalledWith(stubMethod(db, 'collection'), 'users').mockReturnValue(
+      users,
+    );
+    const listIndexes = stubMethod(users, 'listIndexes').mockThrow(new Error());
 
     const result = await readMongoIndexInventory(db);
     assert.deepEqual(result.collections, [{ name: 'users', indexes: null }]);
@@ -180,7 +188,7 @@ describe('Admin Mongo diagnostics', () => {
       result.circleDiscovery.map(index => index.status),
       ['unavailable', 'missing'],
     );
-    sinon.assert.calledOnceWithExactly(listIndexes, { timeoutMS: 5_000 });
+    expect(listIndexes).toHaveBeenCalledExactlyOnceWith({ timeoutMS: 5_000 });
   });
 
   it('reports live Mongo metadata, storage statistics and grouped Agenda states', async () => {
@@ -204,16 +212,17 @@ describe('Admin Mongo diagnostics', () => {
     await adminMongo.diagnostics({} as never, response as never);
 
     const body = mongoBody(response);
-    body.server.version!.should.be.a.String();
-    body.server.topology!.should.be.oneOf([
+    expect(body.server.version!).toBeTypeOf('string');
+    expect(body.server.topology!).toBeOneOf([
       'standalone',
       'replicaSet',
       'sharded',
     ]);
-    body.server.fcv!.version.should.be.a.String();
-    body.collections
-      .map(collection => collection.status)
-      .should.deepEqual(['available', 'available']);
+    expect(body.server.fcv!.version).toBeTypeOf('string');
+    expect(body.collections.map(collection => collection.status)).toEqual([
+      'available',
+      'available',
+    ]);
     const jobs = body.jobs!;
     const sample = jobs.find(job => job.name === 'sample');
     const largerFixture = jobs.find(job => job.name === 'larger fixture');
@@ -231,7 +240,7 @@ describe('Admin Mongo diagnostics', () => {
       ),
     );
     assert.deepEqual(body.history, []);
-    sample.counts.should.deepEqual({
+    expect(sample.counts).toEqual({
       queued: 1,
       disabled: 1,
       locked: 1,
@@ -239,12 +248,10 @@ describe('Admin Mongo diagnostics', () => {
       completed: 1,
       unscheduled: 2,
     });
-    jobs
-      .find(job => job.name === '(Unnamed job)')!
-      .counts.should.deepEqual({
-        completed: 1,
-      });
-    response.headers['Cache-Control'].should.equal('no-store');
+    expect(jobs.find(job => job.name === '(Unnamed job)')!.counts).toEqual({
+      completed: 1,
+    });
+    expect(response.headers['Cache-Control']).toBe('no-store');
   });
 
   it('serves a dated worker inventory and falls back to it when a fresh query fails', async () => {
@@ -272,15 +279,13 @@ describe('Admin Mongo diagnostics', () => {
 
     const collection = db.collection.bind(db);
     const aggregate = agenda.aggregate.bind(agenda);
-    sinon.stub(agenda, 'aggregate').callsFake((pipeline, options) => {
+    stubMethod(agenda, 'aggregate').mockImplementation((pipeline, options) => {
       if (pipeline?.[0]?.$group) throw new Error('query timed out');
       return aggregate(pipeline, options);
     });
-    sinon
-      .stub(db, 'collection')
-      .callsFake((name: string) =>
-        name === 'agendaJobs' ? agenda : collection(name),
-      );
+    stubMethod(db, 'collection').mockImplementation((name: string) =>
+      name === 'agendaJobs' ? agenda : collection(name),
+    );
 
     const fallback = mockResponse();
     await adminMongo.diagnostics(liveRequest as never, fallback as never);
@@ -294,22 +299,20 @@ describe('Admin Mongo diagnostics', () => {
   it('uses live job counts when the saved inventory cannot be read', async () => {
     const name = 'live inventory fallback fixture';
     await agenda.insertOne({ name });
-    const findOne = sinon
-      .stub(inventory, 'findOne')
-      .rejects(new Error('inventory unavailable'));
+    const findOne = stubMethod(inventory, 'findOne').mockRejectedValue(
+      new Error('inventory unavailable'),
+    );
     const collection = db.collection.bind(db);
-    sinon
-      .stub(db, 'collection')
-      .callsFake((collectionName: string) =>
-        collectionName === 'agendaInventory'
-          ? inventory
-          : collection(collectionName),
-      );
+    stubMethod(db, 'collection').mockImplementation((collectionName: string) =>
+      collectionName === 'agendaInventory'
+        ? inventory
+        : collection(collectionName),
+    );
 
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
 
-    sinon.assert.calledOnce(findOne);
+    expect(findOne).toHaveBeenCalledTimes(1);
     assert.equal(
       mongoBody(response).jobs?.find(job => job.name === name)?.total,
       1,
@@ -348,12 +351,14 @@ describe('Admin Mongo diagnostics', () => {
   });
 
   it('does not persist a capture when storage statistics are unavailable', async () => {
-    sinon.stub(agenda, 'aggregate').throws(new Error('unavailable'));
-    const collection = sinon.stub(db, 'collection');
-    collection.withArgs('agendaJobs').returns(agenda);
-    collection.withArgs('agendaJobsArchived').returns(archived);
-    collection.withArgs('agendaStorageSnapshots').returns(history as never);
-    sinon.stub(db, 'listCollections').returns({
+    stubMethod(agenda, 'aggregate').mockThrow(new Error('unavailable'));
+    const collection = stubMethod(db, 'collection');
+    whenCalledWith(collection, 'agendaJobs').mockReturnValue(agenda);
+    whenCalledWith(collection, 'agendaJobsArchived').mockReturnValue(archived);
+    whenCalledWith(collection, 'agendaStorageSnapshots').mockReturnValue(
+      history as never,
+    );
+    stubMethod(db, 'listCollections').mockReturnValue({
       toArray: async () => [{ name: 'agendaJobs' }],
     } as never);
 
@@ -366,22 +371,27 @@ describe('Admin Mongo diagnostics', () => {
 
   it('recognises a sharded topology and FCV target-version transition', async () => {
     const admin = db.admin();
-    sinon.stub(db, 'admin').returns(admin);
-    const command = sinon.stub(admin, 'command');
-    command.withArgs({ buildInfo: 1 }).resolves({ version: '7.0.1' });
-    command.withArgs({ hello: 1 }).resolves({ msg: 'isdbgrid' });
-    command
-      .withArgs({ getParameter: 1, featureCompatibilityVersion: 1 })
-      .resolves({
-        featureCompatibilityVersion: {
-          version: '6.0',
-          targetVersion: '7.0',
-        },
-      });
+    stubMethod(db, 'admin').mockReturnValue(admin);
+    const command = stubMethod(admin, 'command');
+    whenCalledWith(command, { buildInfo: 1 }).mockResolvedValue({
+      version: '7.0.1',
+    });
+    whenCalledWith(command, { hello: 1 }).mockResolvedValue({
+      msg: 'isdbgrid',
+    });
+    whenCalledWith(command, {
+      getParameter: 1,
+      featureCompatibilityVersion: 1,
+    }).mockResolvedValue({
+      featureCompatibilityVersion: {
+        version: '6.0',
+        targetVersion: '7.0',
+      },
+    });
 
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
-    mongoBody(response).server.should.deepEqual({
+    expect(mongoBody(response).server).toEqual({
       version: '7.0.1',
       topology: 'sharded',
       fcv: { version: '6.0', targetVersion: '7.0', transitioning: true },
@@ -390,22 +400,27 @@ describe('Admin Mongo diagnostics', () => {
 
   it('recognises replica sets and FCV previous-version transitions', async () => {
     const admin = db.admin();
-    sinon.stub(db, 'admin').returns(admin);
-    const command = sinon.stub(admin, 'command');
-    command.withArgs({ buildInfo: 1 }).resolves({ version: '7.0.1' });
-    command.withArgs({ hello: 1 }).resolves({ setName: 'replica-set' });
-    command
-      .withArgs({ getParameter: 1, featureCompatibilityVersion: 1 })
-      .resolves({
-        featureCompatibilityVersion: {
-          version: '7.0',
-          previousVersion: '6.0',
-        },
-      });
+    stubMethod(db, 'admin').mockReturnValue(admin);
+    const command = stubMethod(admin, 'command');
+    whenCalledWith(command, { buildInfo: 1 }).mockResolvedValue({
+      version: '7.0.1',
+    });
+    whenCalledWith(command, { hello: 1 }).mockResolvedValue({
+      setName: 'replica-set',
+    });
+    whenCalledWith(command, {
+      getParameter: 1,
+      featureCompatibilityVersion: 1,
+    }).mockResolvedValue({
+      featureCompatibilityVersion: {
+        version: '7.0',
+        previousVersion: '6.0',
+      },
+    });
 
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
-    mongoBody(response).server.should.deepEqual({
+    expect(mongoBody(response).server).toEqual({
       version: '7.0.1',
       topology: 'replicaSet',
       fcv: { version: '7.0', targetVersion: null, transitioning: true },
@@ -413,37 +428,44 @@ describe('Admin Mongo diagnostics', () => {
   });
 
   it('uses isMaster on older servers and reports unavailable metadata independently', async () => {
-    sinon.stub(db, 'listCollections').returns({
+    stubMethod(db, 'listCollections').mockReturnValue({
       toArray: async () => [],
     } as never);
     const admin = db.admin();
-    sinon.stub(db, 'admin').returns(admin);
-    const command = sinon.stub(admin, 'command');
-    command.withArgs({ buildInfo: 1 }).rejects(new Error('unavailable'));
-    command.withArgs({ hello: 1 }).rejects(new Error('unknown command'));
-    command.withArgs({ isMaster: 1 }).resolves({});
-    command
-      .withArgs({ getParameter: 1, featureCompatibilityVersion: 1 })
-      .rejects(new Error('unavailable'));
+    stubMethod(db, 'admin').mockReturnValue(admin);
+    const command = stubMethod(admin, 'command');
+    whenCalledWith(command, { buildInfo: 1 }).mockRejectedValue(
+      new Error('unavailable'),
+    );
+    whenCalledWith(command, { hello: 1 }).mockRejectedValue(
+      new Error('unknown command'),
+    );
+    whenCalledWith(command, { isMaster: 1 }).mockResolvedValue({});
+    whenCalledWith(command, {
+      getParameter: 1,
+      featureCompatibilityVersion: 1,
+    }).mockRejectedValue(new Error('unavailable'));
 
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
-    mongoBody(response).server.should.deepEqual({
+    expect(mongoBody(response).server).toEqual({
       version: null,
       topology: 'standalone',
       fcv: null,
     });
-    mongoBody(response).collections[0]!.status.should.equal('missing');
+    expect(mongoBody(response).collections[0]!.status).toBe('missing');
     assert.deepEqual(mongoBody(response).jobs, []);
   });
 
   it('reports unavailable topology when both hello commands fail', async () => {
     const admin = db.admin();
-    sinon.stub(db, 'admin').returns(admin);
-    const command = sinon
-      .stub(admin, 'command')
-      .rejects(new Error('Unavailable'));
-    command.withArgs({ buildInfo: 1 }).resolves({ version: '7.0.1' });
+    stubMethod(db, 'admin').mockReturnValue(admin);
+    const command = stubMethod(admin, 'command').mockRejectedValue(
+      new Error('Unavailable'),
+    );
+    whenCalledWith(command, { buildInfo: 1 }).mockResolvedValue({
+      version: '7.0.1',
+    });
 
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
@@ -455,16 +477,15 @@ describe('Admin Mongo diagnostics', () => {
   });
 
   it('sums shard storage and reads reusable space from older WiredTiger stats', async () => {
-    const list = sinon.stub(db, 'listCollections').returns({
+    const list = stubMethod(db, 'listCollections').mockReturnValue({
       toArray: async () => [
         { name: 'agendaJobs' },
         { name: 'agendaJobsArchived' },
       ],
     } as never);
-    const aggregate = sinon.spy();
-    const collection = sinon
-      .stub(db, 'collection')
-      .callsFake((name: string) => {
+    const aggregate = vi.fn();
+    const collection = stubMethod(db, 'collection').mockImplementation(
+      (name: string) => {
         const rows =
           name === 'agendaJobs'
             ? [
@@ -520,16 +541,22 @@ describe('Admin Mongo diagnostics', () => {
             return { toArray: async () => rows };
           },
         } as never;
-      });
+      },
+    );
     const admin = db.admin();
-    sinon.stub(db, 'admin').returns(admin);
-    const command = sinon.stub(admin, 'command');
-    command.withArgs({ buildInfo: 1 }).resolves({ version: '4.4.29' });
-    command.withArgs({ hello: 1 }).rejects(new Error('unknown command'));
-    command.withArgs({ isMaster: 1 }).resolves({});
-    command
-      .withArgs({ getParameter: 1, featureCompatibilityVersion: 1 })
-      .resolves({ featureCompatibilityVersion: { version: '4.4' } });
+    stubMethod(db, 'admin').mockReturnValue(admin);
+    const command = stubMethod(admin, 'command');
+    whenCalledWith(command, { buildInfo: 1 }).mockResolvedValue({
+      version: '4.4.29',
+    });
+    whenCalledWith(command, { hello: 1 }).mockRejectedValue(
+      new Error('unknown command'),
+    );
+    whenCalledWith(command, { isMaster: 1 }).mockResolvedValue({});
+    whenCalledWith(command, {
+      getParameter: 1,
+      featureCompatibilityVersion: 1,
+    }).mockResolvedValue({ featureCompatibilityVersion: { version: '4.4' } });
 
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
@@ -539,7 +566,7 @@ describe('Admin Mongo diagnostics', () => {
       targetVersion: null,
       transitioning: false,
     });
-    body.collections[0]!.should.deepEqual({
+    expect(body.collections[0]!).toEqual({
       name: 'agendaJobs',
       status: 'available',
       count: 7,
@@ -555,20 +582,18 @@ describe('Admin Mongo diagnostics', () => {
       indexBytes: 6,
       reusableBytes: null,
     });
-    sinon.assert.calledWithExactly(
-      list,
+    expect(list).toHaveBeenCalledWith(
       { name: { $in: ['agendaJobs', 'agendaJobsArchived'] } },
       { nameOnly: true, maxTimeMS: 5_000 },
     );
     for (const name of ['agendaJobs', 'agendaJobsArchived']) {
-      sinon.assert.calledWithExactly(
-        aggregate,
+      expect(aggregate).toHaveBeenCalledWith(
         name,
         [{ $collStats: { storageStats: {} } }],
         { maxTimeMS: 5_000 },
       );
     }
-    sinon.assert.calledWithExactly(aggregate, 'agendaJobs', sinon.match.array, {
+    expect(aggregate).toHaveBeenCalledWith('agendaJobs', expect.any(Array), {
       maxTimeMS: 15_000,
       allowDiskUse: false,
     });
@@ -578,20 +603,20 @@ describe('Admin Mongo diagnostics', () => {
       { isMaster: 1 },
       { getParameter: 1, featureCompatibilityVersion: 1 },
     ]) {
-      sinon.assert.calledWithExactly(command, request, { timeoutMS: 5_000 });
+      expect(command).toHaveBeenCalledWith(request, { timeoutMS: 5_000 });
     }
-    collection.callCount.should.equal(7);
+    expect(collection.mock.calls.length).toBe(7);
     assert.equal(body.history, null);
   });
 
   it('marks storage and job counts unavailable when their reads fail', async () => {
-    sinon.stub(db, 'listCollections').returns({
+    stubMethod(db, 'listCollections').mockReturnValue({
       toArray: async () => [
         { name: 'agendaJobs' },
         { name: 'agendaJobsArchived' },
       ],
     } as never);
-    sinon.stub(db, 'collection').callsFake(
+    stubMethod(db, 'collection').mockImplementation(
       () =>
         ({
           aggregate: () => ({
@@ -602,32 +627,42 @@ describe('Admin Mongo diagnostics', () => {
         }) as never,
     );
     const admin = db.admin();
-    sinon.stub(db, 'admin').returns(admin);
-    const command = sinon.stub(admin, 'command');
-    command.withArgs({ buildInfo: 1 }).resolves({ version: '7.0.1' });
-    command.withArgs({ hello: 1 }).resolves({});
-    command
-      .withArgs({ getParameter: 1, featureCompatibilityVersion: 1 })
-      .resolves({ featureCompatibilityVersion: { version: '7.0' } });
+    stubMethod(db, 'admin').mockReturnValue(admin);
+    const command = stubMethod(admin, 'command');
+    whenCalledWith(command, { buildInfo: 1 }).mockResolvedValue({
+      version: '7.0.1',
+    });
+    whenCalledWith(command, { hello: 1 }).mockResolvedValue({});
+    whenCalledWith(command, {
+      getParameter: 1,
+      featureCompatibilityVersion: 1,
+    }).mockResolvedValue({ featureCompatibilityVersion: { version: '7.0' } });
 
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
-    mongoBody(response)
-      .collections.every(item => item.status === 'unavailable')
-      .should.equal(true);
+    expect(
+      mongoBody(response).collections.every(
+        item => item.status === 'unavailable',
+      ),
+    ).toBe(true);
     assert.equal(mongoBody(response).jobs, null);
   });
 
   it('keeps server metadata when Agenda collection discovery fails', async () => {
-    sinon.stub(db, 'listCollections').throws(new Error('unavailable'));
+    stubMethod(db, 'listCollections').mockThrow(new Error('unavailable'));
     const admin = db.admin();
-    sinon.stub(db, 'admin').returns(admin);
-    const command = sinon.stub(admin, 'command');
-    command.withArgs({ buildInfo: 1 }).resolves({ version: '7.0.1' });
-    command.withArgs({ hello: 1 }).resolves({ setName: 'replica-set' });
-    command
-      .withArgs({ getParameter: 1, featureCompatibilityVersion: 1 })
-      .resolves({ featureCompatibilityVersion: { version: '7.0' } });
+    stubMethod(db, 'admin').mockReturnValue(admin);
+    const command = stubMethod(admin, 'command');
+    whenCalledWith(command, { buildInfo: 1 }).mockResolvedValue({
+      version: '7.0.1',
+    });
+    whenCalledWith(command, { hello: 1 }).mockResolvedValue({
+      setName: 'replica-set',
+    });
+    whenCalledWith(command, {
+      getParameter: 1,
+      featureCompatibilityVersion: 1,
+    }).mockResolvedValue({ featureCompatibilityVersion: { version: '7.0' } });
 
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
@@ -647,17 +682,19 @@ describe('Admin Mongo diagnostics', () => {
         },
       ],
     });
-    mongoBody(response)
-      .collections.every(item => item.status === 'unavailable')
-      .should.equal(true);
+    expect(
+      mongoBody(response).collections.every(
+        item => item.status === 'unavailable',
+      ),
+    ).toBe(true);
     assert.equal(mongoBody(response).jobs, null);
   });
 
   it('returns unavailable when the database connection is absent', async () => {
-    sinon.stub(mongoose.connection, 'db').value(undefined);
+    overrideProperty(mongoose.connection, 'db', undefined);
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
-    response.statusCode.should.equal(503);
+    expect(response.statusCode).toBe(503);
     assert.deepEqual(response.body, {
       message: 'MongoDB diagnostics are unavailable.',
     });

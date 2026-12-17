@@ -1,30 +1,30 @@
+import { expect } from 'vitest';
 import signupSafety from './../../../server/services/signup-safety.server.service.mts';
-import 'should';
 
 describe('Signup safety service', () => {
   it('matches each configured keyword case-insensitively', () => {
-    signupSafety
-      .matchSignupProfile({
+    expect(
+      signupSafety.matchSignupProfile({
         firstName: 'TrustRoots',
         lastName: 'System',
         displayName: 'Support volunteer',
         username: 'ordinary-member',
-      })
-      .should.deepEqual(['support', 'system', 'trustroots']);
+      }),
+    ).toEqual(['support', 'system', 'trustroots']);
   });
 
   it('does not inspect passwords or flag unrelated identifying text', () => {
-    signupSafety
-      .matchSignupProfile({
+    expect(
+      signupSafety.matchSignupProfile({
         firstName: 'Mira',
         lastName: 'Example',
         displayName: 'Mira Example',
         username: 'mira-example',
         password: 'trustroots',
-      })
-      .should.deepEqual([]);
-    signupSafety
-      .matchSignupProfile({ firstName: 'Sup', lastName: 'port' })
-      .should.deepEqual([]);
+      }),
+    ).toEqual([]);
+    expect(
+      signupSafety.matchSignupProfile({ firstName: 'Sup', lastName: 'port' }),
+    ).toEqual([]);
   });
 });

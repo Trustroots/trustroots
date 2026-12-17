@@ -1,10 +1,10 @@
+import { expect } from 'vitest';
 import { removePendingContacts } from '../../../../layers/server/user-account.mts';
 import type { RemovePendingContacts } from '../../server/services/user-contacts.server.contract.mts';
 import importedDependency0 from './../../../core/server/services/error.server.service.mts';
 import mongoose from 'mongoose';
 import mockModule from './../../../../testutils/server/mock-module.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import 'should';
 /**
  * Unit tests for the user block controller.
  *
@@ -86,8 +86,8 @@ async function call(
 }
 
 const errorLog = (logged: unknown[][]) => {
-  logged.at(-1)![0]!.should.equal('error');
-  logged.at(-1)![1]!.should.be.instanceOf(Error);
+  expect(logged.at(-1)![0]!).toBe('error');
+  expect(logged.at(-1)![1]!).toBeInstanceOf(Error);
   return logged.slice(0, -1);
 };
 
@@ -105,23 +105,23 @@ describe('User block controller unit tests', () => {
       user: { _id: user._id },
     });
 
-    response[0]!.should.equal(200);
-    JSON.parse(JSON.stringify(response[1])).should.eql([
+    expect(response[0]!).toBe(200);
+    expect(JSON.parse(JSON.stringify(response[1]))).toEqual([
       {
         _id: blocked._id.toString(),
         username: blocked.username,
         displayName: blocked.displayName,
       },
     ]);
-    logged.should.eql([]);
+    expect(logged).toEqual([]);
   });
 
   it('responds with 400 and logs when the blocked list lookup fails', async () => {
     const { response, logged } = await call('getBlockedUsers', {
       user: { _id: missingId },
     });
-    response.should.eql([400, failed]);
-    errorLog(logged).should.eql([]);
+    expect(response).toEqual([400, failed]);
+    expect(errorLog(logged)).toEqual([]);
   });
 
   it('rejects a missing profile or blocking yourself', async () => {
@@ -130,7 +130,7 @@ describe('User block controller unit tests', () => {
       ['blockUser', { user: { _id: missingId }, profile: { _id: missingId } }],
       ['unblockUser', { user: { _id: missingId }, params: {} }],
     ] as Array<[keyof BlockController, BlockRequest]>) {
-      (await call(handler, req)).should.eql({
+      expect(await call(handler, req)).toEqual({
         response: [400, invalidId],
         logged: [],
       });
@@ -144,23 +144,22 @@ describe('User block controller unit tests', () => {
     const stored = async () =>
       (await User.findById(user._id))!.blocked.map(String);
 
-    (await call('blockUser', { user, profile })).should.eql({
+    expect(await call('blockUser', { user, profile })).toEqual({
       response: [200, `${target.username} added to block list.`],
       logged: [['info', `${user._id} blocking ${target._id}`]],
     });
-    (await stored()).should.eql([target._id.toString()]);
+    expect(await stored()).toEqual([target._id.toString()]);
 
-    (await call('unblockUser', { user, profile, params })).should.eql({
+    expect(await call('unblockUser', { user, profile, params })).toEqual({
       response: [200, message(`${target.username} removed from block list.`)],
       logged: [['info', `${user._id} unblocking requested-name:${target._id}`]],
     });
-    (await stored()).should.eql([]);
+    expect(await stored()).toEqual([]);
 
     // Nothing left to unblock: matched but not modified.
-    (await call('unblockUser', { user, profile, params })).response.should.eql([
-      404,
-      notFound,
-    ]);
+    expect(
+      (await call('unblockUser', { user, profile, params })).response,
+    ).toEqual([404, notFound]);
   });
 
   it('cancels pending contacts in both directions', async () => {
@@ -172,11 +171,11 @@ describe('User block controller unit tests', () => {
 
     const { response } = await call('blockUser', { user, profile: target });
 
-    response[0]!.should.equal(200);
+    expect(response[0]!).toBe(200);
     const remaining = await Contact.find({
       _id: { $in: pending.map(contact => contact._id) },
     });
-    remaining.length.should.equal(0);
+    expect(remaining.length).toBe(0);
   });
 
   it('preserves confirmed contacts and unrelated pending requests', async () => {
@@ -194,9 +193,9 @@ describe('User block controller unit tests', () => {
 
     const { response } = await call('blockUser', { user, profile: target });
 
-    response[0]!.should.equal(200);
-    (await Contact.findById(confirmed._id))!.confirmed.should.be.true();
-    (await Contact.findById(unrelated._id))!.confirmed.should.be.false();
+    expect(response[0]!).toBe(200);
+    expect((await Contact.findById(confirmed._id))!.confirmed).toBe(true);
+    expect((await Contact.findById(unrelated._id))!.confirmed).toBe(false);
   });
 
   it('reports a pending contact cleanup failure after recording the block', async () => {
@@ -210,25 +209,28 @@ describe('User block controller unit tests', () => {
       },
     );
 
-    response.should.eql([400, failed]);
-    logged.at(-1)![1]!.should.equal(failure);
-    (await User.findById(user._id))!.blocked
-      .map(String)
-      .should.eql([String(target._id)]);
+    expect(response).toEqual([400, failed]);
+    expect(logged.at(-1)![1]!).toBe(failure);
+    expect((await User.findById(user._id))!.blocked.map(String)).toEqual([
+      String(target._id),
+    ]);
   });
 
   it('responds with 404 when the logged in user no longer exists', async () => {
     const params = { username: 'someone' };
-    (
-      await call('blockUser', { user: { _id: missingId }, profile: other })
-    ).response.should.eql([404, notFound]);
-    (
-      await call('unblockUser', {
-        user: { _id: missingId },
-        profile: other,
-        params,
-      })
-    ).response.should.eql([404, notFound]);
+    expect(
+      (await call('blockUser', { user: { _id: missingId }, profile: other }))
+        .response,
+    ).toEqual([404, notFound]);
+    expect(
+      (
+        await call('unblockUser', {
+          user: { _id: missingId },
+          profile: other,
+          params,
+        })
+      ).response,
+    ).toEqual([404, notFound]);
   });
 
   it('responds with 400 and logs when the update throws', async () => {
@@ -240,8 +242,8 @@ describe('User block controller unit tests', () => {
         profile: other,
         params,
       });
-      response.should.eql([400, failed]);
-      errorLog(logged).length.should.equal(1);
+      expect(response).toEqual([400, failed]);
+      expect(errorLog(logged).length).toBe(1);
     }
   });
 });

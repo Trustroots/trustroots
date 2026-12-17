@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import importedDependency0 from './../../server/controllers/users.avatar.server.controller.mts';
 import fs from 'fs';
 import os from 'os';
@@ -7,7 +8,6 @@ import mockModule from './../../../../testutils/server/mock-module.mts';
 import config from './../../../../config/config.mts';
 import './../../server/models/user.server.model.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import 'should';
 /**
  * Unit tests for avatar controller guards and URL generation branches.
  *
@@ -176,7 +176,7 @@ describe('Avatar controller unit tests', () => {
     it('responds with 403 without a user', () => {
       const res = deferredResponse();
       avatarController.avatarUploadField({}, res, () => {});
-      [res.statusCode, res.body].should.eql([403, forbidden]);
+      expect([res.statusCode, res.body]).toEqual([403, forbidden]);
     });
 
     it('delegates authenticated uploads to the file upload service', async () => {
@@ -194,7 +194,7 @@ describe('Avatar controller unit tests', () => {
 
       controller.avatarUploadField(req, res, next);
 
-      uploadArgs.should.eql([
+      expect(uploadArgs).toEqual([
         ['image/gif', 'image/jpeg', 'image/jpg', 'image/png'],
         'avatar',
         req,
@@ -202,7 +202,7 @@ describe('Avatar controller unit tests', () => {
         next,
         config.maxAvatarUploadSize,
       ]);
-      uploadArgs[4]!.should.equal(next);
+      expect(uploadArgs[4]!).toBe(next);
     });
   });
 
@@ -220,7 +220,7 @@ describe('Avatar controller unit tests', () => {
       for (const [req, id, status, body] of cases) {
         const res = deferredResponse();
         await avatarController.userForAvatarByUserId(req, res, () => {}, id);
-        [res.statusCode, res.body].should.eql([status, body]);
+        expect([res.statusCode, res.body]).toEqual([status, body]);
       }
     });
 
@@ -248,21 +248,19 @@ describe('Avatar controller unit tests', () => {
         },
         target._id.toString(),
       );
-      nextCalled.should.be.true();
-      Object.keys(req.profile!.toObject())
-        .sort()
-        .should.eql([
-          '_id',
-          'avatarSource',
-          'avatarUploaded',
-          'avatarVersion',
-          'blocked',
-          'emailHash',
-          'public',
-          'roles',
-          'updated',
-        ]);
-      req.profile!._id.toString().should.equal(target._id.toString());
+      expect(nextCalled).toBe(true);
+      expect(Object.keys(req.profile!.toObject()).sort()).toEqual([
+        '_id',
+        'avatarSource',
+        'avatarUploaded',
+        'avatarVersion',
+        'blocked',
+        'emailHash',
+        'public',
+        'roles',
+        'updated',
+      ]);
+      expect(req.profile!._id.toString()).toBe(target._id.toString());
     });
   });
 
@@ -423,9 +421,9 @@ describe('Avatar controller unit tests', () => {
           config.https = originalHttps;
         }
         if (typeof expected === 'string') {
-          [res.statusCode, res.redirectUrl].should.eql([302, expected]);
+          expect([res.statusCode, res.redirectUrl]).toEqual([302, expected]);
         } else {
-          [res.statusCode, res.body].should.eql(expected);
+          expect([res.statusCode, res.body]).toEqual(expected);
         }
       });
     });
@@ -473,7 +471,7 @@ describe('Avatar controller unit tests', () => {
             return true;
           },
           removeAvatarVersion: async (directory: string, version: string) => {
-            directory.should.equal(avatarDirectory);
+            expect(directory).toBe(avatarDirectory);
             removed.push(version);
             if (c.removeFails) throw failure;
           },
@@ -507,7 +505,8 @@ describe('Avatar controller unit tests', () => {
       } finally {
         User.findById = originalFindById;
       }
-      if (lookups.length) lookups.should.eql([[user._id, 'avatarVersion']]);
+      if (lookups.length)
+        expect(lookups).toEqual([[user._id, 'avatarVersion']]);
       return {
         response: [res.statusCode, res.body],
         logged,
@@ -632,7 +631,7 @@ describe('Avatar controller unit tests', () => {
     ];
     cases.forEach(([name, uploadCase, expected]) => {
       it(name, async () => {
-        (await upload(uploadCase)).should.eql({
+        expect(await upload(uploadCase)).toEqual({
           response: uploaded,
           logged: [],
           removed: [],
@@ -671,15 +670,15 @@ describe('Avatar controller unit tests', () => {
         },
         res,
       );
-      job!.sourcePath.should.equal(sourcePath);
-      job!.userId.should.equal(userDoc._id);
+      expect(job!.sourcePath).toBe(sourcePath);
+      expect(job!.userId).toBe(userDoc._id);
       job!.callback(null, { version: NEW, avatarDirectory });
       await res.waitForResponse();
 
-      [res.statusCode, res.body].should.eql(uploaded);
-      (await User.findById(user._id))!.avatarVersion!.should.equal(NEW);
-      removed.should.eql([OLD]);
-      fs.existsSync(sourcePath).should.equal(false);
+      expect([res.statusCode, res.body]).toEqual(uploaded);
+      expect((await User.findById(user._id))!.avatarVersion!).toBe(NEW);
+      expect(removed).toEqual([OLD]);
+      expect(fs.existsSync(sourcePath)).toBe(false);
     });
   });
 });

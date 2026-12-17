@@ -1,9 +1,9 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import authController from './../../server/controllers/users.authentication.server.controller.mts';
 import passwordController from './../../server/controllers/users.password.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 import { deferredResponse } from '../../../../testutils/server/response.server.testutil.mts';
 /**
  * Authentication and password controller behaviour when the underlying
@@ -17,14 +17,14 @@ const User =
 
 describe('Authentication controller mongoose error handling', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
   it('signup responds with 400 and clears credentials when save rejects', async () => {
     const attemptedUsers: import('../../../../testutils/server/model-contracts.mts').UserModelDocument[] =
       [];
-    sinon.stub(User.prototype, 'save').callsFake(function (
+    stubMethod(User.prototype, 'save').mockImplementation(function (
       this: import('../../../../testutils/server/model-contracts.mts').UserModelDocument,
     ) {
       attemptedUsers.push(this);
@@ -48,15 +48,15 @@ describe('Authentication controller mongoose error handling', () => {
     );
     await res.waitForResponse();
 
-    res.statusCode.should.equal(400);
+    expect(res.statusCode).toBe(400);
     const savedUser = attemptedUsers[0];
     if (!savedUser) throw new Error('Expected a user save attempt');
-    (savedUser.password === undefined).should.be.true();
-    (savedUser.salt === undefined).should.be.true();
+    expect(savedUser.password === undefined).toBe(true);
+    expect(savedUser.salt === undefined).toBe(true);
   });
 
   it('signupValidation treats a rejecting username lookup as available', async () => {
-    sinon.stub(User, 'findOne').rejects(new Error('db down'));
+    stubMethod(User, 'findOne').mockRejectedValue(new Error('db down'));
 
     const res = deferredResponse();
     authController.signupValidation(
@@ -65,12 +65,12 @@ describe('Authentication controller mongoose error handling', () => {
     );
     await res.waitForResponse();
 
-    res.statusCode.should.equal(200);
-    should(res.body).deepEqual({ valid: true });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ valid: true });
   });
 
   it('validateEmailToken redirects to the invalid page when lookup rejects', async () => {
-    sinon.stub(User, 'findOne').rejects(new Error('db down'));
+    stubMethod(User, 'findOne').mockRejectedValue(new Error('db down'));
 
     const res = deferredResponse();
     authController.validateEmailToken(
@@ -79,25 +79,25 @@ describe('Authentication controller mongoose error handling', () => {
     );
     await res.waitForResponse();
 
-    should(res.redirectUrl).equal('/confirm-email-invalid');
+    expect(res.redirectUrl).toBe('/confirm-email-invalid');
   });
 
   it('confirmEmail responds with 400 when lookup rejects', async () => {
-    sinon.stub(User, 'findOne').rejects(new Error('db down'));
+    stubMethod(User, 'findOne').mockRejectedValue(new Error('db down'));
 
     const res = deferredResponse();
     authController.confirmEmail({ params: { token: 'token' } } as never, res);
     await res.waitForResponse();
 
-    res.statusCode.should.equal(400);
-    should(res.body).have.property(
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toHaveProperty(
       'message',
       'Email confirm token is invalid or has expired.',
     );
   });
 
   it('validateResetToken redirects to the invalid page when lookup rejects', async () => {
-    sinon.stub(User, 'findOne').rejects(new Error('db down'));
+    stubMethod(User, 'findOne').mockRejectedValue(new Error('db down'));
 
     const res = deferredResponse();
     passwordController.validateResetToken(
@@ -106,6 +106,6 @@ describe('Authentication controller mongoose error handling', () => {
     );
     await res.waitForResponse();
 
-    should(res.redirectUrl).equal('/password/reset/invalid');
+    expect(res.redirectUrl).toBe('/password/reset/invalid');
   });
 });

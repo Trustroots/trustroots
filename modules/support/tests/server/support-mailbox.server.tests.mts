@@ -1,7 +1,11 @@
+import { expect, vi, type Mock } from 'vitest';
+import {
+  matchesCalls,
+  stubMethod,
+} from '../../../../testutils/server/mocks.mts';
 import { Readable } from 'node:stream';
 import assert from 'node:assert/strict';
 import mongoose, { type Types } from 'mongoose';
-import sinon from 'sinon';
 import config from '../../../../config/config.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import {
@@ -154,38 +158,42 @@ function enableMailbox(
   };
   let cursorUpdates = 0;
   let lockOptions: unknown;
-  sinon.stub(ImapFlowClass.prototype, 'connect').resolves();
-  const getMailboxLock = sinon
-    .stub(ImapFlowClass.prototype, 'getMailboxLock')
-    .callsFake(function (
-      this: InstanceType<typeof ImapFlowClass>,
-      _mailbox,
-      lock,
-    ) {
-      lockOptions = lock;
-      if (options.openedMailbox !== false) {
-        Object.assign(this, {
-          mailbox: {
-            uidValidity: options.uidValidity ?? '42',
-            uidNext: options.uidNext ?? 12,
-          },
-        });
-      }
-      return Promise.resolve({ path: 'INBOX', release() {} });
-    });
-  const logout = sinon
-    .stub(ImapFlowClass.prototype, 'logout')
-    .callsFake(async () => {
-      if (options.logoutError) throw options.logoutError;
-    });
-  const deleteMessages = sinon
-    .stub(ImapFlowClass.prototype, 'messageDelete')
-    .resolves(true);
-  const addFlags = sinon
-    .stub(ImapFlowClass.prototype, 'messageFlagsAdd')
-    .resolves(true);
+  stubMethod(ImapFlowClass.prototype, 'connect').mockResolvedValue(undefined);
+  const getMailboxLock = stubMethod(
+    ImapFlowClass.prototype,
+    'getMailboxLock',
+  ).mockImplementation(function (
+    this: InstanceType<typeof ImapFlowClass>,
+    _mailbox,
+    lock,
+  ) {
+    lockOptions = lock;
+    if (options.openedMailbox !== false) {
+      Object.assign(this, {
+        mailbox: {
+          uidValidity: options.uidValidity ?? '42',
+          uidNext: options.uidNext ?? 12,
+        },
+      });
+    }
+    return Promise.resolve({ path: 'INBOX', release() {} });
+  });
+  const logout = stubMethod(
+    ImapFlowClass.prototype,
+    'logout',
+  ).mockImplementation(async () => {
+    if (options.logoutError) throw options.logoutError;
+  });
+  const deleteMessages = stubMethod(
+    ImapFlowClass.prototype,
+    'messageDelete',
+  ).mockResolvedValue(true);
+  const addFlags = stubMethod(
+    ImapFlowClass.prototype,
+    'messageFlagsAdd',
+  ).mockResolvedValue(true);
   let fetchActive = false;
-  sinon.stub(ImapFlowClass.prototype, 'fetch').callsFake(() => {
+  stubMethod(ImapFlowClass.prototype, 'fetch').mockImplementation(() => {
     const values = options.fetched || [];
     return (async function* () {
       fetchActive = true;
@@ -196,12 +204,12 @@ function enableMailbox(
       }
     })() as never;
   });
-  const download = sinon.stub(ImapFlowClass.prototype, 'download');
-  if (options.downloadError) download.rejects(options.downloadError);
-  else if (options.noDownloadContent) download.resolves({} as never);
+  const download = stubMethod(ImapFlowClass.prototype, 'download');
+  if (options.downloadError) download.mockRejectedValue(options.downloadError);
+  else if (options.noDownloadContent) download.mockResolvedValue({} as never);
   else {
     let sourceIndex = 0;
-    download.callsFake(async () => {
+    download.mockImplementation(async () => {
       assert.equal(fetchActive, false, 'downloads must follow FETCH iteration');
       await options.downloadGate;
       return {
@@ -213,7 +221,7 @@ function enableMailbox(
   }
   if (options.failCursorOnNextUpdate) {
     const originalUpdate = Cursor.updateOne.bind(Cursor);
-    sinon.stub(Cursor, 'updateOne').callsFake((...args: unknown[]) => {
+    stubMethod(Cursor, 'updateOne').mockImplementation((...args: unknown[]) => {
       cursorUpdates++;
       if (cursorUpdates > 0) throw new Error('synthetic cursor failure');
       return originalUpdate(...(args as Parameters<typeof Cursor.updateOne>));
@@ -226,7 +234,7 @@ function enableMailbox(
     logout,
     lockOptions: () => lockOptions,
     client: () =>
-      getMailboxLock.thisValues[0] as InstanceType<typeof ImapFlowClass>,
+      getMailboxLock.mock.contexts[0] as InstanceType<typeof ImapFlowClass>,
   };
 }
 
@@ -252,7 +260,7 @@ describe('support mailbox polling', () => {
   });
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox = {
       ...ORIGINAL_INBOX,
       imap: { ...ORIGINAL_INBOX.imap },
@@ -261,10 +269,10 @@ describe('support mailbox polling', () => {
   });
 
   it('does not connect when disabled and rejects incomplete credentials', async () => {
-    const disabled = sinon.stub(ImapFlowClass.prototype, 'connect');
+    const disabled = stubMethod(ImapFlowClass.prototype, 'connect');
     await poll();
-    assert.equal(disabled.called, false);
-    sinon.restore();
+    assert.equal(disabled.mock.calls.length > 0, false);
+    vi.restoreAllMocks();
     config.supportInbox = {
       ...ORIGINAL_INBOX,
       enabled: true,
@@ -276,15 +284,15 @@ describe('support mailbox polling', () => {
   it('refuses to poll an insecure mailbox connection', async () => {
     const insecure = enableMailbox({ secure: false });
     await assert.rejects(poll(), /requires TLS/);
-    assert.equal(insecure.logout.called, false);
+    assert.equal(insecure.logout.mock.calls.length > 0, false);
   });
 
   it('sets a read-only cutover at the current mailbox end on first activation', async () => {
     const mailbox = enableMailbox({ uidValidity: '', uidNext: 0 });
     await poll();
     assert.deepEqual(mailbox.lockOptions(), { readOnly: true });
-    assert.equal(mailbox.deleteMessages.called, false);
-    assert.equal(mailbox.addFlags.called, false);
+    assert.equal(mailbox.deleteMessages.mock.calls.length > 0, false);
+    assert.equal(mailbox.addFlags.mock.calls.length > 0, false);
     const cutover = await Cursor.findById('support-inbox').lean();
     assert.equal(cutover?.uidValidity, 'unknown');
     assert.equal(cutover?.lastUid, 0);
@@ -294,13 +302,15 @@ describe('support mailbox polling', () => {
   it('reports an IMAP error emitted during initial cutover logout', async () => {
     const mailboxError = new Error('synthetic cutover connection failure');
     const mailbox = enableMailbox({ uidNext: 20 });
-    sinon.stub(ImapFlowClass.prototype, 'close').callsFake(() => undefined);
-    mailbox.logout.callsFake(async () => {
+    stubMethod(ImapFlowClass.prototype, 'close').mockImplementation(
+      () => undefined,
+    );
+    mailbox.logout.mockImplementation(async () => {
       void mailbox.client()?.emit('error', mailboxError);
     });
 
     await assert.rejects(poll(), error => error === mailboxError);
-    assert.equal(mailbox.logout.callCount, 2);
+    assert.equal(mailbox.logout.mock.calls.length, 2);
     const cursor = await Cursor.findById('support-inbox').lean();
     assert.equal(cursor?.lastUid, 19);
   });
@@ -329,15 +339,15 @@ describe('support mailbox polling', () => {
     const logoutError = new Error('synthetic logout failure');
     const mailbox = enableMailbox({ logoutError });
     await assert.rejects(poll(), /synthetic logout failure/);
-    assert.equal(mailbox.logout.callCount, 2);
+    assert.equal(mailbox.logout.mock.calls.length, 2);
   });
 
   it('releases the read-only lock when mailbox selection or message download fails', async () => {
     const unopened = enableMailbox({ openedMailbox: false });
     await assert.rejects(poll(), /could not be opened/);
-    assert.equal(unopened.logout.calledOnce, true);
+    assert.equal(unopened.logout.mock.calls.length === 1, true);
 
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox = {
       ...ORIGINAL_INBOX,
       enabled: true,
@@ -360,7 +370,7 @@ describe('support mailbox polling', () => {
     await assert.rejects(poll(), /message not found/);
     assert.equal((await Cursor.findById('support-inbox').lean())?.lastUid, 10);
 
-    sinon.restore();
+    vi.restoreAllMocks();
     const codedError = Object.assign(new Error('synthetic network failure'), {
       code: 'FICTIONAL_CODE',
     });
@@ -369,7 +379,7 @@ describe('support mailbox polling', () => {
       downloadError: codedError,
     });
     await assert.rejects(poll(), /synthetic network failure/);
-    assert.equal(codedFailure.logout.callCount, 1);
+    assert.equal(codedFailure.logout.mock.calls.length, 1);
   });
 
   it('skips old UIDs and honours the per-poll message bound', async () => {
@@ -396,7 +406,7 @@ describe('support mailbox polling', () => {
     await poll();
     assert.equal(await SupportRequest.countDocuments(), 1);
     assert.equal((await Cursor.findById('support-inbox').lean())?.lastUid, 11);
-    assert.equal(mailbox.download.callCount, 1);
+    assert.equal(mailbox.download.mock.calls.length, 1);
   });
 
   it('renews the Agenda job lock after each processed message', async () => {
@@ -418,9 +428,9 @@ describe('support mailbox polling', () => {
         }),
       ],
     });
-    const touch = sinon.spy(async () => undefined);
+    const touch = vi.fn(async () => undefined);
     await poll(touch);
-    assert.equal(touch.callCount, 2);
+    assert.equal(touch.mock.calls.length, 2);
     assert.equal((await Cursor.findById('support-inbox').lean())?.lastUid, 12);
   });
 
@@ -450,9 +460,9 @@ describe('support mailbox polling', () => {
       '2025-02-01T00:00:00.000Z',
     );
     assert.equal((await Cursor.findById('support-inbox').lean())?.lastUid, 11);
-    assert.equal(mailbox.download.calledOnce, true);
-    assert.equal(mailbox.deleteMessages.called, false);
-    assert.equal(mailbox.addFlags.called, false);
+    assert.equal(mailbox.download.mock.calls.length === 1, true);
+    assert.equal(mailbox.deleteMessages.mock.calls.length > 0, false);
+    assert.equal(mailbox.addFlags.mock.calls.length > 0, false);
   });
 
   it('truncates stored text at its byte limit without splitting a Unicode character', async () => {
@@ -754,7 +764,7 @@ describe('support mailbox polling', () => {
     assert.equal(reopened?.status, 'open');
     assert.equal(reopened?.statusRevision, 1);
 
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox = {
       ...ORIGINAL_INBOX,
       enabled: true,
@@ -839,7 +849,7 @@ describe('support mailbox polling', () => {
     }).lean();
     assert.equal(unlinked?.email, 'visitor@example.org');
 
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox = {
       ...ORIGINAL_INBOX,
       enabled: true,
@@ -957,7 +967,7 @@ describe('support mailbox polling', () => {
     );
     assert.equal(await SupportRequest.countDocuments(), 1);
 
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox = {
       ...ORIGINAL_INBOX,
       enabled: true,
@@ -1125,7 +1135,7 @@ describe('support mailbox polling', () => {
     assert.equal((await Cursor.findById('support-inbox').lean())?.lastUid, 12);
 
     await Cursor.updateOne({ _id: 'support-inbox' }, { $set: { lastUid: 10 } });
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox = {
       ...ORIGINAL_INBOX,
       enabled: true,
@@ -1173,8 +1183,10 @@ describe('support mailbox polling', () => {
       { code: 'FICTIONAL_IMAP_ERROR' },
     );
     const mailbox = enableMailbox({ fetched: [fetchedItem()] });
-    sinon.stub(ImapFlowClass.prototype, 'close').callsFake(() => undefined);
-    mailbox.download.callsFake(async () => {
+    stubMethod(ImapFlowClass.prototype, 'close').mockImplementation(
+      () => undefined,
+    );
+    mailbox.download.mockImplementation(async () => {
       void mailbox.client()?.emit('error', mailboxError);
       return {
         content: Readable.from([mimeMail()]),
@@ -1183,7 +1195,7 @@ describe('support mailbox polling', () => {
 
     await assert.rejects(poll(), error => error === mailboxError);
     assert.ok(mailbox.client());
-    assert.equal(mailbox.logout.called, true);
+    assert.equal(mailbox.logout.mock.calls.length > 0, true);
     assert.equal((await Cursor.findById('support-inbox').lean())?.lastUid, 10);
     assert.equal(await SupportRequest.countDocuments(), 0);
   });
@@ -1397,9 +1409,9 @@ describe('support mailbox polling', () => {
         },
       ],
     );
-    assert.equal(mailbox.download.called, false);
+    assert.equal(mailbox.download.mock.calls.length > 0, false);
 
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox = {
       ...ORIGINAL_INBOX,
       enabled: true,
@@ -1458,7 +1470,7 @@ describe('support mailbox polling', () => {
       false,
     );
 
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox = {
       ...ORIGINAL_INBOX,
       enabled: true,
@@ -1485,7 +1497,7 @@ describe('support mailbox polling', () => {
     });
     await poll();
     assert.equal(await SupportRequest.countDocuments(), 2);
-    assert.equal(noMetadata.download.called, false);
+    assert.equal(noMetadata.download.mock.calls.length > 0, false);
   });
 
   it('does not advance the cursor when persistence fails, then recovers on replay', async () => {
@@ -1504,7 +1516,7 @@ describe('support mailbox polling', () => {
     await assert.rejects(poll(), /synthetic cursor failure/);
     assert.equal((await Cursor.findById('support-inbox').lean())?.lastUid, 10);
 
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox = {
       ...ORIGINAL_INBOX,
       enabled: true,
@@ -1554,9 +1566,9 @@ describe('support mailbox polling', () => {
       }),
     };
     enableMailbox(options);
-    sinon
-      .stub(SupportRequest, 'updateOne')
-      .rejects(new Error('synthetic update failure'));
+    stubMethod(SupportRequest, 'updateOne').mockRejectedValue(
+      new Error('synthetic update failure'),
+    );
     await assert.rejects(poll(), /synthetic update failure/);
     assert.equal(
       await SupportMessage.countDocuments({ request: request._id }),
@@ -1564,7 +1576,7 @@ describe('support mailbox polling', () => {
     );
     assert.equal((await Cursor.findById('support-inbox').lean())?.lastUid, 10);
 
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox = {
       ...ORIGINAL_INBOX,
       enabled: true,
@@ -1593,7 +1605,7 @@ describe('support mailbox polling', () => {
     assert.equal((await Cursor.findById('support-inbox').lean())?.lastUid, 11);
 
     await Cursor.updateOne({ _id: 'support-inbox' }, { $set: { lastUid: 10 } });
-    sinon.restore();
+    vi.restoreAllMocks();
     enableMailbox(options);
     await poll();
     assert.equal(
@@ -1683,7 +1695,7 @@ describe('support mailbox polling', () => {
       JSON.stringify(await SupportRequest.find().lean()),
     );
     assert.equal((await Cursor.findById('support-inbox').lean())?.lastUid, 13);
-    assert.equal(mailbox.download.callCount, 2);
+    assert.equal(mailbox.download.mock.calls.length, 2);
   });
 
   it('marks a known accepted outbound message failed and reopens its pending request on a DSN', async () => {
@@ -1818,9 +1830,9 @@ describe('support mailbox polling', () => {
       requestRevision: 3,
       acceptedAt: new Date('2025-01-10T00:00:00.000Z'),
     } as never)) as unknown as MessageFixture;
-    sinon
-      .stub(SupportMessage, 'updateOne')
-      .resolves({ modifiedCount: 0 } as never);
+    stubMethod(SupportMessage, 'updateOne').mockResolvedValue({
+      modifiedCount: 0,
+    } as never);
     enableMailbox({
       fetched: [
         fetchedItem({
@@ -2005,37 +2017,47 @@ describe('support mailbox job mutation hardening', () => {
         fromAddress: options.fromAddress,
       }),
     };
-    const release = sinon.spy();
-    const connect = sinon.stub(ImapFlowClass.prototype, 'connect').resolves();
-    const getMailboxLock = sinon
-      .stub(ImapFlowClass.prototype, 'getMailboxLock')
-      .callsFake(function (this: InstanceType<typeof ImapFlowClass>) {
-        Object.assign(this, {
-          mailbox: {
-            uidValidity: options.uidValidity ?? '42',
-            uidNext: options.uidNext ?? 12,
-          },
-        });
-        return Promise.resolve({ path: 'INBOX', release });
+    const release = vi.fn();
+    const connect = stubMethod(
+      ImapFlowClass.prototype,
+      'connect',
+    ).mockResolvedValue(undefined);
+    const getMailboxLock = stubMethod(
+      ImapFlowClass.prototype,
+      'getMailboxLock',
+    ).mockImplementation(function (this: InstanceType<typeof ImapFlowClass>) {
+      Object.assign(this, {
+        mailbox: {
+          uidValidity: options.uidValidity ?? '42',
+          uidNext: options.uidNext ?? 12,
+        },
       });
-    const logout = sinon.stub(ImapFlowClass.prototype, 'logout').resolves();
-    const close = sinon
-      .stub(ImapFlowClass.prototype, 'close')
-      .callsFake(() => undefined);
-    const fetch = sinon.stub(ImapFlowClass.prototype, 'fetch').callsFake((() =>
+      return Promise.resolve({ path: 'INBOX', release });
+    });
+    const logout = stubMethod(
+      ImapFlowClass.prototype,
+      'logout',
+    ).mockResolvedValue(undefined);
+    const close = stubMethod(
+      ImapFlowClass.prototype,
+      'close',
+    ).mockImplementation(() => undefined);
+    const fetch = stubMethod(
+      ImapFlowClass.prototype,
+      'fetch',
+    ).mockImplementation((() =>
       options.fetchGenerator
         ? options.fetchGenerator()
         : (async function* () {
             for (const value of options.fetched ?? []) yield value;
           })()) as never);
     let sourceIndex = 0;
-    const download = sinon
-      .stub(ImapFlowClass.prototype, 'download')
-      .callsFake((async () => ({
-        content: Readable.from([
-          options.sources?.[sourceIndex++] ?? mimeMail(),
-        ]),
-      })) as never);
+    const download = stubMethod(
+      ImapFlowClass.prototype,
+      'download',
+    ).mockImplementation((async () => ({
+      content: Readable.from([options.sources?.[sourceIndex++] ?? mimeMail()]),
+    })) as never);
     return {
       release,
       connect,
@@ -2044,22 +2066,21 @@ describe('support mailbox job mutation hardening', () => {
       fetch,
       download,
       client: () =>
-        getMailboxLock.thisValues[0] as InstanceType<typeof ImapFlowClass>,
+        getMailboxLock.mock.contexts[0] as InstanceType<typeof ImapFlowClass>,
     };
   }
 
   function stubLog() {
-    return sinon.stub(winston, 'log') as unknown as sinon.SinonStub<
-      unknown[],
-      unknown
+    return stubMethod(winston, 'log') as unknown as Mock<
+      (...args: unknown[]) => unknown
     >;
   }
 
   function loggedCompleted(
     log: ReturnType<typeof stubLog>,
-    details: unknown = sinon.match.any,
+    details: unknown = expect.anything(),
   ) {
-    return log.calledWith('info', COMPLETED, details);
+    return matchesCalls(log, 'calledWith', ['info', COMPLETED, details]);
   }
 
   function pollFailsWith(error: Error, touch?: () => Promise<void>) {
@@ -2132,7 +2153,7 @@ describe('support mailbox job mutation hardening', () => {
   });
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox = {
       ...ORIGINAL_INBOX,
       imap: { ...ORIGINAL_INBOX.imap },
@@ -2274,14 +2295,14 @@ describe('support mailbox job mutation hardening', () => {
         };
         await poll();
       }
-      assert.equal(mock.connect.called, false);
+      assert.equal(mock.connect.mock.calls.length > 0, false);
     });
 
     for (const field of ['host', 'user', 'password']) {
       it(`rejects a mailbox configuration with only the ${field} missing`, async () => {
         const mock = mockMailbox({ imap: { [field]: '' } });
         await assert.rejects(poll(), /configuration is incomplete/);
-        assert.equal(mock.connect.called, false);
+        assert.equal(mock.connect.mock.calls.length > 0, false);
       });
     }
 
@@ -2289,33 +2310,39 @@ describe('support mailbox job mutation hardening', () => {
       await seedCursor();
       const error = new Error('synthetic IMAP failure');
       const mock = mockMailbox({ fetched: [item()] });
-      mock.download.callsFake((async () => {
+      mock.download.mockImplementation((async () => {
         void mock.client().emit('error', error);
         return { content: Readable.from([mimeMail()]) };
       }) as never);
       await pollFailsWith(error);
-      assert.equal(mock.close.callCount, 1);
+      assert.equal(mock.close.mock.calls.length, 1);
       assert.equal(await SupportRequest.countDocuments(), 0);
     });
 
     it('releases the mailbox lock before logging out', async () => {
       const first = mockMailbox();
       await poll();
-      assert.equal(first.release.called, true);
-      assert.ok(first.release.firstCall.calledBefore(first.logout.firstCall));
+      assert.equal(first.release.mock.calls.length > 0, true);
+      assert.ok(
+        first.release.mock.invocationCallOrder[0] <
+          first.logout.mock.invocationCallOrder[0],
+      );
       assert.equal(await Cursor.countDocuments(), 1);
 
-      sinon.restore();
+      vi.restoreAllMocks();
       const second = mockMailbox();
       await poll();
-      assert.ok(second.release.firstCall.calledBefore(second.logout.firstCall));
+      assert.ok(
+        second.release.mock.invocationCallOrder[0] <
+          second.logout.mock.invocationCallOrder[0],
+      );
     });
 
     it('fails the poll when the client reports an error while logging out', async () => {
       await seedCursor();
       const error = new Error('synthetic logout failure');
       const mock = mockMailbox();
-      mock.logout.callsFake((async () => {
+      mock.logout.mockImplementation((async () => {
         void mock.client().emit('error', error);
       }) as never);
       await pollFailsWith(error);
@@ -2327,7 +2354,7 @@ describe('support mailbox job mutation hardening', () => {
       const realClearInterval = global.clearInterval;
       const handle = { unref() {} } as unknown as NodeJS.Timeout;
       let tick: (() => void) | undefined;
-      sinon.stub(global, 'setInterval').callsFake(((
+      stubMethod(global, 'setInterval').mockImplementation(((
         callback: () => void,
         delay?: number,
       ) => {
@@ -2336,7 +2363,9 @@ describe('support mailbox job mutation hardening', () => {
         return handle;
       }) as never);
       const cleared: unknown[] = [];
-      sinon.stub(global, 'clearInterval').callsFake(((timer: never) => {
+      stubMethod(global, 'clearInterval').mockImplementation(((
+        timer: never,
+      ) => {
         if (timer === handle) cleared.push(timer);
         else realClearInterval(timer);
       }) as never);
@@ -2344,7 +2373,7 @@ describe('support mailbox job mutation hardening', () => {
       const mock = mockMailbox({ fetched: [item()] });
       const error = new Error('synthetic lock renewal failure');
       let renewing = false;
-      mock.download.callsFake((async () => {
+      mock.download.mockImplementation((async () => {
         renewing = true;
         tick?.();
         await new Promise(resolve => setImmediate(resolve));
@@ -2369,7 +2398,7 @@ describe('support mailbox job mutation hardening', () => {
         auth: { user, pass: password },
         logger: false,
       });
-      assert.deepEqual(mock.fetch.firstCall.args, [
+      assert.deepEqual(mock.fetch.mock.calls[0], [
         '11:*',
         {
           uid: true,
@@ -2386,7 +2415,7 @@ describe('support mailbox job mutation hardening', () => {
         },
         { uid: true },
       ]);
-      assert.deepEqual(mock.download.firstCall.args, [
+      assert.deepEqual(mock.download.mock.calls[0], [
         11,
         undefined,
         { uid: true, maxBytes: 1000 },
@@ -2395,7 +2424,7 @@ describe('support mailbox job mutation hardening', () => {
 
     it('downloads a message whose size is exactly the limit instead of treating it as oversized', async () => {
       const mock = await pollWith({ fetched: [item({ size: 1000 })] });
-      assert.equal(mock.download.callCount, 1);
+      assert.equal(mock.download.mock.calls.length, 1);
       const request = await firstRequest();
       assert.equal(request?.oversized, false);
       assert.equal(
@@ -2431,7 +2460,7 @@ describe('support mailbox job mutation hardening', () => {
         },
       });
       await pollFailsWith(error);
-      assert.equal(mock.download.called, false);
+      assert.equal(mock.download.mock.calls.length > 0, false);
       assert.equal(await SupportRequest.countDocuments(), 0);
       assert.equal((await cursorDoc())?.lastUid, 10);
     });
@@ -2460,7 +2489,7 @@ describe('support mailbox job mutation hardening', () => {
         uidNext: 6,
         fetched: items.map(([uid, date]) => rescanItem(uid, date)),
       });
-      mock.download.callsFake((async (uid: number) => ({
+      mock.download.mockImplementation((async (uid: number) => ({
         content: Readable.from([
           mimeMail({ messageId: `<rescan-${uid}@example.org>` }),
         ]),
@@ -2558,7 +2587,7 @@ describe('support mailbox job mutation hardening', () => {
       assert.deepEqual(await importedIds(), ['<rescan-4@example.org>']);
 
       await utils.clearDatabase();
-      sinon.restore();
+      vi.restoreAllMocks();
       await rescan([
         [5, FRESH],
         [4, OLD],
@@ -2597,7 +2626,9 @@ describe('support mailbox job mutation hardening', () => {
         [1, OLD],
         [3, FRESH],
       ]);
-      assert.ok(loggedCompleted(log, sinon.match({ processed: 2 })));
+      assert.ok(
+        loggedCompleted(log, expect.objectContaining({ processed: 2 })),
+      );
     });
   });
 
@@ -2767,7 +2798,7 @@ describe('support mailbox job mutation hardening', () => {
             ],
           });
           assert.equal(await SupportRequest.countDocuments(), 0);
-          assert.equal(mock.download.called, false);
+          assert.equal(mock.download.mock.calls.length > 0, false);
           assert.equal((await cursorDoc())?.lastUid, 11);
         });
       }
@@ -3375,25 +3406,27 @@ describe('support mailbox job mutation hardening', () => {
       mockMailbox({ uidValidity: '77' });
       await poll();
       assert.ok(
-        log.calledWith(
+        matchesCalls(log, 'calledWith', [
           'info',
           'Support mailbox cutover initialised #vG2rJt',
-          sinon.match({ uidValidity: '77' }),
-        ),
+          expect.objectContaining({ uidValidity: '77' }),
+        ]),
       );
 
       await Cursor.updateOne(
         { _id: 'support-inbox' },
         { $set: { lastUid: 10, uidValidity: '77' } },
       );
-      sinon.restore();
+      vi.restoreAllMocks();
       const completed = stubLog();
       mockMailbox({
         uidValidity: '77',
         ...mails(['<log-one@example.org>'], ['<log-two@example.org>']),
       });
       await poll();
-      assert.ok(loggedCompleted(completed, sinon.match({ processed: 2 })));
+      assert.ok(
+        loggedCompleted(completed, expect.objectContaining({ processed: 2 })),
+      );
     });
 
     const failures: Array<[string, unknown, string]> = [
@@ -3407,14 +3440,14 @@ describe('support mailbox job mutation hardening', () => {
         await seedCursor();
         const log = stubLog();
         const error = Object.assign(new Error('synthetic failure'), { code });
-        mockMailbox({ fetched: [item()] }).download.rejects(error);
+        mockMailbox({ fetched: [item()] }).download.mockRejectedValue(error);
         await pollFailsWith(error);
         assert.ok(
-          log.calledWith(
+          matchesCalls(log, 'calledWith', [
             'error',
             'Support mailbox poll failed #Kc8wQm',
-            sinon.match({ errorCode: expected }),
-          ),
+            expect.objectContaining({ errorCode: expected }),
+          ]),
         );
         assert.equal(loggedCompleted(log), false);
       });

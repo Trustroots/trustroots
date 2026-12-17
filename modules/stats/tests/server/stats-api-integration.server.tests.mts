@@ -1,18 +1,23 @@
+import { expect, type Mock } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 // Testing that when we send general proper data points to stats api,
 // the correct data will arrive to the InfluxDB endpoint
 
-import should from 'should';
 import influx from 'influx';
-import sinon from 'sinon';
 import statsService from './../../server/services/stats.server.service.mts';
 import config from './../../../../config/config.mts';
 
 type WriteMeasurementArgs = Parameters<
   typeof influx.InfluxDB.prototype.writeMeasurement
 >;
-type WriteMeasurementStub = import('sinon').SinonStub<
-  WriteMeasurementArgs,
-  ReturnType<typeof influx.InfluxDB.prototype.writeMeasurement>
+type WriteMeasurementStub = Mock<
+  (
+    ...args: WriteMeasurementArgs
+  ) => ReturnType<typeof influx.InfluxDB.prototype.writeMeasurement>
 >;
 let writeMeasurement: WriteMeasurementStub;
 
@@ -20,26 +25,26 @@ describe('Stat API integration tests', function () {
   // restoring stubs
   afterEach(function () {
     // restore the stubbed services
-    sinon.restore();
+    restoreMocks();
   });
 
   // stub the influx endpoint
   beforeEach(function () {
     // stub the influx endpoint(s)
-    writeMeasurement = sinon.stub(
+    writeMeasurement = stubMethod(
       influx.InfluxDB.prototype,
       'writeMeasurement',
     ) as unknown as WriteMeasurementStub;
 
     // and writeMeasurement returns a Promise
-    writeMeasurement.returns(
+    writeMeasurement.mockReturnValue(
       new Promise<void>(function (resolve) {
         process.nextTick(resolve);
       }),
     );
 
     // provide config options for influxdb
-    sinon.stub(config.influxdb, 'options').value({
+    overrideProperty(config.influxdb, 'options', {
       host: 'localhost',
       port: 8086,
       protocol: 'http',
@@ -50,7 +55,7 @@ describe('Stat API integration tests', function () {
   context('endpoints enabled', function () {
     beforeEach(function () {
       // stub enable influx in config
-      sinon.stub(config.influxdb, 'enabled').value(true);
+      overrideProperty(config.influxdb, 'enabled', true);
     });
 
     context('valid data', function () {
@@ -62,17 +67,17 @@ describe('Stat API integration tests', function () {
 
           try {
             // test influx endpoint
-            sinon.assert.calledOnce(writeMeasurement);
-            const measurement = writeMeasurement.getCall(0).args[0];
-            const points = writeMeasurement.getCall(0).args[1];
-            should(points.length).eql(1);
+            expect(writeMeasurement).toHaveBeenCalledTimes(1);
+            const measurement = writeMeasurement.mock.calls[0][0];
+            const points = writeMeasurement.mock.calls[0][1];
+            expect(points.length).toEqual(1);
             const point = points[0];
 
-            should(measurement).eql('testCountWithTime');
-            should(point).have.propertyByPath('fields', 'count').eql(2.6);
-            should(point).not.have.propertyByPath('fields', 'value');
+            expect(measurement).toEqual('testCountWithTime');
+            expect(point).toHaveProperty(['fields', 'count'], 2.6);
+            expect(point).not.toHaveProperty(['fields', 'value']);
             // the timestamp should be also present
-            should(point).have.property('timestamp', testDate);
+            expect(point).toHaveProperty('timestamp', testDate);
 
             return done();
           } catch (e) {
@@ -89,17 +94,17 @@ describe('Stat API integration tests', function () {
 
           try {
             // test influx endpoint
-            sinon.assert.calledOnce(writeMeasurement);
-            const measurement = writeMeasurement.getCall(0).args[0];
-            const points = writeMeasurement.getCall(0).args[1];
-            should(points.length).eql(1);
+            expect(writeMeasurement).toHaveBeenCalledTimes(1);
+            const measurement = writeMeasurement.mock.calls[0][0];
+            const points = writeMeasurement.mock.calls[0][1];
+            expect(points.length).toEqual(1);
             const point = points[0];
 
-            should(measurement).eql('testValueWithTime');
-            should(point).have.propertyByPath('fields', 'value').eql(-3.78);
-            should(point).not.have.propertyByPath('fields', 'count');
+            expect(measurement).toEqual('testValueWithTime');
+            expect(point).toHaveProperty(['fields', 'value'], -3.78);
+            expect(point).not.toHaveProperty(['fields', 'count']);
             // the timestamp should be also present
-            should(point).have.property('timestamp', testDate);
+            expect(point).toHaveProperty('timestamp', testDate);
 
             return done();
           } catch (e) {

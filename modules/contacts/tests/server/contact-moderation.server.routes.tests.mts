@@ -1,6 +1,6 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import should from 'should';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import express from './../../../../config/lib/express.mts';
 import type {
@@ -48,7 +48,7 @@ describe('Direct contact moderation visibility', () => {
           .set('Content-Type', 'application/json')
           .send({})
           .expect(404);
-        should((await Contact.findById(contact.id))!.confirmed).be.false();
+        expect((await Contact.findById(contact.id))!.confirmed).toBe(false);
         users[1].roles = ['user'];
         await users[1].save();
         await agent.get(`/api/contact-by/${users[1].id}`).expect(200);
@@ -59,7 +59,7 @@ describe('Direct contact moderation visibility', () => {
             .set('Content-Type', 'application/json')
             .send({})
             .expect(200);
-          should((await Contact.findById(contact.id))!.confirmed).be.true();
+          expect((await Contact.findById(contact.id))!.confirmed).toBe(true);
         }
       });
     }

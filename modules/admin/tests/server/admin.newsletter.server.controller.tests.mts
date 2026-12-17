@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import mongoose, { type Types } from 'mongoose';
 import adminNewsletter from '../../server/controllers/admin.newsletter.server.controller.mts';
 import errorService from '../../../core/server/services/error.server.service.mts';
@@ -13,8 +14,6 @@ import type {
   GenerateUserOptions,
   ServerUserFixture,
 } from '../../../../testutils/common/data.common.testutil.mts';
-
-import 'should';
 
 interface NewsletterPayload {
   message?: string;
@@ -114,13 +113,13 @@ describe('Admin newsletter controller unit tests', () => {
       const res = mockResponse();
       await adminNewsletter.list({}, res);
 
-      res.headers['Content-Type'].should.equal('text/csv');
+      expect(res.headers['Content-Type']).toBe('text/csv');
 
       const lines = responseText(res).split('\n');
-      lines[0].should.equal('Email Address,First Name,Last Name');
+      expect(lines[0]).toBe('Email Address,First Name,Last Name');
       // Only the single eligible user should be present
-      lines.length.should.equal(2);
-      lines[1].should.equal('subscriber@example.com,Alice,Anderson');
+      expect(lines.length).toBe(2);
+      expect(lines[1]).toBe('subscriber@example.com,Alice,Anderson');
     });
 
     it('strips characters that would break CSV files', async () => {
@@ -138,15 +137,15 @@ describe('Admin newsletter controller unit tests', () => {
       await adminNewsletter.list({}, res);
 
       const lines = responseText(res).split('\n');
-      lines[1].should.equal('comma@example.com,Bobs,Smith Jr');
+      expect(lines[1]).toBe('comma@example.com,Bobs,Smith Jr');
     });
 
     it('returns only the header when there are no subscribers', async () => {
       const res = mockResponse();
       await adminNewsletter.list({}, res);
 
-      res.headers['Content-Type'].should.equal('text/csv');
-      responseText(res).should.equal('Email Address,First Name,Last Name');
+      expect(res.headers['Content-Type']).toBe('text/csv');
+      expect(responseText(res)).toBe('Email Address,First Name,Last Name');
     });
   });
 
@@ -157,8 +156,8 @@ describe('Admin newsletter controller unit tests', () => {
       const res = mockResponse();
       await adminNewsletter.listCircleMembers({ query: {} }, res);
 
-      res.statusCode.should.equal(400);
-      responseData(res).message!.should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseData(res).message!).toBe(
         errorService.getErrorMessageByKey('invalid-id'),
       );
     });
@@ -170,8 +169,8 @@ describe('Admin newsletter controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
-      responseData(res).message!.should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseData(res).message!).toBe(
         errorService.getErrorMessageByKey('invalid-id'),
       );
     });
@@ -209,12 +208,12 @@ describe('Admin newsletter controller unit tests', () => {
       const res = mockResponse();
       await adminNewsletter.listCircleMembers({ query: { circleId } }, res);
 
-      res.headers['Content-Type'].should.equal('text/csv');
+      expect(res.headers['Content-Type']).toBe('text/csv');
 
       const lines = responseText(res).split('\n');
-      lines.length.should.equal(2);
-      lines[0].should.equal('Email Address,First Name,Last Name');
-      lines[1].should.equal('circle-subscriber@example.com,Carol,Clark');
+      expect(lines.length).toBe(2);
+      expect(lines[0]).toBe('Email Address,First Name,Last Name');
+      expect(lines[1]).toBe('circle-subscriber@example.com,Carol,Clark');
     });
 
     it('returns all circle members when onlyNewsletterCircleMembers is set', async () => {
@@ -241,7 +240,7 @@ describe('Admin newsletter controller unit tests', () => {
 
       const lines = responseText(res).split('\n');
       // Header + both circle members regardless of newsletter subscription
-      lines.length.should.equal(3);
+      expect(lines.length).toBe(3);
     });
   });
 
@@ -280,11 +279,11 @@ describe('Admin newsletter controller unit tests', () => {
         res,
       );
 
-      res.headers['Content-Type'].should.equal('text/csv');
-      responseText(res).should.match(/living@example.com/);
-      responseText(res).should.match(/origin@example.com/);
-      responseText(res).should.not.match(/other@example.com/);
-      responseText(res).should.not.match(/restricted@example.com/);
+      expect(res.headers['Content-Type']).toBe('text/csv');
+      expect(responseText(res)).toMatch(/living@example.com/);
+      expect(responseText(res)).toMatch(/origin@example.com/);
+      expect(responseText(res)).not.toMatch(/other@example.com/);
+      expect(responseText(res)).not.toMatch(/restricted@example.com/);
     });
 
     it('combines any selected circle with a location match', async () => {
@@ -314,7 +313,7 @@ describe('Admin newsletter controller unit tests', () => {
         res,
       );
 
-      responseData(res).should.deepEqual({ count: 1 });
+      expect(responseData(res)).toEqual({ count: 1 });
     });
 
     it('builds an audience from circles without location criteria', async () => {
@@ -336,7 +335,7 @@ describe('Admin newsletter controller unit tests', () => {
         res,
       );
 
-      responseData(res).should.deepEqual({ count: 1 });
+      expect(responseData(res)).toEqual({ count: 1 });
     });
 
     it('matches current hosting offers inside the requested radius', async () => {
@@ -384,7 +383,7 @@ describe('Admin newsletter controller unit tests', () => {
         res,
       );
 
-      responseData(res).should.deepEqual({ count: 2 });
+      expect(responseData(res)).toEqual({ count: 2 });
     });
 
     [
@@ -430,8 +429,8 @@ describe('Admin newsletter controller unit tests', () => {
         const res = mockResponse();
         await adminNewsletter.audience({ body }, res);
 
-        res.statusCode.should.equal(400);
-        responseData(res).message!.should.equal(message);
+        expect(res.statusCode).toBe(400);
+        expect(responseData(res).message!).toBe(message);
       });
     });
 
@@ -439,8 +438,8 @@ describe('Admin newsletter controller unit tests', () => {
       const res = mockResponse();
       await adminNewsletter.audience({}, res);
 
-      res.statusCode.should.equal(400);
-      responseData(res).message!.should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseData(res).message!).toBe(
         'Choose at least one location source or circle.',
       );
     });
@@ -461,7 +460,7 @@ describe('Admin newsletter controller unit tests', () => {
         },
         res,
       );
-      responseData(res).count!.should.equal(0);
+      expect(responseData(res).count!).toBe(0);
     });
   });
 
@@ -471,8 +470,8 @@ describe('Admin newsletter controller unit tests', () => {
 
       await adminNewsletter.splitSubscribers({}, res);
 
-      res.statusCode.should.equal(422);
-      responseData(res).message!.should.equal(
+      expect(res.statusCode).toBe(422);
+      expect(responseData(res).message!).toBe(
         errorService.getErrorMessageByKey('unprocessable-entity'),
       );
     });
@@ -491,8 +490,8 @@ describe('Admin newsletter controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
-      responseData(res).message!.should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseData(res).message!).toBe(
         'Could not find any email addresses in the uploaded file.',
       );
     });
@@ -531,26 +530,26 @@ describe('Admin newsletter controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(200);
-      responseData(res).outputFormat!.should.equal('jsonl');
-      responseData(res).totalEmailCount!.should.equal(4);
-      responseData(res).subscribedCount!.should.equal(1);
-      responseData(res).unsubscribedCount!.should.equal(3);
-      JSON.parse(responseData(res).subscribedContent!).should.containDeep({
+      expect(res.statusCode).toBe(200);
+      expect(responseData(res).outputFormat!).toBe('jsonl');
+      expect(responseData(res).totalEmailCount!).toBe(4);
+      expect(responseData(res).subscribedCount!).toBe(1);
+      expect(responseData(res).unsubscribedCount!).toBe(3);
+      expect(JSON.parse(responseData(res).subscribedContent!)).toMatchObject({
         displayName: 'Eligible Member',
         email: 'eligible@example.com',
         username: 'eligiblemember',
       });
-      responseData(res).unsubscribedContent!.should.match(
+      expect(responseData(res).unsubscribedContent!).toMatch(
         /missing-one@example.com/,
       );
-      responseData(res).unsubscribedContent!.should.match(
+      expect(responseData(res).unsubscribedContent!).toMatch(
         /missing-two@example.com/,
       );
-      responseData(res).unsubscribedContent!.should.match(
+      expect(responseData(res).unsubscribedContent!).toMatch(
         /missing-three@example.com/,
       );
-      responseData(res).unsubscribedContent!.should.match(
+      expect(responseData(res).unsubscribedContent!).toMatch(
         /"reason":"Email not found"/,
       );
     });
@@ -571,8 +570,8 @@ describe('Admin newsletter controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
-      responseData(res).message!.should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseData(res).message!).toBe(
         'Could not parse JSON on line 2.',
       );
     });
@@ -635,15 +634,15 @@ describe('Admin newsletter controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(200);
-      responseData(res).totalEmailCount!.should.equal(6);
-      responseData(res).outputFormat!.should.equal('csv');
-      responseData(res).subscribedCount!.should.equal(1);
-      responseData(res).unsubscribedCount!.should.equal(5);
-      responseData(res).subscribedContent!.should.equal(
+      expect(res.statusCode).toBe(200);
+      expect(responseData(res).totalEmailCount!).toBe(6);
+      expect(responseData(res).outputFormat!).toBe('csv');
+      expect(responseData(res).subscribedCount!).toBe(1);
+      expect(responseData(res).unsubscribedCount!).toBe(5);
+      expect(responseData(res).subscribedContent!).toBe(
         'Email Address,First Name,Last Name\nsubscribed@example.com,Subscribed,Member',
       );
-      responseData(res).unsubscribedContent!.should.equal(
+      expect(responseData(res).unsubscribedContent!).toBe(
         [
           'Email Address,First Name,Last Name,Reason',
           'unsubscribed@example.com,Unsubscribed,Member,Newsletter disabled',

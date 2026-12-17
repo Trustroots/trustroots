@@ -1,5 +1,9 @@
+import { vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+} from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import assert from 'node:assert/strict';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import * as recovery from '../../server/services/email-recovery.server.service.mts';
@@ -37,7 +41,7 @@ describe('Email recovery service', () => {
     original = { domain: config.domain, options: config.mailer.options };
   });
   afterEach(async () => {
-    sinon.restore();
+    restoreMocks();
     config.domain = original.domain;
     config.mailer.options = original.options;
     for (const [name, value] of Object.entries({
@@ -99,29 +103,26 @@ describe('Email recovery service', () => {
   }
 
   function stubUnread() {
-    return sinon
-      .stub(mail, 'sendMessagesUnread')
-      .callsFake(
-        (
-          _from: unknown,
-          _to: unknown,
-          _notification: unknown,
-          done: (error?: Error) => void,
-        ) => done(),
-      );
+    return stubMethod(mail, 'sendMessagesUnread').mockImplementation(
+      (
+        _from: unknown,
+        _to: unknown,
+        _notification: unknown,
+        done: (error?: Error) => void,
+      ) => done(),
+    );
   }
   function stubSignup(
     fails: (user: { username: string }) => boolean = () => false,
   ) {
-    return sinon
-      .stub(mail, 'sendSignupEmailConfirmation')
-      .callsFake((user: unknown, done: (error?: Error) => void) =>
+    return stubMethod(mail, 'sendSignupEmailConfirmation').mockImplementation(
+      (user: unknown, done: (error?: Error) => void) =>
         done(
           fails(user as { username: string })
             ? new Error('Fictional queue failure')
             : undefined,
         ),
-      );
+    );
   }
 
   describe('day and page input', () => {
@@ -139,7 +140,7 @@ describe('Email recovery service', () => {
       }
       // Midnight today is the current day, not a future one.
       const today = Date.parse(utcDay(Date.now()));
-      sinon.useFakeTimers({ now: today, toFake: ['Date'] });
+      vi.useFakeTimers({ now: today, toFake: ['Date'] });
       assert.equal((await recovery.recoveryDay(utcDay(today))).page, 1);
     });
 
@@ -381,7 +382,7 @@ describe('Email recovery service', () => {
           [{ key, status: 'No longer eligible' }],
         );
       }
-      assert.equal(send.callCount, 0);
+      assert.equal(send.mock.calls.length, 0);
     });
 
     it('audits each request and records each outcome against its own claim', async () => {
@@ -446,14 +447,14 @@ describe('Email recovery service', () => {
       const { key, date } = await pending();
       live();
       stubSignup();
-      sinon
-        .stub(claims(), 'updateOne')
-        .rejects(new Error('Fictional storage outage'));
+      stubMethod(claims(), 'updateOne').mockRejectedValue(
+        new Error('Fictional storage outage'),
+      );
       await assert.rejects(
         recovery.queueRecovery(date, [key], new mongoose.Types.ObjectId()),
         /storage outage/,
       );
-      sinon.restore();
+      restoreMocks();
       assert.equal((await claims().findOne({ _id: key }))?.status, 'claiming');
     });
   });
@@ -512,7 +513,7 @@ describe('Email recovery service', () => {
       });
       const latest = new Date(Date.now() - 2 * 3600000);
       assert.equal(await queue(latest), queued);
-      const notification = send.firstCall.args[2] as UnreadNotification;
+      const notification = send.mock.calls[0][2] as UnreadNotification;
       assert.deepEqual(notification, {
         notificationCount: 1,
         messages: [
@@ -565,7 +566,7 @@ describe('Email recovery service', () => {
           { $set: { roles: ['user'], public: true } },
         );
       }
-      assert.equal(send.callCount, 0);
+      assert.equal(send.mock.calls.length, 0);
     });
 
     it('allows blocks between other members and a missing block list', async () => {
@@ -618,7 +619,7 @@ describe('Email recovery service', () => {
       live();
       stubUnread();
       const now = Date.now();
-      sinon.useFakeTimers({ now, toFake: ['Date'] });
+      vi.useFakeTimers({ now, toFake: ['Date'] });
       assert.equal(await queue(new Date(now - 10 * MINUTE)), queued);
       assert.equal(await queue(new Date(now - 10 * MINUTE + 1)), ineligible);
       await messages().deleteMany({ userFrom: sender._id });

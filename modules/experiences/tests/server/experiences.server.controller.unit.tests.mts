@@ -1,3 +1,5 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import type {
   ContactModel,
   ContactRecord,
@@ -8,13 +10,11 @@ import type {
  * Unit tests for experiences controller branches not covered by route tests.
  */
 import mongoose, { type Types } from 'mongoose';
-import sinon from 'sinon';
 
 import './../../../contacts/server/models/contacts.server.model.mts';
 import './../../server/models/experiences.server.model.mts';
 import experiencesController from './../../server/controllers/experiences.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import 'should';
 
 const Experience = mongoose.model<ExperienceRecord, ExperienceModel>(
   'Experience',
@@ -62,8 +62,8 @@ function deferredResponse<Body = null>(): DeferredResponse<Body> {
 describe('Experiences controller unit tests', () => {
   it('passes reply recipient lookup failures to the error handler', async () => {
     const error = new Error('lookup failed');
-    sinon.stub(mongoose.model('User'), 'findOne').throws(error);
-    const next = sinon.spy();
+    stubMethod(mongoose.model('User'), 'findOne').mockThrow(error);
+    const next = vi.fn();
     await experiencesController.readReplyRecipient(
       {
         user: { _id: new mongoose.Types.ObjectId() },
@@ -74,10 +74,10 @@ describe('Experiences controller unit tests', () => {
       deferredResponse(),
       next,
     );
-    sinon.assert.calledOnceWithExactly(next, error);
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
@@ -104,9 +104,9 @@ describe('Experiences controller unit tests', () => {
         () => {},
       );
 
-      res.statusCode.should.equal(400);
-      res.body.details.interactions.any.should.equal('missing');
-      res.body.details.should.not.have.property('fields');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.details.interactions.any).toBe('missing');
+      expect(res.body.details).not.toHaveProperty('fields');
     });
   });
 
@@ -136,9 +136,9 @@ describe('Experiences controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      res.body.count.should.equal(1);
-      res.body.should.not.have.property('hasPending');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.count).toBe(1);
+      expect(res.body).not.toHaveProperty('hasPending');
     });
 
     it('includes pending experiences for the authenticated user', async () => {
@@ -161,8 +161,8 @@ describe('Experiences controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.body.count.should.equal(1);
-      res.body.hasPending.should.be.true();
+      expect(res.body.count).toBe(1);
+      expect(res.body.hasPending).toBe(true);
     });
 
     it('rejects a userTo that is not a string, even if it is an id', async () => {
@@ -182,8 +182,8 @@ describe('Experiences controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(400);
-      res.body.should.deepEqual({
+      expect(res.statusCode).toBe(400);
+      expect(res.body).toEqual({
         message: 'Missing or invalid `userTo` request param',
       });
     });
@@ -192,7 +192,7 @@ describe('Experiences controller unit tests', () => {
       const [user] = await utils.saveUsersWithCachedPasswords(
         utils.generateUsersWithSharedPassword(1, { public: true }),
       );
-      sinon.stub(Experience, 'aggregate').returns({
+      stubMethod(Experience, 'aggregate').mockReturnValue({
         exec: () => {
           throw new Error('count failed');
         },
@@ -214,18 +214,18 @@ describe('Experiences controller unit tests', () => {
         );
       });
 
-      nextArg.should.be.Error();
-      nextArg.message.should.equal('count failed');
+      expect(nextArg).toBeInstanceOf(Error);
+      expect(nextArg.message).toBe('count failed');
     });
   });
 
   describe('getSuggestion', () => {
     it('treats a missing blocked list as empty', async () => {
       const selfId = new mongoose.Types.ObjectId();
-      sinon.stub(Experience, 'distinct').returns({
+      stubMethod(Experience, 'distinct').mockReturnValue({
         exec: () => Promise.resolve([]),
       } as unknown as ReturnType<typeof Experience.distinct>);
-      const aggregate = sinon.stub(Contact, 'aggregate').returns({
+      const aggregate = stubMethod(Contact, 'aggregate').mockReturnValue({
         exec: () => Promise.resolve([]),
       } as unknown as ReturnType<typeof Contact.aggregate>);
       const res = deferredResponse();
@@ -236,12 +236,14 @@ describe('Experiences controller unit tests', () => {
         () => {},
       );
 
-      (res.body === null).should.be.true();
-      (
-        aggregate.firstCall.args[0][2] as {
-          $match: { userId: { $nin: Types.ObjectId[] } };
-        }
-      ).$match.userId.$nin.should.deepEqual([selfId]);
+      expect(res.body === null).toBe(true);
+      expect(
+        (
+          aggregate.mock.calls[0][0][2] as {
+            $match: { userId: { $nin: Types.ObjectId[] } };
+          }
+        ).$match.userId.$nin,
+      ).toEqual([selfId]);
     });
 
     it('passes database errors to next', async () => {
@@ -249,7 +251,7 @@ describe('Experiences controller unit tests', () => {
         utils.generateUsersWithSharedPassword(1, { public: true }),
       );
       const error = new Error('suggestion failed');
-      sinon.stub(Experience, 'distinct').returns({
+      stubMethod(Experience, 'distinct').mockReturnValue({
         exec: () => Promise.reject(error),
       } as unknown as ReturnType<typeof Experience.distinct>);
 
@@ -264,7 +266,7 @@ describe('Experiences controller unit tests', () => {
         );
       });
 
-      nextArg.should.equal(error);
+      expect(nextArg).toBe(error);
     });
   });
 });

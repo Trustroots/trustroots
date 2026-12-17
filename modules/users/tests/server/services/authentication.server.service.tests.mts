@@ -1,16 +1,21 @@
-import sinon from 'sinon';
+import { expect } from 'vitest';
+import {
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import config from './../../../../../config/config.mts';
-import 'should';
 import authenticationService from './../../../server/services/authentication.server.service.mts';
 
 describe('Service: authentication', function () {
   beforeEach(function () {
-    sinon
-      .stub(config, 'illegalStrings')
-      .value(['trustroots', 'trust', 'roots']);
+    overrideProperty(config, 'illegalStrings', [
+      'trustroots',
+      'trust',
+      'roots',
+    ]);
   });
   afterEach(function () {
-    sinon.restore();
+    restoreMocks();
   });
   describe('generateEmailToken', function () {
     it('generates a hex token from salt and email', function () {
@@ -20,7 +25,7 @@ describe('Service: authentication', function () {
         salt,
       );
 
-      token.should.equal(Buffer.from('salt:user@example.org').toString('hex'));
+      expect(token).toBe(Buffer.from('salt:user@example.org').toString('hex'));
     });
 
     it('prefers the temporary email when present', function () {
@@ -32,39 +37,41 @@ describe('Service: authentication', function () {
         Buffer.from('salt:'),
       );
 
-      token.should.equal(Buffer.from('salt:new@example.org').toString('hex'));
+      expect(token).toBe(Buffer.from('salt:new@example.org').toString('hex'));
     });
   });
 
   describe('validateUsername', function () {
     it('accepts valid usernames and normalizes uppercase input', function () {
-      authenticationService.validateUsername('GoodName1').should.be.true();
-      authenticationService.validateUsername('goodname1').should.be.true();
+      expect(authenticationService.validateUsername('GoodName1')).toBe(true);
+      expect(authenticationService.validateUsername('goodname1')).toBe(true);
     });
 
     it('rejects usernames that are too short or too long', function () {
-      authenticationService.validateUsername('ab').should.be.false();
-      authenticationService.validateUsername('a'.repeat(35)).should.be.false();
+      expect(authenticationService.validateUsername('ab')).toBe(false);
+      expect(authenticationService.validateUsername('a'.repeat(35))).toBe(
+        false,
+      );
     });
 
     it('rejects usernames without an alphanumeric character', function () {
-      authenticationService.validateUsername('---').should.be.false();
-      authenticationService.validateUsername('...').should.be.false();
+      expect(authenticationService.validateUsername('---')).toBe(false);
+      expect(authenticationService.validateUsername('...')).toBe(false);
     });
 
     it('rejects usernames with unsupported characters', function () {
-      authenticationService.validateUsername('bad/name').should.be.false();
-      authenticationService.validateUsername('bad name').should.be.false();
+      expect(authenticationService.validateUsername('bad/name')).toBe(false);
+      expect(authenticationService.validateUsername('bad name')).toBe(false);
     });
 
     it('rejects usernames with invalid dot placement', function () {
-      authenticationService.validateUsername('.alice').should.be.false();
-      authenticationService.validateUsername('alice.').should.be.false();
-      authenticationService.validateUsername('al..ice').should.be.false();
+      expect(authenticationService.validateUsername('.alice')).toBe(false);
+      expect(authenticationService.validateUsername('alice.')).toBe(false);
+      expect(authenticationService.validateUsername('al..ice')).toBe(false);
     });
 
     it('rejects reserved usernames case-insensitively', function () {
-      authenticationService.validateUsername('TrustRoots').should.be.false();
+      expect(authenticationService.validateUsername('TrustRoots')).toBe(false);
     });
   });
 
@@ -80,10 +87,10 @@ describe('Service: authentication', function () {
       it(
         'keeps lookup compatibility without permitting selection: ' + username,
         function () {
-          authenticationService.validateUsername(username).should.be.false();
-          authenticationService
-            .isLegacyUsernameLookupValid(username)
-            .should.be.true();
+          expect(authenticationService.validateUsername(username)).toBe(false);
+          expect(
+            authenticationService.isLegacyUsernameLookupValid(username),
+          ).toBe(true);
         },
       );
     }
@@ -91,30 +98,30 @@ describe('Service: authentication', function () {
       it(
         'rejects non-string selection and lookup: ' + JSON.stringify(username),
         function () {
-          authenticationService.validateUsername(username).should.be.false();
-          authenticationService
-            .isLegacyUsernameLookupValid(username)
-            .should.be.false();
+          expect(authenticationService.validateUsername(username)).toBe(false);
+          expect(
+            authenticationService.isLegacyUsernameLookupValid(username),
+          ).toBe(false);
         },
       );
     }
     it('rejects unsupported lookup characters and empty values', function () {
-      authenticationService
-        .isLegacyUsernameLookupValid('bad name')
-        .should.be.false();
-      authenticationService
-        .isLegacyUsernameLookupValid('---')
-        .should.be.false();
+      expect(
+        authenticationService.isLegacyUsernameLookupValid('bad name'),
+      ).toBe(false);
+      expect(authenticationService.isLegacyUsernameLookupValid('---')).toBe(
+        false,
+      );
     });
   });
 
   describe('isUsernameReserved', function () {
     it('detects reserved usernames case-insensitively', function () {
-      authenticationService.isUsernameReserved('TRUST').should.be.true();
+      expect(authenticationService.isUsernameReserved('TRUST')).toBe(true);
     });
 
     it('returns false for allowed usernames', function () {
-      authenticationService.isUsernameReserved('traveller').should.be.false();
+      expect(authenticationService.isUsernameReserved('traveller')).toBe(false);
     });
   });
 });

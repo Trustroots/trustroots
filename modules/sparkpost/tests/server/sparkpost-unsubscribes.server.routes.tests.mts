@@ -1,9 +1,9 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import type { UserServerRecord } from '../../../users/server/models/user.server.types.mts';
 
 import request from 'supertest';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
-import should from 'should';
 import express from '../../../../config/lib/express.mts';
 import config from '../../../../config/config.mts';
 const User = mongoose.model<UserServerRecord>('User');
@@ -42,7 +42,7 @@ describe('SparkPost newsletter unsubscribe HTTP integration', () => {
   });
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await User.deleteOne({ email });
   });
 
@@ -53,7 +53,7 @@ describe('SparkPost newsletter unsubscribe HTTP integration', () => {
       await post(batch).expect(200);
       await post(batch).expect(200);
       const after = await User.findOne({ email }).lean().exec();
-      should(after).deepEqual({ ...before, newsletter: false });
+      expect(after).toEqual({ ...before, newsletter: false });
     });
   }
 
@@ -69,24 +69,24 @@ describe('SparkPost newsletter unsubscribe HTTP integration', () => {
       event('delivery'),
       { msys: { message_event: { type: 'list_unsubscribe', rcpt_to: email } } },
     ]).expect(200);
-    should(await User.findOne({ email }).lean().exec()).deepEqual(before);
+    expect(await User.findOne({ email }).lean().exec()).toEqual(before);
   });
 
   it('returns 503 on persistence failure and applies the same batch on retry', async () => {
-    const update = sinon.stub(User, 'updateOne').returns({
+    const update = stubMethod(User, 'updateOne').mockReturnValue({
       exec: () => Promise.reject(new Error('database unavailable')),
     } as unknown as ReturnType<typeof User.updateOne>);
     const batch = [event('list_unsubscribe')];
     const failed = await post(batch).expect(503);
-    failed.body.should.deepEqual({
+    expect(failed.body).toEqual({
       message: 'Could not process SparkPost unsubscribe events.',
     });
-    should((await User.findOne({ email }).lean().exec())!.newsletter).equal(
+    expect((await User.findOne({ email }).lean().exec())!.newsletter).toBe(
       true,
     );
-    update.restore();
+    update.mockRestore();
     await post(batch).expect(200);
-    should((await User.findOne({ email }).lean().exec())!.newsletter).equal(
+    expect((await User.findOne({ email }).lean().exec())!.newsletter).toBe(
       false,
     );
   });

@@ -1,7 +1,8 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
 import winston from 'winston';
 import type { Request, Response } from 'express';
 import express from '../../../../config/lib/express.mts';
@@ -35,7 +36,7 @@ describe('Member account activity', function () {
   });
 
   afterEach(utils.clearDatabase);
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   async function createMember(username: string) {
     const credentials = {
@@ -66,13 +67,13 @@ describe('Member account activity', function () {
       Response,
       'set' | 'vary' | 'sendStatus' | 'status' | 'json'
     >;
-    res.set = sinon.stub().returns(res);
-    res.vary = sinon.stub().returns(res);
-    const sendStatus = sinon.stub().returns(res);
-    const status = sinon.stub().returns(res);
+    res.set = vi.fn().mockReturnValue(res);
+    res.vary = vi.fn().mockReturnValue(res);
+    const sendStatus = vi.fn().mockReturnValue(res);
+    const status = vi.fn().mockReturnValue(res);
     res.sendStatus = sendStatus;
     res.status = status;
-    res.json = sinon.stub().returns(res);
+    res.json = vi.fn().mockReturnValue(res);
     return { res, sendStatus, status };
   }
 
@@ -81,9 +82,11 @@ describe('Member account activity', function () {
     await listActivity(
       { query: {} as Request['query'] },
       anonymousResponse.res as Response,
-      sinon.spy(),
+      vi.fn(),
     );
-    sinon.assert.calledWith(anonymousResponse.sendStatus, 403);
+    expect(
+      anonymousResponse.sendStatus.mock.calls.map(args => args.slice(0, 1)),
+    ).toContainEqual([403]);
 
     const oversizedResponse = responseStub();
     await listActivity(
@@ -92,9 +95,11 @@ describe('Member account activity', function () {
         query: { limit: '51' } as Request['query'],
       },
       oversizedResponse.res as Response,
-      sinon.spy(),
+      vi.fn(),
     );
-    sinon.assert.calledWith(oversizedResponse.status, 400);
+    expect(
+      oversizedResponse.status.mock.calls.map(args => args.slice(0, 1)),
+    ).toContainEqual([400]);
 
     const arrayCursorResponse = responseStub();
     await listActivity(
@@ -103,9 +108,11 @@ describe('Member account activity', function () {
         query: { cursor: ['not-a-cursor'] } as Request['query'],
       },
       arrayCursorResponse.res as Response,
-      sinon.spy(),
+      vi.fn(),
     );
-    sinon.assert.calledWith(arrayCursorResponse.status, 400);
+    expect(
+      arrayCursorResponse.status.mock.calls.map(args => args.slice(0, 1)),
+    ).toContainEqual([400]);
 
     const numericCursorByteStrings = [
       ...Buffer.from(
@@ -122,9 +129,11 @@ describe('Member account activity', function () {
         query: { cursor: numericCursorByteStrings },
       },
       numericCursorResponse.res as Response,
-      sinon.spy(),
+      vi.fn(),
     );
-    sinon.assert.calledWith(numericCursorResponse.status, 400);
+    expect(
+      numericCursorResponse.status.mock.calls.map(args => args.slice(0, 1)),
+    ).toContainEqual([400]);
   });
 
   it('returns only the signed-in member’s redacted activity with no-store headers', async function () {
@@ -167,7 +176,7 @@ describe('Member account activity', function () {
       },
     ]);
 
-    const activityFind = sinon.spy(AccountActivity, 'find');
+    const activityFind = vi.spyOn(AccountActivity, 'find');
     const response = await agentA.get('/api/users/activity').expect(200);
     assert.equal(response.headers['cache-control'], 'no-store');
     assert.match(response.headers.vary, /Cookie/);
@@ -182,16 +191,16 @@ describe('Member account activity', function () {
       'eventType',
     ]);
     assert.equal(JSON.stringify(response.body).includes('activity-a'), false);
-    assert.deepEqual(activityFind.returnValues[0].projection(), {
+    assert.deepEqual(activityFind.mock.results[0].value.projection(), {
       _id: 1,
       eventType: 1,
       createdAt: 1,
     });
-    assert.deepEqual(activityFind.returnValues[0].getOptions().sort, {
+    assert.deepEqual(activityFind.mock.results[0].value.getOptions().sort, {
       createdAt: -1,
       _id: -1,
     });
-    assert.equal(activityFind.returnValues[0].getOptions().limit, 21);
+    assert.equal(activityFind.mock.results[0].value.getOptions().limit, 21);
     assert.equal(
       response.body.events.some(
         (event: { createdAt: string }) =>
@@ -389,7 +398,7 @@ describe('Member account activity', function () {
         throw new Error('temporary storage failure');
       },
     };
-    sinon.stub(AccountActivity, 'find').returns(query as never);
+    stubMethod(AccountActivity, 'find').mockReturnValue(query as never);
 
     await agent.get('/api/users/activity').expect(500);
 
@@ -403,10 +412,10 @@ describe('Member account activity', function () {
         throw controllerError;
       },
     };
-    sinon.restore();
-    sinon.stub(AccountActivity, 'find').returns(failingQuery as never);
+    vi.restoreAllMocks();
+    stubMethod(AccountActivity, 'find').mockReturnValue(failingQuery as never);
     const response = responseStub();
-    const next = sinon.spy();
+    const next = vi.fn();
     await listActivity(
       {
         user: { _id: new mongoose.Types.ObjectId() },
@@ -415,14 +424,14 @@ describe('Member account activity', function () {
       response.res as Response,
       next,
     );
-    sinon.assert.calledOnceWithExactly(next, controllerError);
+    expect(next).toHaveBeenCalledExactlyOnceWith(controllerError);
   });
 
   it('retries storage once immediately with the same event identifier and creates retention indexes', async function () {
-    const log = sinon.stub(winston, 'log');
+    const log = stubMethod(winston, 'log');
     let attempts = 0;
     const identifiers: unknown[] = [];
-    sinon.stub(AccountActivity, 'updateOne').callsFake(filter => {
+    stubMethod(AccountActivity, 'updateOne').mockImplementation(filter => {
       attempts += 1;
       identifiers.push((filter as unknown as { _id: string })._id);
       if (attempts < 2) throw new Error('temporary storage failure');
@@ -436,7 +445,7 @@ describe('Member account activity', function () {
     assert.equal(recorded, true);
     assert.equal(attempts, 2);
     assert.deepEqual(identifiers, ['stable-retry-event', 'stable-retry-event']);
-    sinon.assert.notCalled(log);
+    expect(log).not.toHaveBeenCalled();
 
     const indexes = AccountActivity.schema.indexes();
     assert.ok(
@@ -461,10 +470,12 @@ describe('Member account activity', function () {
     [null, 'storage-error'],
   ]) {
     it(`logs a redacted ${errorCategory} once after exhausting both writes`, async function () {
-      const log = sinon.stub(winston, 'log');
-      const write = sinon.stub(AccountActivity, 'updateOne').callsFake(() => {
-        throw failure;
-      });
+      const log = stubMethod(winston, 'log');
+      const write = stubMethod(AccountActivity, 'updateOne').mockImplementation(
+        () => {
+          throw failure;
+        },
+      );
       const recorded = await recordActivity({
         userId: new mongoose.Types.ObjectId(),
         eventType: 'password_changed',
@@ -472,13 +483,15 @@ describe('Member account activity', function () {
       });
 
       assert.equal(recorded, false);
-      sinon.assert.calledTwice(write);
-      assert.deepEqual(log.firstCall.args, [
+      expect(write).toHaveBeenCalledTimes(2);
+      assert.deepEqual(log.mock.calls[0], [
         'error',
         'Account activity recording failed.',
         { eventType: 'password_changed', errorCategory },
       ]);
-      assert.ok(write.secondCall.calledBefore(log.firstCall));
+      assert.ok(
+        write.mock.invocationCallOrder[1] < log.mock.invocationCallOrder[0],
+      );
     });
   }
 });

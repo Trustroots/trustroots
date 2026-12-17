@@ -1,6 +1,7 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
 import { strict as assert } from 'node:assert';
-import sinon from 'sinon';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import controller from '../../server/controllers/admin.unsuspend.server.controller.mts';
 interface Member {
@@ -49,7 +50,7 @@ describe('Administrator unsuspension controller', () => {
     )) as unknown as Member[];
   });
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
   function payload(overrides: Record<string, unknown> = {}) {
@@ -135,7 +136,7 @@ describe('Administrator unsuspension controller', () => {
           return snapshot;
         },
       };
-      sinon.stub(User, 'findById').returns(query as never);
+      stubMethod(User, 'findById').mockReturnValue(query as never);
       assert.deepEqual(await unsuspend(payload()), {
         statusCode: 409,
         body: {
@@ -143,7 +144,7 @@ describe('Administrator unsuspension controller', () => {
             'The member state changed. Refresh the report and review the suspension again.',
         },
       });
-      sinon.restore();
+      vi.restoreAllMocks();
       assert.ok((await roles()).includes('suspended'));
     }
     const audits = await AuditLog.find().lean();

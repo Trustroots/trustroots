@@ -1,11 +1,14 @@
+import { expect, vi, type Mock } from 'vitest';
+import {
+  matchesCalls,
+  stubMethod,
+  restoreMocks,
+} from '../../../../../testutils/server/mocks.mts';
 import { userAccountServices } from '../../../../../layers/server/user-account.mts';
-import sinon from 'sinon';
 import assert from 'node:assert/strict';
-import 'should';
 import winston from 'winston';
 import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import * as nip19 from 'nostr-tools/nip19';
-import { vi } from 'vitest';
 import { loadModuleModels } from '../../../../../layers/server/module-registration.mts';
 import mongoose from 'mongoose';
 import mockModule from './../../../../../testutils/server/mock-module.mts';
@@ -87,34 +90,36 @@ function loadController({
   offers?: ExportRecord[];
   offersError?: Error;
 }): typeof controller {
-  sinon
-    .stub(profilesService, 'userByUsername')
-    .callsFake((_readReplyStats, req, res, next, username) =>
+  stubMethod(profilesService, 'userByUsername').mockImplementation(
+    (_readReplyStats, req, res, next, username) =>
       profile(req as unknown as ExportRequest, res, next, username),
-    );
-  sinon.stub(contactsService, 'contactListByUser').callsFake(contacts as never);
-  sinon.stub(controller, 'writtenMessages').resolves(messages);
-  sinon.stub(controller, 'writtenExperiences').resolves(experiences);
-  const offersStub = sinon
-    .stub(userAccountServices, 'readOwnedOffers')
-    .resolves(offers);
-  if (offersError) offersStub.rejects(offersError);
+  );
+  stubMethod(contactsService, 'contactListByUser').mockImplementation(
+    contacts as never,
+  );
+  stubMethod(controller, 'writtenMessages').mockResolvedValue(messages);
+  stubMethod(controller, 'writtenExperiences').mockResolvedValue(experiences);
+  const offersStub = stubMethod(
+    userAccountServices,
+    'readOwnedOffers',
+  ).mockResolvedValue(offers);
+  if (offersError) offersStub.mockRejectedValue(offersError);
   return controller;
 }
 
 interface TestQuery {
   query: ReturnType<import('mongoose').Model<ExportRecord>['find']>;
-  sort: import('sinon').SinonStub;
-  populate: import('sinon').SinonStub;
+  sort: Mock;
+  populate: Mock;
 }
 function resolvableQuery(
   model: import('mongoose').Model<ExportRecord>,
   result: ExportRecord[],
 ): TestQuery {
   const query = model.find({});
-  const sort = sinon.stub(query, 'sort').returns(query);
-  const populate = sinon.stub(query, 'populate').returns(query);
-  sinon.stub(query, 'lean').resolves(result);
+  const sort = stubMethod(query, 'sort').mockReturnValue(query);
+  const populate = stubMethod(query, 'populate').mockReturnValue(query);
+  stubMethod(query, 'lean').mockResolvedValue(result);
   return { query, sort, populate };
 }
 
@@ -136,15 +141,15 @@ function mockResponse(): MockResponse {
       return response;
     },
   };
-  sinon.stub(response, 'type').callsFake(value => {
+  stubMethod(response, 'type').mockImplementation(value => {
     response.contentType = value;
     return response;
   });
-  sinon.stub(response, 'attachment').callsFake(value => {
+  stubMethod(response, 'attachment').mockImplementation(value => {
     response.filename = value;
     return response;
   });
-  sinon.stub(response, 'send').callsFake(value => {
+  stubMethod(response, 'send').mockImplementation(value => {
     response.body = value;
     return response;
   });
@@ -187,7 +192,7 @@ describe('Member data export controller', () => {
   };
 
   afterEach(() => {
-    sinon.restore();
+    restoreMocks();
     vi.unstubAllEnvs();
   });
 
@@ -198,7 +203,7 @@ describe('Member data export controller', () => {
   ]) {
     it(`serves an unsigned export and warns when the signing key is ${reason}`, async () => {
       vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nsec);
-      const log = sinon.stub(winston, 'log');
+      const log = stubMethod(winston, 'log');
       const loaded = loadController({
         profile: (_req, _res, next) => next(),
         contacts: (req, _res, next) => {
@@ -207,7 +212,7 @@ describe('Member data export controller', () => {
         },
       });
       const response = mockResponse();
-      const next = sinon.stub();
+      const next = vi.fn();
 
       await loaded.download(
         userAccountServices,
@@ -218,9 +223,8 @@ describe('Member data export controller', () => {
 
       assert.equal(responseBody(response).signature, null);
       assert.deepEqual(responseBody(response).contacts, [exportedContact]);
-      assert.equal(next.called, false);
-      sinon.assert.calledOnceWithExactly(
-        log,
+      assert.equal(next.mock.calls.length > 0, false);
+      expect(log).toHaveBeenCalledExactlyOnceWith(
         'warn',
         'Serving an unsigned export because no usable signing key is configured.',
       );
@@ -229,7 +233,7 @@ describe('Member data export controller', () => {
 
   it('signs all six delivered sections and detects changes in each of them', async () => {
     vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nip19.nsecEncode(secretKey));
-    const log = sinon.stub(winston, 'log');
+    const log = stubMethod(winston, 'log');
     const loaded = loadController({
       profile: (req, _res, next) => {
         req.profile = {
@@ -251,7 +255,7 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user } as never,
       response as never,
-      sinon.stub() as never,
+      vi.fn() as never,
     );
     const file = responseBody(response);
     assert.deepEqual(file.contacts, [exportedContact]);
@@ -262,7 +266,10 @@ describe('Member data export controller', () => {
       file.signature?.event.tags.find(([tag]) => tag === 'd'),
       ['d', user.username],
     );
-    sinon.assert.neverCalledWith(log, 'warn', sinon.match(/unsigned export/));
+    expect(log.mock.calls.map(args => args.slice(0, 2))).not.toContainEqual([
+      'warn',
+      expect.stringMatching(/unsigned export/),
+    ]);
     for (const section of [
       'profile',
       'circles',
@@ -293,7 +300,7 @@ describe('Member data export controller', () => {
 
   it('attests the same content when request time and list order change', async () => {
     vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nip19.nsecEncode(secretKey));
-    const clock = sinon.useFakeTimers(exportedAt);
+    const clock = vi.useFakeTimers({ now: exportedAt });
     const offers = [{ _id: 'offer-b' }, { _id: 'offer-a' }];
     const messages = [{ _id: 'message-b' }, { _id: 'message-a' }];
     const experiences = [{ _id: 'experience-b' }, { _id: 'experience-a' }];
@@ -320,9 +327,9 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user } as never,
       first as never,
-      sinon.stub() as never,
+      vi.fn() as never,
     );
-    clock.tick(60000);
+    clock.advanceTimersByTime(60000);
     for (const list of [offers, messages, experiences, contacts])
       list.reverse();
     const second = mockResponse();
@@ -330,7 +337,7 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user } as never,
       second as never,
-      sinon.stub() as never,
+      vi.fn() as never,
     );
     assert.notEqual(
       responseBody(first).exportedAt,
@@ -365,7 +372,7 @@ describe('Member data export controller', () => {
       contacts: (_req, _res, next) => next(),
     });
     const response = mockResponse();
-    const next = sinon.stub();
+    const next = vi.fn();
     await loaded.download(
       userAccountServices,
       { user } as never,
@@ -373,11 +380,11 @@ describe('Member data export controller', () => {
       next,
     );
     assert.equal(response.body, null);
-    assert.ok(next.firstCall.args[0] instanceof TypeError);
+    assert.ok(next.mock.calls[0][0] instanceof TypeError);
   });
 
   it('returns the current member’s sanitised profile, contacts, and offers', async () => {
-    sinon.useFakeTimers(exportedAt);
+    vi.useFakeTimers({ now: exportedAt });
     const profile: Middleware = (req, _res, next, username) => {
       assert.equal(username, user.username);
       req.profile = {
@@ -417,14 +424,14 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user: { ...user } } as never,
       response as never,
-      sinon.stub() as never,
+      vi.fn() as never,
     );
 
-    response.contentType!.should.equal('application/json');
-    response.filename!.should.equal(
+    expect(response.contentType!).toBe('application/json');
+    expect(response.filename!).toBe(
       'trustroots-data-member-20260102-0304.json',
     );
-    responseBody(response).should.containEql({
+    expect(responseBody(response)).toMatchObject({
       format: 'trustroots-data-export',
       version: 2,
       exportedAt: '2026-01-02T03:04:00.000Z',
@@ -484,7 +491,7 @@ describe('Member data export controller', () => {
       ['...', unnamed],
       ['', unnamed],
     ]) {
-      buildExportFilename(username!, exportedAt).should.equal(filename);
+      expect(buildExportFilename(username!, exportedAt)).toBe(filename);
     }
   });
 
@@ -499,21 +506,21 @@ describe('Member data export controller', () => {
       userAccountServices,
       { user: { ...user } } as never,
       response as never,
-      sinon.stub() as never,
+      vi.fn() as never,
     );
 
     const body = responseBody(response);
-    body.profile.should.deepEqual({});
-    body.contacts.should.deepEqual([]);
-    body.circles.should.deepEqual([]);
-    body.hostingOffers.should.deepEqual([]);
-    body.messages.should.deepEqual([]);
-    body.experiences.should.deepEqual([]);
+    expect(body.profile).toEqual({});
+    expect(body.contacts).toEqual([]);
+    expect(body.circles).toEqual([]);
+    expect(body.hostingOffers).toEqual([]);
+    expect(body.messages).toEqual([]);
+    expect(body.experiences).toEqual([]);
   });
 
   it('lists circles from populated and id-only memberships', () => {
-    controller
-      .circlesFromProfile({
+    expect(
+      controller.circlesFromProfile({
         member: [
           {
             since: '2020-01-01T00:00:00.000Z',
@@ -526,30 +533,30 @@ describe('Member data export controller', () => {
           },
           { since: '2020-04-01T00:00:00.000Z' },
         ],
-      })
-      .should.deepEqual([
-        {
-          _id: 'circle-1',
-          slug: 'hikers',
-          label: 'Hikers',
-          since: '2020-01-01T00:00:00.000Z',
-        },
-        { _id: 'circle-2', since: '2020-02-01T00:00:00.000Z' },
-        {
-          _id: { slug: 'circle-without-id', label: 'Fallback Circle' },
-          slug: 'circle-without-id',
-          label: 'Fallback Circle',
-          since: '2020-03-01T00:00:00.000Z',
-        },
-      ]);
-    controller.circlesFromProfile(null).should.deepEqual([]);
-    controller
-      .circlesFromProfile(
+      }),
+    ).toEqual([
+      {
+        _id: 'circle-1',
+        slug: 'hikers',
+        label: 'Hikers',
+        since: '2020-01-01T00:00:00.000Z',
+      },
+      { _id: 'circle-2', since: '2020-02-01T00:00:00.000Z' },
+      {
+        _id: { slug: 'circle-without-id', label: 'Fallback Circle' },
+        slug: 'circle-without-id',
+        label: 'Fallback Circle',
+        since: '2020-03-01T00:00:00.000Z',
+      },
+    ]);
+    expect(controller.circlesFromProfile(null)).toEqual([]);
+    expect(
+      controller.circlesFromProfile(
         Object.assign(() => {}, {
           member: [{ tribe: 'circle-1' }],
         }) as unknown as ExportProfile,
-      )
-      .should.deepEqual([]);
+      ),
+    ).toEqual([]);
   });
 
   it('exports messages and experiences the member wrote', async () => {
@@ -609,12 +616,12 @@ describe('Member data export controller', () => {
       { _id: 'experience-3', interactions: null },
       { _id: 'experience-4', interactions: interactionsFunction },
     ]);
-    const findMessages = sinon
-      .stub(messageModel, 'find')
-      .returns(messageQuery.query);
-    const findExperiences = sinon
-      .stub(experienceModel, 'find')
-      .returns(experienceQuery.query);
+    const findMessages = stubMethod(messageModel, 'find').mockReturnValue(
+      messageQuery.query,
+    );
+    const findExperiences = stubMethod(experienceModel, 'find').mockReturnValue(
+      experienceQuery.query,
+    );
 
     const messages = await controller.writtenMessages(
       userAccountServices.readWrittenMessages,
@@ -625,17 +632,19 @@ describe('Member data export controller', () => {
       user._id,
     );
 
-    assert.deepEqual(findMessages.getCall(0).args.at(0), {
+    assert.deepEqual(findMessages.mock.calls[0].at(0), {
       userFrom: user._id,
     });
-    assert.deepEqual(findExperiences.getCall(0).args.at(0), {
+    assert.deepEqual(findExperiences.mock.calls[0].at(0), {
       userFrom: user._id,
     });
     for (const query of [messageQuery, experienceQuery]) {
-      query.sort.args.should.eql([[{ created: 1 }]]);
-      query.populate.args.should.eql([['userTo', 'username displayName']]);
+      expect(query.sort.mock.calls).toEqual([[{ created: 1 }]]);
+      expect(query.populate.mock.calls).toEqual([
+        ['userTo', 'username displayName'],
+      ]);
     }
-    messages.should.deepEqual([
+    expect(messages).toStrictEqual([
       {
         _id: 'message-1',
         created: '2024-01-01T00:00:00.000Z',
@@ -669,8 +678,8 @@ describe('Member data export controller', () => {
         userTo: recipientFunction,
       },
     ]);
-    messages[3]!.userTo!.should.equal(recipientFunction);
-    experiences.should.deepEqual([
+    expect(messages[3]!.userTo!).toBe(recipientFunction);
+    expect(experiences).toStrictEqual([
       {
         _id: 'experience-1',
         created: '2024-02-01T00:00:00.000Z',
@@ -729,14 +738,18 @@ describe('Member data export controller', () => {
         location: [48.1, 11.5],
       },
     ]);
-    const find = sinon.stub(offerModel, 'find').returns(offerQuery.query);
+    const find = stubMethod(offerModel, 'find').mockReturnValue(
+      offerQuery.query,
+    );
 
     const offers = await userAccountServices.readOwnedOffers(user._id);
 
-    find.calledOnce.should.be.true();
-    find.firstCall.args.should.deepEqual([{ user: user._id }]);
-    offerQuery.sort.calledWith({ createdAt: 1 }).should.be.true();
-    offers.should.deepEqual([
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(find.mock.calls[0]).toEqual([{ user: user._id }]);
+    expect(
+      matchesCalls(offerQuery.sort, 'calledWith', [{ createdAt: 1 }]),
+    ).toBe(true);
+    expect(offers).toStrictEqual([
       {
         _id: 'offer-1',
         type: 'host',
@@ -762,10 +775,10 @@ describe('Member data export controller', () => {
 
   it('passes unexpected export errors to the error handler', async () => {
     const error = new Error('database unavailable');
-    const next = sinon.stub();
+    const next = vi.fn();
     const controller = loadController({
       profile: (req, res, callback) => callback(error),
-      contacts: sinon.stub(),
+      contacts: vi.fn(),
     });
 
     await controller.download(
@@ -775,12 +788,12 @@ describe('Member data export controller', () => {
       next,
     );
 
-    next.calledWith(error).should.be.true();
+    expect(matchesCalls(next, 'calledWith', [error])).toBe(true);
   });
 
   it('passes unexpected hosting-offer errors to the error handler', async () => {
     const error = new Error('offers unavailable');
-    const next = sinon.stub();
+    const next = vi.fn();
     const controller = loadController({
       profile: (req, res, callback) => callback(),
       contacts: (req, res, callback) => callback(),
@@ -794,16 +807,16 @@ describe('Member data export controller', () => {
       next,
     );
 
-    next.calledWith(error).should.be.true();
+    expect(matchesCalls(next, 'calledWith', [error])).toBe(true);
   });
 
   it('passes profile middleware response errors to the error handler', async () => {
-    const next = sinon.stub();
+    const next = vi.fn();
     const controller = loadController({
       profile: (_req, response) => {
         response.status(404).send({ message: 'Profile unavailable' });
       },
-      contacts: sinon.stub(),
+      contacts: vi.fn(),
     });
 
     await controller.download(
@@ -813,15 +826,15 @@ describe('Member data export controller', () => {
       next,
     );
 
-    const error = next.firstCall.args[0] as Error & { statusCode: number };
+    const error = next.mock.calls[0][0] as Error & { statusCode: number };
     assert.equal(error.message, 'Profile unavailable');
     assert.equal(error.statusCode, 404);
   });
 
   it('passes contact middleware response errors without a message to the error handler', async () => {
     for (const body of [{}, null, 'Forbidden']) {
-      sinon.restore();
-      const next = sinon.stub();
+      restoreMocks();
+      const next = vi.fn();
       const controller = loadController({
         profile: (_req, _response, callback) => callback(),
         contacts: (_req, response) => {
@@ -836,7 +849,7 @@ describe('Member data export controller', () => {
         next,
       );
 
-      const error = next.firstCall.args[0] as Error & { statusCode: number };
+      const error = next.mock.calls[0][0] as Error & { statusCode: number };
       assert.deepEqual([error.message, error.statusCode], ['', 403]);
     }
   });

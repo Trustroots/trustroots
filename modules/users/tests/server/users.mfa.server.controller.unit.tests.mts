@@ -1,7 +1,12 @@
+import { vi, type Mock } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import type { Types } from 'mongoose';
-import sinon, { type SinonStub } from 'sinon';
 import config from '../../../../config/config.mts';
 
 const require = createRequire(import.meta.url);
@@ -20,7 +25,7 @@ type MemberFixture = {
   username: string;
   roles: string[];
   mfaEnabled: boolean;
-  authenticate: SinonStub<[string], Promise<boolean>>;
+  authenticate: Mock<(...args: [string]) => Promise<boolean>>;
   $locals: { mfaVerified?: boolean };
 };
 
@@ -58,7 +63,7 @@ function response() {
 }
 
 function query<T>(result: T) {
-  return { exec: sinon.stub().resolves(result) };
+  return { exec: vi.fn().mockResolvedValue(result) };
 }
 
 function member(overrides: Partial<MemberFixture> = {}) {
@@ -67,7 +72,9 @@ function member(overrides: Partial<MemberFixture> = {}) {
     username: 'fictional-member',
     roles: ['user', 'admin'],
     mfaEnabled: false,
-    authenticate: sinon.stub<[string], Promise<boolean>>().resolves(true),
+    authenticate: vi
+      .fn<(...args: [string]) => Promise<boolean>>()
+      .mockResolvedValue(true),
     $locals: {},
     ...overrides,
   };
@@ -95,7 +102,7 @@ describe('Authenticator MFA controller', () => {
     ).default as unknown as typeof profileHandler;
   });
 
-  afterEach(() => sinon.restore());
+  afterEach(() => restoreMocks());
 
   describe('beginEnrollment', () => {
     it('requires a signed-in member', async () => {
@@ -106,7 +113,7 @@ describe('Authenticator MFA controller', () => {
 
     it('rejects a member who is not an administrator', async () => {
       const { user } = member({ roles: ['user'] });
-      sinon.stub(User, 'findById').returns(query(user));
+      stubMethod(User, 'findById').mockReturnValue(query(user));
       const res = response();
       await controller.beginEnrollment(request(user), res);
       assert.equal(res.statusCode, 403);
@@ -114,8 +121,8 @@ describe('Authenticator MFA controller', () => {
 
     it('requires a matching current password', async () => {
       const { user } = member();
-      user.authenticate.resolves(false);
-      sinon.stub(User, 'findById').returns(query(user));
+      user.authenticate.mockResolvedValue(false);
+      stubMethod(User, 'findById').mockReturnValue(query(user));
       const res = response();
       await controller.beginEnrollment(request(user), res);
       assert.equal(res.statusCode, 400);
@@ -124,18 +131,18 @@ describe('Authenticator MFA controller', () => {
 
     it('rejects a non-string current password', async () => {
       const { user } = member();
-      sinon.stub(User, 'findById').returns(query(user));
+      stubMethod(User, 'findById').mockReturnValue(query(user));
       const req = request(user);
       req.body.currentPassword = null;
       const res = response();
       await controller.beginEnrollment(req, res);
       assert.equal(res.statusCode, 400);
       assert.equal(res.body?.message, 'Password confirmation failed.');
-      assert.equal(user.authenticate.called, false);
+      assert.equal(user.authenticate.mock.calls.length > 0, false);
     });
 
     it('rejects a missing stored account', async () => {
-      sinon.stub(User, 'findById').returns(query(null));
+      stubMethod(User, 'findById').mockReturnValue(query(null));
       const res = response();
       await controller.beginEnrollment(request(), res);
       assert.equal(res.statusCode, 400);
@@ -143,7 +150,7 @@ describe('Authenticator MFA controller', () => {
 
     it('rejects an MFA account already enrolled', async () => {
       const { user } = member({ mfaEnabled: true });
-      sinon.stub(User, 'findById').returns(query(user));
+      stubMethod(User, 'findById').mockReturnValue(query(user));
       const res = response();
       await controller.beginEnrollment(request(user), res);
       assert.equal(res.statusCode, 409);
@@ -151,12 +158,12 @@ describe('Authenticator MFA controller', () => {
 
     it('returns the staged authenticator setup', async () => {
       const { user } = member();
-      sinon.stub(User, 'findById').returns(query(user));
+      stubMethod(User, 'findById').mockReturnValue(query(user));
       const setup = {
         provisioningUri: 'otpauth://totp/Trustroots:fictional-member',
         expires: new Date('2026-01-01T12:00:00Z'),
       };
-      sinon.stub(mfaService, 'stageEnrollment').resolves(setup);
+      stubMethod(mfaService, 'stageEnrollment').mockResolvedValue(setup);
       const res = response();
       await controller.beginEnrollment(request(user), res);
       assert.deepEqual(res.body, setup);
@@ -164,8 +171,10 @@ describe('Authenticator MFA controller', () => {
 
     it('returns unavailable when setup fails', async () => {
       const { user } = member();
-      sinon.stub(User, 'findById').returns(query(user));
-      sinon.stub(mfaService, 'stageEnrollment').rejects(new Error('failed'));
+      stubMethod(User, 'findById').mockReturnValue(query(user));
+      stubMethod(mfaService, 'stageEnrollment').mockRejectedValue(
+        new Error('failed'),
+      );
       const res = response();
       await controller.beginEnrollment(request(user), res);
       assert.equal(res.statusCode, 503);
@@ -181,7 +190,7 @@ describe('Authenticator MFA controller', () => {
 
     it('rejects an expired or invalid enrolment code', async () => {
       const { user } = member();
-      sinon.stub(mfaService, 'activateEnrollment').resolves(null);
+      stubMethod(mfaService, 'activateEnrollment').mockResolvedValue(null);
       const res = response();
       await controller.verifyEnrollment(request(user), res);
       assert.equal(res.statusCode, 400);
@@ -190,11 +199,13 @@ describe('Authenticator MFA controller', () => {
     it('activates MFA and refreshes the verified session', async () => {
       const { user } = member();
       const activatedUser: MemberFixture = { ...user, $locals: {} };
-      sinon.stub(mfaService, 'activateEnrollment').resolves({
+      stubMethod(mfaService, 'activateEnrollment').mockResolvedValue({
         user: activatedUser,
         codes: ['RECOVERYCODE1234'],
       });
-      sinon.stub(profileHandler, 'sanitizeOwnProfile').returns({ id: 'safe' });
+      stubMethod(profileHandler, 'sanitizeOwnProfile').mockReturnValue({
+        id: 'safe',
+      });
       let loggedIn: MemberFixture | undefined;
       const req = request(user);
       req.login = (value, callback) => {
@@ -214,7 +225,7 @@ describe('Authenticator MFA controller', () => {
 
     it('reports failure to update the authenticated session', async () => {
       const { user } = member();
-      sinon.stub(mfaService, 'activateEnrollment').resolves({
+      stubMethod(mfaService, 'activateEnrollment').mockResolvedValue({
         user: { ...user, $locals: {} },
         codes: [],
       });
@@ -228,7 +239,9 @@ describe('Authenticator MFA controller', () => {
 
     it('returns unavailable when activation fails', async () => {
       const { user } = member();
-      sinon.stub(mfaService, 'activateEnrollment').rejects(new Error('failed'));
+      stubMethod(mfaService, 'activateEnrollment').mockRejectedValue(
+        new Error('failed'),
+      );
       const res = response();
       await controller.verifyEnrollment(request(user), res);
       assert.equal(res.statusCode, 503);
@@ -243,7 +256,7 @@ describe('Authenticator MFA controller', () => {
     });
 
     it('explains why authenticator setup is unavailable when the site key is missing', async () => {
-      sinon.stub(config, 'mfaEncryptionKey').value('');
+      overrideProperty(config, 'mfaEncryptionKey', '');
       const res = response();
       await controller.settings(request(), res);
       assert.equal(res.statusCode, 503);
@@ -259,28 +272,25 @@ describe('Authenticator MFA controller', () => {
         mfaRecoveryCodeHashes: ['a', 'b'],
       };
       const findQuery = {
-        select: sinon.stub().returnsThis(),
-        exec: sinon.stub().resolves(storedUser),
+        select: vi.fn().mockReturnThis(),
+        exec: vi.fn().mockResolvedValue(storedUser),
       };
-      sinon.stub(User, 'findById').returns(findQuery);
+      stubMethod(User, 'findById').mockReturnValue(findQuery);
       const res = response();
       await controller.settings(request(), res);
-      assert.equal(
-        findQuery.select.firstCall.args[0],
-        '+mfaRecoveryCodeHashes',
-      );
+      assert.equal(findQuery.select.mock.calls[0][0], '+mfaRecoveryCodeHashes');
       assert.deepEqual(res.body, { enabled: true, recoveryCodesRemaining: 2 });
     });
 
     it('returns disabled state when the account has been deleted or has no codes', async () => {
-      sinon.stub(User, 'findById').returns({
+      stubMethod(User, 'findById').mockReturnValue({
         select: () => ({ exec: async () => ({ mfaEnabled: false }) }),
       });
       const res = response();
       await controller.settings(request(), res);
       assert.deepEqual(res.body, { enabled: false, recoveryCodesRemaining: 0 });
-      User.findById.restore();
-      sinon.stub(User, 'findById').returns({
+      User.findById.mockRestore();
+      stubMethod(User, 'findById').mockReturnValue({
         select: () => ({ exec: async () => null }),
       });
       await controller.settings(request(), res);
@@ -288,7 +298,7 @@ describe('Authenticator MFA controller', () => {
     });
 
     it('returns unavailable when settings cannot be loaded', async () => {
-      sinon.stub(User, 'findById').throws(new Error('database failed'));
+      stubMethod(User, 'findById').mockThrow(new Error('database failed'));
       const res = response();
       await controller.settings(request(), res);
       assert.equal(res.statusCode, 503);
@@ -304,7 +314,7 @@ describe('Authenticator MFA controller', () => {
 
     it('requires MFA to be enabled', async () => {
       const { user } = member();
-      sinon.stub(User, 'findById').returns(query(user));
+      stubMethod(User, 'findById').mockReturnValue(query(user));
       const res = response();
       await controller.regenerateRecoveryCodes(request(user), res);
       assert.equal(res.statusCode, 409);
@@ -312,8 +322,8 @@ describe('Authenticator MFA controller', () => {
 
     it('rejects an invalid verification code', async () => {
       const { user } = member({ mfaEnabled: true });
-      sinon.stub(User, 'findById').returns(query(user));
-      sinon.stub(mfaService, 'verifyAndConsume').resolves(null);
+      stubMethod(User, 'findById').mockReturnValue(query(user));
+      stubMethod(mfaService, 'verifyAndConsume').mockResolvedValue(null);
       const res = response();
       await controller.regenerateRecoveryCodes(request(user), res);
       assert.equal(res.statusCode, 400);
@@ -321,22 +331,26 @@ describe('Authenticator MFA controller', () => {
 
     it('stores hashed recovery codes and returns their one-time display', async () => {
       const { user } = member({ mfaEnabled: true });
-      sinon.stub(User, 'findById').returns(query(user));
-      sinon
-        .stub(mfaService, 'verifyAndConsume')
-        .resolves({ user, recovery: false, secret: 'ciphertext' });
-      sinon
-        .stub(mfaService, 'createRecoveryCodes')
-        .returns(['ABCDEF0123456789']);
-      sinon.stub(mfaService, 'hashRecoveryCode').returns('hashed-code');
+      stubMethod(User, 'findById').mockReturnValue(query(user));
+      stubMethod(mfaService, 'verifyAndConsume').mockResolvedValue({
+        user,
+        recovery: false,
+        secret: 'ciphertext',
+      });
+      stubMethod(mfaService, 'createRecoveryCodes').mockReturnValue([
+        'ABCDEF0123456789',
+      ]);
+      stubMethod(mfaService, 'hashRecoveryCode').mockReturnValue('hashed-code');
       const updateQuery = {
-        exec: sinon.stub().resolves({ ...user, $locals: {} }),
+        exec: vi.fn().mockResolvedValue({ ...user, $locals: {} }),
       };
-      const update = sinon.stub(User, 'findOneAndUpdate').returns(updateQuery);
+      const update = stubMethod(User, 'findOneAndUpdate').mockReturnValue(
+        updateQuery,
+      );
       const res = response();
       await controller.regenerateRecoveryCodes(request(user), res);
-      assert.equal(update.firstCall.args[0].mfaSecretEncrypted, 'ciphertext');
-      assert.deepEqual(update.firstCall.args[1].$set.mfaRecoveryCodeHashes, [
+      assert.equal(update.mock.calls[0][0].mfaSecretEncrypted, 'ciphertext');
+      assert.deepEqual(update.mock.calls[0][1].$set.mfaRecoveryCodeHashes, [
         'hashed-code',
       ]);
       assert.deepEqual(res.body, { recoveryCodes: ['ABCDEF0123456789'] });
@@ -347,14 +361,16 @@ describe('Authenticator MFA controller', () => {
         _id: new mongoose.Types.ObjectId(),
         mfaEnabled: true,
       });
-      sinon.stub(User, 'findById').returns(query(user));
-      sinon
-        .stub(mfaService, 'verifyAndConsume')
-        .resolves({ user, recovery: true, secret: 'ciphertext' });
-      sinon.stub(mfaService, 'createRecoveryCodes').returns([]);
-      sinon
-        .stub(User, 'findOneAndUpdate')
-        .returns(query({ ...user, $locals: {} }));
+      stubMethod(User, 'findById').mockReturnValue(query(user));
+      stubMethod(mfaService, 'verifyAndConsume').mockResolvedValue({
+        user,
+        recovery: true,
+        secret: 'ciphertext',
+      });
+      stubMethod(mfaService, 'createRecoveryCodes').mockReturnValue([]);
+      stubMethod(User, 'findOneAndUpdate').mockReturnValue(
+        query({ ...user, $locals: {} }),
+      );
       const res = response();
       await controller.regenerateRecoveryCodes(request(user), res);
       assert.equal(res.statusCode, 200);
@@ -369,12 +385,14 @@ describe('Authenticator MFA controller', () => {
 
     it('rejects a stale recovery-code update', async () => {
       const { user } = member({ mfaEnabled: true });
-      sinon.stub(User, 'findById').returns(query(user));
-      sinon
-        .stub(mfaService, 'verifyAndConsume')
-        .resolves({ user, recovery: false, secret: 'ciphertext' });
-      sinon.stub(mfaService, 'createRecoveryCodes').returns([]);
-      sinon.stub(User, 'findOneAndUpdate').returns(query(null));
+      stubMethod(User, 'findById').mockReturnValue(query(user));
+      stubMethod(mfaService, 'verifyAndConsume').mockResolvedValue({
+        user,
+        recovery: false,
+        secret: 'ciphertext',
+      });
+      stubMethod(mfaService, 'createRecoveryCodes').mockReturnValue([]);
+      stubMethod(User, 'findOneAndUpdate').mockReturnValue(query(null));
       const res = response();
       await controller.regenerateRecoveryCodes(request(user), res);
       assert.equal(res.statusCode, 409);
@@ -382,14 +400,16 @@ describe('Authenticator MFA controller', () => {
 
     it('reports session refresh failures after recovery-code regeneration', async () => {
       const { user } = member({ mfaEnabled: true });
-      sinon.stub(User, 'findById').returns(query(user));
-      sinon
-        .stub(mfaService, 'verifyAndConsume')
-        .resolves({ user, recovery: false, secret: 'ciphertext' });
-      sinon.stub(mfaService, 'createRecoveryCodes').returns([]);
-      sinon
-        .stub(User, 'findOneAndUpdate')
-        .returns(query({ ...user, $locals: {} }));
+      stubMethod(User, 'findById').mockReturnValue(query(user));
+      stubMethod(mfaService, 'verifyAndConsume').mockResolvedValue({
+        user,
+        recovery: false,
+        secret: 'ciphertext',
+      });
+      stubMethod(mfaService, 'createRecoveryCodes').mockReturnValue([]);
+      stubMethod(User, 'findOneAndUpdate').mockReturnValue(
+        query({ ...user, $locals: {} }),
+      );
       const req = request(user);
       req.login = (_value, callback) => callback(new Error('session failed'));
       const res = response();
@@ -399,7 +419,7 @@ describe('Authenticator MFA controller', () => {
 
     it('returns unavailable when recovery-code regeneration fails', async () => {
       const { user } = member({ mfaEnabled: true });
-      sinon.stub(User, 'findById').throws(new Error('database failed'));
+      stubMethod(User, 'findById').mockThrow(new Error('database failed'));
       const res = response();
       await controller.regenerateRecoveryCodes(request(user), res);
       assert.equal(res.statusCode, 503);
@@ -415,7 +435,7 @@ describe('Authenticator MFA controller', () => {
 
     it('requires MFA to be enabled', async () => {
       const { user } = member();
-      sinon.stub(User, 'findById').returns(query(user));
+      stubMethod(User, 'findById').mockReturnValue(query(user));
       const res = response();
       await controller.disable(request(user), res);
       assert.equal(res.statusCode, 409);
@@ -423,8 +443,8 @@ describe('Authenticator MFA controller', () => {
 
     it('rejects an invalid verification code', async () => {
       const { user } = member({ mfaEnabled: true });
-      sinon.stub(User, 'findById').returns(query(user));
-      sinon.stub(mfaService, 'verifyAndConsume').resolves(null);
+      stubMethod(User, 'findById').mockReturnValue(query(user));
+      stubMethod(mfaService, 'verifyAndConsume').mockResolvedValue(null);
       const res = response();
       await controller.disable(request(user), res);
       assert.equal(res.statusCode, 400);
@@ -432,11 +452,13 @@ describe('Authenticator MFA controller', () => {
 
     it('rejects a stale removal', async () => {
       const { user } = member({ mfaEnabled: true });
-      sinon.stub(User, 'findById').returns(query(user));
-      sinon
-        .stub(mfaService, 'verifyAndConsume')
-        .resolves({ user, recovery: false, secret: 'ciphertext' });
-      sinon.stub(mfaService, 'removeMfa').resolves(null);
+      stubMethod(User, 'findById').mockReturnValue(query(user));
+      stubMethod(mfaService, 'verifyAndConsume').mockResolvedValue({
+        user,
+        recovery: false,
+        secret: 'ciphertext',
+      });
+      stubMethod(mfaService, 'removeMfa').mockResolvedValue(null);
       const res = response();
       await controller.disable(request(user), res);
       assert.equal(res.statusCode, 409);
@@ -444,11 +466,13 @@ describe('Authenticator MFA controller', () => {
 
     it('logs the member out after removing MFA', async () => {
       const { user } = member({ mfaEnabled: true });
-      sinon.stub(User, 'findById').returns(query(user));
-      sinon
-        .stub(mfaService, 'verifyAndConsume')
-        .resolves({ user, recovery: false, secret: 'ciphertext' });
-      sinon.stub(mfaService, 'removeMfa').resolves(user);
+      stubMethod(User, 'findById').mockReturnValue(query(user));
+      stubMethod(mfaService, 'verifyAndConsume').mockResolvedValue({
+        user,
+        recovery: false,
+        secret: 'ciphertext',
+      });
+      stubMethod(mfaService, 'removeMfa').mockResolvedValue(user);
       let loggedOut = false;
       const req = request(user);
       req.logout = callback => {
@@ -466,11 +490,13 @@ describe('Authenticator MFA controller', () => {
         _id: new mongoose.Types.ObjectId(),
         mfaEnabled: true,
       });
-      sinon.stub(User, 'findById').returns(query(user));
-      sinon
-        .stub(mfaService, 'verifyAndConsume')
-        .resolves({ user, recovery: true, secret: 'ciphertext' });
-      sinon.stub(mfaService, 'removeMfa').resolves(user);
+      stubMethod(User, 'findById').mockReturnValue(query(user));
+      stubMethod(mfaService, 'verifyAndConsume').mockResolvedValue({
+        user,
+        recovery: true,
+        secret: 'ciphertext',
+      });
+      stubMethod(mfaService, 'removeMfa').mockResolvedValue(user);
       const res = response();
       await controller.disable(request(user), res);
       assert.equal(res.statusCode, 200);
@@ -485,19 +511,21 @@ describe('Authenticator MFA controller', () => {
 
     it('reports logout errors and removal failures', async () => {
       const { user } = member({ mfaEnabled: true });
-      sinon.stub(User, 'findById').returns(query(user));
-      sinon
-        .stub(mfaService, 'verifyAndConsume')
-        .resolves({ user, recovery: false, secret: 'ciphertext' });
-      sinon.stub(mfaService, 'removeMfa').resolves(user);
+      stubMethod(User, 'findById').mockReturnValue(query(user));
+      stubMethod(mfaService, 'verifyAndConsume').mockResolvedValue({
+        user,
+        recovery: false,
+        secret: 'ciphertext',
+      });
+      stubMethod(mfaService, 'removeMfa').mockResolvedValue(user);
       const req = request(user);
       req.logout = callback => callback(new Error('logout failed'));
       const res = response();
       await controller.disable(req, res);
       assert.equal(res.statusCode, 503);
 
-      sinon.restore();
-      sinon.stub(User, 'findById').throws(new Error('database failed'));
+      restoreMocks();
+      stubMethod(User, 'findById').mockThrow(new Error('database failed'));
       const failedRes = response();
       await controller.disable(request(user), failedRes);
       assert.equal(failedRes.statusCode, 503);

@@ -1,8 +1,9 @@
+import { vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
 import express from '../../../../config/lib/express.mts';
 import config from '../../../../config/config.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -29,7 +30,7 @@ const Key = mongoose.model<{ user: mongoose.Types.ObjectId }>('MemberPasskey');
 
 describe('Passkey database and route integration', function () {
   let app: Awaited<ReturnType<typeof express.init>>;
-  let verifyRegistrationResponse: sinon.SinonStub;
+  let verifyRegistrationResponse: Mock;
   let user: mongoose.HydratedDocument<
     UserRecord & {
       mfaEnabled: boolean;
@@ -51,7 +52,7 @@ describe('Passkey database and route integration', function () {
     });
     user.$locals.mfaVerified = true;
   });
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
   afterEach(utils.clearDatabase);
   function req(sessionID: string = 'fictional-session') {
     return {
@@ -79,20 +80,21 @@ describe('Passkey database and route integration', function () {
       label: 'Laptop',
       expiresAt: new Date(Date.now() + 300000),
     });
-    verifyRegistrationResponse = sinon
-      .stub(webauthn, 'verifyRegistrationResponse')
-      .resolves({
-        verified: true,
-        registrationInfo: {
-          credential: {
-            id: 'fictional-key',
-            publicKey: new Uint8Array([1, 2]),
-            counter: 0,
-          },
-          credentialDeviceType: 'singleDevice',
-          credentialBackedUp: false,
+    verifyRegistrationResponse = stubMethod(
+      webauthn,
+      'verifyRegistrationResponse',
+    ).mockResolvedValue({
+      verified: true,
+      registrationInfo: {
+        credential: {
+          id: 'fictional-key',
+          publicKey: new Uint8Array([1, 2]),
+          counter: 0,
         },
-      } as never);
+        credentialDeviceType: 'singleDevice',
+        credentialBackedUp: false,
+      },
+    } as never);
   }
   it('consumes one registration ceremony once under concurrent submissions', async () => {
     await ceremony();
@@ -114,13 +116,13 @@ describe('Passkey database and route integration', function () {
     assert.equal(await Ceremony.countDocuments(), 1);
     await User.updateOne({ _id: user._id }, { $inc: { authVersion: 1 } });
     await assert.rejects(service.register(req()), /Sign in again/);
-    assert.equal(verifyRegistrationResponse.callCount, 0);
+    assert.equal(verifyRegistrationResponse.mock.calls.length, 0);
   });
   it('rejects an expired ceremony without invoking the verifier', async () => {
     await ceremony();
     await Ceremony.updateOne({}, { $set: { expiresAt: new Date(0) } });
     await assert.rejects(service.register(req()), /expired/);
-    assert.equal(verifyRegistrationResponse.callCount, 0);
+    assert.equal(verifyRegistrationResponse.mock.calls.length, 0);
   });
   it('cleans credentials and outstanding ceremonies when an account is removed', async () => {
     await ceremony();
@@ -133,12 +135,13 @@ describe('Passkey database and route integration', function () {
   it('binds mobile passkey verification to the password attempt and Android origin', async () => {
     await ceremony();
     await service.register(req());
-    const verify = sinon
-      .stub(webauthn, 'verifyAuthenticationResponse')
-      .resolves({
-        verified: true,
-        authenticationInfo: { newCounter: 1, credentialBackedUp: false },
-      } as never);
+    const verify = stubMethod(
+      webauthn,
+      'verifyAuthenticationResponse',
+    ).mockResolvedValue({
+      verified: true,
+      authenticationInfo: { newCounter: 1, credentialBackedUp: false },
+    } as never);
     const start = () =>
       request(app)
         .post('/api/mobile/v0/auth/signin')
@@ -167,19 +170,19 @@ describe('Passkey database and route integration', function () {
           response: { id: 'fictional-key' },
         });
     await complete(second.challenge).expect(422);
-    assert.equal(verify.callCount, 0);
+    assert.equal(verify.mock.calls.length, 0);
     const { body: signedIn } = await complete(first.challenge).expect(200);
     assert.match(signedIn.accessToken, /^[a-f0-9]{64}$/);
-    assert.equal(verify.callCount, 1);
+    assert.equal(verify.mock.calls.length, 1);
     assert.match(
-      String(verify.firstCall.args[0].expectedOrigin),
+      String(verify.mock.calls[0][0].expectedOrigin),
       /^android:apk-key-hash:[A-Za-z0-9_-]+$/,
     );
     assert.equal(
-      verify.firstCall.args[0].expectedChallenge,
+      verify.mock.calls[0][0].expectedChallenge,
       passkey.options.challenge,
     );
-    assert.equal(verify.firstCall.args[0].requireUserVerification, true);
+    assert.equal(verify.mock.calls[0][0].requireUserVerification, true);
     await complete(first.challenge).expect(401);
   });
 

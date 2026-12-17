@@ -1,6 +1,7 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import { linkHistoricalReport } from '../../server/services/report-link.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 
@@ -70,7 +71,7 @@ describe('Historical support report linking', () => {
   });
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
 
@@ -220,7 +221,9 @@ describe('Historical support report linking', () => {
 
   it('does not overwrite a link written by someone else after the check', async () => {
     const create = AuditLog.create.bind(AuditLog);
-    sinon.stub(AuditLog, 'create').callsFake((async (...args: unknown[]) => {
+    stubMethod(AuditLog, 'create').mockImplementation((async (
+      ...args: unknown[]
+    ) => {
       await SupportRequest.updateOne(
         { _id: report },
         { $set: { reportedUser: other } },

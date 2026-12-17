@@ -1,8 +1,8 @@
-import should from 'should';
+import { expect } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { subMonths } from 'date-fns';
-import sinon from 'sinon';
 import { setTimeout as delay } from 'node:timers/promises';
 import config from './../../../../config/config.mts';
 import express from './../../../../config/lib/express.mts';
@@ -180,7 +180,7 @@ describe('User profile CRUD tests', function () {
     const photo = new Promise<Response>(resolve => {
       resolvePhoto = resolve;
     });
-    const upstream = sinon.stub(globalThis, 'fetch').returns(photo);
+    const upstream = stubMethod(globalThis, 'fetch').mockReturnValue(photo);
     try {
       const profile = await agent.get(url).expect(200);
       assert.equal(profile.body.avatarSource, 'gravatar');
@@ -194,7 +194,7 @@ describe('User profile CRUD tests', function () {
         await delay(25);
       }
       assert.equal(storedSource, 'none');
-      sinon.assert.calledOnce(upstream);
+      expect(upstream).toHaveBeenCalledTimes(1);
       await agent
         .get(url)
         .expect(200)
@@ -203,7 +203,7 @@ describe('User profile CRUD tests', function () {
         });
     } finally {
       resolvePhoto(new Response(null, { status: 503 }));
-      upstream.restore();
+      upstream.mockRestore();
     }
   });
   it('saves, preserves and clears a Mastodon profile URL through the profile API', async () => {
@@ -227,7 +227,7 @@ describe('User profile CRUD tests', function () {
         .expect(200);
       assert.equal(unrelated.body.mastodonProfileUrl, mastodonProfileUrl);
       await agent.put('/api/users').send({ mastodonProfileUrl }).expect(200);
-      sinon.assert.calledTwice(remote.get);
+      expect(remote.get).toHaveBeenCalledTimes(2);
 
       await agent
         .put('/api/users')
@@ -250,9 +250,9 @@ describe('User profile CRUD tests', function () {
               'Enter a Mastodon profile URL like https://social.example.org/@username.',
           });
       }
-      sinon.assert.calledThrice(remote.get);
+      expect(remote.get).toHaveBeenCalledTimes(3);
     } finally {
-      remote.restore();
+      remote.mockRestore();
     }
 
     const viewer = request.agent(app);
@@ -360,21 +360,21 @@ describe('User profile CRUD tests', function () {
             if (err) {
               return done(err);
             }
-            res.body.should.be.instanceof(Object);
-            res.body.username.should.equal(unConfirmedUser.username);
-            res.body.public.should.equal(false); // Unpublic right after signup
-            res.body.avatarSource.should.equal('none'); // Defaults to `none`
-            should.exist(res.body.languages);
-            should.exist(res.body.gender);
-            should.exist(res.body.description);
-            should.exist(res.body.tagline);
-            should.exist(res.body.avatarUploaded);
-            should.exist(res.body.avatarSource);
-            should.exist(res.body.created);
-            should.exist(res.body.emailHash);
-            should.not.exist(res.body.salt);
-            should.not.exist(res.body.password);
-            should.not.exist(res.body.roles);
+            expect(res.body).toBeInstanceOf(Object);
+            expect(res.body.username).toBe(unConfirmedUser.username);
+            expect(res.body.public).toBe(false); // Unpublic right after signup
+            expect(res.body.avatarSource).toBe('none'); // Defaults to `none`
+            expect(res.body.languages).to.exist;
+            expect(res.body.gender).to.exist;
+            expect(res.body.description).to.exist;
+            expect(res.body.tagline).to.exist;
+            expect(res.body.avatarUploaded).to.exist;
+            expect(res.body.avatarSource).to.exist;
+            expect(res.body.created).to.exist;
+            expect(res.body.emailHash).to.exist;
+            expect(res.body.salt).not.to.exist;
+            expect(res.body.password).not.to.exist;
+            expect(res.body.roles).not.to.exist;
             return done();
           });
       });
@@ -384,13 +384,12 @@ describe('User profile CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials)
           .expect(200)
           .end(function (signinErr) {
-            should.not.exist(signinErr);
+            expect(signinErr).not.to.exist;
             // Get own user details
             agent
               .get('/api/users/' + user.username.toLowerCase())
@@ -405,13 +404,12 @@ describe('User profile CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials)
           .expect(200)
           .end(function (signinErr) {
-            should.not.exist(signinErr);
+            expect(signinErr).not.to.exist;
             // Get their user details
             agent
               .get('/api/users/' + user2.username)
@@ -426,13 +424,12 @@ describe('User profile CRUD tests', function () {
     user2
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials)
           .expect(200)
           .end(function (signinErr) {
-            should.not.exist(signinErr);
+            expect(signinErr).not.to.exist;
             // Get their user details
             agent
               .get('/api/users/' + user2.username)
@@ -448,17 +445,15 @@ describe('User profile CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         user2
           .save()
           .then(() => {
-            should.not.exist(null);
             agent
               .post('/api/auth/signin')
               .send(credentials)
               .expect(200)
               .end(function (signinErr) {
-                should.not.exist(signinErr);
+                expect(signinErr).not.to.exist;
                 // Get their user details
                 agent
                   .get('/api/users/' + user2.username)
@@ -476,17 +471,15 @@ describe('User profile CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         user2
           .save()
           .then(() => {
-            should.not.exist(null);
             agent
               .post('/api/auth/signin')
               .send(credentials)
               .expect(200)
               .end(function (signinErr) {
-                should.not.exist(signinErr);
+                expect(signinErr).not.to.exist;
                 // Get their user details
                 agent
                   .get('/api/users/' + user2.username)
@@ -503,13 +496,12 @@ describe('User profile CRUD tests', function () {
     user2
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials)
           .expect(200)
           .end(function (signinErr) {
-            should.not.exist(signinErr);
+            expect(signinErr).not.to.exist;
             // Get volunteer's profile
             agent
               .get('/api/users/' + user2.username)
@@ -518,7 +510,7 @@ describe('User profile CRUD tests', function () {
                 if (err) {
                   return done(err);
                 }
-                res.body.isVolunteer.should.be.true();
+                expect(res.body.isVolunteer).toBe(true);
                 // Get non volunteer's profile
                 agent
                   .get('/api/users/' + user.username)
@@ -527,7 +519,7 @@ describe('User profile CRUD tests', function () {
                     if (err) {
                       return done(err);
                     }
-                    should.not.exist(res.body.isVolunteer);
+                    expect(res.body.isVolunteer).not.to.exist;
                     return done();
                   });
               });
@@ -540,13 +532,12 @@ describe('User profile CRUD tests', function () {
     user2
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials)
           .expect(200)
           .end(function (signinErr) {
-            should.not.exist(signinErr);
+            expect(signinErr).not.to.exist;
             // Get volunteer-alumni's profile
             agent
               .get('/api/users/' + user2.username)
@@ -555,7 +546,7 @@ describe('User profile CRUD tests', function () {
                 if (err) {
                   return done(err);
                 }
-                res.body.isVolunteerAlumni.should.be.true();
+                expect(res.body.isVolunteerAlumni).toBe(true);
                 // Get non volunteer-alumni's profile
                 agent
                   .get('/api/users/' + user.username)
@@ -564,7 +555,7 @@ describe('User profile CRUD tests', function () {
                     if (err) {
                       return done(err);
                     }
-                    should.not.exist(res.body.isVolunteerAlumni);
+                    expect(res.body.isVolunteerAlumni).not.to.exist;
                     return done();
                   });
               });
@@ -581,7 +572,7 @@ describe('User profile CRUD tests', function () {
         if (err) {
           return done(err);
         }
-        res.body.message.should.equal('Forbidden.');
+        expect(res.body.message).toBe('Forbidden.');
         return done();
       });
   });
@@ -594,7 +585,7 @@ describe('User profile CRUD tests', function () {
         if (err) {
           return done(err);
         }
-        res.body.message.should.equal('Forbidden.');
+        expect(res.body.message).toBe('Forbidden.');
         return done();
       });
   });
@@ -603,7 +594,6 @@ describe('User profile CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials)
@@ -626,10 +616,10 @@ describe('User profile CRUD tests', function () {
                   return done(userInfoErr);
                 }
                 // Second time changing it
-                userInfoRes.body.should.be.instanceof(Object);
-                userInfoRes.body.firstName.should.be.equal('user_update_first');
-                userInfoRes.body.lastName.should.be.equal('user_update_last');
-                userInfoRes.body._id.should.be.equal(String(user._id));
+                expect(userInfoRes.body).toBeInstanceOf(Object);
+                expect(userInfoRes.body.firstName).toBe('user_update_first');
+                expect(userInfoRes.body.lastName).toBe('user_update_last');
+                expect(userInfoRes.body._id).toBe(String(user._id));
                 // Call the assertion callback
                 return done();
               });
@@ -643,18 +633,18 @@ describe('User profile CRUD tests', function () {
       .put('/api/users')
       .send({ tagline: 'A short note' })
       .expect(200);
-    unchanged.body.lastName.should.equal('Name');
+    expect(unchanged.body.lastName).toBe('Name');
     const cleared = await agent
       .put('/api/users')
       .send({ lastName: '' })
       .expect(200);
-    cleared.body.lastName.should.equal('');
-    cleared.body.displayName.should.equal('Full');
+    expect(cleared.body.lastName).toBe('');
+    expect(cleared.body.displayName).toBe('Full');
     const malformed = await agent
       .put('/api/users')
       .send({ lastName: { value: 'Nope' } })
       .expect(400);
-    malformed.body.message.should.equal('Please enter a valid last name.');
+    expect(malformed.body.message).toBe('Please enter a valid last name.');
   });
   it('rejects new Gravatar selections without changing the profile', async function () {
     await agent.post('/api/auth/signin').send(credentials).expect(200);
@@ -665,12 +655,12 @@ describe('User profile CRUD tests', function () {
         tagline: 'This must not be saved',
       })
       .expect(400);
-    rejected.body.message.should.containEql(
+    expect(rejected.body.message).toContain(
       'Gravatar can no longer be selected',
     );
     const saved = await User.findById(user._id).exec();
-    should(saved!.get('avatarSource')).equal('none');
-    (saved!.get('tagline') || '').should.not.equal('This must not be saved');
+    expect(saved!.get('avatarSource')).toBe('none');
+    expect(saved!.get('tagline') || '').not.toBe('This must not be saved');
   });
 
   for (const source of ['none', 'local']) {
@@ -684,17 +674,17 @@ describe('User profile CRUD tests', function () {
         .put('/api/users')
         .send({ tagline: 'A fictional note' })
         .expect(200);
-      unrelated.body.avatarSource.should.equal('gravatar');
+      expect(unrelated.body.avatarSource).toBe('gravatar');
       const retained = await agent
         .put('/api/users')
         .send({ avatarSource: 'gravatar' })
         .expect(200);
-      retained.body.avatarSource.should.equal('gravatar');
+      expect(retained.body.avatarSource).toBe('gravatar');
       const switched = await agent
         .put('/api/users')
         .send({ avatarSource: source })
         .expect(200);
-      switched.body.avatarSource.should.equal(source);
+      expect(switched.body.avatarSource).toBe(source);
       await agent
         .put('/api/users')
         .send({ avatarSource: 'gravatar' })
@@ -703,7 +693,7 @@ describe('User profile CRUD tests', function () {
         .put('/api/users')
         .send({ tagline: 'Another fictional note' })
         .expect(200);
-      unchanged.body.avatarSource.should.equal(source);
+      expect(unchanged.body.avatarSource).toBe(source);
     });
   }
 
@@ -716,24 +706,24 @@ describe('User profile CRUD tests', function () {
         languageLevels: { eng: 'native', fre: 'basic' },
       })
       .expect(200);
-    saved.body.languageLevels.should.deepEqual({ eng: 'native', fre: 'basic' });
+    expect(saved.body.languageLevels).toEqual({ eng: 'native', fre: 'basic' });
     const profile = await agent.get('/api/users/' + user.username).expect(200);
-    profile.body.languageLevels.should.deepEqual(saved.body.languageLevels);
+    expect(profile.body.languageLevels).toEqual(saved.body.languageLevels);
     const unchanged = await agent
       .put('/api/users')
       .send({ tagline: 'A fictional traveller' })
       .expect(200);
-    unchanged.body.languageLevels.should.deepEqual(saved.body.languageLevels);
+    expect(unchanged.body.languageLevels).toEqual(saved.body.languageLevels);
     const removed = await agent
       .put('/api/users')
       .send({ languages: ['eng'] })
       .expect(200);
-    removed.body.languageLevels.should.deepEqual({ eng: 'native' });
+    expect(removed.body.languageLevels).toEqual({ eng: 'native' });
     const cleared = await agent
       .put('/api/users')
       .send({ languageLevels: {} })
       .expect(200);
-    (cleared.body.languageLevels || {}).should.deepEqual({});
+    expect(cleared.body.languageLevels || {}).toEqual({});
     await agent.put('/api/users').send({ languages: [] }).expect(200);
   });
   it('rejects malformed and unselected language levels', async function () {
@@ -764,7 +754,7 @@ describe('User profile CRUD tests', function () {
     const unchanged = await agent
       .get('/api/users/' + user.username)
       .expect(200);
-    unchanged.body.languageLevels.should.deepEqual({ eng: 'intermediate' });
+    expect(unchanged.body.languageLevels).toEqual({ eng: 'intermediate' });
   });
   it('retains and removes existing deprecated languages but rejects new ones', async function () {
     user.languages = ['enm'];
@@ -776,21 +766,21 @@ describe('User profile CRUD tests', function () {
         languages: ['enm', 'eng'],
       })
       .expect(200);
-    retained.body.languages.should.deepEqual(['enm', 'eng']);
+    expect(retained.body.languages).toEqual(['enm', 'eng']);
     const removed = await agent
       .put('/api/users')
       .send({
         languages: ['eng'],
       })
       .expect(200);
-    removed.body.languages.should.deepEqual(['eng']);
+    expect(removed.body.languages).toEqual(['eng']);
     const rejected = await agent
       .put('/api/users')
       .send({
         languages: ['eng', 'enm'],
       })
       .expect(400);
-    rejected.body.message.should.equal(
+    expect(rejected.body.message).toBe(
       'This language can no longer be added to profiles.',
     );
     await agent
@@ -806,7 +796,7 @@ describe('User profile CRUD tests', function () {
       })
       .expect(400);
     const stored = await User.findById(user._id);
-    Array.from(stored!.languages!).should.deepEqual(['eng']);
+    expect(Array.from(stored!.languages!)).toEqual(['eng']);
   });
   it('requires signed proof to update own nostr npub and retains the session', async function () {
     await agent.post('/api/auth/signin').send(credentials).expect(200);
@@ -825,10 +815,10 @@ describe('User profile CRUD tests', function () {
         nostrProof: finalizeEvent(challenge.body.event, secretKey),
       })
       .expect(200);
-    saved.body.nostrNpub.should.equal(validNpub);
-    should.not.exist(saved.body.nostrChallenge);
-    should.not.exist(saved.body.nostrChallengeExpiresAt);
-    (await User.findById(user._id))!.nostrNpub!.should.equal(validNpub);
+    expect(saved.body.nostrNpub).toBe(validNpub);
+    expect(saved.body.nostrChallenge).not.to.exist;
+    expect(saved.body.nostrChallengeExpiresAt).not.to.exist;
+    expect((await User.findById(user._id))!.nostrNpub!).toBe(validNpub);
     await agent.put('/api/users').send({ firstName: 'Fictional' }).expect(200);
   });
   it('preserves the Nostroots bridge database write and NIP-05 lookup without profile API proof', async function () {
@@ -841,27 +831,27 @@ describe('User profile CRUD tests', function () {
       .get('/.well-known/nostr.json')
       .query({ name: user.username })
       .expect(200);
-    lookup.body.names[user.username].should.equal(getPublicKey(secretKey));
+    expect(lookup.body.names[user.username]).toBe(getPublicKey(secretKey));
     await agent.post('/api/auth/signin').send(credentials).expect(200);
     const publicProfile = await agent
       .get(`/api/users/${user.username}`)
       .expect(200);
-    publicProfile.body.nostrAddress.should.equal(
+    expect(publicProfile.body.nostrAddress).toBe(
       `${user.username}@trustroots.org`,
     );
-    should.not.exist(publicProfile.body.email);
+    expect(publicProfile.body.email).not.to.exist;
     await User.updateOne({ _id: user._id }, { $set: { public: false } });
     const privateProfile = await agent
       .get(`/api/users/${user.username}`)
       .expect(200);
-    privateProfile.body.nostrNpub.should.equal(validNpub);
-    should.not.exist(privateProfile.body.nostrAddress);
+    expect(privateProfile.body.nostrNpub).toBe(validNpub);
+    expect(privateProfile.body.nostrAddress).not.to.exist;
     const saved = await agent
       .put('/api/users')
       .send({ nostrNpub: validNpub, extSitesBW: 'fictional-member' })
       .expect(200);
-    saved.body.nostrNpub.should.equal(validNpub);
-    saved.body.extSitesBW.should.equal('fictional-member');
+    expect(saved.body.nostrNpub).toBe(validNpub);
+    expect(saved.body.extSitesBW).toBe('fictional-member');
   });
   it('trims and canonicalises nostr npub when updating own profile', async function () {
     await agent.post('/api/auth/signin').send(credentials).expect(200);
@@ -876,7 +866,7 @@ describe('User profile CRUD tests', function () {
         nostrProof: finalizeEvent(challenge.body.event, secretKey),
       })
       .expect(200);
-    saved.body.nostrNpub.should.equal(validNpub);
+    expect(saved.body.nostrNpub).toBe(validNpub);
   });
   it('should allow saving own existing nostr npub', function (done) {
     user.roles = ['user'];
@@ -884,7 +874,6 @@ describe('User profile CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials)
@@ -903,7 +892,7 @@ describe('User profile CRUD tests', function () {
                 if (userInfoErr) {
                   return done(userInfoErr);
                 }
-                userInfoRes.body.nostrNpub.should.equal(validNpub);
+                expect(userInfoRes.body.nostrNpub).toBe(validNpub);
                 return done();
               });
           });
@@ -916,11 +905,9 @@ describe('User profile CRUD tests', function () {
     user2
       .save()
       .then(() => {
-        should.not.exist(null);
         user
           .save()
           .then(() => {
-            should.not.exist(null);
             agent
               .post('/api/auth/signin')
               .send(credentials)
@@ -939,7 +926,7 @@ describe('User profile CRUD tests', function () {
                     if (userInfoErr) {
                       return done(userInfoErr);
                     }
-                    userInfoRes.body.message.should.equal(
+                    expect(userInfoRes.body.message).toBe(
                       'This nostr npub is already in use. Please use another one.',
                     );
                     return done();
@@ -956,7 +943,6 @@ describe('User profile CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials)
@@ -975,11 +961,10 @@ describe('User profile CRUD tests', function () {
                 if (userInfoErr) {
                   return done(userInfoErr);
                 }
-                userInfoRes.body.nostrNpub.should.equal('');
+                expect(userInfoRes.body.nostrNpub).toBe('');
                 User.findById(user._id)
                   .then((userFindRes: UserDocument | null) => {
-                    should.not.exist(null);
-                    userFindRes!.nostrNpub!.should.equal('');
+                    expect(userFindRes!.nostrNpub!).toBe('');
                     return done();
                   })
                   .catch(done);
@@ -993,7 +978,6 @@ describe('User profile CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials)
@@ -1012,7 +996,7 @@ describe('User profile CRUD tests', function () {
                 if (userInfoErr) {
                   return done(userInfoErr);
                 }
-                userInfoRes.body.message.should.equal(
+                expect(userInfoRes.body.message).toBe(
                   'Invalid nostr key. Please provide your npub (public key) starting with "npub". Never use your nsec (secret key).',
                 );
                 return done();
@@ -1026,7 +1010,6 @@ describe('User profile CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials)
@@ -1045,7 +1028,7 @@ describe('User profile CRUD tests', function () {
                 if (userInfoErr) {
                   return done(userInfoErr);
                 }
-                userInfoRes.body.message.should.equal(
+                expect(userInfoRes.body.message).toBe(
                   'Invalid nostr key. Please provide your npub (public key) starting with "npub". Never use your nsec (secret key).',
                 );
                 return done();
@@ -1059,7 +1042,6 @@ describe('User profile CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials)
@@ -1078,7 +1060,7 @@ describe('User profile CRUD tests', function () {
                 if (userInfoErr) {
                   return done(userInfoErr);
                 }
-                userInfoRes.body.message.should.equal(
+                expect(userInfoRes.body.message).toBe(
                   'Invalid nostr key. Please provide your npub (public key) starting with "npub". Never use your nsec (secret key).',
                 );
                 return done();
@@ -1092,7 +1074,6 @@ describe('User profile CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials)
@@ -1112,19 +1093,18 @@ describe('User profile CRUD tests', function () {
               .send(userUpdate)
               .expect(200)
               .end(function (userInfoErr) {
-                should.not.exist(userInfoErr);
+                expect(userInfoErr).not.to.exist;
                 User.findById(user._id)
                   .then((userFindRes: UserDocument | null) => {
-                    should.not.exist(userInfoErr);
-                    userFindRes!.firstName.should.be.equal('user_update_first');
-                    userFindRes!.lastName.should.be.equal('user_update_last');
-                    userFindRes!._id
-                      .toString()
-                      .should.be.equal(user._id.toString());
-                    userFindRes!
-                      .roles!.should.be.instanceof(Array)
-                      .and.have.lengthOf(1);
-                    userFindRes!.roles!.indexOf('user').should.equal(0);
+                    expect(userInfoErr).not.to.exist;
+                    expect(userFindRes!.firstName).toBe('user_update_first');
+                    expect(userFindRes!.lastName).toBe('user_update_last');
+                    expect(userFindRes!._id.toString()).toBe(
+                      user._id.toString(),
+                    );
+                    expect(userFindRes!.roles!).toBeInstanceOf(Array);
+                    expect(userFindRes!.roles!).toHaveLength(1);
+                    expect(userFindRes!.roles!.indexOf('user')).toBe(0);
                     return done();
                   })
                   .catch(done);
@@ -1138,7 +1118,6 @@ describe('User profile CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials)
@@ -1154,11 +1133,10 @@ describe('User profile CRUD tests', function () {
               })
               .expect(200)
               .end(function (userInfoErr) {
-                should.not.exist(userInfoErr);
+                expect(userInfoErr).not.to.exist;
                 User.findById(user._id)
                   .then((savedUser: UserDocument | null) => {
-                    should.not.exist(null);
-                    (savedUser!.avatarVersion === undefined).should.be.true();
+                    expect(savedUser!.avatarVersion === undefined).toBe(true);
                     done();
                   })
                   .catch(done);
@@ -1182,7 +1160,6 @@ describe('User profile CRUD tests', function () {
     user2
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentials2)
@@ -1206,7 +1183,7 @@ describe('User profile CRUD tests', function () {
                   return done(userInfoErr);
                 }
                 // Call the assertion callback
-                userInfoRes.body.message.should.equal(
+                expect(userInfoRes.body.message).toBe(
                   'This email is already in use. Please use another one.',
                 );
                 return done();
@@ -1236,7 +1213,7 @@ describe('User profile CRUD tests', function () {
               if (userInfoErr) {
                 return done(userInfoErr);
               }
-              userInfoRes.body.message.should.equal('Avatar image uploaded.');
+              expect(userInfoRes.body.message).toBe('Avatar image uploaded.');
               return done();
             });
         });
@@ -1261,7 +1238,7 @@ describe('User profile CRUD tests', function () {
               if (userInfoErr) {
                 return done(userInfoErr);
               }
-              userInfoRes.body.message.should.equal('Avatar image uploaded.');
+              expect(userInfoRes.body.message).toBe('Avatar image uploaded.');
               return done();
             });
         });
@@ -1286,7 +1263,7 @@ describe('User profile CRUD tests', function () {
               if (userInfoErr) {
                 return done(userInfoErr);
               }
-              userInfoRes.body.message.should.equal('Avatar image uploaded.');
+              expect(userInfoRes.body.message).toBe('Avatar image uploaded.');
               return done();
             });
         });
@@ -1310,7 +1287,7 @@ describe('User profile CRUD tests', function () {
             )
             .expect(400)
             .end(function (userInfoErr, userInfoRes) {
-              userInfoRes.body.message.should.equal(
+              expect(userInfoRes.body.message).toBe(
                 'Missing "avatar" field from the API call.',
               );
               done(userInfoErr);
@@ -1337,7 +1314,7 @@ describe('User profile CRUD tests', function () {
               if (userInfoErr) {
                 return done(userInfoErr);
               }
-              userInfoRes.body.message.should.equal('Unsupported Media Type.');
+              expect(userInfoRes.body.message).toBe('Unsupported Media Type.');
               return done();
             });
         });
@@ -1365,7 +1342,7 @@ describe('User profile CRUD tests', function () {
               if (userInfoErr) {
                 return done(userInfoErr);
               }
-              userInfoRes.body.message.should.equal('Unsupported Media Type.');
+              expect(userInfoRes.body.message).toBe('Unsupported Media Type.');
               return done();
             });
         });
@@ -1390,7 +1367,7 @@ describe('User profile CRUD tests', function () {
               if (userInfoErr) {
                 return done(userInfoErr);
               }
-              userInfoRes.body.message.should.equal('Unsupported Media Type.');
+              expect(userInfoRes.body.message).toBe('Unsupported Media Type.');
               return done();
             });
         });
@@ -1418,7 +1395,7 @@ describe('User profile CRUD tests', function () {
               if (userInfoErr) {
                 return done(userInfoErr);
               }
-              userInfoRes.body.message.should.equal('Unsupported Media Type.');
+              expect(userInfoRes.body.message).toBe('Unsupported Media Type.');
               return done();
             });
         });
@@ -1446,7 +1423,7 @@ describe('User profile CRUD tests', function () {
               if (userInfoErr) {
                 return done(userInfoErr);
               }
-              userInfoRes.body.message.should.equal(
+              expect(userInfoRes.body.message).toBe(
                 'Image too big. Please maximum ' +
                   (config.maxUploadSize / (1024 * 1024)).toFixed(2) +
                   ' Mb files.',
@@ -1477,7 +1454,7 @@ describe('User profile CRUD tests', function () {
               if (err) {
                 return done(err);
               }
-              res.body.message.should.equal(
+              expect(res.body.message).toBe(
                 'You cannot change your username at this time.',
               );
               return done();
@@ -1494,7 +1471,6 @@ describe('User profile CRUD tests', function () {
           },
         })
         .then(() => {
-          should.not.exist(null);
           agent
             .post('/api/auth/signin')
             .send(credentials)
@@ -1514,7 +1490,7 @@ describe('User profile CRUD tests', function () {
                   if (err) {
                     return done(err);
                   }
-                  res.body.username.should.equal(user2.username);
+                  expect(res.body.username).toBe(user2.username);
                   return done();
                 });
             });
@@ -1531,7 +1507,6 @@ describe('User profile CRUD tests', function () {
           },
         })
         .then(() => {
-          should.not.exist(null);
           agent
             .post('/api/auth/signin')
             .send(credentials)
@@ -1554,7 +1529,7 @@ describe('User profile CRUD tests', function () {
                   if (err) {
                     return done(err);
                   }
-                  res.body.username.should.equal(user2.username);
+                  expect(res.body.username).toBe(user2.username);
                   user2.username = _user.username + '02';
                   // Second username change for the same user
                   // Then we're testing that previous usernameUpdate prevents further changes
@@ -1566,7 +1541,7 @@ describe('User profile CRUD tests', function () {
                       if (err) {
                         return done(err);
                       }
-                      res.body.message.should.equal(
+                      expect(res.body.message).toBe(
                         'You cannot change your username at this time.',
                       );
                       return done();
@@ -1586,7 +1561,6 @@ describe('User profile CRUD tests', function () {
           },
         })
         .then(() => {
-          should.not.exist(null);
           agent
             .post('/api/auth/signin')
             .send(credentials)
@@ -1607,7 +1581,7 @@ describe('User profile CRUD tests', function () {
                   if (err) {
                     return done(err);
                   }
-                  res.body.username.should.equal(user2.username);
+                  expect(res.body.username).toBe(user2.username);
                   User.findById(user._id)
                     .then((user: UserDocument | null) => {
                       assert(user?.usernameUpdated);
@@ -1628,7 +1602,7 @@ describe('User profile CRUD tests', function () {
                               if (err) {
                                 return done(err);
                               }
-                              res.body.username.should.equal(user2.username);
+                              expect(res.body.username).toBe(user2.username);
                               return done();
                             });
                         })
@@ -1659,12 +1633,12 @@ describe('User profile CRUD tests', function () {
               if (err) {
                 return done(err);
               }
-              res.body.usernameUpdateAllowed.should.equal(false);
+              expect(res.body.usernameUpdateAllowed).toBe(false);
               User.findOne({
                 username: credentials.username,
               })
                 .then((newUser: ProfileUserDocument | null) => {
-                  should.not.exist(newUser!.usernameUpdateAllowed);
+                  expect(newUser!.usernameUpdateAllowed).not.to.exist;
                   done(null);
                 })
                 .catch(done);
@@ -1694,7 +1668,7 @@ describe('User profile CRUD tests', function () {
                 username: credentials.username,
               })
                 .then((newUser: UserDocument | null) => {
-                  should.not.exist(newUser!.usernameUpdated);
+                  expect(newUser!.usernameUpdated).not.to.exist;
                   done(null);
                 })
                 .catch(done);

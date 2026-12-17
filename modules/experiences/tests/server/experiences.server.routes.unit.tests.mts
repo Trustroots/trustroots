@@ -1,24 +1,32 @@
+import { expect, type Mock } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import express from 'express';
-import sinon from 'sinon';
 import config from '../../../../config/config.mts';
 import policy from '../../server/policies/experiences.server.policy.mts';
 import controller from '../../server/controllers/experiences.server.controller.mts';
 import changes from '../../server/controllers/experience-changes.server.controller.mts';
 import registerRoutes from '../../server/routes/experiences.server.routes.mts';
 import request from 'supertest';
-import 'should';
 
 describe('Experiences routes unit tests', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => restoreMocks());
   function buildApp(referenceEnabled: boolean) {
     const app = express();
-    sinon.stub(config.featureFlags, 'reference').value(referenceEnabled);
-    sinon.stub(policy, 'isAllowed').callsFake(async (req, res, next) => {
-      next();
-    });
-    sinon.stub(policy, 'isAllowedChange').callsFake(async (req, res, next) => {
-      next();
-    });
+    overrideProperty(config.featureFlags, 'reference', referenceEnabled);
+    stubMethod(policy, 'isAllowed').mockImplementation(
+      async (req, res, next) => {
+        next();
+      },
+    );
+    stubMethod(policy, 'isAllowedChange').mockImplementation(
+      async (req, res, next) => {
+        next();
+      },
+    );
     for (const name of [
       'create',
       'readMany',
@@ -28,15 +36,15 @@ describe('Experiences routes unit tests', () => {
       'readMine',
       'readOne',
     ] as const) {
-      sinon.stub(controller, name).callsFake(async (req, res) => {
+      stubMethod(controller, name).mockImplementation(async (req, res) => {
         res.status(200).json({ action: name } as never);
       });
     }
-    sinon
-      .stub(controller, 'experienceById')
-      .callsFake((req, res, next) => next());
+    stubMethod(controller, 'experienceById').mockImplementation(
+      (req, res, next) => next(),
+    );
     for (const name of ['readAccess', 'submit', 'readMine'] as const) {
-      sinon.stub(changes, name).callsFake(async (req, res) => {
+      stubMethod(changes, name).mockImplementation(async (req, res) => {
         res.status(200).json({ action: name } as never);
       });
     }
@@ -47,7 +55,7 @@ describe('Experiences routes unit tests', () => {
   it('does not register experience routes when reference is disabled', async () => {
     const app = buildApp(false);
     const res = await request(app).get('/api/experiences');
-    res.status.should.equal(404);
+    expect(res.status).toBe(404);
   });
 
   it('registers experience routes when reference is enabled', async () => {
@@ -81,14 +89,14 @@ describe('Experiences routes unit tests', () => {
   });
 
   it('shares a client limit across routes before loading experiences', async () => {
-    sinon.stub(config, 'experienceApiRequestsPerMinute').value(120);
+    overrideProperty(config, 'experienceApiRequestsPerMinute', 120);
     const app = buildApp(true);
     const client = request(app);
     const first = await client
       .get('/api/experiences/count')
       .expect(200)
       .expect('RateLimit-Policy', /q=120; w=60;/);
-    (first.headers['x-ratelimit-limit'] === undefined).should.equal(true);
+    expect(first.headers['x-ratelimit-limit'] === undefined).toBe(true);
 
     for (let count = 1; count < 120; count++) {
       await client.get('/api/experiences/count').expect(200);
@@ -100,7 +108,7 @@ describe('Experiences routes unit tests', () => {
         message: 'Too many experience requests. Please try again later.',
       })
       .expect('Retry-After', /^\d+$/);
-    sinon.assert.notCalled(controller.experienceById as sinon.SinonStub);
+    expect(controller.experienceById as Mock).not.toHaveBeenCalled();
 
     Object.defineProperty(app.request, 'ip', { value: undefined });
     await client.get('/api/experiences/count').expect(200);

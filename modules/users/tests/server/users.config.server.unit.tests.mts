@@ -1,6 +1,9 @@
+import { expect, vi } from 'vitest';
+import {
+  matchesCalls,
+  stubMethod,
+} from '../../../../testutils/server/mocks.mts';
 import requireMfaForAccountAccess from '../../server/middleware/mfa-session.server.middleware.mts';
-import should from 'should';
-import sinon from 'sinon';
 import mongoose from 'mongoose';
 import passport from 'passport';
 import config from '../../../../config/config.mts';
@@ -35,14 +38,15 @@ const User = mongoose.model('User');
 async function installSessionHandlers(loadStrategies = false) {
   let serialize: SerializeHandler | undefined;
   let deserialize: DeserializeHandler | undefined;
-  sinon
-    .stub(passport, 'serializeUser')
-    .callsFake(handler => (serialize = handler));
-  sinon
-    .stub(passport, 'deserializeUser')
-    .callsFake(handler => (deserialize = handler as DeserializeHandler));
-  if (!loadStrategies) sinon.stub(config.utils, 'getGlobbedPaths').returns([]);
-  const app = { use: sinon.stub() };
+  stubMethod(passport, 'serializeUser').mockImplementation(
+    handler => (serialize = handler),
+  );
+  stubMethod(passport, 'deserializeUser').mockImplementation(
+    handler => (deserialize = handler as DeserializeHandler),
+  );
+  if (!loadStrategies)
+    stubMethod(config.utils, 'getGlobbedPaths').mockReturnValue([]);
+  const app = { use: vi.fn() };
 
   await (await import(controllerPath)).default(app);
 
@@ -58,14 +62,14 @@ async function installSessionHandlers(loadStrategies = false) {
 }
 
 describe('Users Passport session configuration', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   it('serializes the authentication version and rejects malformed sessions', async () => {
-    const findOne = sinon.stub();
-    sinon.stub(User, 'findOne').callsFake(findOne);
+    const findOne = vi.fn();
+    stubMethod(User, 'findOne').mockImplementation(findOne);
     const { serialize, restore } = await installSessionHandlers();
     const authenticatedAt = 1_800_000_000_000;
-    sinon.stub(Date, 'now').returns(authenticatedAt);
+    stubMethod(Date, 'now').mockReturnValue(authenticatedAt);
 
     serialize(
       {
@@ -75,8 +79,8 @@ describe('Users Passport session configuration', () => {
         $locals: { mfaVerified: true },
       },
       (error, session) => {
-        should.not.exist(error);
-        should(session).deepEqual({
+        expect(error).not.to.exist;
+        expect(session).toEqual({
           id: 'member-id',
           authVersion: 3,
           authenticatedAt,
@@ -85,7 +89,7 @@ describe('Users Passport session configuration', () => {
       },
     );
     serialize({ id: 'member-id' }, (error, session) =>
-      should(session).deepEqual({
+      expect(session).toEqual({
         id: 'member-id',
         authVersion: 0,
         authenticatedAt,
@@ -99,8 +103,8 @@ describe('Users Passport session configuration', () => {
       serialize(
         { id: 'member-id', mfaEnabled, $locals: { mfaVerified } },
         (error, session) => {
-          should.not.exist(error);
-          should(session).have.property('mfaVerified', false);
+          expect(error).not.to.exist;
+          expect(session).toHaveProperty('mfaVerified', false);
         },
       );
     }
@@ -118,9 +122,9 @@ describe('Users Passport session configuration', () => {
       { authVersion: 0 },
       { id: 'member-id', authVersion: 1.5 },
     ]) {
-      should(await restore(session)).equal(false);
+      expect(await restore(session)).toBe(false);
     }
-    findOne.called.should.equal(false);
+    expect(findOne).not.toHaveBeenCalled();
   });
 
   it('rejects stale versions and deleted accounts while accepting the current version', async () => {
@@ -129,37 +133,40 @@ describe('Users Passport session configuration', () => {
       authVersion: 4,
       mfaEnabled: true,
     };
-    const findOne = sinon
-      .stub()
-      .callsFake(async (query: { _id: string }) =>
+    const findOne = vi
+      .fn()
+      .mockImplementation(async (query: { _id: string }) =>
         query._id === 'deleted-id' ? null : currentUser,
       );
-    sinon.stub(User, 'findOne').callsFake(findOne);
+    stubMethod(User, 'findOne').mockImplementation(findOne);
     const { restore } = await installSessionHandlers();
 
-    should(await restore({ id: 'member-id', authVersion: 3 })).equal(false);
+    expect(await restore({ id: 'member-id', authVersion: 3 })).toBe(false);
     const restored = await restore({
       id: 'member-id',
       authVersion: 4,
       mfaVerified: true,
     });
-    should(restored).equal(currentUser);
+    expect(restored).toBe(currentUser);
     if (!restored) throw new Error('Expected the current session user');
-    should(restored.$locals?.mfaVerified).equal(true);
+    expect(restored.$locals?.mfaVerified).toBe(true);
     await restore({ id: 'member-id', authVersion: 4 });
-    should(restored.$locals?.mfaVerified).equal(false);
+    expect(restored.$locals?.mfaVerified).toBe(false);
     currentUser.mfaEnabled = false;
     await restore({ id: 'member-id', authVersion: 4, mfaVerified: true });
-    should(restored.$locals?.mfaVerified).equal(false);
-    should(await restore({ id: 'deleted-id', authVersion: 0 })).equal(null);
-    findOne
-      .alwaysCalledWithMatch(sinon.match.object, '-salt -password')
-      .should.be.true();
+    expect(restored.$locals?.mfaVerified).toBe(false);
+    expect(await restore({ id: 'deleted-id', authVersion: 0 })).toBe(null);
+    expect(
+      matchesCalls(findOne, 'alwaysCalledWithMatch', [
+        expect.any(Object),
+        '-salt -password',
+      ]),
+    ).toBe(true);
   });
 
   it('reports a failed session lookup without restoring a user', async () => {
     const failure = new Error('Session lookup failed');
-    sinon.stub(User, 'findOne').rejects(failure);
+    stubMethod(User, 'findOne').mockRejectedValue(failure);
     const { deserialize } = await installSessionHandlers();
     const result = await new Promise<{
       error: Error | null;
@@ -170,39 +177,41 @@ describe('Users Passport session configuration', () => {
       ),
     );
 
-    should(result.error).equal(failure);
-    should(result.user).equal(false);
+    expect(result.error).toBe(failure);
+    expect(result.user).toBe(false);
   });
 
   it('installs the strategies and keeps browser sessions off the mobile API', async () => {
-    const strategies = sinon.stub(passport, 'use');
-    sinon.stub(passport, 'initialize').returns('initialize' as never);
-    const browserSession = sinon.stub();
-    sinon.stub(passport, 'session').returns(browserSession);
+    const strategies = stubMethod(passport, 'use');
+    stubMethod(passport, 'initialize').mockReturnValue('initialize' as never);
+    const browserSession = vi.fn();
+    stubMethod(passport, 'session').mockReturnValue(browserSession);
     const { app } = await installSessionHandlers(true);
 
-    strategies.args
-      .map(([strategy]) => (strategy as { name: string }).name)
-      .should.deepEqual(['local']);
-    app.use.args.should.have.length(5);
-    should(app.use.args[0]).deepEqual(['initialize']);
-    should(app.use.args[2]).deepEqual([
+    expect(
+      strategies.mock.calls.map(
+        ([strategy]) => (strategy as { name: string }).name,
+      ),
+    ).toEqual(['local']);
+    expect(app.use.mock.calls).toHaveLength(5);
+    expect(app.use.mock.calls[0]).toEqual(['initialize']);
+    expect(app.use.mock.calls[2]).toEqual([
       usersSuspended.invalidateSuspendedSessions,
     ]);
-    should(app.use.args[3]).deepEqual([checkMemberSession]);
-    should(app.use.args[4]).deepEqual([requireMfaForAccountAccess]);
-    const browserSessionOnly: Middleware = app.use.args[1][0];
+    expect(app.use.mock.calls[3]).toEqual([checkMemberSession]);
+    expect(app.use.mock.calls[4]).toEqual([requireMfaForAccountAccess]);
+    const browserSessionOnly: Middleware = app.use.mock.calls[1][0];
     for (const [path, mobile] of [
       ['/api/mobile/v0', true],
       ['/api/mobile/v0/messages', true],
       ['/api/mobile/v01', false],
       ['/x/api/mobile/v0', false],
     ] as const) {
-      browserSession.resetHistory();
-      const next = sinon.spy();
+      browserSession.mockClear();
+      const next = vi.fn();
       browserSessionOnly({ path }, {}, next);
-      next.called.should.equal(mobile);
-      browserSession.called.should.equal(!mobile);
+      expect(next.mock.calls.length > 0).toBe(mobile);
+      expect(browserSession.mock.calls.length > 0).toBe(!mobile);
     }
   });
 });
