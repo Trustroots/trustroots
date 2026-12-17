@@ -28,7 +28,6 @@ import type {
 } from '../services/user-account.server.contract.mts';
 import config from './../../../../config/config.mts';
 import crypto from 'crypto';
-import sanitizeHtml from 'sanitize-html';
 import mongoose from 'mongoose';
 import { addMonths, isAfter, subMonths } from 'date-fns';
 import * as nip19 from 'nostr-tools/nip19';
@@ -1002,15 +1001,10 @@ function sanitizeProfile(
 
   // We're sanitizing this already on saving/updating the profile, but here we do it again just in case.
   if (profile.description) {
-    profile.description = sanitizeHtml(
+    profile.description = textService.displayDescription(
       profile.description,
-      textService.sanitizeOptions,
+      hideExternalContactDetails,
     );
-    if (hideExternalContactDetails) {
-      profile.description = textService.stripContactDetails(
-        profile.description,
-      );
-    }
   }
 
   // Remove tribes without reference object (= they've been deleted from `tribes` table)

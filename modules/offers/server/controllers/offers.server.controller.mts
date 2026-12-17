@@ -9,7 +9,6 @@ import errorService from './../../../core/server/services/error.server.service.m
 import { publicMemberTribePopulateOptions } from '../../../core/server/services/public-tribe-projection.mts';
 import textService from './../../../core/server/services/text.server.service.mts';
 import log from '@trustroots/logger';
-import sanitizeHtml from 'sanitize-html';
 import { sub } from 'date-fns';
 import mongoose, {
   type CallbackError,
@@ -178,24 +177,16 @@ function sanitizeOffer(
   // but this is more lightweight sanitization just in case we've changed
   // our sanitization settings since we stored this data. And just in case.
   if (offer.description !== undefined) {
-    let description = sanitizeHtml(
+    offer.description = textService.displayDescription(
       offer.description,
-      textService.sanitizeOptions,
+      hideContactDetails,
     );
-    if (hideContactDetails) {
-      description = textService.stripContactDetails(description);
-    }
-    offer.description = description;
   }
   if (offer.noOfferDescription !== undefined) {
-    let noOfferDescription = sanitizeHtml(
+    offer.noOfferDescription = textService.displayDescription(
       offer.noOfferDescription,
-      textService.sanitizeOptions,
+      hideContactDetails,
     );
-    if (hideContactDetails) {
-      noOfferDescription = textService.stripContactDetails(noOfferDescription);
-    }
-    offer.noOfferDescription = noOfferDescription;
   }
 
   // Make sure we return accurate location only for offer owner,

@@ -2,7 +2,6 @@ import {
   isValidObjectId,
   type ObjectIdInput,
 } from '../../../core/server/services/object-id.server.service.mts';
-import sanitizeHtml from 'sanitize-html';
 import { sub } from 'date-fns';
 import mongoose, { type HydratedDocument, type Types } from 'mongoose';
 import config from '../../../../config/config.mts';
@@ -569,13 +568,10 @@ async function hostingContextFor(
     .sort({ requireHostingDescriptionAcknowledgement: -1 })
     .select('description requireHostingDescriptionAcknowledgement')
     .exec();
-  let description = sanitizeHtml(
+  const description = textService.displayDescription(
     offer?.description || '',
-    textService.sanitizeOptions,
+    user.roles.includes('shadowban') && !user.roles.includes('admin'),
   );
-  if (user.roles.includes('shadowban') && !user.roles.includes('admin')) {
-    description = textService.stripContactDetails(description);
-  }
   const acknowledgementRequired = Boolean(
     offer?.requireHostingDescriptionAcknowledgement && !latestRequest,
   );
