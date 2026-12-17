@@ -129,6 +129,7 @@ test('the circle catalogue features new circles and filters both sections', asyn
       const forest = page.getByRole('link', { name: /^Forest Walkers/ });
 
       await expect(filter).toBeInViewport();
+      await captureSection(filter.locator('..'), 'circle-catalogue-filter');
       await expect(newCircles).toBeVisible();
       await expect(moreCircles).toBeVisible();
       await expect(coastal).toHaveCount(1);

@@ -81,7 +81,51 @@ describe('<SearchUsers />', () => {
     window.history.pushState({}, 'Search', '/search/members');
   });
 
-  it('keeps search controls disabled until the query is long enough', () => {
+  it('returns to the selected map location independently of the member query', () => {
+    window.history.pushState(
+      {},
+      '',
+      '/search/members?mapQuery=location%3DBerlin%26tribe%3Dwalkers&search=ab',
+    );
+    renderSearch();
+    expect(screen.getByRole('link', { name: 'Back to map' })).toHaveAttribute(
+      'href',
+      '/search?location=Berlin&tribe=walkers',
+    );
+  });
+
+  it('keeps map filters but drops the old offer when searching the map for a different place', async () => {
+    const mapQuery = new URLSearchParams({
+      location: 'Berlin',
+      filters: '{"canHost":true}',
+      offer: '1234567890abcdef12345678',
+    });
+    window.history.pushState(
+      {},
+      '',
+      '/search/members?' +
+        new URLSearchParams({
+          mapQuery: mapQuery.toString(),
+          search: 'Porto & Gaia',
+          types: 'host',
+        }),
+    );
+    mockSearchUsers.mockResolvedValueOnce([]);
+    renderSearch();
+    const link = await screen.findByRole<HTMLAnchorElement>('link', {
+      name: 'Search this place on the map',
+    });
+    expect(Object.fromEntries(new URL(link.href).searchParams)).toEqual({
+      location: 'Porto & Gaia',
+      filters: '{"canHost":true}',
+    });
+    expect(screen.getByRole('link', { name: 'Back to map' })).toHaveAttribute(
+      'href',
+      '/search?' + mapQuery,
+    );
+  });
+
+  it('allows clearing a short query before it can be submitted', () => {
     renderSearch();
 
     const input = screen.getByRole('textbox', { name: 'Search members' });
@@ -102,7 +146,9 @@ describe('<SearchUsers />', () => {
     fireEvent.change(input, { target: { value: 'al' } });
 
     expect(searchButton).toBeDisabled();
-    expect(clearButton).toBeDisabled();
+    expect(clearButton).toBeEnabled();
+    fireEvent.click(clearButton);
+    expect(input).toHaveValue('');
 
     fireEvent.change(input, { target: { value: 'ali' } });
 

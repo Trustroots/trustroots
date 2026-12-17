@@ -137,7 +137,7 @@ describe('profile-routes', () => {
       ).toBe('/profile/member-one/overview');
     });
 
-    it('redirects desktop overview and accommodation views to about', () => {
+    it('redirects desktop overview to About and preserves direct Hosting links', () => {
       Object.defineProperty(window, 'innerWidth', {
         configurable: true,
         value: 1024,
@@ -148,7 +148,7 @@ describe('profile-routes', () => {
       );
       expect(
         getMobileProfileRedirect('/profile/alice/accommodation', 'alice'),
-      ).toBe('/profile/alice');
+      ).toBeNull();
     });
 
     it.each([390, 480, 481, 600, 767])(

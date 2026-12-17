@@ -673,6 +673,15 @@ test.describe('rendered search map feature coverage', () => {
     await page.goto('/search');
     await waitForSearchMap(page);
 
+    await captureSection(
+      page.getByRole('group', { name: 'Search settings' }),
+      'mobile-search-toolbar',
+    );
+    await page.getByRole('button', { name: 'Search places' }).click();
+    await page.getByRole('button', { name: 'Close place search' }).click();
+    await expect(
+      page.getByRole('textbox', { name: 'Search places' }),
+    ).toBeHidden();
     await page.getByRole('button', { name: 'Search places' }).click();
     const searchInput = page.getByRole('textbox', { name: 'Search places' });
     await searchInput.fill('Berlin');
@@ -1180,6 +1189,12 @@ test.describe('rendered search map feature coverage', () => {
       .locator('.search-sidebar-results .search-result')
       .filter({ hasText: /E2E offline map host offer/i });
 
+    await expect(result).toBeVisible();
+    const header = page.locator('#tr-header');
+    await header.getByRole('link', { name: 'Search hosts' }).hover();
+    await header.getByRole('link', { name: 'Find member by name' }).click();
+    await page.getByRole('link', { name: 'Back to map' }).click();
+    await expect(page).toHaveURL(/offer=665100000000000000000001/);
     await expect(result).toBeVisible();
     await page.locator('html').evaluate(element => {
       element.style.fontSize = '200%';

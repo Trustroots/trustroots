@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 
 import {
   annotateFeature,
+  captureSection,
   test,
   expect,
   useElementScreenshot,
@@ -122,6 +123,16 @@ test.describe('admin moderation page flows', () => {
     await gotoAdminPage(page, '/admin', /\/admin$/);
 
     await expect(page).toHaveTitle(/Admin - Trustroots/);
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ width: 390, height: 844 });
+    const menu = page.getByRole('combobox', { name: 'Admin menu' });
+    await expect(menu).toHaveValue('/admin');
+    await captureSection(
+      page.getByRole('navigation', { name: 'Administration' }),
+      'admin-menu-mobile',
+    );
+    await page.setViewportSize(viewport);
+    await expect(menu).toBeHidden();
     await expect(
       page.getByRole('heading', { name: 'Admin Dashboard' }),
     ).toBeVisible();

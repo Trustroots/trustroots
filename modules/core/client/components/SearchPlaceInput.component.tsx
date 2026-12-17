@@ -18,6 +18,7 @@ import {
 
 interface SearchPlaceInputProps {
   id?: string;
+  onClose?: () => void;
   onPlaceQueryChange?: (location?: string) => void;
   onPlaceSearch: (
     data: MapBounds | MapPoint,
@@ -31,12 +32,14 @@ interface SearchPlaceInputProps {
 
 export default function SearchPlaceInput({
   id = 'search-query',
+  onClose,
   onPlaceQueryChange,
   onPlaceSearch,
   selectedQueryRef: sharedSelectedQueryRef,
   searchQuery,
   setSearchQuery,
 }: SearchPlaceInputProps) {
+  const closeEmptySearch = !searchQuery && onClose;
   const { track } = useAnalytics();
   const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
   const [locationNotFound, setLocationNotFound] = useState<string | false>(
@@ -174,10 +177,16 @@ export default function SearchPlaceInput({
         />
         <span className="input-group-btn">
           <Button
-            aria-label="Clear location search"
+            aria-label={
+              closeEmptySearch ? 'Close place search' : 'Clear location search'
+            }
             size="lg"
-            disabled={!searchQuery.length}
+            disabled={!searchQuery && !onClose}
             onClick={() => {
+              if (closeEmptySearch) {
+                closeEmptySearch();
+                return;
+              }
               suggestionRequestRef.current += 1;
               skipSuggestionsRef.current = false;
               setSearchQuery('');
@@ -186,7 +195,7 @@ export default function SearchPlaceInput({
               setIsOpen(false);
               setLocationNotFound(false);
             }}
-            title="Clear search"
+            title={closeEmptySearch ? 'Close place search' : 'Clear search'}
             type="button"
           >
             <i className="icon-close"></i>

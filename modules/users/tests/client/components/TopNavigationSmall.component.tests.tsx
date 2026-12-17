@@ -61,6 +61,26 @@ function renderNavigation(props: Partial<TopNavigationProps> = {}) {
 }
 
 describe('<TopNavigationSmall RemoveContact={RemoveContact} />', () => {
+  it('observes changes to action height until the profile closes', () => {
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = observe;
+        disconnect = disconnect;
+      },
+    );
+    try {
+      const { unmount } = renderNavigation({});
+      expect(observe).toHaveBeenCalledWith(screen.getByRole('navigation'));
+      unmount();
+      expect(disconnect).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('adds an Admin link for administrators on another member and their own profile', () => {
     const { rerender } = renderNavigation({ isAdmin: true });
     expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute(

@@ -9,12 +9,21 @@ import type { UserProfile } from '@/modules/users/client/types';
 export default function UsersResults({
   users,
   query = '',
+  mapQuery,
 }: {
   users: UserProfile[] | null;
   query?: string;
+  mapQuery?: unknown;
 }) {
   const { t } = useTranslation('search');
-  const mapHref = `/search?location=${encodeURIComponent(query.trim())}`;
+  // A new place keeps the map filters but leaves the previous pin behind.
+  const map = new URLSearchParams(typeof mapQuery === 'string' ? mapQuery : '');
+  const filters = new URLSearchParams();
+  for (const key of ['filters', 'tribe']) {
+    const value = map.get(key);
+    if (value) filters.set(key, value);
+  }
+  const mapHref = `/search?location=${encodeURIComponent(query.trim())}${filters.size ? '&' + filters : ''}`;
 
   if (!users || users.length === 0) {
     return (

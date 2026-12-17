@@ -4,7 +4,7 @@
  * @param {Object} profile - displayed user's profile data
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import Avatar from './Avatar.component';
 import ProfileViewBasics from './ProfileViewBasics';
 import { Modal } from '@trustroots/ui/Modal';
@@ -18,12 +18,14 @@ export default function ProfileOverview({
   profile,
   isSelf,
   canOpenCouchsurfing,
+  avatarModal,
 }: {
   profile: UserProfile;
   isSelf: boolean;
   canOpenCouchsurfing?: boolean;
+  avatarModal: [boolean, (open: boolean) => void];
 }) {
-  const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+  const [isAvatarModalOpen, setIsAvatarModalOpen] = avatarModal;
   const { t } = useTranslation('users');
   const showPhotoEditLink =
     isSelf && (!profile.avatarUploaded || profile.avatarSource === 'none');

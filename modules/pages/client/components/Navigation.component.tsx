@@ -1,5 +1,6 @@
 import type { PageTranslator, PageUser } from '../types';
 import React from 'react';
+import { cn } from '@trustroots/ui/cn';
 import Avatar from '@/modules/users/client/components/Avatar.component';
 import { useAuth } from '@trustroots/core/auth';
 import {
@@ -17,67 +18,71 @@ export default function Navigation({ user }: NavigationProps) {
   const t = rawT as unknown as PageTranslator;
   const { signOut } = useAuth();
 
+  const shortcuts = [
+    { href: '/profile/edit', icon: 'icon-edit', label: t('Edit profile') },
+    { href: '/offer/host', icon: 'icon-home', label: t('Host') },
+    {
+      href: `/profile/${user.username}/contacts`,
+      icon: 'icon-users',
+      label: t('Contacts'),
+    },
+    { href: '/search/members', icon: 'icon-search', label: t('Find people') },
+    { href: '/circles', icon: 'icon-tribes', label: t('Circles') },
+    { href: '/profile/edit/account', icon: 'icon-cog', label: t('Account') },
+  ];
+  const row =
+    'list-group-item tw:flex! tw:min-h-12 tw:items-center tw:gap-3 tw:px-4! tw:text-[15px] tw:hover:bg-[#f1faf7]! tw:focus-visible:outline-offset-[-3px]';
+  const icon =
+    'tw:w-5 tw:shrink-0 tw:text-center tw:text-[17px] tw:text-[#277b6e]';
+
   return (
-    <>
-      <div className="list-group container-spacer font-brand-regular">
+    <div className="font-brand-regular tw:mx-auto tw:max-w-2xl tw:px-4 tw:pb-6 tw:sm:px-5">
+      <div className="list-group container-spacer tw:mt-[calc(var(--tr-header-height,44px)+16px)]! tw:rounded-xl!">
         <a
-          className="list-group-item page-navigation-profile"
+          className="list-group-item page-navigation-profile tw:flex! tw:items-center tw:gap-3 tw:p-4! tw:[&_.avatar]:size-12! tw:[&_.avatar]:rounded-full!"
           href={`/profile/${user.username}`}
         >
           <Avatar user={user} link={false} size={64} />
-          <h4 className="list-group-item-heading">{user.displayName}</h4>
-          <p className="list-group-item-text text-muted">
-            {t('View your profile')}
-          </p>
+          <span className="tw:min-w-0 tw:flex-1">
+            <span className="tw:block tw:text-[18px] tw:leading-snug tw:font-semibold tw:wrap-anywhere">
+              {user.displayName}
+            </span>
+            <span className="tw:mt-0.5 tw:block tw:text-sm tw:text-[#277b6e]">
+              {t('View your profile')}
+            </span>
+          </span>
+          <i
+            className="icon-right tw:text-[#768480] tw:rtl:rotate-180"
+            aria-hidden="true"
+          />
         </a>
 
-        <a href="/profile/edit" className="list-group-item">
-          {t('Edit profile')}
-        </a>
-
-        <a href="/offer/host" className="list-group-item">
-          {t('Host')}
-        </a>
-
-        <a
-          href={`/profile/${user.username}/contacts`}
-          className="list-group-item"
-        >
-          {t('Contacts')}
-        </a>
-
-        <a href="/search/members" className="list-group-item">
-          {t('Find people')}
-        </a>
-
-        <a href="/circles" className="list-group-item">
-          {t('Circles')}
-        </a>
-
-        <a href="/profile/edit/account" className="list-group-item">
-          {t('Account')}
-        </a>
+        {shortcuts.map(link => (
+          <a key={link.href} href={link.href} className={row}>
+            <i className={cn(icon, link.icon)} aria-hidden="true" />
+            {link.label}
+          </a>
+        ))}
 
         <button
           type="button"
           onClick={() => void signOut()}
-          className="list-group-item w-100 text-start border-top-0 rounded-bottom tw:hover:text-(--tr-link-hover-color)! tw:hover:underline! tw:focus:text-(--tr-link-hover-color)! tw:focus:underline! tw:focus-visible:outline-offset-1"
+          className={cn(row, 'tw:w-full tw:text-start')}
         >
-          <i className="icon-sign-out icon-fw icon-lg"></i> {t('Sign out')}
+          <i className={cn(icon, 'icon-sign-out')} aria-hidden="true" />
+          {t('Sign out')}
         </button>
       </div>
 
-      <div className="tw:page-container">
-        <h5 className="text-uppercase text-muted">
-          {t(infoAndSupportHeading)}
-        </h5>
-      </div>
+      <h5 className="tw:mt-6! tw:mb-2! tw:px-4 tw:text-xs! tw:font-semibold tw:tracking-wider tw:text-[#596964] tw:uppercase">
+        {t(infoAndSupportHeading)}
+      </h5>
 
-      <div className="list-group font-brand-regular">
+      <div className="list-group tw:rounded-xl!">
         {infoAndSupportLinks.map(link => (
           <a
             key={link.id}
-            className="list-group-item"
+            className={row}
             href={link.href}
             {...(link.opensInNewTab
               ? { target: '_blank', rel: 'noopener noreferrer' }
@@ -87,7 +92,7 @@ export default function Navigation({ user }: NavigationProps) {
           </a>
         ))}
         {/* Disable shop and navigation links - issue #2672
-        <a className="list-group-item" href="https://trustroots.teemill.com">
+        <a className={row} href="https://trustroots.teemill.com">
           {t('Shop')}
         </a>
         */}
@@ -203,6 +208,6 @@ export default function Navigation({ user }: NavigationProps) {
         </ul>
       </div>
       */}
-    </>
+    </div>
   );
 }

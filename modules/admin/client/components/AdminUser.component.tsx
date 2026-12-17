@@ -919,7 +919,7 @@ export function AdminUserContent({
         {isProfile && (
           <>
             <div className="admin-user-report-header">
-              <h3>
+              <h3 className="tw:wrap-anywhere tw:max-sm:text-lg!">
                 <strong>{profileLabel}</strong>
               </h3>
 

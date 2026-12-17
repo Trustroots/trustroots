@@ -53,13 +53,17 @@ export default function TribesPage({
       <section className="tw:page-container">
         <div className="tw:grid-row">
           <div className="tw:grid-col-12">
-            <div className="tw:mb-[15px] tw:max-w-[360px]">
-              <label htmlFor="circle-catalogue-filter">
-                {t('Filter circles')}
-              </label>
+            <div className="tw:relative tw:mb-6 tw:max-w-[360px]">
+              <i
+                aria-hidden="true"
+                className="icon-search tw:pointer-events-none tw:absolute tw:inset-s-3 tw:top-1/2 tw:-translate-y-1/2 tw:text-[#687780]"
+              />
               <Input
                 id="circle-catalogue-filter"
                 type="search"
+                aria-label={t('Filter circles')}
+                placeholder={t('Filter circles')}
+                className="tw:h-10 tw:rounded-lg tw:ps-9 tw:placeholder:text-[#687780] tw:focus:border-[#008568] tw:focus:shadow-[0_0_0_3px_#00856824]"
                 value={filter}
                 onChange={event => setFilter(event.target.value)}
               />

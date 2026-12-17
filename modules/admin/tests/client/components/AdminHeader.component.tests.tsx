@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import AdminHeader from '@/modules/admin/client/components/AdminHeader.component';
 import type { AuthUser } from '@trustroots/core/auth';
 import { setViewer } from '@/testutils/client/auth.testutil';
@@ -15,7 +15,12 @@ vi.mock('@tanstack/react-router', async () =>
   ).mockRouterModule(),
 );
 
+const originalWidth = window.innerWidth;
 afterEach(() => {
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    value: originalWidth,
+  });
   window.history.pushState({}, '', '/');
 });
 
@@ -27,6 +32,38 @@ afterEach(() => {
 });
 
 describe('<AdminHeader />', () => {
+  it('lets staff jump from a member record to an authorised section', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 390,
+    });
+    window.history.pushState({}, '', '/admin/user/example');
+    setViewer({ roles: ['support-team'] });
+    render(<AdminHeader />);
+    const menu = screen.getByRole('combobox', { name: 'Admin menu' });
+    expect(menu).toHaveDisplayValue('Member details');
+    expect(
+      within(menu).queryByRole('option', { name: 'MongoDB' }),
+    ).not.toBeInTheDocument();
+    fireEvent.change(menu, { target: { value: '/admin/support/members' } });
+    expect(window.location.pathname).toBe('/admin/support/members');
+    expect(menu).toHaveDisplayValue('Member search');
+    fireEvent.change(menu, { target: { value: '/admin' } });
+    expect(window.location.pathname).toBe('/admin');
+  });
+
+  it('prompts staff to choose a section on an unlisted mobile route', () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 390,
+    });
+    window.history.pushState({}, '', '/admin/messages');
+    render(<AdminHeader />);
+    expect(
+      screen.getByRole('combobox', { name: 'Admin menu' }),
+    ).toHaveDisplayValue('Go to section…');
+  });
+
   it('groups administrator links by task', () => {
     render(<AdminHeader />);
 

@@ -30,7 +30,7 @@ export default function AvatarNameMobile({
           username: profile.displayUsername || profile.username,
         }}
         size={64}
-        className="tw:mb-2 tw:text-xl"
+        className="tw:mb-4 tw:gap-3 tw:text-xl tw:[&_.profile-name]:font-semibold! tw:[&_.profile-username]:mt-1! tw:[&_.profile-username]:text-sm tw:[&_.profile-username]:font-normal"
         heading
         renderAvatar={avatar =>
           showPhotoEditLink ? (

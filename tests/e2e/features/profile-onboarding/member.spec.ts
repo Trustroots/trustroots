@@ -264,6 +264,10 @@ test.describe('confirmed member flows', () => {
 
     await page.goto(`/profile/${portland.username}/accommodation`);
 
+    await expect(
+      page.getByRole('tab', { name: 'Hosting', exact: true }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await expect(page).toHaveURL(`/profile/${portland.username}/accommodation`);
     await expect(page.getByText(SEEDED_OFFER.hostingStatus)).toBeVisible();
     await expect(page.getByText(SEEDED_OFFER.description)).toBeVisible();
     await expect(page.getByText(SEEDED_OFFER.maxGuestsLabel)).toBeVisible();

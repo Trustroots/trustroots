@@ -33,6 +33,12 @@ async function assertMemberProfileCleanup(
   const originalViewport = page.viewportSize();
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
+    // Wait for React to swap the menu before measuring both rows.
+    await expect(
+      width < 992
+        ? page.getByRole('combobox', { name: 'Admin menu' })
+        : page.locator('.admin-nav-groups'),
+    ).toBeVisible();
     const heading = await page
       .getByRole('heading', {
         level: 3,

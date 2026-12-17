@@ -228,6 +228,14 @@ test('switching profile tabs keeps the loaded profile visible', async ({
   await page.getByRole('tab', { name: /contacts/i }).click();
   await expect(page).toHaveURL(`/profile/${member.username}/contacts`);
   await expect(page.locator('.profile-tabs')).toBeVisible();
+  const hosting = page.getByRole('tab', { name: 'Hosting', exact: true });
+  await hosting.click();
+  await expect(page).toHaveURL(`/profile/${member.username}/accommodation`);
+  await expect(hosting).toHaveAttribute('aria-selected', 'true');
+  await captureSection(
+    page.locator('.profile-tabs'),
+    'desktop-profile-hosting-tabs',
+  );
   await page.getByRole('tab', { name: /about/i }).click();
   await expect(page).toHaveURL(`/profile/${member.username}`);
   await expect(page.locator('.profile-tabs')).toBeVisible();
@@ -243,6 +251,11 @@ test('mobile profile navigation stays compact and readable', async ({
   await signInViaApi(page, request, member);
   await page.goto(`/profile/${member.username}/overview`);
 
+  await expect(
+    page.locator(
+      `#profile-section-overview a[href="/profile/${member.username}/experiences"]`,
+    ),
+  ).toBeVisible();
   const bottomNavigation = page.locator('.profile-view-navbar-mobile');
   await expect(bottomNavigation).toBeVisible();
   const tabs = bottomNavigation.getByRole('tab');
@@ -304,6 +317,14 @@ test('mobile profile navigation stays compact and readable', async ({
   );
   const actionsBar = await profileActions.boundingBox();
   expect(actionsBar!.height).toBeLessThanOrEqual(60);
+  await expect(
+    page.locator(
+      `#profile-section-overview a[href="/profile/${otherMember.username}/experiences"]`,
+    ),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page).toHaveURL(`/profile/${otherMember.username}`);
+  await expect(page.locator('.profile-tabs')).toBeVisible();
 });
 
 test('profile descriptions link matching circle hashtags', async ({
@@ -751,12 +772,34 @@ for (const width of [390, 480, 481, 600, 767]) {
         );
       }
       await expect(navigation.locator('li.active')).toHaveText('Overview');
+      const overview = page.locator('#profile-section-overview');
+      const hosting = page.locator('#profile-section-accommodation');
+      await expect(overview).toBeInViewport();
+      await expect(hosting).toHaveCount(1);
+      const documentStart = await page.evaluate(() => performance.timeOrigin);
+      if (width === 390 && member === SEEDED_MEMBERS[1]) {
+        await captureSection(
+          page.locator('.navbar-fixed-top-below'),
+          'profile-actions-mobile',
+        );
+      }
 
       await navigation
         .getByRole('tab', { name: 'Hosting', exact: true })
         .click();
       await expect(page).toHaveURL(`${prefix}/accommodation`);
       await expect(navigation.locator('li.active')).toHaveText('Hosting');
+      await expect(hosting).toBeInViewport();
+      await expect(overview).toHaveCount(1);
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(
+        documentStart,
+      );
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(navigation.locator('li.active')).toHaveText('Overview');
+      await navigation
+        .getByRole('tab', { name: 'Hosting', exact: true })
+        .click();
+      await expect(hosting).toBeInViewport();
       await expect(page.locator('.profile-view .offer-view')).toBeVisible();
 
       await page.reload();

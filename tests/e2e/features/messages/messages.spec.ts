@@ -445,6 +445,7 @@ test.describe('seeded message flows', () => {
     await signInViaApi(page, page.request, member);
 
     await page.goto('/messages');
+    await captureSection(page.locator('.inbox-controls'), 'inbox-controls');
     await expect(page.getByText('Older Unread Member')).toHaveCount(0);
     await expect(page.getByLabel('1 unread messages')).toBeVisible();
 

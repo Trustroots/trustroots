@@ -1684,6 +1684,8 @@ test('member search is reachable by keyboard and explains location matches', asy
     await page.getByRole('link', { name: 'Skip to main content' }).focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Back to map' })).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(input).toBeFocused();
     await input.fill('Exampleville');
     await page
@@ -1702,11 +1704,42 @@ test('member search is reachable by keyboard and explains location matches', asy
       path: '.artifacts/member-search-desktop.png',
       fullPage: true,
     });
+    const desktopResults = page.url();
+    await card.click();
+    await expect(page).toHaveURL(`/profile/${berlin.username}`);
+    await page.goBack();
+    await expect(page).toHaveURL(desktopResults);
+    await expect(input).toHaveValue('Exampleville');
+    await expect(card).toBeVisible();
+    await page.getByRole('link', { name: 'Back to map' }).click();
+    await page
+      .getByPlaceholder('Search Places')
+      .filter({ visible: true })
+      .fill('Exampleville');
+    const shortcut = page.getByRole('link', {
+      name: 'Find members matching “Exampleville”',
+    });
+    await captureSection(shortcut, 'desktop-map-member-search');
+    await shortcut.click();
+    await expect(input).toHaveValue('Exampleville');
+    await expect(card).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({
       path: '.artifacts/member-search-mobile.png',
       fullPage: true,
     });
+    const resultsUrl = page.url();
+    const documentStart = await page.evaluate(() => performance.timeOrigin);
+    await card.click();
+    await expect(page).toHaveURL(
+      new RegExp(`/profile/${berlin.username}/overview$`),
+    );
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(
+      documentStart,
+    );
+    await page.goBack();
+    await expect(page).toHaveURL(resultsUrl);
+    await expect(card).toBeVisible();
     await page.goto('/search');
     await page.getByRole('link', { name: 'Members', exact: true }).click();
     await expect(page).toHaveURL(/\/search\/members$/);
@@ -1714,7 +1747,12 @@ test('member search is reachable by keyboard and explains location matches', asy
     await page.getByRole('link', { name: 'Skip to main content' }).focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
+    const back = page.getByRole('link', { name: 'Back to map' });
+    await expect(back).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(input).toBeFocused();
+    await back.click();
+    await expect(page).toHaveURL(/\/search$/);
   } finally {
     await updateUserByUsername(
       berlin.username,

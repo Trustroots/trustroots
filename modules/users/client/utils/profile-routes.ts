@@ -112,7 +112,7 @@ export function getMobileProfileRedirect(
     return null;
   }
 
-  if (tab === 'overview' || tab === 'accommodation') {
+  if (tab === 'overview') {
     return prefix;
   }
 

@@ -126,11 +126,11 @@ export default function Inbox({ user }: InboxProps) {
   }, [query, nextParams, isFetching, isLoadingForSearch, searchLoadFailed]);
 
   return (
-    <section className="container-spacer">
-      <div className="tw:page-container inbox-controls">
+    <section className="tw:mx-auto tw:mt-[calc(var(--tr-header-height,44px)+16px)] tw:max-w-[799px] tw:px-4">
+      <div className="inbox-controls tw:mb-4!">
         <nav
           aria-label={t('Conversation filter')}
-          className="inbox-view-filters"
+          className="inbox-view-filters tw:overflow-hidden tw:rounded-lg! tw:max-sm:mb-3! tw:[&_[data-slot=button]]:h-[38px] tw:[&_[data-slot=button]]:items-center tw:[&_[data-slot=button]]:justify-center"
         >
           <Button
             render={<a href="/messages" rel="external" />}
@@ -152,16 +152,23 @@ export default function Inbox({ user }: InboxProps) {
           </Button>
         </nav>
         <div className="inbox-search">
-          <Input
-            type="search"
-            aria-label={t('Filter conversations')}
-            placeholder={t('Filter conversations')}
-            value={searchText}
-            onChange={event => {
-              setSearchText(event.target.value);
-              setSearchLoadFailed(false);
-            }}
-          />
+          <div className="tw:relative">
+            <i
+              aria-hidden="true"
+              className="icon-search tw:pointer-events-none tw:absolute tw:inset-s-3 tw:top-1/2 tw:-translate-y-1/2 tw:text-[#687780]"
+            />
+            <Input
+              className="tw:h-10 tw:rounded-lg tw:ps-9 tw:placeholder:text-[#687780] tw:focus:border-[#008568] tw:focus:shadow-[0_0_0_3px_#00856824]"
+              type="search"
+              aria-label={t('Filter conversations')}
+              placeholder={t('Filter conversations')}
+              value={searchText}
+              onChange={event => {
+                setSearchText(event.target.value);
+                setSearchLoadFailed(false);
+              }}
+            />
+          </div>
           {isLoadingForSearch && (
             <ContentState
               className="inbox-search-status"

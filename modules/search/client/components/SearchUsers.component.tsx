@@ -1,3 +1,8 @@
+import {
+  MemberNavigation,
+  MINIMUM_QUERY_LENGTH,
+  MAXIMUM_QUERY_LENGTH,
+} from './SearchNavigation';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -15,8 +20,6 @@ import SearchCirclesToggle from './SearchCirclesToggle.component';
 import SearchFilterLanguage from './SearchFilterLanguage.component';
 import SearchFilterSwitch from './SearchFilterSwitch.component';
 import UsersResults from './UsersResults';
-
-const MINIMUM_QUERY_LENGTH = 3;
 
 function readList(param: unknown) {
   return typeof param === 'string' && param ? param.split(',') : [];
@@ -93,9 +96,10 @@ export default function SearchUsers() {
   }
 
   return (
-    <section className="tw:page-container container-spacer">
+    <section className="tw:page-container tw:pt-[var(--tr-header-height,44px)]">
+      <MemberNavigation mapQuery={params.mapQuery} />
       <form
-        className="form-group search-form-group"
+        className="form-group search-form-group tw:mt-4 tw:[&_.input-group-btn]:flex tw:[&_.input-group-btn_button]:px-3!"
         id="search-users-form"
         onSubmit={event => {
           event.preventDefault();
@@ -117,7 +121,7 @@ export default function SearchUsers() {
               setDraft({ submitted: submittedQuery, value })
             }
             placeholder={t('Name, username, location or tagline…')}
-            maxLength={120}
+            maxLength={MAXIMUM_QUERY_LENGTH}
             tabIndex={0}
             type="text"
             value={draft.value}
@@ -127,7 +131,7 @@ export default function SearchUsers() {
               <Button
                 aria-label={t('Clear members search')}
                 size="lg"
-                disabled={!canSubmit}
+                disabled={!draft.value && !submittedQuery}
                 onClick={() => {
                   setDraft({ submitted: submittedQuery, value: '' });
                   writeSearchParams({ search: undefined });
@@ -245,7 +249,11 @@ export default function SearchUsers() {
         !searchFailed &&
         matchesSubmittedQuery &&
         submittedQuery && (
-          <UsersResults users={results.data ?? []} query={submittedQuery} />
+          <UsersResults
+            users={results.data ?? []}
+            query={submittedQuery}
+            mapQuery={params.mapQuery}
+          />
         )}
     </section>
   );

@@ -19,7 +19,7 @@ type BrowserNavigator = Navigator & {
 
 export default function AppHeader({ currentPath: routedPath, user }: Props) {
   const { t } = useTranslation('core');
-  const browserPath = useLocation({ select: location => location.pathname });
+  const { pathname: browserPath, searchStr } = useLocation();
   const currentPath = routedPath || browserPath;
   const headerRef = useRef<HTMLElement>(null);
   const { userAgent, userAgentData }: BrowserNavigator = window.navigator;
@@ -74,7 +74,11 @@ export default function AppHeader({ currentPath: routedPath, user }: Props) {
         {t('Skip to main content')}
       </Button>
       {user?.username ? (
-        <NavigationLoggedIn user={user} currentPath={currentPath} />
+        <NavigationLoggedIn
+          user={user}
+          currentPath={currentPath}
+          search={searchStr}
+        />
       ) : (
         <NavigationLoggedOut currentPath={currentPath} />
       )}

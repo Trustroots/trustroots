@@ -237,13 +237,6 @@ vi.mock('@/apps/web/src/ReactFooter', async () => {
 
 vi.mock('@/modules/users/client/api/users.api');
 vi.mock('@/modules/messages/client/api/messages.api');
-vi.mock('@/modules/core/client/hooks/use-media-query', async () => ({
-  ...(await vi.importActual<object>(
-    '@/modules/core/client/hooks/use-media-query',
-  )),
-  __esModule: true,
-  default: () => true,
-}));
 vi.mock('@/modules/pages/client/components/HomeRoute', () => ({
   default: () => <main>Home route</main>,
 }));
