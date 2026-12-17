@@ -735,7 +735,7 @@ describe('Member data export controller', () => {
     expect(find.calledOnce).toBe(true);
     expect(find.firstCall.args).toEqual([{ user: user._id }]);
     expect(offerQuery.sort.calledWith({ createdAt: 1 })).toBe(true);
-    expect(offers).toEqual([
+    expect(offers).toStrictEqual([
       {
         _id: 'offer-1',
         type: 'host',
