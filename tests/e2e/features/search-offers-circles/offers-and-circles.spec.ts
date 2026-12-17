@@ -1660,6 +1660,47 @@ test.describe.serial('search offers and circles feature coverage', () => {
   });
 });
 
+test('map search filters by the languages on my profile', async ({
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'search.map', [
+    'Members can select their profile languages and refine the selection.',
+  ]);
+  const original = await findUserByUsername(berlin.username);
+  expectPresent(original);
+  await updateUserByUsername(berlin.username, {
+    $set: { languages: ['eng', 'ita'] },
+  });
+  try {
+    await signInViaApi(page, request, berlin);
+    await page.goto('/search');
+    await page.getByRole('tab', { name: 'Filters' }).click();
+    const group = page.getByRole('group', { name: 'Spoken languages' });
+    const toggle = group.getByRole('checkbox');
+    await toggle.check();
+    const english = group.getByRole('button', { name: 'Remove English' });
+    const italian = group.getByRole('button', { name: 'Remove Italian' });
+    await expect(english).toBeVisible();
+    await expect(italian).toBeVisible();
+    await captureSection(group, 'map-profile-languages');
+    await italian.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(english).toBeVisible();
+    await toggle.check();
+    await toggle.uncheck();
+    await expect(english).toHaveCount(0);
+    await expect(italian).toHaveCount(0);
+  } finally {
+    await updateUserByUsername(
+      berlin.username,
+      original.languages === undefined
+        ? { $unset: { languages: '' } }
+        : { $set: { languages: original.languages } },
+    );
+  }
+});
+
 test('member search is reachable by keyboard and explains location matches', async ({
   page,
   request,
