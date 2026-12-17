@@ -263,6 +263,22 @@ describe('Offer search tests', function () {
     should(other).not.have.property('awaitingReply');
     should((await search('legacy'))[0]).not.have.property('awaitingReply');
 
+    const mobile = await request(app)
+      .post('/api/mobile/v0/auth/signin')
+      .send(credentials)
+      .expect(200);
+    const response = await request(app)
+      .get('/api/mobile/v0/offers' + testLocations.Europe.queryBoundingBox)
+      .set('Authorization', `Bearer ${mobile.body.accessToken}`)
+      .query({ view: 'map' })
+      .expect(200);
+    const features = response.body.features as OfferFeature[];
+    const mobileOffer = features.find(
+      feature => feature.properties.id === offer2Id.toString(),
+    );
+    assertPresent(mobileOffer);
+    should(mobileOffer.properties).not.have.property('awaitingReply');
+
     await threads.updateOne(
       { _id: insertedId },
       { $set: { userFrom: user2Id, userTo: user1._id, read: false } },

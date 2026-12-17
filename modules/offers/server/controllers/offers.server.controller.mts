@@ -821,11 +821,6 @@ async function list(
       query.push(...placeHostSortStages(sort));
     }
 
-    const awaitingReplyIds =
-      isWebMap && findAwaitingReplyIds
-        ? await findAwaitingReplyIds(req.user._id)
-        : [];
-
     // Pick fields and convert to GeoJson Feature
     query.push({
       $project: {
@@ -837,7 +832,11 @@ async function list(
           status: '$status',
           type: '$type',
           ...(isWebMap && {
-            awaitingReply: { $in: ['$user._id', awaitingReplyIds] },
+            ...(findAwaitingReplyIds && {
+              awaitingReply: {
+                $in: ['$user._id', await findAwaitingReplyIds(req.user._id)],
+              },
+            }),
             meeting: hasMeeting,
             volunteering: {
               $and: [
