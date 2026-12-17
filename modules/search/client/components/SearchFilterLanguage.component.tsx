@@ -32,7 +32,7 @@ export default function SearchFilterLanguage({
           <div className="tw:mb-3">
             <SearchFilterSwitch
               checked={matchesProfile}
-              onChange={checked => onChangeLanguages(checked ? myLanguages : [])}
+              onChange={on => onChangeLanguages(on ? myLanguages : [])}
             >
               {t('Show only members who speak one of my languages')}
             </SearchFilterSwitch>
