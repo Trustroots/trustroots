@@ -1,10 +1,10 @@
+import { expect } from 'vitest';
 /**
  * Unit tests for the volunteers controller.
  */
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import sinon, { type SinonStub } from 'sinon';
-import 'should';
 import '../../../users/server/models/user.server.model.mts';
 import type { UserRecord } from '../../../../testutils/server/model-contracts.mts';
 
@@ -101,16 +101,16 @@ describe('Volunteers controller unit tests', () => {
     );
     await res.waitForResponse();
 
-    harness.find
-      .calledOnceWithExactly({
+    expect(
+      harness.find.calledOnceWithExactly({
         roles: { $in: ['volunteer', 'volunteer-alumni'] },
-      })
-      .should.be.true();
-    harness.select
-      .calledOnceWithExactly('username firstName roles')
-      .should.be.true();
-    harness.sort.calledOnceWithExactly('firstName username').should.be.true();
-    harness.limit.calledOnceWithExactly(500).should.be.true();
+      }),
+    ).toBe(true);
+    expect(
+      harness.select.calledOnceWithExactly('username firstName roles'),
+    ).toBe(true);
+    expect(harness.sort.calledOnceWithExactly('firstName username')).toBe(true);
+    expect(harness.limit.calledOnceWithExactly(500)).toBe(true);
   });
 
   it('returns 400 when the database lookup fails', async () => {
@@ -125,11 +125,13 @@ describe('Volunteers controller unit tests', () => {
     );
     const response = await res.waitForResponse();
 
-    response.statusCode.should.equal(400);
+    expect(response.statusCode).toBe(400);
     assert.ok(response.body && typeof response.body.message === 'string');
-    (response.body!.message as string).should.startWith(
-      'Snap! Something went wrong.',
-    );
+    expect(
+      (response.body!.message as string).startsWith(
+        'Snap! Something went wrong.',
+      ),
+    ).toBe(true);
   });
 
   it('returns volunteers and alumni grouped by role with only public fields', async () => {
@@ -164,16 +166,16 @@ describe('Volunteers controller unit tests', () => {
     );
     const response = await res.waitForResponse();
 
-    response.statusCode.should.equal(200);
+    expect(response.statusCode).toBe(200);
     const body = response.body as unknown as {
       volunteers: Array<{ _id: string; firstName: string; username: string }>;
       alumni: Array<{ _id: string; firstName: string; username: string }>;
     };
-    body.volunteers.should.deepEqual([
+    expect(body.volunteers).toEqual([
       { _id: 'both-id', firstName: 'Both', username: 'bothvol' },
       { _id: 'volunteer-id', firstName: 'Active', username: 'activevol' },
     ]);
-    body.alumni.should.deepEqual([
+    expect(body.alumni).toEqual([
       { _id: 'both-id', firstName: 'Both', username: 'bothvol' },
       { _id: 'alumni-id', firstName: 'Former', username: 'formervol' },
     ]);

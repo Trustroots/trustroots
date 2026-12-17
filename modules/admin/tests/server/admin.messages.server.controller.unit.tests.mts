@@ -1,8 +1,8 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import adminMessages from './../../server/controllers/admin.messages.server.controller.mts';
 import messagesSanitizer from '../../../messages/server/controllers/messages.server.controller.mts';
-import should from 'should';
 import crypto from 'node:crypto';
 import { strict as assert } from 'node:assert';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -124,8 +124,8 @@ describe('Admin messages controller unit tests', () => {
         res,
       );
       const response = await res.waitForResponse();
-      response.statusCode.should.equal(400);
-      should(responseBody(response).message).equal('Cannot interpret id.');
+      expect(response.statusCode).toBe(400);
+      expect(responseBody(response).message).toBe('Cannot interpret id.');
     }
   });
 
@@ -144,7 +144,7 @@ describe('Admin messages controller unit tests', () => {
       },
       res,
     );
-    (await res.waitForResponse()).statusCode.should.equal(200);
+    expect((await res.waitForResponse()).statusCode).toBe(200);
   });
 
   it('returns 400 when message lookup fails', async () => {
@@ -165,7 +165,7 @@ describe('Admin messages controller unit tests', () => {
       res,
     );
     const response = await res.waitForResponse();
-    response.statusCode.should.equal(400);
+    expect(response.statusCode).toBe(400);
   });
 
   it('returns 400 when reference thread lookup fails', async () => {
@@ -187,7 +187,7 @@ describe('Admin messages controller unit tests', () => {
       res,
     );
     const response = await res.waitForResponse();
-    response.statusCode.should.equal(400);
+    expect(response.statusCode).toBe(400);
   });
 
   it('uses an empty reference thread list when the lookup returns null', async () => {
@@ -207,7 +207,7 @@ describe('Admin messages controller unit tests', () => {
       res,
     );
     const response = await res.waitForResponse();
-    should(responseBody(response).referenceThreads).deepEqual([]);
+    expect(responseBody(response).referenceThreads).toEqual([]);
   });
 
   it('passes a null message lookup result to the legacy sanitizer', async () => {
@@ -231,8 +231,8 @@ describe('Admin messages controller unit tests', () => {
     );
 
     await res.waitForResponse();
-    should(sanitizer.calledOnce).equal(true);
-    should(sanitizer.firstCall.args[0]).equal(null);
+    expect(sanitizer.calledOnce).toBe(true);
+    expect(sanitizer.firstCall.args[0]).toBe(null);
   });
 
   it('looks up recipients when no current administrator id is available', async () => {
@@ -279,8 +279,8 @@ describe('Admin messages controller unit tests', () => {
     const recipients = responseBody(response).recipients;
     if (!Array.isArray(recipients))
       throw new Error('Expected recipient results');
-    recipients.length.should.equal(1);
-    should(findUsers.firstCall.args[0]).deepEqual({
+    expect(recipients.length).toBe(1);
+    expect(findUsers.firstCall.args[0]).toEqual({
       _id: { $in: [recipientId] },
     });
   });
@@ -290,8 +290,8 @@ describe('Admin messages controller unit tests', () => {
     await adminMessages.getScammerRecipients({}, res);
     const response = await res.waitForResponse();
 
-    response.statusCode.should.equal(400);
-    should(responseBody(response).message).equal('Missing `username` field.');
+    expect(response.statusCode).toBe(400);
+    expect(responseBody(response).message).toBe('Missing `username` field.');
   });
 
   it('returns a generic lookup error when recipient discovery fails', async () => {
@@ -310,7 +310,7 @@ describe('Admin messages controller unit tests', () => {
     );
     const response = await res.waitForResponse();
 
-    response.statusCode.should.equal(400);
+    expect(response.statusCode).toBe(400);
   });
 
   it('preserves a coded lookup error that has no message', async () => {
@@ -327,8 +327,8 @@ describe('Admin messages controller unit tests', () => {
       res,
     );
     const response = await res.waitForResponse();
-    response.statusCode.should.equal(422);
-    should(Object.hasOwn(responseBody(response), 'message')).equal(true);
+    expect(response.statusCode).toBe(422);
+    expect(Object.hasOwn(responseBody(response), 'message')).toBe(true);
   });
 
   it('preserves non-string messages from coded lookup errors', async () => {
@@ -346,8 +346,8 @@ describe('Admin messages controller unit tests', () => {
       res,
     );
     const response = await res.waitForResponse();
-    response.statusCode.should.equal(422);
-    should(responseBody(response).message).equal(message);
+    expect(response.statusCode).toBe(422);
+    expect(responseBody(response).message).toBe(message);
   });
 
   // A link without an address is dropped, leaving only a blank line.
@@ -361,8 +361,8 @@ describe('Admin messages controller unit tests', () => {
       await adminMessages.sendScammerWarning({ body }, res);
       const response = await res.waitForResponse();
 
-      response.statusCode.should.equal(400);
-      should(responseBody(response).message).equal('Please write a message.');
+      expect(response.statusCode).toBe(400);
+      expect(responseBody(response).message).toBe('Please write a message.');
     });
 
   it('returns the validation error when warning recipient lookup is invalid', async () => {
@@ -373,8 +373,8 @@ describe('Admin messages controller unit tests', () => {
     );
     const response = await res.waitForResponse();
 
-    response.statusCode.should.equal(400);
-    should(responseBody(response).message).equal('Missing `username` field.');
+    expect(response.statusCode).toBe(400);
+    expect(responseBody(response).message).toBe('Missing `username` field.');
   });
 
   it('returns a generic warning error when recipient discovery fails', async () => {
@@ -396,7 +396,7 @@ describe('Admin messages controller unit tests', () => {
     );
     const response = await res.waitForResponse();
 
-    response.statusCode.should.equal(400);
+    expect(response.statusCode).toBe(400);
   });
 });
 

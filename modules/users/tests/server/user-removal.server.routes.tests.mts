@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 import { promisify } from 'node:util';
 import fs from 'fs';
 import * as actionTokenService from '../../../core/server/services/action-token.server.service.mts';
-import should from 'should';
 import sinon from 'sinon';
 import request from 'supertest';
 import path from 'path';
@@ -170,21 +170,21 @@ describe('User removal CRUD tests', function () {
     }
     await agent.post('/api/auth/signin').send(credentialsA).expect(200);
     const status = await agent.get('/api/users/removal/pending').expect(200);
-    status.body.should.deepEqual({ pending: true });
-    status.headers['cache-control'].should.equal('no-store');
+    expect(status.body).toEqual({ pending: true });
+    expect(status.headers['cache-control']).toBe('no-store');
     const cancelled = await agent
       .delete('/api/users/removal/pending')
       .set('X-Trustroots-Request', '1')
       .send({ userId: userB.id })
       .expect(200);
-    cancelled.body.should.deepEqual({ pending: false });
-    cancelled.headers['cache-control'].should.equal('no-store');
+    expect(cancelled.body).toEqual({ pending: false });
+    expect(cancelled.headers['cache-control']).toBe('no-store');
     const stored = requireUserDocument(await User.findById(userA.id));
-    should.not.exist(stored.removeProfileToken);
-    should.not.exist(stored.removeProfileExpires);
-    requireUserDocument(
-      await User.findById(userB.id),
-    ).removeProfileToken!.should.equal(hashToken(token));
+    expect(stored.removeProfileToken).not.to.exist;
+    expect(stored.removeProfileExpires).not.to.exist;
+    expect(
+      requireUserDocument(await User.findById(userB.id)).removeProfileToken!,
+    ).toBe(hashToken(token));
     await agent
       .delete('/api/users/remove/' + token)
       .set('X-Trustroots-Request', '1')
@@ -193,9 +193,9 @@ describe('User removal CRUD tests', function () {
       .delete('/api/users/removal/pending')
       .set('X-Trustroots-Request', '1')
       .expect(200);
-    (
-      await agent.get('/api/users/removal/pending').expect(200)
-    ).body.should.deepEqual({
+    expect(
+      (await agent.get('/api/users/removal/pending').expect(200)).body,
+    ).toEqual({
       pending: false,
     });
   });
@@ -214,17 +214,17 @@ describe('User removal CRUD tests', function () {
       },
     ]) {
       await User.updateOne({ _id: userA.id }, { $set: fields });
-      (
-        await agent.get('/api/users/removal/pending').expect(200)
-      ).body.should.deepEqual({ pending: false });
+      expect(
+        (await agent.get('/api/users/removal/pending').expect(200)).body,
+      ).toEqual({ pending: false });
     }
     await agent
       .delete('/api/users/removal/pending')
       .set('X-Trustroots-Request', '1')
       .expect(200);
     const stored = requireUserDocument(await User.findById(userA.id));
-    should.not.exist(stored.removeProfileToken);
-    should.not.exist(stored.removeProfileExpires);
+    expect(stored.removeProfileToken).not.to.exist;
+    expect(stored.removeProfileExpires).not.to.exist;
   });
 
   it('should be able to initiate removing profile when signed in', function (done: DoneCallback) {
@@ -246,22 +246,22 @@ describe('User removal CRUD tests', function () {
             if (deleteErr) {
               return done(deleteErr);
             }
-            deleteRes.body.message.should.equal(
+            expect(deleteRes.body.message).toBe(
               'We sent you an email with further instructions.',
             );
-            jobs.length.should.equal(1);
-            jobs[0].type.should.equal('send email');
-            jobs[0].data.subject.should.equal(
+            expect(jobs.length).toBe(1);
+            expect(jobs[0].type).toBe('send email');
+            expect(jobs[0].data.subject).toBe(
               'Confirm removing your Trustroots profile',
             );
-            jobs[0].data.to.address.should.equal(_userA.email);
+            expect(jobs[0].data.to.address).toBe(_userA.email);
             User.findById(signedInUser.body._id)
               .then((findUser: UserModelDocument | null) => {
-                removalToken(requireUserDocument(findUser)).should.equal(
+                expect(removalToken(requireUserDocument(findUser))).toBe(
                   hashToken(tokenFromRemovalEmail(jobs[0].data.text)),
                 );
-                should.exist(findUser!.removeProfileExpires);
-                should.exist(findUser!.removeProfileToken);
+                expect(findUser!.removeProfileExpires).to.exist;
+                expect(findUser!.removeProfileToken).to.exist;
                 done();
               })
               .catch(done);
@@ -287,22 +287,22 @@ describe('User removal CRUD tests', function () {
             if (deleteErr1) {
               return done(deleteErr1);
             }
-            deleteRes1.body.message.should.equal(
+            expect(deleteRes1.body.message).toBe(
               'We sent you an email with further instructions.',
             );
-            jobs.length.should.equal(1);
-            jobs[0].type.should.equal('send email');
-            jobs[0].data.subject.should.equal(
+            expect(jobs.length).toBe(1);
+            expect(jobs[0].type).toBe('send email');
+            expect(jobs[0].data.subject).toBe(
               'Confirm removing your Trustroots profile',
             );
-            jobs[0].data.to.address.should.equal(_userA.email);
+            expect(jobs[0].data.to.address).toBe(_userA.email);
             User.findById(signedInUser.body._id)
               .then((findUser1: UserModelDocument | null) => {
-                removalToken(requireUserDocument(findUser1)).should.equal(
+                expect(removalToken(requireUserDocument(findUser1))).toBe(
                   hashToken(tokenFromRemovalEmail(jobs[0].data.text)),
                 );
-                should.exist(findUser1!.removeProfileExpires);
-                should.exist(findUser1!.removeProfileToken);
+                expect(findUser1!.removeProfileExpires).to.exist;
+                expect(findUser1!.removeProfileToken).to.exist;
                 // Send another delete request
                 // This should refresh token to new one so check everything again
                 agent
@@ -314,24 +314,24 @@ describe('User removal CRUD tests', function () {
                     if (deleteErr2) {
                       return done(deleteErr2);
                     }
-                    deleteRes2.body.message.should.equal(
+                    expect(deleteRes2.body.message).toBe(
                       'We sent you an email with further instructions.',
                     );
-                    jobs.length.should.equal(2); // now two because earlier we sent already one
-                    jobs[1].type.should.equal('send email');
-                    jobs[1].data.subject.should.equal(
+                    expect(jobs.length).toBe(2); // now two because earlier we sent already one
+                    expect(jobs[1].type).toBe('send email');
+                    expect(jobs[1].data.subject).toBe(
                       'Confirm removing your Trustroots profile',
                     );
-                    jobs[1].data.to.address.should.equal(_userA.email);
+                    expect(jobs[1].data.to.address).toBe(_userA.email);
                     User.findById(signedInUser.body._id)
                       .then((findUser2: UserModelDocument | null) => {
-                        removalToken(
-                          requireUserDocument(findUser2),
-                        ).should.equal(
+                        expect(
+                          removalToken(requireUserDocument(findUser2)),
+                        ).toBe(
                           hashToken(tokenFromRemovalEmail(jobs[1].data.text)),
                         );
-                        should.exist(findUser2!.removeProfileExpires);
-                        should.exist(findUser2!.removeProfileToken);
+                        expect(findUser2!.removeProfileExpires).to.exist;
+                        expect(findUser2!.removeProfileToken).to.exist;
                         done();
                       })
                       .catch(done);
@@ -347,7 +347,6 @@ describe('User removal CRUD tests', function () {
     userA
       .save()
       .then(savedUser => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentialsA)
@@ -366,21 +365,21 @@ describe('User removal CRUD tests', function () {
                 if (deleteErr) {
                   return done(deleteErr);
                 }
-                deleteRes.body.message.should.equal(
+                expect(deleteRes.body.message).toBe(
                   'Your profile has been removed.',
                 );
-                jobs.length.should.equal(1);
-                jobs[0].type.should.equal('send email');
-                jobs[0].data.subject.should.equal(
+                expect(jobs.length).toBe(1);
+                expect(jobs[0].type).toBe('send email');
+                expect(jobs[0].data.subject).toBe(
                   'Your Trustroots profile has been removed',
                 );
-                jobs[0].data.to.address.should.equal(_userA.email);
-                jobs[0].data.text.should.containEql(
+                expect(jobs[0].data.to.address).toBe(_userA.email);
+                expect(jobs[0].data.text).toContain(
                   'Your Trustroots account has been removed.',
                 );
                 User.findById(savedUser._id)
                   .then((findUser: UserModelDocument | null) => {
-                    should.not.exist(findUser);
+                    expect(findUser).not.to.exist;
                     done();
                   })
                   .catch(done);
@@ -394,23 +393,22 @@ describe('User removal CRUD tests', function () {
     userA
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentialsA)
           .expect(200)
           .end(function (signinErr) {
-            should.not.exist(signinErr);
+            expect(signinErr).not.to.exist;
             agent
               .del('/api/users')
               .set('X-Trustroots-Request', '1')
               .expect(403)
               .end(function (deleteErr, deleteRes) {
-                should.not.exist(deleteErr);
-                deleteRes.body.message.should.equal(
+                expect(deleteErr).not.to.exist;
+                expect(deleteRes.body.message).toBe(
                   'Oops! Something went wrong. Please get in touch with support at trustroots.org/support',
                 );
-                jobs.length.should.equal(0);
+                expect(jobs.length).toBe(0);
                 done();
               });
           });
@@ -423,7 +421,6 @@ describe('User removal CRUD tests', function () {
     userA
       .save()
       .then(savedUser => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentialsA)
@@ -442,14 +439,14 @@ describe('User removal CRUD tests', function () {
                 if (deleteErr) {
                   return done(deleteErr);
                 }
-                deleteRes.body.message.should.equal(
+                expect(deleteRes.body.message).toBe(
                   'Profile remove token is invalid or has expired.',
                 );
-                jobs.length.should.equal(0);
+                expect(jobs.length).toBe(0);
                 // User should still exist
                 User.findById(savedUser._id)
                   .then((findUser: UserModelDocument | null) => {
-                    removalToken(requireUserDocument(findUser)).should.equal(
+                    expect(removalToken(requireUserDocument(findUser))).toBe(
                       userA.removeProfileToken,
                     );
                     done();
@@ -466,7 +463,6 @@ describe('User removal CRUD tests', function () {
     userA
       .save()
       .then(savedUser => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentialsA)
@@ -485,14 +481,14 @@ describe('User removal CRUD tests', function () {
                 if (deleteErr) {
                   return done(deleteErr);
                 }
-                deleteRes.body.message.should.equal(
+                expect(deleteRes.body.message).toBe(
                   'Profile remove token is invalid or has expired.',
                 );
-                jobs.length.should.equal(0);
+                expect(jobs.length).toBe(0);
                 // User should still exist
                 User.findById(savedUser._id)
                   .then((findUser: UserModelDocument | null) => {
-                    removalToken(requireUserDocument(findUser)).should.equal(
+                    expect(removalToken(requireUserDocument(findUser))).toBe(
                       userA.removeProfileToken,
                     );
                     done();
@@ -509,7 +505,6 @@ describe('User removal CRUD tests', function () {
     userA
       .save()
       .then(savedUser => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(credentialsB) // User B signs in insetead of user A
@@ -528,14 +523,14 @@ describe('User removal CRUD tests', function () {
                 if (deleteErr) {
                   return done(deleteErr);
                 }
-                deleteRes.body.message.should.equal(
+                expect(deleteRes.body.message).toBe(
                   'Profile remove token is invalid or has expired.',
                 );
-                jobs.length.should.equal(0);
+                expect(jobs.length).toBe(0);
                 // User should still exist
                 User.findById(savedUser._id)
                   .then((findUser: UserModelDocument | null) => {
-                    removalToken(requireUserDocument(findUser)).should.equal(
+                    expect(removalToken(requireUserDocument(findUser))).toBe(
                       userA.removeProfileToken,
                     );
                     // Signed in user should still exist
@@ -543,9 +538,9 @@ describe('User removal CRUD tests', function () {
                       username: userB.username,
                     })
                       .then((findUser: UserModelDocument | null) => {
-                        findUser!.username.should.equal(userB.username);
-                        should.not.exist(userB.removeProfileExpires);
-                        should.not.exist(userB.removeProfileToken);
+                        expect(findUser!.username).toBe(userB.username);
+                        expect(userB.removeProfileExpires).not.to.exist;
+                        expect(userB.removeProfileToken).not.to.exist;
                         done();
                       })
                       .catch(done);
@@ -606,11 +601,9 @@ describe('User removal CRUD tests', function () {
         .set('X-Trustroots-Request', '1')
         .expect(200);
       sinon.assert.calledOnce(removeActivity);
-      removeActivity.firstCall.args.should.deepEqual([{ user: userA._id }]);
-      (await AccountActivity.countDocuments({ user: userA._id })).should.equal(
-        0,
-      );
-      should.exist(await AccountActivity.findById('other-account-activity'));
+      expect(removeActivity.firstCall.args).toEqual([{ user: userA._id }]);
+      expect(await AccountActivity.countDocuments({ user: userA._id })).toBe(0);
+      expect(await AccountActivity.findById('other-account-activity')).to.exist;
     });
     it('preserves the account when deleting its activity fails', async function () {
       const activity = await AccountActivity.create({
@@ -628,9 +621,9 @@ describe('User removal CRUD tests', function () {
         .expect(400)
         .then(result => result)
         .finally(() => removeActivity.restore());
-      response.body.message.should.equal('Removing your profile failed.');
-      should.exist(await User.findById(userA._id).exec());
-      should.exist(await AccountActivity.findById(activity._id).exec());
+      expect(response.body.message).toBe('Removing your profile failed.');
+      expect(await User.findById(userA._id).exec()).to.exist;
+      expect(await AccountActivity.findById(activity._id).exec()).to.exist;
     });
     it('should remove profile images', function (done: DoneCallback) {
       // Each user has their own folder for avatars
@@ -642,7 +635,7 @@ describe('User removal CRUD tests', function () {
       ): void {
         const exists = fs.existsSync(uploadDir);
         try {
-          should(exists).eql(shouldExist);
+          expect(exists).toEqual(shouldExist);
           cb();
         } catch (e) {
           cb(e);
@@ -694,7 +687,7 @@ describe('User removal CRUD tests', function () {
             .then((msg: MessageRecord | null) => {
               if (!msg) return done(new Error('Expected test message'));
               try {
-                should(msg.notificationCount).eql(2);
+                expect(msg.notificationCount).toEqual(2);
                 cb();
               } catch (e) {
                 cb(e);
@@ -709,7 +702,7 @@ describe('User removal CRUD tests', function () {
             .then((msg: MessageRecord | null) => {
               if (!msg) return done(new Error('Expected test message'));
               try {
-                should(msg.notificationCount).eql(0);
+                expect(msg.notificationCount).toEqual(0);
                 cb();
               } catch (e) {
                 cb(e);
@@ -761,7 +754,7 @@ describe('User removal CRUD tests', function () {
             .then((tribe: TribeRecord | null) => {
               if (!tribe) throw new Error('Expected test tribe');
               try {
-                should(tribe.count).eql(6);
+                expect(tribe.count).toEqual(6);
                 cb();
               } catch (e) {
                 cb(e);
@@ -775,7 +768,7 @@ describe('User removal CRUD tests', function () {
             .then((tribe: TribeRecord | null) => {
               if (!tribe) throw new Error('Expected test tribe');
               try {
-                should(tribe.count).eql(5);
+                expect(tribe.count).toEqual(5);
                 cb();
               } catch (e) {
                 cb(e);
@@ -788,7 +781,7 @@ describe('User removal CRUD tests', function () {
             .then((tribe: TribeRecord | null) => {
               if (!tribe) throw new Error('Expected test tribe');
               try {
-                should(tribe.count).eql(5);
+                expect(tribe.count).toEqual(5);
                 cb();
               } catch (e) {
                 cb(e);
@@ -819,7 +812,7 @@ describe('User removal CRUD tests', function () {
           })
             .then((offer: OfferRecord[]) => {
               try {
-                should(offer).length(1);
+                expect(offer).toHaveLength(1);
                 cb();
               } catch (e) {
                 cb(e);
@@ -834,7 +827,7 @@ describe('User removal CRUD tests', function () {
           })
             .then((offers: OfferRecord[]) => {
               try {
-                should(offers).length(0);
+                expect(offers).toHaveLength(0);
                 cb();
               } catch (e) {
                 cb(e);
@@ -856,13 +849,13 @@ describe('User removal CRUD tests', function () {
       const listPath = '/api/contacts/' + userB._id;
       const contactPath = '/api/contact/' + contact._id;
       const before = await recipient.get(listPath).expect(200);
-      should(before.body.map((entry: { _id: string }) => entry._id)).containEql(
+      expect(before.body.map((entry: { _id: string }) => entry._id)).toContain(
         contact.id,
       );
 
       await promisify(sendDeleteRequest)();
 
-      should.not.exist(await Contact.findById(contact._id));
+      expect(await Contact.findById(contact._id)).not.to.exist;
       await recipient.get(listPath).expect(200, []);
       await recipient.get(contactPath).expect(404);
       await recipient
@@ -922,7 +915,7 @@ describe('User removal CRUD tests', function () {
         })();
         await promisify(function (contacts: unknown, cb: StepCallback) {
           try {
-            should(contacts).length(3);
+            expect(contacts).toHaveLength(3);
             cb();
           } catch (e) {
             cb(e);
@@ -942,7 +935,7 @@ describe('User removal CRUD tests', function () {
           cb: StepCallback,
         ) {
           try {
-            should(contacts).length(1);
+            expect(contacts).toHaveLength(1);
             cb();
           } catch (e) {
             cb(e);

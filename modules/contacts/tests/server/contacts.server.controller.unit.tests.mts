@@ -1,5 +1,5 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
-import should from 'should';
 import sinon from 'sinon';
 import contactsController from './../../server/controllers/contacts.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -137,15 +137,15 @@ describe('Contacts controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const contact = await Contact.findOne({
         userFrom: user1._id,
         userTo: user2._id,
       });
       if (!contact) throw new Error('Expected a saved contact');
-      contact._id.equals(suppliedId).should.be.false();
-      contact.confirmed.should.be.false();
-      (contact.created.getTime() >= createdBefore).should.be.true();
+      expect(contact._id.equals(suppliedId)).toBe(false);
+      expect(contact.confirmed).toBe(false);
+      expect(contact.created.getTime() >= createdBefore).toBe(true);
     });
     for (const blocker of ['sender', 'recipient']) {
       it(`does not create or email a request when the ${blocker} blocked the other member`, async () => {
@@ -168,13 +168,13 @@ describe('Contacts controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(403);
-        (await Contact.countDocuments()).should.equal(0);
-        email.called.should.be.false();
+        expect(res.statusCode).toBe(403);
+        expect(await Contact.countDocuments()).toBe(0);
+        expect(email.called).toBe(false);
         if (blocker === 'sender') {
-          contactLookup.called.should.be.false();
+          expect(contactLookup.called).toBe(false);
         }
-        saveContact.called.should.be.false();
+        expect(saveContact.called).toBe(false);
       });
 
       it(`does not reveal an existing connection when the ${blocker} blocked the other member`, async () => {
@@ -193,8 +193,8 @@ describe('Contacts controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(403);
-        should.not.exist(res.body.confirmed);
+        expect(res.statusCode).toBe(403);
+        expect(res.body.confirmed).not.to.exist;
       });
     }
     it('removes the new request if a block is recorded while it is saved', async () => {
@@ -213,9 +213,9 @@ describe('Contacts controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(403);
-      (await Contact.countDocuments()).should.equal(0);
-      email.called.should.be.false();
+      expect(res.statusCode).toBe(403);
+      expect(await Contact.countDocuments()).toBe(0);
+      expect(email.called).toBe(false);
     });
 
     it('rejects an invalid friend user id', async () => {
@@ -225,7 +225,7 @@ describe('Contacts controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('rejects a duplicate contact', async () => {
@@ -241,8 +241,8 @@ describe('Contacts controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(409);
-      res.body.should.deepEqual({ message: 'Conflict.', confirmed: false });
+      expect(res.statusCode).toBe(409);
+      expect(res.body).toEqual({ message: 'Conflict.', confirmed: false });
     });
 
     it('creates a contact and sends email', async () => {
@@ -258,8 +258,8 @@ describe('Contacts controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      res.body.message!.should.match(/email was sent/);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message!).toMatch(/email was sent/);
     });
 
     it('resolves once the confirmation email has been sent', async () => {
@@ -278,8 +278,8 @@ describe('Contacts controller unit tests', () => {
         res as unknown as Parameters<typeof contactsController.add>[1],
       );
 
-      body!.should.deepEqual({ message: 'An email was sent to your contact.' });
-      (await Contact.countDocuments()).should.equal(1);
+      expect(body!).toEqual({ message: 'An email was sent to your contact.' });
+      expect(await Contact.countDocuments()).toBe(1);
     });
 
     it('passes the sanitised message and the recipient to the email', async () => {
@@ -296,23 +296,23 @@ describe('Contacts controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
 
-      email.calledOnce.should.be.true();
+      expect(email.calledOnce).toBe(true);
       const [sender, friend, , html] = email.firstCall.args as unknown as [
         unknown,
         { _id: { equals(id: unknown): boolean }; email: string },
         unknown,
         string,
       ];
-      should(sender).equal(user1);
-      friend._id.equals(user2._id).should.be.true();
-      friend.email.should.equal(user2.email);
-      should(html).equal('<b>Hi</b> friend');
+      expect(sender).toBe(user1);
+      expect(friend._id.equals(user2._id)).toBe(true);
+      expect(friend.email).toBe(user2.email);
+      expect(html).toBe('<b>Hi</b> friend');
       // Only the fields the email needs are loaded
-      should(
+      expect(
         (friend as unknown as { username?: string }).username,
-      ).be.undefined();
+      ).toBeUndefined();
     });
 
     for (const message of [undefined, '']) {
@@ -325,8 +325,8 @@ describe('Contacts controller unit tests', () => {
           ),
         );
 
-        email.calledOnce.should.be.true();
-        should(email.firstCall.args[3]).equal(false);
+        expect(email.calledOnce).toBe(true);
+        expect(email.firstCall.args[3]).toBe(false);
       });
     }
 
@@ -338,7 +338,7 @@ describe('Contacts controller unit tests', () => {
       await runHandler(res =>
         contactsController.add({ user: user1, body }, res),
       );
-      body.should.not.have.property('message');
+      expect(body).not.toHaveProperty('message');
     });
 
     it('accepts a sender document without a blocked list', async () => {
@@ -352,8 +352,8 @@ describe('Contacts controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      (await Contact.countDocuments({ userFrom: user1._id })).should.equal(1);
+      expect(res.statusCode).toBe(200);
+      expect(await Contact.countDocuments({ userFrom: user1._id })).toBe(1);
     });
 
     it('accepts a recipient document without a blocked list', async () => {
@@ -369,8 +369,8 @@ describe('Contacts controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      (await Contact.countDocuments({ userFrom: user1._id })).should.equal(1);
+      expect(res.statusCode).toBe(200);
+      expect(await Contact.countDocuments({ userFrom: user1._id })).toBe(1);
     });
 
     it('responds with 400 for a recipient that does not exist', async () => {
@@ -383,8 +383,8 @@ describe('Contacts controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
-      (await Contact.countDocuments()).should.equal(0);
+      expect(res.statusCode).toBe(400);
+      expect(await Contact.countDocuments()).toBe(0);
     });
 
     it('hides requests from a shadowbanned sender without saving a contact', async () => {
@@ -398,15 +398,15 @@ describe('Contacts controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(200);
-      res.body.should.deepEqual({
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual({
         message: 'An email was sent to your contact.',
       });
       const contacts = await Contact.find({
         userFrom: user1._id,
         userTo: user2._id,
       });
-      contacts.length.should.equal(0);
+      expect(contacts.length).toBe(0);
     });
 
     it('does not create a contact request for a shadowbanned recipient', async () => {
@@ -420,12 +420,12 @@ describe('Contacts controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
       const contacts = await Contact.find({
         userFrom: user1._id,
         userTo: user2._id,
       });
-      contacts.length.should.equal(0);
+      expect(contacts.length).toBe(0);
     });
 
     it('responds with 400 when the contact lookup fails before creation', async () => {
@@ -437,7 +437,7 @@ describe('Contacts controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('cleans up the contact when email sending fails', async () => {
@@ -452,13 +452,13 @@ describe('Contacts controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
 
       const contacts = await Contact.find({
         userFrom: user1._id,
         userTo: user2._id,
       });
-      contacts.length.should.equal(0);
+      expect(contacts.length).toBe(0);
     });
   });
 
@@ -478,8 +478,8 @@ describe('Contacts controller unit tests', () => {
           contactsController.confirm({ user: user2, contact }, res),
         );
 
-        res.statusCode.should.equal(403);
-        (await Contact.findById(contact._id))!.confirmed.should.be.false();
+        expect(res.statusCode).toBe(403);
+        expect((await Contact.findById(contact._id))!.confirmed).toBe(false);
       });
     }
 
@@ -488,7 +488,7 @@ describe('Contacts controller unit tests', () => {
         contactsController.confirm({ user: user2 }, res),
       );
 
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('responds with 403 and does not confirm when no user is signed in', async () => {
@@ -515,9 +515,9 @@ describe('Contacts controller unit tests', () => {
         res as unknown as Parameters<typeof contactsController.confirm>[1],
       );
 
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
       const stored = await Contact.findById(contact._id);
-      stored!.confirmed.should.be.false();
+      expect(stored!.confirmed).toBe(false);
     });
 
     it('responds with 403 when the user is not the receiver', async () => {
@@ -533,7 +533,7 @@ describe('Contacts controller unit tests', () => {
       const { res } = await runHandler(res =>
         contactsController.confirm({ user: user1, contact: populated }, res),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('responds with 400 when saving the confirmation fails', async () => {
@@ -556,7 +556,7 @@ describe('Contacts controller unit tests', () => {
       const { res } = await runHandler(res =>
         contactsController.confirm({ user: user2, contact: populated }, res),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('confirms a contact for the receiving user', async () => {
@@ -572,8 +572,8 @@ describe('Contacts controller unit tests', () => {
       const { res } = await runHandler(res =>
         contactsController.confirm({ user: user2, contact: populated }, res),
       );
-      res.statusCode.should.equal(200);
-      res.body.confirmed!.should.be.true();
+      expect(res.statusCode).toBe(200);
+      expect(res.body.confirmed!).toBe(true);
     });
 
     it('confirms an unpopulated contact using its ObjectId fields', async () => {
@@ -586,8 +586,8 @@ describe('Contacts controller unit tests', () => {
       const { res } = await runHandler(res =>
         contactsController.confirm({ user: user2, contact }, res),
       );
-      res.statusCode.should.equal(200);
-      res.body.confirmed!.should.be.true();
+      expect(res.statusCode).toBe(200);
+      expect(res.body.confirmed!).toBe(true);
     });
 
     it('accepts a repeated confirmation for an already confirmed contact', async () => {
@@ -601,8 +601,8 @@ describe('Contacts controller unit tests', () => {
         contactsController.confirm({ user: user2, contact }, res),
       );
 
-      res.statusCode.should.equal(200);
-      res.body.confirmed!.should.be.true();
+      expect(res.statusCode).toBe(200);
+      expect(res.body.confirmed!).toBe(true);
     });
   });
 
@@ -621,7 +621,7 @@ describe('Contacts controller unit tests', () => {
       const { res } = await runHandler(res =>
         contactsController.remove({ contact }, res),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('removes a contact', async () => {
@@ -634,15 +634,15 @@ describe('Contacts controller unit tests', () => {
       const { res } = await runHandler(res =>
         contactsController.remove({ contact }, res),
       );
-      res.statusCode.should.equal(200);
-      res.body.message!.should.equal('Contact removed.');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message!).toBe('Contact removed.');
     });
   });
 
   describe('removeAllByUserId', () => {
     it('invokes the callback without error', done => {
       contactsController.removeAllByUserId(user1._id, (err: unknown) => {
-        (err === null || err === undefined).should.be.true();
+        expect(err === null || err === undefined).toBe(true);
         done();
       });
     });
@@ -666,9 +666,9 @@ describe('Contacts controller unit tests', () => {
         }
         await new Promise(resolve => setTimeout(resolve, 50));
         const left = await Contact.find();
-        left.length.should.equal(1);
-        left[0].userFrom.equals(user2._id).should.be.true();
-        unhandled.called.should.be.false();
+        expect(left.length).toBe(1);
+        expect(left[0].userFrom.equals(user2._id)).toBe(true);
+        expect(unhandled.called).toBe(false);
       } finally {
         process.off('unhandledRejection', unhandled);
       }
@@ -686,8 +686,8 @@ describe('Contacts controller unit tests', () => {
       try {
         contactsController.removeAllByUserId(user1._id);
         await new Promise(resolve => setTimeout(resolve, 50));
-        deleteMany.calledOnce.should.be.true();
-        unhandled.called.should.be.false();
+        expect(deleteMany.calledOnce).toBe(true);
+        expect(unhandled.called).toBe(false);
       } finally {
         process.off('unhandledRejection', unhandled);
       }
@@ -707,7 +707,7 @@ describe('Contacts controller unit tests', () => {
 
       contactsController.removeAllByUserId(user1._id, (error: unknown) => {
         if (!(error instanceof Error)) throw new Error('Expected delete error');
-        error.message.should.equal('delete failed');
+        expect(error.message).toBe('delete failed');
         done();
       });
     });
@@ -719,12 +719,12 @@ describe('Contacts controller unit tests', () => {
       const { res } = await runHandler(res =>
         contactsController.list({ contacts }, res),
       );
-      res.body.should.deepEqual(contacts);
+      expect(res.body).toEqual(contacts);
     });
 
     it('returns an empty object when no contacts list was loaded', async () => {
       const { res } = await runHandler(res => contactsController.list({}, res));
-      res.body.should.deepEqual({});
+      expect(res.body).toEqual({});
     });
 
     it('returns a single contact', async () => {
@@ -735,12 +735,12 @@ describe('Contacts controller unit tests', () => {
       const { res } = await runHandler(res =>
         contactsController.get({ contact }, res),
       );
-      res.body._id!.should.equal(contact._id);
+      expect(res.body._id!).toBe(contact._id);
     });
 
     it('returns an empty object when no single contact was loaded', async () => {
       const { res } = await runHandler(res => contactsController.get({}, res));
-      res.body.should.deepEqual({});
+      expect(res.body).toEqual({});
     });
   });
 
@@ -754,7 +754,7 @@ describe('Contacts controller unit tests', () => {
           'bad-id',
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('rejects looking up your own profile', async () => {
@@ -766,7 +766,7 @@ describe('Contacts controller unit tests', () => {
           user1._id,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('calls next without a public user', async () => {
@@ -781,7 +781,7 @@ describe('Contacts controller unit tests', () => {
           user2._id.toString(),
         ),
       );
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
 
     it('responds with 404 when no contact exists', async () => {
@@ -793,7 +793,7 @@ describe('Contacts controller unit tests', () => {
           user2._id.toString(),
         ),
       );
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('passes contact lookup errors to next', async () => {
@@ -813,8 +813,8 @@ describe('Contacts controller unit tests', () => {
           user2._id.toString(),
         ),
       );
-      should(nextArg).be.Error();
-      should(nextArg).have.property('message', 'contact lookup failed');
+      expect(nextArg).toBeInstanceOf(Error);
+      expect(nextArg).toHaveProperty('message', 'contact lookup failed');
     });
 
     it('attaches the contact and calls next', async () => {
@@ -835,8 +835,8 @@ describe('Contacts controller unit tests', () => {
           user2._id.toString(),
         ),
       );
-      nextCalled.should.be.true();
-      req.contact!.should.be.an.Object();
+      expect(nextCalled).toBe(true);
+      expect(req.contact!).toBeInstanceOf(Object);
     });
   });
 
@@ -845,7 +845,7 @@ describe('Contacts controller unit tests', () => {
       const { res } = await runHandler((res, next) =>
         contactsController.contactById({ user: user1 }, res, next, 'bad-id'),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('calls next without a public user', async () => {
@@ -861,7 +861,7 @@ describe('Contacts controller unit tests', () => {
         ),
       );
 
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
 
     it('responds with 404 when no contact matches the id', async () => {
@@ -874,7 +874,7 @@ describe('Contacts controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('responds with 404 for a contact the user does not belong to', async () => {
@@ -895,7 +895,7 @@ describe('Contacts controller unit tests', () => {
           contact._id.toString(),
         ),
       );
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('passes contact id lookup errors to next', async () => {
@@ -915,8 +915,8 @@ describe('Contacts controller unit tests', () => {
           new mongoose.Types.ObjectId().toString(),
         ),
       );
-      should(nextArg).be.Error();
-      should(nextArg).have.property('message', 'contact id lookup failed');
+      expect(nextArg).toBeInstanceOf(Error);
+      expect(nextArg).toHaveProperty('message', 'contact id lookup failed');
     });
 
     it('attaches the contact for a participant', async () => {
@@ -932,8 +932,8 @@ describe('Contacts controller unit tests', () => {
       const { nextCalled } = await runHandler((res, next) =>
         contactsController.contactById(req, res, next, contact._id.toString()),
       );
-      nextCalled.should.be.true();
-      req.contact!._id.toString().should.equal(contact._id.toString());
+      expect(nextCalled).toBe(true);
+      expect(req.contact!._id.toString()).toBe(contact._id.toString());
     });
   });
 
@@ -946,9 +946,9 @@ describe('Contacts controller unit tests', () => {
       const { nextCalled } = await runHandler((res, next) =>
         contactsController.filterByCommon(req, res, next),
       );
-      nextCalled.should.be.true();
-      should(req.contacts).be.undefined();
-      find.called.should.be.false();
+      expect(nextCalled).toBe(true);
+      expect(req.contacts).toBeUndefined();
+      expect(find.called).toBe(false);
     });
 
     it('leaves an empty contacts list untouched without querying', async () => {
@@ -960,9 +960,9 @@ describe('Contacts controller unit tests', () => {
       const { nextCalled } = await runHandler((res, next) =>
         contactsController.filterByCommon(req, res, next),
       );
-      nextCalled.should.be.true();
-      req.contacts.should.deepEqual([]);
-      find.called.should.be.false();
+      expect(nextCalled).toBe(true);
+      expect(req.contacts).toEqual([]);
+      expect(find.called).toBe(false);
     });
 
     it('returns an empty list when the user has no confirmed contacts', async () => {
@@ -973,8 +973,8 @@ describe('Contacts controller unit tests', () => {
       const { nextCalled } = await runHandler((res, next) =>
         contactsController.filterByCommon(req, res, next),
       );
-      nextCalled.should.be.true();
-      req.contacts!.length.should.equal(0);
+      expect(nextCalled).toBe(true);
+      expect(req.contacts!.length).toBe(0);
     });
 
     it('calls next with a database error', async () => {
@@ -993,7 +993,7 @@ describe('Contacts controller unit tests', () => {
       const { nextArg } = await runHandler((res, next) =>
         contactsController.filterByCommon(req, res, next),
       );
-      should(nextArg).be.Error();
+      expect(nextArg).toBeInstanceOf(Error);
     });
 
     it('keeps only contacts shared with the authenticated user', async () => {
@@ -1022,8 +1022,8 @@ describe('Contacts controller unit tests', () => {
       const { nextCalled } = await runHandler((res, next) =>
         contactsController.filterByCommon(req, res, next),
       );
-      nextCalled.should.be.true();
-      req.contacts!.length.should.equal(2);
+      expect(nextCalled).toBe(true);
+      expect(req.contacts!.length).toBe(2);
     });
 
     it('matches contacts when authenticated user is the receiving side', async () => {
@@ -1040,8 +1040,8 @@ describe('Contacts controller unit tests', () => {
       const { nextCalled } = await runHandler((res, next) =>
         contactsController.filterByCommon(req, res, next),
       );
-      nextCalled.should.be.true();
-      req.contacts!.length.should.equal(1);
+      expect(nextCalled).toBe(true);
+      expect(req.contacts!.length).toBe(1);
     });
   });
 
@@ -1055,7 +1055,7 @@ describe('Contacts controller unit tests', () => {
           'bad-id',
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('loads contacts for another user', async () => {
@@ -1076,8 +1076,8 @@ describe('Contacts controller unit tests', () => {
           user1._id.toString(),
         ),
       );
-      nextCalled.should.be.true();
-      req.contacts!.length.should.equal(1);
+      expect(nextCalled).toBe(true);
+      expect(req.contacts!.length).toBe(1);
     });
 
     it('includes unconfirmed contacts only in the own list', async () => {
@@ -1098,8 +1098,8 @@ describe('Contacts controller unit tests', () => {
           user1._id.toString(),
         ),
       );
-      own.contacts!.should.have.length(1);
-      (own.contacts![0] as unknown as { _id: unknown })._id!.should.deepEqual(
+      expect(own.contacts!).toHaveLength(1);
+      expect((own.contacts![0] as unknown as { _id: unknown })._id!).toEqual(
         contact._id,
       );
 
@@ -1114,7 +1114,7 @@ describe('Contacts controller unit tests', () => {
           user1._id.toString(),
         ),
       );
-      other.contacts!.should.have.length(0);
+      expect(other.contacts!).toHaveLength(0);
 
       const anonymous: { contacts?: ContactRequestEntry[] } = {};
       await runHandler((res, next) =>
@@ -1125,7 +1125,7 @@ describe('Contacts controller unit tests', () => {
           user1._id.toString(),
         ),
       );
-      anonymous.contacts!.should.have.length(0);
+      expect(anonymous.contacts!).toHaveLength(0);
     });
 
     it('lists the contact fields and the other member with their locations', async () => {
@@ -1153,7 +1153,7 @@ describe('Contacts controller unit tests', () => {
         ),
       );
 
-      req.contacts!.should.have.length(1);
+      expect(req.contacts!).toHaveLength(1);
       const item = req.contacts![0] as unknown as {
         _id: unknown;
         confirmed: boolean;
@@ -1162,14 +1162,14 @@ describe('Contacts controller unit tests', () => {
         userTo: unknown;
         user: Record<string, unknown>;
       };
-      item._id!.should.deepEqual(contact._id);
-      item.confirmed.should.be.true();
-      item.created.getTime().should.equal(contact.created.getTime());
-      item.userFrom!.should.deepEqual(user1._id);
-      item.userTo!.should.deepEqual(user2._id);
-      item.user._id!.should.deepEqual(user2._id);
-      item.user.locationFrom!.should.equal('Berlin');
-      item.user.locationLiving!.should.equal('Hamburg');
+      expect(item._id!).toEqual(contact._id);
+      expect(item.confirmed).toBe(true);
+      expect(item.created.getTime()).toBe(contact.created.getTime());
+      expect(item.userFrom!).toEqual(user1._id);
+      expect(item.userTo!).toEqual(user2._id);
+      expect(item.user._id!).toEqual(user2._id);
+      expect(item.user.locationFrom!).toBe('Berlin');
+      expect(item.user.locationLiving!).toBe('Hamburg');
     });
 
     it('omits existing contacts with restricted members', async () => {
@@ -1203,9 +1203,9 @@ describe('Contacts controller unit tests', () => {
         ),
       );
 
-      nextCalled.should.be.true();
-      req.contacts!.should.have.length(1);
-      req.contacts![0].user._id.toString().should.equal(user2._id.toString());
+      expect(nextCalled).toBe(true);
+      expect(req.contacts!).toHaveLength(1);
+      expect(req.contacts![0].user._id.toString()).toBe(user2._id.toString());
     });
 
     it('passes aggregate errors to next', async () => {
@@ -1225,8 +1225,8 @@ describe('Contacts controller unit tests', () => {
           user2._id.toString(),
         ),
       );
-      should(nextArg).be.Error();
-      should(nextArg).have.property('message', 'aggregate failed');
+      expect(nextArg).toBeInstanceOf(Error);
+      expect(nextArg).toHaveProperty('message', 'aggregate failed');
     });
 
     it('passes missing aggregate results to next', async () => {
@@ -1246,8 +1246,8 @@ describe('Contacts controller unit tests', () => {
           user2._id.toString(),
         ),
       );
-      should(nextArg).be.Error();
-      should(nextArg).have.property('message', 'Failed to load contacts.');
+      expect(nextArg).toBeInstanceOf(Error);
+      expect(nextArg).toHaveProperty('message', 'Failed to load contacts.');
     });
   });
 });

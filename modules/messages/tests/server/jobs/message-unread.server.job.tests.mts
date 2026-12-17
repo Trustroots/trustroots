@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import unreadJob from '../../../server/jobs/message-unread.server.job.mts';
 import { queueMessageDigests } from '../../../server/jobs/message-digest.server.job.mts';
 import config from '../../../../../config/config.mts';
@@ -20,7 +21,6 @@ import type {
 /**
  * Module dependencies.
  */
-import 'should';
 
 const User = mongoose.model<UserRecord, UserModel>('User');
 const Message = mongoose.model<MessageRecord, MessageModel>('Message');
@@ -121,7 +121,7 @@ describe('Job: message unread', function () {
         err ? reject(err) : resolve(),
       );
     });
-    jobs.length.should.equal(0);
+    expect(jobs.length).toBe(0);
   });
 
   it('Remind user about unread messages which are sent more than 10 minutes ago', function (done) {
@@ -132,16 +132,16 @@ describe('Job: message unread', function () {
         messageUnreadJobHandler({}, function (err?: Error | null) {
           if (err) return done(err);
 
-          jobs.length.should.equal(1);
-          jobs[0].type.should.equal('send email');
-          jobs[0].data.subject.should.equal(
+          expect(jobs.length).toBe(1);
+          expect(jobs[0].type).toBe('send email');
+          expect(jobs[0].data.subject).toBe(
             _userFrom.displayName + ' wrote you from Trustroots',
           );
-          jobs[0].data.to.address.should.equal(_userTo.email);
+          expect(jobs[0].data.to.address).toBe(_userTo.email);
           Message.find({})
             .exec()
             .then(function (messages) {
-              required(required(messages[0]).notificationCount).should.equal(1);
+              expect(required(required(messages[0]).notificationCount)).toBe(1);
               done();
             })
             .catch(function (err) {
@@ -175,18 +175,18 @@ describe('Job: message unread', function () {
     ]);
 
     await Promise.all([queueMessageDigests(now), queueMessageDigests(now)]);
-    jobs.length.should.equal(1);
-    jobs[0].data.to.address.should.equal(_userTo.email);
-    jobs[0].data.text.should.match(/FullFrom NameFrom \S+ \(1 unread\)/);
-    jobs[0].data.text.should.match(/Other Sender \S+ \(1 unread\)/);
-    jobs[0].data.text.should.containEql('/email/unsubscribe/');
+    expect(jobs.length).toBe(1);
+    expect(jobs[0].data.to.address).toBe(_userTo.email);
+    expect(jobs[0].data.text).toMatch(/FullFrom NameFrom \S+ \(1 unread\)/);
+    expect(jobs[0].data.text).toMatch(/Other Sender \S+ \(1 unread\)/);
+    expect(jobs[0].data.text).toContain('/email/unsubscribe/');
 
     await Message.create({ ..._message, created });
     await queueMessageDigests(now);
-    jobs.length.should.equal(1);
+    expect(jobs.length).toBe(1);
     await queueMessageDigests(new Date('2026-01-06T12:00:00.000Z'));
-    jobs.length.should.equal(2);
-    jobs[1].data.text.should.not.containEql('Other Sender');
+    expect(jobs.length).toBe(2);
+    expect(jobs[1].data.text).not.toContain('Other Sender');
 
     await User.updateOne(
       { _id: userToId },
@@ -194,19 +194,19 @@ describe('Job: message unread', function () {
     );
     await Message.create({ ..._message, created });
     await queueMessageDigests(new Date('2026-01-07T12:00:00.000Z'));
-    jobs.length.should.equal(3);
+    expect(jobs.length).toBe(3);
     const weekly = required(await User.findById(userToId).lean().exec());
-    required(weekly.weeklyMessageDigestPeriod)
-      .toISOString()
-      .should.equal('2026-01-05T00:00:00.000Z');
-    required(weekly.dailyMessageDigestPeriod)
-      .toISOString()
-      .should.equal('2026-01-06T00:00:00.000Z');
+    expect(required(weekly.weeklyMessageDigestPeriod).toISOString()).toBe(
+      '2026-01-05T00:00:00.000Z',
+    );
+    expect(required(weekly.dailyMessageDigestPeriod).toISOString()).toBe(
+      '2026-01-06T00:00:00.000Z',
+    );
     await Message.create({ ..._message, created });
     await queueMessageDigests(new Date('2026-01-11T12:00:00.000Z'));
-    jobs.length.should.equal(3);
+    expect(jobs.length).toBe(3);
     await queueMessageDigests(new Date('2026-01-12T12:00:00.000Z'));
-    jobs.length.should.equal(4);
+    expect(jobs.length).toBe(4);
   });
 
   it('skips digest recipients without an email address or with a restricted role', async function () {
@@ -218,7 +218,7 @@ describe('Job: message unread', function () {
       { $set: { messageEmailFrequency: 'daily' }, $unset: { email: 1 } },
     );
     await queueMessageDigests(now);
-    jobs.length.should.equal(0);
+    expect(jobs.length).toBe(0);
 
     await User.updateOne(
       { _id: userToId },
@@ -231,7 +231,7 @@ describe('Job: message unread', function () {
       },
     );
     await queueMessageDigests(now);
-    jobs.length.should.equal(0);
+    expect(jobs.length).toBe(0);
   });
 
   it('skips recipients with an unsupported digest frequency', async function () {
@@ -254,7 +254,7 @@ describe('Job: message unread', function () {
     const aggregate = sinon.spy(Message, 'aggregate');
     try {
       await queueMessageDigests(new Date('2026-01-05T12:00:00.000Z'));
-      jobs.length.should.equal(0);
+      expect(jobs.length).toBe(0);
       sinon.assert.notCalled(aggregate);
     } finally {
       aggregate.restore();
@@ -295,22 +295,22 @@ describe('Job: message unread', function () {
     const aggregate = sinon.spy(Message, 'aggregate');
     try {
       await queueMessageDigests(new Date('2026-01-07T12:00:00.000Z'));
-      aggregate.callCount.should.equal(1);
+      expect(aggregate.callCount).toBe(1);
     } finally {
       aggregate.restore();
     }
 
-    jobs.length.should.equal(1);
-    jobs[0].data.to.address.should.equal(_userTo.email);
-    jobs[0].data.text.should.containEql(
+    expect(jobs.length).toBe(1);
+    expect(jobs[0].data.to.address).toBe(_userTo.email);
+    expect(jobs[0].data.text).toContain(
       `FullFrom NameFrom ${senderConversationUrl} (1 unread)`,
     );
-    (await Message.countDocuments({ notificationCount: 0 })).should.equal(4);
+    expect(await Message.countDocuments({ notificationCount: 0 })).toBe(4);
     const recipient = required(await User.findById(userToId).lean().exec());
-    required(recipient.dailyMessageDigestPeriod)
-      .toISOString()
-      .should.equal(today.toISOString());
-    Object.hasOwn(recipient, 'weeklyMessageDigestPeriod').should.equal(false);
+    expect(required(recipient.dailyMessageDigestPeriod).toISOString()).toBe(
+      today.toISOString(),
+    );
+    expect(Object.hasOwn(recipient, 'weeklyMessageDigestPeriod')).toBe(false);
   });
 
   it('uses the sender username when their display name is empty', async function () {
@@ -323,8 +323,8 @@ describe('Job: message unread', function () {
       $set: { created: new Date('2026-01-05T11:30:00.000Z') },
     });
     await queueMessageDigests(new Date('2026-01-05T12:00:00.000Z'));
-    jobs.length.should.equal(1);
-    jobs[0].data.text.should.containEql(
+    expect(jobs.length).toBe(1);
+    expect(jobs[0].data.text).toContain(
       `userfrom ${senderConversationUrl} (1 unread)`,
     );
   });
@@ -340,7 +340,7 @@ describe('Job: message unread', function () {
     const lookups = sinon.spy(User, 'find');
     try {
       await queueMessageDigests(now);
-      jobs.length.should.equal(0);
+      expect(jobs.length).toBe(0);
       // An empty aggregate must not issue a second query to load senders.
       sinon.assert.calledOnce(lookups);
     } finally {
@@ -353,24 +353,24 @@ describe('Job: message unread', function () {
       { $set: { roles: ['shadowban'] } },
     );
     await queueMessageDigests(now);
-    jobs.length.should.equal(0);
+    expect(jobs.length).toBe(0);
 
     await User.updateOne({ _id: userFromId }, { $set: { roles: [] } });
     await User.updateOne({ _id: userToId }, { $unset: { blocked: 1 } });
     await queueMessageDigests(now);
-    jobs.length.should.equal(1);
+    expect(jobs.length).toBe(1);
     const jobsAfterMissingBlockList = jobs.length;
     await User.deleteOne({ _id: userFromId });
     await message.updateOne({
       $set: { read: false, notificationCount: 0 },
     });
     await queueMessageDigests(new Date('2026-01-06T12:00:00.000Z'));
-    jobs.length.should.equal(jobsAfterMissingBlockList);
+    expect(jobs.length).toBe(jobsAfterMissingBlockList);
 
     await User.updateOne({ _id: userToId }, { $set: { blocked: [] } });
     await message.updateOne({ $set: { read: true } });
     await queueMessageDigests(new Date('2026-01-07T12:00:00.000Z'));
-    jobs.length.should.equal(jobsAfterMissingBlockList);
+    expect(jobs.length).toBe(jobsAfterMissingBlockList);
   });
 
   it('does not send a digest when another worker has reserved the period', async function () {
@@ -387,7 +387,7 @@ describe('Job: message unread', function () {
       .resolves({ modifiedCount: 0 } as never);
     try {
       await queueMessageDigests(now);
-      jobs.length.should.equal(0);
+      expect(jobs.length).toBe(0);
     } finally {
       reserve.restore();
     }
@@ -414,7 +414,7 @@ describe('Job: message unread', function () {
     try {
       await queueMessageDigests(now);
 
-      find.firstCall.args.slice(0, 2).should.deepEqual([
+      expect(find.firstCall.args.slice(0, 2)).toEqual([
         {
           $or: [
             {
@@ -429,27 +429,23 @@ describe('Job: message unread', function () {
         },
         'displayName username roles email messageEmailFrequency blocked',
       ]);
-      find.secondCall.args
-        .slice(0, 2)
-        .should.deepEqual([
-          { _id: { $in: [userFromId] } },
-          'displayName username roles',
-        ]);
+      expect(find.secondCall.args.slice(0, 2)).toEqual([
+        { _id: { $in: [userFromId] } },
+        'displayName username roles',
+      ]);
       const matching = aggregate.firstCall.args[0]?.[0] as {
         $match: { created: { $lt: Date }; userFrom: { $nin: unknown[] } };
       };
-      matching.$match.userFrom.$nin.should.deepEqual([]);
-      matching.$match.created.$lt
-        .getTime()
-        .should.equal(
-          now.getTime() -
-            Math.min(
-              ...config.limits.unreadMessageReminders.map(interval =>
-                milliseconds(interval),
-              ),
+      expect(matching.$match.userFrom.$nin).toEqual([]);
+      expect(matching.$match.created.$lt.getTime()).toBe(
+        now.getTime() -
+          Math.min(
+            ...config.limits.unreadMessageReminders.map(interval =>
+              milliseconds(interval),
             ),
-        );
-      reserve.firstCall.args.slice(0, 2).should.deepEqual([
+          ),
+      );
+      expect(reserve.firstCall.args.slice(0, 2)).toEqual([
         {
           _id: userToId,
           messageEmailFrequency: 'daily',
@@ -461,7 +457,7 @@ describe('Job: message unread', function () {
         },
         { $set: { dailyMessageDigestPeriod: today } },
       ]);
-      notify.firstCall.args.slice(0, 2).should.deepEqual([
+      expect(notify.firstCall.args.slice(0, 2)).toEqual([
         { _id: { $in: [message._id] }, notificationCount: 0 },
         {
           $set: {
@@ -491,11 +487,11 @@ describe('Job: message unread', function () {
     await queueMessageDigests(new Date('2026-01-05T23:59:00.000Z'));
     await queueMessageDigests(new Date('2026-01-06T00:01:00.000Z'));
 
-    jobs.length.should.equal(0);
+    expect(jobs.length).toBe(0);
     const recipient = required(await User.findById(userToId).lean().exec());
-    required(recipient.dailyMessageDigestPeriod)
-      .toISOString()
-      .should.equal(today.toISOString());
+    expect(required(recipient.dailyMessageDigestPeriod).toISOString()).toBe(
+      today.toISOString(),
+    );
   });
 
   it('releases the digest reservation when email queueing fails', async function () {
@@ -512,12 +508,11 @@ describe('Job: message unread', function () {
       .stub(emailService, 'renderEmailAndSend')
       .callsFake((_template, _params, callback) => callback(failure));
     try {
-      await queueMessageDigests(now).should.be.rejectedWith(failure);
+      await expect(queueMessageDigests(now)).rejects.toThrow(failure);
       const recipient = await User.findById(userToId).lean().exec();
-      Object.hasOwn(
-        required(recipient),
-        'dailyMessageDigestPeriod',
-      ).should.equal(false);
+      expect(
+        Object.hasOwn(required(recipient), 'dailyMessageDigestPeriod'),
+      ).toBe(false);
     } finally {
       queueEmail.restore();
     }
@@ -538,8 +533,8 @@ describe('Job: message unread', function () {
         );
       });
     }
-    jobs.length.should.equal(0);
-    (await Message.findById(message._id))!.notificationCount!.should.equal(0);
+    expect(jobs.length).toBe(0);
+    expect((await Message.findById(message._id))!.notificationCount!).toBe(0);
 
     await User.updateOne(
       { _id: userToId },
@@ -548,7 +543,7 @@ describe('Job: message unread', function () {
     await new Promise<void>((resolve, reject) => {
       messageUnreadJobHandler({}, error => (error ? reject(error) : resolve()));
     });
-    jobs.length.should.equal(1);
+    expect(jobs.length).toBe(1);
   });
 
   it('skips push for messages already read, hidden or stale', async function () {
@@ -569,7 +564,7 @@ describe('Job: message unread', function () {
       const key = sinon.stub(config.webPush, 'privateKey').value('');
       const lookup = sinon.spy(Message, 'findOne');
       await deliverMessagePush(data);
-      lookup.called.should.equal(false);
+      expect(lookup.called).toBe(false);
       lookup.restore();
       key.restore();
 
@@ -596,8 +591,8 @@ describe('Job: message unread', function () {
         { $set: { userFrom: userFromId }, $unset: { userTo: 1 } },
       );
       await deliverMessagePush(data);
-      sent.called.should.equal(false);
-      jobs.length.should.equal(0);
+      expect(sent.called).toBe(false);
+      expect(jobs.length).toBe(0);
     } finally {
       sinon.restore();
     }
@@ -616,18 +611,18 @@ describe('Job: message unread', function () {
             messageUnreadJobHandler({}, function (err?: Error | null) {
               if (err) return done(err);
 
-              jobs.length.should.equal(1);
-              jobs[0].type.should.equal('send email');
-              jobs[0].data.subject.should.equal(
+              expect(jobs.length).toBe(1);
+              expect(jobs[0].type).toBe('send email');
+              expect(jobs[0].data.subject).toBe(
                 _userFrom.displayName + ' wrote you from Trustroots',
               );
-              jobs[0].data.to.address.should.equal(_userTo.email);
+              expect(jobs[0].data.to.address).toBe(_userTo.email);
               Message.find({})
                 .exec()
                 .then(function (messages) {
-                  required(
-                    required(messages[0]).notificationCount,
-                  ).should.equal(1);
+                  expect(
+                    required(required(messages[0]).notificationCount),
+                  ).toBe(1);
                   done();
                 })
                 .catch(function (err) {
@@ -683,27 +678,27 @@ describe('Job: message unread', function () {
                     userFromOrder = 1;
                   }
 
-                  jobs.length.should.equal(2);
-                  jobs[user3Order].data.subject.should.equal(
+                  expect(jobs.length).toBe(2);
+                  expect(jobs[user3Order].data.subject).toBe(
                     _user3.displayName + ' wrote you from Trustroots',
                   );
-                  jobs[userFromOrder].data.subject.should.equal(
+                  expect(jobs[userFromOrder].data.subject).toBe(
                     _userFrom.displayName + ' wrote you from Trustroots',
                   );
-                  jobs[user3Order].data.to.address.should.equal(_userTo.email);
-                  jobs[userFromOrder].data.to.address.should.equal(
+                  expect(jobs[user3Order].data.to.address).toBe(_userTo.email);
+                  expect(jobs[userFromOrder].data.to.address).toBe(
                     _userTo.email,
                   );
                   Message.find({})
                     .exec()
                     .then(function (messages) {
-                      messages.length.should.equal(2);
-                      required(
-                        required(messages[0]).notificationCount,
-                      ).should.equal(1);
-                      required(
-                        required(messages[1]).notificationCount,
-                      ).should.equal(1);
+                      expect(messages.length).toBe(2);
+                      expect(
+                        required(required(messages[0]).notificationCount),
+                      ).toBe(1);
+                      expect(
+                        required(required(messages[1]).notificationCount),
+                      ).toBe(1);
                       done();
                     })
                     .catch(function (err) {
@@ -736,13 +731,13 @@ describe('Job: message unread', function () {
             messageUnreadJobHandler({}, function (err?: Error | null) {
               if (err) return done(err);
 
-              jobs.length.should.equal(0);
+              expect(jobs.length).toBe(0);
               Message.find({})
                 .exec()
                 .then(function (messages) {
-                  required(
-                    required(messages[0]).notificationCount,
-                  ).should.equal(1);
+                  expect(
+                    required(required(messages[0]).notificationCount),
+                  ).toBe(1);
                   done();
                 })
                 .catch(function (err) {
@@ -776,11 +771,11 @@ describe('Job: message unread', function () {
             err ? reject(err) : resolve(),
           );
         });
-        sendReminder.called.should.equal(false);
-        jobs.length.should.equal(0);
-        required(
-          (await Message.findById(message._id))?.notificationCount,
-        ).should.equal(1);
+        expect(sendReminder.called).toBe(false);
+        expect(jobs.length).toBe(0);
+        expect(
+          required((await Message.findById(message._id))?.notificationCount),
+        ).toBe(1);
       } finally {
         sendReminder.restore();
       }
@@ -805,7 +800,7 @@ describe('Job: message unread', function () {
       );
       const members = sinon.spy(User, 'find');
       await deliverMessagePush(data);
-      members.firstCall.args.should.deepEqual([
+      expect(members.firstCall.args).toEqual([
         { _id: { $in: [userFromId, userToId] } },
         'roles blocked',
       ]);
@@ -822,8 +817,8 @@ describe('Job: message unread', function () {
       await deliverMessagePush(data);
       await User.deleteOne({ _id: userFromId });
       await deliverMessagePush(data);
-      sent.called.should.equal(false);
-      jobs.length.should.equal(0);
+      expect(sent.called).toBe(false);
+      expect(jobs.length).toBe(0);
     } finally {
       sinon.restore();
     }
@@ -845,20 +840,20 @@ describe('Job: message unread', function () {
             messageUnreadJobHandler({}, function (err?: Error | null) {
               if (err) return done(err);
 
-              jobs.length.should.equal(1);
-              jobs[0].data.subject.should.equal(
+              expect(jobs.length).toBe(1);
+              expect(jobs[0].data.subject).toBe(
                 _userFrom.displayName + ' wrote you from Trustroots',
               );
-              jobs[0].data.to.address.should.equal(_userTo.email);
+              expect(jobs[0].data.to.address).toBe(_userTo.email);
               Message.find({})
                 .exec()
                 .then(function (messages) {
-                  required(
-                    required(messages[0]).notificationCount,
-                  ).should.equal(1);
-                  required(
-                    required(messages[1]).notificationCount,
-                  ).should.equal(1);
+                  expect(
+                    required(required(messages[0]).notificationCount),
+                  ).toBe(1);
+                  expect(
+                    required(required(messages[1]).notificationCount),
+                  ).toBe(1);
                   done();
                 })
                 .catch(function (err) {
@@ -901,23 +896,23 @@ describe('Job: message unread', function () {
       }).save();
 
       await runJob();
-      jobs.length.should.equal(0);
-      required(
-        (await Message.findById(message._id))?.notificationCount,
-      ).should.equal(0);
+      expect(jobs.length).toBe(0);
+      expect(
+        required((await Message.findById(message._id))?.notificationCount),
+      ).toBe(0);
 
       sinon.clock.tick(5 * 60 * 1000);
       await runJob();
-      jobs.length.should.equal(1);
+      expect(jobs.length).toBe(1);
       for (const id of [message._id, newer._id]) {
-        required((await Message.findById(id))?.notificationCount).should.equal(
+        expect(required((await Message.findById(id))?.notificationCount)).toBe(
           1,
         );
       }
 
       sinon.clock.tick(5 * 60 * 1000);
       await runJob();
-      jobs.length.should.equal(1);
+      expect(jobs.length).toBe(1);
     });
 
     it('also groups staggered follow-up reminders', async function () {
@@ -931,17 +926,17 @@ describe('Job: message unread', function () {
       }).save();
 
       await runJob();
-      jobs.length.should.equal(0);
+      expect(jobs.length).toBe(0);
       sinon.clock.tick(2 * 60 * 1000);
       await runJob();
-      jobs.length.should.equal(1);
+      expect(jobs.length).toBe(1);
       for (const id of [message._id, newer._id]) {
-        required((await Message.findById(id))?.notificationCount).should.equal(
+        expect(required((await Message.findById(id))?.notificationCount)).toBe(
           2,
         );
       }
       await runJob();
-      jobs.length.should.equal(1);
+      expect(jobs.length).toBe(1);
     });
 
     it('does not let read or already notified messages delay the first reminder', async function () {
@@ -953,10 +948,10 @@ describe('Job: message unread', function () {
       ]);
 
       await runJob();
-      jobs.length.should.equal(1);
-      required(
-        (await Message.findById(message._id))?.notificationCount,
-      ).should.equal(1);
+      expect(jobs.length).toBe(1);
+      expect(
+        required((await Message.findById(message._id))?.notificationCount),
+      ).toBe(1);
     });
 
     it('does not let fresh messages in another conversation delay a reminder', async function () {
@@ -970,8 +965,8 @@ describe('Job: message unread', function () {
       }).save();
 
       await runJob();
-      jobs.length.should.equal(1);
-      jobs[0].data.to.address.should.equal(_userTo.email);
+      expect(jobs.length).toBe(1);
+      expect(jobs[0].data.to.address).toBe(_userTo.email);
     });
   });
 
@@ -1003,7 +998,7 @@ describe('Job: message unread', function () {
             if (err) return done(err);
 
             // check that the first reminder is sent
-            jobs.length.should.equal(1);
+            expect(jobs.length).toBe(1);
 
             // wait for 24 hours
             sinon.clock.tick(milliseconds({ hours: 23, minutes: 50 }));
@@ -1012,7 +1007,7 @@ describe('Job: message unread', function () {
               if (err) return done(err);
 
               // check that the second reminder is sent
-              jobs.length.should.equal(2);
+              expect(jobs.length).toBe(2);
 
               return done();
             });
@@ -1049,7 +1044,7 @@ describe('Job: message unread', function () {
                 if (err) return done(err);
 
                 // check that the first reminder is sent
-                jobs.length.should.equal(1);
+                expect(jobs.length).toBe(1);
 
                 // wait for 24 hours
                 sinon.clock.tick(milliseconds({ hours: 23, minutes: 50 }));
@@ -1058,7 +1053,7 @@ describe('Job: message unread', function () {
                   if (err) return done(err);
 
                   // check that the second reminder _is not_ sent
-                  jobs.length.should.equal(1);
+                  expect(jobs.length).toBe(1);
 
                   return done();
                 });
@@ -1100,7 +1095,7 @@ describe('Job: message unread', function () {
                 if (err) return done(err);
 
                 // check that the first reminder is sent
-                jobs.length.should.equal(1);
+                expect(jobs.length).toBe(1);
 
                 // wait for 24 hours
                 sinon.clock.tick(milliseconds({ hours: 23, minutes: 50 }));
@@ -1109,7 +1104,7 @@ describe('Job: message unread', function () {
                   if (err) return done(err);
 
                   // check that the second reminder _is_ sent
-                  jobs.length.should.equal(2);
+                  expect(jobs.length).toBe(2);
 
                   return done();
                 });
@@ -1136,12 +1131,12 @@ describe('Job: message unread', function () {
             if (err) return done(err);
 
             // check that the first reminder is sent
-            jobs.length.should.equal(1);
+            expect(jobs.length).toBe(1);
             // check the correctness of the content of the first reminder
-            jobs[0].data.subject.should.equal(
+            expect(jobs[0].data.subject).toBe(
               _userFrom.displayName + ' wrote you from Trustroots',
             );
-            jobs[0].data.to.address.should.equal(_userTo.email);
+            expect(jobs[0].data.to.address).toBe(_userTo.email);
 
             // wait for 24 hours
             sinon.clock.tick(milliseconds({ hours: 23, minutes: 50 }));
@@ -1150,13 +1145,13 @@ describe('Job: message unread', function () {
               if (err) return done(err);
 
               // check that the second reminder is sent
-              jobs.length.should.equal(2);
+              expect(jobs.length).toBe(2);
               // check the correctness of the content of the second reminder
-              jobs[1].data.subject.should.equal(
+              expect(jobs[1].data.subject).toBe(
                 _userFrom.displayName +
                   ' is still waiting for a reply on Trustroots',
               );
-              jobs[1].data.to.address.should.equal(_userTo.email);
+              expect(jobs[1].data.to.address).toBe(_userTo.email);
 
               return done();
             });
@@ -1178,8 +1173,8 @@ describe('Job: message unread', function () {
             if (err) return done(err);
 
             // check that the first reminder is sent
-            jobs.length.should.equal(1);
-            jobs[0].data.subject.should.equal(
+            expect(jobs.length).toBe(1);
+            expect(jobs[0].data.subject).toBe(
               _userFrom.displayName + ' wrote you from Trustroots',
             );
 
@@ -1202,7 +1197,7 @@ describe('Job: message unread', function () {
             if (err) return done(err);
 
             // check that the first reminder is sent
-            jobs.length.should.equal(1);
+            expect(jobs.length).toBe(1);
 
             // wait for 14 days
             sinon.clock.tick(milliseconds({ days: 14 }));
@@ -1211,7 +1206,7 @@ describe('Job: message unread', function () {
               if (err) return done(err);
 
               // check that the second reminder is not sent
-              jobs.length.should.equal(1);
+              expect(jobs.length).toBe(1);
 
               return done();
             });
@@ -1256,8 +1251,8 @@ describe('Job: message unread', function () {
           });
         });
       const update = sinon.stub(Message, 'updateMany').callsFake(() => {
-        completed.should.equal(12);
-        active.should.equal(0);
+        expect(completed).toBe(12);
+        expect(active).toBe(0);
         return Promise.resolve() as unknown as ReturnType<
           typeof Message.updateMany
         >;
@@ -1265,8 +1260,8 @@ describe('Job: message unread', function () {
       await new Promise<void>((resolve, reject) => {
         messageUnreadJobHandler({}, err => (err ? reject(err) : resolve()));
       });
-      maximum.should.equal(5);
-      update.callCount.should.equal(1);
+      expect(maximum).toBe(5);
+      expect(update.callCount).toBe(1);
     });
 
     it('logs the first queue error and completes after multiple task failures', function (done) {
@@ -1331,7 +1326,7 @@ describe('Job: message unread', function () {
         const loggedArgs = queueErrorLog.args as unknown as unknown[];
         const loggedError = (loggedArgs[2] as { error: { name: string } })
           .error;
-        loggedError.name.should.equal('Error');
+        expect(loggedError.name).toBe('Error');
         done();
       });
     });
@@ -1381,8 +1376,8 @@ describe('Job: message unread', function () {
 
           messageUnreadJobHandler({}, function (err?: Error | null) {
             if (!err) throw new Error('Expected update error');
-            err.should.be.an.Error();
-            err.message.should.equal('update failed');
+            expect(err).toBeInstanceOf(Error);
+            expect(err.message).toBe('update failed');
             done();
           });
         })
@@ -1418,8 +1413,8 @@ describe('Job: message unread', function () {
       await ageMessage();
       await runJob();
 
-      jobs.length.should.equal(1);
-      (jobs[0].data as unknown as { text: string }).text.should.containEql(
+      expect(jobs.length).toBe(1);
+      expect((jobs[0].data as unknown as { text: string }).text).toContain(
         'Distinct reminder content',
       );
     });
@@ -1430,20 +1425,19 @@ describe('Job: message unread', function () {
       await ageMessage();
       await runJob();
 
-      find.calledOnce.should.equal(true);
+      expect(find.calledOnce).toBe(true);
       const [filter, projection] = find.firstCall.args as unknown as [
         { _id: { $in: unknown[] } },
         string,
       ];
-      Object.keys(filter).should.deepEqual(['_id']);
-      filter._id.$in
-        .map(String)
-        .sort()
-        .should.deepEqual([String(userFromId), String(userToId)].sort());
-      projection.should.equal(
+      expect(Object.keys(filter)).toEqual(['_id']);
+      expect(filter._id.$in.map(String).sort()).toEqual(
+        [String(userFromId), String(userToId)].sort(),
+      );
+      expect(projection).toBe(
         'email displayName username roles messageEmailFrequency',
       );
-      logCalls(log, queueErrorMessage).length.should.equal(0);
+      expect(logCalls(log, queueErrorMessage).length).toBe(0);
     });
 
     it('does no work when nothing is old enough to remind about', async function () {
@@ -1453,10 +1447,10 @@ describe('Job: message unread', function () {
       await ageMessage(9);
       await runJob();
 
-      find.called.should.equal(false);
-      update.called.should.equal(false);
-      log.called.should.equal(false);
-      jobs.length.should.equal(0);
+      expect(find.called).toBe(false);
+      expect(update.called).toBe(false);
+      expect(log.called).toBe(false);
+      expect(jobs.length).toBe(0);
     });
 
     it('marks only the reminded messages as notified', async function () {
@@ -1470,12 +1464,12 @@ describe('Job: message unread', function () {
       }).save();
       await runJob();
 
-      required(
-        (await Message.findById(message._id))!.notificationCount,
-      ).should.equal(1);
-      required(
-        (await Message.findById(reply._id))!.notificationCount,
-      ).should.equal(0);
+      expect(
+        required((await Message.findById(message._id))!.notificationCount),
+      ).toBe(1);
+      expect(
+        required((await Message.findById(reply._id))!.notificationCount),
+      ).toBe(0);
     });
 
     it('honours a digest preference set after reminder selection', async function () {
@@ -1499,9 +1493,9 @@ describe('Job: message unread', function () {
       await runJob();
 
       sinon.assert.calledOnce(selectedRecipients);
-      jobs.length.should.equal(0);
+      expect(jobs.length).toBe(0);
       const saved = await Message.findById(message._id).orFail().exec();
-      required(saved.notificationCount).should.equal(0);
+      expect(required(saved.notificationCount)).toBe(0);
     });
 
     it('bounds the email preview and marks the full conversation notified', async function () {
@@ -1518,14 +1512,14 @@ describe('Job: message unread', function () {
       await runJob();
 
       const pipeline = required(aggregate.lastCall.args[0]);
-      pipeline.should.containEql({
+      expect(pipeline).toContainEqual({
         $match: {
           'recipient.messageEmailFrequency': {
             $nin: ['off', 'daily', 'weekly'],
           },
         },
       });
-      required(pipeline.at(-1)).should.deepEqual({
+      expect(required(pipeline.at(-1))).toEqual({
         $lookup: {
           from: Message.collection.name,
           let: {
@@ -1555,17 +1549,17 @@ describe('Job: message unread', function () {
           as: 'messages',
         },
       });
-      jobs.length.should.equal(1);
-      jobs[0].data.text.should.containEql('21 unread messages');
-      jobs[0].data.text.should.containEql('Recent preview 0');
-      jobs[0].data.text.should.not.containEql(_message.content);
-      (
+      expect(jobs.length).toBe(1);
+      expect(jobs[0].data.text).toContain('21 unread messages');
+      expect(jobs[0].data.text).toContain('Recent preview 0');
+      expect(jobs[0].data.text).not.toContain(_message.content);
+      expect(
         await Message.countDocuments({
           userTo: userToId,
           userFrom: userFromId,
           notificationCount: 1,
-        })
-      ).should.equal(21);
+        }),
+      ).toBe(21);
     });
 
     it('logs why a reminder was skipped for a removed member', async function () {
@@ -1574,14 +1568,14 @@ describe('Job: message unread', function () {
       await userFrom.deleteOne();
       await runJob();
 
-      jobs.length.should.equal(0);
+      expect(jobs.length).toBe(0);
       const [entry] = logCalls(log, queueErrorMessage);
       required(entry);
       // Log redaction keeps only the error name, so a TypeError here would mean
       // the missing member was not caught by the explicit lookup check.
-      (
-        entry.args[2] as unknown as { error: { name: string } }
-      ).error.name.should.equal('Error');
+      expect(
+        (entry.args[2] as unknown as { error: { name: string } }).error.name,
+      ).toBe('Error');
     });
 
     it('warns when a notification carries no message ids and updates nothing', async function () {
@@ -1597,11 +1591,13 @@ describe('Job: message unread', function () {
       const update = sinon.stub(Message, 'updateMany').resolves();
       await runJob();
 
-      update.called.should.equal(false);
-      logCalls(
-        log,
-        'No messages to set notified. This probably should not happen. #hg38vs',
-      )[0].args[0].should.equal('warn');
+      expect(update.called).toBe(false);
+      expect(
+        logCalls(
+          log,
+          'No messages to set notified. This probably should not happen. #hg38vs',
+        )[0].args[0],
+      ).toBe('warn');
     });
 
     it('logs a failure to mark messages as notified', async function () {
@@ -1614,15 +1610,15 @@ describe('Job: message unread', function () {
         () => {
           throw new Error('Expected the job to fail');
         },
-        error => error.should.equal(failure),
+        error => expect(error).toBe(failure),
       );
 
       const [entry] = logCalls(
         log,
         'Error while marking messages as notified. #9ehvbn',
       );
-      required(entry).args[0].should.equal('error');
-      (entry.args[2] as object).should.have.property('error');
+      expect(required(entry).args[0]).toBe('error');
+      expect(entry.args[2] as object).toHaveProperty('error');
     });
 
     it('sends the first reminder after the shortest configured delay whatever the config order', async function () {
@@ -1632,10 +1628,10 @@ describe('Job: message unread', function () {
       await ageMessage();
       await runJob();
 
-      jobs.length.should.equal(1);
-      required(
-        (await Message.findById(message._id))!.notificationCount,
-      ).should.equal(1);
+      expect(jobs.length).toBe(1);
+      expect(
+        required((await Message.findById(message._id))!.notificationCount),
+      ).toBe(1);
     });
 
     it('still sends a further reminder for a message exactly at the too-late limit', async function () {
@@ -1649,8 +1645,8 @@ describe('Job: message unread', function () {
       await message.save();
       await runJob();
 
-      jobs.length.should.equal(1);
-      jobs[0].data.subject.should.containEql('is still waiting for a reply');
+      expect(jobs.length).toBe(1);
+      expect(jobs[0].data.subject).toContain('is still waiting for a reply');
     });
 
     it('still queues the first email reminder after push delivery fails', async function () {
@@ -1667,12 +1663,12 @@ describe('Job: message unread', function () {
         .stub(webPush, 'sendNotification')
         .rejects(new Error('push down'));
       await deliverMessagePush({ messageId: String(message._id) });
-      sent.calledOnce.should.equal(true);
+      expect(sent.calledOnce).toBe(true);
       await ageMessage();
       await runJob();
-      jobs.length.should.equal(1);
-      jobs[0].type.should.equal('send email');
-      sent.calledOnce.should.equal(true);
+      expect(jobs.length).toBe(1);
+      expect(jobs[0].type).toBe('send email');
+      expect(sent.calledOnce).toBe(true);
     });
   });
 

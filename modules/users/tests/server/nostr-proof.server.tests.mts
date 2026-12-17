@@ -1,6 +1,6 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
-import should from 'should';
 import config from '../../../../config/config.mts';
 import { finalizeEvent, getPublicKey, nip19 } from 'nostr-tools';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -41,13 +41,13 @@ describe('Nostr ownership proofs', () => {
       config.https = protocol === 'https';
       try {
         const event = await createChallenge(user._id, npub);
-        event.tags[0].should.deepEqual([
+        expect(event.tags[0]).toEqual([
           'u',
           `${protocol}://${config.domain}/api/users`,
         ]);
-        (
-          await consumeProof(user._id, npub, finalizeEvent(event, key))
-        ).should.equal(true);
+        expect(
+          await consumeProof(user._id, npub, finalizeEvent(event, key)),
+        ).toBe(true);
       } finally {
         config.https = previous;
       }
@@ -57,35 +57,35 @@ describe('Nostr ownership proofs', () => {
   it('accepts a matching proof once and excludes challenges from ordinary queries', async () => {
     const event = await createChallenge(user._id, npub);
     const stored = await User.findById(user._id);
-    should.not.exist(stored!.nostrChallenge);
-    should.not.exist(stored!.nostrChallengeExpiresAt);
+    expect(stored!.nostrChallenge).not.to.exist;
+    expect(stored!.nostrChallengeExpiresAt).not.to.exist;
     const proof = finalizeEvent(event, key);
-    (await consumeProof(user._id, npub, proof)).should.equal(true);
-    (await consumeProof(user._id, npub, proof)).should.equal(false);
+    expect(await consumeProof(user._id, npub, proof)).toBe(true);
+    expect(await consumeProof(user._id, npub, proof)).toBe(false);
   });
 
   it('rejects expired, superseded, wrong-member and wrong-key challenges', async () => {
     const old = finalizeEvent(await createChallenge(user._id, npub), key);
     const proof = finalizeEvent(await createChallenge(user._id, npub), key);
-    (await consumeProof(user._id, npub, old)).should.equal(false);
-    (
-      await consumeProof(new mongoose.Types.ObjectId(), npub, proof)
-    ).should.equal(false);
-    (
+    expect(await consumeProof(user._id, npub, old)).toBe(false);
+    expect(await consumeProof(new mongoose.Types.ObjectId(), npub, proof)).toBe(
+      false,
+    );
+    expect(
       await consumeProof(
         user._id,
         otherNpub,
         finalizeEvent({ ...proof }, otherKey),
-      )
-    ).should.equal(false);
-    (
-      await consumeProof(user._id, npub, finalizeEvent({ ...proof }, otherKey))
-    ).should.equal(false);
+      ),
+    ).toBe(false);
+    expect(
+      await consumeProof(user._id, npub, finalizeEvent({ ...proof }, otherKey)),
+    ).toBe(false);
     await User.updateOne(
       { _id: user._id },
       { $set: { nostrChallengeExpiresAt: new Date(0) } },
     );
-    (await consumeProof(user._id, npub, proof)).should.equal(false);
+    expect(await consumeProof(user._id, npub, proof)).toBe(false);
   });
 
   it('atomically accepts only one concurrent submission', async () => {
@@ -94,7 +94,7 @@ describe('Nostr ownership proofs', () => {
       consumeProof(user._id, npub, proof),
       consumeProof(user._id, npub, proof),
     ]);
-    results.sort().should.deepEqual([false, true]);
+    expect(results.sort()).toEqual([false, true]);
   });
 
   for (const offset of [-300, 30]) {
@@ -105,7 +105,7 @@ describe('Nostr ownership proofs', () => {
         { ...event, created_at: event.created_at + offset },
         key,
       );
-      (await consumeProof(user._id, npub, proof)).should.equal(true);
+      expect(await consumeProof(user._id, npub, proof)).toBe(true);
     });
   }
 
@@ -125,7 +125,7 @@ describe('Nostr ownership proofs', () => {
         tags: [],
       },
     ]) {
-      (await consumeProof(user._id, npub, value)).should.equal(false);
+      expect(await consumeProof(user._id, npub, value)).toBe(false);
     }
   });
 
@@ -148,16 +148,16 @@ describe('Nostr ownership proofs', () => {
     ];
     for (const changes of variants) {
       const signed = finalizeEvent({ ...event, ...changes }, key);
-      (await consumeProof(user._id, npub, signed)).should.equal(false);
+      expect(await consumeProof(user._id, npub, signed)).toBe(false);
     }
     const signed = finalizeEvent(event, key);
-    (
-      await consumeProof(user._id, npub, { ...signed, sig: '0'.repeat(128) })
-    ).should.equal(false);
-    (
-      await consumeProof(user._id, npub, { ...signed, id: '0'.repeat(64) })
-    ).should.equal(false);
-    (await consumeProof(user._id, npub, signed)).should.equal(true);
+    expect(
+      await consumeProof(user._id, npub, { ...signed, sig: '0'.repeat(128) }),
+    ).toBe(false);
+    expect(
+      await consumeProof(user._id, npub, { ...signed, id: '0'.repeat(64) }),
+    ).toBe(false);
+    expect(await consumeProof(user._id, npub, signed)).toBe(true);
   });
 
   it('rejects malformed nonces before looking up a stored challenge', async () => {
@@ -172,26 +172,26 @@ describe('Nostr ownership proofs', () => {
         },
         key,
       );
-      (await consumeProof(user._id, npub, proof)).should.equal(false);
+      expect(await consumeProof(user._id, npub, proof)).toBe(false);
     }
-    update.called.should.equal(false);
+    expect(update.called).toBe(false);
   });
 
   it('normalises whitespace and mixed case in a public key', () => {
     const input = `  NPUB${npub.slice(4)}  `;
-    normaliseNpub(input).should.equal(npub);
-    decodeNpub(input).should.equal(getPublicKey(key));
+    expect(normaliseNpub(input)).toBe(npub);
+    expect(decodeNpub(input)).toBe(getPublicKey(key));
   });
 
   it('rejects invalid or secret keys and missing members', async () => {
     for (const value of [undefined, 123, nip19.nsecEncode(key)]) {
-      (() => decodeNpub(value)).should.throw('Invalid Nostr public key.');
+      expect(() => decodeNpub(value)).toThrow('Invalid Nostr public key.');
     }
-    (() => decodeNpub('invalid')).should.throw();
-    await createChallenge(
-      new mongoose.Types.ObjectId(),
-      npub,
-    ).should.be.rejectedWith(
+    expect(() => decodeNpub('invalid')).toThrow();
+    await expect(
+      createChallenge(new mongoose.Types.ObjectId(), npub),
+    ).rejects.toHaveProperty(
+      'message',
       'Sign a fresh Nostr challenge with the matching key before saving.',
     );
   });
@@ -211,26 +211,26 @@ describe('Nostr ownership proofs', () => {
     };
     let res = response();
     await challenge({ body: {} } as never, res as never);
-    res.sendStatus.calledWith(403).should.equal(true);
+    expect(res.sendStatus.calledWith(403)).toBe(true);
     res = response();
     await challenge(
       { user, body: { nostrNpub: 'invalid' } } as never,
       res as never,
     );
-    res.code.should.equal(400);
-    res.json.firstCall.args.should.deepEqual([
+    expect(res.code).toBe(400);
+    expect(res.json.firstCall.args).toEqual([
       { message: 'Please provide a valid npub, never an nsec.' },
     ]);
     res = response();
     await challenge({ user, body: { nostrNpub: npub } } as never, res as never);
-    res.code.should.equal(200);
+    expect(res.code).toBe(200);
     const stub = sinon
       .stub(User, 'updateOne')
       .rejects(new Error('unavailable'));
     res = response();
     await challenge({ user, body: { nostrNpub: npub } } as never, res as never);
-    res.code.should.equal(503);
-    res.json.firstCall.args.should.deepEqual([
+    expect(res.code).toBe(503);
+    expect(res.json.firstCall.args).toEqual([
       { message: 'Nostr verification is unavailable. Please try again.' },
     ]);
     stub.restore();
@@ -255,7 +255,7 @@ describe('Nostr ownership proofs', () => {
         response as never,
       );
     });
-    res.code.should.equal(400);
-    should.not.exist((await User.findById(user._id))!.nostrNpub);
+    expect(res.code).toBe(400);
+    expect((await User.findById(user._id))!.nostrNpub).not.to.exist;
   });
 });

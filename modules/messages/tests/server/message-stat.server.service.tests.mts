@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import messageStatService from './../../server/services/message-stat.server.service.mts';
@@ -144,8 +144,8 @@ describe('Count Message Statistics of User', function () {
         );
       });
 
-      should(stats).have.property('replyRate', expectedRate);
-      should(stats).have.property('replyTime', expectedTime);
+      expect(stats).toHaveProperty('replyRate', expectedRate);
+      expect(stats).toHaveProperty('replyTime', expectedTime);
     });
   });
 
@@ -191,7 +191,7 @@ describe('Count Message Statistics of User', function () {
       { _id: senders[2]._id },
       { $set: { roles: ['user'] } },
     );
-    (await readStats()).should.deepEqual({ replyRate: 0, replyTime: null });
+    expect(await readStats()).toEqual({ replyRate: 0, replyTime: null });
   });
 
   it('leaves out conversations started by members who currently have the welcome-team role', function (done) {
@@ -221,7 +221,7 @@ describe('Count Message Statistics of User', function () {
         if (error) return done(error);
         try {
           // Two ordinary conversations stay below the three-conversation minimum.
-          should(stats).deepEqual({ replyRate: null, replyTime: null });
+          expect(stats).toEqual({ replyRate: null, replyTime: null });
           done();
         } catch (assertionError) {
           done(assertionError as Error);
@@ -269,28 +269,34 @@ describe('Count Message Statistics of User', function () {
       );
     });
 
-    stats.should.deepEqual({ replyRate: 9 / 11, replyTime: DAY });
+    expect(stats).toEqual({ replyRate: 9 / 11, replyTime: DAY });
   });
 });
 
 describe('formatStats', function () {
   it('formats a finite reply rate and reply time', function () {
-    messageStatService
-      .formatStats({ replyRate: 0.5, replyTime: 2 * 3600 * 1000 })
-      .should.deepEqual({ replyRate: '50%', replyTime: '2 hours' });
+    expect(
+      messageStatService.formatStats({
+        replyRate: 0.5,
+        replyTime: 2 * 3600 * 1000,
+      }),
+    ).toEqual({ replyRate: '50%', replyTime: '2 hours' });
   });
 
   it('leaves missing and non-finite values empty', function () {
     const empty = { replyRate: '', replyTime: '' };
-    messageStatService
-      .formatStats({ replyRate: null, replyTime: null })
-      .should.deepEqual(empty);
-    messageStatService
-      .formatStats({ replyRate: NaN, replyTime: NaN })
-      .should.deepEqual(empty);
-    messageStatService
-      .formatStats({ replyRate: Infinity, replyTime: Infinity })
-      .should.deepEqual(empty);
+    expect(
+      messageStatService.formatStats({ replyRate: null, replyTime: null }),
+    ).toEqual(empty);
+    expect(
+      messageStatService.formatStats({ replyRate: NaN, replyTime: NaN }),
+    ).toEqual(empty);
+    expect(
+      messageStatService.formatStats({
+        replyRate: Infinity,
+        replyTime: Infinity,
+      }),
+    ).toEqual(empty);
   });
 });
 
@@ -395,13 +401,13 @@ describe('MessageStat Creation & Updating Test', function () {
     context('First message in Thread', function () {
       it('should create a new MessageStat document and respond `first`', async function () {
         await saveMessage(firstMessage);
-        (await updateStats(firstMessage)).should.equal('first');
+        expect(await updateStats(firstMessage)).toBe('first');
 
         const ms = await findThreadStats();
-        should(ms).have.property('firstMessageUserFrom', initiator._id);
-        should(ms).have.property('firstMessageUserTo', receiver._id);
-        should(ms).have.property('firstMessageCreated');
-        should(ms).have.property('firstReplyCreated', null);
+        expect(ms).toHaveProperty('firstMessageUserFrom', initiator._id);
+        expect(ms).toHaveProperty('firstMessageUserTo', receiver._id);
+        expect(ms).toHaveProperty('firstMessageCreated');
+        expect(ms).toHaveProperty('firstReplyCreated', null);
       });
     });
 
@@ -410,21 +416,21 @@ describe('MessageStat Creation & Updating Test', function () {
         await saveMessage(firstMessage);
         await updateStats(firstMessage);
         await saveMessage(firstReply);
-        (await updateStats(firstReply)).should.equal('firstReply');
+        expect(await updateStats(firstReply)).toBe('firstReply');
 
         const ms = await findThreadStats();
-        should(ms).have.property('firstMessageUserFrom', initiator._id);
-        should(ms).have.property('firstMessageUserTo', receiver._id);
-        should(ms).have.property('firstMessageCreated');
-        should(ms).have.property(
+        expect(ms).toHaveProperty('firstMessageUserFrom', initiator._id);
+        expect(ms).toHaveProperty('firstMessageUserTo', receiver._id);
+        expect(ms).toHaveProperty('firstMessageCreated');
+        expect(ms).toHaveProperty(
           'firstReplyCreated',
           messageInput(firstReply).created,
         );
-        should(ms).have.property(
+        expect(ms).toHaveProperty(
           'firstReplyLength',
           messageInput(firstReply).content.length,
         );
-        should(ms).have.property(
+        expect(ms).toHaveProperty(
           'timeToFirstReply',
           messageInput(firstReply).created.getTime() -
             messageInput(firstMessage).created.getTime(),
@@ -440,13 +446,13 @@ describe('MessageStat Creation & Updating Test', function () {
         await updateStats(firstReply);
         // Preserve the original fixture sequence: the first reply is saved again.
         await saveMessage(firstReply);
-        (await updateStats(initiatorMessage)).should.equal('other');
+        expect(await updateStats(initiatorMessage)).toBe('other');
 
         const ts = await findThreadStats();
-        should(ts).have.property('firstMessageUserFrom', initiator._id);
-        should(ts).have.property('firstMessageUserTo', receiver._id);
-        should(ts).have.property('firstMessageCreated', firstMessage.created);
-        should(ts).have.property(
+        expect(ts).toHaveProperty('firstMessageUserFrom', initiator._id);
+        expect(ts).toHaveProperty('firstMessageUserTo', receiver._id);
+        expect(ts).toHaveProperty('firstMessageCreated', firstMessage.created);
+        expect(ts).toHaveProperty(
           'firstReplyCreated',
           messageInput(firstReply).created,
         );
@@ -479,13 +485,13 @@ describe('MessageStat Creation & Updating Test', function () {
       it('creates the stat from the first message of this thread only', async function () {
         await seedOtherThread();
         await saveMessage(firstMessage);
-        (await updateStats(firstMessage)).should.equal('first');
+        expect(await updateStats(firstMessage)).toBe('first');
 
-        (await MessageStat.countDocuments({})).should.equal(2);
+        expect(await MessageStat.countDocuments({})).toBe(2);
         const ms = await findThreadStats();
-        should(ms).have.property('firstMessageUserFrom', initiator._id);
-        should(ms).have.property('firstMessageUserTo', receiver._id);
-        should(ms!.firstMessageCreated!.getTime()).equal(
+        expect(ms).toHaveProperty('firstMessageUserFrom', initiator._id);
+        expect(ms).toHaveProperty('firstMessageUserTo', receiver._id);
+        expect(ms!.firstMessageCreated!.getTime()).toBe(
           messageInput(firstMessage).created.getTime(),
         );
       });
@@ -495,12 +501,12 @@ describe('MessageStat Creation & Updating Test', function () {
         await saveMessage(firstMessage);
         await updateStats(firstMessage);
         await saveMessage(firstReply);
-        (await updateStats(firstReply)).should.equal('firstReply');
+        expect(await updateStats(firstReply)).toBe('firstReply');
 
-        should(await findThreadStats()).have.property('firstReplyLength', 15);
+        expect(await findThreadStats()).toHaveProperty('firstReplyLength', 15);
         const untouched = await MessageStat.findById(other._id).orFail();
-        should(untouched.firstReplyCreated).equal(null);
-        should(untouched.timeToFirstReply).equal(null);
+        expect(untouched.firstReplyCreated).toBe(null);
+        expect(untouched.timeToFirstReply).toBe(null);
       });
 
       it('uses the earliest reply and the earliest message of the thread', async function () {
@@ -515,14 +521,14 @@ describe('MessageStat Creation & Updating Test', function () {
         await saveMessage(firstReply);
         await saveMessage(initiatorMessage);
         await saveMessage(firstMessage);
-        (await updateStats(initiatorMessage)).should.equal('firstReply');
+        expect(await updateStats(initiatorMessage)).toBe('firstReply');
 
         const ms = await findThreadStats();
-        should(ms).have.property('firstMessageUserFrom', initiator._id);
-        should(ms!.firstReplyCreated!.getTime()).equal(
+        expect(ms).toHaveProperty('firstMessageUserFrom', initiator._id);
+        expect(ms!.firstReplyCreated!.getTime()).toBe(
           messageInput(firstReply).created.getTime(),
         );
-        should(ms).have.property('timeToFirstReply', 24 * 3600 * 1000);
+        expect(ms).toHaveProperty('timeToFirstReply', 24 * 3600 * 1000);
       });
     });
 
@@ -541,8 +547,8 @@ describe('MessageStat Creation & Updating Test', function () {
         messageStatService.updateMessageStat(
           messageInput(firstReply),
           function (error: Error | null) {
-            should(error).be.an.Error();
-            should(error?.message).equal('The Thread is Empty');
+            expect(error).toBeInstanceOf(Error);
+            expect(error?.message).toBe('The Thread is Empty');
             done();
           },
         );
@@ -553,9 +559,9 @@ describe('MessageStat Creation & Updating Test', function () {
       it('should respond `firstReply`', async function () {
         await saveMessage(firstMessage);
         await saveMessage(firstReply);
-        (await updateStats(firstReply)).should.equal('firstReply');
+        expect(await updateStats(firstReply)).toBe('firstReply');
         const ts = await findThreadStats();
-        should(ts).not.equal(null);
+        expect(ts).not.toBe(null);
       });
     });
   });

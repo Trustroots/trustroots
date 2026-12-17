@@ -1,6 +1,6 @@
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import should from 'should';
 import sinon from 'sinon';
 import { finalizeEvent, getPublicKey, nip19 } from 'nostr-tools';
 import express from '../../../../config/lib/express.mts';
@@ -57,12 +57,12 @@ describe('Mobile authentication API', function () {
       .get('/api/mobile/v0/status')
       .expect(200);
 
-    response.body.contractVersion.should.equal('v0');
-    response.body.buildVersion.should.match(/^v0\.1-\d{8}-\d{4}$/);
-    response.body.startedAt.should.equal(app.locals.appSettings.time);
-    should.not.exist(response.body.revision);
-    response.headers['cache-control'].should.equal('no-store');
-    response.headers.pragma.should.equal('no-cache');
+    expect(response.body.contractVersion).toBe('v0');
+    expect(response.body.buildVersion).toMatch(/^v0\.1-\d{8}-\d{4}$/);
+    expect(response.body.startedAt).toBe(app.locals.appSettings.time);
+    expect(response.body.revision).not.to.exist;
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.headers.pragma).toBe('no-cache');
 
     app.locals.appSettings.commit = originalCommit;
   });
@@ -73,12 +73,12 @@ describe('Mobile authentication API', function () {
       .send(credentials)
       .expect(200);
 
-    response.body.accessToken.should.match(/^[a-f0-9]{64}$/);
-    response.body.refreshToken.should.match(/^[a-f0-9]{64}$/);
-    response.headers['cache-control'].should.equal('no-store');
-    response.headers.pragma.should.equal('no-cache');
-    should.not.exist(response.headers['set-cookie']);
-    response.body.member.should.deepEqual({
+    expect(response.body.accessToken).toMatch(/^[a-f0-9]{64}$/);
+    expect(response.body.refreshToken).toMatch(/^[a-f0-9]{64}$/);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.headers.pragma).toBe('no-cache');
+    expect(response.headers['set-cookie']).not.to.exist;
+    expect(response.body.member).toEqual({
       id: member._id.toString(),
       username: member.username,
       displayName: member.displayName,
@@ -86,11 +86,11 @@ describe('Mobile authentication API', function () {
       email: member.email,
       newsletter: false,
     });
-    should.not.exist(response.body.member.password);
+    expect(response.body.member.password).not.to.exist;
 
     const storedSession = await MobileSession.findOne({ user: member._id });
-    storedSession.accessTokenHash.should.not.equal(response.body.accessToken);
-    storedSession.refreshTokenHash.should.not.equal(response.body.refreshToken);
+    expect(storedSession.accessTokenHash).not.toBe(response.body.accessToken);
+    expect(storedSession.refreshTokenHash).not.toBe(response.body.refreshToken);
   });
 
   it('requires enrolled members to complete MFA on the web', async function () {
@@ -104,8 +104,8 @@ describe('Mobile authentication API', function () {
       .post('/api/mobile/v0/auth/signin')
       .send(credentials)
       .expect(403);
-    response.body.code.should.equal('web_sign_in_required');
-    should.not.exist(response.body.accessToken);
+    expect(response.body.code).toBe('web_sign_in_required');
+    expect(response.body.accessToken).not.to.exist;
     await request(app)
       .get('/api/mobile/v0/me')
       .set('Authorization', `Bearer ${tokens.accessToken}`)
@@ -132,9 +132,9 @@ describe('Mobile authentication API', function () {
       .send(credentials)
       .expect(429);
 
-    response.body.signinChallenge.difficulty.should.equal(14);
-    response.body.signinChallenge.token.should.be.a.String();
-    (await MobileSession.countDocuments({ user: member._id })).should.equal(0);
+    expect(response.body.signinChallenge.difficulty).toBe(14);
+    expect(response.body.signinChallenge.token).toBeTypeOf('string');
+    expect(await MobileSession.countDocuments({ user: member._id })).toBe(0);
   });
 
   it('rejects incorrect credentials without revealing which part failed', async function () {
@@ -143,8 +143,8 @@ describe('Mobile authentication API', function () {
       .send({ username: credentials.username, password: 'not-the-password' })
       .expect(401);
 
-    response.body.message.should.equal('Mobile authentication is required.');
-    response.body.code.should.equal('authentication_required');
+    expect(response.body.message).toBe('Mobile authentication is required.');
+    expect(response.body.code).toBe('authentication_required');
   });
 
   it('rate limits repeated rejected sign-in attempts', async function () {
@@ -160,12 +160,12 @@ describe('Mobile authentication API', function () {
       .send({ username: credentials.username, password: 'not-the-password' })
       .expect(429);
 
-    response.body.code.should.equal('rate_limited');
-    response.headers['retry-after'].should.equal('900');
+    expect(response.body.code).toBe('rate_limited');
+    expect(response.headers['retry-after']).toBe('900');
     const storedAttempt = await MobileAuthenticationAttempt.findOne({}).lean<{
       count: number;
     }>();
-    storedAttempt!.count.should.equal(11);
+    expect(storedAttempt!.count).toBe(11);
   });
 
   it('atomically rate limits parallel rejected sign-in attempts', async function () {
@@ -178,16 +178,16 @@ describe('Mobile authentication API', function () {
       }),
     );
 
-    responses
-      .filter(function (response) {
+    expect(
+      responses.filter(function (response) {
         return response.status === 401;
-      })
-      .length.should.equal(10);
-    responses
-      .filter(function (response) {
+      }).length,
+    ).toBe(10);
+    expect(
+      responses.filter(function (response) {
         return response.status === 429;
-      })
-      .length.should.equal(10);
+      }).length,
+    ).toBe(10);
   });
 
   it('authenticates the current member with an access token', async function () {
@@ -201,10 +201,10 @@ describe('Mobile authentication API', function () {
       .set('Authorization', `Bearer ${signin.body.accessToken}`)
       .expect(200);
 
-    response.body.member.username.should.equal(member.username);
-    response.body.member.email.should.equal(member.email);
-    response.headers['cache-control'].should.equal('no-store');
-    should.exist((await User.findById(member._id)).seen);
+    expect(response.body.member.username).toBe(member.username);
+    expect(response.body.member.email).toBe(member.email);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect((await User.findById(member._id)).seen).to.exist;
   });
 
   it('returns the signed-in member profile through the bearer API', async function () {
@@ -240,17 +240,17 @@ describe('Mobile authentication API', function () {
       .set('Authorization', `Bearer ${signin.body.accessToken}`)
       .expect(200);
 
-    response.body.profile.id.should.equal(member._id.toString());
-    response.body.profile.username.should.equal(member.username);
-    response.body.profile.tagline.should.equal(member.tagline);
-    response.body.profile.nostrNpub.should.equal(member.nostrNpub);
-    response.body.profile.languages.should.deepEqual(['eng']);
-    response.body.profile.replyRate.should.equal('100%');
-    response.body.profile.replyTime.should.equal('2 hours');
-    response.body.profile.member.should.deepEqual([]);
-    should.not.exist(response.body.profile.password);
-    should.not.exist(response.body.profile.roles);
-    response.headers['cache-control'].should.equal('no-store');
+    expect(response.body.profile.id).toBe(member._id.toString());
+    expect(response.body.profile.username).toBe(member.username);
+    expect(response.body.profile.tagline).toBe(member.tagline);
+    expect(response.body.profile.nostrNpub).toBe(member.nostrNpub);
+    expect(response.body.profile.languages).toEqual(['eng']);
+    expect(response.body.profile.replyRate).toBe('100%');
+    expect(response.body.profile.replyTime).toBe('2 hours');
+    expect(response.body.profile.member).toEqual([]);
+    expect(response.body.profile.password).not.to.exist;
+    expect(response.body.profile.roles).not.to.exist;
+    expect(response.headers['cache-control']).toBe('no-store');
   });
 
   it('uses bearer authentication for mobile circles and memberships', async function () {
@@ -270,28 +270,28 @@ describe('Mobile authentication API', function () {
       .get('/api/mobile/v0/circles?limit=1')
       .set(authenticated)
       .expect(200);
-    circles.headers['cache-control'].should.equal('no-store');
-    circles.body.should.be.an.Array();
+    expect(circles.headers['cache-control']).toBe('no-store');
+    expect(circles.body).toBeInstanceOf(Array);
 
     const memberships = await request(app)
       .get('/api/mobile/v0/memberships')
       .set(authenticated)
       .expect(200);
-    memberships.headers['cache-control'].should.equal('no-store');
-    memberships.body.should.deepEqual([]);
+    expect(memberships.headers['cache-control']).toBe('no-store');
+    expect(memberships.body).toEqual([]);
 
     const membershipPath = `/api/mobile/v0/memberships/${tribe.id}`;
     const joined = await request(app)
       .post(membershipPath)
       .set(authenticated)
       .expect(200);
-    joined.body.tribe.count.should.equal(1);
+    expect(joined.body.tribe.count).toBe(1);
 
     const left = await request(app)
       .delete(membershipPath)
       .set(authenticated)
       .expect(200);
-    left.body.tribe.count.should.equal(0);
+    expect(left.body.tribe.count).toBe(0);
   });
 
   it('does not allow cookie-free access to mobile offer resources', async function () {
@@ -299,7 +299,7 @@ describe('Mobile authentication API', function () {
       .get('/api/mobile/v0/offers')
       .expect(401);
 
-    response.body.code.should.equal('authentication_required');
+    expect(response.body.code).toBe('authentication_required');
   });
 
   it('does not allow cookie-free access to contacts or experiences', async function () {
@@ -310,8 +310,8 @@ describe('Mobile authentication API', function () {
       .get(`/api/mobile/v0/experiences?userTo=${member._id}`)
       .expect(401);
 
-    contactResponse.body.code.should.equal('authentication_required');
-    experienceResponse.body.code.should.equal('authentication_required');
+    expect(contactResponse.body.code).toBe('authentication_required');
+    expect(experienceResponse.body.code).toBe('authentication_required');
   });
 
   it('protects every remaining mobile member resource with bearer authentication', async function () {
@@ -331,7 +331,7 @@ describe('Mobile authentication API', function () {
 
     for (const path of protectedReads) {
       const response = await request(app).get(path).expect(401);
-      response.body.code.should.equal('authentication_required');
+      expect(response.body.code).toBe('authentication_required');
     }
 
     const protectedWrites: {
@@ -353,7 +353,7 @@ describe('Mobile authentication API', function () {
         [requestDetails.method](requestDetails.path)
         .set('X-Trustroots-Request', '1')
         .expect(401);
-      response.body.code.should.equal('authentication_required');
+      expect(response.body.code).toBe('authentication_required');
     }
   });
 
@@ -376,7 +376,7 @@ describe('Mobile authentication API', function () {
       .get(`/api/mobile/v0/contacts/${member._id}`)
       .set(authenticated)
       .expect(200);
-    contacts.body.should.deepEqual([]);
+    expect(contacts.body).toEqual([]);
 
     await request(app)
       .get(`/api/mobile/v0/experiences/with/${member._id}`)
@@ -387,7 +387,7 @@ describe('Mobile authentication API', function () {
       .get(`/api/mobile/v0/messages/${member._id}`)
       .set(authenticated)
       .expect(200);
-    messages.body.should.deepEqual([]);
+    expect(messages.body).toEqual([]);
   });
 
   it('updates a profile through bearer authentication without creating a browser cookie', async function () {
@@ -402,8 +402,8 @@ describe('Mobile authentication API', function () {
       .send({ tagline: 'Updated from the native app.' })
       .expect(200);
 
-    response.body.tagline.should.equal('Updated from the native app.');
-    should.not.exist(response.headers['set-cookie']);
+    expect(response.body.tagline).toBe('Updated from the native app.');
+    expect(response.headers['set-cookie']).not.to.exist;
   });
 
   it('links and unlinks a mobile Nostr key using the existing ownership proof', async function () {
@@ -437,7 +437,7 @@ describe('Mobile authentication API', function () {
       .send({ nostrNpub })
       .expect('Cache-Control', 'no-store')
       .expect(200);
-    should.not.exist(challenge.headers['set-cookie']);
+    expect(challenge.headers['set-cookie']).not.to.exist;
 
     const nostrProof = finalizeEvent(challenge.body.event, secret);
     const otherMember = await new User({
@@ -455,7 +455,7 @@ describe('Mobile authentication API', function () {
       .set(auth)
       .send({ nostrNpub, nostrProof })
       .expect(403);
-    duplicate.body.message.should.match(/already in use/);
+    expect(duplicate.body.message).toMatch(/already in use/);
     await User.deleteOne({ _id: otherMember._id });
 
     const linked = await request(app)
@@ -463,7 +463,7 @@ describe('Mobile authentication API', function () {
       .set(auth)
       .send({ nostrNpub, nostrProof })
       .expect(200);
-    linked.body.nostrNpub.should.equal(nostrNpub);
+    expect(linked.body.nostrNpub).toBe(nostrNpub);
 
     await request(app)
       .put(profilePath)
@@ -474,7 +474,7 @@ describe('Mobile authentication API', function () {
       .get(`/api/mobile/v0/profiles/${member.username}`)
       .set(auth)
       .expect(200);
-    should.equal(profile.body.profile.nostrNpub, null);
+    expect(profile.body.profile.nostrNpub).toBe(null);
     await request(app)
       .put(profilePath)
       .set(auth)
@@ -580,11 +580,11 @@ describe('Mobile authentication API', function () {
       .get('/api/mobile/v0/members?search=Search')
       .set(authenticated)
       .expect(200);
-    search.body
-      .some(
+    expect(
+      search.body.some(
         (result: { username: string }) => result.username === other.username,
-      )
-      .should.equal(true);
+      ),
+    ).toBe(true);
     const connectedSearch =
       '/api/mobile/v0/members?search=Search&connectionsOnly=true';
     await request(app).get(connectedSearch).set(authenticated).expect(200, []);
@@ -597,17 +597,17 @@ describe('Mobile authentication API', function () {
       .get(connectedSearch)
       .set(authenticated)
       .expect(200);
-    connected.body
-      .map((result: { username: string }) => result.username)
-      .should.deepEqual([other.username]);
+    expect(
+      connected.body.map((result: { username: string }) => result.username),
+    ).toEqual([other.username]);
     await confirmedContact.deleteOne();
     const hosting = await request(app)
       .get(`/api/mobile/v0/offers-by/${other.id}?types=host`)
       .set(authenticated)
       .expect(200);
-    hosting.body
-      .map((result: { _id: string }) => result._id)
-      .should.deepEqual([offer.id]);
+    expect(hosting.body.map((result: { _id: string }) => result._id)).toEqual([
+      offer.id,
+    ]);
     await request(app)
       .get(`/api/mobile/v0/members/${other.id}/avatar?size=128`)
       .set(authenticated)
@@ -621,24 +621,24 @@ describe('Mobile authentication API', function () {
       .put(`/api/mobile/v0/blocked-users/${other.username}`)
       .set(authenticated)
       .expect(200);
-    should.not.exist(await Contact.findById(pending._id));
+    expect(await Contact.findById(pending._id)).not.to.exist;
     const blocked = await request(app)
       .get('/api/mobile/v0/blocked-users')
       .set(authenticated)
       .expect(200);
-    blocked.body
-      .map((user: { username: string }) => user.username)
-      .should.deepEqual([other.username]);
+    expect(
+      blocked.body.map((user: { username: string }) => user.username),
+    ).toEqual([other.username]);
     const hidden = await request(app)
       .get('/api/mobile/v0/members?search=Search')
       .set(authenticated)
       .expect(200);
-    hidden.body.should.deepEqual([]);
+    expect(hidden.body).toEqual([]);
     await request(app)
       .delete(`/api/mobile/v0/blocked-users/${other.username}`)
       .set(authenticated)
       .expect(200);
-    (await User.findById(member.id)).blocked.should.have.length(0);
+    expect((await User.findById(member.id)).blocked).toHaveLength(0);
   });
 
   it('keeps search unread and acknowledges only messages addressed to the reader', async function () {
@@ -681,9 +681,9 @@ describe('Mobile authentication API', function () {
       .get(`/api/mobile/v0/messages/${otherMember.id}?markRead=false`)
       .set(authenticated)
       .expect(200);
-    search.body.should.have.length(2);
-    (await Thread.findById(thread.id)).read.should.equal(false);
-    (await Message.findById(incoming.id)).read.should.equal(false);
+    expect(search.body).toHaveLength(2);
+    expect((await Thread.findById(thread.id)).read).toBe(false);
+    expect((await Message.findById(incoming.id)).read).toBe(false);
 
     // Make the incoming message the latest before opening the conversation.
     await Message.updateOne(
@@ -694,16 +694,16 @@ describe('Mobile authentication API', function () {
       .get(`/api/mobile/v0/messages/${otherMember.id}`)
       .set(authenticated)
       .expect(200);
-    (await Thread.findById(thread.id)).read.should.equal(true);
+    expect((await Thread.findById(thread.id)).read).toBe(true);
     const acknowledged = await request(app)
       .post('/api/mobile/v0/messages-read')
       .set(authenticated)
       .send({ messageIds: [incoming.id, outgoing.id] })
       .expect(200);
-    should.not.exist(acknowledged.headers['set-cookie']);
-    acknowledged.headers['cache-control'].should.equal('no-store');
-    (await Message.findById(incoming.id)).read.should.equal(true);
-    (await Message.findById(outgoing.id)).read.should.equal(false);
+    expect(acknowledged.headers['set-cookie']).not.to.exist;
+    expect(acknowledged.headers['cache-control']).toBe('no-store');
+    expect((await Message.findById(incoming.id)).read).toBe(true);
+    expect((await Message.findById(outgoing.id)).read).toBe(false);
   });
 
   it('provides hosting context through the authenticated mobile API', async function () {
@@ -715,8 +715,8 @@ describe('Mobile authentication API', function () {
       .get(`/api/mobile/v0/messages-hosting?userTo=${member.id}`)
       .set('Authorization', `Bearer ${signin.body.accessToken}`)
       .expect(200, { description: '', acknowledgementRequired: false });
-    response.headers['cache-control'].should.equal('no-store');
-    should.not.exist(response.headers['set-cookie']);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.headers['set-cookie']).not.to.exist;
   });
 
   it('rejects malformed or unbounded message acknowledgements', async function () {
@@ -765,10 +765,10 @@ describe('Mobile authentication API', function () {
       .set('Authorization', `Bearer ${signin.body.accessToken}`)
       .expect(200);
 
-    response.body.profile.should.not.have.property('nostrNpub');
-    response.body.profile.should.not.have.property('email');
-    should.not.exist(response.body.profile.emailTemporary);
-    should.not.exist(response.body.profile.newsletter);
+    expect(response.body.profile).not.toHaveProperty('nostrNpub');
+    expect(response.body.profile).not.toHaveProperty('email');
+    expect(response.body.profile.emailTemporary).not.to.exist;
+    expect(response.body.profile.newsletter).not.to.exist;
   });
 
   it('rejects malformed bearer tokens without accepting prefixes', async function () {
@@ -777,8 +777,8 @@ describe('Mobile authentication API', function () {
       .set('Authorization', 'Bearer not-a-mobile-token')
       .expect(401);
 
-    response.body.code.should.equal('authentication_required');
-    response.headers['cache-control'].should.equal('no-store');
+    expect(response.body.code).toBe('authentication_required');
+    expect(response.headers['cache-control']).toBe('no-store');
   });
 
   it('revokes a session when a rotated refresh token is replayed', async function () {
@@ -792,15 +792,15 @@ describe('Mobile authentication API', function () {
       .send({ refreshToken: signin.body.refreshToken })
       .expect(200);
 
-    refreshed.body.accessToken.should.not.equal(signin.body.accessToken);
-    refreshed.body.refreshToken.should.not.equal(signin.body.refreshToken);
-    refreshed.headers['cache-control'].should.equal('no-store');
+    expect(refreshed.body.accessToken).not.toBe(signin.body.accessToken);
+    expect(refreshed.body.refreshToken).not.toBe(signin.body.refreshToken);
+    expect(refreshed.headers['cache-control']).toBe('no-store');
 
     const rejected = await request(app)
       .post('/api/mobile/v0/auth/refresh')
       .send({ refreshToken: signin.body.refreshToken })
       .expect(401);
-    rejected.body.code.should.equal('authentication_required');
+    expect(rejected.body.code).toBe('authentication_required');
 
     await request(app)
       .get('/api/mobile/v0/me')
@@ -840,9 +840,9 @@ describe('Mobile authentication API', function () {
     const after = await MobileSession.findOne({
       user: member._id,
     }).lean<SessionHashes>();
-    rejected.body.code.should.equal('authentication_required');
-    after!.accessTokenHash.should.equal(before!.accessTokenHash);
-    after!.refreshTokenHash.should.equal(before!.refreshTokenHash);
+    expect(rejected.body.code).toBe('authentication_required');
+    expect(after!.accessTokenHash).toBe(before!.accessTokenHash);
+    expect(after!.refreshTokenHash).toBe(before!.refreshTokenHash);
   });
 
   it('rejects a suspended member before changing refresh tokens', async function () {
@@ -863,9 +863,9 @@ describe('Mobile authentication API', function () {
     const after = await MobileSession.findOne({
       user: member._id,
     }).lean<SessionHashes>();
-    rejected.body.code.should.equal('authentication_required');
-    after!.accessTokenHash.should.equal(before!.accessTokenHash);
-    after!.refreshTokenHash.should.equal(before!.refreshTokenHash);
+    expect(rejected.body.code).toBe('authentication_required');
+    expect(after!.accessTokenHash).toBe(before!.accessTokenHash);
+    expect(after!.refreshTokenHash).toBe(before!.refreshTokenHash);
   });
 
   it('rejects a suspended member at sign-in', async function () {
@@ -876,8 +876,8 @@ describe('Mobile authentication API', function () {
       .send(credentials)
       .expect(401);
 
-    rejected.body.code.should.equal('authentication_required');
-    (await MobileSession.countDocuments({ user: member._id })).should.equal(0);
+    expect(rejected.body.code).toBe('authentication_required');
+    expect(await MobileSession.countDocuments({ user: member._id })).toBe(0);
   });
 
   it('revokes an access token on sign-out', async function () {
@@ -896,7 +896,7 @@ describe('Mobile authentication API', function () {
       .get('/api/mobile/v0/me')
       .set('Authorization', `Bearer ${signin.body.accessToken}`)
       .expect(401);
-    rejected.body.code.should.equal('authentication_required');
+    expect(rejected.body.code).toBe('authentication_required');
   });
 
   it('rejects an expired access token', async function () {
@@ -913,6 +913,6 @@ describe('Mobile authentication API', function () {
       .get('/api/mobile/v0/me')
       .set('Authorization', `Bearer ${signin.body.accessToken}`)
       .expect(401);
-    rejected.body.code.should.equal('authentication_required');
+    expect(rejected.body.code).toBe('authentication_required');
   });
 });

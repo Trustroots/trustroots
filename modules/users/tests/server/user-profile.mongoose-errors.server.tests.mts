@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import { userAccountServices } from '../../../../layers/server/user-account.mts';
 import { userMessaging } from '../../../../layers/server/user-messaging.mts';
 import mongoose from 'mongoose';
@@ -5,7 +6,6 @@ import sinon from 'sinon';
 import profileController from './../../server/controllers/users.profile.server.controller.mts';
 import emailService from './../../../core/server/services/email.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 import {
   deferredResponse,
   type DeferredResponse,
@@ -65,7 +65,7 @@ describe('Profile controller mongoose error handling', () => {
       ),
     );
 
-    res.statusCode.should.equal(200);
+    expect(res.statusCode).toBe(200);
   });
 
   it('initializeRemoveProfile reports failure when the user no longer exists', async () => {
@@ -85,7 +85,7 @@ describe('Profile controller mongoose error handling', () => {
       ),
     );
 
-    res.statusCode.should.equal(400);
+    expect(res.statusCode).toBe(400);
   });
 
   it('removeProfile responds with 400 when the token lookup rejects', async () => {
@@ -99,8 +99,8 @@ describe('Profile controller mongoose error handling', () => {
       ),
     );
 
-    res.statusCode.should.equal(400);
-    should(res.body).have.property(
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toHaveProperty(
       'message',
       'Profile remove token is invalid or has expired.',
     );
@@ -125,7 +125,7 @@ describe('Profile controller mongoose error handling', () => {
       ),
     );
 
-    res.statusCode.should.equal(400);
+    expect(res.statusCode).toBe(400);
   });
 
   it('userMiniByID responds with 404 when the lookup rejects', async () => {
@@ -140,7 +140,7 @@ describe('Profile controller mongoose error handling', () => {
       ),
     );
 
-    res.statusCode.should.equal(404);
+    expect(res.statusCode).toBe(404);
   });
 
   it('userByUsername responds with 404 when the lookup rejects', async () => {
@@ -158,6 +158,6 @@ describe('Profile controller mongoose error handling', () => {
       ),
     );
 
-    res.statusCode.should.equal(404);
+    expect(res.statusCode).toBe(404);
   });
 });

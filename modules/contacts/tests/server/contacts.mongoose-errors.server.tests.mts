@@ -1,10 +1,10 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import contactsController from './../../server/controllers/contacts.server.controller.mts';
 import emailService from './../../../core/server/services/email.server.service.mts';
 import errorService from './../../../core/server/services/error.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 import { deferredResponse } from '../../../../testutils/server/response.server.testutil.mts';
 /**
  * Contacts controller behaviour when the underlying Mongoose calls reject.
@@ -41,8 +41,8 @@ describe('Contacts controller mongoose error handling', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(400);
-      (sendBadRequest.firstCall.args[1] as Error).message.should.equal(
+      expect(res.statusCode).toBe(400);
+      expect((sendBadRequest.firstCall.args[1] as Error).message).toBe(
         'db down',
       );
     });
@@ -68,7 +68,7 @@ describe('Contacts controller mongoose error handling', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -80,7 +80,7 @@ describe('Contacts controller mongoose error handling', () => {
       contactsController.removeAllByUserId(
         new mongoose.Types.ObjectId(),
         (err: unknown) => {
-          should(err).equal(failure);
+          expect(err).toBe(failure);
           done();
         },
       );
@@ -92,7 +92,7 @@ describe('Contacts controller mongoose error handling', () => {
       contactsController.removeAllByUserId(new mongoose.Types.ObjectId());
       await new Promise(resolve => setImmediate(resolve));
 
-      stub.calledOnce.should.be.true();
+      expect(stub.calledOnce).toBe(true);
     });
   });
 });

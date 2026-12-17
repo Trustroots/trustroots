@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 /**
  * Offers controller behaviour when the underlying Mongoose calls reject.
  */
@@ -5,7 +6,6 @@ import mongoose from 'mongoose';
 import sinon from 'sinon';
 
 import offersController from './../../server/controllers/offers.server.controller.mts';
-import should from 'should';
 
 const Offer =
   mongoose.model<
@@ -23,7 +23,7 @@ describe('Offers controller mongoose error handling', () => {
       offersController.removeAllByUserId(
         new mongoose.Types.ObjectId(),
         (err: unknown) => {
-          should(err).equal(failure);
+          expect(err).toBe(failure);
           done();
         },
       );
@@ -35,7 +35,7 @@ describe('Offers controller mongoose error handling', () => {
       offersController.removeAllByUserId(new mongoose.Types.ObjectId());
       await new Promise(resolve => setImmediate(resolve));
 
-      stub.calledOnce.should.be.true();
+      expect(stub.calledOnce).toBe(true);
     });
   });
 });

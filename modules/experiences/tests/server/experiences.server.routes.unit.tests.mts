@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import express from 'express';
 import sinon from 'sinon';
 import config from '../../../../config/config.mts';
@@ -6,7 +7,6 @@ import controller from '../../server/controllers/experiences.server.controller.m
 import changes from '../../server/controllers/experience-changes.server.controller.mts';
 import registerRoutes from '../../server/routes/experiences.server.routes.mts';
 import request from 'supertest';
-import 'should';
 
 describe('Experiences routes unit tests', () => {
   afterEach(() => sinon.restore());
@@ -47,7 +47,7 @@ describe('Experiences routes unit tests', () => {
   it('does not register experience routes when reference is disabled', async () => {
     const app = buildApp(false);
     const res = await request(app).get('/api/experiences');
-    res.status.should.equal(404);
+    expect(res.status).toBe(404);
   });
 
   it('registers experience routes when reference is enabled', async () => {
@@ -88,7 +88,7 @@ describe('Experiences routes unit tests', () => {
       .get('/api/experiences/count')
       .expect(200)
       .expect('RateLimit-Policy', /q=120; w=60;/);
-    (first.headers['x-ratelimit-limit'] === undefined).should.equal(true);
+    expect(first.headers['x-ratelimit-limit'] === undefined).toBe(true);
 
     for (let count = 1; count < 120; count++) {
       await client.get('/api/experiences/count').expect(200);

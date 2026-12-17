@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   OfferDocument,
   OfferModel,
@@ -18,7 +19,6 @@ import reactivateHostsJobHandler from './../../../server/jobs/reactivate-hosts.s
 import * as testutils from '../../../../../testutils/server/server.testutil.mts';
 import config from './../../../../../config/config.mts';
 import { sub } from 'date-fns';
-import should from 'should';
 
 const User = mongoose.model<UserRecord, UserModel>('User');
 const Offer = mongoose.model<OfferRecord, OfferModel>('Offer');
@@ -79,7 +79,7 @@ describe('Job: reactivate hosts unit tests', () => {
 
     reactivateHostsJobHandler({}, function (err?: Error | null) {
       if (err) return done(err);
-      send.callCount.should.equal(1);
+      expect(send.callCount).toBe(1);
       const recipient = send.firstCall.args[0] as unknown as {
         public: boolean;
         email: string;
@@ -87,12 +87,12 @@ describe('Job: reactivate hosts unit tests', () => {
         displayName: string;
         username?: string;
       };
-      recipient.public.should.equal(true);
-      recipient.email.should.equal('reactivate-unit@test.com');
-      recipient.firstName.should.equal('Full');
-      recipient.displayName.should.equal('Full Name');
+      expect(recipient.public).toBe(true);
+      expect(recipient.email).toBe('reactivate-unit@test.com');
+      expect(recipient.firstName).toBe('Full');
+      expect(recipient.displayName).toBe('Full Name');
       // Only the contact fields are loaded, not the whole member
-      should(recipient.username).be.undefined();
+      expect(recipient.username).toBeUndefined();
       done();
     });
   });
@@ -109,7 +109,7 @@ describe('Job: reactivate hosts unit tests', () => {
       );
     });
     sinon.assert.notCalled(send);
-    jobs.length.should.equal(0);
+    expect(jobs.length).toBe(0);
   });
 
   it('finishes without logging when the reminders went out', function (done) {
@@ -117,8 +117,8 @@ describe('Job: reactivate hosts unit tests', () => {
     sinon.stub(emailService, 'sendReactivateHosts').callsFake((_, cb) => cb());
 
     reactivateHostsJobHandler({}, function (err?: Error | null) {
-      (err === undefined || err === null).should.be.true();
-      log.called.should.be.false();
+      expect(err === undefined || err === null).toBe(true);
+      expect(log.called).toBe(false);
       done();
     });
   });
@@ -149,8 +149,8 @@ describe('Job: reactivate hosts unit tests', () => {
 
     reactivateHostsJobHandler({}, function (err?: Error | null) {
       if (!err) return done(new Error('Expected lookup failure'));
-      err.message.should.equal('lookup failed');
-      jobs.length.should.equal(0);
+      expect(err.message).toBe('lookup failed');
+      expect(jobs.length).toBe(0);
       done();
     });
   });
@@ -162,8 +162,8 @@ describe('Job: reactivate hosts unit tests', () => {
 
     reactivateHostsJobHandler({}, function (err?: Error | null) {
       if (!err) return done(new Error('Expected email failure'));
-      err.message.should.equal('mail failed');
-      jobs.length.should.equal(0);
+      expect(err.message).toBe('mail failed');
+      expect(jobs.length).toBe(0);
       done();
     });
   });
@@ -176,8 +176,8 @@ describe('Job: reactivate hosts unit tests', () => {
 
     reactivateHostsJobHandler({}, function (err?: Error | null) {
       if (!err) return done(new Error('Expected update failure'));
-      err.message.should.equal('update failed');
-      send.callCount.should.equal(1);
+      expect(err.message).toBe('update failed');
+      expect(send.callCount).toBe(1);
       done();
     });
   });

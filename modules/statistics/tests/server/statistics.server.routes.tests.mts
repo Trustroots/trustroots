@@ -1,9 +1,9 @@
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import statistics from './../../server/controllers/statistics.server.controller.mts';
-import 'should';
 const Offer = mongoose.model('Offer');
 const Experience = mongoose.model('Experience');
 const MessageStat = mongoose.model('MessageStat');
@@ -33,21 +33,21 @@ type PublicStatistics = {
   };
 };
 function assertStats(stats: PublicStatistics) {
-  stats.total.should.equal(4);
-  stats.connections.should.have.lengthOf(7);
+  expect(stats.total).toBe(4);
+  expect(stats.connections).toHaveLength(7);
   stats.connections.map(connection => {
-    connection.count.should.equal(2);
-    connection.percentage.should.equal(50);
+    expect(connection.count).toBe(2);
+    expect(connection.percentage).toBe(50);
   });
-  stats.hosting.total.should.equal(2);
-  stats.hosting.percentage.should.equal(50);
-  stats.hosting.maybe.should.equal(1);
-  stats.hosting.maybePercentage.should.equal(50);
-  stats.hosting.yes.should.equal(1);
-  stats.hosting.yesPercentage.should.equal(50);
-  stats.newsletter.count.should.equal(2);
-  stats.newsletter.percentage.should.equal(50);
-  stats.experiences.should.deepEqual({
+  expect(stats.hosting.total).toBe(2);
+  expect(stats.hosting.percentage).toBe(50);
+  expect(stats.hosting.maybe).toBe(1);
+  expect(stats.hosting.maybePercentage).toBe(50);
+  expect(stats.hosting.yes).toBe(1);
+  expect(stats.hosting.yesPercentage).toBe(50);
+  expect(stats.newsletter.count).toBe(2);
+  expect(stats.newsletter.percentage).toBe(50);
+  expect(stats.experiences).toEqual({
     total: 5,
     recommended: 2,
     notRecommended: 2,
@@ -61,7 +61,7 @@ function assertStats(stats: PublicStatistics) {
       recent: 2,
     },
   });
-  stats.messageInteractions.should.deepEqual({
+  expect(stats.messageInteractions).toEqual({
     total: 2,
     positive: 2,
     negative: 1,
@@ -71,7 +71,7 @@ function assertStats(stats: PublicStatistics) {
       negative: 1,
     },
   });
-  stats.recentActivity.should.deepEqual({
+  expect(stats.recentActivity).toEqual({
     signups: { past24Hours: 5, past7Days: 5 },
     threads: { past24Hours: 2, past7Days: 2 },
     messages: { past24Hours: 0, past7Days: 0 },
@@ -313,8 +313,8 @@ describe('Statistics CRUD tests', () => {
           },
         })
         .expect(200);
-      body.message.should.equal('OK');
-      headers.should.not.have.property('x-tr-update-needed');
+      expect(body.message).toBe('OK');
+      expect(headers).not.toHaveProperty('x-tr-update-needed');
     });
     it('should return update header with invalid collection value', async () => {
       const { body, headers } = await agent
@@ -329,9 +329,9 @@ describe('Statistics CRUD tests', () => {
           },
         })
         .expect(400);
-      body.message.should.equal('Missing or invalid `collection`.');
-      headers.should.have.property('x-tr-update-needed');
-      headers['x-tr-update-needed'].should.equal(
+      expect(body.message).toBe('Missing or invalid `collection`.');
+      expect(headers).toHaveProperty('x-tr-update-needed');
+      expect(headers['x-tr-update-needed']).toBe(
         'You should update Trustroots app or otherwise it will not continue functioning.',
       );
     });
@@ -348,11 +348,11 @@ describe('Statistics CRUD tests', () => {
           },
         })
         .expect(200);
-      body.message.should.equal(
+      expect(body.message).toBe(
         'You should update Trustroots app or otherwise it will not continue functioning.',
       );
-      headers.should.have.property('x-tr-update-needed');
-      headers['x-tr-update-needed'].should.equal(
+      expect(headers).toHaveProperty('x-tr-update-needed');
+      expect(headers['x-tr-update-needed']).toBe(
         'You should update Trustroots app or otherwise it will not continue functioning.',
       );
     });

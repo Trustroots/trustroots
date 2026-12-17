@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import { addDays } from 'date-fns';
 import type {
   OfferDocument,
@@ -23,7 +24,6 @@ import offersController from './../../server/controllers/offers.server.controlle
 import { findSearchConnectionIds } from '../../../experiences/server/services/search-connections.server.service.mts';
 import userProfile from './../../../users/server/controllers/users.profile.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 
 const list = offersController.createListHandler(findSearchConnectionIds);
 const User = mongoose.model<UserRecord, UserModel>('User');
@@ -141,7 +141,7 @@ describe('Offers controller unit tests', () => {
       const { res } = await runHandler(res =>
         offersController.create({ body: {} }, res),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('rejects a missing or invalid type', async () => {
@@ -151,7 +151,7 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('rejects offer types when schema enum values are unavailable', async () => {
@@ -168,7 +168,7 @@ describe('Offers controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(400);
+        expect(res.statusCode).toBe(400);
       } finally {
         typePath.enumValues = enumValues;
       }
@@ -178,8 +178,8 @@ describe('Offers controller unit tests', () => {
       const { res } = await runHandler(res =>
         offersController.create({ user: owner, body: { type: 'host' } }, res),
       );
-      res.statusCode.should.equal(400);
-      res.body.message.should.equal('Missing offer location.');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message).toBe('Missing offer location.');
     });
 
     it('rejects the unchosen map starting location', async () => {
@@ -195,8 +195,8 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
-      res.body.message.should.equal('Choose a location for your offer.');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message).toBe('Choose a location for your offer.');
     });
 
     it('allows a location near but distinct from the map starting point', async () => {
@@ -209,7 +209,7 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
     });
 
     it('rejects an incomplete location', async () => {
@@ -219,7 +219,7 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('creates a host offer', async () => {
@@ -229,10 +229,10 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      res.body.message.should.equal('Offer saved.');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message).toBe('Offer saved.');
       const created = required(await Offer.findById(res.body._id));
-      created.location.should.eql([10, 20]);
+      expect(created.location).toEqual([10, 20]);
     });
 
     it('preserves numeric expiry input', async () => {
@@ -247,10 +247,10 @@ describe('Offers controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(200);
-      res.body.should.eql({ message: 'Offer saved.' });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual({ message: 'Offer saved.' });
       const offer = required(await Offer.findOne({ user: owner._id }));
-      required(offer.validUntil).getTime().should.equal(validUntil);
+      expect(required(offer.validUntil).getTime()).toBe(validUntil);
     });
 
     it('defaults meet offer expiry when max validity config is absent', async () => {
@@ -266,7 +266,7 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
     });
 
     it('only treats the exact map starting point as unchosen', async () => {
@@ -284,7 +284,7 @@ describe('Offers controller unit tests', () => {
             res,
           ),
         );
-        res.body.message.should.not.equal('Choose a location for your offer.');
+        expect(res.body.message).not.toBe('Choose a location for your offer.');
       }
     });
 
@@ -300,9 +300,9 @@ describe('Offers controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const offer = required(await Offer.findOne({ user: owner._id }));
-      should(offer.validUntil == null).be.true();
+      expect(offer.validUntil == null).toBe(true);
     });
 
     it('returns 400 when saving a new offer fails', async () => {
@@ -321,8 +321,8 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
-      res.body.message.should.equal('Failed to save offer.');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message).toBe('Failed to save offer.');
     });
   });
 
@@ -343,7 +343,7 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('rejects a missing location', async () => {
@@ -353,8 +353,8 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
-      res.body.message.should.equal('Missing offer location.');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message).toBe('Missing offer location.');
     });
 
     it('rejects changing an offer to the map starting location', async () => {
@@ -368,8 +368,8 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
-      res.body.message.should.equal('Choose a location for your offer.');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message).toBe('Choose a location for your offer.');
     });
 
     it('rejects changing the offer type', async () => {
@@ -383,8 +383,8 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
-      res.body.message.should.equal('You cannot update offer type.');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message).toBe('You cannot update offer type.');
     });
 
     it('updates an owned offer', async () => {
@@ -398,8 +398,8 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      res.body.message.should.equal('Offer updated.');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message).toBe('Offer updated.');
     });
 
     it('keeps the public hosting pin when the location is unchanged', async () => {
@@ -418,10 +418,10 @@ describe('Offers controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const updated = required(await Offer.findById(offerReq._id));
-      required(updated.locationFuzzy).should.eql(fuzzy);
-      required(updated.description).should.equal('Updated');
+      expect(required(updated.locationFuzzy)).toEqual(fuzzy);
+      expect(required(updated.description)).toBe('Updated');
     });
 
     for (const location of [
@@ -437,10 +437,10 @@ describe('Offers controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(200);
+        expect(res.statusCode).toBe(200);
         const updated = required(await Offer.findById(offerReq._id));
-        updated.location.should.eql(location);
-        required(updated.locationFuzzy).should.not.eql(originalFuzzy);
+        expect(updated.location).toEqual(location);
+        expect(required(updated.locationFuzzy)).not.toEqual(originalFuzzy);
       });
     }
 
@@ -453,9 +453,9 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const updated = required(await Offer.findById(offerReq._id));
-      required(updated.locationFuzzy).should.not.eql(location);
+      expect(required(updated.locationFuzzy)).not.toEqual(location);
     });
 
     it('repairs a missing legacy public host pin on the next update', async () => {
@@ -468,9 +468,9 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const updated = required(await Offer.findById(offerReq._id));
-      required(updated.locationFuzzy).should.have.length(2);
+      expect(required(updated.locationFuzzy)).toHaveLength(2);
     });
 
     it('replaces a missing legacy precise host location', async () => {
@@ -483,9 +483,9 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const updated = required(await Offer.findById(offerReq._id));
-      updated.location.should.eql(location);
+      expect(updated.location).toEqual(location);
     });
 
     it('validates malformed host locations before keeping the public pin', async () => {
@@ -497,7 +497,7 @@ describe('Offers controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(400);
+        expect(res.statusCode).toBe(400);
       }
     });
 
@@ -510,7 +510,7 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('updates the optional offer fields accepted by the endpoint', async () => {
@@ -534,13 +534,13 @@ describe('Offers controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const updated = required(await Offer.findById(offerReq._id));
-      required(updated.status).should.equal('yes');
-      required(updated.description).should.equal('A fictional offer.');
-      required(updated.noOfferDescription).should.equal('A fictional note.');
-      required(updated.maxGuests).should.equal(3);
-      required(updated.showOnlyInMyCircles).should.be.true();
+      expect(required(updated.status)).toBe('yes');
+      expect(required(updated.description)).toBe('A fictional offer.');
+      expect(required(updated.noOfferDescription)).toBe('A fictional note.');
+      expect(required(updated.maxGuests)).toBe(3);
+      expect(required(updated.showOnlyInMyCircles)).toBe(true);
     });
 
     it('preserves model validation for an unsupported status value', async () => {
@@ -555,7 +555,7 @@ describe('Offers controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('defaults validUntil when updating a meet offer with invalid input', async () => {
@@ -569,10 +569,10 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
 
       const reloaded = required(await Offer.findById(offerReq._id));
-      required(reloaded.validUntil).should.be.a.Date();
+      expect(required(reloaded.validUntil)).toBeInstanceOf(Date);
     });
   });
 
@@ -594,12 +594,12 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
 
       const reloaded = required(await Offer.findById(hostOffer._id));
-      (
-        reloaded.validUntil === undefined || reloaded.validUntil === null
-      ).should.be.true();
+      expect(
+        reloaded.validUntil === undefined || reloaded.validUntil === null,
+      ).toBe(true);
     });
   });
 
@@ -612,7 +612,7 @@ describe('Offers controller unit tests', () => {
       const { res } = await runHandler(res =>
         offersController.delete({ user: stranger, offer: offerReq }, res),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('removes an owned offer', async () => {
@@ -623,8 +623,8 @@ describe('Offers controller unit tests', () => {
       const { res } = await runHandler(res =>
         offersController.delete({ user: owner, offer: offerReq }, res),
       );
-      res.statusCode.should.equal(200);
-      res.body.message.should.equal('Offer removed.');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message).toBe('Offer removed.');
     });
 
     it('removes only the requested offer', async () => {
@@ -638,8 +638,8 @@ describe('Offers controller unit tests', () => {
         offersController.delete({ user: owner, offer: offerReq }, res),
       );
 
-      should(await Offer.findById(offer._id)).be.null();
-      should(await Offer.findById(otherOffer._id)).not.be.null();
+      expect(await Offer.findById(offer._id)).toBeNull();
+      expect(await Offer.findById(otherOffer._id)).not.toBeNull();
     });
 
     it('returns 400 when removing an offer fails', async () => {
@@ -652,7 +652,7 @@ describe('Offers controller unit tests', () => {
       const { res } = await runHandler(res =>
         offersController.delete({ user: owner, offer: offerReq }, res),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -666,14 +666,14 @@ describe('Offers controller unit tests', () => {
 
     it('responds with 403 without a user', async () => {
       const { res } = await runHandler(res => list({ query: {} }, res));
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('rejects invalid coordinates', async () => {
       const { res } = await runHandler(res =>
         list({ user: owner, query: {} }, res),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('rejects unparseable filters', async () => {
@@ -683,8 +683,8 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
-      res.body.message.should.equal('Could not parse filters.');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message).toBe('Could not parse filters.');
     });
 
     it('rejects parseable filters that are not objects', async () => {
@@ -692,8 +692,8 @@ describe('Offers controller unit tests', () => {
         list({ user: owner, query: { ...validCoords, filters: '123' } }, res),
       );
 
-      res.statusCode.should.equal(400);
-      res.body.message.should.equal('Could not parse filters.');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message).toBe('Could not parse filters.');
     });
 
     it('accepts a JSON array as an empty filter object', async () => {
@@ -701,8 +701,8 @@ describe('Offers controller unit tests', () => {
         list({ user: owner, query: { ...validCoords, filters: '[]' } }, res),
       );
 
-      res.statusCode.should.equal(200);
-      res.body.should.deepEqual({ type: 'FeatureCollection', features: [] });
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual({ type: 'FeatureCollection', features: [] });
     });
 
     it('rejects invalid tribe ids in filters', async () => {
@@ -718,7 +718,7 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when the map query fails', async () => {
@@ -740,7 +740,7 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns a feature collection', async () => {
@@ -761,8 +761,8 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      res.body.type.should.equal('FeatureCollection');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.type).toBe('FeatureCollection');
     });
 
     it('ignores invalid language filters', async () => {
@@ -780,8 +780,8 @@ describe('Offers controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(200);
-      res.body.type.should.equal('FeatureCollection');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.type).toBe('FeatureCollection');
     });
 
     it('accepts coordinates with leading whitespace', async () => {
@@ -801,8 +801,8 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      res.body.type.should.equal('FeatureCollection');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.type).toBe('FeatureCollection');
     });
 
     it('limits offers to confirmed contacts with no blocks in either direction', async () => {
@@ -830,29 +830,29 @@ describe('Offers controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(200);
+        expect(res.statusCode).toBe(200);
         return res.body.features;
       };
 
-      (await search()).should.eql([]);
+      expect(await search()).toEqual([]);
       const firstPipeline = aggregate.firstCall.args[0] as Array<{
         $match?: Record<string, unknown>;
       }>;
       const connectionMatch = firstPipeline.find(
         stage => stage.$match?.['user._id'],
       )?.$match;
-      should(connectionMatch?.['user._id']).deepEqual({ $in: [], $nin: [] });
+      expect(connectionMatch?.['user._id']).toEqual({ $in: [], $nin: [] });
       contact.confirmed = true;
       await contact.save();
-      (await search()).should.match([
+      expect(await search()).toMatchObject([
         { properties: { id: host._id.toString(), type: 'host' } },
       ]);
-      (await search([stranger._id])).should.eql([]);
+      expect(await search([stranger._id])).toEqual([]);
       await User.updateOne(
         { _id: stranger._id },
         { $set: { blocked: [owner._id] } },
       );
-      (await search()).should.eql([]);
+      expect(await search()).toEqual([]);
     });
 
     it('lists city hosts without a blocked list and ignores a non-text offset', async () => {
@@ -871,19 +871,19 @@ describe('Offers controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(200);
+        expect(res.statusCode).toBe(200);
         return res.body.offers;
       };
 
-      (await search()).should.match([{ _id: host._id }]);
+      expect(await search()).toMatchObject([{ _id: host._id }]);
       const pipeline = aggregate.firstCall.args[0] as Array<{
         $match?: Record<string, unknown>;
       }>;
       const blockedMatch = pipeline.find(
         stage => stage.$match?.['user.blocked'],
       )?.$match;
-      should(blockedMatch?.['user._id']).deepEqual({ $nin: [] });
-      (await search([stranger._id])).should.eql([]);
+      expect(blockedMatch?.['user._id']).toEqual({ $nin: [] });
+      expect(await search([stranger._id])).toEqual([]);
     });
 
     it('filters offers by a single tribe', async () => {
@@ -907,8 +907,8 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      res.body.type.should.equal('FeatureCollection');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.type).toBe('FeatureCollection');
     });
 
     interface SearchFeature {
@@ -975,40 +975,44 @@ describe('Offers controller unit tests', () => {
         ]);
 
         const { features } = await search(owner, { relationship: 'extended' });
-        ids(features).should.eql(idsOf(directOffer, sharedOffer));
+        expect(ids(features)).toEqual(idsOf(directOffer, sharedOffer));
         const sharedFeature = required(
           features.find(
             feature => feature.properties.id === String(sharedOffer._id),
           ),
         );
-        required(sharedFeature.properties.contactsInCommon).should.match([
-          { _id: String(direct._id) },
-        ]);
-        ids(
-          (await search(owner, { relationship: 'connections' })).features,
-        ).should.eql(idsOf(directOffer));
-        ids(
-          (await search(owner, { relationship: 'everyone', ...filters }))
-            .features,
-        ).should.eql(idsOf(directOffer, sharedOffer, unrelatedOffer));
-        ids(
-          (
-            await search(owner, {
-              relationship: 'everyone',
-              connectionsOnly: true,
-            })
-          ).features,
-        ).should.eql(idsOf(directOffer, sharedOffer, unrelatedOffer));
+        expect(
+          required(sharedFeature.properties.contactsInCommon),
+        ).toMatchObject([{ _id: String(direct._id) }]);
+        expect(
+          ids((await search(owner, { relationship: 'connections' })).features),
+        ).toEqual(idsOf(directOffer));
+        expect(
+          ids(
+            (await search(owner, { relationship: 'everyone', ...filters }))
+              .features,
+          ),
+        ).toEqual(idsOf(directOffer, sharedOffer, unrelatedOffer));
+        expect(
+          ids(
+            (
+              await search(owner, {
+                relationship: 'everyone',
+                connectionsOnly: true,
+              })
+            ).features,
+          ),
+        ).toEqual(idsOf(directOffer, sharedOffer, unrelatedOffer));
 
         await mongoose.model('Experience').create({
           userFrom: owner._id,
           userTo: stranger._id,
           recommend: 'yes',
         });
-        ids(
-          (await search(owner, { relationship: 'extended' })).features,
-        ).should.eql(idsOf(directOffer, sharedOffer));
-        ids((await search(owner, filters)).features).should.eql(
+        expect(
+          ids((await search(owner, { relationship: 'extended' })).features),
+        ).toEqual(idsOf(directOffer, sharedOffer));
+        expect(ids((await search(owner, filters)).features)).toEqual(
           idsOf(sharedOffer),
         );
 
@@ -1025,14 +1029,13 @@ describe('Offers controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(200);
+        expect(res.statusCode).toBe(200);
         const offers = res.body.offers as PlaceHostResult<
           typeof directOffer._id
         >[];
-        offers
-          .map(offer => String(offer._id))
-          .sort()
-          .should.eql(idsOf(directOffer, sharedOffer));
+        expect(offers.map(offer => String(offer._id)).sort()).toEqual(
+          idsOf(directOffer, sharedOffer),
+        );
       });
 
       it('does not reintroduce a negatively recommended direct contact through a shared contact', async () => {
@@ -1049,11 +1052,13 @@ describe('Offers controller unit tests', () => {
           recommend: 'no',
         });
 
-        ids(
-          (await search(owner, { relationship: 'everyone' })).features,
-        ).should.eql(idsOf(offer));
+        expect(
+          ids((await search(owner, { relationship: 'everyone' })).features),
+        ).toEqual(idsOf(offer));
         for (const relationship of ['connections', 'extended']) {
-          ids((await search(owner, { relationship })).features).should.eql([]);
+          expect(ids((await search(owner, { relationship })).features)).toEqual(
+            [],
+          );
         }
       });
 
@@ -1066,11 +1071,15 @@ describe('Offers controller unit tests', () => {
         });
 
         const filters = { relationship: 'extended' };
-        ids((await search(owner, filters)).features).should.eql(idsOf(host));
-        ids(
-          (await search({ _id: owner._id, blocked: [stranger._id] }, filters))
-            .features,
-        ).should.eql([]);
+        expect(ids((await search(owner, filters)).features)).toEqual(
+          idsOf(host),
+        );
+        expect(
+          ids(
+            (await search({ _id: owner._id, blocked: [stranger._id] }, filters))
+              .features,
+          ),
+        ).toEqual([]);
       });
 
       it('skips shared-contact lookups when all confirmed contacts are blocked', async () => {
@@ -1087,24 +1096,26 @@ describe('Offers controller unit tests', () => {
           filters,
         );
 
-        result.statusCode.should.equal(200);
-        result.features.should.eql([]);
+        expect(result.statusCode).toBe(200);
+        expect(result.features).toEqual([]);
         const pipeline = required(aggregate.firstCall.args[0]);
-        pipeline
-          .filter(stage => '$match' in stage && 'user._id' in stage.$match)
-          .should.deepEqual([
-            {
-              $match: {
-                'user._id': { $in: [], $nin: [owner._id, shared._id] },
-                'user.blocked': { $ne: owner._id },
-              },
+        expect(
+          pipeline.filter(
+            stage => '$match' in stage && 'user._id' in stage.$match,
+          ),
+        ).toEqual([
+          {
+            $match: {
+              'user._id': { $in: [], $nin: [owner._id, shared._id] },
+              'user.blocked': { $ne: owner._id },
             },
-          ]);
-        pipeline
-          .some(
+          },
+        ]);
+        expect(
+          pipeline.some(
             stage => '$lookup' in stage && stage.$lookup.from === 'contacts',
-          )
-          .should.equal(false);
+          ),
+        ).toBe(false);
       });
 
       it('finds shared contacts when older profiles have no roles or blocked list', async () => {
@@ -1125,9 +1136,11 @@ describe('Offers controller unit tests', () => {
 
         const result = await search({ _id: owner._id }, filters);
 
-        result.statusCode.should.equal(200);
-        ids(result.features).should.eql(idsOf(host));
-        required(result.features[0].properties.contactsInCommon).should.eql([
+        expect(result.statusCode).toBe(200);
+        expect(ids(result.features)).toEqual(idsOf(host));
+        expect(
+          required(result.features[0].properties.contactsInCommon),
+        ).toEqual([
           {
             _id: shared._id.toString(),
             displayName: shared.displayName,
@@ -1160,7 +1173,9 @@ describe('Offers controller unit tests', () => {
             confirmed,
           });
 
-        (await search({ _id: owner._id }, filters)).features.should.eql([]);
+        expect((await search({ _id: owner._id }, filters)).features).toEqual(
+          [],
+        );
         await addLink(shared, owner);
         await addLink(owner, secondShared);
         await addLink(shared, stranger);
@@ -1176,18 +1191,20 @@ describe('Offers controller unit tests', () => {
           ...filters,
           connectionsOnly: true,
         });
-        ids(features).should.eql([host._id.toString()]);
-        required(features[0].properties.contactsInCommon)
-          .sort((a, b) => a._id.localeCompare(b._id))
-          .should.eql(
-            [shared, secondShared]
-              .map(({ _id, displayName, username }) => ({
-                _id: _id.toString(),
-                displayName,
-                username,
-              }))
-              .sort((a, b) => a._id.localeCompare(b._id)),
-          );
+        expect(ids(features)).toEqual([host._id.toString()]);
+        expect(
+          required(features[0].properties.contactsInCommon).sort((a, b) =>
+            a._id.localeCompare(b._id),
+          ),
+        ).toEqual(
+          [shared, secondShared]
+            .map(({ _id, displayName, username }) => ({
+              _id: _id.toString(),
+              displayName,
+              username,
+            }))
+            .sort((a, b) => a._id.localeCompare(b._id)),
+        );
         const { res: city } = await runHandler(res =>
           list(
             {
@@ -1201,26 +1218,28 @@ describe('Offers controller unit tests', () => {
             res,
           ),
         );
-        city.statusCode.should.equal(200);
+        expect(city.statusCode).toBe(200);
         const cityOffers = city.body.offers as PlaceHostResult<
           typeof host._id
         >[];
-        cityOffers.map(offer => offer._id).should.eql([host._id]);
-        required(cityOffers[0].contactsInCommon)
-          .sort((a, b) => a._id.localeCompare(b._id))
-          .should.eql(features[0].properties.contactsInCommon);
-        features[0].geometry.coordinates.should.eql(
+        expect(cityOffers.map(offer => offer._id)).toEqual([host._id]);
+        expect(
+          required(cityOffers[0].contactsInCommon).sort((a, b) =>
+            a._id.localeCompare(b._id),
+          ),
+        ).toEqual(features[0].properties.contactsInCommon);
+        expect(features[0].geometry.coordinates).toEqual(
           [...required(host.locationFuzzy)].reverse(),
         );
         const unfiltered = (await search(owner)).features;
-        ids(unfiltered).should.eql(
+        expect(ids(unfiltered)).toEqual(
           idsOf(host, directOffer, ownOffer, pendingOffer),
         );
-        unfiltered
-          .every(
+        expect(
+          unfiltered.every(
             feature => !Object.hasOwn(feature.properties, 'contactsInCommon'),
-          )
-          .should.equal(true);
+          ),
+        ).toBe(true);
       });
 
       it('discards paths through hidden members and in either direction of each block', async () => {
@@ -1241,7 +1260,7 @@ describe('Offers controller unit tests', () => {
         ]) {
           blocker.blocked = [blocked._id];
           await blocker.save();
-          (await search(owner, filters)).features.should.eql([]);
+          expect((await search(owner, filters)).features).toEqual([]);
           blocker.blocked = [];
           await blocker.save();
         }
@@ -1253,14 +1272,14 @@ describe('Offers controller unit tests', () => {
             { roles: ['shadowban'] },
           ]) {
             await User.updateOne({ _id: member._id }, { $set: change });
-            (await search(owner, filters)).features.should.eql([]);
+            expect((await search(owner, filters)).features).toEqual([]);
             await User.updateOne(
               { _id: member._id },
               { $set: { public: true, roles: ['user'] } },
             );
           }
         }
-        ids((await search(owner, filters)).features).should.eql([
+        expect(ids((await search(owner, filters)).features)).toEqual([
           host._id.toString(),
         ]);
       });
@@ -1269,8 +1288,8 @@ describe('Offers controller unit tests', () => {
     it('names the required coordinates when one is invalid', async () => {
       const { statusCode, message } = await search(owner, undefined, {});
 
-      statusCode.should.equal(400);
-      message.should.equal(
+      expect(statusCode).toBe(400);
+      expect(message).toBe(
         'Invalid or missing coordinate. Required coordinates: southWestLat, southWestLng, northEastLat, northEastLng.',
       );
     });
@@ -1281,7 +1300,7 @@ describe('Offers controller unit tests', () => {
           ...validCoords,
           southWestLat,
         });
-        statusCode.should.equal(200, southWestLat);
+        expect(statusCode, southWestLat).toBe(200);
       }
     });
 
@@ -1301,11 +1320,11 @@ describe('Offers controller unit tests', () => {
           ...validCoords,
           southWestLat,
         });
-        statusCode.should.equal(400, southWestLat);
-        message.should.startWith(
-          'Invalid or missing coordinate.',
+        expect(statusCode, southWestLat).toBe(400);
+        expect(
+          message.startsWith('Invalid or missing coordinate.'),
           southWestLat,
-        );
+        ).toBe(true);
       }
     });
 
@@ -1320,7 +1339,7 @@ describe('Offers controller unit tests', () => {
 
       const { features } = await search(owner);
 
-      features.should.deepEqual([
+      expect(features).toEqual([
         {
           type: 'Feature',
           properties: {
@@ -1354,7 +1373,7 @@ describe('Offers controller unit tests', () => {
 
       const { features } = await search(owner);
 
-      ids(features).should.deepEqual(idsOf(yes, maybe, withoutStatus));
+      expect(ids(features)).toEqual(idsOf(yes, maybe, withoutStatus));
     });
 
     it('hides offers of suspended, shadowbanned and non-public members', async () => {
@@ -1370,7 +1389,7 @@ describe('Offers controller unit tests', () => {
 
       const { features } = await search(owner);
 
-      ids(features).should.deepEqual(idsOf(visible));
+      expect(ids(features)).toEqual(idsOf(visible));
     });
 
     it('works for a viewer without circle memberships', async () => {
@@ -1382,8 +1401,8 @@ describe('Offers controller unit tests', () => {
 
       const { statusCode, features } = await search(viewer);
 
-      statusCode.should.equal(200);
-      ids(features).should.deepEqual(idsOf(offer));
+      expect(statusCode).toBe(200);
+      expect(ids(features)).toEqual(idsOf(offer));
     });
 
     it('ignores empty or malformed filter values', async () => {
@@ -1415,16 +1434,16 @@ describe('Offers controller unit tests', () => {
           { seen: new Date(Date.now() - 60 * 60 * 1000) },
         );
         const { statusCode, features } = await search(owner, filters);
-        statusCode.should.equal(200, JSON.stringify(filters));
-        ids(features).should.deepEqual(everything, JSON.stringify(filters));
+        expect(statusCode, JSON.stringify(filters)).toBe(200);
+        expect(ids(features), JSON.stringify(filters)).toEqual(everything);
       }
     });
 
     it('rejects tribe ids that are not strings with the invalid id message', async () => {
       const { statusCode, message } = await search(owner, { tribes: [12] });
 
-      statusCode.should.equal(400);
-      message.should.equal('Cannot interpret id.');
+      expect(statusCode).toBe(400);
+      expect(message).toBe('Cannot interpret id.');
     });
 
     it('filters by language codes, ignoring unknown ones', async () => {
@@ -1441,7 +1460,7 @@ describe('Offers controller unit tests', () => {
         languages: ['iso_639_3-aaa', 'iso_639_3-aab', 'not-a-language'],
       });
 
-      ids(features).should.deepEqual(idsOf(firstOffer, secondOffer));
+      expect(ids(features)).toEqual(idsOf(firstOffer, secondOffer));
     });
 
     it('filters by last seen', async () => {
@@ -1454,7 +1473,7 @@ describe('Offers controller unit tests', () => {
 
       const { features } = await search(owner, { seen: { days: 30 } });
 
-      ids(features).should.deepEqual(idsOf(recentOffer));
+      expect(ids(features)).toEqual(idsOf(recentOffer));
     });
 
     it('logs the failure when the map query fails', async () => {
@@ -1465,13 +1484,13 @@ describe('Offers controller unit tests', () => {
 
       const { statusCode } = await search(owner);
 
-      statusCode.should.equal(400);
+      expect(statusCode).toBe(400);
       sinon.assert.calledWithMatch(
         log,
         'error',
         'Querying for offers caused an error. #g28fb1',
       );
-      should((log.firstCall.args as unknown[])[2]).have.property('error');
+      expect((log.firstCall.args as unknown[])[2]).toHaveProperty('error');
     });
 
     it('respects showOnlyInMyCircles on offers', async () => {
@@ -1508,8 +1527,8 @@ describe('Offers controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      res.body.features.length.should.equal(1);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.features.length).toBe(1);
     });
   });
 
@@ -1518,7 +1537,7 @@ describe('Offers controller unit tests', () => {
       const { res } = await runHandler(res =>
         offersController.getOffer({ user: owner }, res),
       );
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('responds with 404 when the offer is missing a location', async () => {
@@ -1529,7 +1548,7 @@ describe('Offers controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('returns a sanitized offer', async () => {
@@ -1546,10 +1565,10 @@ describe('Offers controller unit tests', () => {
       const { res } = await runHandler(res =>
         offersController.getOffer({ user: owner, offer: offerReq }, res),
       );
-      res.statusCode.should.equal(200);
-      res.body.type.should.equal('host');
-      res.body.description.should.not.containEql('script');
-      res.body.noOfferDescription.should.not.containEql('script');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.type).toBe('host');
+      expect(res.body.description).not.toContain('script');
+      expect(res.body.noOfferDescription).not.toContain('script');
     });
 
     it('hides contact details from shadowbanned viewers', async () => {
@@ -1570,9 +1589,9 @@ describe('Offers controller unit tests', () => {
         offersController.getOffer({ user: stranger, offer: offerReq }, res),
       );
 
-      res.statusCode.should.equal(200);
-      res.body.description.should.equal('Write to  or visit .');
-      res.body.noOfferDescription.should.equal('Call  instead.');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.description).toBe('Write to  or visit .');
+      expect(res.body.noOfferDescription).toBe('Call  instead.');
     });
 
     it('keeps contact details for offer owners and administrative viewers', async () => {
@@ -1594,10 +1613,10 @@ describe('Offers controller unit tests', () => {
         offersController.getOffer({ user: stranger, offer: offerReq }, res),
       );
 
-      ownerResult.res.body.description.should.containEql(
+      expect(ownerResult.res.body.description).toContain(
         'https://example.org/offer',
       );
-      adminResult.res.body.description.should.containEql(
+      expect(adminResult.res.body.description).toContain(
         'https://example.org/offer',
       );
     });
@@ -1626,8 +1645,8 @@ describe('Offers controller unit tests', () => {
         offersController.getOffer({ user: owner, offer }, res),
       );
 
-      res.statusCode.should.equal(200);
-      res.body.location.should.deepEqual([12, 22]);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.location).toEqual([12, 22]);
     });
 
     it('returns fuzzy location to non-owners', async () => {
@@ -1646,8 +1665,8 @@ describe('Offers controller unit tests', () => {
         offersController.getOffer({ user: stranger, offer: offerReq }, res),
       );
 
-      res.statusCode.should.equal(200);
-      res.body.location.should.deepEqual([10, 20]);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.location).toEqual([10, 20]);
     });
 
     it('returns fuzzy location without an authenticated viewer', async () => {
@@ -1663,8 +1682,8 @@ describe('Offers controller unit tests', () => {
         offersController.getOffer({ offer: offerReq }, res),
       );
 
-      res.statusCode.should.equal(200);
-      res.body.location.should.deepEqual(
+      expect(res.statusCode).toBe(200);
+      expect(res.body.location).toEqual(
         Array.from(required(offerReq.locationFuzzy)),
       );
     });
@@ -1685,7 +1704,7 @@ describe('Offers controller unit tests', () => {
       const { res } = await runHandler(res =>
         offersController.getOffer({ user: owner, offer: offerReq }, res),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns an offer when the owner has no tribe memberships', async () => {
@@ -1701,8 +1720,8 @@ describe('Offers controller unit tests', () => {
       const { res } = await runHandler(res =>
         offersController.getOffer({ user: owner, offer: offerReq }, res),
       );
-      res.statusCode.should.equal(200);
-      res.body.type.should.equal('host');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.type).toBe('host');
     });
 
     it('leaves out descriptions the offer does not have', async () => {
@@ -1725,9 +1744,9 @@ describe('Offers controller unit tests', () => {
         offersController.getOffer({ user: owner, offer }, res),
       );
 
-      res.statusCode.should.equal(200);
-      res.body.should.not.have.property('description');
-      res.body.should.not.have.property('noOfferDescription');
+      expect(res.statusCode).toBe(200);
+      expect(res.body).not.toHaveProperty('description');
+      expect(res.body).not.toHaveProperty('noOfferDescription');
     });
 
     it('does not look up tribes for an owner without memberships', async () => {
@@ -1752,9 +1771,9 @@ describe('Offers controller unit tests', () => {
         const { res } = await runHandler(res =>
           offersController.getOffer({ user: owner, offer: offerOf(user) }, res),
         );
-        res.statusCode.should.equal(200);
+        expect(res.statusCode).toBe(200);
       }
-      populate.called.should.be.false();
+      expect(populate.called).toBe(false);
     });
 
     it('logs and answers with the default message when the tribe lookup fails', async () => {
@@ -1773,8 +1792,8 @@ describe('Offers controller unit tests', () => {
         offersController.getOffer({ user: owner, offer: offerReq }, res),
       );
 
-      res.statusCode.should.equal(400);
-      res.body.message.should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message).toBe(
         'Snap! Something went wrong. If this keeps happening, please contact us.',
       );
       sinon.assert.calledWithMatch(
@@ -1782,7 +1801,7 @@ describe('Offers controller unit tests', () => {
         'error',
         'Failed to load offer. #g34gss',
       );
-      should((log.firstCall.args as unknown[])[2]).have.property('error');
+      expect((log.firstCall.args as unknown[])[2]).toHaveProperty('error');
     });
 
     it('returns an offer when tribe memberships are undefined', async () => {
@@ -1798,8 +1817,8 @@ describe('Offers controller unit tests', () => {
       const { res } = await runHandler(res =>
         offersController.getOffer({ user: owner, offer: offerReq }, res),
       );
-      res.statusCode.should.equal(200);
-      res.body.type.should.equal('host');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.type).toBe('host');
     });
   });
 
@@ -1817,7 +1836,7 @@ describe('Offers controller unit tests', () => {
       const { res } = await runHandler(res =>
         offersController.listOffersByUser({ offers: [attachedOffer] }, res),
       );
-      res.body.should.deepEqual([attachedOffer]);
+      expect(res.body).toEqual([attachedOffer]);
     });
 
     it('returns an empty list when no offers are attached to the request', async () => {
@@ -1825,7 +1844,7 @@ describe('Offers controller unit tests', () => {
         offersController.listOffersByUser({}, res),
       );
 
-      res.body.should.deepEqual([]);
+      expect(res.body).toEqual([]);
     });
   });
 
@@ -1834,14 +1853,14 @@ describe('Offers controller unit tests', () => {
       const { res } = await runHandler((res, next) =>
         offersController.offersByUserId({}, res, next, owner._id.toString()),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('responds with 400 for an invalid id', async () => {
       const { res } = await runHandler((res, next) =>
         offersController.offersByUserId({ user: owner }, res, next, 'bad-id'),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('responds with 404 when there are no offers', async () => {
@@ -1853,7 +1872,7 @@ describe('Offers controller unit tests', () => {
           new mongoose.Types.ObjectId().toString(),
         ),
       );
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('calls next and attaches offers filtered by type', async () => {
@@ -1867,7 +1886,7 @@ describe('Offers controller unit tests', () => {
           owner._id.toString(),
         ),
       );
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
 
     it('lists only the unexpired offers of the user', async () => {
@@ -1891,11 +1910,12 @@ describe('Offers controller unit tests', () => {
         offersController.offersByUserId(req, res, next, owner._id.toString()),
       );
 
-      nextCalled.should.be.true();
-      required(req.offers)
-        .map(offer => String(offer._id))
-        .sort()
-        .should.deepEqual(idsOf(current, expiring));
+      expect(nextCalled).toBe(true);
+      expect(
+        required(req.offers)
+          .map(offer => String(offer._id))
+          .sort(),
+      ).toEqual(idsOf(current, expiring));
     });
 
     it('narrows the offers to the requested valid types', async () => {
@@ -1918,13 +1938,14 @@ describe('Offers controller unit tests', () => {
         await runHandler((res, next) =>
           offersController.offersByUserId(req, res, next, owner._id.toString()),
         );
-        required(req.offers)
-          .map(offer => String(offer._id))
-          .sort()
-          .should.deepEqual(
-            [...new Set(expected.map(offer => offer._id.toString()))].sort(),
-            types,
-          );
+        expect(
+          required(req.offers)
+            .map(offer => String(offer._id))
+            .sort(),
+          String(types),
+        ).toEqual(
+          [...new Set(expected.map(offer => offer._id.toString()))].sort(),
+        );
       }
     });
 
@@ -1946,7 +1967,7 @@ describe('Offers controller unit tests', () => {
             owner._id.toString(),
           ),
         );
-        nextCalled.should.be.true();
+        expect(nextCalled).toBe(true);
       } finally {
         typePath.enumValues = enumValues;
       }
@@ -1965,7 +1986,7 @@ describe('Offers controller unit tests', () => {
         ),
       );
 
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
 
     it('passes lookup errors to next', async () => {
@@ -1990,7 +2011,7 @@ describe('Offers controller unit tests', () => {
         ),
       );
       if (!(nextArg instanceof Error)) throw new Error('Expected lookup error');
-      nextArg.message.should.equal('lookup failed');
+      expect(nextArg.message).toBe('lookup failed');
     });
   });
 
@@ -2004,14 +2025,14 @@ describe('Offers controller unit tests', () => {
           new mongoose.Types.ObjectId().toString(),
         ),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('responds with 400 for an invalid id', async () => {
       const { res } = await runHandler((res, next) =>
         offersController.offerById({ user: owner }, res, next, 'bad-id'),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('responds with 404 for a missing offer', async () => {
@@ -2023,7 +2044,7 @@ describe('Offers controller unit tests', () => {
           new mongoose.Types.ObjectId().toString(),
         ),
       );
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('responds with 404 when loading an offer errors', async () => {
@@ -2058,7 +2079,7 @@ describe('Offers controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('logs the failure when loading an offer errors', async () => {
@@ -2083,7 +2104,7 @@ describe('Offers controller unit tests', () => {
         'error',
         'Getting offer by id caused an error. #2kg3g3',
       );
-      should((log.firstCall.args as unknown[])[2]).have.property('error');
+      expect((log.firstCall.args as unknown[])[2]).toHaveProperty('error');
     });
 
     it('calls next and attaches the offer', async () => {
@@ -2096,7 +2117,7 @@ describe('Offers controller unit tests', () => {
           offer._id.toString(),
         ),
       );
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
   });
 
@@ -2105,7 +2126,7 @@ describe('Offers controller unit tests', () => {
       offersController.removeAllByUserId(
         new mongoose.Types.ObjectId(),
         (err?: Error | null) => {
-          (err === null || err === undefined).should.be.true();
+          expect(err === null || err === undefined).toBe(true);
           done();
         },
       );
@@ -2121,8 +2142,8 @@ describe('Offers controller unit tests', () => {
         ),
       );
 
-      should(await Offer.findOne({ user: owner._id })).be.null();
-      should(await Offer.findById(kept._id)).not.be.null();
+      expect(await Offer.findOne({ user: owner._id })).toBeNull();
+      expect(await Offer.findById(kept._id)).not.toBeNull();
     });
 
     it('passes a failed removal to the callback', async () => {
@@ -2132,7 +2153,7 @@ describe('Offers controller unit tests', () => {
         offersController.removeAllByUserId(owner._id, resolve),
       );
 
-      required(error).message.should.equal('remove failed');
+      expect(required(error).message).toBe('remove failed');
     });
 
     it('does not raise when a failed removal has no callback', async () => {
@@ -2148,7 +2169,7 @@ describe('Offers controller unit tests', () => {
         process.off('unhandledRejection', onUnhandled);
       }
 
-      unhandled.should.deepEqual([]);
+      expect(unhandled).toEqual([]);
     });
 
     it('does not require a callback', done => {

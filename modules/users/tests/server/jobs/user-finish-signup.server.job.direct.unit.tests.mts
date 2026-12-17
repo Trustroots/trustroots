@@ -1,5 +1,5 @@
+import { expect } from 'vitest';
 import assert from 'node:assert/strict';
-import should from 'should';
 import config from './../../../../../config/config.mts';
 import mongoose from 'mongoose';
 import winston from 'winston';
@@ -79,9 +79,9 @@ describe('Job: user finish signup direct unit tests', function () {
       { attrs: { _id: { toString: () => 'job-id' } } },
       function (err?: Error | null) {
         try {
-          should.not.exist(err);
+          expect(err).not.to.exist;
           sinon.assert.calledOnce(findUsers);
-          record(record(callArgument(findUsers, 0)).roles).should.eql({
+          expect(record(record(callArgument(findUsers, 0)).roles)).toEqual({
             $nin: ['suspended', 'shadowban'],
           });
           sinon.assert.match(
@@ -130,9 +130,9 @@ describe('Job: user finish signup direct unit tests', function () {
 
     job({ attrs: { _id: { toString: () => 'job-id' } } }, function (err) {
       try {
-        should(err).equal(error);
+        expect(err).toBe(error);
         sinon.assert.calledOnce(log);
-        (log.firstCall.args as unknown[]).should.eql([
+        expect(log.firstCall.args as unknown[]).toEqual([
           'error',
           'Failure in finish signup reminder background job.',
           { error: { name: 'Error' }, jobId: 'job-id' },
@@ -185,11 +185,11 @@ describe('Job: user finish signup direct unit tests', function () {
     sinon.assert.calledOnce(sendSignupEmailReminder);
     const mailUser = record(callArgument(sendSignupEmailReminder, 0));
     const signupReminder = record(callArgument(sendSignupEmailReminder, 2));
-    should(mailUser.emailToken).match(/^sha256:[a-f0-9]{64}$/);
-    should(signupReminder.emailToken).equal(mailUser.emailToken);
-    should(signupReminder.previousToken).equal('previous-token');
-    should(signupReminder.userId).equal('user-id');
-    should(signupReminder.reminderNumber).equal(1);
+    expect(mailUser.emailToken).toMatch(/^sha256:[a-f0-9]{64}$/);
+    expect(signupReminder.emailToken).toBe(mailUser.emailToken);
+    expect(signupReminder.previousToken).toBe('previous-token');
+    expect(signupReminder.userId).toBe('user-id');
+    expect(signupReminder.reminderNumber).toBe(1);
     sinon.assert.calledOnce(claimUser);
     assert.deepEqual(callArgument(claimUser, 0), {
       ...record(callArgument(findUsers, 0)),
@@ -200,7 +200,7 @@ describe('Job: user finish signup direct unit tests', function () {
       $inc: { publicReminderAttempts: 1 },
       $set: { publicReminderAttemptedAt: signupReminder.attemptedAt },
     });
-    user.emailToken.should.equal('previous-token');
+    expect(user.emailToken).toBe('previous-token');
     sinon.assert.notCalled(log);
   });
 });

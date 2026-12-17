@@ -1,6 +1,6 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
-import should from 'should';
 import '../../server/models/user.server.model.mts';
 import * as service from '../../server/services/connection-history-backfill.server.service.mts';
 
@@ -63,28 +63,30 @@ describe('connection history backfill service', function () {
     sinon.stub(User, 'findById').returns(lookupQuery(existing) as never);
     const update = updates(1);
 
-    (
-      await service.initialiseConnectionHistoryForUser(User, existing._id)
-    ).should.be.true();
+    expect(
+      await service.initialiseConnectionHistoryForUser(User, existing._id),
+    ).toBe(true);
 
-    update.calledOnce.should.be.true();
+    expect(update.calledOnce).toBe(true);
     const filter = update.firstCall.args[0] as Record<string, unknown>;
-    should(filter.connectionHistoryInitialised).deepEqual({ $ne: true });
-    should(filter.extSitesBW).equal('FormerMember');
-    should(filter.extSitesServas).equal('household/Family');
-    should(filter.extSitesCS).deepEqual({ $exists: false });
-    should(filter.nostrNpub).deepEqual({ $exists: false });
-    should(filter.additionalProvidersData).deepEqual({
+    expect(filter.connectionHistoryInitialised).toEqual({ $ne: true });
+    expect(filter.extSitesBW).toBe('FormerMember');
+    expect(filter.extSitesServas).toBe('household/Family');
+    expect(filter.extSitesCS).toEqual({ $exists: false });
+    expect(filter.nostrNpub).toEqual({ $exists: false });
+    expect(filter.additionalProvidersData).toEqual({
       github: { login: 'OldLogin' },
     });
     const write = update.firstCall.args[1] as {
       $set: Record<string, unknown>;
     };
-    should(write.$set.connectionHistoryInitialised).equal(true);
-    should(write.$set.connectionHistoryRevision).equal(1);
-    (write.$set.connectionHistory as Array<{ initial: boolean }>)
-      .map(entry => entry.initial)
-      .should.deepEqual([true, true, true]);
+    expect(write.$set.connectionHistoryInitialised).toBe(true);
+    expect(write.$set.connectionHistoryRevision).toBe(1);
+    expect(
+      (write.$set.connectionHistory as Array<{ initial: boolean }>).map(
+        entry => entry.initial,
+      ),
+    ).toEqual([true, true, true]);
   });
 
   it('skips accounts that are deleted or already initialised', async function () {
@@ -95,14 +97,14 @@ describe('connection history backfill service', function () {
     find.onSecondCall().returns(lookupQuery(initialized) as never);
     const update = sinon.stub(User, 'updateOne');
 
-    (
-      await service.initialiseConnectionHistoryForUser(User, deleted._id)
-    ).should.be.false();
-    (
-      await service.initialiseConnectionHistoryForUser(User, initialized._id)
-    ).should.be.false();
+    expect(
+      await service.initialiseConnectionHistoryForUser(User, deleted._id),
+    ).toBe(false);
+    expect(
+      await service.initialiseConnectionHistoryForUser(User, initialized._id),
+    ).toBe(false);
 
-    update.called.should.be.false();
+    expect(update.called).toBe(false);
   });
 
   it('re-reads after a CAS miss and observes concurrent completion', async function () {
@@ -113,10 +115,10 @@ describe('connection history backfill service', function () {
     find.onSecondCall().returns(lookupQuery(initialized) as never);
     updates(0);
 
-    (
-      await service.initialiseConnectionHistoryForUser(User, pending._id)
-    ).should.be.false();
-    find.calledTwice.should.be.true();
+    expect(
+      await service.initialiseConnectionHistoryForUser(User, pending._id),
+    ).toBe(false);
+    expect(find.calledTwice).toBe(true);
   });
 
   it('retries with fresh identifiers after a competing profile update', async function () {
@@ -131,24 +133,24 @@ describe('connection history backfill service', function () {
     find.onSecondCall().returns(lookupQuery(second) as never);
     const update = updates(0, 1);
 
-    (
-      await service.initialiseConnectionHistoryForUser(User, first._id)
-    ).should.be.true();
+    expect(
+      await service.initialiseConnectionHistoryForUser(User, first._id),
+    ).toBe(true);
 
-    update.calledTwice.should.be.true();
-    should(
+    expect(update.calledTwice).toBe(true);
+    expect(
       (update.secondCall.args[0] as Record<string, unknown>).extSitesBW,
-    ).equal('second-member');
-    should(update.secondCall.args[0].connectionHistoryRevision).equal(3);
+    ).toBe('second-member');
+    expect(update.secondCall.args[0].connectionHistoryRevision).toBe(3);
     const secondWrite = update.secondCall.args[1] as {
       $set: Record<string, unknown>;
     };
-    should(secondWrite.$set.connectionHistoryRevision).equal(4);
-    should(
+    expect(secondWrite.$set.connectionHistoryRevision).toBe(4);
+    expect(
       (
         secondWrite.$set.connectionHistory as Array<{ newIdentifier: string }>
       )[0]?.newIdentifier,
-    ).equal('second-member');
+    ).toBe('second-member');
   });
 
   it('fails after repeated CAS conflicts', async function () {
@@ -156,11 +158,12 @@ describe('connection history backfill service', function () {
     sinon.stub(User, 'findById').callsFake(() => lookupQuery(pending) as never);
     updates(0, 0, 0, 0, 0);
 
-    await service
-      .initialiseConnectionHistoryForUser(User, pending._id)
-      .should.be.rejectedWith(
-        'Could not initialise external connection history after retries.',
-      );
+    await expect(
+      service.initialiseConnectionHistoryForUser(User, pending._id),
+    ).rejects.toHaveProperty(
+      'message',
+      'Could not initialise external connection history after retries.',
+    );
   });
 
   it('closes its cursor even if a yielded account disappears', async function () {
@@ -181,14 +184,14 @@ describe('connection history backfill service', function () {
     const find = sinon.stub(User, 'find').returns(query as never);
     sinon.stub(User, 'findById').returns(lookupQuery(null) as never);
 
-    (await service.backfillConnectionHistory(User)).should.equal(0);
+    expect(await service.backfillConnectionHistory(User)).toBe(0);
 
     sinon.assert.calledOnce(find);
-    should(find.firstCall.args).deepEqual([
+    expect(find.firstCall.args).toEqual([
       {
         connectionHistoryInitialised: { $ne: true },
       },
     ]);
-    cursor.close.calledOnce.should.be.true();
+    expect(cursor.close.calledOnce).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   TribeDocument,
   TribeModel,
@@ -6,7 +7,6 @@ import type {
 /**
  * Module dependencies.
  */
-import should from 'should';
 import sinon from 'sinon';
 import mongoose from 'mongoose';
 import config from './../../../../config/config.mts';
@@ -46,9 +46,9 @@ describe('Tribe Model Unit Tests:', function () {
           throw new Error('Expected count validation to fail');
         },
         error => {
-          should.exist(error.errors.count);
+          expect(error.errors.count).to.exist;
           if (count === 1.5) {
-            error.errors.count.message.should.equal(
+            expect(error.errors.count.message).toBe(
               'Error, expected `count` to be an integer. Value: `1.5`',
             );
           }
@@ -63,7 +63,7 @@ describe('Tribe Model Unit Tests:', function () {
       for (let index = 0; index < 100; index += 1) {
         random.returns(index / 100);
         const colour = new Tribe({ label: `Circle ${index}` }).color;
-        colour!.should.match(/^[0-9a-f]{6}$/);
+        expect(colour!).toMatch(/^[0-9a-f]{6}$/);
         colours.add(colour);
         const channels = [0, 2, 4].map(offset => {
           const value = parseInt(colour!.slice(offset, offset + 2), 16) / 255;
@@ -74,23 +74,21 @@ describe('Tribe Model Unit Tests:', function () {
         const luminance =
           0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
         const contrastWithWhite = 1.05 / (luminance + 0.05);
-        contrastWithWhite.should.be.above(4.5);
+        expect(contrastWithWhite).toBeGreaterThan(4.5);
       }
     } finally {
       random.restore();
     }
-    colours.size.should.be.above(7);
+    expect(colours.size).toBeGreaterThan(7);
   });
   it('should preserve an explicitly supplied circle colour', function (done) {
     const tribe = new Tribe({ label: 'Existing circle', color: 'abcdef' });
     tribe
       .save()
       .then(() => {
-        should.not.exist(null);
         Tribe.findById(tribe._id)
           .then((savedTribe: TribeDocument | null) => {
-            should.not.exist(null);
-            savedTribe!.color!.should.equal('abcdef');
+            expect(savedTribe!.color!).toBe('abcdef');
             done();
           })
           .catch(done);
@@ -101,7 +99,7 @@ describe('Tribe Model Unit Tests:', function () {
     it('should begin with no tribes', function (done) {
       Tribe.find({})
         .then((tribes: TribeDocument[]) => {
-          tribes.should.have.length(0);
+          expect(tribes).toHaveLength(0);
           done();
         })
         .catch(done);
@@ -111,11 +109,9 @@ describe('Tribe Model Unit Tests:', function () {
       _tribe
         .save()
         .then(() => {
-          should.not.exist(null);
           _tribe
             .deleteOne()
             .then(() => {
-              should.not.exist(null);
               done();
             })
             .catch(done);
@@ -127,19 +123,18 @@ describe('Tribe Model Unit Tests:', function () {
       _tribe
         .save()
         .then(() => {
-          should.not.exist(null);
-          _tribe.synonyms!.should.be.an.Array();
-          _tribe.synonyms!.length.should.eql(0);
-          _tribe.labelHistory!.should.be.an.Array();
-          _tribe.labelHistory!.length.should.eql(0);
-          _tribe.slugHistory!.should.be.an.Array();
-          _tribe.slugHistory!.length.should.eql(0);
-          _tribe.slug!.should.equal('tribe-label');
-          _tribe.count!.should.eql(0);
-          should.exist(_tribe.color);
-          _tribe.color!.should.not.containEql('#');
-          _tribe.color!.should.match(/^[0-9a-f]+$/i);
-          should.exist(_tribe.created);
+          expect(_tribe.synonyms!).toBeInstanceOf(Array);
+          expect(_tribe.synonyms!.length).toEqual(0);
+          expect(_tribe.labelHistory!).toBeInstanceOf(Array);
+          expect(_tribe.labelHistory!.length).toEqual(0);
+          expect(_tribe.slugHistory!).toBeInstanceOf(Array);
+          expect(_tribe.slugHistory!.length).toEqual(0);
+          expect(_tribe.slug!).toBe('tribe-label');
+          expect(_tribe.count!).toEqual(0);
+          expect(_tribe.color).to.exist;
+          expect(_tribe.color!).not.toContain('#');
+          expect(_tribe.color!).toMatch(/^[0-9a-f]+$/i);
+          expect(_tribe.created).to.exist;
           done();
         })
         .catch(done);
@@ -149,7 +144,7 @@ describe('Tribe Model Unit Tests:', function () {
       _tribe
         .save()
         .then(saved => {
-          saved.color!.should.equal('e74c3c');
+          expect(saved.color!).toBe('e74c3c');
           done();
         })
         .catch(done);
@@ -163,7 +158,7 @@ describe('Tribe Model Unit Tests:', function () {
         .save()
         .then(() => done(new Error('expected the description to be rejected')))
         .catch((err: { errors: { description: { message: string } } }) => {
-          err.errors.description.message.should.equal(
+          expect(err.errors.description.message).toBe(
             'Please keep the description under 4000 characters.',
           );
           done();
@@ -175,7 +170,7 @@ describe('Tribe Model Unit Tests:', function () {
         .save()
         .then(() => done(new Error('expected the colour to be rejected')))
         .catch((err: { errors: { color: { message: string } } }) => {
-          err.errors.color.message.should.equal(
+          expect(err.errors.color.message).toBe(
             'Please choose a valid colour.',
           );
           done();
@@ -208,15 +203,13 @@ describe('Tribe Model Unit Tests:', function () {
       _tribe
         .save()
         .then(() => {
-          should.not.exist(null);
           const colorBefore = _tribe.color!;
           _tribe.label = 'test';
           _tribe
             .save()
             .then(() => {
-              should.not.exist(null);
               const colorAfter = _tribe.color!;
-              colorBefore.should.equal(colorAfter);
+              expect(colorBefore).toBe(colorAfter);
               done();
             })
             .catch(done);
@@ -229,11 +222,9 @@ describe('Tribe Model Unit Tests:', function () {
       _tribe
         .save()
         .then(() => {
-          should.not.exist(null);
           _tribe3
             .save()
             .then(() => {
-              should.not.exist(null);
               done();
             })
             .catch(done);
@@ -250,7 +241,7 @@ describe('Tribe Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -264,8 +255,7 @@ describe('Tribe Model Unit Tests:', function () {
       _tribe
         .save()
         .then(() => {
-          should.not.exist(null);
-          _tribe.slug!.should.equal('hyvaa-paivaa-herra-huu');
+          expect(_tribe.slug!).toBe('hyvaa-paivaa-herra-huu');
           done();
         })
         .catch(done);
@@ -276,8 +266,7 @@ describe('Tribe Model Unit Tests:', function () {
       _tribe
         .save()
         .then(() => {
-          should.not.exist(null);
-          _tribe.slug!.should.equal('unicode-love');
+          expect(_tribe.slug!).toBe('unicode-love');
           done();
         })
         .catch(done);
@@ -294,7 +283,7 @@ describe('Tribe Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -310,7 +299,7 @@ describe('Tribe Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -326,7 +315,7 @@ describe('Tribe Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -342,7 +331,7 @@ describe('Tribe Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -354,7 +343,6 @@ describe('Tribe Model Unit Tests:', function () {
       _tribe
         .save()
         .then(() => {
-          should.not.exist(null);
           done();
         })
         .catch(done);
@@ -369,7 +357,7 @@ describe('Tribe Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -381,7 +369,6 @@ describe('Tribe Model Unit Tests:', function () {
       _tribe
         .save()
         .then(() => {
-          should.not.exist(null);
           done();
         })
         .catch(done);
@@ -396,7 +383,7 @@ describe('Tribe Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -412,7 +399,7 @@ describe('Tribe Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )

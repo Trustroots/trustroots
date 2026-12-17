@@ -1,9 +1,9 @@
+import { expect } from 'vitest';
 import assert from 'assert';
 import path from 'path';
 import mockModule from './../../../../testutils/server/mock-module.mts';
 import config from './../../../../config/config.mts';
 import avatarProcessing from './../../server/services/avatar-processing.server.service.mts';
-import 'should';
 import sharp, { type FormatEnum, type Metadata } from 'sharp';
 import fs from 'node:fs/promises';
 
@@ -156,18 +156,18 @@ describe('Avatar processing service', () => {
       });
       const names = await fs.readdir(result.versionDirectory);
 
-      result.version.should.match(/^[a-f0-9]{32}$/);
-      names.should.have.length(7);
-      names.should.containEql('2048.jpg');
-      (await fs.readdir(tempDir)).should.be.empty();
-      (await fs.stat(result.versionDirectory)).mode
-        .toString(8)
-        .slice(-3)
-        .should.equal('755');
-      (await fs.stat(path.join(result.versionDirectory, '2048.jpg'))).mode
-        .toString(8)
-        .slice(-3)
-        .should.equal('644');
+      expect(result.version).toMatch(/^[a-f0-9]{32}$/);
+      expect(names).toHaveLength(7);
+      expect(names).toContain('2048.jpg');
+      expect(await fs.readdir(tempDir)).to.be.empty;
+      expect(
+        (await fs.stat(result.versionDirectory)).mode.toString(8).slice(-3),
+      ).toBe('755');
+      expect(
+        (await fs.stat(path.join(result.versionDirectory, '2048.jpg'))).mode
+          .toString(8)
+          .slice(-3),
+      ).toBe('644');
     });
 
     it('removes only the requested valid version directory', async () => {
@@ -183,7 +183,7 @@ describe('Avatar processing service', () => {
       await avatarProcessing.removeAvatarVersion(avatarDirectory, versions[0]);
 
       const remaining = await fs.readdir(avatarDirectory);
-      remaining.should.eql([versions[1]]);
+      expect(remaining).toEqual([versions[1]]);
       for (const invalid of [
         '../other',
         `x${versions[1]}`,
@@ -309,15 +309,15 @@ describe('Avatar processing service', () => {
         userId: '0123456789abcdef01234567',
       });
 
-      (await fs.readdir(result.versionDirectory)).should.have.length(7);
-      concurrency.should.eql([1]);
-      opened.should.eql(
+      expect(await fs.readdir(result.versionDirectory)).toHaveLength(7);
+      expect(concurrency).toEqual([1]);
+      expect(opened).toEqual(
         Array(8).fill([
           inputPath,
           { failOn: 'warning', limitInputPixels: 40000000 },
         ]),
       );
-      pipelines.should.eql(
+      expect(pipelines).toEqual(
         [2048, 1024, 512, 256, 128, 64, 32].map(size => [
           ['timeout', { seconds: 15 }],
           ['autoOrient'],
@@ -342,7 +342,11 @@ describe('Avatar processing service', () => {
           const { format, width, height } = await sharp(
             path.join(result.versionDirectory, `${size}.jpg`),
           ).metadata();
-          [format, width, height].should.eql(['jpeg', size, size], fixture);
+          expect([format, width, height], fixture).toEqual([
+            'jpeg',
+            size,
+            size,
+          ]);
         }
       }
     });
@@ -367,14 +371,14 @@ describe('Avatar processing service', () => {
             sharp(file).raw().toBuffer({ resolveWithObject: true }),
           ),
         );
-        actual.info.should.eql(expected.info);
+        expect(actual.info).toEqual(expected.info);
         const squaredError = actual.data.reduce(
           (sum, value, i) => sum + (value - expected.data[i]) ** 2,
           0,
         );
         const psnr =
           10 * Math.log10(255 ** 2 / (squaredError / actual.data.length));
-        psnr.should.be.above(30, `${size}px PSNR`);
+        expect(psnr, `${size}px PSNR`).toBeGreaterThan(30);
       }
     });
 
@@ -401,7 +405,7 @@ describe('Avatar processing service', () => {
         path.join(result.versionDirectory, '32.jpg'),
       ).stats();
 
-      channels.map(channel => channel.min).should.eql([255, 255, 255]);
+      expect(channels.map(channel => channel.min)).toEqual([255, 255, 255]);
     });
 
     it('rejects a fixture whose content is not an image', async () => {
@@ -663,7 +667,7 @@ describe('Avatar processing failure handling', () => {
       service.processAvatar({ sourcePath: inputPath, userId: validUserId }),
       pattern,
     );
-    seen.logged.should.be.empty();
+    expect(seen.logged).to.be.empty;
   }
 
   it('accepts single-frame avatars at the pixel limit and defines each output size', async () => {
@@ -694,7 +698,7 @@ describe('Avatar processing failure handling', () => {
       sourcePath: inputPath,
       userId: validUserId,
     });
-    (await fs.readdir(result.versionDirectory)).should.have.length(7);
+    expect(await fs.readdir(result.versionDirectory)).toHaveLength(7);
   });
 
   it('rejects animated, oversized and unsupported input before writing thumbnails', async () => {
@@ -705,7 +709,7 @@ describe('Avatar processing failure handling', () => {
     ] as const) {
       await expectProcessingFailure({ metadata }, pattern);
     }
-    seen.writes.should.equal(0);
+    expect(seen.writes).toBe(0);
   });
 
   it('rejects input metadata errors and native thumbnail write errors', async () => {
@@ -752,9 +756,9 @@ describe('Avatar processing failure handling', () => {
       sourcePath: inputPath,
       userId: validUserId,
     });
-    (await fs.readdir(result.versionDirectory)).should.have.length(7);
-    stageModes.should.eql([0o700]);
-    seen.opened.should.equal(8);
+    expect(await fs.readdir(result.versionDirectory)).toHaveLength(7);
+    expect(stageModes).toEqual([0o700]);
+    expect(seen.opened).toBe(8);
   });
 
   it('removes failed public staging after a publication rename error', async () => {
@@ -770,7 +774,7 @@ describe('Avatar processing failure handling', () => {
       validUserId,
       'avatar',
     );
-    (await fs.readdir(avatarDirectory)).should.be.empty();
+    expect(await fs.readdir(avatarDirectory)).to.be.empty;
   });
 
   it('removes an incomplete public stage when copying a thumbnail fails', async () => {
@@ -789,7 +793,7 @@ describe('Avatar processing failure handling', () => {
       validUserId,
       'avatar',
     );
-    (await fs.readdir(avatarDirectory)).should.be.empty();
+    expect(await fs.readdir(avatarDirectory)).to.be.empty;
   });
 
   it('removes an unpublished version if final permissions cannot be applied', async () => {
@@ -810,7 +814,7 @@ describe('Avatar processing failure handling', () => {
       validUserId,
       'avatar',
     );
-    (await fs.readdir(avatarDirectory)).should.be.empty();
+    expect(await fs.readdir(avatarDirectory)).to.be.empty;
   });
 
   it('logs cleanup failures for both public and private staging', async () => {
@@ -855,13 +859,11 @@ describe('Avatar processing failure handling', () => {
       }),
       /rename failed/,
     );
-    logged.should.have.length(1);
-    logged[0]
-      .slice(0, 2)
-      .should.eql([
-        'error',
-        'Avatar processing failed to clean its public staging directory.',
-      ]);
+    expect(logged).toHaveLength(1);
+    expect(logged[0].slice(0, 2)).toEqual([
+      'error',
+      'Avatar processing failed to clean its public staging directory.',
+    ]);
 
     const privateCleanupFs = createFsProxy({
       chmod: async (filePath, mode) => {
@@ -903,12 +905,10 @@ describe('Avatar processing failure handling', () => {
       }),
       /chmod failed/,
     );
-    logged[1]
-      .slice(0, 2)
-      .should.eql([
-        'error',
-        'Avatar processing failed to clean its private staging directory.',
-      ]);
+    expect(logged[1].slice(0, 2)).toEqual([
+      'error',
+      'Avatar processing failed to clean its private staging directory.',
+    ]);
   });
 
   it('logs a cleanup failure for a version that could not be published', async () => {
@@ -953,12 +953,10 @@ describe('Avatar processing failure handling', () => {
       service.processAvatar({ sourcePath: inputPath, userId: validUserId }),
       /chmod failed/,
     );
-    logged[0]
-      .slice(0, 2)
-      .should.eql([
-        'error',
-        'Avatar processing failed to clean its unpublished version directory.',
-      ]);
+    expect(logged[0].slice(0, 2)).toEqual([
+      'error',
+      'Avatar processing failed to clean its unpublished version directory.',
+    ]);
   });
 
   it('rejects processing when its 60-second deadline expires at each publication stage', async () => {
@@ -1026,11 +1024,11 @@ describe('Avatar processing failure handling', () => {
           service.processAvatar({ sourcePath: inputPath, userId: validUserId }),
           /exceeded its time limit/,
         );
-        cleared.should.be.true();
+        expect(cleared).toBe(true);
         // Each stage stops at the first deadline check after it.
-        staged.should.equal(['public', 'published'].includes(deadlineStage));
-        renamed.should.equal(deadlineStage === 'published');
-        seen.writes.should.equal(deadlineStage === 'native' ? 1 : 0);
+        expect(staged).toBe(['public', 'published'].includes(deadlineStage));
+        expect(renamed).toBe(deadlineStage === 'published');
+        expect(seen.writes).toBe(deadlineStage === 'native' ? 1 : 0);
         seen.writes = 0;
       }
     } finally {
@@ -1066,13 +1064,13 @@ describe('Avatar processing failure handling', () => {
       });
       const enqueue = () =>
         new Promise<Error | null | undefined>(resolve => {
-          service
-            .enqueueAvatarProcessing({
+          expect(
+            service.enqueueAvatarProcessing({
               sourcePath: inputPath,
               userId: validUserId,
               callback: error => resolve(error),
-            })
-            .should.be.true();
+            }),
+          ).toBe(true);
         });
       const outcomes = [enqueue(), enqueue()];
       while (metadataReleases.length < 2) {
@@ -1080,14 +1078,14 @@ describe('Avatar processing failure handling', () => {
       }
       outcomes.push(enqueue());
       await new Promise<void>(resolve => setImmediate(resolve));
-      seen.opened.should.equal(2);
+      expect(seen.opened).toBe(2);
       expires.forEach(expire => expire());
       metadataReleases.forEach(release => release());
       const [first, second, third] = await Promise.all(outcomes);
       assert.match(String(first?.message), /exceeded its time limit/);
       assert.match(String(second?.message), /exceeded its time limit/);
       assert.equal(third, null);
-      seen.writes.should.equal(7);
+      expect(seen.writes).toBe(7);
     } finally {
       global.setTimeout = originalSetTimeout;
       global.clearTimeout = originalClearTimeout;
@@ -1120,28 +1118,29 @@ describe('Avatar processing failure handling', () => {
               throw new Error('callback failed');
             },
           });
-          accepted.should.be.true();
+          expect(accepted).toBe(true);
         }),
     );
 
-    service
-      .enqueueAvatarProcessing({ userId: 'invalid-extra', callback() {} })
-      .should.be.false();
+    expect(
+      service.enqueueAvatarProcessing({
+        userId: 'invalid-extra',
+        callback() {},
+      }),
+    ).toBe(false);
     (await Promise.all(jobs)).forEach(error => {
       if (!(error instanceof Error)) {
         throw new Error(
           'Expected queued upload to report its validation error',
         );
       }
-      error.message.should.match(/Invalid avatar owner id/);
+      expect(error.message).toMatch(/Invalid avatar owner id/);
     });
     await new Promise(resolve => setImmediate(resolve));
-    callbacks.should.have.length(2);
-    seen.logged
-      .map(entry => entry.slice(0, 2))
-      .should.eql(
-        Array(2).fill(['error', 'Avatar processing callback failed.']),
-      );
+    expect(callbacks).toHaveLength(2);
+    expect(seen.logged.map(entry => entry.slice(0, 2))).toEqual(
+      Array(2).fill(['error', 'Avatar processing callback failed.']),
+    );
   });
 
   it('limits active processing to two and drains a full pending queue after failures', async () => {
@@ -1213,8 +1212,8 @@ describe('Avatar processing failure handling', () => {
     ).default;
     let callbackCount = 0;
     const result = await new Promise<AvatarServiceResult>((resolve, reject) => {
-      service
-        .enqueueAvatarProcessing({
+      expect(
+        service.enqueueAvatarProcessing({
           sourcePath: inputPath,
           userId: validUserId,
           callback: (error, value) => {
@@ -1228,11 +1227,11 @@ describe('Avatar processing failure handling', () => {
               throw new Error('success callback failed');
             }
           },
-        })
-        .should.be.true();
+        }),
+      ).toBe(true);
     });
     await new Promise(resolve => setImmediate(resolve));
-    callbackCount.should.equal(1);
-    (await fs.readdir(result.versionDirectory)).should.have.length(7);
+    expect(callbackCount).toBe(1);
+    expect(await fs.readdir(result.versionDirectory)).toHaveLength(7);
   });
 });

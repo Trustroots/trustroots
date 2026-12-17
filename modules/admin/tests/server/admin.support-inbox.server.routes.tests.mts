@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import express from '../../../../config/lib/express.mts';
 import mongoose, { type HydratedDocument, Types } from 'mongoose';
 import request from 'supertest';
@@ -12,8 +13,6 @@ import type {
   TestAgent,
   TestExpressApp,
 } from '../../../../testutils/server/model-contracts.mts';
-
-import 'should';
 
 const Request = mongoose.model<SupportRequestRecord>('SupportRequest');
 const SupportMessage = mongoose.model<SupportMessageRecord>('SupportMessage');
@@ -80,9 +79,9 @@ describe('Shared support inbox', () => {
       sent: new Date(),
     });
     const initial = await agent.get('/api/admin/support').expect(200);
-    initial.body.total.should.equal(9);
-    initial.body.matchingTotal.should.equal(6);
-    initial.body.statusCounts.should.deepEqual({
+    expect(initial.body.total).toBe(9);
+    expect(initial.body.matchingTotal).toBe(6);
+    expect(initial.body.statusCounts).toEqual({
       new: 1,
       open: 1,
       pending: 1,
@@ -90,24 +89,24 @@ describe('Shared support inbox', () => {
       solved: 2,
       closed: 1,
     });
-    initial.body.unconfirmedCount.should.equal(2);
+    expect(initial.body.unconfirmedCount).toBe(2);
     const unconfirmed = await agent
       .get('/api/admin/support?status=unconfirmed')
       .expect(200);
-    unconfirmed.body.matchingTotal.should.equal(2);
-    unconfirmed.body.items
-      .every(
+    expect(unconfirmed.body.matchingTotal).toBe(2);
+    expect(
+      unconfirmed.body.items.every(
         (item: { statusProvenance: string }) =>
           item.statusProvenance === 'missing',
-      )
-      .should.equal(true);
-    Object.hasOwn(initial.body.items[0], 'message').should.equal(false);
+      ),
+    ).toBe(true);
+    expect(Object.hasOwn(initial.body.items[0], 'message')).toBe(false);
     const filtered = await agent
       .get('/api/admin/support?status=closed&category=account')
       .expect(200);
-    filtered.body.total.should.equal(9);
-    filtered.body.matchingTotal.should.equal(1);
-    filtered.body.statusCounts.open.should.equal(1);
+    expect(filtered.body.total).toBe(9);
+    expect(filtered.body.matchingTotal).toBe(1);
+    expect(filtered.body.statusCounts.open).toBe(1);
     for (const status of [
       'new',
       'open',
@@ -127,14 +126,14 @@ describe('Shared support inbox', () => {
       .get('/api/admin/support')
       .query({ q: '[literal]', status: 'all' })
       .expect(200);
-    literal.body.items
-      .map((item: { _id: string }) => item._id)
-      .should.deepEqual([String(report._id)]);
+    expect(literal.body.items.map((item: { _id: string }) => item._id)).toEqual(
+      [String(report._id)],
+    );
     const absent = await agent
       .get('/api/admin/support?q=unmatched-fictional-query')
       .expect(200);
-    absent.body.matchingTotal.should.equal(0);
-    absent.body.statusCounts.new.should.equal(0);
+    expect(absent.body.matchingTotal).toBe(0);
+    expect(absent.body.statusCounts.new).toBe(0);
     await agent
       .get('/api/admin/support')
       .query({ q: ['invalid', 'second'] })
@@ -143,9 +142,9 @@ describe('Shared support inbox', () => {
       .get('/api/admin/support')
       .query({ q: 'x'.repeat(201) })
       .expect(400);
-    (
-      await agent.get('/api/admin/support?q=%20%20').expect(200)
-    ).body.total.should.equal(9);
+    expect(
+      (await agent.get('/api/admin/support?q=%20%20').expect(200)).body.total,
+    ).toBe(9);
   });
 
   it('searches replies and identifiers without copying search text into the audit log', async () => {
@@ -171,14 +170,14 @@ describe('Shared support inbox', () => {
         .get('/api/admin/support')
         .query({ q })
         .expect(200);
-      result.body.matchingTotal.should.equal(1);
+      expect(result.body.matchingTotal).toBe(1);
     }
     const logs = await Audit.find({ 'query.hasSearch': true }).lean();
-    logs.length.should.equal(5);
-    JSON.stringify(logs).includes('unique FOLLOW-up').should.equal(false);
-    JSON.stringify(logs)
-      .includes('fictional-requester@example.test')
-      .should.equal(false);
+    expect(logs.length).toBe(5);
+    expect(JSON.stringify(logs).includes('unique FOLLOW-up')).toBe(false);
+    expect(
+      JSON.stringify(logs).includes('fictional-requester@example.test'),
+    ).toBe(false);
   });
 
   it('shares a paginated conversation across support accounts without leaking mail internals', async () => {
@@ -200,21 +199,22 @@ describe('Shared support inbox', () => {
     const first = await agent
       .get(`${endpoint(report._id)}/conversation`)
       .expect(200);
-    first.body.items.length.should.equal(50);
-    first.body.items[0].kind.should.equal('initial');
-    first.body.items[0].body.should.equal(report.message);
-    first.body.hasMore.should.equal(true);
-    Object.hasOwn(first.body.items[1], 'messageId').should.equal(false);
+    expect(first.body.items.length).toBe(50);
+    expect(first.body.items[0].kind).toBe('initial');
+    expect(first.body.items[0].body).toBe(report.message);
+    expect(first.body.hasMore).toBe(true);
+    expect(Object.hasOwn(first.body.items[1], 'messageId')).toBe(false);
     const second = await agent
       .get(`${endpoint(report._id)}/conversation?page=2`)
       .expect(200);
-    second.body.items.length.should.equal(2);
-    second.body.hasMore.should.equal(false);
+    expect(second.body.items.length).toBe(2);
+    expect(second.body.hasMore).toBe(false);
     const another = request.agent(app);
     await utils.signIn(raw[1], another);
-    (
-      await another.get(`${endpoint(report._id)}/conversation`).expect(200)
-    ).body.items[1].authorName.should.equal('Fictional Support');
+    expect(
+      (await another.get(`${endpoint(report._id)}/conversation`).expect(200))
+        .body.items[1].authorName,
+    ).toBe('Fictional Support');
     await request(app)
       .get(`${endpoint(report._id)}/conversation`)
       .expect(403);
@@ -225,10 +225,10 @@ describe('Shared support inbox', () => {
     const legacy = await agent
       .get(`${endpoint(report._id)}/conversation`)
       .expect(200);
-    legacy.body.items[0].authorName.should.equal(
+    expect(legacy.body.items[0].authorName).toBe(
       'fictional-requester@example.test',
     );
-    legacy.body.items[0].attachments.should.deepEqual([]);
+    expect(legacy.body.items[0].attachments).toEqual([]);
   });
 
   it('updates all statuses, preserves legacy links and detects concurrent status updates', async () => {
@@ -246,7 +246,7 @@ describe('Shared support inbox', () => {
         .set('X-Trustroots-Request', '1')
         .send({ status })
         .expect(200);
-      result.body.status.should.equal(
+      expect(result.body.status).toBe(
         status === 'resolved' ? 'solved' : status,
       );
     }
@@ -284,13 +284,13 @@ describe('Shared support inbox', () => {
       body: 'Fictional staff response',
       idempotencyKey: 'fictional-api-key',
     }).expect(201);
-    posted.body.deliveryState.should.equal('queued');
-    Object.hasOwn(posted.body, 'emailTo').should.equal(false);
+    expect(posted.body.deliveryState).toBe('queued');
+    expect(Object.hasOwn(posted.body, 'emailTo')).toBe(false);
     await write(`${endpoint(report._id)}/replies`, {
       body: 'Fictional staff response',
       idempotencyKey: 'fictional-api-key',
     }).expect(201);
-    (await SupportMessage.countDocuments({ request: report._id })).should.equal(
+    expect(await SupportMessage.countDocuments({ request: report._id })).toBe(
       1,
     );
     await SupportMessage.updateOne(
@@ -301,7 +301,7 @@ describe('Shared support inbox', () => {
       `${endpoint(report._id)}/replies/${posted.body._id}/retry`,
       { idempotencyKey: 'fictional-retry-key' },
     ).expect(200);
-    retried.body.deliveryState.should.equal('queued');
+    expect(retried.body.deliveryState).toBe('queued');
     await write(`${endpoint(report._id)}/replies/bad/retry`, {
       idempotencyKey: 'fictional-retry',
     }).expect(400);
@@ -329,21 +329,21 @@ describe('Shared support inbox', () => {
       sent: new Date('2026-01-02'),
     });
     const before = await migrateSupportInbox();
-    before.should.deepEqual({
+    expect(before).toEqual({
       resolved: 1,
       missing: 1,
       missingActivity: 2,
       missingCategory: 1,
       applied: false,
     });
-    (await Request.findById(report._id))!.status.should.equal('resolved');
+    expect((await Request.findById(report._id))!.status).toBe('resolved');
     await migrateSupportInbox(true);
     const after = await migrateSupportInbox(true);
-    after.resolved.should.equal(0);
-    after.missing.should.equal(0);
-    after.missingActivity.should.equal(0);
-    after.missingCategory.should.equal(0);
-    (await SupportMessage.countDocuments()).should.equal(0);
+    expect(after.resolved).toBe(0);
+    expect(after.missing).toBe(0);
+    expect(after.missingActivity).toBe(0);
+    expect(after.missingCategory).toBe(0);
+    expect(await SupportMessage.countDocuments()).toBe(0);
   });
 
   it('normalises historical categories without creating private investigation links', async () => {
@@ -373,22 +373,23 @@ describe('Shared support inbox', () => {
     const listed = await agent
       .get('/api/admin/support?category=reportMember')
       .expect(200);
-    listed.body.matchingTotal.should.equal(1);
-    listed.body.items[0]._id.should.equal(legacyReport);
+    expect(listed.body.matchingTotal).toBe(1);
+    expect(listed.body.items[0]._id).toBe(legacyReport);
     const detail = await agent.get(endpoint(legacyReport)).expect(200);
-    detail.body.category.should.equal('reportMember');
+    expect(detail.body.category).toBe('reportMember');
     await agent.get(`${endpoint(legacyReport)}/messages`).expect(403);
-    (
-      await agent.get(endpoint(String(inserted.insertedIds[3]))).expect(200)
-    ).body.category.should.equal('other');
+    expect(
+      (await agent.get(endpoint(String(inserted.insertedIds[3]))).expect(200))
+        .body.category,
+    ).toBe('other');
     await migrateSupportInbox(true);
-    (await Request.findById(inserted.insertedIds[0]))!.category.should.equal(
+    expect((await Request.findById(inserted.insertedIds[0]))!.category).toBe(
       'reportMember',
     );
-    (await Request.findById(inserted.insertedIds[1]))!.category.should.equal(
+    expect((await Request.findById(inserted.insertedIds[1]))!.category).toBe(
       'other',
     );
-    (await Request.findById(inserted.insertedIds[2]))!.category.should.equal(
+    expect((await Request.findById(inserted.insertedIds[2]))!.category).toBe(
       'other',
     );
   });
@@ -410,11 +411,11 @@ describe('Shared support inbox', () => {
       message: 'Fictional new support question',
     }).lean();
     if (!created) throw new Error('Expected the saved request');
-    created.status.should.equal('new');
+    expect(created.status).toBe('new');
     const ack = await SupportMessage.findOne({ request: created._id }).lean();
     if (!ack) throw new Error('Expected the queued acknowledgement');
-    ack.kind.should.equal('acknowledgement');
-    ack.emailTo!.should.equal(users[0].email);
+    expect(ack.kind).toBe('acknowledgement');
+    expect(ack.emailTo!).toBe(users[0].email);
   });
 
   it('fails enabled submissions closed on storage errors and reports acknowledgement queue failure', async () => {
@@ -427,7 +428,7 @@ describe('Shared support inbox', () => {
     await write('/api/support', { message: 'Fictional storage error' }).expect(
       503,
     );
-    (await SupportMessage.countDocuments()).should.equal(0);
+    expect(await SupportMessage.countDocuments()).toBe(0);
     save.restore();
     sinon.stub(agenda, 'create').returns({
       save: async () => {
@@ -437,11 +438,11 @@ describe('Shared support inbox', () => {
     await write('/api/support', {
       message: 'Fictional acknowledgement error',
     }).expect(503);
-    (
+    expect(
       await Request.countDocuments({
         message: 'Fictional acknowledgement error',
-      })
-    ).should.equal(1);
+      }),
+    ).toBe(1);
   });
 
   it('retains requests without a usable return address without sending an acknowledgement', async () => {
@@ -457,9 +458,9 @@ describe('Shared support inbox', () => {
         message: 'Fictional visitor question',
       })
       .expect(200);
-    (
-      await Request.countDocuments({ message: 'Fictional visitor question' })
-    ).should.equal(1);
-    (await SupportMessage.countDocuments()).should.equal(0);
+    expect(
+      await Request.countDocuments({ message: 'Fictional visitor question' }),
+    ).toBe(1);
+    expect(await SupportMessage.countDocuments()).toBe(0);
   });
 });

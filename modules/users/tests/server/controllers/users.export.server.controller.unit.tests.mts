@@ -1,11 +1,10 @@
 import { userAccountServices } from '../../../../../layers/server/user-account.mts';
 import sinon from 'sinon';
 import assert from 'node:assert/strict';
-import 'should';
 import winston from 'winston';
 import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import * as nip19 from 'nostr-tools/nip19';
-import { vi } from 'vitest';
+import { expect, vi } from 'vitest';
 import { loadModuleModels } from '../../../../../layers/server/module-registration.mts';
 import mongoose from 'mongoose';
 import mockModule from './../../../../../testutils/server/mock-module.mts';
@@ -420,11 +419,11 @@ describe('Member data export controller', () => {
       sinon.stub() as never,
     );
 
-    response.contentType!.should.equal('application/json');
-    response.filename!.should.equal(
+    expect(response.contentType!).toBe('application/json');
+    expect(response.filename!).toBe(
       'trustroots-data-member-20260102-0304.json',
     );
-    responseBody(response).should.containEql({
+    expect(responseBody(response)).toMatchObject({
       format: 'trustroots-data-export',
       version: 2,
       exportedAt: '2026-01-02T03:04:00.000Z',
@@ -484,7 +483,7 @@ describe('Member data export controller', () => {
       ['...', unnamed],
       ['', unnamed],
     ]) {
-      buildExportFilename(username!, exportedAt).should.equal(filename);
+      expect(buildExportFilename(username!, exportedAt)).toBe(filename);
     }
   });
 
@@ -503,17 +502,17 @@ describe('Member data export controller', () => {
     );
 
     const body = responseBody(response);
-    body.profile.should.deepEqual({});
-    body.contacts.should.deepEqual([]);
-    body.circles.should.deepEqual([]);
-    body.hostingOffers.should.deepEqual([]);
-    body.messages.should.deepEqual([]);
-    body.experiences.should.deepEqual([]);
+    expect(body.profile).toEqual({});
+    expect(body.contacts).toEqual([]);
+    expect(body.circles).toEqual([]);
+    expect(body.hostingOffers).toEqual([]);
+    expect(body.messages).toEqual([]);
+    expect(body.experiences).toEqual([]);
   });
 
   it('lists circles from populated and id-only memberships', () => {
-    controller
-      .circlesFromProfile({
+    expect(
+      controller.circlesFromProfile({
         member: [
           {
             since: '2020-01-01T00:00:00.000Z',
@@ -526,30 +525,30 @@ describe('Member data export controller', () => {
           },
           { since: '2020-04-01T00:00:00.000Z' },
         ],
-      })
-      .should.deepEqual([
-        {
-          _id: 'circle-1',
-          slug: 'hikers',
-          label: 'Hikers',
-          since: '2020-01-01T00:00:00.000Z',
-        },
-        { _id: 'circle-2', since: '2020-02-01T00:00:00.000Z' },
-        {
-          _id: { slug: 'circle-without-id', label: 'Fallback Circle' },
-          slug: 'circle-without-id',
-          label: 'Fallback Circle',
-          since: '2020-03-01T00:00:00.000Z',
-        },
-      ]);
-    controller.circlesFromProfile(null).should.deepEqual([]);
-    controller
-      .circlesFromProfile(
+      }),
+    ).toEqual([
+      {
+        _id: 'circle-1',
+        slug: 'hikers',
+        label: 'Hikers',
+        since: '2020-01-01T00:00:00.000Z',
+      },
+      { _id: 'circle-2', since: '2020-02-01T00:00:00.000Z' },
+      {
+        _id: { slug: 'circle-without-id', label: 'Fallback Circle' },
+        slug: 'circle-without-id',
+        label: 'Fallback Circle',
+        since: '2020-03-01T00:00:00.000Z',
+      },
+    ]);
+    expect(controller.circlesFromProfile(null)).toEqual([]);
+    expect(
+      controller.circlesFromProfile(
         Object.assign(() => {}, {
           member: [{ tribe: 'circle-1' }],
         }) as unknown as ExportProfile,
-      )
-      .should.deepEqual([]);
+      ),
+    ).toEqual([]);
   });
 
   it('exports messages and experiences the member wrote', async () => {
@@ -632,10 +631,10 @@ describe('Member data export controller', () => {
       userFrom: user._id,
     });
     for (const query of [messageQuery, experienceQuery]) {
-      query.sort.args.should.eql([[{ created: 1 }]]);
-      query.populate.args.should.eql([['userTo', 'username displayName']]);
+      expect(query.sort.args).toEqual([[{ created: 1 }]]);
+      expect(query.populate.args).toEqual([['userTo', 'username displayName']]);
     }
-    messages.should.deepEqual([
+    expect(messages).toEqual([
       {
         _id: 'message-1',
         created: '2024-01-01T00:00:00.000Z',
@@ -669,8 +668,8 @@ describe('Member data export controller', () => {
         userTo: recipientFunction,
       },
     ]);
-    messages[3]!.userTo!.should.equal(recipientFunction);
-    experiences.should.deepEqual([
+    expect(messages[3]!.userTo!).toBe(recipientFunction);
+    expect(experiences).toEqual([
       {
         _id: 'experience-1',
         created: '2024-02-01T00:00:00.000Z',
@@ -733,10 +732,10 @@ describe('Member data export controller', () => {
 
     const offers = await userAccountServices.readOwnedOffers(user._id);
 
-    find.calledOnce.should.be.true();
-    find.firstCall.args.should.deepEqual([{ user: user._id }]);
-    offerQuery.sort.calledWith({ createdAt: 1 }).should.be.true();
-    offers.should.deepEqual([
+    expect(find.calledOnce).toBe(true);
+    expect(find.firstCall.args).toEqual([{ user: user._id }]);
+    expect(offerQuery.sort.calledWith({ createdAt: 1 })).toBe(true);
+    expect(offers).toEqual([
       {
         _id: 'offer-1',
         type: 'host',
@@ -775,7 +774,7 @@ describe('Member data export controller', () => {
       next,
     );
 
-    next.calledWith(error).should.be.true();
+    expect(next.calledWith(error)).toBe(true);
   });
 
   it('passes unexpected hosting-offer errors to the error handler', async () => {
@@ -794,7 +793,7 @@ describe('Member data export controller', () => {
       next,
     );
 
-    next.calledWith(error).should.be.true();
+    expect(next.calledWith(error)).toBe(true);
   });
 
   it('passes profile middleware response errors to the error handler', async () => {

@@ -1,5 +1,5 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
-import should from 'should';
 import sinon from 'sinon';
 
 import type { MobileAuthenticationController } from '../../server/controllers/mobile-authentication.server.controller.cts';
@@ -49,7 +49,7 @@ describe('Mobile credential versions and persistence failures', function () {
           next,
         );
 
-        res.statusCode.should.equal(401);
+        expect(res.statusCode).toBe(401);
         sinon.assert.notCalled(next);
       });
     }
@@ -77,8 +77,8 @@ describe('Mobile credential versions and persistence failures', function () {
       mobileSession.findByAccessToken(validToken, callback),
     );
 
-    should(receivedError).equal(error);
-    should.not.exist(session);
+    expect(receivedError).toBe(error);
+    expect(session).not.to.exist;
   });
 
   it('reports refresh reuse revocation failures', async function () {
@@ -88,9 +88,9 @@ describe('Mobile credential versions and persistence failures', function () {
       mobileSession.revokeForRefreshTokenReuse('example-hash', callback),
     );
 
-    should(receivedError).equal(error);
-    should.not.exist(session);
-    should.not.exist(tokens);
+    expect(receivedError).toBe(error);
+    expect(session).not.to.exist;
+    expect(tokens).not.to.exist;
   });
 
   it('reports sign-out persistence failures', async function () {
@@ -100,7 +100,7 @@ describe('Mobile credential versions and persistence failures', function () {
       mobileSession.revoke(session, callback),
     );
 
-    should(receivedError).equal(error);
+    expect(receivedError).toBe(error);
   });
 });
 
@@ -151,9 +151,9 @@ describe('Mobile authentication controller error branches', function () {
   });
 
   it('formats a pre-release API build identifier in UTC', function () {
-    mobileAuthentication
-      .buildVersion('2026-07-16T12:34:56.000Z')
-      .should.equal('v0.1-20260716-1234');
+    expect(mobileAuthentication.buildVersion('2026-07-16T12:34:56.000Z')).toBe(
+      'v0.1-20260716-1234',
+    );
   });
 
   it('does not disclose revision metadata', function () {
@@ -168,7 +168,7 @@ describe('Mobile authentication controller error branches', function () {
 
     mobileAuthentication.status(req, res);
 
-    res.body.should.deepEqual({
+    expect(res.body).toEqual({
       contractVersion: 'v0',
       buildVersion: 'v0.1-20260716-1234',
       startedAt: '2026-07-16T12:34:56.000Z',
@@ -182,9 +182,9 @@ describe('Mobile authentication controller error branches', function () {
 
     mobileAuthentication.authenticate(req, res, next);
 
-    res.statusCode.should.equal(401);
-    should(res.body.code).equal('authentication_required');
-    should(res.body.message).equal('Mobile authentication is required.');
+    expect(res.statusCode).toBe(401);
+    expect(res.body.code).toBe('authentication_required');
+    expect(res.body.message).toBe('Mobile authentication is required.');
     sinon.assert.notCalled(next);
   });
 
@@ -210,7 +210,7 @@ describe('Mobile authentication controller error branches', function () {
 
     mobileAuthentication.authenticate(req, res, next);
 
-    res.statusCode.should.equal(401);
+    expect(res.statusCode).toBe(401);
     sinon.assert.notCalled(next);
   });
 
@@ -222,7 +222,7 @@ describe('Mobile authentication controller error branches', function () {
 
     mobileAuthentication.authenticate(req, res, next);
 
-    res.statusCode.should.equal(401);
+    expect(res.statusCode).toBe(401);
     sinon.assert.notCalled(lookup);
     sinon.assert.notCalled(next);
   });
@@ -232,7 +232,7 @@ describe('Mobile authentication controller error branches', function () {
 
     await mobileAuthentication.signin({ body: {} }, res, sinon.stub());
 
-    res.statusCode.should.equal(401);
+    expect(res.statusCode).toBe(401);
   });
 
   it('rejects a missing sign-in password', async function () {
@@ -244,7 +244,7 @@ describe('Mobile authentication controller error branches', function () {
       sinon.stub(),
     );
 
-    res.statusCode.should.equal(401);
+    expect(res.statusCode).toBe(401);
   });
 
   it('rejects oversized credentials before member lookup', async function () {
@@ -257,7 +257,7 @@ describe('Mobile authentication controller error branches', function () {
       sinon.stub(),
     );
 
-    res.statusCode.should.equal(401);
+    expect(res.statusCode).toBe(401);
     sinon.assert.notCalled(lookup);
   });
 
@@ -288,7 +288,7 @@ describe('Mobile authentication controller error branches', function () {
       sinon.stub(),
     );
 
-    res.statusCode.should.equal(401);
+    expect(res.statusCode).toBe(401);
     sinon.assert.calledOnceWithExactly(verifyPassword, 'secret', null, null);
   });
 
@@ -309,7 +309,7 @@ describe('Mobile authentication controller error branches', function () {
       sinon.stub(),
     );
 
-    res.statusCode.should.equal(401);
+    expect(res.statusCode).toBe(401);
     sinon.assert.notCalled(suspendedMember.authenticate);
     sinon.assert.calledOnceWithExactly(verifyPassword, 'secret', null, null);
   });
@@ -338,7 +338,7 @@ describe('Mobile authentication controller error branches', function () {
 
     mobileAuthentication.refresh({ body: {} }, res, sinon.stub());
 
-    res.statusCode.should.equal(401);
+    expect(res.statusCode).toBe(401);
   });
 
   it('passes refresh-token errors to the error handler', function () {
@@ -367,7 +367,7 @@ describe('Mobile authentication controller error branches', function () {
       sinon.stub(),
     );
 
-    res.statusCode.should.equal(401);
+    expect(res.statusCode).toBe(401);
   });
 
   it('passes sign-out errors to the error handler', function () {
@@ -393,8 +393,8 @@ describe('Mobile session service error branches', function () {
     const [sessionError, tokens] = await serviceResult(callback =>
       mobileSession.create({ _id: new mongoose.Types.ObjectId() }, callback),
     );
-    should(sessionError).equal(error);
-    should.not.exist(tokens);
+    expect(sessionError).toBe(error);
+    expect(tokens).not.to.exist;
   });
 
   it('returns a refresh-token lookup error', async function () {
@@ -403,9 +403,9 @@ describe('Mobile session service error branches', function () {
     const [sessionError, session, tokens] = await serviceResult(callback =>
       mobileSession.rotateRefreshToken('opaque-refresh-token', callback),
     );
-    should(sessionError).equal(error);
-    should.not.exist(session);
-    should.not.exist(tokens);
+    expect(sessionError).toBe(error);
+    expect(session).not.to.exist;
+    expect(tokens).not.to.exist;
   });
 
   it('rejects an unrecognised refresh token without revoking a session', async function () {
@@ -416,9 +416,9 @@ describe('Mobile session service error branches', function () {
     const [sessionError, session, tokens] = await serviceResult(callback =>
       mobileSession.rotateRefreshToken('unknown-refresh-token', callback),
     );
-    should.not.exist(sessionError);
-    should.not.exist(session);
-    should.not.exist(tokens);
+    expect(sessionError).not.to.exist;
+    expect(session).not.to.exist;
+    expect(tokens).not.to.exist;
     sinon.assert.calledOnce(revoke);
   });
 
@@ -434,9 +434,9 @@ describe('Mobile session service error branches', function () {
     const [sessionError, session, tokens] = await serviceResult(callback =>
       mobileSession.rotateRefreshToken('suspended-refresh-token', callback),
     );
-    should.not.exist(sessionError);
-    should.not.exist(session);
-    should.not.exist(tokens);
+    expect(sessionError).not.to.exist;
+    expect(session).not.to.exist;
+    expect(tokens).not.to.exist;
 
     sinon.assert.notCalled(update);
   });
@@ -453,9 +453,9 @@ describe('Mobile session service error branches', function () {
     const [sessionError, session, tokens] = await serviceResult(callback =>
       mobileSession.rotateRefreshToken('opaque-refresh-token', callback),
     );
-    should(sessionError).equal(error);
-    should.not.exist(session);
-    should.not.exist(tokens);
+    expect(sessionError).toBe(error);
+    expect(session).not.to.exist;
+    expect(tokens).not.to.exist;
   });
 
   it('revokes the session when another request already rotated the token', async function () {
@@ -471,9 +471,9 @@ describe('Mobile session service error branches', function () {
     const [sessionError, session, tokens] = await serviceResult(callback =>
       mobileSession.rotateRefreshToken('already-rotated-token', callback),
     );
-    should.not.exist(sessionError);
-    should.not.exist(session);
-    should.not.exist(tokens);
+    expect(sessionError).not.to.exist;
+    expect(session).not.to.exist;
+    expect(tokens).not.to.exist;
     sinon.assert.calledTwice(update);
   });
 
@@ -482,6 +482,6 @@ describe('Mobile session service error branches', function () {
       return index[0].refreshExpiresAt === 1;
     });
 
-    should(ttlIndex?.[1].expireAfterSeconds).equal(0);
+    expect(ttlIndex?.[1].expireAfterSeconds).toBe(0);
   });
 });

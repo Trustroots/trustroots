@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import winston from 'winston';
@@ -17,7 +18,6 @@ import type {
  * Module dependencies.
  */
 
-import 'should';
 const User = mongoose.model<UserRecord, UserModel>('User');
 const Message = mongoose.model<MessageRecord, MessageModel>('Message');
 type MessageStatsService = {
@@ -75,8 +75,8 @@ describe('Message to stats server service Unit Tests:', function () {
       service.save(new Message(), function (err) {
         try {
           if (!err) throw new Error('Expected InfluxDB to be disabled');
-          err.should.be.an.Error();
-          err.message.should.match(/InfluxDB disabled/);
+          expect(err).toBeInstanceOf(Error);
+          expect(err.message).toMatch(/InfluxDB disabled/);
           sinon.assert.notCalled(log);
           done();
         } catch (error) {
@@ -106,8 +106,8 @@ describe('Message to stats server service Unit Tests:', function () {
       statsService.process(message, function (err) {
         if (!err)
           return done(new Error('Expected the missing first message to fail'));
-        err.should.be.an.Error();
-        err.message.should.match(/first message not found/);
+        expect(err).toBeInstanceOf(Error);
+        expect(err.message).toMatch(/first message not found/);
         done();
       });
     });
@@ -161,7 +161,7 @@ describe('Message to stats server service Unit Tests:', function () {
       statsService.process(message2to1, function (err, stat) {
         if (err) return done(err);
         try {
-          stat.should.have.propertyByPath('tags', 'position').eql('firstReply');
+          expect(stat).toHaveProperty(['tags', 'position'], 'firstReply');
           return done();
         } catch (e) {
           return done(e);
@@ -197,8 +197,8 @@ describe('Message to stats server service Unit Tests:', function () {
           statsService.process(earlyReply, function (err, stat) {
             if (err) return done(err);
             try {
-              stat.tags.position.should.equal('firstReply');
-              stat.values.timeToFirstReply!.should.equal(1000);
+              expect(stat.tags.position).toBe('firstReply');
+              expect(stat.values.timeToFirstReply!).toBe(1000);
               return done();
             } catch (e) {
               return done(e);
@@ -210,9 +210,7 @@ describe('Message to stats server service Unit Tests:', function () {
       statsService.process(longMessage, function (err, stat) {
         if (err) return done(err);
         try {
-          stat.should.have
-            .propertyByPath('tags', 'messageLengthType')
-            .eql('long');
+          expect(stat).toHaveProperty(['tags', 'messageLengthType'], 'long');
           return done();
         } catch (err) {
           return done(err);

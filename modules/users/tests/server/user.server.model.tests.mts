@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import mongoose from 'mongoose';
@@ -19,7 +19,7 @@ import type {
 const User = mongoose.model<UserRecord, UserModel>('User');
 type TestUserDocument = UserModelDocument;
 function assertPresent<T>(value: T | null | undefined): asserts value is T {
-  should.exist(value);
+  expect(value).to.exist;
   if (value === null || value === undefined) {
     throw new Error('Expected a value to be present');
   }
@@ -94,8 +94,8 @@ describe('User Model Unit Tests:', function () {
     ]) {
       it(`accepts the supported path ${JSON.stringify(path)}`, function () {
         const member = new User({ ...user3, extSitesServas: path });
-        should.not.exist(member.validateSync()?.errors.extSitesServas);
-        present(member.extSitesServas).should.equal(path.trim());
+        expect(member.validateSync()?.errors.extSitesServas).not.to.exist;
+        expect(present(member.extSitesServas)).toBe(path.trim());
       });
     }
     for (const path of [
@@ -109,16 +109,16 @@ describe('User Model Unit Tests:', function () {
     ]) {
       it(`rejects the unsupported path ${JSON.stringify(path)}`, function () {
         const member = new User({ ...user3, extSitesServas: path });
-        should.exist(member.validateSync()?.errors.extSitesServas);
+        expect(member.validateSync()?.errors.extSitesServas).to.exist;
       });
     }
   });
   describe('Default profile image source', function () {
     it('defaults new accounts to no photo and allows explicit Gravatar selection', function () {
       const member = new User();
-      present(member.avatarSource).should.equal('none');
+      expect(present(member.avatarSource)).toBe('none');
       member.avatarSource = 'gravatar';
-      present(member.avatarSource).should.equal('gravatar');
+      expect(present(member.avatarSource)).toBe('gravatar');
     });
   });
   describe('Retired Facebook avatars', function () {
@@ -130,28 +130,28 @@ describe('User Model Unit Tests:', function () {
       );
       const legacy = await User.findById(saved._id);
       assertPresent(legacy);
-      present(legacy.avatarSource).should.equal('none');
+      expect(present(legacy.avatarSource)).toBe('none');
       legacy.tagline = 'A fictional member updates their profile';
       await legacy.save();
       const reloaded = await User.findById(saved._id);
       assertPresent(reloaded);
       assertPresent(reloaded.tagline);
-      reloaded.tagline.should.equal(legacy.tagline);
-      present(reloaded.avatarSource).should.equal('none');
+      expect(reloaded.tagline).toBe(legacy.tagline);
+      expect(present(reloaded.avatarSource)).toBe('none');
     });
     it('rejects new Facebook avatar selections', async function () {
       const member = new User(utils.generateUsers(1)[0]);
       member.avatarSource = 'facebook';
       const error = member.validateSync();
       assertPresent(error);
-      error.errors.avatarSource.kind.should.equal('enum');
+      expect(error.errors.avatarSource.kind).toBe('enum');
     });
   });
   describe('Method Save', function () {
     it('should begin with no users', function (done) {
       User.find({})
         .then((users: TestUserDocument[]) => {
-          users.should.have.length(0);
+          expect(users).toHaveLength(0);
           done();
         })
         .catch(done);
@@ -161,7 +161,6 @@ describe('User Model Unit Tests:', function () {
       _user
         .save()
         .then(() => {
-          should.not.exist(null);
           done();
         })
         .catch(done);
@@ -179,7 +178,7 @@ describe('User Model Unit Tests:', function () {
                 throw new Error('Expected the operation to reject');
               },
               err => {
-                should.exist(err);
+                expect(err).to.exist;
                 done();
               },
             )
@@ -193,9 +192,9 @@ describe('User Model Unit Tests:', function () {
       _user
         .save()
         .then(savedUser => {
-          savedUser.firstName.should.equal('Test');
-          savedUser.lastName.should.equal('Name');
-          present(savedUser.displayName).should.equal('Test Name');
+          expect(savedUser.firstName).toBe('Test');
+          expect(savedUser.lastName).toBe('Name');
+          expect(present(savedUser.displayName)).toBe('Test Name');
           done();
         })
         .catch(done);
@@ -211,9 +210,9 @@ describe('User Model Unit Tests:', function () {
           _user
             .save()
             .then(savedUser2 => {
-              savedUser2.firstName.should.equal('Test');
-              savedUser2.lastName.should.equal('Name');
-              present(savedUser2.displayName).should.equal('Test Name');
+              expect(savedUser2.firstName).toBe('Test');
+              expect(savedUser2.lastName).toBe('Name');
+              expect(present(savedUser2.displayName)).toBe('Test Name');
               done();
             })
             .catch(done);
@@ -228,7 +227,7 @@ describe('User Model Unit Tests:', function () {
           lastName: surname,
         });
         await member.save();
-        present(member.displayName).should.equal('Single');
+        expect(present(member.displayName)).toBe('Single');
         await member.deleteOne();
       }
     });
@@ -242,7 +241,7 @@ describe('User Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -258,7 +257,7 @@ describe('User Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -269,15 +268,13 @@ describe('User Model Unit Tests:', function () {
       _user
         .save()
         .then(() => {
-          should.not.exist(null);
           const passwordBefore = present(_user.password);
           _user.firstName = 'test';
           _user
             .save()
             .then(() => {
-              should.not.exist(null);
               const passwordAfter = _user.password;
-              passwordBefore.should.equal(passwordAfter);
+              expect(passwordBefore).toBe(passwordAfter);
               done();
             })
             .catch(done);
@@ -290,11 +287,9 @@ describe('User Model Unit Tests:', function () {
       _user
         .save()
         .then(() => {
-          should.not.exist(null);
           _user3
             .save()
             .then(() => {
-              should.not.exist(null);
               done();
             })
             .catch(done);
@@ -320,7 +315,7 @@ describe('User Model Unit Tests:', function () {
         }
         assertPresent(err);
         if (!(err instanceof mongoose.Error.ValidationError)) throw err;
-        err.errors.email.message.should.equal(
+        expect(err.errors.email.message).toBe(
           'Account with this email exists already.',
         );
         _user3.email = user3Email;
@@ -345,7 +340,7 @@ describe('User Model Unit Tests:', function () {
         }
         assertPresent(err);
         if (!(err instanceof mongoose.Error.ValidationError)) throw err;
-        err.errors.username.message.should.equal('Username exists already.');
+        expect(err.errors.username.message).toBe('Username exists already.');
         _user3.username = user3Username;
       }
     });
@@ -361,15 +356,15 @@ describe('User Model Unit Tests:', function () {
         );
         throw new Error('Expected the unique email index to reject the update');
       } catch (err) {
-        should(err).be.instanceof(mongoose.Error.ValidationError);
+        expect(err).toBeInstanceOf(mongoose.Error.ValidationError);
         if (!(err instanceof mongoose.Error.ValidationError)) throw err;
-        err.errors.email?.message.should.equal(
+        expect(err.errors.email?.message).toBe(
           'Account with this email exists already.',
         );
       }
       const stored = await User.findById(second._id);
       assertPresent(stored);
-      stored.email.should.equal(user3.email);
+      expect(stored.email).toBe(user3.email);
     });
     it('reports a duplicate username on findOneAndUpdate without changing the user', async function () {
       const first = await new User(user).save();
@@ -384,13 +379,13 @@ describe('User Model Unit Tests:', function () {
           'Expected the unique username index to reject the update',
         );
       } catch (err) {
-        should(err).be.instanceof(mongoose.Error.ValidationError);
+        expect(err).toBeInstanceOf(mongoose.Error.ValidationError);
         if (!(err instanceof mongoose.Error.ValidationError)) throw err;
-        err.errors.username?.message.should.equal('Username exists already.');
+        expect(err.errors.username?.message).toBe('Username exists already.');
       }
       const stored = await User.findById(second._id);
       assertPresent(stored);
-      stored.username.should.equal(user3.username);
+      expect(stored.username).toBe(user3.username);
     });
     it('keeps unknown query fields in the MongoDB filter', async function () {
       await new User(user).save();
@@ -398,7 +393,7 @@ describe('User Model Unit Tests:', function () {
         username: user.username,
         fieldNotInSchema: 'anonymous-value',
       });
-      should.not.exist(match);
+      expect(match).not.to.exist;
     });
   });
   describe('Username Validation', function () {
@@ -412,7 +407,7 @@ describe('User Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -431,7 +426,7 @@ describe('User Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -447,7 +442,7 @@ describe('User Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -463,7 +458,7 @@ describe('User Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -479,7 +474,7 @@ describe('User Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -495,7 +490,7 @@ describe('User Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -511,7 +506,7 @@ describe('User Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -527,7 +522,7 @@ describe('User Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -545,7 +540,7 @@ describe('User Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -557,7 +552,6 @@ describe('User Model Unit Tests:', function () {
       _user
         .save()
         .then(() => {
-          should.not.exist(null);
           done();
         })
         .catch(done);
@@ -568,7 +562,6 @@ describe('User Model Unit Tests:', function () {
       _user
         .save()
         .then(() => {
-          should.not.exist(null);
           done();
         })
         .catch(done);
@@ -579,7 +572,6 @@ describe('User Model Unit Tests:', function () {
       _user
         .save()
         .then(() => {
-          should.not.exist(null);
           done();
         })
         .catch(done);
@@ -590,7 +582,6 @@ describe('User Model Unit Tests:', function () {
       _user
         .save()
         .then(() => {
-          should.not.exist(null);
           done();
         })
         .catch(done);
@@ -601,7 +592,6 @@ describe('User Model Unit Tests:', function () {
       _user
         .save()
         .then(() => {
-          should.not.exist(null);
           done();
         })
         .catch(done);
@@ -612,7 +602,6 @@ describe('User Model Unit Tests:', function () {
       _user
         .save()
         .then(() => {
-          should.not.exist(null);
           done();
         })
         .catch(done);
@@ -623,7 +612,6 @@ describe('User Model Unit Tests:', function () {
       _user
         .save()
         .then(() => {
-          should.not.exist(null);
           done();
         })
         .catch(done);
@@ -640,7 +628,7 @@ describe('User Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             done();
           },
         )
@@ -652,7 +640,6 @@ describe('User Model Unit Tests:', function () {
       _user
         .save()
         .then(() => {
-          should.not.exist(null);
           done();
         })
         .catch(done);
@@ -663,7 +650,6 @@ describe('User Model Unit Tests:', function () {
       _user
         .save()
         .then(() => {
-          should.not.exist(null);
           done();
         })
         .catch(done);
@@ -684,7 +670,7 @@ describe('User Model Unit Tests:', function () {
           '+connectionHistory +connectionHistoryInitialised +connectionHistoryRevision +connectionSearchKeys',
         )
         .exec();
-      should.exist(saved);
+      expect(saved).to.exist;
       const privateSaved = saved as unknown as {
         connectionHistory: Array<{
           network: string;
@@ -697,30 +683,32 @@ describe('User Model Unit Tests:', function () {
         connectionHistoryRevision: number;
         connectionSearchKeys: string[];
       };
-      privateSaved.connectionHistory
-        .map(({ network, oldIdentifier, newIdentifier, initial }) => ({
-          network,
-          oldIdentifier,
-          newIdentifier,
-          initial,
-        }))
-        .should.deepEqual([
-          {
-            network: 'bewelcome',
-            oldIdentifier: null,
-            newIdentifier: 'new-member',
-            initial: false,
-          },
-          {
-            network: 'nostr',
-            oldIdentifier: null,
-            newIdentifier: 'npub1example',
-            initial: false,
-          },
-        ]);
-      privateSaved.connectionHistoryInitialised.should.be.true();
-      privateSaved.connectionHistoryRevision.should.equal(1);
-      privateSaved.connectionSearchKeys.should.containEql(
+      expect(
+        privateSaved.connectionHistory.map(
+          ({ network, oldIdentifier, newIdentifier, initial }) => ({
+            network,
+            oldIdentifier,
+            newIdentifier,
+            initial,
+          }),
+        ),
+      ).toEqual([
+        {
+          network: 'bewelcome',
+          oldIdentifier: null,
+          newIdentifier: 'new-member',
+          initial: false,
+        },
+        {
+          network: 'nostr',
+          oldIdentifier: null,
+          newIdentifier: 'npub1example',
+          initial: false,
+        },
+      ]);
+      expect(privateSaved.connectionHistoryInitialised).toBe(true);
+      expect(privateSaved.connectionHistoryRevision).toBe(1);
+      expect(privateSaved.connectionSearchKeys).toContain(
         'bewelcome:new-member',
       );
     });
@@ -751,7 +739,7 @@ describe('User Model Unit Tests:', function () {
       const saved = await User.findById(member._id)
         .select('+connectionHistory +connectionSearchKeys')
         .exec();
-      should.exist(saved);
+      expect(saved).to.exist;
       const privateSaved = saved as unknown as {
         connectionHistory: Array<{
           network: string;
@@ -762,8 +750,8 @@ describe('User Model Unit Tests:', function () {
         }>;
         connectionSearchKeys: string[];
       };
-      privateSaved.connectionHistory
-        .map(
+      expect(
+        privateSaved.connectionHistory.map(
           ({ network, oldIdentifier, newIdentifier, changedAt, initial }) => ({
             network,
             oldIdentifier,
@@ -771,28 +759,28 @@ describe('User Model Unit Tests:', function () {
             changedAt: changedAt?.toISOString() || null,
             initial,
           }),
-        )
-        .should.deepEqual([
-          {
-            network: 'servas',
-            oldIdentifier: null,
-            newIdentifier: 'household/FormerFamily',
-            changedAt: null,
-            initial: true,
-          },
-          {
-            network: 'servas',
-            oldIdentifier: 'household/FormerFamily',
-            newIdentifier: 'household/NewFamily',
-            changedAt:
-              privateSaved.connectionHistory[1]?.changedAt?.toISOString(),
-            initial: false,
-          },
-        ]);
-      privateSaved.connectionSearchKeys.should.containEql(
+        ),
+      ).toEqual([
+        {
+          network: 'servas',
+          oldIdentifier: null,
+          newIdentifier: 'household/FormerFamily',
+          changedAt: null,
+          initial: true,
+        },
+        {
+          network: 'servas',
+          oldIdentifier: 'household/FormerFamily',
+          newIdentifier: 'household/NewFamily',
+          changedAt:
+            privateSaved.connectionHistory[1]?.changedAt?.toISOString(),
+          initial: false,
+        },
+      ]);
+      expect(privateSaved.connectionSearchKeys).toContain(
         'servas:household/FormerFamily',
       );
-      privateSaved.connectionSearchKeys.should.containEql(
+      expect(privateSaved.connectionSearchKeys).toContain(
         'servas:household/NewFamily',
       );
     });
@@ -812,14 +800,12 @@ describe('User Model Unit Tests:', function () {
       second.extSitesBW = 'second-member';
       await first.save();
 
-      await second
-        .save()
-        .should.be.rejectedWith(
-          /An external connection changed in another request/,
-        );
+      await expect(second.save()).rejects.toThrow(
+        /An external connection changed in another request/,
+      );
       const saved = await User.findById(member._id).exec();
       assertPresent(saved);
-      present(saved.extSitesBW).should.equal('first-member');
+      expect(present(saved.extSitesBW)).toBe('first-member');
     });
 
     it('allows a second unrelated save on the same document after a connection CAS', async function () {
@@ -836,8 +822,8 @@ describe('User Model Unit Tests:', function () {
 
       const saved = await User.findById(member._id).exec();
       assertPresent(saved);
-      present(saved.extSitesBW).should.equal('member-name');
-      present(saved.tagline).should.equal('A later unrelated edit');
+      expect(present(saved.extSitesBW)).toBe('member-name');
+      expect(present(saved.tagline)).toBe('A later unrelated edit');
     });
 
     it('backfills a legacy snapshot once and preserves it after a later edit', async function () {
@@ -862,12 +848,12 @@ describe('User Model Unit Tests:', function () {
         import('../../server/models/user.server.types.mts').UserServerRecord
       >;
 
-      (
-        await connectionHistoryBackfill.backfillConnectionHistory(model)
-      ).should.equal(1);
-      (
-        await connectionHistoryBackfill.backfillConnectionHistory(model)
-      ).should.equal(0);
+      expect(
+        await connectionHistoryBackfill.backfillConnectionHistory(model),
+      ).toBe(1);
+      expect(
+        await connectionHistoryBackfill.backfillConnectionHistory(model),
+      ).toBe(0);
 
       const legacy = await User.findById(member._id)
         .select('+connectionHistory')
@@ -882,8 +868,8 @@ describe('User Model Unit Tests:', function () {
           initial: boolean;
         }>;
       };
-      legacyHistory.connectionHistory.should.have.length(1);
-      legacyHistory.connectionHistory[0]?.should.have.properties({
+      expect(legacyHistory.connectionHistory).toHaveLength(1);
+      expect(legacyHistory.connectionHistory[0]).toMatchObject({
         network: 'servas',
         oldIdentifier: null,
         newIdentifier: 'household/FormerFamily',
@@ -907,35 +893,37 @@ describe('User Model Unit Tests:', function () {
           initial: boolean;
         }>;
       };
-      afterEditHistory.connectionHistory
-        .map(({ network, oldIdentifier, newIdentifier, initial }) => ({
-          network,
-          oldIdentifier,
-          newIdentifier,
-          initial,
-        }))
-        .should.deepEqual([
-          {
-            network: 'servas',
-            oldIdentifier: null,
-            newIdentifier: 'household/FormerFamily',
-            initial: true,
-          },
-          {
-            network: 'servas',
-            oldIdentifier: 'household/FormerFamily',
-            newIdentifier: 'household/NewFamily',
-            initial: false,
-          },
-        ]);
+      expect(
+        afterEditHistory.connectionHistory.map(
+          ({ network, oldIdentifier, newIdentifier, initial }) => ({
+            network,
+            oldIdentifier,
+            newIdentifier,
+            initial,
+          }),
+        ),
+      ).toEqual([
+        {
+          network: 'servas',
+          oldIdentifier: null,
+          newIdentifier: 'household/FormerFamily',
+          initial: true,
+        },
+        {
+          network: 'servas',
+          oldIdentifier: 'household/FormerFamily',
+          newIdentifier: 'household/NewFamily',
+          initial: false,
+        },
+      ]);
 
       const removed = await User.findOneAndDelete({ _id: member._id }).exec();
       assertPresent(removed);
-      (
+      expect(
         await User.countDocuments({
           connectionSearchKeys: 'servas:household/FormerFamily',
-        }).exec()
-      ).should.equal(0);
+        }).exec(),
+      ).toBe(0);
     });
 
     it('keeps a concurrent save when the backfill CAS misses', async function () {
@@ -975,9 +963,9 @@ describe('User Model Unit Tests:', function () {
       );
 
       try {
-        (
-          await connectionHistoryBackfill.backfillConnectionHistory(model)
-        ).should.equal(0);
+        expect(
+          await connectionHistoryBackfill.backfillConnectionHistory(model),
+        ).toBe(0);
       } finally {
         interceptedUpdate.restore();
       }
@@ -986,7 +974,7 @@ describe('User Model Unit Tests:', function () {
         .select('+connectionHistory')
         .exec();
       assertPresent(saved);
-      present(saved.extSitesBW).should.equal('new-member');
+      expect(present(saved.extSitesBW)).toBe('new-member');
       const history = saved as unknown as {
         connectionHistory: Array<{
           oldIdentifier: string | null;
@@ -994,20 +982,22 @@ describe('User Model Unit Tests:', function () {
           initial: boolean;
         }>;
       };
-      history.connectionHistory
-        .map(({ oldIdentifier, newIdentifier, initial }) => ({
-          oldIdentifier,
-          newIdentifier,
-          initial,
-        }))
-        .should.deepEqual([
-          { oldIdentifier: null, newIdentifier: 'old-member', initial: true },
-          {
-            oldIdentifier: 'old-member',
-            newIdentifier: 'new-member',
-            initial: false,
-          },
-        ]);
+      expect(
+        history.connectionHistory.map(
+          ({ oldIdentifier, newIdentifier, initial }) => ({
+            oldIdentifier,
+            newIdentifier,
+            initial,
+          }),
+        ),
+      ).toEqual([
+        { oldIdentifier: null, newIdentifier: 'old-member', initial: true },
+        {
+          oldIdentifier: 'old-member',
+          newIdentifier: 'new-member',
+          initial: false,
+        },
+      ]);
     });
   });
   describe('Password hash migration', function () {
@@ -1021,17 +1011,17 @@ describe('User Model Unit Tests:', function () {
     it('hashes modified plaintext with scrypt and clears the separate salt', async function () {
       const candidate = new User({ ...baseUser, password: 'new-password-123' });
       await candidate.save();
-      present(candidate.password).should.match(/^\$scrypt\$v=1\$/);
-      should(candidate.salt).be.undefined();
-      (await candidate.authenticate('new-password-123')).should.be.true();
-      (await candidate.authenticate('wrong-password')).should.be.false();
+      expect(present(candidate.password)).toMatch(/^\$scrypt\$v=1\$/);
+      expect(candidate.salt).toBeUndefined();
+      expect(await candidate.authenticate('new-password-123')).toBe(true);
+      expect(await candidate.authenticate('wrong-password')).toBe(false);
     });
     it('hashes a password that resembles a tagged hash as plaintext on save', async function () {
       const supplied = '$scrypt$v=1$ln=17,r=8,p=1$not-a-salt$not-a-key';
       const candidate = new User({ ...baseUser, password: supplied });
       await candidate.save();
-      present(candidate.password).should.not.equal(supplied);
-      (await candidate.authenticate(supplied)).should.be.true();
+      expect(present(candidate.password)).not.toBe(supplied);
+      expect(await candidate.authenticate(supplied)).toBe(true);
     });
     it('upgrades a verified legacy hash with a compare-and-set without changing authVersion', async function () {
       const legacySalt = crypto.randomBytes(16);
@@ -1054,15 +1044,15 @@ describe('User Model Unit Tests:', function () {
         if (!filter || !changes || '$set' in changes === false) {
           throw new Error('Expected a password upgrade update');
         }
-        present(filter.password).should.equal(legacyPassword);
-        present(filter.salt).should.equal(legacySalt.toString('base64'));
-        present(filter.$or).should.deepEqual([
+        expect(present(filter.password)).toBe(legacyPassword);
+        expect(present(filter.salt)).toBe(legacySalt.toString('base64'));
+        expect(present(filter.$or)).toEqual([
           { authVersion: { $exists: false } },
           { authVersion: 0 },
         ]);
-        present(changes.$unset).should.deepEqual({ salt: 1 });
-        present(changes.$set).password.should.match(/^\$scrypt\$v=1\$/);
-        present(changes.$set).should.not.have.property('authVersion');
+        expect(present(changes.$unset)).toEqual({ salt: 1 });
+        expect(present(changes.$set).password).toMatch(/^\$scrypt\$v=1\$/);
+        expect(present(changes.$set)).not.toHaveProperty('authVersion');
         return {
           exec: async () => ({
             acknowledged: true,
@@ -1074,10 +1064,10 @@ describe('User Model Unit Tests:', function () {
         } as unknown as ReturnType<typeof User.updateOne>;
       });
       try {
-        (await candidate.authenticate('legacy-password')).should.be.true();
-        present(candidate.password).should.match(/^\$scrypt\$v=1\$/);
-        should(candidate.salt).be.undefined();
-        update.calledOnce.should.be.true();
+        expect(await candidate.authenticate('legacy-password')).toBe(true);
+        expect(present(candidate.password)).toMatch(/^\$scrypt\$v=1\$/);
+        expect(candidate.salt).toBeUndefined();
+        expect(update.calledOnce).toBe(true);
       } finally {
         update.restore();
       }
@@ -1112,11 +1102,11 @@ describe('User Model Unit Tests:', function () {
         exec: async () => ({ password: resetHash, salt: undefined }),
       } as unknown as ReturnType<typeof User.findById>);
       try {
-        (await candidate.authenticate('legacy-password')).should.be.false();
-        present(candidate.password).should.equal(legacyPassword);
-        should(candidate.salt).equal(legacySalt.toString('base64'));
-        update.calledOnce.should.be.true();
-        findById.calledOnce.should.be.true();
+        expect(await candidate.authenticate('legacy-password')).toBe(false);
+        expect(present(candidate.password)).toBe(legacyPassword);
+        expect(candidate.salt).toBe(legacySalt.toString('base64'));
+        expect(update.calledOnce).toBe(true);
+        expect(findById.calledOnce).toBe(true);
       } finally {
         update.restore();
         findById.restore();
@@ -1152,11 +1142,11 @@ describe('User Model Unit Tests:', function () {
         exec: async () => ({ password: upgraded, salt: undefined }),
       } as unknown as ReturnType<typeof User.findById>);
       try {
-        (await candidate.authenticate('legacy-password')).should.be.true();
-        present(candidate.password).should.equal(upgraded);
-        should(candidate.salt).be.undefined();
-        update.calledOnce.should.be.true();
-        findById.calledOnce.should.be.true();
+        expect(await candidate.authenticate('legacy-password')).toBe(true);
+        expect(present(candidate.password)).toBe(upgraded);
+        expect(candidate.salt).toBeUndefined();
+        expect(update.calledOnce).toBe(true);
+        expect(findById.calledOnce).toBe(true);
       } finally {
         update.restore();
         findById.restore();
@@ -1185,6 +1175,6 @@ process.stdout.write(JSON.stringify(mongoose.modelNames()));`,
         env: { ...process.env, NODE_OPTIONS: '' },
       },
     );
-    should(JSON.parse(output.split('\n').at(-1)!)).eql(['User']);
+    expect(JSON.parse(output.split('\n').at(-1)!)).toEqual(['User']);
   });
 });

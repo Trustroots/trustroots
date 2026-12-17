@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 import type { Agenda } from 'agenda';
 import { MongoClient } from 'mongodb';
 import sinon from 'sinon';
-import 'should';
 import agendaModule from './../../../../config/lib/agenda.mts';
 import workerModule from './../../../../config/lib/worker.mts';
 import experiences from '../../../experiences/server/worker-entry.mts';
@@ -107,9 +107,9 @@ describe('Worker tests', function () {
 
   it('registers and schedules Experience reply reminders', function () {
     const jobNames = definedJobs.map(job => job.name);
-    jobNames.should.containEql('queue experience reply reminders');
-    jobNames.should.containEql('send experience reply reminder');
-    scheduledJobs.should.containEql({
+    expect(jobNames).toContain('queue experience reply reminders');
+    expect(jobNames).toContain('send experience reply reminder');
+    expect(scheduledJobs).toContainEqual({
       name: 'queue experience reply reminders',
       repeat: '30 minutes',
     });
@@ -130,20 +130,20 @@ describe('Worker tests', function () {
     const err = new Error('some regular error');
     const schedule = sinon.spy(job, 'schedule');
     failHandler(err, job);
-    schedule.notCalled.should.equal(true);
+    expect(schedule.notCalled).toBe(true);
   });
 
   it('registers Agenda delivery retention every 15 minutes', function () {
     const name = 'prune agenda delivery jobs';
-    definedJobs.map(job => job.name).should.containEql(name);
-    scheduledJobs.should.containEql({
+    expect(definedJobs.map(job => job.name)).toContain(name);
+    expect(scheduledJobs).toContainEqual({
       name,
       repeat: '*/15 * * * *',
     });
   });
 
   it('schedules unread-message digests', function () {
-    scheduledJobs.should.containEql({
+    expect(scheduledJobs).toContainEqual({
       name: 'queue unread message digests',
       repeat: '5 minutes',
     });
@@ -161,28 +161,28 @@ describe('Worker tests', function () {
     'publish expired experiences',
   ])
     it(`defines [${name}] job`, function () {
-      definedJobs.map(job => job.name).should.containEql(name);
+      expect(definedJobs.map(job => job.name)).toContain(name);
     });
 
   it('defines right number of repeating jobs', function () {
-    scheduledJobs.length.should.equal(13);
-    scheduledJobs.should.containEql({
+    expect(scheduledJobs.length).toBe(13);
+    expect(scheduledJobs).toContainEqual({
       name: 'capture agenda storage',
       repeat: '0 3 * * *',
     });
   });
 
   it('starts Agenda before scheduling recurring jobs', function () {
-    startStub.calledBefore(everyStub).should.equal(true);
+    expect(startStub.calledBefore(everyStub)).toBe(true);
   });
 
   it('drains running jobs before stopping on a worker signal', async function () {
     const exit = sinon.stub(process, 'exit').returns(undefined as never);
     await worker.gracefulExit();
 
-    drainStub.calledOnceWithExactly(30_000).should.equal(true);
-    stopStub.calledOnce.should.equal(true);
-    exit.calledOnceWithExactly(0).should.equal(true);
+    expect(drainStub.calledOnceWithExactly(30_000)).toBe(true);
+    expect(stopStub.calledOnce).toBe(true);
+    expect(exit.calledOnceWithExactly(0)).toBe(true);
   });
 
   it('exits unsuccessfully when graceful worker shutdown times out', async function () {
@@ -191,12 +191,15 @@ describe('Worker tests', function () {
     const exit = sinon.stub(process, 'exit').returns(undefined as never);
     await worker.gracefulExit();
 
-    drainStub.calledOnceWithExactly(30_000).should.equal(true);
-    stopStub.calledOnce.should.equal(true);
-    error
-      .calledWith('[Worker] Agenda drain timed out with %d running job(s).', 1)
-      .should.equal(true);
-    exit.calledOnceWithExactly(1).should.equal(true);
+    expect(drainStub.calledOnceWithExactly(30_000)).toBe(true);
+    expect(stopStub.calledOnce).toBe(true);
+    expect(
+      error.calledWith(
+        '[Worker] Agenda drain timed out with %d running job(s).',
+        1,
+      ),
+    ).toBe(true);
+    expect(exit.calledOnceWithExactly(1)).toBe(true);
   });
 
   it('reports recurring scheduling failures during worker startup', async function () {
@@ -215,55 +218,53 @@ describe('Worker tests', function () {
           })
           .catch(function () {});
       });
-      startStub.calledTwice.should.equal(true);
+      expect(startStub.calledTwice).toBe(true);
     } finally {
       worker.removeExitListeners();
     }
   });
 
   it('keeps worker registrations in their original order', function () {
-    definedJobs
-      .map(job => job.name)
-      .should.deepEqual([
-        'prune agenda delivery jobs',
-        'capture agenda storage',
-        'send email',
-        'send deployment notification email',
-        'deliver signup reminder',
-        'recover interrupted email delivery',
-        'send Android message notification',
-        'send Android test notification',
-        'queue unread message digests',
-        'check unread messages',
-        'daily statistics',
-        'send signup reminders',
-        'reactivate hosts',
-        'welcome sequence first',
-        'welcome sequence second',
-        'welcome sequence third',
-        'publish expired experiences',
-        'queue experience reply reminders',
-        'send experience reply reminder',
-        'send support message',
-        'poll support mailbox',
-        'recover support messages',
-      ]);
+    expect(definedJobs.map(job => job.name)).toEqual([
+      'prune agenda delivery jobs',
+      'capture agenda storage',
+      'send email',
+      'send deployment notification email',
+      'deliver signup reminder',
+      'recover interrupted email delivery',
+      'send Android message notification',
+      'send Android test notification',
+      'queue unread message digests',
+      'check unread messages',
+      'daily statistics',
+      'send signup reminders',
+      'reactivate hosts',
+      'welcome sequence first',
+      'welcome sequence second',
+      'welcome sequence third',
+      'publish expired experiences',
+      'queue experience reply reminders',
+      'send experience reply reminder',
+      'send support message',
+      'poll support mailbox',
+      'recover support messages',
+    ]);
   });
 
   it('removes completed signup reminder deliveries', function () {
-    definedJobs
-      .find(job => job.name === 'deliver signup reminder')!
-      .options.should.deepEqual({
-        priority: 'high',
-        concurrency: 10,
-        removeOnComplete: true,
-      });
+    expect(
+      definedJobs.find(job => job.name === 'deliver signup reminder')!.options,
+    ).toEqual({
+      priority: 'high',
+      concurrency: 10,
+      removeOnComplete: true,
+    });
   });
 
   it('only schedules defined jobs', function () {
     const jobNames = definedJobs.map(job => job.name);
     scheduledJobs.forEach(function (job) {
-      job.name.should.be.oneOf(jobNames);
+      expect(job.name).toBeOneOf(jobNames);
     });
   });
 
@@ -276,9 +277,10 @@ describe('Worker tests', function () {
         publishExperiences: async () => ({}),
       },
     });
-    await registerWorkerJobs(
-      agenda as unknown as Agenda,
-    ).should.be.rejectedWith(
+    await expect(
+      registerWorkerJobs(agenda as unknown as Agenda),
+    ).rejects.toHaveProperty(
+      'message',
       'Agenda job "publish expired experiences" has no handler',
     );
   });
@@ -288,17 +290,19 @@ describe('Worker tests', function () {
       filter: { lockedAt: { $lte: Date }; lastFinishedAt: null },
       update: { $unset: Record<string, string>; $set: { nextRunAt: Date } },
     ) {
-      filter.lockedAt.$lte.should.be.instanceof(Date);
-      Math.abs(
-        filter.lockedAt.$lte.getTime() - (Date.now() - 10 * 60 * 1000),
-      ).should.be.below(1000);
-      filter.should.have.property('lastFinishedAt', null);
-      update.$unset.should.deepEqual({
+      expect(filter.lockedAt.$lte).toBeInstanceOf(Date);
+      expect(
+        Math.abs(
+          filter.lockedAt.$lte.getTime() - (Date.now() - 10 * 60 * 1000),
+        ),
+      ).toBeLessThan(1000);
+      expect(filter).toHaveProperty('lastFinishedAt', null);
+      expect(update.$unset).toEqual({
         lockedAt: '',
         lastModifiedBy: '',
         lastRunAt: '',
       });
-      update.$set.nextRunAt.should.be.instanceof(Date);
+      expect(update.$set.nextRunAt).toBeInstanceOf(Date);
       return Promise.resolve({ modifiedCount: 2 });
     });
     const close = sinon.stub().resolves();
@@ -308,7 +312,7 @@ describe('Worker tests', function () {
       db() {
         return {
           collection(name: string) {
-            name.should.equal('agendaJobs');
+            expect(name).toBe('agendaJobs');
             return { updateMany };
           },
         };
@@ -317,8 +321,8 @@ describe('Worker tests', function () {
 
     worker.unlockAgendaJobs(function (err?: Error) {
       if (err) return done(err);
-      updateMany.calledOnce.should.equal(true);
-      close.calledOnce.should.equal(true);
+      expect(updateMany.calledOnce).toBe(true);
+      expect(close.calledOnce).toBe(true);
       done();
     });
   });
@@ -330,7 +334,7 @@ describe('Worker tests', function () {
 
     worker.unlockAgendaJobs(function (err?: Error) {
       if (!err) return done(new Error('Expected the connection error'));
-      err.should.equal(connectionError);
+      expect(err).toBe(connectionError);
       done();
     });
   });
@@ -356,8 +360,8 @@ describe('Worker tests', function () {
 
     worker.unlockAgendaJobs(function (err?: Error) {
       if (!err) return done(new Error('Expected the update error'));
-      err.should.equal(updateError);
-      close.calledOnce.should.equal(true);
+      expect(err).toBe(updateError);
+      expect(close.calledOnce).toBe(true);
       done();
     });
   });

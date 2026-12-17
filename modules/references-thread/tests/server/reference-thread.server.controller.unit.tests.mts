@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import referenceController from './../../server/controllers/reference-thread.server.controller.mts';
@@ -20,8 +21,6 @@ import type {
 /**
  * Unit tests for reference-thread controller guard and validation branches.
  */
-
-import 'should';
 
 const ReferenceThread = mongoose.model<
   ReferenceThreadRecord,
@@ -166,7 +165,7 @@ describe('Reference thread controller unit tests', () => {
       const res = deferredResponse();
       controller.readReferenceThread({}, res);
       await res.waitForResponse();
-      responseBody(res).should.eql({});
+      expect(responseBody(res)).toEqual({});
     });
   });
 
@@ -180,7 +179,7 @@ describe('Reference thread controller unit tests', () => {
         new mongoose.Types.ObjectId().toString(),
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('responds with 400 for an invalid id', async () => {
@@ -190,7 +189,7 @@ describe('Reference thread controller unit tests', () => {
       const res = deferredResponse();
       controller.readReferenceThreadById({ user }, res, () => {}, 'bad-id');
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('calls next when a reference thread exists', async () => {
@@ -225,11 +224,11 @@ describe('Reference thread controller unit tests', () => {
         );
       });
 
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
       if (!req.referenceThread) {
         throw new Error('Expected the controller to attach a reference thread');
       }
-      req.referenceThread._id.toString().should.equal(thread._id.toString());
+      expect(req.referenceThread._id.toString()).toBe(thread._id.toString());
     });
 
     it('responds with 404 and allowCreatingReference when messaging is allowed', async () => {
@@ -246,8 +245,8 @@ describe('Reference thread controller unit tests', () => {
         other._id.toString(),
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(404);
-      responseBody(res).allowCreatingReference!.should.be.true();
+      expect(res.statusCode).toBe(404);
+      expect(responseBody(res).allowCreatingReference!).toBe(true);
     });
 
     it('does not allow creating a reference when the other person has not messaged you', async () => {
@@ -266,8 +265,8 @@ describe('Reference thread controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(404);
-      responseBody(res).should.eql({
+      expect(res.statusCode).toBe(404);
+      expect(responseBody(res)).toEqual({
         message: 'Not found.',
         allowCreatingReference: false,
       });
@@ -318,8 +317,8 @@ describe('Reference thread controller unit tests', () => {
 
       if (!(nextArg instanceof Error))
         throw new Error('Expected a callback error');
-      nextArg.should.be.Error();
-      nextArg.message.should.equal('message lookup failed');
+      expect(nextArg).toBeInstanceOf(Error);
+      expect(nextArg.message).toBe('message lookup failed');
     });
   });
 
@@ -328,7 +327,7 @@ describe('Reference thread controller unit tests', () => {
       const res = deferredResponse();
       controller.createReferenceThread({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('rejects an invalid userTo id', async () => {
@@ -341,8 +340,8 @@ describe('Reference thread controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      responseBody(res).message!.should.equal('Cannot interpret id.');
+      expect(res.statusCode).toBe(400);
+      expect(responseBody(res).message!).toBe('Cannot interpret id.');
     });
 
     it('rejects references for non-existing threads', async () => {
@@ -358,8 +357,8 @@ describe('Reference thread controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      responseBody(res).message!.should.equal('Thread does not exist.');
+      expect(res.statusCode).toBe(400);
+      expect(responseBody(res).message!).toBe('Thread does not exist.');
     });
 
     it('rejects references when the user is not in the thread', async () => {
@@ -400,8 +399,8 @@ describe('Reference thread controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
-      responseBody(res).message!.should.equal('Forbidden.');
+      expect(res.statusCode).toBe(403);
+      expect(responseBody(res).message!).toBe('Forbidden.');
     });
 
     it('rejects references when the other person has not messaged you', async () => {
@@ -433,11 +432,11 @@ describe('Reference thread controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
-      responseBody(res).message!.should.equal(
+      expect(res.statusCode).toBe(403);
+      expect(responseBody(res).message!).toBe(
         'Referenced person has not sent messages to you.',
       );
-      logged.should.eql([
+      expect(logged).toEqual([
         {
           level: 'error',
           message: 'Thread reference: Not allowed per message rules. #158472',
@@ -469,17 +468,17 @@ describe('Reference thread controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(403);
-      responseBody(res).message!.should.equal(
+      expect(res.statusCode).toBe(403);
+      expect(responseBody(res).message!).toBe(
         'Referenced person has not sent messages to you.',
       );
-      logged.length.should.equal(1);
-      logged[0].level.should.equal('error');
-      logged[0].message.should.equal(
+      expect(logged.length).toBe(1);
+      expect(logged[0].level).toBe('error');
+      expect(logged[0].message).toBe(
         'Thread reference: Not allowed per message rules. #158472',
       );
       const detail = logged[0].detail as { error: Error };
-      detail.error.message.should.equal('message lookup failed');
+      expect(detail.error.message).toBe('message lookup failed');
     });
 
     it('rejects references when the referenced user disappears after lookup', async () => {
@@ -505,8 +504,8 @@ describe('Reference thread controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      responseBody(res).message!.should.be.a.String();
+      expect(res.statusCode).toBe(400);
+      expect(responseBody(res).message!).toBeTypeOf('string');
     });
 
     it('rejects references from unpublished users without creating anything', async () => {
@@ -525,9 +524,9 @@ describe('Reference thread controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(403);
-      responseBody(res).message!.should.equal('Forbidden.');
-      (await ReferenceThread.countDocuments()).should.equal(0);
+      expect(res.statusCode).toBe(403);
+      expect(responseBody(res).message!).toBe('Forbidden.');
+      expect(await ReferenceThread.countDocuments()).toBe(0);
     });
 
     it('treats a thread query without exec as a missing thread when it resolves empty', async () => {
@@ -551,8 +550,8 @@ describe('Reference thread controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(400);
-      responseBody(res).message!.should.equal('Thread does not exist.');
+      expect(res.statusCode).toBe(400);
+      expect(responseBody(res).message!).toBe('Thread does not exist.');
     });
 
     it('accepts a message lookup that resolves without a query object', async () => {
@@ -580,8 +579,8 @@ describe('Reference thread controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      responseBody(res).userTo!.toString().should.equal(other._id.toString());
+      expect(res.statusCode).toBe(200);
+      expect(responseBody(res).userTo!.toString()).toBe(other._id.toString());
     });
 
     it('reports the genders of both people in the thread reference stat', async () => {
@@ -605,8 +604,8 @@ describe('Reference thread controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      stat.calledOnce.should.be.true();
-      stat.firstCall.args[0].should.eql({
+      expect(stat.calledOnce).toBe(true);
+      expect(stat.firstCall.args[0]).toEqual({
         namespace: 'threadReference',
         counts: { count: 1 },
         tags: {
@@ -636,8 +635,8 @@ describe('Reference thread controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      stat.calledOnce.should.be.true();
-      stat.firstCall.args[0].should.eql({
+      expect(stat.calledOnce).toBe(true);
+      expect(stat.firstCall.args[0]).toEqual({
         namespace: 'threadReference',
         counts: { count: 1 },
         tags: {
@@ -675,21 +674,21 @@ describe('Reference thread controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      responseBody(res)
-        .userFrom!.toString()
-        .should.equal(author._id.toString());
-      responseBody(res).userTo!.toString().should.equal(other._id.toString());
-      responseBody(res).reference!.should.equal('yes');
+      expect(responseBody(res).userFrom!.toString()).toBe(
+        author._id.toString(),
+      );
+      expect(responseBody(res).userTo!.toString()).toBe(other._id.toString());
+      expect(responseBody(res).reference!).toBe('yes');
 
       const saved = await ReferenceThread.findOne({
         userFrom: author._id,
         userTo: other._id,
       });
       if (!saved) throw new Error('Expected a saved reference');
-      saved.reference.should.equal('yes');
-      saved._id.equals(suppliedId).should.be.false();
+      expect(saved.reference).toBe('yes');
+      expect(saved._id.equals(suppliedId)).toBe(false);
       if (!saved.created) throw new Error('Expected created timestamp');
-      (saved.created.getTime() >= createdBefore).should.be.true();
+      expect(saved.created.getTime() >= createdBefore).toBe(true);
     });
   });
 });

@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   ContactModel,
   ContactRecord,
@@ -14,7 +15,6 @@ import type {
   UserModel,
   UserRecord,
 } from '../../../../testutils/server/model-contracts.mts';
-import should from 'should';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
@@ -90,15 +90,12 @@ describe('Tribe CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         tribe
           .save()
           .then(() => {
-            should.not.exist(null);
             tribeNonPublic
               .save()
               .then(() => {
-                should.not.exist(null);
                 done(null);
               })
               .catch(done);
@@ -190,26 +187,26 @@ describe('Tribe CRUD tests', function () {
 
     const detail = `/api/tribes/${tribe.slug}`;
     const guest = await request(app).get(detail).expect(200);
-    guest.headers['cache-control'].should.equal('private, no-store');
-    should.not.exist(guest.body.organiserIds);
-    should.not.exist(guest.body.organisers);
+    expect(guest.headers['cache-control']).toBe('private, no-store');
+    expect(guest.body.organiserIds).not.to.exist;
+    expect(guest.body.organisers).not.to.exist;
 
     await utils.signIn(credentials, agent);
     const member = await agent.get(detail).expect(200);
-    member.headers['cache-control'].should.equal('private, no-store');
-    should.not.exist(member.body.organiserIds);
-    member.body.organisers.should.deepEqual([
+    expect(member.headers['cache-control']).toBe('private, no-store');
+    expect(member.body.organiserIds).not.to.exist;
+    expect(member.body.organisers).toEqual([
       { username: 'renamedorganiser', displayName: visible.displayName },
     ]);
     const catalogue = await agent.get('/api/tribes').expect(200);
-    should.not.exist(catalogue.body[0].organiserIds);
-    should.not.exist(catalogue.body[0].organisers);
+    expect(catalogue.body[0].organiserIds).not.to.exist;
+    expect(catalogue.body[0].organisers).not.to.exist;
     const joined = await agent
       .post(`/api/users/memberships/${tribe._id}`)
       .send({})
       .expect(200);
-    should.not.exist(joined.body.tribe.organiserIds);
-    should.not.exist(joined.body.tribe.organisers);
+    expect(joined.body.tribe.organiserIds).not.to.exist;
+    expect(joined.body.tribe.organisers).not.to.exist;
   });
 
   it('allows current organisers to edit only their visible circle details', async () => {
@@ -222,7 +219,7 @@ describe('Tribe CRUD tests', function () {
     await request(app).patch(path).send(details).expect(403);
     await utils.signIn(credentials, agent);
     await agent.patch(path).send(details).expect(403);
-    should.not.exist((await agent.get(path).expect(200)).body.canEdit);
+    expect((await agent.get(path).expect(200)).body.canEdit).not.to.exist;
 
     const previousModified = new Date(0);
     await Tribe.updateOne(
@@ -245,17 +242,17 @@ describe('Tribe CRUD tests', function () {
       .send(details)
       .expect(403);
     const detail = await agent.get(path).expect(200);
-    detail.body.canEdit.should.equal(true);
-    should.not.exist(detail.body.organiserIds);
-    should.not.exist((await request(app).get(path).expect(200)).body.canEdit);
-    should.not.exist(
-      (await agent.get('/api/tribes').expect(200)).body[0].canEdit,
-    );
+    expect(detail.body.canEdit).toBe(true);
+    expect(detail.body.organiserIds).not.to.exist;
+    expect((await request(app).get(path).expect(200)).body.canEdit).not.to
+      .exist;
+    expect((await agent.get('/api/tribes').expect(200)).body[0].canEdit).not.to
+      .exist;
 
     await User.updateOne({ _id: user._id }, { public: false });
     const privateViewer = await agent.get(path).expect(200);
-    privateViewer.body.canEdit.should.equal(true);
-    should.not.exist(privateViewer.body.organisers);
+    expect(privateViewer.body.canEdit).toBe(true);
+    expect(privateViewer.body.organisers).not.to.exist;
     await User.updateOne({ _id: user._id }, { public: true });
 
     await agent.patch(path).set('X-Trustroots-Request', '1').expect(400);
@@ -263,7 +260,7 @@ describe('Tribe CRUD tests', function () {
       .patch(path)
       .send({ label: tribeNonPublic.label })
       .expect(400);
-    duplicate.body.message.should.equal('Tribe exists already.');
+    expect(duplicate.body.message).toBe('Tribe exists already.');
 
     for (const invalid of [
       {},
@@ -287,43 +284,45 @@ describe('Tribe CRUD tests', function () {
         slug: 'changed',
       })
       .expect(200);
-    saved.headers['cache-control'].should.equal('private, no-store');
-    saved.body.label.should.equal(details.label);
-    saved.body.description.should.equal('<b>Visit example.org</b>');
-    saved.body.slug.should.equal(tribe.slug);
-    saved.body.count.should.equal(tribe.count);
-    should.not.exist(saved.body.organiserIds);
+    expect(saved.headers['cache-control']).toBe('private, no-store');
+    expect(saved.body.label).toBe(details.label);
+    expect(saved.body.description).toBe('<b>Visit example.org</b>');
+    expect(saved.body.slug).toBe(tribe.slug);
+    expect(saved.body.count).toBe(tribe.count);
+    expect(saved.body.organiserIds).not.to.exist;
     const persisted = await Tribe.findById(tribe._id).orFail().exec();
-    persisted.modified!.getTime().should.be.above(previousModified.getTime());
-    (await Tribe.findById(otherCircle._id).orFail().exec()).label.should.equal(
+    expect(persisted.modified!.getTime()).toBeGreaterThan(
+      previousModified.getTime(),
+    );
+    expect((await Tribe.findById(otherCircle._id).orFail().exec()).label).toBe(
       otherCircle.label,
     );
-    (await agent.get(path).expect(200)).body.canEdit.should.equal(true);
+    expect((await agent.get(path).expect(200)).body.canEdit).toBe(true);
     const newDescription = 'x'.repeat(4000);
     const descriptionOnly = await agent
       .patch(path)
       .send({ description: newDescription })
       .expect(200);
-    descriptionOnly.body.label.should.equal(details.label);
-    descriptionOnly.body.description.should.equal(newDescription);
+    expect(descriptionOnly.body.label).toBe(details.label);
+    expect(descriptionOnly.body.description).toBe(newDescription);
 
     const labelOnly = await agent
       .patch(path)
       .send({ label: 'Example reading club' })
       .expect(200);
-    labelOnly.body.label.should.equal('Example reading club');
-    labelOnly.body.description.should.equal(newDescription);
+    expect(labelOnly.body.label).toBe('Example reading club');
+    expect(labelOnly.body.description).toBe(newDescription);
 
     await User.updateOne({ _id: user._id }, { roles: ['user', 'shadowban'] });
     await agent.patch(path).send(details).expect(403);
-    should.not.exist((await agent.get(path).expect(200)).body.canEdit);
+    expect((await agent.get(path).expect(200)).body.canEdit).not.to.exist;
     await User.updateOne({ _id: user._id }, { roles: ['user'] });
 
     await Tribe.updateOne({ _id: tribe._id }, { organiserIds: [] });
     await agent.patch(path).send(details).expect(403);
     const afterRevocation = await agent.get(path).expect(200);
-    should.not.exist(afterRevocation.body.canEdit);
-    afterRevocation.body.description.should.equal(
+    expect(afterRevocation.body.canEdit).not.to.exist;
+    expect(afterRevocation.body.description).toBe(
       descriptionOnly.body.description,
     );
   });
@@ -337,7 +336,7 @@ describe('Tribe CRUD tests', function () {
     const catalogue = await agent.get('/api/tribes').expect(200);
     const detail = await agent.get(`/api/tribes/${tribe.slug}`).expect(200);
     for (const circle of [catalogue.body[0], detail.body]) {
-      circle.description.should.equal(
+      expect(circle.description).toBe(
         '<p>Sample <b>formatted</b> <a href="https://example.org/">linked</a> text</p>',
       );
     }
@@ -351,9 +350,9 @@ describe('Tribe CRUD tests', function () {
         '/api/tribes?limit=1&filter[label]=sample&filter[constructor][label]=unused',
       )
       .expect(200);
-    response.headers.link.should.containEql('rel="next"');
-    response.headers.link.should.not.containEql('constructor');
-    response.body.should.have.length(1);
+    expect(response.headers.link).toContain('rel="next"');
+    expect(response.headers.link).not.toContain('constructor');
+    expect(response.body).toHaveLength(1);
   });
   it('lists only recent, visible members of circles the viewer joined', async () => {
     user.member!.push({ tribe: tribe._id });
@@ -428,25 +427,28 @@ describe('Tribe CRUD tests', function () {
     const response = await agent
       .get(`/api/tribes/${tribe.slug}/members`)
       .expect(200);
-    response.body.contacts
-      .map((member: { username: string }) => member.username)
-      .should.deepEqual(['circlecontact', 'oldmember']);
-    response.body.recommenders
-      .map((member: { username: string }) => member.username)
-      .should.deepEqual(['circlerecommender']);
-    response.body.active
-      .map((member: { username: string }) => member.username)
-      .should.deepEqual(['activemember']);
-    response.body.active[0].should.have.properties([
-      '_id',
-      'username',
-      'displayName',
-    ]);
-    response.body.contacts[0].hosting.should.equal(true);
-    response.body.contacts[0].activity.should.equal('today');
-    response.body.contacts[1].activity.should.equal('older');
-    should.not.exist(response.body.contacts[0].locationFuzzy);
-    should.not.exist(response.body.active[0].seen);
+    expect(
+      response.body.contacts.map(
+        (member: { username: string }) => member.username,
+      ),
+    ).toEqual(['circlecontact', 'oldmember']);
+    expect(
+      response.body.recommenders.map(
+        (member: { username: string }) => member.username,
+      ),
+    ).toEqual(['circlerecommender']);
+    expect(
+      response.body.active.map(
+        (member: { username: string }) => member.username,
+      ),
+    ).toEqual(['activemember']);
+    for (const key of ['_id', 'username', 'displayName'])
+      expect(response.body.active[0]).toHaveProperty(key);
+    expect(response.body.contacts[0].hosting).toBe(true);
+    expect(response.body.contacts[0].activity).toBe('today');
+    expect(response.body.contacts[1].activity).toBe('older');
+    expect(response.body.contacts[0].locationFuzzy).not.to.exist;
+    expect(response.body.active[0].seen).not.to.exist;
   });
   it('lists recent connections separately from visible hosting and meeting connections', async () => {
     await agent.get('/api/tribes/discovery/connections').expect(403);
@@ -561,19 +563,21 @@ describe('Tribe CRUD tests', function () {
     const response = await agent
       .get('/api/tribes/discovery/connections')
       .expect(200);
-    response.headers['cache-control'].should.equal('private, no-store');
-    response.body.recent
-      .map(({ username, activity }: { username: string; activity: string }) => [
-        username,
-        activity,
-      ])
-      .should.deepEqual([
-        ['recentcontact', 'week'],
-        ['restrictedhost', 'month'],
-        ...otherContacts.slice(0, 7).map(({ username }) => [username, 'month']),
-      ]);
-    should.not.exist(response.body.recent[0].seen);
-    response.body.hosts.should.deepEqual([
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(
+      response.body.recent.map(
+        ({ username, activity }: { username: string; activity: string }) => [
+          username,
+          activity,
+        ],
+      ),
+    ).toEqual([
+      ['recentcontact', 'week'],
+      ['restrictedhost', 'month'],
+      ...otherContacts.slice(0, 7).map(({ username }) => [username, 'month']),
+    ]);
+    expect(response.body.recent[0].seen).not.to.exist;
+    expect(response.body.hosts).toEqual([
       {
         _id: olderHost._id.toString(),
         username: olderHost.username,
@@ -581,7 +585,7 @@ describe('Tribe CRUD tests', function () {
         location: approximate,
       },
     ]);
-    response.body.meetings.should.deepEqual([
+    expect(response.body.meetings).toEqual([
       {
         _id: meeting._id.toString(),
         username: meeting.username,
@@ -640,9 +644,11 @@ describe('Tribe CRUD tests', function () {
     const response = await agent
       .get(`/api/tribes/${tribe.slug}/members`)
       .expect(200);
-    response.body.contacts
-      .map((member: { username: string }) => member.username)
-      .should.deepEqual(['eligiblecontact']);
+    expect(
+      response.body.contacts.map(
+        (member: { username: string }) => member.username,
+      ),
+    ).toEqual(['eligiblecontact']);
   });
 
   const circleFixture = (
@@ -683,7 +689,7 @@ describe('Tribe CRUD tests', function () {
     const response = await agent
       .get(`/api/tribes/${tribe.slug}/members`)
       .expect(200);
-    usernames(response.body.contacts).should.deepEqual([
+    expect(usernames(response.body.contacts)).toEqual([
       'fromviewer',
       'toviewer',
     ]);
@@ -739,7 +745,7 @@ describe('Tribe CRUD tests', function () {
     const response = await agent
       .get(`/api/tribes/${tribe.slug}/members`)
       .expect(200);
-    usernames(response.body.recommenders).should.deepEqual(['newer', 'older']);
+    expect(usernames(response.body.recommenders)).toEqual(['newer', 'older']);
   });
 
   it('limits active members to the eight most recently seen', async () => {
@@ -758,7 +764,7 @@ describe('Tribe CRUD tests', function () {
     const response = await agent
       .get(`/api/tribes/${tribe.slug}/members`)
       .expect(200);
-    usernames(response.body.active).should.deepEqual([
+    expect(usernames(response.body.active)).toEqual([
       'active8',
       'active7',
       'active6',
@@ -773,7 +779,7 @@ describe('Tribe CRUD tests', function () {
   it('does not serve non-public circles by slug', async () => {
     await agent.post('/api/auth/signin').send(credentials).expect(200);
     const response = await agent.get(`/api/tribes/${tribeNonPublic.slug}`);
-    response.body.should.not.have.property('label');
+    expect(response.body).not.toHaveProperty('label');
   });
 
   it('requires circle membership to list active members', async () => {
@@ -793,25 +799,25 @@ describe('Tribe CRUD tests', function () {
           .get('/api/tribes')
           .expect(200)
           .end(function (tribesReadErr, tribesReadRes) {
-            tribesReadRes.body.should.have.length(1);
-            tribesReadRes.body[0].label.should.equal('Awesome Tribe');
-            tribesReadRes.body[0].slug.should.equal('awesome-tribe');
-            tribesReadRes.body[0].description.should.equal(_tribe.description);
-            tribesReadRes.body[0].attribution.should.equal(_tribe.attribution);
-            tribesReadRes.body[0].attribution_url.should.equal(
+            expect(tribesReadRes.body).toHaveLength(1);
+            expect(tribesReadRes.body[0].label).toBe('Awesome Tribe');
+            expect(tribesReadRes.body[0].slug).toBe('awesome-tribe');
+            expect(tribesReadRes.body[0].description).toBe(_tribe.description);
+            expect(tribesReadRes.body[0].attribution).toBe(_tribe.attribution);
+            expect(tribesReadRes.body[0].attribution_url).toBe(
               _tribe.attribution_url,
             );
-            tribesReadRes.body[0].new.should.equal(true); // Virtual field
-            tribesReadRes.body[0].count.should.eql(0);
-            should.exist(tribesReadRes.body[0].created);
-            should.exist(tribesReadRes.body[0]._id);
+            expect(tribesReadRes.body[0].new).toBe(true); // Virtual field
+            expect(tribesReadRes.body[0].count).toEqual(0);
+            expect(tribesReadRes.body[0].created).to.exist;
+            expect(tribesReadRes.body[0]._id).to.exist;
             // `color` and `image` are published only for tribes
-            should.exist(tribesReadRes.body[0].color);
-            tribesReadRes.body[0].image.should.equal(_tribe.image);
+            expect(tribesReadRes.body[0].color).to.exist;
+            expect(tribesReadRes.body[0].image).toBe(_tribe.image);
             // These are at the model, but aren't exposed
-            should.not.exist(tribesReadRes.body[0].synonyms);
-            should.not.exist(tribesReadRes.body[0].labelHistory);
-            should.not.exist(tribesReadRes.body[0].slugHistory);
+            expect(tribesReadRes.body[0].synonyms).not.to.exist;
+            expect(tribesReadRes.body[0].labelHistory).not.to.exist;
+            expect(tribesReadRes.body[0].slugHistory).not.to.exist;
             // Call the assertion callback
             return done(tribesReadErr);
           });
@@ -825,36 +831,32 @@ describe('Tribe CRUD tests', function () {
     tribe1
       .save()
       .then(() => {
-        should.not.exist(null);
         const tribe2 = new Tribe(_tribe);
         tribe2.label = 'Tribe 2';
         tribe2.count = 40;
         tribe2
           .save()
           .then(() => {
-            should.not.exist(null);
             const tribe3 = new Tribe(_tribe);
             tribe3.label = 'Tribe 3';
             tribe3.count = 30;
             tribe3
               .save()
               .then(() => {
-                should.not.exist(null);
                 const tribe4 = new Tribe(_tribe);
                 tribe4.label = 'Tribe 4';
                 tribe4.count = 20;
                 tribe4
                   .save()
                   .then(() => {
-                    should.not.exist(null);
                     // Read tribes
                     agent
                       .get('/api/tribes?limit=2') // defaults to `&page=1`
                       .expect(200)
                       .end(function (tribesReadErr, tribesReadRes) {
-                        tribesReadRes.body.should.have.length(2);
-                        tribesReadRes.body[0].label.should.equal('Tribe 1');
-                        tribesReadRes.body[1].label.should.equal('Tribe 2');
+                        expect(tribesReadRes.body).toHaveLength(2);
+                        expect(tribesReadRes.body[0].label).toBe('Tribe 1');
+                        expect(tribesReadRes.body[1].label).toBe('Tribe 2');
                         // Call the assertion callback
                         return done(tribesReadErr);
                       });
@@ -875,36 +877,32 @@ describe('Tribe CRUD tests', function () {
     tribe1
       .save()
       .then(() => {
-        should.not.exist(null);
         const tribe2 = new Tribe(_tribe);
         tribe2.label = 'Tribe 2';
         tribe2.count = 40;
         tribe2
           .save()
           .then(() => {
-            should.not.exist(null);
             const tribe3 = new Tribe(_tribe);
             tribe3.label = 'Tribe 3';
             tribe3.count = 30;
             tribe3
               .save()
               .then(() => {
-                should.not.exist(null);
                 const tribe4 = new Tribe(_tribe);
                 tribe4.label = 'Tribe 4';
                 tribe4.count = 20;
                 tribe4
                   .save()
                   .then(() => {
-                    should.not.exist(null);
                     // Read tribes
                     agent
                       .get('/api/tribes?limit=2&page=2')
                       .expect(200)
                       .end(function (tribesReadErr, tribesReadRes) {
-                        tribesReadRes.body.should.have.length(2);
-                        tribesReadRes.body[0].label.should.equal('Tribe 3');
-                        tribesReadRes.body[1].label.should.equal('Tribe 4');
+                        expect(tribesReadRes.body).toHaveLength(2);
+                        expect(tribesReadRes.body[0].label).toBe('Tribe 3');
+                        expect(tribesReadRes.body[1].label).toBe('Tribe 4');
                         // Call the assertion callback
                         return done(tribesReadErr);
                       });

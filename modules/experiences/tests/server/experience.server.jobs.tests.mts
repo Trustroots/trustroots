@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   ExperienceDocument,
   ExperienceModel,
@@ -5,7 +6,6 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 import { milliseconds, type Duration } from 'date-fns';
 import mongoose from 'mongoose';
-import should from 'should';
 import sinon from 'sinon';
 import util from 'util';
 import config from './../../../../config/config.mts';
@@ -82,7 +82,7 @@ describe('Job: Set experience to public after a given period of time', () => {
     // count the experiences which are public
     const actualCount = await countPublicExperiences();
     // test
-    should(actualCount).eql(expectedCount);
+    expect(actualCount).toEqual(expectedCount);
   }
 
   it('non-public experiences older than a given period of time become public', async () => {

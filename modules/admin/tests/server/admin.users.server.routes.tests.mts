@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import sinon from 'sinon';
-import should from 'should';
 import express from './../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import files from '../../../core/server/services/file-removal.server.service.mts';
@@ -189,23 +189,23 @@ describe('Admin User CRUD tests', () => {
           })
           .expect(200);
         const { users } = body;
-        should(users.length).equal(2);
-        should(body.pagination.total).equal(2);
-        should(body.sort).deepEqual({
+        expect(users.length).toBe(2);
+        expect(body.pagination.total).toBe(2);
+        expect(body.sort).toEqual({
           column: 'username',
           direction: 'ascending',
         });
-        should.exist(users[0].created);
-        should.exist(users[1].created);
-        should(users[0].username).equal('useradmin');
-        should(users[1].username).equal('userregular');
+        expect(users[0].created).to.exist;
+        expect(users[1].created).to.exist;
+        expect(users[0].username).toBe('useradmin');
+        expect(users[1].username).toBe('userregular');
         users.forEach((user: AdminUserSummary) => {
           // These should have been removed
-          should.not.exist(user.password);
-          should.not.exist(user.salt);
+          expect(user.password).not.to.exist;
+          expect(user.salt).not.to.exist;
           // These should have been obfuscated
-          should(user.removeProfileToken).equal('(Hidden from admins.)');
-          should(user.resetPasswordToken).equal('(Hidden from admins.)');
+          expect(user.removeProfileToken).toBe('(Hidden from admins.)');
+          expect(user.resetPasswordToken).toBe('(Hidden from admins.)');
         });
       });
       it('should find by username', async () => {
@@ -216,8 +216,8 @@ describe('Admin User CRUD tests', () => {
             search: 'userregular',
           })
           .expect(200);
-        should(body.users.length).equal(1);
-        should(body.users[0].username).equal('userregular');
+        expect(body.users.length).toBe(1);
+        expect(body.users[0].username).toBe('userregular');
       });
       it('should sort matching users on the server', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -231,10 +231,10 @@ describe('Admin User CRUD tests', () => {
             },
           })
           .expect(200);
-        should(
+        expect(
           body.users.map((user: AdminUserSummary) => user.displayName),
-        ).deepEqual(['Full Name', 'Admin Name']);
-        should(body.sort).deepEqual({
+        ).toEqual(['Full Name', 'Admin Name']);
+        expect(body.sort).toEqual({
           column: 'displayName',
           direction: 'descending',
         });
@@ -247,8 +247,8 @@ describe('Admin User CRUD tests', () => {
             search: '  userregular  ',
           })
           .expect(200);
-        should(body.users.length).equal(1);
-        should(body.users[0].username).equal('userregular');
+        expect(body.users.length).toBe(1);
+        expect(body.users[0].username).toBe('userregular');
       });
       it('should ignore whitespace between search words', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -270,8 +270,8 @@ describe('Admin User CRUD tests', () => {
             search: 'spaceless member',
           })
           .expect(200);
-        should(body.users.length).equal(1);
-        should(body.users[0].username).equal('spacelessmember');
+        expect(body.users.length).toBe(1);
+        expect(body.users[0].username).toBe('spacelessmember');
       });
       it('should find by email', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -281,8 +281,8 @@ describe('Admin User CRUD tests', () => {
             search: 'regular@example.com',
           })
           .expect(200);
-        should(body.users.length).equal(1);
-        should(body.users[0].email).equal('regular@example.com');
+        expect(body.users.length).toBe(1);
+        expect(body.users[0].email).toBe('regular@example.com');
       });
     });
     it('non-admin users should not be allowed to delete users', async () => {
@@ -322,8 +322,8 @@ describe('Admin User CRUD tests', () => {
         .put('/api/admin/signup-review-rules')
         .send(payload)
         .expect(200);
-      saved.body.revision.should.equal(initial.body.revision + 1);
-      saved.body.rules.should.deepEqual([
+      expect(saved.body.revision).toBe(initial.body.revision + 1);
+      expect(saved.body.rules).toEqual([
         { kind: 'keyword', value: 'fictional phrase' },
         { kind: 'email', value: 'person@example.org' },
         { kind: 'domain', value: 'example.org' },
@@ -332,11 +332,11 @@ describe('Admin User CRUD tests', () => {
         .put('/api/admin/signup-review-rules')
         .send(payload)
         .expect(409);
-      (
+      expect(
         await AuditLog.countDocuments({
           route: '/api/admin/signup-review-rules',
-        })
-      ).should.equal(1);
+        }),
+      ).toBe(1);
     });
     it('requires explicit confirmation to clear every signup review rule', async () => {
       await utils.signIn(credentialsAdmin, agent);
@@ -345,27 +345,26 @@ describe('Admin User CRUD tests', () => {
         .expect(200);
       const empty = { revision: initial.body.revision, rules: [] };
       await agent.put('/api/admin/signup-review-rules').send(empty).expect(400);
-      should.equal(
-        await SignupReviewRules.findById('signup-review').lean(),
+      expect(await SignupReviewRules.findById('signup-review').lean()).toBe(
         null,
       );
-      (
+      expect(
         await AuditLog.countDocuments({
           route: '/api/admin/signup-review-rules',
-        })
-      ).should.equal(0);
+        }),
+      ).toBe(0);
 
       const cleared = await agent
         .put('/api/admin/signup-review-rules')
         .send({ ...empty, confirmEmpty: true })
         .expect(200);
-      cleared.body.rules.should.deepEqual([]);
+      expect(cleared.body.rules).toEqual([]);
       const audit = await AuditLog.findOne({
         route: '/api/admin/signup-review-rules',
       }).lean();
-      should.exist(audit);
-      audit?.body?.confirmEmpty!.should.equal(true);
-      audit?.body?.rules!.should.deepEqual([]);
+      expect(audit).to.exist;
+      expect(audit?.body?.confirmEmpty).toBe(true);
+      expect(audit?.body?.rules).toEqual([]);
     });
     it('rejects invalid rules, fails closed on an update race, and does not update when audit logging fails', async () => {
       await utils.signIn(credentialsAdmin, agent);
@@ -399,8 +398,7 @@ describe('Admin User CRUD tests', () => {
       } finally {
         sinon.restore();
       }
-      should.equal(
-        await SignupReviewRules.findById('signup-review').lean(),
+      expect(await SignupReviewRules.findById('signup-review').lean()).toBe(
         null,
       );
 
@@ -455,10 +453,10 @@ describe('Admin User CRUD tests', () => {
         ];
         for (const body of invalid)
           await agent.post('/api/admin/user/delete').send(body).expect(400);
-        should.exist(await User.findById(userRegularId));
-        (
-          await AuditLog.countDocuments({ route: '/api/admin/user/delete' })
-        ).should.equal(0);
+        expect(await User.findById(userRegularId)).to.exist;
+        expect(
+          await AuditLog.countDocuments({ route: '/api/admin/user/delete' }),
+        ).toBe(0);
       });
 
       it('deletes a suspended member after saving the reason and trimmed keywords to the audit log', async () => {
@@ -475,14 +473,14 @@ describe('Admin User CRUD tests', () => {
           })
           .expect(200);
 
-        should.not.exist(await User.findById(userRegularId));
+        expect(await User.findById(userRegularId)).not.to.exist;
         const audit = await AuditLog.findOne({
           route: '/api/admin/user/delete',
         }).lean();
-        should.exist(audit);
+        expect(audit).to.exist;
         if (!audit) throw new Error('Expected deletion audit record');
-        audit.body?.reason!.should.equal('repeated abuse');
-        audit.body?.keywords!.should.deepEqual(['abuse', 'repeat']);
+        expect(audit.body?.reason).toBe('repeated abuse');
+        expect(audit.body?.keywords).toEqual(['abuse', 'repeat']);
       });
 
       it('protects the acting administrator, other administrators, active users, and missing members', async () => {
@@ -533,7 +531,7 @@ describe('Admin User CRUD tests', () => {
               reason: 'reviewed',
             })
             .expect(500);
-          should.exist(await User.findById(userRegularId));
+          expect(await User.findById(userRegularId)).to.exist;
         } finally {
           sinon.restore();
         }
@@ -553,10 +551,10 @@ describe('Admin User CRUD tests', () => {
               reason: 'reviewed',
             })
             .expect(500);
-          should.exist(await User.findById(userRegularId));
-          (
-            await AuditLog.countDocuments({ route: '/api/admin/user/delete' })
-          ).should.equal(1);
+          expect(await User.findById(userRegularId)).to.exist;
+          expect(
+            await AuditLog.countDocuments({ route: '/api/admin/user/delete' }),
+          ).toBe(1);
         } finally {
           sinon.restore();
         }
@@ -574,9 +572,9 @@ describe('Admin User CRUD tests', () => {
               reason: 'reviewed',
             })
             .expect(500);
-          (
-            await AuditLog.countDocuments({ route: '/api/admin/user/delete' })
-          ).should.equal(0);
+          expect(
+            await AuditLog.countDocuments({ route: '/api/admin/user/delete' }),
+          ).toBe(0);
         } finally {
           sinon.restore();
         }
@@ -631,8 +629,8 @@ describe('Admin User CRUD tests', () => {
               reason: 'reviewed',
             })
             .expect(200);
-          should.not.exist(await User.findById(userRegularId));
-          should(body.cleanupIncomplete).equal(true);
+          expect(await User.findById(userRegularId)).not.to.exist;
+          expect(body.cleanupIncomplete).toBe(true);
           sinon.assert.calledOnce(offerCleanup);
           sinon.assert.calledOnce(contactCleanup);
           sinon.assert.calledOnce(messageCleanup);
@@ -661,17 +659,17 @@ describe('Admin User CRUD tests', () => {
             role: 'admin',
           })
           .expect(200);
-        should(body.users.length).equal(1);
+        expect(body.users.length).toBe(1);
         const user = body.users[0];
-        should(user.username).equal('useradmin');
+        expect(user.username).toBe('useradmin');
 
         // These should have been removed
-        should.not.exist(user.password);
-        should.not.exist(user.salt);
+        expect(user.password).not.to.exist;
+        expect(user.salt).not.to.exist;
 
         // These should have been obfuscated
-        should(user.removeProfileToken).equal('(Hidden from admins.)');
-        should(user.resetPasswordToken).equal('(Hidden from admins.)');
+        expect(user.removeProfileToken).toBe('(Hidden from admins.)');
+        expect(user.resetPasswordToken).toBe('(Hidden from admins.)');
       });
       it('listing users by invalid role should not be possible', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -719,9 +717,9 @@ describe('Admin User CRUD tests', () => {
               'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
           })
           .expect(200);
-        body.users.should.have.length(1);
-        body.users[0].username.should.equal('userregular');
-        body.users[0].lastIpHash.should.equal(
+        expect(body.users).toHaveLength(1);
+        expect(body.users[0].username).toBe('userregular');
+        expect(body.users[0].lastIpHash).toBe(
           'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
         );
       });
@@ -734,7 +732,7 @@ describe('Admin User CRUD tests', () => {
               'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 198.51.100.10',
           })
           .expect(400);
-        body.message.should.equal('Invalid IP identifier.');
+        expect(body.message).toBe('Invalid IP identifier.');
       });
     });
     describe('Get user by ID', () => {
@@ -766,18 +764,18 @@ describe('Admin User CRUD tests', () => {
             id: userRegularId,
           })
           .expect(200);
-        should(body.profile.username).equal('userregular');
-        should(body.profile.emailToken).equal('test-token');
+        expect(body.profile.username).toBe('userregular');
+        expect(body.profile.emailToken).toBe('test-token');
 
         // These should have been removed
-        should.not.exist(body.profile.password);
-        should.not.exist(body.profile.salt);
-        should.not.exist(body.profile.lastIpAddress);
+        expect(body.profile.password).not.to.exist;
+        expect(body.profile.salt).not.to.exist;
+        expect(body.profile.lastIpAddress).not.to.exist;
 
         // These should have been obfuscated
-        should(body.profile.removeProfileToken).equal('(Hidden from admins.)');
-        should(body.profile.resetPasswordToken).equal('(Hidden from admins.)');
-        body.potentialMatches.should.deepEqual([]);
+        expect(body.profile.removeProfileToken).toBe('(Hidden from admins.)');
+        expect(body.profile.resetPasswordToken).toBe('(Hidden from admins.)');
+        expect(body.potentialMatches).toEqual([]);
       });
       it('returns 404 for an unknown username', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -807,8 +805,8 @@ describe('Admin User CRUD tests', () => {
             username: userRegular.username,
           })
           .expect(200);
-        body.profile._id.should.equal(userRegularId);
-        body.profile.username.should.equal('userregular');
+        expect(body.profile._id).toBe(userRegularId);
+        expect(body.profile.username).toBe('userregular');
       });
       it('shows bounded identity and acquisition-story leads for restricted members', async () => {
         userRegular.roles = ['user', 'shadowban'];
@@ -868,31 +866,31 @@ describe('Admin User CRUD tests', () => {
             id: userRegularId,
           })
           .expect(200);
-        body.potentialMatches.should.have.length(4);
+        expect(body.potentialMatches).toHaveLength(4);
         const usernameLead = body.potentialMatches.find(
           (user: PotentialAdminUser) => user.username === 'userregularcopy',
         );
-        should.exist(usernameLead);
-        usernameLead.matchReasons.should.containEql('Username identifier');
-        usernameLead.matchReasons.should.containEql('Email identifier');
+        expect(usernameLead).to.exist;
+        expect(usernameLead.matchReasons).toContain('Username identifier');
+        expect(usernameLead.matchReasons).toContain('Email identifier');
         const emailLead = body.potentialMatches.find(
           (user: PotentialAdminUser) => user.username === 'differentmember',
         );
-        should.exist(emailLead);
-        emailLead.matchReasons.should.deepEqual(['Email identifier']);
+        expect(emailLead).to.exist;
+        expect(emailLead.matchReasons).toEqual(['Email identifier']);
         const temporaryEmailLead = body.potentialMatches.find(
           (user: PotentialAdminUser) => user.username === 'anothermember',
         );
-        should.exist(temporaryEmailLead);
-        temporaryEmailLead.matchReasons.should.deepEqual([
+        expect(temporaryEmailLead).to.exist;
+        expect(temporaryEmailLead.matchReasons).toEqual([
           'Temporary email identifier',
         ]);
         const storyLead = body.potentialMatches.find(
           (user: PotentialAdminUser) => user.username === 'storymember',
         );
-        should.exist(storyLead);
-        storyLead.matchReasons.should.deepEqual(['Acquisition story']);
-        storyLead.acquisitionStory.should.match(/fictional travel club/i);
+        expect(storyLead).to.exist;
+        expect(storyLead.matchReasons).toEqual(['Acquisition story']);
+        expect(storyLead.acquisitionStory).toMatch(/fictional travel club/i);
       });
       it('missing id should return no users', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -902,7 +900,7 @@ describe('Admin User CRUD tests', () => {
             id: '',
           })
           .expect(400);
-        should(body.message).equal('Cannot interpret id.');
+        expect(body.message).toBe('Cannot interpret id.');
       });
       it('invalid id should return no users', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -912,7 +910,7 @@ describe('Admin User CRUD tests', () => {
             id: '123',
           })
           .expect(400);
-        should(body.message).equal('Cannot interpret id.');
+        expect(body.message).toBe('Cannot interpret id.');
       });
     });
     describe('Changing user roles', () => {
@@ -957,7 +955,7 @@ describe('Admin User CRUD tests', () => {
             role: 'moderator',
           })
           .expect(400);
-        should(body.message).equal('Invalid role.');
+        expect(body.message).toBe('Invalid role.');
       });
       it('admin users can remove a shadowban and see the moderation note', async () => {
         userRegular.roles = ['user', 'shadowban'];
@@ -974,11 +972,11 @@ describe('Admin User CRUD tests', () => {
         const updated = await User.findById(userRegularId).exec();
         if (!updated) throw new Error('Expected updated user');
         if (!updated.roles) throw new Error('Expected updated user roles');
-        updated.roles.should.deepEqual(['user']);
+        expect(updated.roles).toEqual(['user']);
         const { body } = await agent
           .get(`/api/admin/notes?userId=${userRegularId}`)
           .expect(200);
-        body[0].note.should.equal(
+        expect(body[0].note).toBe(
           '<p><b>Performed action:</b></p><p><i>User unshadowbanned.</i></p>',
         );
       });
@@ -991,7 +989,7 @@ describe('Admin User CRUD tests', () => {
             role: 'suspended',
           })
           .expect(400);
-        should(body.message).equal('Cannot interpret id.');
+        expect(body.message).toBe('Cannot interpret id.');
       });
       it('invalid role should not be change user roles', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -1002,7 +1000,7 @@ describe('Admin User CRUD tests', () => {
             role: 'fake',
           })
           .expect(400);
-        should(body.message).equal('Invalid role.');
+        expect(body.message).toBe('Invalid role.');
       });
       it('cannot change user role to admin', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -1013,7 +1011,7 @@ describe('Admin User CRUD tests', () => {
             role: 'admin',
           })
           .expect(400);
-        should(body.message).equal('Invalid role.');
+        expect(body.message).toBe('Invalid role.');
       });
       it('invalid id should not change user roles', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -1024,7 +1022,7 @@ describe('Admin User CRUD tests', () => {
             role: 'suspended',
           })
           .expect(400);
-        should(body.message).equal('Cannot interpret id.');
+        expect(body.message).toBe('Cannot interpret id.');
       });
       it(`changing role should show up as an admin note`, async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -1038,10 +1036,10 @@ describe('Admin User CRUD tests', () => {
         const { body } = await agent
           .get(`/api/admin/notes?userId=${userRegularId}`)
           .expect(200);
-        body[0].note.should.equal(
+        expect(body[0].note).toBe(
           '<p><b>Performed action:</b></p><p><i>User suspended.</i></p>',
         );
-        body[0].admin._id.should.equal(userAdminId);
+        expect(body[0].admin._id).toBe(userAdminId);
       });
     });
   });

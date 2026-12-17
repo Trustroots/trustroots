@@ -1,4 +1,4 @@
-import 'should';
+import { expect } from 'vitest';
 import policy from '../../server/policies/reference-thread.server.policy.mts';
 import {
   assertGrants,
@@ -37,8 +37,8 @@ describe('Reference thread policy unit tests', () => {
   });
 
   it('lets unpublished members read only the thread they wrote', () => {
-    decide(unpublishedRequest('GET', true)).permitted.should.be.true();
-    decide(unpublishedRequest('GET', false)).should.deepEqual({
+    expect(decide(unpublishedRequest('GET', true)).permitted).toBe(true);
+    expect(decide(unpublishedRequest('GET', false))).toEqual({
       permitted: false,
       statusCode: 403,
       body: { message: 'Forbidden.' },
@@ -46,7 +46,7 @@ describe('Reference thread policy unit tests', () => {
   });
 
   it('refuses unpublished members any write, even on their own thread', () => {
-    decide(unpublishedRequest('POST', true)).should.deepEqual({
+    expect(decide(unpublishedRequest('POST', true))).toEqual({
       permitted: false,
       statusCode: 403,
       body: { message: 'Forbidden.' },

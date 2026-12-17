@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import adminDashboard from './../../server/controllers/admin.dashboard.server.controller.mts';
@@ -11,8 +12,6 @@ import type {
   TestQuery,
   UserRecord,
 } from '../../../../testutils/server/model-contracts.mts';
-
-import 'should';
 
 const Experience: ExperienceModel =
   mongoose.model<ExperienceRecord>('Experience');
@@ -182,7 +181,7 @@ describe('Admin dashboard controller unit tests', () => {
     adminDashboard.getDashboard({}, res);
     const response = await res.waitForResponse();
 
-    response.body.should.deepEqual({
+    expect(response.body).toEqual({
       negativeExperiences: [negativeExperience],
       threadVotes: [threadVote],
       topMessengers: [
@@ -210,7 +209,7 @@ describe('Admin dashboard controller unit tests', () => {
     adminDashboard.getDashboard({}, res);
     const response = await res.waitForResponse();
 
-    response.body.should.deepEqual({
+    expect(response.body).toEqual({
       negativeExperiences: [],
       threadVotes: [],
       topMessengers: [],
@@ -230,7 +229,7 @@ describe('Admin dashboard controller unit tests', () => {
     adminDashboard.getDashboard({}, res);
     const response = await res.waitForResponse();
 
-    response.body.topMessengers.should.deepEqual([
+    expect(response.body.topMessengers).toEqual([
       { messageCount: 1, user: null },
       { messageCount: 2, user: { _id: missingMessengerId } },
     ]);
@@ -246,7 +245,7 @@ describe('Admin dashboard controller unit tests', () => {
     const response = await res.waitForResponse();
 
     sinon.assert.notCalled(findUsers);
-    response.body.topMessengers.should.deepEqual([
+    expect(response.body.topMessengers).toEqual([
       { messageCount: 3, user: null },
     ]);
   });
@@ -258,7 +257,7 @@ describe('Admin dashboard controller unit tests', () => {
     adminDashboard.getDashboard({}, res);
     const response = await res.waitForResponse();
 
-    response.statusCode.should.equal(400);
-    response.body.message.should.startWith('Snap! Something went wrong.');
+    expect(response.statusCode).toBe(400);
+    expect(response.body.message).toMatch(/^Snap! Something went wrong\./);
   });
 });

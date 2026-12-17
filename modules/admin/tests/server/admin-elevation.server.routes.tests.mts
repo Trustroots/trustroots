@@ -1,8 +1,8 @@
+import { expect } from 'vitest';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import sinon from 'sinon';
-import 'should';
 import config from '../../../../config/config.mts';
 import express from '../../../../config/lib/express.mts';
 import {
@@ -36,7 +36,7 @@ describe('Admin elevation route tests', () => {
 
   it('uses a half-hour default when no elevation lifetime is configured', () => {
     sinon.stub(config, 'adminElevation').value(undefined);
-    elevationLifetimeMs().should.equal(30 * 60 * 1000);
+    expect(elevationLifetimeMs()).toBe(30 * 60 * 1000);
   });
 
   it('expires elevation at the configured deadline', () => {
@@ -172,7 +172,7 @@ describe('Admin elevation route tests', () => {
     assert.match(dashboard.headers.vary, /\bCookie\b/);
 
     const session = await agent.get('/api/auth/session').expect(200);
-    session.body.userId.should.be.ok();
+    expect(session.body.userId).toBeTruthy();
   });
 
   it('uses recent MFA sign-in and renews expired admin access with a passkey', async () => {

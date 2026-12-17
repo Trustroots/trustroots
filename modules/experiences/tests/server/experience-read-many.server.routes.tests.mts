@@ -5,7 +5,6 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import should from 'should';
 import sinon from 'sinon';
 import { expect } from 'vitest';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -182,7 +181,8 @@ describe('Read experiences by userTo Id', () => {
 
       // user0 and user4 shared public experiencdes with user1,
       // private experiences are not returned
-      should(body).be.Array().of.length(2);
+      expect(body).toBeInstanceOf(Array);
+      expect(body).toHaveLength(2);
     });
     it('the experiences in response have expected structure, userFrom & userTo have miniProfile', async () => {
       const { body } = await agent
@@ -193,28 +193,30 @@ describe('Read experiences by userTo Id', () => {
           .split(' ')
           .slice(2, -1)
           .filter(field => field !== 'avatarVersion');
-        should(ref)
-          .have.property('userFrom')
-          .which.is.Object()
-          .with.properties(expectedMiniFields);
-        should(ref.userFrom).not.have.property('avatarVersion');
-        should(ref)
-          .have.property('userTo')
-          .which.is.Object()
-          .with.properties(expectedMiniFields);
-        should(ref.userTo).not.have.property('avatarVersion');
-        should(ref).have.propertyByPath('interactions', 'met').Boolean();
-        should(ref).have.propertyByPath('interactions', 'guest').Boolean();
-        should(ref).have.propertyByPath('interactions', 'host').Boolean();
-        should(ref).have.property('public', true);
-        should(ref).have.property('created', new Date().toISOString());
-        should(ref)
-          .have.property('recommend')
-          .which.is.equalOneOf(['no', 'yes', 'unknown']);
-        should(ref)
-          .have.property('_id')
-          .String()
-          .match(/[0-9a-f]{24}/);
+        expect(ref.userFrom).toBeInstanceOf(Object);
+        for (const key of expectedMiniFields)
+          expect(ref.userFrom).toHaveProperty(key);
+        expect(ref.userFrom).not.toHaveProperty('avatarVersion');
+        expect(ref.userTo).toBeInstanceOf(Object);
+        for (const key of expectedMiniFields)
+          expect(ref.userTo).toHaveProperty(key);
+        expect(ref.userTo).not.toHaveProperty('avatarVersion');
+        expect(ref).toHaveProperty(
+          ['interactions', 'met'],
+          expect.any(Boolean),
+        );
+        expect(ref).toHaveProperty(
+          ['interactions', 'guest'],
+          expect.any(Boolean),
+        );
+        expect(ref).toHaveProperty(
+          ['interactions', 'host'],
+          expect.any(Boolean),
+        );
+        expect(ref).toHaveProperty('public', true);
+        expect(ref).toHaveProperty('created', new Date().toISOString());
+        expect(ref.recommend).toBeOneOf(['no', 'yes', 'unknown']);
+        expect(ref._id).toMatch(/[0-9a-f]{24}/);
       }
       const withResponse = body.find(
         (ref: ExperienceListItem) => ref.userFrom._id === users[0].id,
@@ -223,16 +225,23 @@ describe('Read experiences by userTo Id', () => {
         (ref: ExperienceListItem) => ref.userFrom._id === users[4].id,
       );
       const response = withResponse.response;
-      should(response).have.property('created', new Date().toISOString());
-      should(response).have.propertyByPath('interactions', 'met').Boolean();
-      should(response).have.propertyByPath('interactions', 'guest').Boolean();
-      should(response).have.propertyByPath('interactions', 'host').Boolean();
-      should(response)
-        .have.property('recommend')
-        .which.is.equalOneOf(['no', 'yes', 'unknown']);
-      should(withoutResponse.response).eql(null);
-      should(withResponse.userTo._id).eql(users[1].id);
-      should(withoutResponse.userTo._id).eql(users[1].id);
+      expect(response).toHaveProperty('created', new Date().toISOString());
+      expect(response).toHaveProperty(
+        ['interactions', 'met'],
+        expect.any(Boolean),
+      );
+      expect(response).toHaveProperty(
+        ['interactions', 'guest'],
+        expect.any(Boolean),
+      );
+      expect(response).toHaveProperty(
+        ['interactions', 'host'],
+        expect.any(Boolean),
+      );
+      expect(response.recommend).toBeOneOf(['no', 'yes', 'unknown']);
+      expect(withoutResponse.response).toEqual(null);
+      expect(withResponse.userTo._id).toEqual(users[1].id);
+      expect(withoutResponse.userTo._id).toEqual(users[1].id);
     });
     it('includes an avatar version when a member has a versioned avatar', async () => {
       const version = 'a'.repeat(32);
@@ -245,8 +254,8 @@ describe('Read experiences by userTo Id', () => {
         (ref: ExperienceListItem) =>
           String(ref.userFrom._id) === String(users[0]._id),
       );
-      should(experience).not.be.undefined();
-      should(experience.userFrom.avatarVersion).eql(version);
+      expect(experience).not.toBeUndefined();
+      expect(experience.userFrom.avatarVersion).toEqual(version);
     });
     it('only tells the recipient when a removed reciprocal Experience blocks another reply', async () => {
       const experiences = mongoose.connection.collection('experiences');
@@ -320,7 +329,8 @@ describe('Read experiences by userTo Id', () => {
         .expect(200);
 
       // user1 and user4 shared public experiences, user5 shared a private one
-      should(body).be.Array().of.length(3);
+      expect(body).toBeInstanceOf(Array);
+      expect(body).toHaveLength(3);
     });
     it('userTo is self, private experience has only limited fields', async () => {
       const { body } = await agent
@@ -333,7 +343,7 @@ describe('Read experiences by userTo Id', () => {
         experiencesBySender.get(String(user._id)),
       );
       for (const ref of publicExperiences) {
-        should(ref).have.properties(
+        for (const key of [
           '_id',
           'userFrom',
           'userTo',
@@ -341,49 +351,41 @@ describe('Read experiences by userTo Id', () => {
           'created',
           'recommend',
           'response',
-        );
-        should(ref).have.propertyByPath('interactions', 'met');
-        should(ref).have.propertyByPath('interactions', 'guest');
-        should(ref).have.propertyByPath('interactions', 'host');
+        ])
+          expect(ref).toHaveProperty(key);
+        expect(ref).toHaveProperty(['interactions', 'met']);
+        expect(ref).toHaveProperty(['interactions', 'guest']);
+        expect(ref).toHaveProperty(['interactions', 'host']);
       }
       const privateExperience = experiencesBySender.get(String(users[5]._id));
-      should(privateExperience).have.only.properties(
-        '_id',
-        'userFrom',
-        'userTo',
-        'public',
-        'created',
-        'response',
+      expect(Object.keys(privateExperience!).sort()).toEqual(
+        ['_id', 'userFrom', 'userTo', 'public', 'created', 'response'].sort(),
       );
-      should(publicExperiences[0]!.response).not.eql(null);
-      should(publicExperiences[1]!.response).eql(null);
-      should(privateExperience!.response).eql(null);
+      expect(publicExperiences[0]!.response).not.toEqual(null);
+      expect(publicExperiences[1]!.response).toEqual(null);
+      expect(privateExperience!.response).toEqual(null);
       for (const experience of [
         publicExperiences[0]!,
         publicExperiences[1]!,
         privateExperience!,
       ]) {
-        should(experience.userTo._id).eql(users[0].id);
+        expect(experience.userTo._id).toEqual(users[0].id);
       }
     });
     it('[param userTo] response should contain private experience from self', async () => {
       const { body } = await agent
         .get(`/api/experiences?userTo=${users[3]._id}`)
         .expect(200);
-      should(body[0].userFrom._id).eql(users[0].id);
-      should(body[0].userTo._id).eql(users[3].id);
-      should(body[0].response).be.null();
-      should(body[0].public).be.false();
-      should(body[0]).have.properties(
-        '_id',
-        'created',
-        'recommend',
-        'interactions',
-      );
+      expect(body[0].userFrom._id).toEqual(users[0].id);
+      expect(body[0].userTo._id).toEqual(users[3].id);
+      expect(body[0].response).toBeNull();
+      expect(body[0].public).toBe(false);
+      for (const key of ['_id', 'created', 'recommend', 'interactions'])
+        expect(body[0]).toHaveProperty(key);
     });
     it('[no params] 400 and error', async () => {
       const { body } = await agent.get('/api/experiences').expect(400);
-      should(body).eql({
+      expect(body).toEqual({
         message: 'Bad request.',
         details: {
           userTo: 'missing',
@@ -392,7 +394,7 @@ describe('Read experiences by userTo Id', () => {
     });
     it('[invalid params] 400 and error', async () => {
       const { body } = await agent.get('/api/experiences?userTo=1').expect(400);
-      should(body).eql({
+      expect(body).toEqual({
         message: 'Bad request.',
         details: {
           userTo: 'invalid',

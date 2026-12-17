@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import sinon from 'sinon';
 import config from './../../../../config/config.mts';
 import EventEmitter from 'events';
@@ -123,13 +123,13 @@ describe('Message to Stats API server service Integration Test', function () {
             }>,
           ) {
             try {
-              measurement.should.equal('messageSent');
-              points.length.should.equal(1);
-              should.exist(points[0].fields);
-              should.exist(points[0].tags);
-              points[0].fields.should.have.property('messageLength');
-              points[0].tags.should.have.property('messageLengthType');
-              points[0].tags.should.have.property('position', 'first');
+              expect(measurement).toBe('messageSent');
+              expect(points.length).toBe(1);
+              expect(points[0].fields).to.exist;
+              expect(points[0].tags).to.exist;
+              expect(points[0].fields).toHaveProperty('messageLength');
+              expect(points[0].tags).toHaveProperty('messageLengthType');
+              expect(points[0].tags).toHaveProperty('position', 'first');
               return done();
             } catch (e) {
               return done(e);

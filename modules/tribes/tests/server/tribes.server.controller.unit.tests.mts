@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import { findDiscoveryOfferLocations } from '../../../offers/server/services/discovery-offers.server.service.mts';
 import assert from 'node:assert/strict';
 import type {
@@ -15,7 +16,6 @@ import sinon from 'sinon';
 
 import tribesController from './../../server/controllers/tribes.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import 'should';
 
 const Tribe = mongoose.model<TribeRecord, TribeModel>('Tribe');
 const Contact = mongoose.model<ContactRecord, ContactModel>('Contact');
@@ -131,8 +131,9 @@ describe('Tribes controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.body.should.be.an.Array().with.lengthOf(2);
-      res.body[0].slug.should.equal('beta');
+      expect(res.body).toBeInstanceOf(Array);
+      expect(res.body).toHaveLength(2);
+      expect(res.body[0].slug).toBe('beta');
     });
 
     it('omits member-only tribes from anonymous catalogue responses', async () => {
@@ -153,7 +154,7 @@ describe('Tribes controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.body.map(tribe => tribe.slug).should.deepEqual(['visible']);
+      expect(res.body.map(tribe => tribe.slug)).toEqual(['visible']);
     });
 
     it('sorts tribes alphabetically when requested', async () => {
@@ -180,7 +181,7 @@ describe('Tribes controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.body[0].slug.should.equal('zulu');
+      expect(res.body[0].slug).toBe('zulu');
     });
 
     it('includes member-only tribes for signed-in viewers', async () => {
@@ -201,7 +202,7 @@ describe('Tribes controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.body.map(tribe => tribe.slug).should.deepEqual(['naturists']);
+      expect(res.body.map(tribe => tribe.slug)).toEqual(['naturists']);
     });
 
     describe('paging', () => {
@@ -229,7 +230,7 @@ describe('Tribes controller unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.body.should.have.length(12);
+        expect(res.body).toHaveLength(12);
       });
 
       it('falls back to the parsed query limit without a URL limit', async () => {
@@ -244,7 +245,7 @@ describe('Tribes controller unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.body.should.have.length(2);
+        expect(res.body).toHaveLength(2);
       });
 
       it('falls back to the query limit when the request has no URL', async () => {
@@ -255,7 +256,7 @@ describe('Tribes controller unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.body.should.have.length(2);
+        expect(res.body).toHaveLength(2);
       });
 
       it('links to the next page, relative to the site, while pages remain', async () => {
@@ -270,7 +271,7 @@ describe('Tribes controller unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.headers.Link.should.equal('<?page=2>; rel="next"');
+        expect(res.headers.Link).toBe('<?page=2>; rel="next"');
       });
 
       it('sets no next link on the last page', async () => {
@@ -285,8 +286,8 @@ describe('Tribes controller unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.body.should.have.length(1);
-        res.headers.should.not.have.property('Link');
+        expect(res.body).toHaveLength(1);
+        expect(res.headers).not.toHaveProperty('Link');
       });
     });
 
@@ -309,7 +310,7 @@ describe('Tribes controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -318,7 +319,7 @@ describe('Tribes controller unit tests', () => {
       const res = deferredResponse<Record<string, unknown>>();
       await tribesController.getTribe({}, res, () => {});
       await res.waitForResponse();
-      res.body.should.deepEqual({});
+      expect(res.body).toEqual({});
     });
 
     it('returns the tribe attached to the request', async () => {
@@ -326,7 +327,7 @@ describe('Tribes controller unit tests', () => {
       const res = deferredResponse<TestTribeView>();
       await tribesController.getTribe({ tribe }, res, () => {});
       await res.waitForResponse();
-      res.body.slug.should.equal('shown');
+      expect(res.body.slug).toBe('shown');
     });
 
     it('preserves detail when an organiser assignment lookup finds no circle', async () => {
@@ -339,7 +340,7 @@ describe('Tribes controller unit tests', () => {
           throw error;
         },
       );
-      res.body.should.deepEqual(tribe);
+      expect(res.body).toEqual(tribe);
     });
 
     it('returns an empty organiser list when no assigned accounts are visible', async () => {
@@ -367,7 +368,7 @@ describe('Tribes controller unit tests', () => {
           throw error;
         },
       );
-      res.body.should.have.property('organisers').deepEqual([]);
+      expect(res.body).toHaveProperty('organisers', []);
       sinon.assert.calledWithMatch(
         find,
         sinon.match.has('_id', { $in: [organiserId], $nin: [] }),
@@ -472,7 +473,7 @@ describe('Tribes controller unit tests', () => {
               reject(new Error('Expected the updated tribe document'));
               return;
             }
-            updatedTribe.count!.should.equal(3);
+            expect(updatedTribe.count!).toBe(3);
             resolve();
           },
         );
@@ -494,8 +495,8 @@ describe('Tribes controller unit tests', () => {
         'naturists',
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
-      nextCalled.should.be.false();
+      expect(res.statusCode).toBe(403);
+      expect(nextCalled).toBe(false);
     });
 
     it('attaches a member-only circle for an authenticated member', async () => {
@@ -521,8 +522,8 @@ describe('Tribes controller unit tests', () => {
           'naturists',
         );
       });
-      nextCalled.should.be.true();
-      req.tribe?._id?.toString().should.equal(tribe._id.toString());
+      expect(nextCalled).toBe(true);
+      expect(req.tribe?._id?.toString()).toBe(tribe._id.toString());
     });
 
     it('returns 400 when tribe lookup fails', async () => {
@@ -533,7 +534,7 @@ describe('Tribes controller unit tests', () => {
 
       tribesController.tribeBySlug({}, res, () => {}, 'missing-slug');
       const response = await res.waitForResponse();
-      response.statusCode.should.equal(400);
+      expect(response.statusCode).toBe(400);
     });
   });
 
@@ -559,7 +560,7 @@ describe('Tribes controller unit tests', () => {
         sinon.stub(),
       );
 
-      res.body.should.eql({ contacts: [], recommenders: [], active: [] });
+      expect(res.body).toEqual({ contacts: [], recommenders: [], active: [] });
     });
 
     it('refuses viewers without any circle memberships', async () => {
@@ -582,8 +583,8 @@ describe('Tribes controller unit tests', () => {
         next,
       );
 
-      status.should.equal(403);
-      next.called.should.be.false();
+      expect(status).toBe(403);
+      expect(next.called).toBe(false);
     });
 
     it('bounds discovery queries and projects active members in recent order', async () => {
@@ -613,10 +614,10 @@ describe('Tribes controller unit tests', () => {
         sinon.stub(),
       );
 
-      options.should.deepEqual([{ maxTimeMS: 1000 }, { maxTimeMS: 1000 }]);
+      expect(options).toEqual([{ maxTimeMS: 1000 }, { maxTimeMS: 1000 }]);
       const active = users.firstCall.returnValue;
-      active.projection()!.should.have.properties({ seen: 1, displayName: 1 });
-      active.getOptions().sort.should.deepEqual({ seen: -1, _id: 1 });
+      expect(active.projection()!).toMatchObject({ seen: 1, displayName: 1 });
+      expect(active.getOptions().sort).toEqual({ seen: -1, _id: 1 });
     });
 
     it('passes discovery query failures to the error handler', async () => {
@@ -641,7 +642,7 @@ describe('Tribes controller unit tests', () => {
         next,
       );
 
-      next.calledOnceWithExactly(error).should.be.true();
+      expect(next.calledOnceWithExactly(error)).toBe(true);
     });
   });
 
@@ -723,6 +724,6 @@ describe('Tribes controller unit tests', () => {
       deferredResponse(),
       next,
     );
-    next.calledOnceWithExactly(error).should.be.true();
+    expect(next.calledOnceWithExactly(error)).toBe(true);
   });
 });

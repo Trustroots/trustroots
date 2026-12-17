@@ -1,6 +1,6 @@
+import { expect } from 'vitest';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import should from 'should';
 import sinon from 'sinon';
 import request from 'supertest';
 import mongoose from 'mongoose';
@@ -185,14 +185,14 @@ describe('Member session controls', function () {
       .createHmac('sha256', config.sessionSecret)
       .update('member-session:session-value')
       .digest('hex');
-    sessionId('session-value').should.equal(expectedId);
-    sessionId('session-value').should.match(/^[a-f0-9]{64}$/);
+    expect(sessionId('session-value')).toBe(expectedId);
+    expect(sessionId('session-value')).toMatch(/^[a-f0-9]{64}$/);
     assert.notEqual(sessionId('session-value'), sessionId('another-session'));
     const expected = {
       idle: 7 * 86400000,
       absolute: 28 * 86400000,
     };
-    sessionLifetimes().should.deepEqual(expected);
+    expect(sessionLifetimes()).toEqual(expected);
   });
 
   it('continues anonymous requests without creating a member-session record', async function () {
@@ -201,7 +201,7 @@ describe('Member session controls', function () {
     await checkMemberSession(req, {}, () => {
       nextCalled = true;
     });
-    nextCalled.should.equal(true);
+    expect(nextCalled).toBe(true);
   });
 
   it('recovers a concurrent first-record upsert and continues the active session', async function () {
@@ -209,9 +209,9 @@ describe('Member session controls', function () {
     const result = await runMiddleware(record, {
       upsertError: { code: 11000 },
     });
-    result.nextCalled.should.equal(true);
-    should.not.exist(result.nextError);
-    result.req.user._id.should.equal(record.user);
+    expect(result.nextCalled).toBe(true);
+    expect(result.nextError).not.to.exist;
+    expect(result.req.user._id).toBe(record.user);
   });
 
   it('keeps the activity event id when recording fails so a later request can retry', async function () {
@@ -249,7 +249,7 @@ describe('Member session controls', function () {
     });
 
     assert.equal(nextCalled, true);
-    should.not.exist(nextError);
+    expect(nextError).not.to.exist;
     assert.equal(req.session.memberActivityEventId, eventId);
     assert.equal(updateActivity.callCount, 2);
   });
@@ -295,8 +295,8 @@ describe('Member session controls', function () {
       const result = await runMiddleware(testCase.record, testCase);
       assert.equal(result.options.destroyed, true);
       assert.equal(result.req.user, undefined);
-      result.nextCalled.should.equal(true);
-      should.not.exist(result.nextError);
+      expect(result.nextCalled).toBe(true);
+      expect(result.nextError).not.to.exist;
       sinon.restore();
     }
   });
@@ -395,13 +395,13 @@ describe('Member session controls', function () {
     let next = createNext();
 
     sessionsController.requireMember({ user: null }, res, next.next);
-    res.statusCode.should.equal(403);
+    expect(res.statusCode).toBe(403);
     assert.deepEqual(res.body, { message: 'Sign in to manage your sessions.' });
-    res.headers['Cache-Control'].should.equal('no-store');
-    res.headers.vary.should.equal('Cookie');
-    next.called.should.equal(false);
+    expect(res.headers['Cache-Control']).toBe('no-store');
+    expect(res.headers.vary).toBe('Cookie');
+    expect(next.called).toBe(false);
     sessionsController.requireMember(req, res, next.next);
-    next.called.should.equal(true);
+    expect(next.called).toBe(true);
 
     sinon.stub(MemberSession, 'find').throws(new Error('list failed'));
     next = createNext();
@@ -423,7 +423,7 @@ describe('Member session controls', function () {
         res,
         next.next,
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
       assert.deepEqual(res.body, { message: 'Enter your current password.' });
       assert.equal(next.called, false);
     }
@@ -451,7 +451,7 @@ describe('Member session controls', function () {
       res,
       () => {},
     );
-    res.statusCode.should.equal(400);
+    expect(res.statusCode).toBe(400);
     assert.deepEqual(res.body, { message: 'Current password is incorrect.' });
     sinon.restore();
 
@@ -465,7 +465,7 @@ describe('Member session controls', function () {
       res,
       () => {},
     );
-    res.statusCode.should.equal(403);
+    expect(res.statusCode).toBe(403);
     assert.deepEqual(res.body, { message: 'Sign in again.' });
     sinon.restore();
 
@@ -487,7 +487,7 @@ describe('Member session controls', function () {
         res,
         () => {},
       );
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     }
     assert.equal(invalidRevoke.callCount, 0);
     sinon.restore();
@@ -499,7 +499,7 @@ describe('Member session controls', function () {
       res,
       () => {},
     );
-    res.statusCode.should.equal(404);
+    expect(res.statusCode).toBe(404);
     sinon.restore();
 
     const currentId = sessionId(req.sessionID);
@@ -511,7 +511,7 @@ describe('Member session controls', function () {
       res,
       () => {},
     );
-    res.statusCode.should.equal(204);
+    expect(res.statusCode).toBe(204);
     sinon.restore();
 
     sinon.stub(MemberSession, 'findOneAndUpdate').resolves({});
@@ -564,7 +564,7 @@ describe('Member session controls', function () {
     req.session.destroy = callback => callback();
     res = createResponse();
     await sessionsController.revokeAll(req, res, () => {});
-    res.statusCode.should.equal(204);
+    expect(res.statusCode).toBe(204);
   });
 
   async function createMember(suffix = '') {
@@ -617,14 +617,17 @@ describe('Member session controls', function () {
       .get('/api/auth/sessions')
       .expect(200);
 
-    currentList.body.should.have.length(1);
-    refreshedCurrentList.body.should.have.length(2);
-    otherList.body.should.have.length(2);
-    Object.keys(currentList.body[0])
-      .sort()
-      .should.deepEqual(['createdAt', 'current', 'id', 'lastSeenAt']);
-    currentList.body[0].id.should.match(/^[a-f0-9]{64}$/);
-    currentList.body[0].current.should.equal(true);
+    expect(currentList.body).toHaveLength(1);
+    expect(refreshedCurrentList.body).toHaveLength(2);
+    expect(otherList.body).toHaveLength(2);
+    expect(Object.keys(currentList.body[0]).sort()).toEqual([
+      'createdAt',
+      'current',
+      'id',
+      'lastSeenAt',
+    ]);
+    expect(currentList.body[0].id).toMatch(/^[a-f0-9]{64}$/);
+    expect(currentList.body[0].current).toBe(true);
     assert.equal(otherList.body[0].current, true);
     assert.notEqual(otherList.body[0].id, currentList.body[0].id);
     assert.deepEqual(
@@ -644,8 +647,8 @@ describe('Member session controls', function () {
     );
 
     const anonymous = await request(app).get('/api/auth/sessions').expect(403);
-    anonymous.headers['cache-control'].should.equal('no-store');
-    anonymous.headers.vary.should.match(/Cookie/);
+    expect(anonymous.headers['cache-control']).toBe('no-store');
+    expect(anonymous.headers.vary).toMatch(/Cookie/);
   });
 
   it('requires the current password and revokes the selected session', async function () {
@@ -671,16 +674,16 @@ describe('Member session controls', function () {
       .expect(204);
 
     const revoked = await MemberSession.findById(otherSession.id);
-    should.exist(revoked);
-    revoked.revoked.should.equal(true);
-    (
+    expect(revoked).to.exist;
+    expect(revoked.revoked).toBe(true);
+    expect(
       await AccountActivity.countDocuments({
         user: user._id,
         eventType: 'session_revoked',
-      })
-    ).should.equal(1);
-    (await other.get('/api/users/export').expect(403)).status.should.equal(403);
-    (await current.get('/api/users/export').expect(200)).status.should.equal(
+      }),
+    ).toBe(1);
+    expect((await other.get('/api/users/export').expect(403)).status).toBe(403);
+    expect((await current.get('/api/users/export').expect(200)).status).toBe(
       200,
     );
   });
@@ -703,7 +706,7 @@ describe('Member session controls', function () {
       .expect(204);
 
     const updatedUser = await User.findById(user._id);
-    updatedUser.authVersion.should.equal(1);
+    expect(updatedUser.authVersion).toBe(1);
     const untouchedMember = await User.findById(foreign.user._id).orFail();
     assert.equal(untouchedMember.authVersion, 0);
     const untouchedSession =
@@ -711,17 +714,17 @@ describe('Member session controls', function () {
     assert.equal(untouchedSession.revoked, false);
     await foreignAgent.get('/api/auth/sessions').expect(200);
 
-    (
-      await MemberSession.countDocuments({ user: user._id, revoked: true })
-    ).should.equal(2);
-    (
+    expect(
+      await MemberSession.countDocuments({ user: user._id, revoked: true }),
+    ).toBe(2);
+    expect(
       await AccountActivity.countDocuments({
         user: user._id,
         eventType: 'sessions_signed_out',
-      })
-    ).should.equal(1);
+      }),
+    ).toBe(1);
     const currentSession = await current.get('/api/auth/session').expect(200);
-    should(currentSession.body.userId).equal(null);
-    (await other.get('/api/users/export').expect(403)).status.should.equal(403);
+    expect(currentSession.body.userId).toBe(null);
+    expect((await other.get('/api/users/export').expect(403)).status).toBe(403);
   });
 });

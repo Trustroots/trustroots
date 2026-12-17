@@ -236,7 +236,6 @@
     "oxlint": "1.97.0",
     "postcss": "8.5.34",
     "rtlcss": "4.4.0",
-    "should": "13.2.3",
     "sinon": "22.1.0",
     "supertest": "7.3.2",
     "tailwindcss": "4.3.5",

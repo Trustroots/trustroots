@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import assert from 'node:assert/strict';
@@ -9,7 +10,6 @@ import {
 } from '../../server/services/agenda-storage.server.service.mts';
 import * as adminMongo from '../../server/controllers/admin.mongo.server.controller.mts';
 import { readMongoIndexInventory } from '../../server/services/mongo-index-inventory.server.service.mts';
-import 'should';
 
 type MongoBody =
   import('../../shared/mongo-diagnostics.mts').MongoDiagnosticsSnapshot;
@@ -204,16 +204,17 @@ describe('Admin Mongo diagnostics', () => {
     await adminMongo.diagnostics({} as never, response as never);
 
     const body = mongoBody(response);
-    body.server.version!.should.be.a.String();
-    body.server.topology!.should.be.oneOf([
+    expect(body.server.version!).toBeTypeOf('string');
+    expect(body.server.topology!).toBeOneOf([
       'standalone',
       'replicaSet',
       'sharded',
     ]);
-    body.server.fcv!.version.should.be.a.String();
-    body.collections
-      .map(collection => collection.status)
-      .should.deepEqual(['available', 'available']);
+    expect(body.server.fcv!.version).toBeTypeOf('string');
+    expect(body.collections.map(collection => collection.status)).toEqual([
+      'available',
+      'available',
+    ]);
     const jobs = body.jobs!;
     const sample = jobs.find(job => job.name === 'sample');
     const largerFixture = jobs.find(job => job.name === 'larger fixture');
@@ -231,7 +232,7 @@ describe('Admin Mongo diagnostics', () => {
       ),
     );
     assert.deepEqual(body.history, []);
-    sample.counts.should.deepEqual({
+    expect(sample.counts).toEqual({
       queued: 1,
       disabled: 1,
       locked: 1,
@@ -239,12 +240,10 @@ describe('Admin Mongo diagnostics', () => {
       completed: 1,
       unscheduled: 2,
     });
-    jobs
-      .find(job => job.name === '(Unnamed job)')!
-      .counts.should.deepEqual({
-        completed: 1,
-      });
-    response.headers['Cache-Control'].should.equal('no-store');
+    expect(jobs.find(job => job.name === '(Unnamed job)')!.counts).toEqual({
+      completed: 1,
+    });
+    expect(response.headers['Cache-Control']).toBe('no-store');
   });
 
   it('serves a dated worker inventory and falls back to it when a fresh query fails', async () => {
@@ -381,7 +380,7 @@ describe('Admin Mongo diagnostics', () => {
 
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
-    mongoBody(response).server.should.deepEqual({
+    expect(mongoBody(response).server).toEqual({
       version: '7.0.1',
       topology: 'sharded',
       fcv: { version: '6.0', targetVersion: '7.0', transitioning: true },
@@ -405,7 +404,7 @@ describe('Admin Mongo diagnostics', () => {
 
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
-    mongoBody(response).server.should.deepEqual({
+    expect(mongoBody(response).server).toEqual({
       version: '7.0.1',
       topology: 'replicaSet',
       fcv: { version: '7.0', targetVersion: null, transitioning: true },
@@ -428,12 +427,12 @@ describe('Admin Mongo diagnostics', () => {
 
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
-    mongoBody(response).server.should.deepEqual({
+    expect(mongoBody(response).server).toEqual({
       version: null,
       topology: 'standalone',
       fcv: null,
     });
-    mongoBody(response).collections[0]!.status.should.equal('missing');
+    expect(mongoBody(response).collections[0]!.status).toBe('missing');
     assert.deepEqual(mongoBody(response).jobs, []);
   });
 
@@ -539,7 +538,7 @@ describe('Admin Mongo diagnostics', () => {
       targetVersion: null,
       transitioning: false,
     });
-    body.collections[0]!.should.deepEqual({
+    expect(body.collections[0]!).toEqual({
       name: 'agendaJobs',
       status: 'available',
       count: 7,
@@ -580,7 +579,7 @@ describe('Admin Mongo diagnostics', () => {
     ]) {
       sinon.assert.calledWithExactly(command, request, { timeoutMS: 5_000 });
     }
-    collection.callCount.should.equal(7);
+    expect(collection.callCount).toBe(7);
     assert.equal(body.history, null);
   });
 
@@ -612,9 +611,11 @@ describe('Admin Mongo diagnostics', () => {
 
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
-    mongoBody(response)
-      .collections.every(item => item.status === 'unavailable')
-      .should.equal(true);
+    expect(
+      mongoBody(response).collections.every(
+        item => item.status === 'unavailable',
+      ),
+    ).toBe(true);
     assert.equal(mongoBody(response).jobs, null);
   });
 
@@ -647,9 +648,11 @@ describe('Admin Mongo diagnostics', () => {
         },
       ],
     });
-    mongoBody(response)
-      .collections.every(item => item.status === 'unavailable')
-      .should.equal(true);
+    expect(
+      mongoBody(response).collections.every(
+        item => item.status === 'unavailable',
+      ),
+    ).toBe(true);
     assert.equal(mongoBody(response).jobs, null);
   });
 
@@ -657,7 +660,7 @@ describe('Admin Mongo diagnostics', () => {
     sinon.stub(mongoose.connection, 'db').value(undefined);
     const response = mockResponse();
     await adminMongo.diagnostics({} as never, response as never);
-    response.statusCode.should.equal(503);
+    expect(response.statusCode).toBe(503);
     assert.deepEqual(response.body, {
       message: 'MongoDB diagnostics are unavailable.',
     });

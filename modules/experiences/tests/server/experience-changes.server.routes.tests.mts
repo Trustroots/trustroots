@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   ExperienceDocument,
   ExperienceModel,
@@ -12,7 +13,6 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import sinon from 'sinon';
-import 'should';
 
 import express from '../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -177,18 +177,18 @@ describe('Experience change requests', () => {
         .send(body)
         .expect(201);
       const saved = await ExperienceChangeRequest.findById(submitted.body._id);
-      String(saved!.linkIssuedBy).should.equal(String(issuer._id));
+      expect(String(saved!.linkIssuedBy)).toBe(String(issuer._id));
       const path = `/api/admin/experience-change-requests/${submitted.body._id}/decision`;
       await unrelatedAgent.post(path).send({ decision: 'approve' }).expect(403);
       const pending = await ExperienceChangeRequest.findById(
         submitted.body._id,
       );
-      pending!.status.should.equal('pending');
+      expect(pending!.status).toBe('pending');
       const queue = await unrelatedAgent
         .get('/api/admin/experience-change-requests')
         .expect(200);
-      queue.body[0].canApprove.should.equal(false);
-      queue.body[0].canReview.should.equal(true);
+      expect(queue.body[0].canApprove).toBe(false);
+      expect(queue.body[0].canReview).toBe(true);
       // A new issuer must not replace attribution on an already submitted request.
       await issue(String(author._id));
       await unrelatedAgent.post(path).send({ decision: 'approve' }).expect(403);
@@ -203,8 +203,8 @@ describe('Experience change requests', () => {
       const peerQueue = await peerAgent
         .get('/api/admin/experience-change-requests')
         .expect(200);
-      peerQueue.body[0].canApprove.should.equal(true);
-      peerQueue.body[0].canReview.should.equal(true);
+      expect(peerQueue.body[0].canApprove).toBe(true);
+      expect(peerQueue.body[0].canReview).toBe(true);
       await peerAgent.post(path).send({ decision: 'approve' }).expect(200);
       await utils.signOut(peerAgent);
     });
@@ -248,7 +248,7 @@ describe('Experience change requests', () => {
       .get('/api/admin/experiences')
       .query({ username: author.username })
       .expect(200);
-    ownSearch.body[0].canIssue.should.equal(false);
+    expect(ownSearch.body[0].canIssue).toBe(false);
     await authorAgent
       .post(`/api/admin/experiences/${experience._id}/change-links`)
       .send({ memberId: String(author._id) })
@@ -264,7 +264,7 @@ describe('Experience change requests', () => {
       .get('/api/admin/experiences')
       .query({ username: author.username })
       .expect(200);
-    peerSearch.body[0].canIssue.should.equal(true);
+    expect(peerSearch.body[0].canIssue).toBe(true);
     const issued = await unrelatedAgent
       .post(`/api/admin/experiences/${experience._id}/change-links`)
       .send({ memberId: String(author._id) })
@@ -300,10 +300,10 @@ describe('Experience change requests', () => {
     const ownQueue = await authorAgent
       .get('/api/admin/experience-change-requests')
       .expect(200);
-    ownQueue.body[0].canReview.should.equal(false);
-    ownQueue.body[0].canApprove.should.equal(false);
+    expect(ownQueue.body[0].canReview).toBe(false);
+    expect(ownQueue.body[0].canApprove).toBe(false);
     const pending = await ExperienceChangeRequest.findById(submitted.body._id);
-    pending!.status.should.equal('pending');
+    expect(pending!.status).toBe('pending');
 
     await User.updateOne(
       { _id: recipient._id },
@@ -348,16 +348,16 @@ describe('Experience change requests', () => {
       .get('/api/admin/experiences')
       .query({ username: author.username })
       .expect(200);
-    search.body[0].canIssue.should.equal(true);
+    expect(search.body[0].canIssue).toBe(true);
     const queue = await unrelatedAgent
       .get('/api/admin/experience-change-requests')
       .expect(200);
-    queue.body[0].canReview.should.equal(true);
+    expect(queue.body[0].canReview).toBe(true);
     await Experience.deleteOne({ _id: experience._id });
     const orphanedQueue = await unrelatedAgent
       .get('/api/admin/experience-change-requests')
       .expect(200);
-    orphanedQueue.body[0].canReview.should.equal(true);
+    expect(orphanedQueue.body[0].canReview).toBe(true);
     await unrelatedAgent
       .post(
         `/api/admin/experience-change-requests/${submitted.body._id}/decision`,
@@ -383,7 +383,7 @@ describe('Experience change requests', () => {
       .send({ decision: 'approve' })
       .expect(409);
     const pending = await ExperienceChangeRequest.findById(submitted.body._id);
-    pending!.status.should.equal('pending');
+    expect(pending!.status).toBe('pending');
   });
 
   it('issues a scoped link, keeps an edit pending, and applies an approved edit', async () => {
@@ -392,9 +392,9 @@ describe('Experience change requests', () => {
       .query({ username: users[1].username })
       .expect(200);
     const searchResults = search.body as Array<{ _id: string }>;
-    searchResults
-      .map(item => item._id)
-      .should.containEql(String(experience._id));
+    expect(searchResults.map(item => item._id)).toContain(
+      String(experience._id),
+    );
 
     const secret = await issue(author._id.toString());
     const link = await ExperienceChangeLink.findOne({
@@ -402,20 +402,20 @@ describe('Experience change requests', () => {
       member: author._id,
     }).lean<{ tokenHash: string }>();
     if (!link) throw new Error('Expected an experience change link');
-    link.tokenHash.should.equal(
+    expect(link.tokenHash).toBe(
       crypto.createHash('sha256').update(secret).digest('hex'),
     );
-    link.tokenHash.should.not.equal(secret);
+    expect(link.tokenHash).not.toBe(secret);
     const audit = await AuditLog.findOne({
       route: '/api/admin/experiences/:id/change-links',
     }).lean();
-    JSON.stringify(audit).should.not.containEql(secret);
+    expect(JSON.stringify(audit)).not.toContain(secret);
 
     const access = await authorAgent
       .get(`/api/experiences/${experience._id}/change-access`)
       .set(secretHeader(secret))
       .expect(200);
-    access.body.canEdit.should.equal(true);
+    expect(access.body.canEdit).toBe(true);
     await Experience.updateOne(
       { _id: experience._id },
       { $set: { feedbackPublic: '' } },
@@ -424,7 +424,7 @@ describe('Experience change requests', () => {
       .get(`/api/experiences/${experience._id}/change-access`)
       .set(secretHeader(secret))
       .expect(200);
-    emptyFeedback.body.feedbackPublic.should.equal('');
+    expect(emptyFeedback.body.feedbackPublic).toBe('');
     await Experience.updateOne(
       { _id: experience._id },
       { $set: { feedbackPublic: 'An anonymous original Experience.' } },
@@ -440,12 +440,12 @@ describe('Experience change requests', () => {
       .set(secretHeader(secret))
       .send({ kind: 'edit', proposed })
       .expect(201);
-    submitted.body.status.should.equal('pending');
+    expect(submitted.body.status).toBe('pending');
 
     const unchanged = await Experience.findById(experience._id).lean();
     if (!unchanged) throw new Error('Expected the original Experience');
-    unchanged.feedbackPublic!.should.equal('An anonymous original Experience.');
-    unchanged.recommend!.should.equal('yes');
+    expect(unchanged.feedbackPublic!).toBe('An anonymous original Experience.');
+    expect(unchanged.recommend!).toBe('yes');
 
     await authorAgent
       .post(`/api/experiences/${experience._id}/change-requests`)
@@ -456,10 +456,10 @@ describe('Experience change requests', () => {
     const queue = await adminAgent
       .get('/api/admin/experience-change-requests')
       .expect(200);
-    queue.body.should.have.length(1);
-    queue.body[0].proposed.feedbackPublic.should.equal(proposed.feedbackPublic);
-    queue.body[0].experience.userFrom.username.should.equal(author.username);
-    queue.body[0].experience.userTo.username.should.equal(recipient.username);
+    expect(queue.body).toHaveLength(1);
+    expect(queue.body[0].proposed.feedbackPublic).toBe(proposed.feedbackPublic);
+    expect(queue.body[0].experience.userFrom.username).toBe(author.username);
+    expect(queue.body[0].experience.userTo.username).toBe(recipient.username);
 
     await adminAgent
       .post(
@@ -471,10 +471,10 @@ describe('Experience change requests', () => {
     const reviewed = await adminAgent
       .get('/api/admin/experience-change-requests')
       .expect(200);
-    reviewed.body.should.have.length(1);
-    reviewed.body[0].status.should.equal('approved');
-    reviewed.body[0].experience.userFrom.username.should.equal(author.username);
-    reviewed.body[0].experience.userTo.username.should.equal(
+    expect(reviewed.body).toHaveLength(1);
+    expect(reviewed.body[0].status).toBe('approved');
+    expect(reviewed.body[0].experience.userFrom.username).toBe(author.username);
+    expect(reviewed.body[0].experience.userTo.username).toBe(
       recipient.username,
     );
 
@@ -489,7 +489,7 @@ describe('Experience change requests', () => {
     const agedOut = await adminAgent
       .get('/api/admin/experience-change-requests')
       .expect(200);
-    agedOut.body.should.deepEqual([]);
+    expect(agedOut.body).toEqual([]);
     await ExperienceChangeRequest.updateOne(
       { _id: String(submitted.body._id) },
       { $set: { reviewedAt: new Date() } },
@@ -497,17 +497,17 @@ describe('Experience change requests', () => {
 
     const approved = await Experience.findById(experience._id).lean();
     if (!approved) throw new Error('Expected the approved Experience');
-    approved.feedbackPublic!.should.equal(proposed.feedbackPublic);
-    approved.recommend!.should.equal('no');
-    approved.public!.should.equal(true);
-    approved
-      .created!.toISOString()
-      .should.equal(experience.created!.toISOString());
+    expect(approved.feedbackPublic!).toBe(proposed.feedbackPublic);
+    expect(approved.recommend!).toBe('no');
+    expect(approved.public!).toBe(true);
+    expect(approved.created!.toISOString()).toBe(
+      experience.created!.toISOString(),
+    );
 
     const mine = await authorAgent
       .get(`/api/experiences/${experience._id}/change-requests/mine`)
       .expect(200);
-    mine.body.status.should.equal('approved');
+    expect(mine.body.status).toBe('approved');
     await ExperienceChangeLink.updateOne(
       { experience: experience._id, member: author._id },
       { $set: { expiresAt: new Date(0) } },
@@ -515,7 +515,7 @@ describe('Experience change requests', () => {
     const statusAfterExpiry = await authorAgent
       .get(`/api/experiences/${experience._id}/change-requests/mine`)
       .expect(200);
-    statusAfterExpiry.body.status.should.equal('approved');
+    expect(statusAfterExpiry.body.status).toBe('approved');
     await adminAgent
       .post(
         `/api/admin/experience-change-requests/${submitted.body._id}/decision`,
@@ -542,17 +542,17 @@ describe('Experience change requests', () => {
       .query({ username: users[2].username })
       .expect(200);
     const searchResults = search.body as Array<{ _id: string }>;
-    searchResults
-      .map(item => item._id)
-      .should.containEql(String(experience._id));
+    expect(searchResults.map(item => item._id)).toContain(
+      String(experience._id),
+    );
     const secret = await issue(recipient._id.toString());
 
     const access = await recipientAgent
       .get(`/api/experiences/${experience._id}/change-access`)
       .set(secretHeader(secret))
       .expect(200);
-    access.body.canEdit.should.equal(false);
-    access.body.should.not.have.property('feedbackPublic');
+    expect(access.body.canEdit).toBe(false);
+    expect(access.body).not.toHaveProperty('feedbackPublic');
     await recipientAgent
       .post(`/api/experiences/${experience._id}/change-requests`)
       .set(secretHeader(secret))
@@ -579,7 +579,7 @@ describe('Experience change requests', () => {
       .expect(200);
     const rejectedRemoval = await Experience.findById(experience._id).lean();
     if (!rejectedRemoval) throw new Error('Expected the original Experience');
-    rejectedRemoval.should.not.have.property('removedAt');
+    expect(rejectedRemoval).not.toHaveProperty('removedAt');
     const second = await recipientAgent
       .post(`/api/experiences/${experience._id}/change-requests`)
       .set(secretHeader(secret))
@@ -592,27 +592,27 @@ describe('Experience change requests', () => {
 
     const removed = await Experience.findById(experience._id).lean();
     if (!removed) throw new Error('Expected the removed Experience');
-    removed.removedAt!.should.be.instanceOf(Date);
+    expect(removed.removedAt!).toBeInstanceOf(Date);
     const reciprocalAfterRemoval = await Experience.findById(
       reciprocal._id,
     ).lean();
     if (!reciprocalAfterRemoval)
       throw new Error('Expected the reciprocal Experience');
-    reciprocalAfterRemoval.public!.should.equal(true);
+    expect(reciprocalAfterRemoval.public!).toBe(true);
     await authorAgent.get(`/api/experiences/${experience._id}`).expect(404);
     await authorAgent.get(`/api/experiences/${reciprocal._id}`).expect(200);
     const listed = await recipientAgent
       .get('/api/experiences')
       .query({ userTo: recipient._id.toString() })
       .expect(200);
-    (listed.body as Array<{ _id: string }>)
-      .map(item => item._id)
-      .should.not.containEql(String(experience._id));
+    expect(
+      (listed.body as Array<{ _id: string }>).map(item => item._id),
+    ).not.toContain(String(experience._id));
     const count = await recipientAgent
       .get('/api/experiences/count')
       .query({ userTo: recipient._id.toString() })
       .expect(200);
-    count.body.count.should.equal(0);
+    expect(count.body.count).toBe(0);
     const counts = await new Promise<ExperienceStatistics>(
       (resolve, reject) => {
         typedStatistics.getExperienceStatistics(
@@ -624,8 +624,8 @@ describe('Experience change requests', () => {
         );
       },
     );
-    counts.total.should.equal(1);
-    counts.realLifeConnections.total.should.equal(1);
+    expect(counts.total).toBe(1);
+    expect(counts.realLifeConnections.total).toBe(1);
     await new Promise<void>((resolve, reject) => {
       typedPublishExperiences(null, error => {
         if (error) reject(error);
@@ -634,7 +634,7 @@ describe('Experience change requests', () => {
     });
     const unpublished = await Experience.findById(experience._id).lean();
     if (!unpublished) throw new Error('Expected the unpublished Experience');
-    unpublished.public!.should.equal(false);
+    expect(unpublished.public!).toBe(false);
     await authorAgent
       .post('/api/experiences')
       .send({
@@ -647,7 +647,7 @@ describe('Experience change requests', () => {
     const mine = await recipientAgent
       .get(`/api/experiences/${experience._id}/change-requests/mine`)
       .expect(200);
-    mine.body.status.should.equal('approved');
+    expect(mine.body.status).toBe('approved');
     await recipientAgent
       .get(`/api/experiences/${experience._id}/change-access`)
       .set(secretHeader(secret))
@@ -659,7 +659,7 @@ describe('Experience change requests', () => {
     await utils.signIn(users[3], unrelatedAgent);
     const first = await issue(author._id.toString());
     const second = await issue(author._id.toString());
-    first.should.not.equal(second);
+    expect(first).not.toBe(second);
     await authorAgent
       .get(`/api/experiences/${experience._id}/change-access`)
       .set(secretHeader(first))
@@ -679,8 +679,8 @@ describe('Experience change requests', () => {
       .get(`/api/experiences/${experience._id}/change-access`)
       .set(secretHeader(recipientSecret))
       .expect(200);
-    recipientAccess.body.canEdit.should.equal(false);
-    recipientAccess.body.feedbackPublic.should.equal(
+    expect(recipientAccess.body.canEdit).toBe(false);
+    expect(recipientAccess.body.feedbackPublic).toBe(
       'An anonymous original Experience.',
     );
     await unrelatedAgent
@@ -700,7 +700,7 @@ describe('Experience change requests', () => {
       .get(`/api/experiences/${experience._id}/change-requests/mine`)
       .expect(200);
     const none = await ExperienceChangeRequest.countDocuments();
-    none.should.equal(0);
+    expect(none).toBe(0);
 
     await authorAgent.get('/api/admin/experience-change-requests').expect(403);
     await authorAgent
@@ -719,7 +719,7 @@ describe('Experience change requests', () => {
       .get('/api/admin/experiences')
       .query({ username: 'fictional-nobody' })
       .expect(200);
-    unknown.body.should.deepEqual([]);
+    expect(unknown.body).toEqual([]);
     await adminAgent
       .post('/api/admin/experiences/invalid/change-links')
       .send({ memberId: author._id })
@@ -839,8 +839,8 @@ describe('Experience change requests', () => {
       response,
       next,
     );
-    next.calledOnce.should.equal(true);
-    next.firstCall.args[0].should.be.instanceof(TypeError);
+    expect(next.calledOnce).toBe(true);
+    expect(next.firstCall.args[0]).toBeInstanceOf(TypeError);
 
     next.resetHistory();
     await adminChanges.issueLink(
@@ -853,8 +853,8 @@ describe('Experience change requests', () => {
       response,
       next,
     );
-    next.calledOnce.should.equal(true);
-    next.firstCall.args[0].should.be.instanceof(TypeError);
+    expect(next.calledOnce).toBe(true);
+    expect(next.firstCall.args[0]).toBeInstanceOf(TypeError);
   });
 
   it('checks invalid admin IDs before reading null request bodies', async () => {
@@ -871,11 +871,11 @@ describe('Experience change requests', () => {
       response,
       next,
     );
-    statusSpy.calledWith(400).should.equal(true);
-    jsonSpy
-      .calledWith({ message: 'Invalid Experience or member.' })
-      .should.equal(true);
-    next.called.should.equal(false);
+    expect(statusSpy.calledWith(400)).toBe(true);
+    expect(
+      jsonSpy.calledWith({ message: 'Invalid Experience or member.' }),
+    ).toBe(true);
+    expect(next.called).toBe(false);
 
     statusSpy.resetHistory();
     jsonSpy.resetHistory();
@@ -889,11 +889,11 @@ describe('Experience change requests', () => {
       response,
       next,
     );
-    statusSpy.calledWith(400).should.equal(true);
-    jsonSpy
-      .calledWith({ message: 'Invalid review decision.' })
-      .should.equal(true);
-    next.called.should.equal(false);
+    expect(statusSpy.calledWith(400)).toBe(true);
+    expect(jsonSpy.calledWith({ message: 'Invalid review decision.' })).toBe(
+      true,
+    );
+    expect(next.called).toBe(false);
   });
 
   it('reports processing and keeps unavailable Experiences rejectable', async () => {
@@ -910,7 +910,7 @@ describe('Experience change requests', () => {
     const mine = await authorAgent
       .get(`/api/experiences/${experience._id}/change-requests/mine`)
       .expect(200);
-    mine.body.status.should.equal('processing');
+    expect(mine.body.status).toBe('processing');
     await ExperienceChangeRequest.updateOne(
       { _id: String(submitted.body._id) },
       { $set: { status: 'pending' } },
@@ -927,7 +927,7 @@ describe('Experience change requests', () => {
       .expect(409);
     const pending = await ExperienceChangeRequest.findById(submitted.body._id);
     if (!pending) throw new Error('Expected the request to remain pending');
-    pending.status.should.equal('pending');
+    expect(pending.status).toBe('pending');
   });
 
   it('returns a conflict when a concurrent request wins the unique index', async () => {
@@ -963,7 +963,7 @@ describe('Experience change requests', () => {
       if (!(rejected instanceof TypeError)) {
         throw new Error('Expected the rejected handler to throw a TypeError');
       }
-      rejected.should.be.instanceof(TypeError);
+      expect(rejected).toBeInstanceOf(TypeError);
       sinon.restore();
     }
 
@@ -973,7 +973,7 @@ describe('Experience change requests', () => {
       .stub(ExperienceChangeRequest, 'create')
       .callsFake(() => Promise.reject(primitiveError));
     await memberChanges.submit(request, response, next);
-    next.calledOnceWithExactly(primitiveError).should.equal(true);
+    expect(next.calledOnceWithExactly(primitiveError)).toBe(true);
     sinon.restore();
   });
 
@@ -1002,8 +1002,8 @@ describe('Experience change requests', () => {
       createTestResponse().response,
       next,
     );
-    next.callCount.should.equal(3);
-    next.alwaysCalledWithExactly(error).should.equal(true);
+    expect(next.callCount).toBe(3);
+    expect(next.alwaysCalledWithExactly(error)).toBe(true);
     sinon.restore();
 
     sinon.stub(User, 'findOne').throws(error);
@@ -1053,8 +1053,8 @@ describe('Experience change requests', () => {
       createTestResponse().response,
       next,
     );
-    next.callCount.should.equal(7);
-    next.alwaysCalledWithExactly(error).should.equal(true);
+    expect(next.callCount).toBe(7);
+    expect(next.alwaysCalledWithExactly(error)).toBe(true);
   });
 
   it('can approve an unchanged edit even when MongoDB modifies no values', async () => {
@@ -1078,8 +1078,8 @@ describe('Experience change requests', () => {
       .send({ decision: 'approve' })
       .expect(200);
     const reviewed = await ExperienceChangeRequest.findById(submitted.body._id);
-    reviewed.status.should.equal('approved');
-    reviewed.active.should.equal(false);
+    expect(reviewed.status).toBe('approved');
+    expect(reviewed.active).toBe(false);
   });
   it('can retry edit approval after the experience changed but saving the decision failed', async () => {
     const pending = await ExperienceChangeRequest.create({
@@ -1109,21 +1109,21 @@ describe('Experience change requests', () => {
     const queue = await adminAgent
       .get('/api/admin/experience-change-requests')
       .expect(200);
-    queue.body.should.have.length(1);
-    queue.body[0].status.should.equal('processing');
-    queue.body[0].experience.feedbackPublic.should.equal(
+    expect(queue.body).toHaveLength(1);
+    expect(queue.body[0].status).toBe('processing');
+    expect(queue.body[0].experience.feedbackPublic).toBe(
       queue.body[0].proposed.feedbackPublic,
     );
-    queue.body[0].experience.recommend.should.equal(
+    expect(queue.body[0].experience.recommend).toBe(
       queue.body[0].proposed.recommend,
     );
     await adminAgent.post(decisionUrl).send({ decision: 'reject' }).expect(409);
     const applied = await Experience.findById(experience._id)
       .select('+appliedChangeRequests')
       .lean<{ appliedChangeRequests: import('mongoose').Types.ObjectId[] }>();
-    applied!.appliedChangeRequests
-      .map(String)
-      .should.deepEqual([String(pending._id)]);
+    expect(applied!.appliedChangeRequests.map(String)).toEqual([
+      String(pending._id),
+    ]);
     // Retry must not overwrite subsequent changes after an uncertain response.
     await Experience.updateOne(
       { _id: experience._id },
@@ -1135,15 +1135,15 @@ describe('Experience change requests', () => {
       .send({ decision: 'approve' })
       .expect(200);
     const reviewed = await ExperienceChangeRequest.findById(pending._id);
-    reviewed.status.should.equal('approved');
-    reviewed.active.should.equal(false);
-    (
-      await Experience.findById(experience._id).orFail()
-    ).feedbackPublic!.should.equal('A later anonymous correction.');
+    expect(reviewed.status).toBe('approved');
+    expect(reviewed.active).toBe(false);
+    expect(
+      (await Experience.findById(experience._id).orFail()).feedbackPublic!,
+    ).toBe('A later anonymous correction.');
     const emptyQueue = await adminAgent
       .get('/api/admin/experience-change-requests')
       .expect(200);
-    emptyQueue.body[0].status.should.equal('approved');
+    expect(emptyQueue.body[0].status).toBe('approved');
   });
   it('finishes removal after a decision write failure without changing its original audit details', async () => {
     const pending = await ExperienceChangeRequest.create({
@@ -1162,11 +1162,11 @@ describe('Experience change requests', () => {
     await adminAgent.post(url).send({ decision: 'reject' }).expect(409);
     await adminAgent.post(url).send({ decision: 'approve' }).expect(200);
     const retried = await Experience.findById(experience._id).lean().orFail();
-    retried
-      .removedAt!.toISOString()
-      .should.equal(removed.removedAt!.toISOString());
-    String(retried.removedBy).should.equal(String(removed.removedBy));
-    (await ExperienceChangeRequest.findById(pending._id)).status.should.equal(
+    expect(retried.removedAt!.toISOString()).toBe(
+      removed.removedAt!.toISOString(),
+    );
+    expect(String(retried.removedBy)).toBe(String(removed.removedBy));
+    expect((await ExperienceChangeRequest.findById(pending._id)).status).toBe(
       'approved',
     );
   });
@@ -1200,10 +1200,10 @@ describe('Experience change requests', () => {
     const queue = await adminAgent
       .get('/api/admin/experience-change-requests')
       .expect(200);
-    queue.body[0].original.feedbackPublic.should.equal(
+    expect(queue.body[0].original.feedbackPublic).toBe(
       'An anonymous original Experience.',
     );
-    queue.body[0].experience.feedbackPublic.should.equal('Revised feedback');
+    expect(queue.body[0].experience.feedbackPublic).toBe('Revised feedback');
     await adminAgent.post(url).send({ decision: 'reject' }).expect(409);
     await adminAgent.post(url).send({ decision: 'approve' }).expect(200);
   });
@@ -1220,12 +1220,12 @@ describe('Experience change requests', () => {
     const url = `/api/admin/experience-change-requests/${pending._id}/decision`;
     await adminAgent.post(url).send({ decision: 'approve' }).expect(500);
     stub.restore();
-    (
-      await Experience.findById(experience._id).lean().orFail()
-    ).should.not.have.property('removedAt');
+    expect(
+      await Experience.findById(experience._id).lean().orFail(),
+    ).not.toHaveProperty('removedAt');
     await adminAgent.post(url).send({ decision: 'approve' }).expect(200);
-    (
-      await Experience.findById(experience._id).lean().orFail()
-    ).removedAt!.should.be.instanceOf(Date);
+    expect(
+      (await Experience.findById(experience._id).lean().orFail()).removedAt!,
+    ).toBeInstanceOf(Date);
   });
 });

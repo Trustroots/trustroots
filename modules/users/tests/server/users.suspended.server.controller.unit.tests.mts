@@ -1,5 +1,5 @@
+import { expect } from 'vitest';
 import sinon from 'sinon';
-import 'should';
 import errorService from './../../../core/server/services/error.server.service.mts';
 import suspendedController from './../../server/controllers/users.suspended.server.controller.mts';
 
@@ -29,8 +29,8 @@ describe('Suspended user controller', () => {
       res,
       next,
     );
-    destroy.calledOnce.should.be.true();
-    next.called.should.be.false();
+    expect(destroy.calledOnce).toBe(true);
+    expect(next.called).toBe(false);
     return res;
   }
 
@@ -47,44 +47,44 @@ describe('Suspended user controller', () => {
 
     suspendedController.invalidateSuspendedSessions(req, {}, next);
 
-    next.calledOnceWithExactly(error).should.be.true();
-    destroy.called.should.be.false();
+    expect(next.calledOnceWithExactly(error)).toBe(true);
+    expect(destroy.called).toBe(false);
   });
 
   it('sends a suspended member opening a page to the suspended route', () => {
     const res = respond('/profile/api', 'text/html');
 
-    res.redirect.calledOnceWithExactly('/suspended').should.be.true();
-    res.status.called.should.be.false();
-    res.json.called.should.be.false();
+    expect(res.redirect.calledOnceWithExactly('/suspended')).toBe(true);
+    expect(res.status.called).toBe(false);
+    expect(res.json.called).toBe(false);
   });
 
   for (const path of ['/api', '/api/users/member', '/API/users/member']) {
     it(`answers a suspended member calling ${path} with JSON even if HTML was preferred`, () => {
       const res = respond(path, 'text/html');
 
-      res.status.calledOnceWithExactly(403).should.be.true();
-      res.json
-        .calledOnceWithExactly({
+      expect(res.status.calledOnceWithExactly(403)).toBe(true);
+      expect(
+        res.json.calledOnceWithExactly({
           message: errorService.getErrorMessageByKey('suspended'),
-        })
-        .should.be.true();
-      res.format.called.should.be.false();
-      res.redirect.called.should.be.false();
+        }),
+      ).toBe(true);
+      expect(res.format.called).toBe(false);
+      expect(res.redirect.called).toBe(false);
     });
   }
 
   it('keeps JSON available when a non-API request asks for it', () => {
     const res = respond('/apiary', 'application/json');
 
-    res.format.calledOnce.should.be.true();
-    res.status.calledOnceWithExactly(403).should.be.true();
-    res.json
-      .calledOnceWithExactly({
+    expect(res.format.calledOnce).toBe(true);
+    expect(res.status.calledOnceWithExactly(403)).toBe(true);
+    expect(
+      res.json.calledOnceWithExactly({
         message: errorService.getErrorMessageByKey('suspended'),
-      })
-      .should.be.true();
-    res.redirect.called.should.be.false();
+      }),
+    ).toBe(true);
+    expect(res.redirect.called).toBe(false);
   });
 
   it('lets anonymous requests continue', () => {
@@ -92,7 +92,7 @@ describe('Suspended user controller', () => {
 
     suspendedController.invalidateSuspendedSessions({ path: '/' }, {}, next);
 
-    next.calledOnceWithExactly().should.be.true();
+    expect(next.calledOnceWithExactly()).toBe(true);
   });
 
   it('lets members who are not suspended continue', () => {
@@ -105,7 +105,7 @@ describe('Suspended user controller', () => {
       next,
     );
 
-    next.calledOnceWithExactly().should.be.true();
-    logout.called.should.be.false();
+    expect(next.calledOnceWithExactly()).toBe(true);
+    expect(logout.called).toBe(false);
   });
 });

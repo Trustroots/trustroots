@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
-import should from 'should';
 import '../../server/models/user.server.model.mts';
 import * as service from '../../server/services/connection-history.server.service.mts';
 
@@ -57,7 +57,7 @@ describe('connection history service', function () {
 
     await service.trackConnectionHistoryBeforeSave(user);
 
-    user.connectionHistory?.should.deepEqual([
+    expect(user.connectionHistory).toEqual([
       {
         network: 'servas',
         oldIdentifier: null,
@@ -73,18 +73,18 @@ describe('connection history service', function () {
         initial: false,
       },
     ]);
-    should(user.connectionHistoryInitialised).equal(true);
-    should(user.connectionHistoryRevision).equal(1);
-    user.connectionSearchKeys?.should.deepEqual([
+    expect(user.connectionHistoryInitialised).toBe(true);
+    expect(user.connectionHistoryRevision).toBe(1);
+    expect(user.connectionSearchKeys).toEqual([
       'servas:household/Family',
       'nostr:npub1example',
       'email:connection-owner@example.test',
     ]);
     const markModified = user.markModified as sinon.SinonSpy;
-    markModified
-      .getCalls()
-      .map(call => call.args)
-      .should.deepEqual([['connectionHistory'], ['connectionSearchKeys']]);
+    expect(markModified.getCalls().map(call => call.args)).toEqual([
+      ['connectionHistory'],
+      ['connectionSearchKeys'],
+    ]);
   });
 
   it('does not query for saves without changed identity paths', async function () {
@@ -93,7 +93,7 @@ describe('connection history service', function () {
 
     await service.trackConnectionHistoryBeforeSave(user);
 
-    (User.findById as sinon.SinonStub).called.should.equal(false);
+    expect((User.findById as sinon.SinonStub).called).toBe(false);
   });
 
   it('CAS-checks a normalised no-op connection change without adding history', async function () {
@@ -116,10 +116,10 @@ describe('connection history service', function () {
       persisted.select,
       '+connectionHistory +connectionSearchKeys +connectionHistoryInitialised +connectionHistoryRevision email extSitesCouchers extSitesBW extSitesCS extSitesWS extSitesServas nostrNpub additionalProvidersData',
     );
-    user.connectionHistory?.should.have.length(0);
-    should(user.connectionHistoryRevision).equal(4);
-    user.$where.should.deepEqual({ connectionHistoryRevision: 3 });
-    user.connectionSearchKeys?.should.containEql('couchers:member');
+    expect(user.connectionHistory).toHaveLength(0);
+    expect(user.connectionHistoryRevision).toBe(4);
+    expect(user.$where).toEqual({ connectionHistoryRevision: 3 });
+    expect(user.connectionSearchKeys).toContain('couchers:member');
   });
 
   it('checks a marked identity without an earlier snapshot against the stored value', async function () {
@@ -137,8 +137,8 @@ describe('connection history service', function () {
 
     await service.trackConnectionHistoryBeforeSave(user);
 
-    user.connectionHistory?.should.have.length(0);
-    user.$where.should.deepEqual({ connectionHistoryRevision: 3 });
+    expect(user.connectionHistory).toHaveLength(0);
+    expect(user.$where).toEqual({ connectionHistoryRevision: 3 });
   });
 
   it('rejects stale sibling provider identifiers when the Mixed provider object changes', async function () {
@@ -161,8 +161,8 @@ describe('connection history service', function () {
     const error = await service
       .trackConnectionHistoryBeforeSave(user)
       .catch((rejection: unknown) => rejection);
-    should(error).be.instanceOf(service.ConnectionHistoryConflictError);
-    should(error).have.property('name', 'ConnectionHistoryConflictError');
+    expect(error).toBeInstanceOf(service.ConnectionHistoryConflictError);
+    expect(error).toHaveProperty('name', 'ConnectionHistoryConflictError');
   });
 
   it('fails if the account was deleted before the changed connection could be saved', async function () {
@@ -173,9 +173,9 @@ describe('connection history service', function () {
     });
     stubPersisted(null);
 
-    await service
-      .trackConnectionHistoryBeforeSave(user)
-      .should.be.rejectedWith(mongoose.Error.DocumentNotFoundError);
+    await expect(
+      service.trackConnectionHistoryBeforeSave(user),
+    ).rejects.toThrow(mongoose.Error.DocumentNotFoundError);
   });
 
   it('rejects a stale connection snapshot before recording changes', async function () {
@@ -221,39 +221,41 @@ describe('connection history service', function () {
 
     await service.trackConnectionHistoryBeforeSave(user);
 
-    user.connectionHistory
-      ?.map(({ network, oldIdentifier, newIdentifier, initial }) => ({
-        network,
-        oldIdentifier,
-        newIdentifier,
-        initial,
-      }))
-      .should.deepEqual([
-        {
-          network: 'couchers',
-          oldIdentifier: null,
-          newIdentifier: 'old-member',
-          initial: true,
-        },
-        {
-          network: 'github',
-          oldIdentifier: null,
-          newIdentifier: 'old-github',
-          initial: true,
-        },
-        {
-          network: 'couchers',
-          oldIdentifier: 'old-member',
-          newIdentifier: 'new-member',
-          initial: false,
-        },
-      ]);
-    should(user.connectionHistoryInitialised).equal(true);
-    should(user.connectionHistoryRevision).equal(5);
-    user.$where.should.deepEqual({ connectionHistoryRevision: 4 });
-    user.connectionSearchKeys?.should.containEql('couchers:old-member');
-    user.connectionSearchKeys?.should.containEql('couchers:new-member');
-    user.connectionSearchKeys?.should.containEql('github:old-github');
+    expect(
+      user.connectionHistory?.map(
+        ({ network, oldIdentifier, newIdentifier, initial }) => ({
+          network,
+          oldIdentifier,
+          newIdentifier,
+          initial,
+        }),
+      ),
+    ).toEqual([
+      {
+        network: 'couchers',
+        oldIdentifier: null,
+        newIdentifier: 'old-member',
+        initial: true,
+      },
+      {
+        network: 'github',
+        oldIdentifier: null,
+        newIdentifier: 'old-github',
+        initial: true,
+      },
+      {
+        network: 'couchers',
+        oldIdentifier: 'old-member',
+        newIdentifier: 'new-member',
+        initial: false,
+      },
+    ]);
+    expect(user.connectionHistoryInitialised).toBe(true);
+    expect(user.connectionHistoryRevision).toBe(5);
+    expect(user.$where).toEqual({ connectionHistoryRevision: 4 });
+    expect(user.connectionSearchKeys).toContain('couchers:old-member');
+    expect(user.connectionSearchKeys).toContain('couchers:new-member');
+    expect(user.connectionSearchKeys).toContain('github:old-github');
   });
 
   it('uses the missing-revision CAS filter and preserves existing history', async function () {
@@ -279,14 +281,14 @@ describe('connection history service', function () {
 
     await service.trackConnectionHistoryBeforeSave(user);
 
-    user.connectionHistory?.should.have.length(2);
-    should(user.connectionHistory?.[0]?.newIdentifier).equal('npub1older');
-    should(user.connectionHistory?.[1]?.oldIdentifier).equal('npub1old');
-    should(user.connectionHistory?.[1]?.newIdentifier).equal('npub1new');
-    user.$where.should.deepEqual({
+    expect(user.connectionHistory).toHaveLength(2);
+    expect(user.connectionHistory?.[0]?.newIdentifier).toBe('npub1older');
+    expect(user.connectionHistory?.[1]?.oldIdentifier).toBe('npub1old');
+    expect(user.connectionHistory?.[1]?.newIdentifier).toBe('npub1new');
+    expect(user.$where).toEqual({
       connectionHistoryRevision: { $exists: false },
     });
-    should(user.connectionHistoryRevision).equal(1);
+    expect(user.connectionHistoryRevision).toBe(1);
   });
 
   it('captures a private immutable connection snapshot', function () {
@@ -299,9 +301,9 @@ describe('connection history service', function () {
 
     service.captureConnectionSnapshot(user);
 
-    should(
+    expect(
       (user.$locals as Record<string, unknown>).connectionSnapshot,
-    ).deepEqual({
+    ).toEqual({
       servas: 'household/Family',
       twitter: 'Member',
     });
@@ -313,7 +315,7 @@ describe('connection history service', function () {
 
     service.clearConnectionHistoryCas(user);
 
-    user.$where.should.deepEqual({ username: 'former-name' });
+    expect(user.$where).toEqual({ username: 'former-name' });
     service.clearConnectionHistoryCas(trackedUser());
   });
 
@@ -323,7 +325,7 @@ describe('connection history service', function () {
 
     service.clearConnectionHistoryCas(user);
 
-    user.$where.should.deepEqual({});
+    expect(user.$where).toEqual({});
   });
 
   it('builds an idempotent initial state including pre-existing history', function () {
@@ -338,14 +340,14 @@ describe('connection history service', function () {
       extSitesBW: 'Member',
       connectionHistory: [entry],
     });
-    first.connectionHistory.should.have.length(2);
-    first.connectionSearchKeys.should.containEql('github:old-login');
-    first.connectionSearchKeys.should.containEql('bewelcome:member');
-    service
-      .initialConnectionHistoryState({
+    expect(first.connectionHistory).toHaveLength(2);
+    expect(first.connectionSearchKeys).toContain('github:old-login');
+    expect(first.connectionSearchKeys).toContain('bewelcome:member');
+    expect(
+      service.initialConnectionHistoryState({
         extSitesBW: 'Member',
         connectionHistory: first.connectionHistory,
-      })
-      .connectionSearchKeys.should.deepEqual(first.connectionSearchKeys);
+      }).connectionSearchKeys,
+    ).toEqual(first.connectionSearchKeys);
   });
 });

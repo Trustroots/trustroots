@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type { ExperienceDataEntry } from '../../../../testutils/common/data.common.testutil.mts';
 import type {
   TestAgent,
@@ -6,7 +7,6 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import should from 'should';
 import sinon from 'sinon';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import express from './../../../../config/lib/express.mts';
@@ -96,77 +96,71 @@ describe('Read my experience to userTo Id', () => {
       const { body } = await agent
         .get(`/api/my-experience?userWith=${users[1]._id}`)
         .expect(200);
-      should(body).have.propertyByPath('interactions', 'met').Boolean();
-      should(body).have.propertyByPath('interactions', 'guest').Boolean();
-      should(body).have.propertyByPath('interactions', 'host').Boolean();
-      should(body).have.property('public', true);
-      should(body).have.property('created', new Date().toISOString());
-      should(body)
-        .have.property('recommend')
-        .which.is.equalOneOf(['no', 'yes', 'unknown']);
-      should(body)
-        .have.property('_id')
-        .String()
-        .match(/[0-9a-f]{24}/);
-      should(body)
-        .have.property('userFrom')
-        .String()
-        .match(/[0-9a-f]{24}/);
-      should(body)
-        .have.property('userTo')
-        .String()
-        .match(/[0-9a-f]{24}/);
+      expect(body).toHaveProperty(['interactions', 'met'], expect.any(Boolean));
+      expect(body).toHaveProperty(
+        ['interactions', 'guest'],
+        expect.any(Boolean),
+      );
+      expect(body).toHaveProperty(
+        ['interactions', 'host'],
+        expect.any(Boolean),
+      );
+      expect(body).toHaveProperty('public', true);
+      expect(body).toHaveProperty('created', new Date().toISOString());
+      expect(body.recommend).toBeOneOf(['no', 'yes', 'unknown']);
+      expect(body._id).toMatch(/[0-9a-f]{24}/);
+      expect(body.userFrom).toMatch(/[0-9a-f]{24}/);
+      expect(body.userTo).toMatch(/[0-9a-f]{24}/);
       const response = body.response;
-      should(response).have.propertyByPath('interactions', 'met').Boolean();
-      should(response).have.propertyByPath('interactions', 'guest').Boolean();
-      should(response).have.propertyByPath('interactions', 'host').Boolean();
-      should(response).have.property('created', new Date().toISOString());
-      should(response)
-        .have.property('recommend')
-        .which.is.equalOneOf(['no', 'yes', 'unknown']);
-      should(response)
-        .have.property('_id')
-        .String()
-        .match(/[0-9a-f]{24}/);
+      expect(response).toHaveProperty(
+        ['interactions', 'met'],
+        expect.any(Boolean),
+      );
+      expect(response).toHaveProperty(
+        ['interactions', 'guest'],
+        expect.any(Boolean),
+      );
+      expect(response).toHaveProperty(
+        ['interactions', 'host'],
+        expect.any(Boolean),
+      );
+      expect(response).toHaveProperty('created', new Date().toISOString());
+      expect(response.recommend).toBeOneOf(['no', 'yes', 'unknown']);
+      expect(response._id).toMatch(/[0-9a-f]{24}/);
     });
     it('[param userWith] 2: user who did not share experience', async () => {
       const { body } = await agent
         .get(`/api/my-experience?userWith=${users[2]._id}`)
         .expect(200);
-      should(body).have.propertyByPath('interactions', 'met').Boolean();
-      should(body).have.propertyByPath('interactions', 'guest').Boolean();
-      should(body).have.propertyByPath('interactions', 'host').Boolean();
-      should(body).have.property('public', true);
-      should(body).have.property('created', new Date().toISOString());
-      should(body)
-        .have.property('recommend')
-        .which.is.equalOneOf(['no', 'yes', 'unknown']);
-      should(body)
-        .have.property('_id')
-        .String()
-        .match(/[0-9a-f]{24}/);
-      should(body)
-        .have.property('userFrom')
-        .String()
-        .match(/[0-9a-f]{24}/);
-      should(body)
-        .have.property('userTo')
-        .String()
-        .match(/[0-9a-f]{24}/);
-      should(body.response).eql(null);
+      expect(body).toHaveProperty(['interactions', 'met'], expect.any(Boolean));
+      expect(body).toHaveProperty(
+        ['interactions', 'guest'],
+        expect.any(Boolean),
+      );
+      expect(body).toHaveProperty(
+        ['interactions', 'host'],
+        expect.any(Boolean),
+      );
+      expect(body).toHaveProperty('public', true);
+      expect(body).toHaveProperty('created', new Date().toISOString());
+      expect(body.recommend).toBeOneOf(['no', 'yes', 'unknown']);
+      expect(body._id).toMatch(/[0-9a-f]{24}/);
+      expect(body.userFrom).toMatch(/[0-9a-f]{24}/);
+      expect(body.userTo).toMatch(/[0-9a-f]{24}/);
+      expect(body.response).toEqual(null);
     });
     it("[param userWith] 4: experience was shared with me - i didn't share one (published)", async () => {
       const { body } = await agent
         .get(`/api/my-experience?userWith=${users[4]._id}`)
         .expect(200);
-      should(body).have.property('public', true);
-      should(body.userTo).eql(users[0].id);
-      should(body.userFrom).eql(users[4].id);
-      should(body.response).eql(null);
+      expect(body).toHaveProperty('public', true);
+      expect(body.userTo).toEqual(users[0].id);
+      expect(body.userFrom).toEqual(users[4].id);
+      expect(body.response).toEqual(null);
     });
     it('[no params] 400 and error', async () => {
       const { body } = await agent.get('/api/my-experience').expect(400);
-      should(body).eql({
+      expect(body).toEqual({
         message: 'Missing or invalid `userTo` request param',
       });
     });

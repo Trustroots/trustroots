@@ -13,7 +13,6 @@ import type {
   UserModelDocument,
   UserRecord,
 } from '../../../../testutils/server/model-contracts.mts';
-import should from 'should';
 import request from 'supertest';
 import { addDays, subDays } from 'date-fns';
 import mongoose from 'mongoose';
@@ -32,7 +31,7 @@ async function findOneOffer(
 }
 
 function assertPresent<T>(value: T | null | undefined): asserts value is T {
-  should.exist(value);
+  expect(value).to.exist;
 }
 
 /**
@@ -115,13 +114,11 @@ function expectDefaultValidUntil(
   after: Date,
 ): asserts validUntil is Date {
   assertPresent(validUntil);
-  validUntil.should.be.instanceof(Date);
-  validUntil
-    .getTime()
-    .should.be.within(
-      addDays(before, 30).getTime(),
-      addDays(after, 30).getTime(),
-    );
+  expect(validUntil).toBeInstanceOf(Date);
+  expect(validUntil.getTime()).to.be.within(
+    addDays(before, 30).getTime(),
+    addDays(after, 30).getTime(),
+  );
 }
 
 async function signIn(user: Credentials) {
@@ -393,27 +390,26 @@ describe('Offer CRUD tests', function () {
               if (offerGetErr) return done(offerGetErr);
 
               // Set assertions
-              offerGetRes.body.user._id.should.equal(user2Id.toString());
-              offerGetRes.body.status.should.equal(offer2.status);
-              offerGetRes.body.description.should.equal(offer2.description);
-              offerGetRes.body.noOfferDescription.should.equal(
+              expect(offerGetRes.body.user._id).toBe(user2Id.toString());
+              expect(offerGetRes.body.status).toBe(offer2.status);
+              expect(offerGetRes.body.description).toBe(offer2.description);
+              expect(offerGetRes.body.noOfferDescription).toBe(
                 offer2.noOfferDescription,
               );
-              offerGetRes.body.maxGuests.should.equal(offer2.maxGuests);
-              offerGetRes.body.location.should.be
-                .instanceof(Array)
-                .and.have.lengthOf(2);
+              expect(offerGetRes.body.maxGuests).toBe(offer2.maxGuests);
+              expect(offerGetRes.body.location).toBeInstanceOf(Array);
+              expect(offerGetRes.body.location).toHaveLength(2);
               assertPresent(offer2.locationFuzzy);
-              offerGetRes.body.location[0].should.be.approximately(
+              expect(offerGetRes.body.location[0]).to.be.approximately(
                 offer2.locationFuzzy[0],
                 0.0000000000001,
               );
-              offerGetRes.body.location[1].should.be.approximately(
+              expect(offerGetRes.body.location[1]).to.be.approximately(
                 offer2.locationFuzzy[1],
                 0.0000000000001,
               );
-              offerGetRes.body.updated.should.not.be.empty();
-              should.not.exist(offerGetRes.body.locationFuzzy);
+              expect(offerGetRes.body.updated).not.to.be.empty;
+              expect(offerGetRes.body.locationFuzzy).not.to.exist;
 
               // Call the assertion callback
               return done();
@@ -439,24 +435,24 @@ describe('Offer CRUD tests', function () {
               if (offerGetErr) return done(offerGetErr);
 
               // Set assertions
-              offerGetRes.body.user.member.length.should.equal(1);
-              offerGetRes.body.user.member[0].since.should.not.be.empty();
-              offerGetRes.body.user.member[0].tribe._id.should.equal(
+              expect(offerGetRes.body.user.member.length).toBe(1);
+              expect(offerGetRes.body.user.member[0].since).not.to.be.empty;
+              expect(offerGetRes.body.user.member[0].tribe._id).toBe(
                 tribe2Id.toString(),
               );
-              offerGetRes.body.user.member[0].tribe.color.should.equal(
+              expect(offerGetRes.body.user.member[0].tribe.color).toBe(
                 tribe2.color,
               );
-              offerGetRes.body.user.member[0].tribe.count.should.equal(
+              expect(offerGetRes.body.user.member[0].tribe.count).toBe(
                 tribe2.count,
               );
-              offerGetRes.body.user.member[0].tribe.slug.should.equal(
+              expect(offerGetRes.body.user.member[0].tribe.slug).toBe(
                 tribe2.slug,
               );
-              offerGetRes.body.user.member[0].tribe.label.should.equal(
+              expect(offerGetRes.body.user.member[0].tribe.label).toBe(
                 tribe2.label,
               );
-              offerGetRes.body.user.member[0].tribe.should.not.have.property(
+              expect(offerGetRes.body.user.member[0].tribe).not.toHaveProperty(
                 'modified',
               );
 
@@ -486,32 +482,32 @@ describe('Offer CRUD tests', function () {
               if (offerGetErr) return done(offerGetErr);
 
               // Set assertions
-              offerGetRes.body.should.be.instanceof(Array).and.have.lengthOf(1);
-              offerGetRes.body[0]._id.should.equal(offer2._id.toString());
-              offerGetRes.body[0].status.should.equal(offer2.status);
-              offerGetRes.body[0].type.should.equal(offer2.type);
-              offerGetRes.body[0].description.should.equal(offer2.description);
-              offerGetRes.body[0].noOfferDescription.should.equal(
+              expect(offerGetRes.body).toBeInstanceOf(Array);
+              expect(offerGetRes.body).toHaveLength(1);
+              expect(offerGetRes.body[0]._id).toBe(offer2._id.toString());
+              expect(offerGetRes.body[0].status).toBe(offer2.status);
+              expect(offerGetRes.body[0].type).toBe(offer2.type);
+              expect(offerGetRes.body[0].description).toBe(offer2.description);
+              expect(offerGetRes.body[0].noOfferDescription).toBe(
                 offer2.noOfferDescription,
               );
-              offerGetRes.body[0].maxGuests.should.equal(offer2.maxGuests);
-              offerGetRes.body[0].location.should.be
-                .instanceof(Array)
-                .and.have.lengthOf(2);
+              expect(offerGetRes.body[0].maxGuests).toBe(offer2.maxGuests);
+              expect(offerGetRes.body[0].location).toBeInstanceOf(Array);
+              expect(offerGetRes.body[0].location).toHaveLength(2);
               assertPresent(offer2.locationFuzzy);
               assertPresent(offer2.user);
-              offerGetRes.body[0].location[0].should.be.approximately(
+              expect(offerGetRes.body[0].location[0]).to.be.approximately(
                 offer2.locationFuzzy[0],
                 0.0000000000001,
               );
-              offerGetRes.body[0].location[1].should.be.approximately(
+              expect(offerGetRes.body[0].location[1]).to.be.approximately(
                 offer2.locationFuzzy[1],
                 0.0000000000001,
               );
-              offerGetRes.body[0].user.should.equal(offer2.user.toString());
-              offerGetRes.body[0].updated.should.not.be.empty();
-              should.not.exist(offerGetRes.body[0].locationFuzzy);
-              should.not.exist(offerGetRes.body[0].created);
+              expect(offerGetRes.body[0].user).toBe(offer2.user.toString());
+              expect(offerGetRes.body[0].updated).not.to.be.empty;
+              expect(offerGetRes.body[0].locationFuzzy).not.to.exist;
+              expect(offerGetRes.body[0].created).not.to.exist;
 
               // Call the assertion callback
               return done();
@@ -538,7 +534,7 @@ describe('Offer CRUD tests', function () {
               // Handle offer save error
               if (offerSaveErr) return done(offerSaveErr);
               findOneOffer({ _id: offer2Id }).then(function (offer) {
-                should.not.exist(offer);
+                expect(offer).not.to.exist;
                 done();
               }, done);
             });
@@ -565,7 +561,7 @@ describe('Offer CRUD tests', function () {
               if (offerSaveErr) return done(offerSaveErr);
 
               // Set assertions
-              offerSaveRes.body.message.should.equal('Offer saved.');
+              expect(offerSaveRes.body.message).toBe('Offer saved.');
               return done();
             });
         });
@@ -597,32 +593,30 @@ describe('Offer CRUD tests', function () {
                   if (offerGetErr) return done(offerGetErr);
 
                   // Set assertions
-                  offerGetRes.body.should.be
-                    .instanceof(Array)
-                    .and.have.lengthOf(1);
-                  offerGetRes.body[0]._id.should.not.be.empty();
-                  offerGetRes.body[0].status.should.equal(offer1.status);
-                  offerGetRes.body[0].description.should.equal(
+                  expect(offerGetRes.body).toBeInstanceOf(Array);
+                  expect(offerGetRes.body).toHaveLength(1);
+                  expect(offerGetRes.body[0]._id).not.to.be.empty;
+                  expect(offerGetRes.body[0].status).toBe(offer1.status);
+                  expect(offerGetRes.body[0].description).toBe(
                     offer1.description,
                   );
-                  offerGetRes.body[0].noOfferDescription.should.equal(
+                  expect(offerGetRes.body[0].noOfferDescription).toBe(
                     offer1.noOfferDescription,
                   );
-                  offerGetRes.body[0].maxGuests.should.equal(offer1.maxGuests);
-                  offerGetRes.body[0].location.should.be
-                    .instanceof(Array)
-                    .and.have.lengthOf(2);
-                  offerGetRes.body[0].location[0].should.be.approximately(
+                  expect(offerGetRes.body[0].maxGuests).toBe(offer1.maxGuests);
+                  expect(offerGetRes.body[0].location).toBeInstanceOf(Array);
+                  expect(offerGetRes.body[0].location).toHaveLength(2);
+                  expect(offerGetRes.body[0].location[0]).to.be.approximately(
                     offer1.location[0],
                     0.0000000000001,
                   );
-                  offerGetRes.body[0].location[1].should.be.approximately(
+                  expect(offerGetRes.body[0].location[1]).to.be.approximately(
                     offer1.location[1],
                     0.0000000000001,
                   );
-                  offerGetRes.body[0].user.should.equal(user1Id.toString());
-                  offerGetRes.body[0].updated.should.not.be.empty();
-                  should.not.exist(offerGetRes.body[0].locationFuzzy);
+                  expect(offerGetRes.body[0].user).toBe(user1Id.toString());
+                  expect(offerGetRes.body[0].updated).not.to.be.empty;
+                  expect(offerGetRes.body[0].locationFuzzy).not.to.exist;
 
                   // Call the assertion callback
                   return done();
@@ -658,7 +652,7 @@ describe('Offer CRUD tests', function () {
                   if (offerGetErr) return done(offerGetErr);
 
                   // Set assertions
-                  offerGetRes.body[0].status.should.equal('yes');
+                  expect(offerGetRes.body[0].status).toBe('yes');
 
                   // Call the assertion callback
                   return done();
@@ -684,7 +678,7 @@ describe('Offer CRUD tests', function () {
             .expect(400)
             .end(function (offerSaveErr, offerSaveRes) {
               if (offerSaveErr) return done(offerSaveErr);
-              offerSaveRes.body.message.should.equal(
+              expect(offerSaveRes.body.message).toBe(
                 'Missing or invalid offer type.',
               );
               return done();
@@ -737,7 +731,7 @@ describe('Offer CRUD tests', function () {
         location: offer2.location,
       });
 
-      should.not.exist(offer.reactivateReminderSent);
+      expect(offer.reactivateReminderSent).not.to.exist;
     });
   });
 });

@@ -1,8 +1,8 @@
+import { expect } from 'vitest';
 import express from '../../../../config/lib/express.mts';
 import mongoose, { type HydratedDocument, Types } from 'mongoose';
 import request from 'supertest';
 import sinon from 'sinon';
-import should from 'should';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import controller from '../../server/controllers/admin.support.server.controller.mts';
 import supportController from '../../../support/server/controllers/support.server.controller.mts';
@@ -107,16 +107,16 @@ describe('Support team access and investigation', () => {
     await changeRole(users[0]._id, 'suspended').expect(403, forbidden);
     await changeRole(users[3]._id, 'shadowban').expect(403, forbidden);
     await changeRole(target, 'shadowban').expect(200);
-    (await User.findById(target))!.roles!.should.containEql('shadowban');
+    expect((await User.findById(target))!.roles!).toContain('shadowban');
     await changeRole(target, 'shadowban', 'remove').expect(403, forbidden);
     await changeRole(target, 'suspended').expect(200);
     await changeRole(target, 'suspended').expect(200);
     await changeRole(target, 'shadowban').expect(403, forbidden);
     const saved = (await User.findById(target))!;
-    saved.roles!.should.containEql('suspended');
-    saved.roles!.should.not.containEql('shadowban');
-    should(saved.public).be.false();
-    should(saved.newsletter).be.false();
+    expect(saved.roles!).toContain('suspended');
+    expect(saved.roles!).not.toContain('shadowban');
+    expect(saved.public).toBe(false);
+    expect(saved.newsletter).toBe(false);
   });
 
   it('flags and unflags profiles idempotently without changing account state', async () => {
@@ -129,22 +129,25 @@ describe('Support team access and investigation', () => {
         .send({ flagged, roles: ['admin'], public: false })
         .expect(200);
       const saved = await User.findById(target._id).lean();
-      saved!.roles!.includes('flagged').should.equal(flagged);
-      saved!
-        .roles!.filter(role => role !== 'flagged')
-        .should.deepEqual(before!.roles);
-      (saved!.public === before!.public).should.be.true();
-      (saved!.newsletter === before!.newsletter).should.be.true();
-      (saved!.authVersion === before!.authVersion).should.be.true();
+      expect(saved!.roles!.includes('flagged')).toBe(flagged);
+      expect(saved!.roles!.filter(role => role !== 'flagged')).toEqual(
+        before!.roles,
+      );
+      expect(saved!.public === before!.public).toBe(true);
+      expect(saved!.newsletter === before!.newsletter).toBe(true);
+      expect(saved!.authVersion === before!.authVersion).toBe(true);
     }
     const audits = await AuditLog.find({
       route: '/api/admin/support-members/:memberId/flag',
     }).lean();
-    audits.length.should.equal(4);
+    expect(audits.length).toBe(4);
     const values = audits as unknown as { body: { flagged: boolean } }[];
-    values
-      .map(item => item.body.flagged)
-      .should.deepEqual([true, true, false, false]);
+    expect(values.map(item => item.body.flagged)).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
     await utils.signOut(agent);
     await utils.signIn(raw[3], agent);
     await agent.patch(path).send({ flagged: true }).expect(200);
@@ -167,7 +170,7 @@ describe('Support team access and investigation', () => {
     })
       .lean()
       .orFail();
-    should(audit.body).deepEqual({ status: 'open' });
+    expect(audit.body).toEqual({ status: 'open' });
   });
 
   it('lists flagged members on bounded stable pages without private content', async () => {
@@ -182,18 +185,22 @@ describe('Support team access and investigation', () => {
     const first = await agent
       .get('/api/admin/support-flagged-members')
       .expect(200);
-    first.body.items.length.should.equal(50);
-    first.body.hasMore.should.equal(true);
-    first.body.items[0].username.should.equal('flagged-fixture-0');
-    Object.keys(first.body.items[0])
-      .sort()
-      .should.deepEqual(['_id', 'displayName', 'public', 'roles', 'username']);
+    expect(first.body.items.length).toBe(50);
+    expect(first.body.hasMore).toBe(true);
+    expect(first.body.items[0].username).toBe('flagged-fixture-0');
+    expect(Object.keys(first.body.items[0]).sort()).toEqual([
+      '_id',
+      'displayName',
+      'public',
+      'roles',
+      'username',
+    ]);
     const second = await agent
       .get('/api/admin/support-flagged-members?page=2')
       .expect(200);
-    second.body.items.length.should.equal(1);
-    second.body.items[0].username.should.equal('flagged-fixture-50');
-    second.body.hasMore.should.equal(false);
+    expect(second.body.items.length).toBe(1);
+    expect(second.body.items[0].username).toBe('flagged-fixture-50');
+    expect(second.body.hasMore).toBe(false);
     await User.updateOne(
       { username: 'flagged-fixture-0' },
       { $pull: { roles: 'flagged' } },
@@ -201,7 +208,7 @@ describe('Support team access and investigation', () => {
     const changed = await agent
       .get('/api/admin/support-flagged-members')
       .expect(200);
-    changed.body.items[0].username.should.equal('flagged-fixture-1');
+    expect(changed.body.items[0].username).toBe('flagged-fixture-1');
     await agent
       .get('/api/admin/support-flagged-members?page=1000000')
       .expect(400);
@@ -226,7 +233,7 @@ describe('Support team access and investigation', () => {
       .rejects(new Error('audit unavailable'));
     await agent.patch(path).send({ flagged: true }).expect(500);
     const saved = await User.findById(users[2]._id).lean();
-    saved!.roles!.includes('flagged').should.be.false();
+    expect(saved!.roles!.includes('flagged')).toBe(false);
   });
 
   it('denies flag APIs to visitors, regular members, greeters and flagged members', async () => {
@@ -250,9 +257,9 @@ describe('Support team access and investigation', () => {
       const profile = await agent
         .get(`/api/users/${users[2].username}`)
         .expect(200);
-      should.not.exist(profile.body.roles);
+      expect(profile.body.roles).not.to.exist;
       const shell = await agent.get('/').expect(200);
-      shell.text.should.not.containEql('"flagged"');
+      expect(shell.text).not.toContain('"flagged"');
       await utils.signOut(agent);
     }
   });
@@ -308,24 +315,24 @@ describe('Support team access and investigation', () => {
       })
       .expect(200)
       .expect('Cache-Control', 'no-store');
-    first.body.windowStart.should.equal(windowStart.toISOString());
-    first.body.windowEnd.should.equal(windowEnd.toISOString());
-    first.body.hasMore.should.equal(true);
-    first.body.items
-      .map((item: { content: string }) => item.content)
-      .should.eql([
-        'At start',
-        ...Array.from({ length: 49 }, (_, index) => `Message ${index}`),
-      ]);
-    first.body.items[0].shadowHidden.should.equal(true);
-    Object.hasOwn(first.body.items[0], 'userFrom').should.equal(false);
-    first.body.items[0].userTo.username.should.equal(users[2].username);
-    Object.hasOwn(first.body.items[0].userTo, 'email').should.equal(false);
+    expect(first.body.windowStart).toBe(windowStart.toISOString());
+    expect(first.body.windowEnd).toBe(windowEnd.toISOString());
+    expect(first.body.hasMore).toBe(true);
+    expect(
+      first.body.items.map((item: { content: string }) => item.content),
+    ).toEqual([
+      'At start',
+      ...Array.from({ length: 49 }, (_, index) => `Message ${index}`),
+    ]);
+    expect(first.body.items[0].shadowHidden).toBe(true);
+    expect(Object.hasOwn(first.body.items[0], 'userFrom')).toBe(false);
+    expect(first.body.items[0].userTo.username).toBe(users[2].username);
+    expect(Object.hasOwn(first.body.items[0].userTo, 'email')).toBe(false);
     const second = await agent.get(path).query({ page: 2 }).expect(200);
-    second.body.hasMore.should.equal(false);
-    second.body.items
-      .map((item: { content: string }) => item.content)
-      .should.eql(['At end']);
+    expect(second.body.hasMore).toBe(false);
+    expect(
+      second.body.items.map((item: { content: string }) => item.content),
+    ).toEqual(['At end']);
 
     const logs = await AuditLog.find({
       user: users[0]._id,
@@ -334,21 +341,21 @@ describe('Support team access and investigation', () => {
     })
       .sort({ _id: 1 })
       .lean();
-    logs.map(log => log.query).should.eql([{ page: 1 }, { page: 2 }]);
-    logs
-      .every(log => Object.keys(log.body ?? {}).length === 0)
-      .should.equal(true);
+    expect(logs.map(log => log.query)).toEqual([{ page: 1 }, { page: 2 }]);
+    expect(logs.every(log => Object.keys(log.body ?? {}).length === 0)).toBe(
+      true,
+    );
 
     await Message.deleteOne({ ...outgoing, created: windowEnd });
     const fullPage = await agent.get(path).expect(200);
-    fullPage.body.items.should.have.length(50);
-    fullPage.body.hasMore.should.equal(false);
+    expect(fullPage.body.items).toHaveLength(50);
+    expect(fullPage.body.hasMore).toBe(false);
 
     sinon
       .stub(AuditLog.prototype, 'save')
       .rejects(new Error('Audit unavailable'));
     const failed = await agent.get(path).expect(500);
-    Object.hasOwn(failed.body, 'items').should.equal(false);
+    expect(Object.hasOwn(failed.body, 'items')).toBe(false);
   });
 
   it('requires a valid review ID and a Support or administrator role', async () => {
@@ -367,7 +374,7 @@ describe('Support team access and investigation', () => {
       const session = request.agent(app);
       await utils.signIn(raw[4], session);
       const res = await session.get(path).expect(role === 'admin' ? 200 : 403);
-      if (role === 'admin') res.body.items.should.eql([]);
+      if (role === 'admin') expect(res.body.items).toEqual([]);
     }
     await agent.get(reviewEndpoint('bad')).expect(400);
     await agent
@@ -470,7 +477,7 @@ describe('Support team access and investigation', () => {
       .expect('Cache-Control', 'no-store');
     sinon.assert.calledWithExactly(collation, { locale: 'simple' });
     sinon.assert.calledWithExactly(option, { maxTimeMS: 5_000 });
-    result.body.should.eql({
+    expect(result.body).toEqual({
       windowStart: windowStart.toISOString(),
       windowEnd: windowEnd.toISOString(),
       page: 1,
@@ -511,12 +518,12 @@ describe('Support team access and investigation', () => {
       route: '/api/admin/support/:requestId/repeated-messages',
       'params.requestId': report._id.toString(),
     }).orFail();
-    log.query!.should.eql({ page: 1 });
+    expect(log.query!).toEqual({ page: 1 });
     sinon
       .stub(AuditLog.prototype, 'save')
       .rejects(new Error('Audit unavailable'));
     const failed = await agent.get(path).expect(500);
-    Object.hasOwn(failed.body, 'items').should.equal(false);
+    expect(Object.hasOwn(failed.body, 'items')).toBe(false);
     await SupportRequest.updateOne(
       { _id: report._id },
       { $unset: { sent: 1 } },
@@ -559,29 +566,29 @@ describe('Support team access and investigation', () => {
           .get(path)
           .expect(403)
           .expect('Cache-Control', 'no-store');
-        body.code.should.equal('ADMIN_ELEVATION_REQUIRED');
-        Object.hasOwn(body, 'items').should.equal(false);
+        expect(body.code).toBe('ADMIN_ELEVATION_REQUIRED');
+        expect(Object.hasOwn(body, 'items')).toBe(false);
       }
       const audits = AuditLog.countDocuments({
         user: users[index]._id,
         route: { $in: routes },
       });
-      (await audits.exec()).should.equal(0);
+      expect(await audits.exec()).toBe(0);
 
       await utils.elevateAdminAccess(session, password);
       for (const path of paths) {
         const { body } = await session.get(path).expect(200);
-        body.items.should.eql([]);
+        expect(body.items).toEqual([]);
       }
-      (await audits.clone().exec()).should.equal(2);
+      expect(await audits.clone().exec()).toBe(2);
     }
 
     const member = request.agent(app);
     await utils.signIn(raw[2], member);
     for (const path of paths) {
       const { body } = await member.get(path).expect(403);
-      Object.hasOwn(body, 'code').should.equal(false);
-      Object.hasOwn(body, 'items').should.equal(false);
+      expect(Object.hasOwn(body, 'code')).toBe(false);
+      expect(Object.hasOwn(body, 'items')).toBe(false);
     }
   });
 
@@ -625,13 +632,13 @@ describe('Support team access and investigation', () => {
     const path = `${reviewEndpoint(review._id)}/repeated-messages`;
     await request(app).get(path).expect(403);
     const first = await agent.get(path).expect(200);
-    first.body.items.length.should.equal(50);
-    first.body.hasMore.should.equal(true);
-    first.body.items
-      .some((item: { content: string }) => item.content === '')
-      .should.equal(false);
+    expect(first.body.items.length).toBe(50);
+    expect(first.body.hasMore).toBe(true);
+    expect(
+      first.body.items.some((item: { content: string }) => item.content === ''),
+    ).toBe(false);
     const second = await agent.get(path).query({ page: 2 }).expect(200);
-    second.body.items.should.eql([
+    expect(second.body.items).toEqual([
       {
         content: 'Fictional repeat 50',
         recipientCount: 3,
@@ -640,15 +647,15 @@ describe('Support team access and investigation', () => {
         lastSent: windowStart.toISOString(),
       },
     ]);
-    second.body.hasMore.should.equal(false);
+    expect(second.body.hasMore).toBe(false);
 
     await Message.deleteMany({
       userFrom: sender,
       content: 'Fictional repeat 50',
     });
     const exactlyOnePage = await agent.get(path).expect(200);
-    exactlyOnePage.body.items.length.should.equal(50);
-    exactlyOnePage.body.hasMore.should.equal(false);
+    expect(exactlyOnePage.body.items.length).toBe(50);
+    expect(exactlyOnePage.body.hasMore).toBe(false);
   });
 
   it('orders repeated messages by distinct recipients, deliveries and recency', async () => {
@@ -682,15 +689,10 @@ describe('Support team access and investigation', () => {
     const { body } = await agent
       .get(`${reviewEndpoint(review._id)}/repeated-messages`)
       .expect(200);
-    body.items
-      .map((item: { content: string }) => item.content)
-      .should.eql([
-        'Four recipients',
-        'Five deliveries',
-        'Most recent',
-        'Least recent',
-      ]);
-    body.items[1].should.eql({
+    expect(body.items.map((item: { content: string }) => item.content)).toEqual(
+      ['Four recipients', 'Five deliveries', 'Most recent', 'Least recent'],
+    );
+    expect(body.items[1]).toEqual({
       content: 'Five deliveries',
       recipientCount: 3,
       sendCount: 5,
@@ -725,38 +727,42 @@ describe('Support team access and investigation', () => {
       public: false,
     });
     const listed = await agent.get('/api/admin/support').expect(200);
-    listed.body.items.length.should.equal(1);
-    Object.hasOwn(listed.body.items[0], 'message').should.equal(false);
-    (
-      await agent.get(endpoint(report._id)).expect(200)
-    ).body.message.should.equal(report.message);
-    (await status('resolved')).status.should.equal(200);
-    (
-      await agent.get('/api/admin/support').expect(200)
-    ).body.items.length.should.equal(0);
-    (
-      await agent
-        .get('/api/admin/support?status=resolved&category=reportMember')
-        .expect(200)
-    ).body.items.length.should.equal(1);
+    expect(listed.body.items.length).toBe(1);
+    expect(Object.hasOwn(listed.body.items[0], 'message')).toBe(false);
+    expect(
+      (await agent.get(endpoint(report._id)).expect(200)).body.message,
+    ).toBe(report.message);
+    expect((await status('resolved')).status).toBe(200);
+    expect(
+      (await agent.get('/api/admin/support').expect(200)).body.items.length,
+    ).toBe(0);
+    expect(
+      (
+        await agent
+          .get('/api/admin/support?status=resolved&category=reportMember')
+          .expect(200)
+      ).body.items.length,
+    ).toBe(1);
     const messages = (
       await agent
         .get(`${endpoint(report._id)}/messages?user1=${users[4]._id}`)
         .expect(200)
     ).body;
-    messages.items.length.should.equal(2);
-    messages.items[0].shadowHidden.should.equal(true);
+    expect(messages.items.length).toBe(2);
+    expect(messages.items[0].shadowHidden).toBe(true);
     const experiences = (
       await agent.get(`${endpoint(report._id)}/experiences`).expect(200)
     ).body;
-    experiences.items[0].feedbackPublic.should.equal('Unpublished feedback');
-    experiences.items[0].public.should.equal(false);
-    (await Message.countDocuments({ read: false })).should.equal(3);
-    (await AuditLog.countDocuments({ user: users[0]._id })).should.be.above(5);
-    (await status('open')).status.should.equal(200);
+    expect(experiences.items[0].feedbackPublic).toBe('Unpublished feedback');
+    expect(experiences.items[0].public).toBe(false);
+    expect(await Message.countDocuments({ read: false })).toBe(3);
+    expect(
+      await AuditLog.countDocuments({ user: users[0]._id }),
+    ).toBeGreaterThan(5);
+    expect((await status('open')).status).toBe(200);
     const reopened = await SupportRequest.findById(report._id);
     if (!reopened) throw new Error('Expected the support request');
-    (reopened.resolvedAt === null).should.equal(true);
+    expect(reopened.resolvedAt === null).toBe(true);
   });
   it('returns only safe member fields and permits notes and current greeter tools', async () => {
     const member = (
@@ -764,11 +770,15 @@ describe('Support team access and investigation', () => {
         .get(`/api/admin/support-members/${users[1].username}`)
         .expect(200)
     ).body;
-    member.roles.should.containEql('suspended');
-    member.pendingDeletion.should.equal(true);
-    (
-      await agent.get(`/api/admin/support-members/${users[1]._id}`).expect(200)
-    ).body.username.should.equal(users[1].username);
+    expect(member.roles).toContain('suspended');
+    expect(member.pendingDeletion).toBe(true);
+    expect(
+      (
+        await agent
+          .get(`/api/admin/support-members/${users[1]._id}`)
+          .expect(200)
+      ).body.username,
+    ).toBe(users[1].username);
     [
       'password',
       'salt',
@@ -776,21 +786,23 @@ describe('Support team access and investigation', () => {
       'resetPasswordToken',
       'removeProfileToken',
       'lastIpHash',
-    ].forEach(field => Object.hasOwn(member, field).should.equal(false));
-    (
-      await agent
-        .get(`/api/admin/support-members?search=${users[1].username}`)
-        .expect(200)
-    ).body.length.should.equal(1);
-    (
-      await agent
-        .get(
-          `/api/admin/support-members?search=${encodeURIComponent(users[1].email)}`,
-        )
-        .expect(200)
-    ).body
-      .map((member: { username: string }) => member.username)
-      .should.containEql(users[1].username);
+    ].forEach(field => expect(Object.hasOwn(member, field)).toBe(false));
+    expect(
+      (
+        await agent
+          .get(`/api/admin/support-members?search=${users[1].username}`)
+          .expect(200)
+      ).body.length,
+    ).toBe(1);
+    expect(
+      (
+        await agent
+          .get(
+            `/api/admin/support-members?search=${encodeURIComponent(users[1].email)}`,
+          )
+          .expect(200)
+      ).body.map((member: { username: string }) => member.username),
+    ).toContain(users[1].username);
     const namedMembers = (
       await agent
         .get(
@@ -798,11 +810,11 @@ describe('Support team access and investigation', () => {
         )
         .expect(200)
     ).body;
-    namedMembers
-      .map((member: { username: string }) => member.username)
-      .should.containEql(users[1].username);
+    expect(
+      namedMembers.map((member: { username: string }) => member.username),
+    ).toContain(users[1].username);
     namedMembers.forEach((member: object) =>
-      Object.hasOwn(member, 'score').should.equal(false),
+      expect(Object.hasOwn(member, 'score')).toBe(false),
     );
     type FindUsers = (
       filter?: import('mongoose').QueryFilter<
@@ -834,15 +846,15 @@ describe('Support team access and investigation', () => {
         return originalFind.apply(this, args);
       },
     );
-    (
-      await agent
-        .get(
-          `/api/admin/support-members?search=${encodeURIComponent(users[1].displayName!)}`,
-        )
-        .expect(200)
-    ).body
-      .map((member: { username: string }) => member.username)
-      .should.containEql(users[1].username);
+    expect(
+      (
+        await agent
+          .get(
+            `/api/admin/support-members?search=${encodeURIComponent(users[1].displayName!)}`,
+          )
+          .expect(200)
+      ).body.map((member: { username: string }) => member.username),
+    ).toContain(users[1].username);
     sinon.restore();
     const page = Array.from({ length: 50 }, (_, index) => ({
       _id: new mongoose.Types.ObjectId(),
@@ -875,21 +887,24 @@ describe('Support team access and investigation', () => {
         lean: async () => page,
       } as unknown as ReturnType<typeof User.find>;
     });
-    (
-      await agent
-        .get('/api/admin/support-members?search=fictional-page')
-        .expect(200)
-    ).body.length.should.equal(50);
-    lookups.should.equal(1);
+    expect(
+      (
+        await agent
+          .get('/api/admin/support-members?search=fictional-page')
+          .expect(200)
+      ).body.length,
+    ).toBe(50);
+    expect(lookups).toBe(1);
     sinon.restore();
     await agent
       .post('/api/admin/notes')
       .set('X-Trustroots-Request', '1')
       .send({ userId: users[1]._id, note: 'Fictional support note.' })
       .expect(200);
-    (
-      await agent.get(`/api/admin/notes?userId=${users[1]._id}`).expect(200)
-    ).body.length.should.equal(1);
+    expect(
+      (await agent.get(`/api/admin/notes?userId=${users[1]._id}`).expect(200))
+        .body.length,
+    ).toBe(1);
     await agent.get('/api/admin/staff-blockers').expect(200);
     await agent
       .post('/api/admin/acquisition-stories')
@@ -906,7 +921,7 @@ describe('Support team access and investigation', () => {
       .post('/api/admin/messages')
       .set('X-Trustroots-Request', '1')
       .expect(400);
-    invalidInspection.body.message.should.equal('Cannot interpret id.');
+    expect(invalidInspection.body.message).toBe('Cannot interpret id.');
     for (const url of ['/api/admin/user', '/api/admin/user/change-role'])
       await agent
         .post(url)
@@ -938,9 +953,9 @@ describe('Support team access and investigation', () => {
       { _id: report._id },
       { $unset: { status: '', reportedUser: '' } },
     );
-    (
-      await agent.get('/api/admin/support').expect(200)
-    ).body.items.length.should.equal(1);
+    expect(
+      (await agent.get('/api/admin/support').expect(200)).body.items.length,
+    ).toBe(1);
     await agent.get(`${endpoint(report._id)}/messages`).expect(403);
     await SupportRequest.updateOne(
       { _id: report._id },
@@ -974,11 +989,12 @@ describe('Support team access and investigation', () => {
       await agent
         .get(`/api/admin/support-members?search=${search}`)
         .expect(400);
-    (await status('invalid')).status.should.equal(400);
+    expect((await status('invalid')).status).toBe(400);
     await agent.get(`${endpoint(report._id)}/unknown`).expect(400);
-    (
-      await agent.get('/api/admin/support?status=all&page=2').expect(200)
-    ).body.items.length.should.equal(0);
+    expect(
+      (await agent.get('/api/admin/support?status=all&page=2').expect(200)).body
+        .items.length,
+    ).toBe(0);
   });
   it('paginates complete history and fails closed when audit storage fails', async () => {
     await Message.insertMany(
@@ -988,19 +1004,21 @@ describe('Support team access and investigation', () => {
         content: `Context ${i}`,
       })),
     );
-    (
-      await agent.get(`${endpoint(report._id)}/messages`).expect(200)
-    ).body.hasMore.should.equal(true);
-    (
-      await agent.get(`${endpoint(report._id)}/messages?page=2`).expect(200)
-    ).body.items.length.should.equal(1);
+    expect(
+      (await agent.get(`${endpoint(report._id)}/messages`).expect(200)).body
+        .hasMore,
+    ).toBe(true);
+    expect(
+      (await agent.get(`${endpoint(report._id)}/messages?page=2`).expect(200))
+        .body.items.length,
+    ).toBe(1);
     sinon
       .stub(AuditLog.prototype, 'save')
       .rejects(new Error('Storage failure'));
     const response = await agent
       .get(`${endpoint(report._id)}/messages`)
       .expect(500);
-    Object.hasOwn(response.body, 'items').should.equal(false);
+    expect(Object.hasOwn(response.body, 'items')).toBe(false);
   });
   it('preserves non-string error messages from legacy audit failures', async () => {
     sinon
@@ -1009,7 +1027,7 @@ describe('Support team access and investigation', () => {
     const response = await agent
       .get(`${endpoint(report._id)}/messages`)
       .expect(422);
-    response.body.message.should.equal(42);
+    expect(response.body.message).toBe(42);
   });
   it('covers controller defaults and request-list pagination', async () => {
     await SupportRequest.insertMany(
@@ -1031,10 +1049,11 @@ describe('Support team access and investigation', () => {
       },
       res,
     );
-    res.send.firstCall.args[0].hasMore.should.equal(true);
-    (
-      await agent.get('/api/admin/support?status=all&page=2').expect(200)
-    ).body.items.length.should.equal(2);
+    expect(res.send.firstCall.args[0].hasMore).toBe(true);
+    expect(
+      (await agent.get('/api/admin/support?status=all&page=2').expect(200)).body
+        .items.length,
+    ).toBe(2);
   });
   it('only links historical reports with administrator-verified evidence', async () => {
     await SupportRequest.updateOne(
@@ -1049,27 +1068,29 @@ describe('Support team access and investigation', () => {
     await linkHistoricalReport(mapping, users[3]._id);
     const unlinked = await SupportRequest.findById(report._id);
     if (!unlinked) throw new Error('Expected the support request');
-    (unlinked.reportedUser === undefined).should.equal(true);
+    expect(unlinked.reportedUser === undefined).toBe(true);
     await linkHistoricalReport(mapping, users[3]._id, true);
-    (await SupportRequest.findById(report._id))!
-      .reportedUser!.toString()
-      .should.equal(mapping.reportedUserId);
+    expect(
+      (await SupportRequest.findById(report._id))!.reportedUser!.toString(),
+    ).toBe(mapping.reportedUserId);
     for (const data of [
       {},
       { ...mapping, evidence: '' },
       { ...mapping, reportedUserId: users[4]._id.toString() },
     ]) {
-      await linkHistoricalReport(
-        data as never,
-        users[3]._id,
-        true,
-      ).should.be.rejected();
+      await expect(
+        linkHistoricalReport(data as never, users[3]._id, true),
+      ).rejects.toBeDefined();
     }
-    await linkHistoricalReport(mapping, users[0]._id).should.be.rejected();
-    await linkHistoricalReport(
-      { ...mapping, requestId: new mongoose.Types.ObjectId().toString() },
-      users[3]._id,
-    ).should.be.rejected();
+    await expect(
+      linkHistoricalReport(mapping, users[0]._id),
+    ).rejects.toBeDefined();
+    await expect(
+      linkHistoricalReport(
+        { ...mapping, requestId: new mongoose.Types.ObjectId().toString() },
+        users[3]._id,
+      ),
+    ).rejects.toBeDefined();
   });
   it('allows administrators on the support team to grant and remove the support role', async () => {
     await User.updateOne(
@@ -1084,9 +1105,9 @@ describe('Support team access and investigation', () => {
         .set('X-Trustroots-Request', '1')
         .send({ id: users[4]._id, role: 'support-team', action })
         .expect(200);
-      (await User.findById(users[4]._id))!
-        .roles!.includes('support-team')
-        .should.equal(action === 'add');
+      expect(
+        (await User.findById(users[4]._id))!.roles!.includes('support-team'),
+      ).toBe(action === 'add');
     }
   });
   it('validates authenticated reports and handles target lookup errors', async () => {

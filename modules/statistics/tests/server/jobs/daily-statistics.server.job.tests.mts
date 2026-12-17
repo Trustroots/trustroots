@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 import statisticsController from './../../../server/controllers/statistics.server.controller.mts';
 // test whether the daily statistics job reaches influxdb via Stats api
 
-import should from 'should';
 import influx from 'influx';
 import sinon from 'sinon';
 import winston from 'winston';
@@ -265,13 +265,11 @@ describe('Daily Statistics Job - Unit Test', function () {
           const memberMeasurement = writeMeasurementStub.getCall(0).args[0];
           const memberPoints = writeMeasurementStub.getCall(0).args[1];
           const memberPoint = memberPoints[0];
-          should(memberPoints.length).eql(1);
-          should(memberMeasurement).eql('members');
-          should(memberPoint).have.propertyByPath('fields', 'count').eql(0);
-          should(memberPoint)
-            .have.propertyByPath('tags', 'members')
-            .eql('members');
-          should(memberPoint).not.have.property('timestamp');
+          expect(memberPoints.length).toEqual(1);
+          expect(memberMeasurement).toEqual('members');
+          expect(memberPoint).toHaveProperty(['fields', 'count'], 0);
+          expect(memberPoint).toHaveProperty(['tags', 'members'], 'members');
+          expect(memberPoint).not.toHaveProperty('timestamp');
 
           return done();
         } catch (e) {
@@ -374,9 +372,9 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(logged()).eql([]);
-      should(delivered).eql([
+      expect(args).toEqual([]);
+      expect(logged()).toEqual([]);
+      expect(delivered).toEqual([
         {
           namespace: 'members',
           values: { count: 200 },
@@ -426,7 +424,7 @@ describe('Daily Statistics Job - Unit Test', function () {
           tags: { language: 'fi' },
         },
       ]);
-      should(lastSeenSince).eql([
+      expect(lastSeenSince).toEqual([
         { days: 7 },
         { days: 14 },
         { days: 30 },
@@ -456,8 +454,8 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       await runJob();
 
-      should(limits).eql([40]);
-      should(sites).eql([
+      expect(limits).toEqual([40]);
+      expect(sites).toEqual([
         'couchsurfing',
         'warmshowers',
         'bewelcome',
@@ -475,15 +473,15 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(namespaces()).not.containEql('members');
-      should(namespaces()).containEql('offers');
-      should(logged()).have.length(1);
-      should(logged()[0][0]).equal('error');
-      should(logged()[0][1]).equal(
+      expect(args).toEqual([]);
+      expect(namespaces()).not.toContain('members');
+      expect(namespaces()).toContain('offers');
+      expect(logged()).toHaveLength(1);
+      expect(logged()[0][0]).toBe('error');
+      expect(logged()[0][1]).toBe(
         'Daily statistics: failed fetching user count.',
       );
-      should(logged()[0][2]).have.property('code', 'E_COUNT');
+      expect(logged()[0][2]).toHaveProperty('code', 'E_COUNT');
     });
 
     it('skips host offer writes and logs when host offer counts fail', async function () {
@@ -494,14 +492,14 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       await runJob();
 
-      should(delivered.filter(stat => stat.tags.type === 'host')).eql([]);
-      should(namespaces()).containEql('language');
-      should(logged()).have.length(1);
-      should(logged()[0][0]).equal('error');
-      should(logged()[0][1]).equal(
+      expect(delivered.filter(stat => stat.tags.type === 'host')).toEqual([]);
+      expect(namespaces()).toContain('language');
+      expect(logged()).toHaveLength(1);
+      expect(logged()[0][0]).toBe('error');
+      expect(logged()[0][1]).toBe(
         'Daily statistics: failed fetching hosting offer counts.',
       );
-      should(logged()[0][2]).have.property('code', 'E_HOST');
+      expect(logged()[0][2]).toHaveProperty('code', 'E_HOST');
     });
 
     it('skips the meet offer write and logs when the meet count fails', async function () {
@@ -512,14 +510,14 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       await runJob();
 
-      should(delivered.filter(stat => stat.tags.type === 'meet')).eql([]);
-      should(namespaces()).containEql('membersInNetworks');
-      should(logged()).have.length(1);
-      should(logged()[0][0]).equal('error');
-      should(logged()[0][1]).equal(
+      expect(delivered.filter(stat => stat.tags.type === 'meet')).toEqual([]);
+      expect(namespaces()).toContain('membersInNetworks');
+      expect(logged()).toHaveLength(1);
+      expect(logged()[0][0]).toBe('error');
+      expect(logged()[0][1]).toBe(
         'Daily statistics: failed fetching meet count.',
       );
-      should(logged()[0][2]).have.property('code', 'E_MEET');
+      expect(logged()[0][2]).toHaveProperty('code', 'E_MEET');
     });
 
     it('writes a meet count of zero', async function () {
@@ -530,7 +528,7 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       await runJob();
 
-      should(delivered.filter(stat => stat.tags.type === 'meet')).eql([
+      expect(delivered.filter(stat => stat.tags.type === 'meet')).toEqual([
         { namespace: 'offers', values: { count: 0 }, tags: { type: 'meet' } },
       ]);
     });
@@ -544,14 +542,14 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(namespaces()).not.containEql('language');
-      should(logged()).have.length(1);
-      should(logged()[0][0]).equal('error');
-      should(logged()[0][1]).equal(
+      expect(args).toEqual([]);
+      expect(namespaces()).not.toContain('language');
+      expect(logged()).toHaveLength(1);
+      expect(logged()[0][0]).toBe('error');
+      expect(logged()[0][1]).toBe(
         'Daily statistics: failed fetching spoken languages counts.',
       );
-      should(logged()[0][2]).have.property('code', 'E_LANG');
+      expect(logged()[0][2]).toHaveProperty('code', 'E_LANG');
     });
 
     it('stops and logs both failures when a network count fails', async function () {
@@ -564,22 +562,22 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(
+      expect(args).toEqual([]);
+      expect(
         delivered
           .filter(stat => stat.namespace === 'membersInNetworks')
           .map(stat => stat.tags.network),
-      ).eql(['couchsurfing', 'warmshowers']);
-      should(namespaces()).not.containEql('language');
-      should(logged()).have.length(2);
-      should(logged()[0][0]).equal('error');
-      should(logged()[0][1]).equal(
+      ).toEqual(['couchsurfing', 'warmshowers']);
+      expect(namespaces()).not.toContain('language');
+      expect(logged()).toHaveLength(2);
+      expect(logged()[0][0]).toBe('error');
+      expect(logged()[0][1]).toBe(
         'Daily statistics: failed fetching network "bewelcome" count.',
       );
-      should(logged()[0][2]).have.property('code', 'E_NET');
-      should(logged()[1][0]).equal('error');
-      should(logged()[1][1]).equal('Daily statistics error');
-      should(logged()[1][2]).have.property('code', 'E_NET');
+      expect(logged()[0][2]).toHaveProperty('code', 'E_NET');
+      expect(logged()[1][0]).toBe('error');
+      expect(logged()[1][1]).toBe('Daily statistics error');
+      expect(logged()[1][2]).toHaveProperty('code', 'E_NET');
     });
 
     it('stops and logs when a last-seen count fails', async function () {
@@ -591,12 +589,12 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(namespaces()).eql(['members']);
-      should(logged()).have.length(1);
-      should(logged()[0][0]).equal('error');
-      should(logged()[0][1]).equal('Daily statistics error');
-      should(logged()[0][2]).have.property('code', 'E_SEEN');
+      expect(args).toEqual([]);
+      expect(namespaces()).toEqual(['members']);
+      expect(logged()).toHaveLength(1);
+      expect(logged()[0][0]).toBe('error');
+      expect(logged()[0][1]).toBe('Daily statistics error');
+      expect(logged()[0][2]).toHaveProperty('code', 'E_SEEN');
     });
 
     it('logs a general write failure for every statistic and still completes', async function () {
@@ -604,15 +602,15 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(delivered).have.length(18);
-      should(logged()).have.length(18);
+      expect(args).toEqual([]);
+      expect(delivered).toHaveLength(18);
+      expect(logged()).toHaveLength(18);
       for (const entry of logged()) {
-        should(entry[0]).equal('error');
-        should(entry[1]).equal(
+        expect(entry[0]).toBe('error');
+        expect(entry[1]).toBe(
           'Daily statistics: failed writing to some endpoints.',
         );
-        should(entry[2]).have.property('code', 'E_WRITE');
+        expect(entry[2]).toHaveProperty('code', 'E_WRITE');
       }
     });
 
@@ -624,11 +622,11 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       await runJob();
 
-      should(logged()).have.length(18);
+      expect(logged()).toHaveLength(18);
       for (const entry of logged()) {
-        should(entry[0]).equal('error');
-        should(entry[1]).equal('Daily statistics: failed writing to influx');
-        should(entry[2]).have.property('code', 'E_INFLUX');
+        expect(entry[0]).toBe('error');
+        expect(entry[1]).toBe('Daily statistics: failed writing to influx');
+        expect(entry[2]).toHaveProperty('code', 'E_INFLUX');
       }
     });
 
@@ -641,9 +639,9 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       const args = await runJob();
 
-      should(args).eql([]);
-      should(delivered).have.length(18);
-      should(logged()).eql([]);
+      expect(args).toEqual([]);
+      expect(delivered).toHaveLength(18);
+      expect(logged()).toEqual([]);
     });
 
     it('logs a general failure when other errors carry influx details', async function () {
@@ -654,8 +652,8 @@ describe('Daily Statistics Job - Unit Test', function () {
 
       await runJob();
 
-      should(logged()).have.length(18);
-      should(logged()[0][1]).equal(
+      expect(logged()).toHaveLength(18);
+      expect(logged()[0][1]).toBe(
         'Daily statistics: failed writing to some endpoints.',
       );
     });

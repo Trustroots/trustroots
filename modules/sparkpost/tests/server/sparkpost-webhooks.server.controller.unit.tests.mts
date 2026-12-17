@@ -1,9 +1,9 @@
+import { expect } from 'vitest';
 import config from './../../../../config/config.mts';
 import winston from 'winston';
 import statService from './../../../stats/server/services/stats.server.service.mts';
 import controller from './../../server/controllers/sparkpost-webhooks.server.controller.mts';
 import sinon from 'sinon';
-import should from 'should';
 import mongoose from 'mongoose';
 type WebhookEvent = { msys?: Record<string, Record<string, unknown>> };
 type StatPoint =
@@ -20,7 +20,6 @@ type MockResponse = {
   set(key: string, value: string): MockResponse;
   waitForResponse(): Promise<MockResponse>;
 };
-void should;
 
 function mockResponse(): MockResponse {
   let resolveResponse!: (response: MockResponse) => void;
@@ -149,17 +148,17 @@ describe('SparkPost webhook controller unit tests', () => {
         res,
       );
 
-      stat.called.should.be.false();
+      expect(stat.called).toBe(false);
       finish();
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       sinon.assert.calledWithExactly(
         updateOne,
         { email: 'member@example.test', newsletter: true },
         { $set: { newsletter: false } },
       );
-      stat.calledOnce.should.be.true();
+      expect(stat.calledOnce).toBe(true);
     });
   }
 
@@ -220,11 +219,11 @@ describe('SparkPost webhook controller unit tests', () => {
     );
     await res.waitForResponse();
 
-    res.statusCode.should.equal(503);
-    should(res.body).deepEqual({
+    expect(res.statusCode).toBe(503);
+    expect(res.body).toEqual({
       message: 'Could not process SparkPost unsubscribe events.',
     });
-    stat.called.should.be.false();
+    expect(stat.called).toBe(false);
   });
 
   it('keeps a persisted opt-out when metrics fail', async () => {
@@ -248,8 +247,8 @@ describe('SparkPost webhook controller unit tests', () => {
       res,
     );
     await res.waitForResponse();
-    res.statusCode.should.equal(200);
-    updateOne.calledOnce.should.be.true();
+    expect(res.statusCode).toBe(200);
+    expect(updateOne.calledOnce).toBe(true);
   });
 
   it('logs and ignores events with invalid category or type', async () => {
@@ -263,11 +262,11 @@ describe('SparkPost webhook controller unit tests', () => {
       },
     });
 
-    should.not.exist(err);
-    stat.called.should.be.false();
-    log
-      .calledWith('error', 'Could not validate SparkPost event webhook.')
-      .should.be.true();
+    expect(err).not.to.exist;
+    expect(stat.called).toBe(false);
+    expect(
+      log.calledWith('error', 'Could not validate SparkPost event webhook.'),
+    ).toBe(true);
   });
 
   it('normalizes valid webhook metrics with campaign, country and timestamp', async () => {
@@ -284,19 +283,19 @@ describe('SparkPost webhook controller unit tests', () => {
       },
     });
 
-    should.not.exist(err);
-    stat.calledOnce.should.be.true();
+    expect(err).not.to.exist;
+    expect(stat.calledOnce).toBe(true);
     const statsObject = stat.firstCall.args[0];
-    statsObject.namespace.should.equal('transactionalEmailEvent');
-    statsObject.tags!.should.deepEqual({
+    expect(statsObject.namespace).toBe('transactionalEmailEvent');
+    expect(statsObject.tags!).toEqual({
       category: 'message_event',
       type: 'delivery',
     });
-    statsObject.meta!.should.deepEqual({
+    expect(statsObject.meta!).toEqual({
       campaignId: 'my-campaign-2026',
       country: 'NL',
     });
-    statsObject.time!.toISOString().should.equal('2016-02-02T19:50:00.000Z');
+    expect(statsObject.time!.toISOString()).toBe('2016-02-02T19:50:00.000Z');
   });
 
   it('leaves optional metadata empty when campaign and country are invalid', async () => {
@@ -312,13 +311,13 @@ describe('SparkPost webhook controller unit tests', () => {
       },
     });
 
-    should.not.exist(err);
-    stat.calledOnce.should.be.true();
-    stat.firstCall.args[0].meta!.should.deepEqual({
+    expect(err).not.to.exist;
+    expect(stat.calledOnce).toBe(true);
+    expect(stat.firstCall.args[0].meta!).toEqual({
       campaignId: '',
       country: '',
     });
-    should.not.exist(stat.firstCall.args[0].time);
+    expect(stat.firstCall.args[0].time).not.to.exist;
   });
 
   it('rejects batches that are not a non-empty array', async () => {
@@ -327,8 +326,8 @@ describe('SparkPost webhook controller unit tests', () => {
       const res = mockResponse();
       receiveBatch(controller, body, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      should(res.body).deepEqual({ message: 'Bad request.' });
+      expect(res.statusCode).toBe(400);
+      expect(res.body).toEqual({ message: 'Bad request.' });
     }
   });
 
@@ -336,11 +335,11 @@ describe('SparkPost webhook controller unit tests', () => {
     const { controller, log, stat } = loadController();
 
     for (const event of [{}, { msys: {} }]) {
-      should.not.exist(await processEvent(controller, event));
+      expect(await processEvent(controller, event)).not.to.exist;
     }
 
-    stat.called.should.be.false();
-    log.called.should.be.false();
+    expect(stat.called).toBe(false);
+    expect(log.called).toBe(false);
   });
 
   const eventCategories = [
@@ -377,14 +376,14 @@ describe('SparkPost webhook controller unit tests', () => {
     it(`sends metrics for the ${category} category`, async () => {
       const { controller, stat } = loadController();
 
-      should.not.exist(
+      expect(
         await processEvent(controller, {
           msys: { [category]: { type: 'open' } },
         }),
-      );
+      ).not.to.exist;
 
-      stat.calledOnce.should.be.true();
-      stat.firstCall.args[0].tags!.should.deepEqual({
+      expect(stat.calledOnce).toBe(true);
+      expect(stat.firstCall.args[0].tags!).toEqual({
         category,
         type: 'open',
       });
@@ -395,14 +394,14 @@ describe('SparkPost webhook controller unit tests', () => {
     it(`sends metrics for the ${type} type`, async () => {
       const { controller, stat } = loadController();
 
-      should.not.exist(
+      expect(
         await processEvent(controller, {
           msys: { message_event: { type } },
         }),
-      );
+      ).not.to.exist;
 
-      stat.calledOnce.should.be.true();
-      stat.firstCall.args[0].tags!.should.deepEqual({
+      expect(stat.calledOnce).toBe(true);
+      expect(stat.firstCall.args[0].tags!).toEqual({
         category: 'message_event',
         type,
       });
@@ -416,13 +415,11 @@ describe('SparkPost webhook controller unit tests', () => {
       msys: { unknown_event: { type: 'unknown-type' } },
     });
 
-    (log.firstCall.args as unknown[])
-      .slice(0, 3)
-      .should.eql([
-        'error',
-        'Could not validate SparkPost event webhook.',
-        { type: 'unknown-type', category: 'unknown_event' },
-      ]);
+    expect((log.firstCall.args as unknown[]).slice(0, 3)).toEqual([
+      'error',
+      'Could not validate SparkPost event webhook.',
+      { type: 'unknown-type', category: 'unknown_event' },
+    ]);
   });
 
   it('ignores a valid category with an unknown type and the reverse', async () => {
@@ -439,7 +436,7 @@ describe('SparkPost webhook controller unit tests', () => {
       msys: { message_event: null },
     } as unknown as WebhookEvent);
 
-    stat.called.should.be.false();
+    expect(stat.called).toBe(false);
   });
 
   it('truncates long campaign ids at a word boundary within 255 characters', async () => {
@@ -451,7 +448,7 @@ describe('SparkPost webhook controller unit tests', () => {
       },
     });
 
-    should(stat.firstCall.args[0].meta!.campaignId).equal(
+    expect(stat.firstCall.args[0].meta!.campaignId).toBe(
       `${'abcd-'.repeat(50)}abcd`,
     );
   });
@@ -466,9 +463,9 @@ describe('SparkPost webhook controller unit tests', () => {
       msys: { message_event: { type: 'open' } },
     });
 
-    stat.callCount.should.equal(2);
+    expect(stat.callCount).toBe(2);
     for (const call of stat.getCalls()) {
-      should(call.args[0].meta!.campaignId).equal('');
+      expect(call.args[0].meta!.campaignId).toBe('');
     }
   });
 
@@ -481,8 +478,8 @@ describe('SparkPost webhook controller unit tests', () => {
       });
     }
 
-    should(stat.getCall(0).args[0].meta!.country).equal('USA');
-    should(stat.getCall(1).args[0].meta!.country).equal('');
+    expect(stat.getCall(0).args[0].meta!.country).toBe('USA');
+    expect(stat.getCall(1).args[0].meta!.country).toBe('');
   });
 
   it('denies webhook auth when credentials are missing', () => {
@@ -491,8 +488,8 @@ describe('SparkPost webhook controller unit tests', () => {
 
     authenticate(controller, {}, res);
 
-    res.statusCode.should.equal(401);
-    res.headers['WWW-Authenticate'].should.equal('Basic realm="Knock Knock"');
+    expect(res.statusCode).toBe(401);
+    expect(res.headers['WWW-Authenticate']).toBe('Basic realm="Knock Knock"');
   });
 
   it('denies webhook auth when username is wrong', () => {
@@ -505,6 +502,6 @@ describe('SparkPost webhook controller unit tests', () => {
       res,
     );
 
-    res.statusCode.should.equal(401);
+    expect(res.statusCode).toBe(401);
   });
 });

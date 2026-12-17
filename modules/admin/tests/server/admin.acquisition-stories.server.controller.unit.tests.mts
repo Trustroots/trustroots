@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import mail from '../../../core/server/services/email.server.service.mts';
@@ -270,32 +270,32 @@ describe('Admin acquisition stories controller unit tests', () => {
       ) as unknown as sinon.SinonSpy;
       const res = mockResponse();
       await adminAcquisitionStories.list({}, res);
-      aggregate.firstCall.args[0][0].$match.userFrom.$in.should.deepEqual([
+      expect(aggregate.firstCall.args[0][0].$match.userFrom.$in).toEqual([
         recipient._id,
         saved[1]._id,
         saved[2]._id,
       ]);
-      storyList(res)[0].languages.should.deepEqual(['fre', 'eng']);
-      should(storyList(res)[0].welcomer).deepEqual({
+      expect(storyList(res)[0].languages).toEqual(['fre', 'eng']);
+      expect(storyList(res)[0].welcomer).toEqual({
         _id: saved[1]._id,
         username: saved[1].username,
         displayName: saved[1].displayName,
         created: firstDate,
       });
-      should(storyList(res)[0].welcomer).not.have.property('content');
+      expect(storyList(res)[0].welcomer).not.toHaveProperty('content');
       // Revoking the first sender's role exposes the next eligible contact.
       await User.updateOne(
         { _id: saved[1]._id },
         { $pull: { roles: 'welcome-team' } },
       );
       await adminAcquisitionStories.list({}, res);
-      should(storyList(res)[0].welcomer?._id).eql(saved[2]._id);
+      expect(storyList(res)[0].welcomer?._id).toEqual(saved[2]._id);
       await User.updateOne(
         { _id: saved[2]._id },
         { $pull: { roles: 'welcome-team' } },
       );
       await adminAcquisitionStories.list({}, res);
-      should(storyList(res)[0].welcomer).equal(null);
+      expect(storyList(res)[0].welcomer).toBe(null);
     });
 
     it('breaks equal contact timestamps by message ID and ignores deleted senders', async () => {
@@ -328,7 +328,7 @@ describe('Admin acquisition stories controller unit tests', () => {
       ]);
       const res = mockResponse();
       await adminAcquisitionStories.list({}, res);
-      should(storyList(res)[0].welcomer?._id).eql(saved[1]._id);
+      expect(storyList(res)[0].welcomer?._id).toEqual(saved[1]._id);
     });
 
     it(
@@ -387,11 +387,11 @@ describe('Admin acquisition stories controller unit tests', () => {
           clearImmediate(pending);
         }
         sinon.assert.calledOnceWithExactly(storyLimit, 500);
-        ioTurns.should.be.aboveOrEqual(5000);
-        storyList(res).should.have.length(500);
-        storyList(res)
-          .every(story => story.restrictedMatches.length === 0)
-          .should.be.true();
+        expect(ioTurns).toBeGreaterThanOrEqual(5000);
+        expect(storyList(res)).toHaveLength(500);
+        expect(
+          storyList(res).every(story => story.restrictedMatches.length === 0),
+        ).toBe(true);
       },
     );
 
@@ -415,11 +415,9 @@ describe('Admin acquisition stories controller unit tests', () => {
         _id: 1,
       });
       const story = findStory(res, user => user.username === users[0].username);
-      story.restrictedMatches
-        .map(user => user._id.toString())
-        .should.deepEqual(
-          expected.slice(0, 10).map(user => user._id.toString()),
-        );
+      expect(story.restrictedMatches.map(user => user._id.toString())).toEqual(
+        expected.slice(0, 10).map(user => user._id.toString()),
+      );
     });
 
     it('returns acquisition stories for users who have one', async () => {
@@ -443,7 +441,7 @@ describe('Admin acquisition stories controller unit tests', () => {
       const res = mockResponse();
       await adminAcquisitionStories.list({}, res);
 
-      storyList(res).length.should.equal(3);
+      expect(storyList(res).length).toBe(3);
       const visibleStory = findStory(
         res,
         story => story.username === visibleUser.username,
@@ -456,22 +454,22 @@ describe('Admin acquisition stories controller unit tests', () => {
         res,
         story => story.username === confirmedPrivateUser.username,
       );
-      should(visibleStory.acquisitionStory).equal('Found via couch surfing');
-      visibleStory.circleCount.should.equal(1);
-      should(visibleStory.locationFrom).equal('Fictional origin');
-      should(visibleStory.locationLiving).equal('Fictional home');
-      visibleStory.public.should.equal(true);
-      hiddenStory.public.should.equal(false);
-      visibleStory.emailConfirmed.should.equal(true);
-      hiddenStory.emailConfirmed.should.equal(false);
-      confirmedPrivateStory.emailConfirmed.should.equal(true);
-      should(visibleStory.hostingLocation).equal(null);
-      should(visibleStory).not.have.property('member');
-      visibleStory.restrictedMatches.should.deepEqual([]);
-      should(visibleStory).not.have.property('email');
-      should(visibleStory).not.have.property('emailTemporary');
-      should(hiddenStory).not.have.property('email');
-      should(hiddenStory).not.have.property('emailTemporary');
+      expect(visibleStory.acquisitionStory).toBe('Found via couch surfing');
+      expect(visibleStory.circleCount).toBe(1);
+      expect(visibleStory.locationFrom).toBe('Fictional origin');
+      expect(visibleStory.locationLiving).toBe('Fictional home');
+      expect(visibleStory.public).toBe(true);
+      expect(hiddenStory.public).toBe(false);
+      expect(visibleStory.emailConfirmed).toBe(true);
+      expect(hiddenStory.emailConfirmed).toBe(false);
+      expect(confirmedPrivateStory.emailConfirmed).toBe(true);
+      expect(visibleStory.hostingLocation).toBe(null);
+      expect(visibleStory).not.toHaveProperty('member');
+      expect(visibleStory.restrictedMatches).toEqual([]);
+      expect(visibleStory).not.toHaveProperty('email');
+      expect(visibleStory).not.toHaveProperty('emailTemporary');
+      expect(hiddenStory).not.toHaveProperty('email');
+      expect(hiddenStory).not.toHaveProperty('emailTemporary');
     });
 
     it('returns identifier matches but ignores exact and similar stories', async () => {
@@ -519,52 +517,62 @@ describe('Admin acquisition stories controller unit tests', () => {
         res,
         user => user.username === 'identifiercluecopy',
       );
-      story.restrictedMatches.should.have.length(3);
-      story.restrictionStatuses.should.deepEqual([]);
-      findStory(
-        res,
-        user => user.username === 'identifierclue',
-      ).restrictionStatuses.should.deepEqual(['shadowban']);
-      findStory(
-        res,
-        user => user.username === 'emailmatchuser',
-      ).restrictionStatuses.should.deepEqual(['suspended']);
-      findStory(
-        res,
-        user => user.username === 'temporarymatchuser',
-      ).restrictionStatuses.should.deepEqual(['suspended', 'shadowban']);
-      findMatch(
-        story.restrictedMatches,
-        user => user.username === 'temporarymatchuser',
-      ).restrictionStatuses.should.deepEqual(['suspended', 'shadowban']);
-      should(
+      expect(story.restrictedMatches).toHaveLength(3);
+      expect(story.restrictionStatuses).toEqual([]);
+      expect(
+        findStory(res, user => user.username === 'identifierclue')
+          .restrictionStatuses,
+      ).toEqual(['shadowban']);
+      expect(
+        findStory(res, user => user.username === 'emailmatchuser')
+          .restrictionStatuses,
+      ).toEqual(['suspended']);
+      expect(
+        findStory(res, user => user.username === 'temporarymatchuser')
+          .restrictionStatuses,
+      ).toEqual(['suspended', 'shadowban']);
+      expect(
+        findMatch(
+          story.restrictedMatches,
+          user => user.username === 'temporarymatchuser',
+        ).restrictionStatuses,
+      ).toEqual(['suspended', 'shadowban']);
+      expect(
         story.restrictedMatches.find(
           user => user.username === 'exactstoryuser',
         ),
-      ).be.undefined();
-      should(
+      ).toBeUndefined();
+      expect(
         story.restrictedMatches.find(
           user => user.username === 'fuzzystoryuser',
         ),
-      ).be.undefined();
-      findMatch(
-        story.restrictedMatches,
-        user => user.username === 'identifierclue',
-      ).matchReasons.should.deepEqual(['Username identifier']);
-      findMatch(
-        story.restrictedMatches,
-        user => user.username === 'emailmatchuser',
-      ).matchReasons.should.deepEqual(['Email identifier']);
-      findMatch(
-        story.restrictedMatches,
-        user => user.username === 'temporarymatchuser',
-      ).matchReasons.should.deepEqual(['Temporary email identifier']);
+      ).toBeUndefined();
+      expect(
+        findMatch(
+          story.restrictedMatches,
+          user => user.username === 'identifierclue',
+        ).matchReasons,
+      ).toEqual(['Username identifier']);
+      expect(
+        findMatch(
+          story.restrictedMatches,
+          user => user.username === 'emailmatchuser',
+        ).matchReasons,
+      ).toEqual(['Email identifier']);
+      expect(
+        findMatch(
+          story.restrictedMatches,
+          user => user.username === 'temporarymatchuser',
+        ).matchReasons,
+      ).toEqual(['Temporary email identifier']);
       story.restrictedMatches.forEach(match => {
-        should(match).not.have.property('email');
-        should(match).not.have.property('roles');
-        ['shadowban', 'suspended']
-          .some(role => match.restrictionStatuses.includes(role))
-          .should.equal(true);
+        expect(match).not.toHaveProperty('email');
+        expect(match).not.toHaveProperty('roles');
+        expect(
+          ['shadowban', 'suspended'].some(role =>
+            match.restrictionStatuses.includes(role),
+          ),
+        ).toBe(true);
       });
     });
 
@@ -595,7 +603,7 @@ describe('Admin acquisition stories controller unit tests', () => {
       const res = mockResponse();
       await adminAcquisitionStories.list({}, res);
 
-      should(storyList(res)[0].hostingLocation).deepEqual([10.1, 20.1]);
+      expect(storyList(res)[0].hostingLocation).toEqual([10.1, 20.1]);
     });
 
     it('falls back to a precise hosting location when no fuzzy value exists', async () => {
@@ -620,7 +628,7 @@ describe('Admin acquisition stories controller unit tests', () => {
       const res = mockResponse();
       await adminAcquisitionStories.list({}, res);
 
-      should(storyList(res)[0].hostingLocation).deepEqual([30, 40]);
+      expect(storyList(res)[0].hostingLocation).toEqual([30, 40]);
     });
 
     it('handles a missing hosting-offer result', async () => {
@@ -638,14 +646,14 @@ describe('Admin acquisition stories controller unit tests', () => {
       const res = mockResponse();
       await adminAcquisitionStories.list({}, res);
 
-      should(storyList(res)[0].hostingLocation).equal(null);
+      expect(storyList(res)[0].hostingLocation).toBe(null);
     });
 
     it('returns an empty array when no stories exist', async () => {
       const res = mockResponse();
       await adminAcquisitionStories.list({}, res);
 
-      should(storyList(res)).eql([]);
+      expect(storyList(res)).toEqual([]);
     });
 
     it('returns an empty array when story lookup returns null', async () => {
@@ -660,7 +668,7 @@ describe('Admin acquisition stories controller unit tests', () => {
       const res = mockResponse();
       await adminAcquisitionStories.list({}, res);
 
-      should(storyList(res)).eql([]);
+      expect(storyList(res)).toEqual([]);
     });
   });
 
@@ -699,25 +707,25 @@ describe('Admin acquisition stories controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(200);
-      (res.body as { message: string }).message.should.equal(
+      expect(res.statusCode).toBe(200);
+      expect((res.body as { message: string }).message).toBe(
         'Sent confirmation email.',
       );
-      should(res.body).not.have.property('email');
-      should(sentToken).not.equal(oldToken);
-      Buffer.from(sentToken.slice(40), 'hex')
-        .toString('utf8')
-        .should.equal(fixture.email);
-      send.calledOnce.should.equal(true);
+      expect(res.body).not.toHaveProperty('email');
+      expect(sentToken).not.toBe(oldToken);
+      expect(Buffer.from(sentToken.slice(40), 'hex').toString('utf8')).toBe(
+        fixture.email,
+      );
+      expect(send.calledOnce).toBe(true);
       const updated = await User.findById(user._id).exec();
-      should(updated?.public).equal(false);
-      should(updated?.emailTemporary).equal(fixture.email);
-      should(
+      expect(updated?.public).toBe(false);
+      expect(updated?.emailTemporary).toBe(fixture.email);
+      expect(
         await User.findOne(emailConfirmationTokenQuery(oldToken)).exec(),
-      ).equal(null);
-      should(
+      ).toBe(null);
+      expect(
         await User.findOne(emailConfirmationTokenQuery(sentToken)).exec(),
-      ).not.equal(null);
+      ).not.toBe(null);
     });
 
     it('rejects invalid and ineligible targets without sending', async () => {
@@ -733,14 +741,14 @@ describe('Admin acquisition stories controller unit tests', () => {
         { params: { memberId: 'not-an-id' } },
         invalid,
       );
-      invalid.statusCode.should.equal(400);
+      expect(invalid.statusCode).toBe(400);
       const confirmed = mockResponse();
       await adminAcquisitionStories.resendConfirmation(
         { params: { memberId: user._id.toString() } },
         confirmed,
       );
-      confirmed.statusCode.should.equal(400);
-      send.called.should.equal(false);
+      expect(confirmed.statusCode).toBe(400);
+      expect(send.called).toBe(false);
     });
 
     it('does not overwrite an account changed before the atomic update', async () => {
@@ -762,9 +770,9 @@ describe('Admin acquisition stories controller unit tests', () => {
         res,
       );
 
-      update.calledOnce.should.equal(true);
-      res.statusCode.should.equal(400);
-      send.called.should.equal(false);
+      expect(update.calledOnce).toBe(true);
+      expect(res.statusCode).toBe(400);
+      expect(send.called).toBe(false);
     });
 
     it('reports delivery failures without returning signup details', async () => {
@@ -789,11 +797,11 @@ describe('Admin acquisition stories controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(500);
-      (res.body as { message: string }).message.should.equal(
+      expect(res.statusCode).toBe(500);
+      expect((res.body as { message: string }).message).toBe(
         'Could not send the confirmation email. Please try again.',
       );
-      should(res.body).not.have.property('email');
+      expect(res.body).not.toHaveProperty('email');
     });
   });
 });
@@ -817,13 +825,16 @@ describe('Admin acquisition stories controller edge cases', () => {
       await utils.saveUsersWithCachedPasswords(users);
       const res = mockResponse();
       await adminAcquisitionStories.list({}, res);
-      findStory(
-        res,
-        story => story.username === 'sharedclue',
-      ).restrictedMatches.should.deepEqual([]);
-      findStory(res, story => story.username === 'sharedcluecopy')
-        .restrictedMatches.map(match => match.username)
-        .should.deepEqual(['sharedclue']);
+      expect(
+        findStory(res, story => story.username === 'sharedclue')
+          .restrictedMatches,
+      ).toEqual([]);
+      expect(
+        findStory(
+          res,
+          story => story.username === 'sharedcluecopy',
+        ).restrictedMatches.map(match => match.username),
+      ).toEqual(['sharedclue']);
     });
 
     it('lists no languages when a story has none', async () => {
@@ -854,7 +865,7 @@ describe('Admin acquisition stories controller edge cases', () => {
       });
       const res = mockResponse();
       await adminAcquisitionStories.list({}, res);
-      storyList(res)[0].languages.should.deepEqual([]);
+      expect(storyList(res)[0].languages).toEqual([]);
     });
 
     it('ignores a sender who left the welcome team after the team was read', async () => {
@@ -883,7 +894,7 @@ describe('Admin acquisition stories controller edge cases', () => {
       });
       const res = mockResponse();
       await adminAcquisitionStories.list({}, res);
-      should(storyList(res)[0].welcomer).equal(null);
+      expect(storyList(res)[0].welcomer).toBe(null);
     });
 
     it('locates only available hosting offers', async () => {
@@ -915,7 +926,7 @@ describe('Admin acquisition stories controller edge cases', () => {
           story.hostingLocation !== null,
         ]),
       );
-      located.should.deepEqual({
+      expect(located).toEqual({
         [saved[0].username]: true,
         [saved[1].username]: true,
         [saved[2].username]: false,
@@ -978,11 +989,11 @@ describe('Admin acquisition stories controller edge cases', () => {
       const user = await pendingMember();
       const send = stubSend();
       const id = user._id.toString();
-      should(await resend()).deepEqual(invalidAccount);
+      expect(await resend()).toEqual(invalidAccount);
       for (const memberId of [[id], 'x' + id, id + 'x']) {
-        should(await resend({ memberId })).deepEqual(invalidAccount);
+        expect(await resend({ memberId })).toEqual(invalidAccount);
       }
-      send.called.should.equal(false);
+      expect(send.called).toBe(false);
     });
 
     it('refuses members without a story or a pending address', async () => {
@@ -992,11 +1003,11 @@ describe('Admin acquisition stories controller edge cases', () => {
         { emailTemporary: '' },
       ]) {
         const user = await pendingMember(overrides);
-        should(await resend({ memberId: user._id.toString() })).deepEqual(
+        expect(await resend({ memberId: user._id.toString() })).toEqual(
           ineligible,
         );
       }
-      send.called.should.equal(false);
+      expect(send.called).toBe(false);
     });
 
     it('replaces an empty previous token', async () => {
@@ -1006,8 +1017,8 @@ describe('Admin acquisition stories controller edge cases', () => {
         { $set: { emailToken: '' } },
       );
       const send = stubSend();
-      should(await resend({ memberId: user._id.toString() })).deepEqual(sent);
-      send.calledOnce.should.equal(true);
+      expect(await resend({ memberId: user._id.toString() })).toEqual(sent);
+      expect(send.calledOnce).toBe(true);
     });
 
     it('does not send when the story is removed during the resend', async () => {
@@ -1030,10 +1041,8 @@ describe('Admin acquisition stories controller edge cases', () => {
         } as never;
       });
       const send = stubSend();
-      should(await resend({ memberId: user._id.toString() })).deepEqual(
-        changed,
-      );
-      send.called.should.equal(false);
+      expect(await resend({ memberId: user._id.toString() })).toEqual(changed);
+      expect(send.called).toBe(false);
     });
   });
 });

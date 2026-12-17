@@ -1,10 +1,10 @@
+import { expect } from 'vitest';
 import sinon from 'sinon';
 import mongoose, { type HydratedDocument } from 'mongoose';
 import { sub } from 'date-fns';
 import emailService from './../../../../core/server/services/email.server.service.mts';
 import userFinishSignupJobHandler from './../../../server/jobs/user-finish-signup.server.job.mts';
 import * as testutils from '../../../../../testutils/server/server.testutil.mts';
-import 'should';
 import assert from 'node:assert/strict';
 import { promisify } from 'node:util';
 import config from '../../../../../config/config.mts';
@@ -84,8 +84,8 @@ describe('Job: user finish signup unit tests', () => {
       { attrs: { _id: new mongoose.Types.ObjectId() } },
       function (err?: Error | null) {
         assertPresent(err);
-        err.message.should.equal('lookup failed');
-        jobs.length.should.equal(0);
+        expect(err.message).toBe('lookup failed');
+        expect(jobs.length).toBe(0);
         done();
       },
     );

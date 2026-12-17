@@ -1,6 +1,5 @@
+import { expect } from 'vitest';
 import textService from '../../../server/services/text.server.service.mts';
-
-import 'should';
 
 /**
  * Text sanitisation tests
@@ -32,44 +31,42 @@ describe('Text processor tests', function () {
     describe('Link handling', function () {
       it('Should remove links without href attributes', function () {
         const testString = textService.html('<a>http://trustroots.org</a>');
-        testString.should.equal('');
+        expect(testString).toBe('');
       });
 
       it('removes links whose text is only whitespace', function () {
-        textService
-          .html('foo <a href="http://trustroots.org"> </a> bar')
-          .should.equal('foo  bar');
+        expect(
+          textService.html('foo <a href="http://trustroots.org"> </a> bar'),
+        ).toBe('foo  bar');
       });
 
       it('links email addresses and phone numbers', function () {
-        textService
-          .html('mail member@example.org or call (555) 666-7777')
-          .should.equal(
-            'mail <a href="mailto:member@example.org">member@example.org</a> or call <a href="tel:5556667777">(555) 666-7777</a>',
-          );
+        expect(
+          textService.html('mail member@example.org or call (555) 666-7777'),
+        ).toBe(
+          'mail <a href="mailto:member@example.org">member@example.org</a> or call <a href="tel:5556667777">(555) 666-7777</a>',
+        );
       });
 
       it('shortens long link text in the middle', function () {
         const path = 'a'.repeat(200);
-        textService
-          .html(`https://example.org/${path}`)
-          .should.equal(
-            `<a href="https://example.org/${path}">example.org/${'a'.repeat(62)}…${'a'.repeat(73)}</a>`,
-          );
+        expect(textService.html(`https://example.org/${path}`)).toBe(
+          `<a href="https://example.org/${path}">example.org/${'a'.repeat(62)}…${'a'.repeat(73)}</a>`,
+        );
       });
     });
 
     describe('Whitespace from editors', function () {
       it('turns non-breaking spaces and empty paragraphs into spaces and trims the ends', function () {
-        textService
-          .html('  <b>a</b>&nbsp;<i>b</i><p><br></p><u>c</u>  ')
-          .should.equal('<b>a</b> <i>b</i> <u>c</u>');
+        expect(
+          textService.html('  <b>a</b>&nbsp;<i>b</i><p><br></p><u>c</u>  '),
+        ).toBe('<b>a</b> <i>b</i> <u>c</u>');
       });
 
       it('returns an empty string for empty or editor-empty content', function () {
-        textService.html('').should.equal('');
-        textService.html(null).should.equal('');
-        textService.html(' &nbsp; <p><br></p> ').should.equal('');
+        expect(textService.html('')).toBe('');
+        expect(textService.html(null)).toBe('');
+        expect(textService.html(' &nbsp; <p><br></p> ')).toBe('');
       });
     });
   });
@@ -79,29 +76,29 @@ describe('Text processor tests', function () {
       const testString = textService.plainText(htmlString, false);
       const htmlOutput =
         'Foofoofoofoofoofoolinku with paramsh1h2h3h4h5h6 unclosed tagfoo\nbar';
-      testString.should.equal(htmlOutput);
+      expect(testString).toBe(htmlOutput);
     });
 
     it('turns self-closing and spaced line breaks into newlines', function () {
-      textService.plainText('a<br/>b<br />c<BR>d').should.equal('a\nb\nc\nd');
+      expect(textService.plainText('a<br/>b<br />c<BR>d')).toBe('a\nb\nc\nd');
     });
 
     it('replaces each whitespace character with a space only when asked', function () {
-      textService.plainText('a\tb<br>c', true).should.equal('a b c');
-      textService.plainText('a\tb<br>c').should.equal('a\tb\nc');
+      expect(textService.plainText('a\tb<br>c', true)).toBe('a b c');
+      expect(textService.plainText('a\tb<br>c')).toBe('a\tb\nc');
     });
 
     it('returns an empty string for empty values', function () {
-      textService.plainText('').should.equal('');
-      textService.plainText(undefined).should.equal('');
+      expect(textService.plainText('')).toBe('');
+      expect(textService.plainText(undefined)).toBe('');
     });
   });
 
   describe('Strip contact details', function () {
     it('returns an empty string for empty content', function () {
-      textService
-        .stripContactDetails(null as unknown as string)
-        .should.equal('');
+      expect(textService.stripContactDetails(null as unknown as string)).toBe(
+        '',
+      );
     });
 
     it('removes detected URLs, email addresses and phone numbers', function () {
@@ -109,35 +106,37 @@ describe('Text processor tests', function () {
         '<p>Write to member@example.org, call (555) 666-7777, or visit https://example.org/profile. Welcome!</p>',
       );
 
-      stripped.should.equal('Write to , call , or visit . Welcome!');
+      expect(stripped).toBe('Write to , call , or visit . Welcome!');
     });
 
     it('removes contact links with custom labels', function () {
-      textService
-        .stripContactDetails(
+      expect(
+        textService.stripContactDetails(
           '<p>Use <a href="mailto:member@example.org">this address</a> or <a href="https://example.org/profile">my page</a>.</p>',
-        )
-        .should.equal('Use  or .');
+        ),
+      ).toBe('Use  or .');
     });
 
     it('removes http, ftp and protocol-relative links but keeps site-relative ones', function () {
-      textService
-        .stripContactDetails(
+      expect(
+        textService.stripContactDetails(
           '<a href="http://example.org">site</a>|<a href="ftp://example.org">files</a>|<a href="tel:5556667777">phone</a>|<a href="//example.org">relative</a>|<a href="/go?to=https://example.org">my page</a>',
-        )
-        .should.equal('||||my page');
+        ),
+      ).toBe('||||my page');
     });
 
     it('keeps text of other tags even when they carry a link-like href', function () {
-      textService
-        .stripContactDetails('<b href="https://example.org">bold</b>')
-        .should.equal('bold');
+      expect(
+        textService.stripContactDetails(
+          '<b href="https://example.org">bold</b>',
+        ),
+      ).toBe('bold');
     });
 
     it('keeps the text of an anchor without a destination', function () {
-      textService
-        .stripContactDetails('<a>Link label</a>')
-        .should.equal('Link label');
+      expect(textService.stripContactDetails('<a>Link label</a>')).toBe(
+        'Link label',
+      );
     });
   });
 });

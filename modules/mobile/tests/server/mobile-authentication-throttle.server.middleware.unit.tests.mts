@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 import { createRequire } from 'node:module';
 import EventEmitter from 'events';
 import mongoose from 'mongoose';
-import should from 'should';
 import sinon from 'sinon';
 
 const require = createRequire(import.meta.url);
@@ -128,7 +128,7 @@ describe('Mobile authentication throttle', function () {
     await new Promise(resolve => setImmediate(resolve));
 
     sinon.assert.calledThrice(increment);
-    should(increment.secondCall.args[2]?.upsert).equal(false);
+    expect(increment.secondCall.args[2]?.upsert).toBe(false);
     sinon.assert.calledOnceWithExactly(next);
   });
 
@@ -143,7 +143,7 @@ describe('Mobile authentication throttle', function () {
     await new Promise(resolve => setImmediate(resolve));
 
     sinon.assert.calledOnce(next);
-    next.firstCall.args[0].message.should.equal(
+    expect(next.firstCall.args[0].message).toBe(
       'Authentication attempt was not recorded.',
     );
   });
@@ -161,9 +161,9 @@ describe('Mobile authentication throttle', function () {
     mobileAuthenticationThrottle.signin(request(), res, next);
     await new Promise(resolve => setImmediate(resolve));
 
-    res.statusCode.should.equal(429);
-    should(res.body.code).equal('rate_limited');
-    res.headers['Retry-After'].should.equal(
+    expect(res.statusCode).toBe(429);
+    expect(res.body.code).toBe('rate_limited');
+    expect(res.headers['Retry-After']).toBe(
       String(mobileAuthenticationThrottle.attemptWindowMs / 1000),
     );
     sinon.assert.notCalled(next);
@@ -248,18 +248,22 @@ describe('Mobile authentication throttle', function () {
   });
 
   it('trusts the Passenger address only over a loopback app connection', async function () {
-    mobileAuthenticationThrottle
-      .sourceAddress(request('member', '198.51.100.7', '127.0.0.1'))
-      .should.equal('198.51.100.7');
-    mobileAuthenticationThrottle
-      .sourceAddress(request('member', '198.51.100.7', '203.0.113.9'))
-      .should.equal('203.0.113.9');
+    expect(
+      mobileAuthenticationThrottle.sourceAddress(
+        request('member', '198.51.100.7', '127.0.0.1'),
+      ),
+    ).toBe('198.51.100.7');
+    expect(
+      mobileAuthenticationThrottle.sourceAddress(
+        request('member', '198.51.100.7', '203.0.113.9'),
+      ),
+    ).toBe('203.0.113.9');
   });
 
   it('falls back safely when request address helpers are absent', async function () {
-    mobileAuthenticationThrottle
-      .sourceAddress({ body: {}, connection: {} })
-      .should.equal('unknown');
+    expect(
+      mobileAuthenticationThrottle.sourceAddress({ body: {}, connection: {} }),
+    ).toBe('unknown');
   });
 
   it('stores one unique counter that expires with the failure window', async function () {
@@ -271,9 +275,9 @@ describe('Mobile authentication throttle', function () {
       return index[0].expiresAt === 1;
     });
 
-    should.exist(keyIndex);
-    should(keyIndex?.[1].unique).equal(true);
-    should.exist(ttlIndex);
-    should(ttlIndex?.[1].expireAfterSeconds).equal(0);
+    expect(keyIndex).to.exist;
+    expect(keyIndex?.[1].unique).toBe(true);
+    expect(ttlIndex).to.exist;
+    expect(ttlIndex?.[1].expireAfterSeconds).toBe(0);
   });
 });

@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import mongoose, { type QueryFilter, type UpdateQuery } from 'mongoose';
 import sinon from 'sinon';
 import messagesController from './../../server/controllers/messages.server.controller.mts';
@@ -6,7 +7,6 @@ import messageStatService from './../../server/services/message-stat.server.serv
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import winston from 'winston';
 import messageThrottleAlerts from '../../server/services/message-throttle-alert.server.service.mts';
-import 'should';
 import statService from './../../../stats/server/services/stats.server.service.mts';
 /**
  * Unit tests for the messages controller guard, validation and error
@@ -174,8 +174,8 @@ describe('Messages controller unit tests', () => {
 
     it('allows ordinary contact but still requires acknowledgement for the first hosting message', async () => {
       const invalid = await send(undefined, false, null);
-      invalid.statusCode.should.equal(400);
-      invalid.body.should.deepEqual({
+      expect(invalid.statusCode).toBe(400);
+      expect(invalid.body).toEqual({
         error: 'invalid-hosting-details',
         message: 'Invalid hosting details.',
       });
@@ -191,30 +191,32 @@ describe('Messages controller unit tests', () => {
         },
         ordinary,
       );
-      (await ordinary.waitForResponse()).statusCode.should.equal(200);
-      (await send()).statusCode.should.equal(400);
-      (await send(true)).statusCode.should.equal(200);
+      expect((await ordinary.waitForResponse()).statusCode).toBe(200);
+      expect((await send()).statusCode).toBe(400);
+      expect((await send(true)).statusCode).toBe(200);
       const response = await context();
-      bodyField<boolean>(response.body, 'acknowledgementRequired').should.equal(
+      expect(bodyField<boolean>(response.body, 'acknowledgementRequired')).toBe(
         false,
       );
     });
 
     it('returns required hosting context without depending on message pagination', async () => {
       const initial = await context();
-      bodyField<string>(initial.body, 'description').should.equal(
+      expect(bodyField<string>(initial.body, 'description')).toBe(
         'Please arrive before sunset.',
       );
-      bodyField<boolean>(initial.body, 'acknowledgementRequired').should.equal(
+      expect(bodyField<boolean>(initial.body, 'acknowledgementRequired')).toBe(
         true,
       );
-      (
-        await send(true, false, {
-          guests: 2,
-          arrival: '2028-02-29',
-          departure: '2028-03-02',
-        })
-      ).statusCode.should.equal(200);
+      expect(
+        (
+          await send(true, false, {
+            guests: 2,
+            arrival: '2028-02-29',
+            departure: '2028-03-02',
+          })
+        ).statusCode,
+      ).toBe(200);
       await Message.insertMany(
         Array.from({ length: 25 }, () => ({
           userFrom: host._id,
@@ -222,51 +224,50 @@ describe('Messages controller unit tests', () => {
           content: 'A later note.',
         })),
       );
-      bodyField<boolean>(
-        (await context()).body,
-        'acknowledgementRequired',
-      ).should.equal(false);
+      expect(
+        bodyField<boolean>((await context()).body, 'acknowledgementRequired'),
+      ).toBe(false);
       const stored = await Message.findOne({
         hostingDetails: { $exists: true },
       });
-      required(stored).get('hostingDetails.guests').should.equal(2);
+      expect(required(stored).get('hostingDetails.guests')).toBe(2);
     });
 
     it('hides the requester’s offer from the host even after an ordinary reply', async () => {
-      (await send(undefined, true)).statusCode.should.equal(200);
+      expect((await send(undefined, true)).statusCode).toBe(200);
       await new Message({
         userFrom: sender._id,
         userTo: host._id,
         content: 'Let me check the dates.',
       }).save();
-      (await context()).body.should.deepEqual({
+      expect((await context()).body).toEqual({
         description: '',
         acknowledgementRequired: false,
       });
 
-      (await send()).statusCode.should.equal(200);
-      bodyField<string>((await context()).body, 'description').should.equal(
+      expect((await send()).statusCode).toBe(200);
+      expect(bodyField<string>((await context()).body, 'description')).toBe(
         'Please arrive before sunset.',
       );
     });
 
     it('checks only the sender of the latest hosting request, breaking ties by id', async () => {
       const findRequest = sinon.spy(Message, 'findOne');
-      (await context()).statusCode.should.equal(200);
+      expect((await context()).statusCode).toBe(200);
       const query = findRequest.firstCall.returnValue;
-      query.getOptions().sort!.should.deepEqual({ created: -1, _id: -1 });
-      query.projection()!.should.deepEqual({ userFrom: 1 });
+      expect(query.getOptions().sort!).toEqual({ created: -1, _id: -1 });
+      expect(query.projection()!).toEqual({ userFrom: 1 });
     });
 
     it('looks up opted-in offers first and selects only hosting context fields', async () => {
       const findOffer = sinon.spy(Offer, 'findOne');
       try {
-        (await context()).statusCode.should.equal(200);
+        expect((await context()).statusCode).toBe(200);
         const query = findOffer.firstCall.returnValue;
-        query.getOptions().sort!.should.deepEqual({
+        expect(query.getOptions().sort!).toEqual({
           requireHostingDescriptionAcknowledgement: -1,
         });
-        query.projection()!.should.deepEqual({
+        expect(query.projection()!).toEqual({
           description: 1,
           requireHostingDescriptionAcknowledgement: 1,
         });
@@ -278,26 +279,27 @@ describe('Messages controller unit tests', () => {
     it('requires authentication and valid recipients for hosting context', async () => {
       const unauthenticated = deferredResponse();
       await messagesController.hostingContext({}, unauthenticated);
-      unauthenticated.statusCode.should.equal(403);
+      expect(unauthenticated.statusCode).toBe(403);
       const missingRecipient = deferredResponse();
       await messagesController.hostingContext(
         { user: sender },
         missingRecipient,
       );
-      missingRecipient.statusCode.should.equal(400);
+      expect(missingRecipient.statusCode).toBe(400);
       for (const userTo of [null, [], 'invalid', host._id]) {
         const invalid = await context(sender, userTo);
-        invalid.statusCode.should.equal(400);
-        invalid.body.should.deepEqual({ message: 'Cannot interpret id.' });
+        expect(invalid.statusCode).toBe(400);
+        expect(invalid.body).toEqual({ message: 'Cannot interpret id.' });
       }
-      (
-        await context(sender, new mongoose.Types.ObjectId().toString())
-      ).statusCode.should.equal(404);
+      expect(
+        (await context(sender, new mongoose.Types.ObjectId().toString()))
+          .statusCode,
+      ).toBe(404);
       host.public = false;
       await host.save();
-      (await context()).statusCode.should.equal(404);
+      expect((await context()).statusCode).toBe(404);
       sender.roles = ['admin'];
-      (await context()).statusCode.should.equal(200);
+      expect((await context()).statusCode).toBe(200);
     });
 
     for (const restrictedRole of ['suspended', 'shadowban']) {
@@ -306,10 +308,10 @@ describe('Messages controller unit tests', () => {
           { _id: host._id },
           { $set: { roles: ['user', restrictedRole] } },
         );
-        (await context()).statusCode.should.equal(404);
+        expect((await context()).statusCode).toBe(404);
 
         sender.roles = ['admin'];
-        (await context()).statusCode.should.equal(200);
+        expect((await context()).statusCode).toBe(200);
       });
     }
 
@@ -318,19 +320,18 @@ describe('Messages controller unit tests', () => {
         .stub(Offer, 'findOne')
         .throws(new Error('Lookup failed'));
       try {
-        (await context()).statusCode.should.equal(400);
+        expect((await context()).statusCode).toBe(400);
       } finally {
         stub.restore();
       }
     });
 
     it('does not count hosting history hidden by a block', async () => {
-      (await send(true)).statusCode.should.equal(200);
+      expect((await send(true)).statusCode).toBe(200);
       sender.blocked = [host._id];
-      bodyField<boolean>(
-        (await context()).body,
-        'acknowledgementRequired',
-      ).should.equal(true);
+      expect(
+        bodyField<boolean>((await context()).body, 'acknowledgementRequired'),
+      ).toBe(true);
     });
 
     it('removes contact details from hosting context for restricted senders', async () => {
@@ -340,12 +341,12 @@ describe('Messages controller unit tests', () => {
       );
       sender.roles = ['user', 'shadowban'];
       const hidden = await context();
-      bodyField<string>(hidden.body, 'description').should.not.containEql(
+      expect(bodyField<string>(hidden.body, 'description')).not.toContain(
         'fictional@example.org',
       );
       sender.roles = ['user', 'shadowban', 'admin'];
       const visible = await context();
-      bodyField<string>(visible.body, 'description').should.containEql(
+      expect(bodyField<string>(visible.body, 'description')).toContain(
         'fictional@example.org',
       );
     });
@@ -353,33 +354,33 @@ describe('Messages controller unit tests', () => {
     for (const value of [undefined, false, 'true', 1, {}, []]) {
       it(`rejects first contact without literal true: ${JSON.stringify(value)}`, async () => {
         const res = await send(value);
-        res.statusCode.should.equal(400);
-        bodyField<string>(res.body, 'error').should.equal(
+        expect(res.statusCode).toBe(400);
+        expect(bodyField<string>(res.body, 'error')).toBe(
           'hosting-description-acknowledgement-required',
         );
-        bodyField<string>(res.body, 'message').should.equal(
+        expect(bodyField<string>(res.body, 'message')).toBe(
           'Please acknowledge this host’s hosting description and requirements before sending your first hosting message.',
         );
-        (await Message.countDocuments({})).should.equal(0);
-        (await Thread.countDocuments({})).should.equal(0);
+        expect(await Message.countDocuments({})).toBe(0);
+        expect(await Thread.countDocuments({})).toBe(0);
       });
     }
 
     it('allows acknowledgement once and subsequent messages in either direction', async () => {
-      (await send(true)).statusCode.should.equal(200);
-      (await send()).statusCode.should.equal(200);
-      (await send(undefined, true)).statusCode.should.equal(200);
+      expect((await send(true)).statusCode).toBe(200);
+      expect((await send()).statusCode).toBe(200);
+      expect((await send(undefined, true)).statusCode).toBe(200);
     });
 
     it('allows follow-ups when outgoing messages have no inbox thread', async () => {
       sender.roles = ['user', 'shadowban'];
       await sender.save();
-      (await send()).statusCode.should.equal(400);
-      (await send(true)).statusCode.should.equal(200);
-      (await Thread.countDocuments({})).should.equal(0);
-      (await send()).statusCode.should.equal(200);
-      (await Message.countDocuments({ shadowHidden: true })).should.equal(2);
-      (await Thread.countDocuments({})).should.equal(0);
+      expect((await send()).statusCode).toBe(400);
+      expect((await send(true)).statusCode).toBe(200);
+      expect(await Thread.countDocuments({})).toBe(0);
+      expect((await send()).statusCode).toBe(200);
+      expect(await Message.countDocuments({ shadowHidden: true })).toBe(2);
+      expect(await Thread.countDocuments({})).toBe(0);
     });
 
     for (const shadowHidden of [false, true]) {
@@ -391,7 +392,7 @@ describe('Messages controller unit tests', () => {
           shadowHidden,
           hostingDetails: { guests: 1 },
         }).save();
-        (await send()).statusCode.should.equal(shadowHidden ? 400 : 200);
+        expect((await send()).statusCode).toBe(shadowHidden ? 400 : 200);
       });
     }
 
@@ -400,8 +401,8 @@ describe('Messages controller unit tests', () => {
         .stub(Message, 'findOne')
         .throws(new Error('Lookup failed'));
       try {
-        (await send()).statusCode.should.equal(400);
-        (await Message.countDocuments({})).should.equal(0);
+        expect((await send()).statusCode).toBe(400);
+        expect(await Message.countDocuments({})).toBe(0);
       } finally {
         stub.restore();
       }
@@ -409,11 +410,11 @@ describe('Messages controller unit tests', () => {
 
     it('does not enforce a preference on meetup offers', async () => {
       await Offer.updateMany({}, { $set: { type: 'meet' } });
-      (await context()).body.should.deepEqual({
+      expect((await context()).body).toEqual({
         description: '',
         acknowledgementRequired: false,
       });
-      (await send()).statusCode.should.equal(200);
+      expect((await send()).statusCode).toBe(200);
     });
 
     it('allows first contact after the host disables the preference', async () => {
@@ -421,16 +422,16 @@ describe('Messages controller unit tests', () => {
         {},
         { $set: { requireHostingDescriptionAcknowledgement: false } },
       );
-      (await send()).statusCode.should.equal(200);
+      expect((await send()).statusCode).toBe(200);
     });
 
     it('omits saved hosting instructions while the host is unavailable', async () => {
       await Offer.updateMany({}, { $set: { status: 'no' } });
-      (await context()).body.should.deepEqual({
+      expect((await context()).body).toEqual({
         description: '',
         acknowledgementRequired: false,
       });
-      (await send()).statusCode.should.equal(200);
+      expect((await send()).statusCode).toBe(200);
     });
 
     it('ignores expired legacy host offers that are not visible to guests', async () => {
@@ -438,7 +439,7 @@ describe('Messages controller unit tests', () => {
         {},
         { $set: { validUntil: new Date('2000-01-01') } },
       );
-      (await send()).statusCode.should.equal(200);
+      expect((await send()).statusCode).toBe(200);
     });
 
     it('requires acknowledgement for an unexpired legacy host offer', async () => {
@@ -446,12 +447,12 @@ describe('Messages controller unit tests', () => {
         {},
         { $set: { validUntil: new Date('2100-01-01') } },
       );
-      (await send()).statusCode.should.equal(400);
+      expect((await send()).statusCode).toBe(400);
     });
 
     it('does not enforce the sender’s own hosting preference', async () => {
-      (await send(undefined, true)).statusCode.should.equal(200);
-      (await send()).statusCode.should.equal(200);
+      expect((await send(undefined, true)).statusCode).toBe(200);
+      expect((await send()).statusCode).toBe(200);
     });
 
     it('reports offer query failures without creating a conversation', async () => {
@@ -459,8 +460,8 @@ describe('Messages controller unit tests', () => {
         .stub(Offer, 'findOne')
         .throws(new Error('Fictional lookup failure'));
       try {
-        (await send()).statusCode.should.equal(400);
-        (await Thread.countDocuments({})).should.equal(0);
+        expect((await send()).statusCode).toBe(400);
+        expect(await Thread.countDocuments({})).toBe(0);
       } finally {
         stub.restore();
       }
@@ -470,21 +471,21 @@ describe('Messages controller unit tests', () => {
     it('requires authentication', () => {
       const res = deferredResponse();
       messagesController.preview({}, res);
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     for (const content of [undefined, null, 7, {}, '', '<p> </p>']) {
       it(`rejects invalid draft content: ${JSON.stringify(content)}`, () => {
         const res = deferredResponse();
         messagesController.preview({ user: {}, body: { content } }, res);
-        res.statusCode.should.equal(400);
+        expect(res.statusCode).toBe(400);
       });
     }
 
     it('rejects a missing body', () => {
       const res = deferredResponse();
       messagesController.preview({ user: {} }, res);
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('formats and sanitises a draft without altering messages, threads or statistics', async () => {
@@ -497,19 +498,19 @@ describe('Messages controller unit tests', () => {
       const threadBefore = await Thread.find({}).lean();
       const statsBefore = await mongoose.model('MessageStat').find({}).lean();
       messagesController.preview({ user: {}, body: { content } }, res);
-      bodyField<string>(res.body, 'content').should.equal(
+      expect(bodyField<string>(res.body, 'content')).toBe(
         textService.html(content),
       );
-      bodyField<string>(res.body, 'content').should.containEql(
+      expect(bodyField<string>(res.body, 'content')).toContain(
         '<b>Fictional draft</b>',
       );
-      bodyField<string>(res.body, 'content').should.not.containEql('<script');
-      bodyField<string>(res.body, 'content').should.not.containEql(
+      expect(bodyField<string>(res.body, 'content')).not.toContain('<script');
+      expect(bodyField<string>(res.body, 'content')).not.toContain(
         'javascript:',
       );
-      (await Message.find({}).lean()).should.deepEqual(messageBefore);
-      (await Thread.find({}).lean()).should.deepEqual(threadBefore);
-      (await mongoose.model('MessageStat').find({}).lean()).should.deepEqual(
+      expect(await Message.find({}).lean()).toEqual(messageBefore);
+      expect(await Thread.find({}).lean()).toEqual(threadBefore);
+      expect(await mongoose.model('MessageStat').find({}).lean()).toEqual(
         statsBefore,
       );
     });
@@ -537,23 +538,23 @@ describe('Messages controller unit tests', () => {
       { page: 2, limit: 1, sort: { created: -1 } },
     );
 
-    page.total.should.equal(3);
-    page.pages.should.equal(3);
-    page.docs.length.should.equal(1);
-    page.docs[0].content!.should.equal('Anonymous message 2');
+    expect(page.total).toBe(3);
+    expect(page.pages).toBe(3);
+    expect(page.docs.length).toBe(1);
+    expect(page.docs[0].content!).toBe('Anonymous message 2');
   });
 
   describe('guards require an authenticated user', () => {
     it('requires authentication to read a meeting confirmation', async () => {
       const res = deferredResponse();
       await messagesController.metInRealLife({}, res);
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('requires a conversation member ID', async () => {
       const res = deferredResponse();
       await messagesController.metInRealLife({ user: {} }, res);
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('requires a string conversation member ID', async () => {
@@ -568,7 +569,7 @@ describe('Messages controller unit tests', () => {
         },
         res,
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('rejects a PUT with a missing body', async () => {
@@ -589,8 +590,8 @@ describe('Messages controller unit tests', () => {
         },
         res,
       );
-      res.statusCode.should.equal(400);
-      bodyField<string>(res.body, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(bodyField<string>(res.body, 'message')).toBe(
         'metInRealLife must be a boolean.',
       );
     });
@@ -599,42 +600,42 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.inbox({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('send responds with 403', async () => {
       const res = deferredResponse();
       messagesController.send({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('markRead responds with 403', async () => {
       const res = deferredResponse();
       messagesController.markRead({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('messagesCount responds with 403', async () => {
       const res = deferredResponse();
       messagesController.messagesCount({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('sync responds with 403', async () => {
       const res = deferredResponse();
       messagesController.sync({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('threadByUser responds with 403', async () => {
       const res = deferredResponse();
       messagesController.threadByUser({}, res, () => {}, 'x');
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
   });
 
@@ -654,8 +655,8 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.send({ user: sender, body: {} }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      bodyField<string>(res.body, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(bodyField<string>(res.body, 'message')).toBe(
         'Missing `userTo` field.',
       );
     });
@@ -667,7 +668,7 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('rejects messaging yourself', async () => {
@@ -677,7 +678,7 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('requires message content', async () => {
@@ -690,8 +691,8 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      bodyField<string>(res.body, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(bodyField<string>(res.body, 'message')).toBe(
         'Please write a message.',
       );
     });
@@ -709,8 +710,8 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(404);
-      notify.called.should.equal(false);
+      expect(res.statusCode).toBe(404);
+      expect(notify.called).toBe(false);
     });
 
     it('rejects a first message from an empty profile', async () => {
@@ -729,8 +730,8 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      bodyField<string>(res.body, 'error').should.equal('empty-profile');
+      expect(res.statusCode).toBe(400);
+      expect(bodyField<string>(res.body, 'error')).toBe('empty-profile');
     });
 
     it('throttles users who message too many people', async () => {
@@ -751,13 +752,13 @@ describe('Messages controller unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.statusCode.should.equal(429);
+        expect(res.statusCode).toBe(429);
         const { windowStart, windowEnd } = notify.firstCall.args[2];
-        notify
-          .calledOnceWithExactly(sender, 0, { windowStart, windowEnd })
-          .should.equal(true);
-        distinct.calledOnce.should.equal(true);
-        distinct.firstCall.args.should.eql([
+        expect(
+          notify.calledOnceWithExactly(sender, 0, { windowStart, windowEnd }),
+        ).toBe(true);
+        expect(distinct.calledOnce).toBe(true);
+        expect(distinct.firstCall.args).toEqual([
           'userTo',
           {
             userFrom: sender._id,
@@ -790,8 +791,8 @@ describe('Messages controller unit tests', () => {
         },
         res,
       );
-      res.statusCode.should.equal(429);
-      bodyField<string>(res.body, 'message').should.equal(
+      expect(res.statusCode).toBe(429);
+      expect(bodyField<string>(res.body, 'message')).toBe(
         'You are writing too many messages.',
       );
     });
@@ -819,9 +820,9 @@ describe('Messages controller unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.statusCode.should.equal(404);
-        distinct.called.should.equal(false);
-        notify.called.should.equal(false);
+        expect(res.statusCode).toBe(404);
+        expect(distinct.called).toBe(false);
+        expect(notify.called).toBe(false);
 
         sender.roles = ['user'];
         const revokedResponse = deferredResponse();
@@ -836,8 +837,8 @@ describe('Messages controller unit tests', () => {
           revokedResponse,
         );
         await revokedResponse.waitForResponse();
-        revokedResponse.statusCode.should.equal(429);
-        distinct.calledOnce.should.equal(true);
+        expect(revokedResponse.statusCode).toBe(429);
+        expect(distinct.calledOnce).toBe(true);
       });
     }
 
@@ -865,8 +866,8 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      bodyField<string>(res.body, 'content').should.containEql('Hello there');
+      expect(res.statusCode).toBe(200);
+      expect(bodyField<string>(res.body, 'content')).toContain('Hello there');
     });
   });
 
@@ -876,7 +877,7 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.threadByUser({ user }, res, () => {}, 'not-an-id');
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -887,8 +888,8 @@ describe('Messages controller unit tests', () => {
         { messages: [{ content: '<b>hi</b><script>x</script>' }] },
         res,
       );
-      res.body.should.be.an.Array();
-      bodyArray<{ content: string }>(res.body)[0].content.should.equal(
+      expect(res.body).toBeInstanceOf(Array);
+      expect(bodyArray<{ content: string }>(res.body)[0].content).toBe(
         '<b>hi</b>',
       );
     });
@@ -896,7 +897,7 @@ describe('Messages controller unit tests', () => {
     it('returns an empty array without messages', () => {
       const res = deferredResponse();
       messagesController.thread({}, res);
-      res.body.should.deepEqual([]);
+      expect(res.body).toEqual([]);
     });
   });
 
@@ -911,8 +912,8 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.sync({ user, query: { dateFrom: 'nonsense' } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      bodyField<string>(res.body, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(bodyField<string>(res.body, 'message')).toBe(
         'Invalid `dateFrom`.',
       );
     });
@@ -924,8 +925,8 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      bodyField<string>(res.body, 'message').should.equal('Invalid `dateTo`.');
+      expect(res.statusCode).toBe(400);
+      expect(bodyField<string>(res.body, 'message')).toBe('Invalid `dateTo`.');
     });
 
     for (const field of ['dateFrom', 'dateTo'])
@@ -934,8 +935,8 @@ describe('Messages controller unit tests', () => {
           const res = deferredResponse();
           messagesController.sync({ user, query: { [field]: value } }, res);
           await res.waitForResponse();
-          res.statusCode.should.equal(400);
-          bodyField<string>(res.body, 'message').should.equal(
+          expect(res.statusCode).toBe(400);
+          expect(bodyField<string>(res.body, 'message')).toBe(
             `Invalid \`${field}\`.`,
           );
         });
@@ -950,8 +951,8 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      bodyField<string>(res.body, 'message').should.containEql(
+      expect(res.statusCode).toBe(400);
+      expect(bodyField<string>(res.body, 'message')).toContain(
         'cannot be later',
       );
     });
@@ -963,8 +964,8 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.body.should.have.property('messages');
-      res.body.should.have.property('users');
+      expect(res.body).toHaveProperty('messages');
+      expect(res.body).toHaveProperty('users');
     });
   });
 
@@ -973,7 +974,7 @@ describe('Messages controller unit tests', () => {
       messagesController.markAllMessagesToUserNotified(
         new mongoose.Types.ObjectId().toString(),
         (err: Error | null) => {
-          (err === null || err === undefined).should.be.true();
+          expect(err === null || err === undefined).toBe(true);
           done();
         },
       );
@@ -1015,13 +1016,13 @@ describe('Messages controller unit tests', () => {
       const otherMessages = messages.filter(message =>
         required(message.userTo).equals(otherRecipient._id),
       );
-      recipientMessages.length.should.equal(2);
-      recipientMessages
-        .every(message => message.notificationCount === 2)
-        .should.be.true();
-      otherMessages
-        .every(message => message.notificationCount === 0)
-        .should.be.true();
+      expect(recipientMessages.length).toBe(2);
+      expect(
+        recipientMessages.every(message => message.notificationCount === 2),
+      ).toBe(true);
+      expect(
+        otherMessages.every(message => message.notificationCount === 0),
+      ).toBe(true);
     });
   });
 
@@ -1030,8 +1031,8 @@ describe('Messages controller unit tests', () => {
       const sanitizeMessages = messagesController.sanitizeMessages as (
         input: MessageRecord[] | null,
       ) => MessageRecord[];
-      sanitizeMessages(null).should.deepEqual([]);
-      sanitizeMessages([]).should.deepEqual([]);
+      expect(sanitizeMessages(null)).toEqual([]);
+      expect(sanitizeMessages([])).toEqual([]);
     });
   });
 
@@ -1060,8 +1061,8 @@ describe('Messages controller unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.statusCode.should.equal(400);
-        update.called.should.be.false();
+        expect(res.statusCode).toBe(400);
+        expect(update.called).toBe(false);
       });
     }
 
@@ -1070,11 +1071,11 @@ describe('Messages controller unit tests', () => {
       const missing = deferredResponse();
       messagesController.markRead({ user }, missing);
       await missing.waitForResponse();
-      missing.statusCode.should.equal(400);
+      expect(missing.statusCode).toBe(400);
       const empty = deferredResponse();
       messagesController.markRead({ user, body: { messageIds: [] } }, empty);
       await empty.waitForResponse();
-      empty.statusCode.should.equal(200);
+      expect(empty.statusCode).toBe(200);
     });
 
     it('acknowledges only the recipient’s threads whose latest message is read', async () => {
@@ -1118,14 +1119,16 @@ describe('Messages controller unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.statusCode.should.equal(200);
+        expect(res.statusCode).toBe(200);
       };
       await acknowledge([messages[0]._id]);
-      required(await Thread.findById(threads[0]._id)).read!.should.be.false();
+      expect(required(await Thread.findById(threads[0]._id)).read!).toBe(false);
       await acknowledge([messages[1]._id, messages[2]._id]);
-      required(await Thread.findById(threads[0]._id)).read!.should.be.true();
-      required(await Thread.findById(threads[1]._id)).read!.should.be.false();
-      required(await Message.findById(messages[2]._id)).read!.should.be.false();
+      expect(required(await Thread.findById(threads[0]._id)).read!).toBe(true);
+      expect(required(await Thread.findById(threads[1]._id)).read!).toBe(false);
+      expect(required(await Message.findById(messages[2]._id)).read!).toBe(
+        false,
+      );
     });
 
     it('returns 400 when thread acknowledgement fails', async () => {
@@ -1148,7 +1151,7 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
     it('marks messages as read', async () => {
       const [sender, receiver] = await utils.saveUsers(
@@ -1171,10 +1174,10 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
 
       const reloaded = required(await Message.findById(message._id));
-      reloaded.read.should.be.true();
+      expect(reloaded.read).toBe(true);
     });
 
     it('does not mark another member’s incoming message as read', async () => {
@@ -1198,10 +1201,10 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
 
       const reloaded = required(await Message.findById(message._id));
-      reloaded.read.should.be.false();
+      expect(reloaded.read).toBe(false);
     });
   });
 
@@ -1211,7 +1214,7 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.messagesCount({ user: { _id: user._id } }, res);
       await res.waitForResponse();
-      bodyField<number>(res.body, 'unread').should.equal(0);
+      expect(bodyField<number>(res.body, 'unread')).toBe(0);
     });
   });
 
@@ -1221,8 +1224,8 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.inbox({ user: { _id: user._id }, query: {} }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.should.deepEqual([]);
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toEqual([]);
     });
 
     it('returns sanitized threads for the inbox', async () => {
@@ -1247,11 +1250,13 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.inbox({ user: { _id: receiver._id }, query: {} }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.should.be.an.Array().with.lengthOf(1);
-      bodyArray<{ message: { excerpt: string } }>(
-        res.body,
-      )[0].message.excerpt.should.containEql('Hello');
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toBeInstanceOf(Array);
+      expect(res.body).toHaveLength(1);
+      expect(
+        bodyArray<{ message: { excerpt: string } }>(res.body)[0].message
+          .excerpt,
+      ).toContain('Hello');
     });
 
     it('marks threads read when the latest message was sent by the viewer', async () => {
@@ -1276,7 +1281,7 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.inbox({ user: { _id: sender._id }, query: {} }, res);
       await res.waitForResponse();
-      bodyArray<{ read: boolean }>(res.body)[0].read.should.be.true();
+      expect(bodyArray<{ read: boolean }>(res.body)[0].read).toBe(true);
     });
 
     it('shows exactly the threads counted as unread', async () => {
@@ -1332,11 +1337,13 @@ describe('Messages controller unit tests', () => {
       );
       await inbox.waitForResponse();
 
-      bodyField<number>(count.body, 'unread').should.equal(1);
-      inbox.body.should.be.an.Array().with.lengthOf(1);
-      bodyArray<{ message: { excerpt: string } }>(
-        inbox.body,
-      )[0].message.excerpt.should.equal('Unread conversation');
+      expect(bodyField<number>(count.body, 'unread')).toBe(1);
+      expect(inbox.body).toBeInstanceOf(Array);
+      expect(inbox.body).toHaveLength(1);
+      expect(
+        bodyArray<{ message: { excerpt: string } }>(inbox.body)[0].message
+          .excerpt,
+      ).toBe('Unread conversation');
     });
   });
 
@@ -1408,16 +1415,17 @@ describe('Messages controller unit tests', () => {
         { user: receiver, query: {} },
         sender._id.toString(),
       );
-      nextCalled.should.be.true();
-      req.messages!.should.be.an.Array().with.lengthOf(1);
+      expect(nextCalled).toBe(true);
+      expect(req.messages!).toBeInstanceOf(Array);
+      expect(req.messages!).toHaveLength(1);
       const thread = required(
         await Thread.findOne({
           userFrom: sender._id,
           userTo: receiver._id,
         }),
       );
-      thread.read.should.be.false();
-      required(await Message.findById(message._id)).read.should.be.false();
+      expect(thread.read).toBe(false);
+      expect(required(await Message.findById(message._id)).read).toBe(false);
     });
 
     it('skips marking read when the latest message was sent by the viewer', async () => {
@@ -1444,7 +1452,7 @@ describe('Messages controller unit tests', () => {
         receiver._id.toString(),
         true,
       );
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
 
     it('acknowledges received messages only when mobile reading is requested', async () => {
@@ -1471,9 +1479,9 @@ describe('Messages controller unit tests', () => {
         true,
       );
 
-      nextCalled.should.be.true();
-      required(await Message.findById(message._id)).read!.should.be.true();
-      required(await Thread.findById(thread._id)).read!.should.be.true();
+      expect(nextCalled).toBe(true);
+      expect(required(await Message.findById(message._id)).read!).toBe(true);
+      expect(required(await Thread.findById(thread._id)).read!).toBe(true);
     });
 
     it('returns an acknowledgement failure without continuing to the thread response', async () => {
@@ -1496,8 +1504,8 @@ describe('Messages controller unit tests', () => {
         true,
       );
 
-      nextCalled.should.be.false();
-      res.statusCode.should.equal(400);
+      expect(nextCalled).toBe(false);
+      expect(res.statusCode).toBe(400);
     });
 
     it('can load sent messages after the recipient has been removed', async () => {
@@ -1518,7 +1526,7 @@ describe('Messages controller unit tests', () => {
         true,
       );
 
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
   });
 
@@ -1568,8 +1576,8 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      bodyField<string>(res.body, 'content').should.containEql('Second hello');
+      expect(res.statusCode).toBe(200);
+      expect(bodyField<string>(res.body, 'content')).toContain('Second hello');
     });
 
     it('rejects a profile that is too short but not empty', async () => {
@@ -1593,8 +1601,8 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      bodyField<string>(res.body, 'message').should.containEql(
+      expect(res.statusCode).toBe(400);
+      expect(bodyField<string>(res.body, 'message')).toContain(
         'longer profile description',
       );
     });
@@ -1618,7 +1626,7 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('lets admins message suspended members', async () => {
@@ -1642,8 +1650,8 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      bodyField<string>(res.body, 'content').should.containEql(
+      expect(res.statusCode).toBe(200);
+      expect(bodyField<string>(res.body, 'content')).toContain(
         'Hello suspended member',
       );
     });
@@ -1667,7 +1675,7 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('returns 400 when thread upsert fails', async () => {
@@ -1696,7 +1704,7 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('shadow-hides messages from restricted senders', async () => {
@@ -1721,7 +1729,7 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
 
       const Message = mongoose.model('Message');
       const saved = required(
@@ -1729,8 +1737,8 @@ describe('Messages controller unit tests', () => {
           created: -1,
         }),
       );
-      saved.shadowHidden.should.be.true();
-      saved.read.should.be.true();
+      expect(saved.shadowHidden).toBe(true);
+      expect(saved.read).toBe(true);
       sinon.assert.notCalled(updateMessageStat);
     });
   });
@@ -1750,15 +1758,16 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.sync({ user: receiver, query: {} }, res);
       await res.waitForResponse();
-      bodyField<object[]>(res.body, 'users')
-        .should.be.an.Array()
-        .with.lengthOf(2);
-      Object.keys(
-        bodyField<Record<string, Array<{ content?: string }>>>(
-          res.body,
-          'messages',
-        ),
-      ).length.should.be.aboveOrEqual(1);
+      expect(bodyField<object[]>(res.body, 'users')).toBeInstanceOf(Array);
+      expect(bodyField<object[]>(res.body, 'users')).toHaveLength(2);
+      expect(
+        Object.keys(
+          bodyField<Record<string, Array<{ content?: string }>>>(
+            res.body,
+            'messages',
+          ),
+        ).length,
+      ).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -1785,7 +1794,7 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.messagesCount({ user: { _id: receiver._id } }, res);
       await res.waitForResponse();
-      bodyField<number>(res.body, 'unread').should.equal(1);
+      expect(bodyField<number>(res.body, 'unread')).toBe(1);
     });
   });
 
@@ -1794,7 +1803,7 @@ describe('Messages controller unit tests', () => {
       const cleaned = messagesController.sanitizeMessages([
         { content: '<b>hi</b><script>x</script>' },
       ]);
-      cleaned[0].content.should.equal('<b>hi</b>');
+      expect(cleaned[0].content).toBe('<b>hi</b>');
     });
   });
 
@@ -1813,7 +1822,7 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.inbox({ user: { _id: user._id }, query: {} }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('uses excerpt fallback when the thread message is missing', async () => {
@@ -1837,10 +1846,11 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.inbox({ user: { _id: receiver._id }, query: {} }, res);
       await res.waitForResponse();
-      bodyArray<{ message: { excerpt: string } }>(
-        res.body,
-      )[0].message.excerpt.should.equal('…');
-      thread._id.should.be.ok();
+      expect(
+        bodyArray<{ message: { excerpt: string } }>(res.body)[0].message
+          .excerpt,
+      ).toBe('…');
+      expect(thread._id).toBeTruthy();
     });
 
     it('returns 400 when markRead update fails', async () => {
@@ -1864,7 +1874,7 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when messagesCount lookup fails', async () => {
@@ -1877,7 +1887,7 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.messagesCount({ user: { _id: user._id } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when sync message lookup fails', async () => {
@@ -1892,7 +1902,7 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.sync({ user, query: {} }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when threadByUser pagination fails', async () => {
@@ -1917,7 +1927,7 @@ describe('Messages controller unit tests', () => {
         sender._id.toString(),
       );
       const response = await res.waitForResponse();
-      response.statusCode.should.equal(400);
+      expect(response.statusCode).toBe(400);
     });
   });
 
@@ -1958,11 +1968,14 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.inbox({ user: { _id: receiver._id }, query: {} }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.should.be.an.Array().with.lengthOf(1);
-      bodyArray<{ userFrom: { _id: { toString(): string } } }>(res.body)[0]
-        .userFrom._id.toString()
-        .should.equal(sender._id.toString());
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toBeInstanceOf(Array);
+      expect(res.body).toHaveLength(1);
+      expect(
+        bodyArray<{ userFrom: { _id: { toString(): string } } }>(
+          res.body,
+        )[0].userFrom._id.toString(),
+      ).toBe(sender._id.toString());
     });
 
     it('backfills deleted recipient ids in inbox threads', async () => {
@@ -1986,11 +1999,14 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.inbox({ user: { _id: sender._id }, query: {} }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.should.be.an.Array().with.lengthOf(1);
-      bodyArray<{ userTo: { _id: { toString(): string } } }>(res.body)[0]
-        .userTo._id.toString()
-        .should.equal(receiver._id.toString());
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toBeInstanceOf(Array);
+      expect(res.body).toHaveLength(1);
+      expect(
+        bodyArray<{ userTo: { _id: { toString(): string } } }>(
+          res.body,
+        )[0].userTo._id.toString(),
+      ).toBe(receiver._id.toString());
     });
 
     it('adds a next page link and excerpt fallback for empty thread messages', async () => {
@@ -2046,12 +2062,13 @@ describe('Messages controller unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.statusCode.should.equal(200);
-        res.linkHeader!.next!.should.containEql('https://');
-        res.linkHeader!.next!.should.containEql('page=2');
-        bodyArray<{ message: { excerpt: string } }>(
-          res.body,
-        )[0].message.excerpt.should.equal('…');
+        expect(res.statusCode).toBe(200);
+        expect(res.linkHeader!.next!).toContain('https://');
+        expect(res.linkHeader!.next!).toContain('page=2');
+        expect(
+          bodyArray<{ message: { excerpt: string } }>(res.body)[0].message
+            .excerpt,
+        ).toBe('…');
       } finally {
         config.https = originalHttps;
       }
@@ -2103,11 +2120,12 @@ describe('Messages controller unit tests', () => {
       messagesController.inbox({ user: { _id: viewerId }, query: {} }, res);
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      (
+      expect(res.statusCode).toBe(200);
+      expect(
         bodyArray<{ userTo?: object | null }>(res.body)[0].userTo === null ||
-        bodyArray<{ userTo?: object | null }>(res.body)[0].userTo === undefined
-      ).should.be.true();
+          bodyArray<{ userTo?: object | null }>(res.body)[0].userTo ===
+            undefined,
+      ).toBe(true);
     });
 
     it('keeps deleted profile fields empty when backfill finds no thread', async () => {
@@ -2154,13 +2172,13 @@ describe('Messages controller unit tests', () => {
       messagesController.inbox({ user: { _id: viewerId }, query: {} }, res);
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      (
+      expect(res.statusCode).toBe(200);
+      expect(
         bodyArray<{ userFrom?: object | null }>(res.body)[0].userFrom ===
           null ||
-        bodyArray<{ userFrom?: object | null }>(res.body)[0].userFrom ===
-          undefined
-      ).should.be.true();
+          bodyArray<{ userFrom?: object | null }>(res.body)[0].userFrom ===
+            undefined,
+      ).toBe(true);
     });
 
     it('sends and stores messages without an automatic spam classification', async () => {
@@ -2177,16 +2195,16 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      bodyField<string>(res.body, 'content').should.equal(
+      expect(res.statusCode).toBe(200);
+      expect(bodyField<string>(res.body, 'content')).toBe(
         'A fictional greeting.',
       );
       const saved = required(
         await Message.findOne({ userFrom: sender._id }).sort({ created: -1 }),
       );
-      (saved.spam === undefined).should.be.true();
-      (saved.read === false).should.be.true();
-      (saved.shadowHidden === false).should.be.true();
+      expect(saved.spam === undefined).toBe(true);
+      expect(saved.read === false).toBe(true);
+      expect(saved.shadowHidden === false).toBe(true);
       required(await Thread.findOne({ message: saved._id }));
     });
 
@@ -2212,7 +2230,7 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when send populate fails', async () => {
@@ -2240,7 +2258,7 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when message save fails', async () => {
@@ -2263,7 +2281,7 @@ describe('Messages controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when threadByUser pagination returns no docs', async () => {
@@ -2288,7 +2306,7 @@ describe('Messages controller unit tests', () => {
         sender._id.toString(),
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('groups incoming sync messages by sender id', async () => {
@@ -2313,22 +2331,26 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.sync({ user: { _id: viewerId }, query: {} }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const senderKey = sender._id.toString();
-      bodyField<Record<string, Array<{ content?: string }>>>(
-        res.body,
-        'messages',
-      ).should.have.property(senderKey);
-      bodyField<Record<string, Array<{ content?: string }>>>(
-        res.body,
-        'messages',
-      )
-        [senderKey].should.be.an.Array()
-        .with.lengthOf(1);
-      bodyField<Record<string, Array<{ content?: string }>>>(
-        res.body,
-        'messages',
-      )[senderKey][0].content!.should.containEql('Incoming sync message');
+      expect(
+        bodyField<Record<string, Array<{ content?: string }>>>(
+          res.body,
+          'messages',
+        ),
+      ).toHaveProperty(senderKey);
+      expect(
+        bodyField<Record<string, Array<{ content?: string }>>>(
+          res.body,
+          'messages',
+        )[senderKey],
+      ).toMatchObject([expect.anything()]);
+      expect(
+        bodyField<Record<string, Array<{ content?: string }>>>(
+          res.body,
+          'messages',
+        )[senderKey][0].content!,
+      ).toContain('Incoming sync message');
     });
 
     it('groups outgoing sync messages by recipient id', async () => {
@@ -2353,22 +2375,26 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.sync({ user: { _id: viewerId }, query: {} }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const receiverKey = receiver._id.toString();
-      bodyField<Record<string, Array<{ content?: string }>>>(
-        res.body,
-        'messages',
-      ).should.have.property(receiverKey);
-      bodyField<Record<string, Array<{ content?: string }>>>(
-        res.body,
-        'messages',
-      )
-        [receiverKey].should.be.an.Array()
-        .with.lengthOf(1);
-      bodyField<Record<string, Array<{ content?: string }>>>(
-        res.body,
-        'messages',
-      )[receiverKey][0].content!.should.containEql('Outgoing sync message');
+      expect(
+        bodyField<Record<string, Array<{ content?: string }>>>(
+          res.body,
+          'messages',
+        ),
+      ).toHaveProperty(receiverKey);
+      expect(
+        bodyField<Record<string, Array<{ content?: string }>>>(
+          res.body,
+          'messages',
+        )[receiverKey],
+      ).toMatchObject([expect.anything()]);
+      expect(
+        bodyField<Record<string, Array<{ content?: string }>>>(
+          res.body,
+          'messages',
+        )[receiverKey][0].content!,
+      ).toContain('Outgoing sync message');
     });
 
     it('returns 400 when sync user lookup fails', async () => {
@@ -2401,7 +2427,7 @@ describe('Messages controller unit tests', () => {
       messagesController.sync({ user: { _id: viewerId }, query: {} }, res);
       await res.waitForResponse();
 
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when sync user lookup fails', async () => {
@@ -2422,7 +2448,7 @@ describe('Messages controller unit tests', () => {
       const res = deferredResponse();
       messagesController.sync({ user: { _id: user._id }, query: {} }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -2508,13 +2534,13 @@ describe('Messages controller unit tests', () => {
         await res.waitForResponse();
 
         const threads = bodyArray<Summary>(res.body);
-        threads
-          .map(thread => thread.message.excerpt)
-          .should.deepEqual(['first line second line', 'Sent', 'Old']);
-        threads
-          .map(thread => thread.read)
-          .should.deepEqual([false, true, true]);
-        threads[0].userFrom.username.should.equal(alice.username);
+        expect(threads.map(thread => thread.message.excerpt)).toEqual([
+          'first line second line',
+          'Sent',
+          'Old',
+        ]);
+        expect(threads.map(thread => thread.read)).toEqual([false, true, true]);
+        expect(threads[0].userFrom.username).toBe(alice.username);
       });
 
       it('lists only unread threads addressed to the viewer when asked', async () => {
@@ -2526,9 +2552,9 @@ describe('Messages controller unit tests', () => {
         );
         await res.waitForResponse();
 
-        bodyArray<Summary>(res.body)
-          .map(thread => thread.message.excerpt)
-          .should.deepEqual(['first line second line']);
+        expect(
+          bodyArray<Summary>(res.body).map(thread => thread.message.excerpt),
+        ).toEqual(['first line second line']);
       });
 
       it('honours the requested page and page size', async () => {
@@ -2540,9 +2566,9 @@ describe('Messages controller unit tests', () => {
         );
         await res.waitForResponse();
 
-        bodyArray<Summary>(res.body)
-          .map(thread => thread.message.excerpt)
-          .should.deepEqual(['Old']);
+        expect(
+          bodyArray<Summary>(res.body).map(thread => thread.message.excerpt),
+        ).toEqual(['Old']);
       });
 
       it('shortens long excerpts to 100 characters', async () => {
@@ -2552,7 +2578,7 @@ describe('Messages controller unit tests', () => {
         messagesController.inbox({ user: viewer, query: {} }, res);
         await res.waitForResponse();
 
-        bodyArray<Summary>(res.body)[0].message.excerpt.should.equal(
+        expect(bodyArray<Summary>(res.body)[0].message.excerpt).toBe(
           'x'.repeat(100),
         );
       });
@@ -2572,8 +2598,8 @@ describe('Messages controller unit tests', () => {
         messagesController.inbox({ user: viewer, query: {} }, res);
         await res.waitForResponse();
 
-        res.statusCode.should.equal(200);
-        res.body.should.deepEqual([]);
+        expect(res.statusCode).toBe(200);
+        expect(res.body).toEqual([]);
       });
     });
 
@@ -2596,8 +2622,8 @@ describe('Messages controller unit tests', () => {
           content: '<p> </p>',
         });
 
-        res.statusCode.should.equal(400);
-        bodyField<string>(res.body, 'message').should.equal(
+        expect(res.statusCode).toBe(400);
+        expect(bodyField<string>(res.body, 'message')).toBe(
           'Please write a message.',
         );
       });
@@ -2620,8 +2646,8 @@ describe('Messages controller unit tests', () => {
           userTo: new mongoose.Types.ObjectId().toString(),
           content: 'Hello there friend',
         });
-        atLimit.statusCode.should.equal(404);
-        notify.called.should.equal(false);
+        expect(atLimit.statusCode).toBe(404);
+        expect(notify.called).toBe(false);
 
         await Message.create({
           content: 'Mine again',
@@ -2632,17 +2658,17 @@ describe('Messages controller unit tests', () => {
           userTo: new mongoose.Types.ObjectId().toString(),
           content: 'Hello there friend',
         });
-        overLimit.statusCode.should.equal(429);
-        notify
-          .calledOnceWithExactly(
+        expect(overLimit.statusCode).toBe(429);
+        expect(
+          notify.calledOnceWithExactly(
             sender,
             2,
             sinon.match({
               windowStart: sinon.match.date,
               windowEnd: sinon.match.date,
             }),
-          )
-          .should.equal(true);
+          ),
+        ).toBe(true);
       });
 
       it('records the throttle hit in the statistics', async () => {
@@ -2654,8 +2680,8 @@ describe('Messages controller unit tests', () => {
           content: 'Hello there friend',
         });
 
-        stat.calledOnce.should.equal(true);
-        stat.firstCall.args[0].should.deepEqual({
+        expect(stat.calledOnce).toBe(true);
+        expect(stat.firstCall.args[0]).toEqual({
           namespace: 'message-throttle',
           counts: { count: 1 },
           tags: {},
@@ -2682,8 +2708,8 @@ describe('Messages controller unit tests', () => {
                 'Failed queuing message throttle notification.',
             ),
         );
-        entry.args[0].should.equal('error');
-        ((entry.args as unknown[])[2] as object).should.have.property('error');
+        expect(entry.args[0]).toBe('error');
+        expect((entry.args as unknown[])[2] as object).toHaveProperty('error');
       });
 
       it('tells the sender when the recipient does not exist', async () => {
@@ -2693,8 +2719,8 @@ describe('Messages controller unit tests', () => {
           content: 'Hello there friend',
         });
 
-        res.statusCode.should.equal(404);
-        bodyField<string>(res.body, 'message').should.equal(
+        expect(res.statusCode).toBe(404);
+        expect(bodyField<string>(res.body, 'message')).toBe(
           'Member you are writing to does not exist.',
         );
       });
@@ -2709,8 +2735,8 @@ describe('Messages controller unit tests', () => {
           content: 'Hello there friend',
         });
 
-        res.statusCode.should.equal(404);
-        bodyField<string>(res.body, 'message').should.equal(
+        expect(res.statusCode).toBe(404);
+        expect(bodyField<string>(res.body, 'message')).toBe(
           'Member you are writing to does not exist.',
         );
       });
@@ -2722,12 +2748,12 @@ describe('Messages controller unit tests', () => {
           content: 'Hello there friend',
         });
 
-        res.statusCode.should.equal(400);
-        bodyField<string>(res.body, 'error').should.equal('empty-profile');
-        bodyField<string>(res.body, 'message').should.equal(
+        expect(res.statusCode).toBe(400);
+        expect(bodyField<string>(res.body, 'error')).toBe('empty-profile');
+        expect(bodyField<string>(res.body, 'message')).toBe(
           'Please fill out your profile description before you send messages.',
         );
-        bodyField<number>(res.body, 'limit').should.be.above(0);
+        expect(bodyField<number>(res.body, 'limit')).toBeGreaterThan(0);
       });
 
       it('treats a sender missing from the database as having no profile', async () => {
@@ -2739,8 +2765,8 @@ describe('Messages controller unit tests', () => {
           content: 'Hello there friend',
         });
 
-        res.statusCode.should.equal(400);
-        bodyField<string>(res.body, 'error').should.equal('empty-profile');
+        expect(res.statusCode).toBe(400);
+        expect(bodyField<string>(res.body, 'error')).toBe('empty-profile');
       });
 
       it('only lets a sender without a description reply in a thread they take part in', async () => {
@@ -2750,8 +2776,8 @@ describe('Messages controller unit tests', () => {
           userTo: receiver._id.toString(),
           content: 'Hello there friend',
         });
-        unrelated.statusCode.should.equal(400);
-        bodyField<string>(unrelated.body, 'error').should.equal(
+        expect(unrelated.statusCode).toBe(400);
+        expect(bodyField<string>(unrelated.body, 'error')).toBe(
           'empty-profile',
         );
 
@@ -2760,7 +2786,7 @@ describe('Messages controller unit tests', () => {
           userTo: receiver._id.toString(),
           content: 'Hello there friend',
         });
-        reply.statusCode.should.equal(200);
+        expect(reply.statusCode).toBe(200);
       });
 
       it('stores the message and its thread as unread for the recipient', async () => {
@@ -2770,14 +2796,14 @@ describe('Messages controller unit tests', () => {
           content: 'Hello there friend',
         });
 
-        res.statusCode.should.equal(200);
+        expect(res.statusCode).toBe(200);
         const thread = required(
           await Thread.findOne({ userFrom: sender._id, userTo: receiver._id }),
         );
-        thread.read!.should.equal(false);
-        thread
-          .message!.toString()
-          .should.equal(bodyField<string>(res.body, '_id').toString());
+        expect(thread.read!).toBe(false);
+        expect(thread.message!.toString()).toBe(
+          bodyField<string>(res.body, '_id').toString(),
+        );
       });
 
       it('updates the existing thread of the pair, whichever way round it was started', async () => {
@@ -2802,16 +2828,16 @@ describe('Messages controller unit tests', () => {
           content: 'Hello there friend',
         });
 
-        res.statusCode.should.equal(200);
-        (await Thread.countDocuments({})).should.equal(2);
-        required(await Thread.findById(unrelated._id))
-          .message!.toString()
-          .should.equal(unrelated.message!.toString());
+        expect(res.statusCode).toBe(200);
+        expect(await Thread.countDocuments({})).toBe(2);
+        expect(
+          required(await Thread.findById(unrelated._id)).message!.toString(),
+        ).toBe(unrelated.message!.toString());
         const updated = required(await Thread.findById(pair._id));
-        updated
-          .message!.toString()
-          .should.equal(bodyField<string>(res.body, '_id').toString());
-        updated.read!.should.equal(false);
+        expect(updated.message!.toString()).toBe(
+          bodyField<string>(res.body, '_id').toString(),
+        );
+        expect(updated.read!).toBe(false);
       });
 
       it('creates no thread for a restricted sender', async () => {
@@ -2823,8 +2849,8 @@ describe('Messages controller unit tests', () => {
           content: 'Hidden from recipient',
         });
 
-        res.statusCode.should.equal(200);
-        (await Thread.countDocuments({})).should.equal(0);
+        expect(res.statusCode).toBe(200);
+        expect(await Thread.countDocuments({})).toBe(0);
       });
 
       it('logs a failure to save the message', async () => {
@@ -2839,13 +2865,13 @@ describe('Messages controller unit tests', () => {
           content: 'This will not save',
         });
 
-        res.statusCode.should.equal(400);
+        expect(res.statusCode).toBe(400);
         const entry = required(
           log
             .getCalls()
             .find(call => call.args[1] === 'Message failed to send. #sa239'),
         );
-        entry.args[0].should.equal('error');
+        expect(entry.args[0]).toBe('error');
       });
     });
 
@@ -2866,8 +2892,8 @@ describe('Messages controller unit tests', () => {
           );
           await res.waitForResponse();
 
-          res.statusCode.should.equal(400);
-          bodyField<string>(res.body, 'message').should.equal(
+          expect(res.statusCode).toBe(400);
+          expect(bodyField<string>(res.body, 'message')).toBe(
             'Invalid message identifiers.',
           );
         });
@@ -2885,8 +2911,8 @@ describe('Messages controller unit tests', () => {
         );
         await res.waitForResponse();
 
-        res.statusCode.should.equal(200);
-        update.called.should.equal(false);
+        expect(res.statusCode).toBe(200);
+        expect(update.called).toBe(false);
       });
 
       it('explains why marking messages read failed', async () => {
@@ -2902,8 +2928,8 @@ describe('Messages controller unit tests', () => {
         );
         await res.waitForResponse();
 
-        res.statusCode.should.equal(400);
-        bodyField<string>(res.body, 'message').should.equal(genericError);
+        expect(res.statusCode).toBe(400);
+        expect(bodyField<string>(res.body, 'message')).toBe(genericError);
       });
     });
 
@@ -2917,23 +2943,23 @@ describe('Messages controller unit tests', () => {
         await sync.waitForResponse();
 
         for (const res of [count, sync]) {
-          res.statusCode.should.equal(403);
-          bodyField<string>(res.body, 'message').should.equal('Forbidden.');
+          expect(res.statusCode).toBe(403);
+          expect(bodyField<string>(res.body, 'message')).toBe('Forbidden.');
         }
       });
 
       it('answers unauthenticated and empty draft previews with their messages', () => {
         const unauthenticated = deferredResponse();
         messagesController.preview({}, unauthenticated);
-        unauthenticated.statusCode.should.equal(403);
-        bodyField<string>(unauthenticated.body, 'message').should.equal(
+        expect(unauthenticated.statusCode).toBe(403);
+        expect(bodyField<string>(unauthenticated.body, 'message')).toBe(
           'Forbidden.',
         );
 
         const empty = deferredResponse();
         messagesController.preview({ user: {}, body: { content: ' ' } }, empty);
-        empty.statusCode.should.equal(400);
-        bodyField<string>(empty.body, 'message').should.equal(
+        expect(empty.statusCode).toBe(400);
+        expect(bodyField<string>(empty.body, 'message')).toBe(
           'Please write a message.',
         );
       });
@@ -2945,8 +2971,8 @@ describe('Messages controller unit tests', () => {
         messagesController.messagesCount({ user }, res);
         await res.waitForResponse();
 
-        res.statusCode.should.equal(400);
-        bodyField<string>(res.body, 'message').should.equal(genericError);
+        expect(res.statusCode).toBe(400);
+        expect(bodyField<string>(res.body, 'message')).toBe(genericError);
       });
 
       it('explains why a sync failed', async () => {
@@ -2962,8 +2988,8 @@ describe('Messages controller unit tests', () => {
         messagesController.sync({ user, query: {} }, res);
         await res.waitForResponse();
 
-        res.statusCode.should.equal(400);
-        bodyField<string>(res.body, 'message').should.equal(genericError);
+        expect(res.statusCode).toBe(400);
+        expect(bodyField<string>(res.body, 'message')).toBe(genericError);
       });
     });
 
@@ -3014,13 +3040,12 @@ describe('Messages controller unit tests', () => {
         }
 
         const findLatest = sinon.spy(Message, 'findOne');
-        bodyField<boolean>(
-          await readPage(),
-          'hasUnansweredHostingMessage',
-        ).should.equal(false);
-        findLatest.firstCall.returnValue
-          .projection()!
-          .should.deepEqual({ userFrom: 1 });
+        expect(
+          bodyField<boolean>(await readPage(), 'hasUnansweredHostingMessage'),
+        ).toBe(false);
+        expect(findLatest.firstCall.returnValue.projection()!).toEqual({
+          userFrom: 1,
+        });
 
         await Message.create([
           { ...incoming, created: new Date('2026-10-01') },
@@ -3033,16 +3058,18 @@ describe('Messages controller unit tests', () => {
         ]);
 
         const page = await readPage();
-        bodyField<object[]>(page, 'messages').length.should.equal(1);
-        bodyField<string>(
-          bodyField<object[]>(page, 'messages')[0],
-          'content',
-        ).should.containEql('A fictional follow-up.');
-        bodyField<object>(page, 'hostingRequest').should.have.property(
+        expect(bodyField<object[]>(page, 'messages').length).toBe(1);
+        expect(
+          bodyField<string>(
+            bodyField<object[]>(page, 'messages')[0],
+            'content',
+          ),
+        ).toContain('A fictional follow-up.');
+        expect(bodyField<object>(page, 'hostingRequest')).toHaveProperty(
           'departure',
           undefined,
         );
-        bodyField<boolean>(page, 'hasUnansweredHostingMessage').should.equal(
+        expect(bodyField<boolean>(page, 'hasUnansweredHostingMessage')).toBe(
           true,
         );
 
@@ -3055,10 +3082,9 @@ describe('Messages controller unit tests', () => {
           },
           { ...incoming, created: new Date('2026-10-04'), shadowHidden: true },
         ]);
-        bodyField<boolean>(
-          await readPage(),
-          'hasUnansweredHostingMessage',
-        ).should.equal(false);
+        expect(
+          bodyField<boolean>(await readPage(), 'hasUnansweredHostingMessage'),
+        ).toBe(false);
 
         const datedRequest = {
           ...incoming,
@@ -3071,14 +3097,15 @@ describe('Messages controller unit tests', () => {
         };
         await Message.create(datedRequest);
         const tiedPage = await readPage();
-        bodyField<boolean>(
-          tiedPage,
-          'hasUnansweredHostingMessage',
-        ).should.equal(true);
-        bodyField<string>(
-          bodyField<object[]>(tiedPage, 'messages')[0],
-          'content',
-        ).should.containEql(incoming.content);
+        expect(
+          bodyField<boolean>(tiedPage, 'hasUnansweredHostingMessage'),
+        ).toBe(true);
+        expect(
+          bodyField<string>(
+            bodyField<object[]>(tiedPage, 'messages')[0],
+            'content',
+          ),
+        ).toContain(incoming.content);
         const reply = { userFrom: viewer._id, userTo: guest._id };
         await Message.create({
           ...reply,
@@ -3090,7 +3117,7 @@ describe('Messages controller unit tests', () => {
           content: 'Welcome!',
           created: new Date('2026-10-06'),
         });
-        bodyField<object>(await readPage(), 'hostingRequest').should.deepEqual({
+        expect(bodyField<object>(await readPage(), 'hostingRequest')).toEqual({
           departure: '2026-10-10',
         });
         await Message.create({
@@ -3098,7 +3125,7 @@ describe('Messages controller unit tests', () => {
           content: '<p data-hosting="no">No</p>',
           created: new Date('2026-10-07'),
         });
-        (await readPage()).should.have.property('hostingRequest', null);
+        expect(await readPage()).toHaveProperty('hostingRequest', null);
       });
 
       it('returns a bad request if the hosting reply query fails', async () => {
@@ -3123,7 +3150,7 @@ describe('Messages controller unit tests', () => {
           },
           guest._id.toString(),
         );
-        (await res.waitForResponse()).statusCode.should.equal(400);
+        expect((await res.waitForResponse()).statusCode).toBe(400);
       });
 
       it('leaves messages unread unless asked to mark them read', async () => {
@@ -3140,11 +3167,11 @@ describe('Messages controller unit tests', () => {
         );
         await new Promise(resolve => setTimeout(resolve, 100));
 
-        nextCalled.should.equal(true);
-        required(await Thread.findById(fromAlice._id)).read!.should.equal(
+        expect(nextCalled).toBe(true);
+        expect(required(await Thread.findById(fromAlice._id)).read!).toBe(
           false,
         );
-        (await Message.countDocuments({ read: true })).should.equal(0);
+        expect(await Message.countDocuments({ read: true })).toBe(0);
       });
 
       it('marks only the opened conversation read', async () => {
@@ -3159,9 +3186,9 @@ describe('Messages controller unit tests', () => {
           );
         });
 
-        required(await Thread.findById(fromAlice._id)).read!.should.equal(true);
-        required(await Thread.findById(fromBob._id)).read!.should.equal(false);
-        (await Message.countDocuments({ read: true })).should.equal(1);
+        expect(required(await Thread.findById(fromAlice._id)).read!).toBe(true);
+        expect(required(await Thread.findById(fromBob._id)).read!).toBe(false);
+        expect(await Message.countDocuments({ read: true })).toBe(1);
       });
 
       it('does not write anything when the viewer received nothing', async () => {
@@ -3178,8 +3205,8 @@ describe('Messages controller unit tests', () => {
           );
         });
 
-        messageUpdate.called.should.equal(false);
-        threadUpdate.called.should.equal(false);
+        expect(messageUpdate.called).toBe(false);
+        expect(threadUpdate.called).toBe(false);
       });
 
       it('stops when pagination reports an error', async () => {
@@ -3205,8 +3232,8 @@ describe('Messages controller unit tests', () => {
         );
         await res.waitForResponse();
 
-        res.statusCode.should.equal(400);
-        nextCalled.should.equal(false);
+        expect(res.statusCode).toBe(400);
+        expect(nextCalled).toBe(false);
       });
 
       it('sets no pagination link for an empty page', async () => {
@@ -3236,7 +3263,7 @@ describe('Messages controller unit tests', () => {
           );
         });
 
-        linked.should.equal(false);
+        expect(linked).toBe(false);
       });
     });
 
@@ -3305,25 +3332,27 @@ describe('Messages controller unit tests', () => {
         const { viewer, alice } = await seedSync();
         const { contents, users } = await runSync(viewer, {});
 
-        contents.should.deepEqual(['February', 'January', 'March']);
-        users.should.deepEqual([String(viewer._id), String(alice._id)].sort());
+        expect(contents).toEqual(['February', 'January', 'March']);
+        expect(users).toEqual([String(viewer._id), String(alice._id)].sort());
       });
 
       it('limits messages to the requested date range', async () => {
         const { viewer } = await seedSync();
 
-        (
-          await runSync(viewer, {
-            dateFrom: '2020-01-15',
-            dateTo: '2020-02-20',
-          })
-        ).contents.should.deepEqual(['February']);
-        (
-          await runSync(viewer, { dateFrom: '2020-01-15' })
-        ).contents.should.deepEqual(['February', 'March']);
-        (
-          await runSync(viewer, { dateTo: '2020-02-20' })
-        ).contents.should.deepEqual(['February', 'January']);
+        expect(
+          (
+            await runSync(viewer, {
+              dateFrom: '2020-01-15',
+              dateTo: '2020-02-20',
+            })
+          ).contents,
+        ).toEqual(['February']);
+        expect(
+          (await runSync(viewer, { dateFrom: '2020-01-15' })).contents,
+        ).toEqual(['February', 'March']);
+        expect(
+          (await runSync(viewer, { dateTo: '2020-02-20' })).contents,
+        ).toEqual(['February', 'January']);
       });
 
       it('accepts a start date in the future when no end date is given', async () => {
@@ -3332,8 +3361,8 @@ describe('Messages controller unit tests', () => {
           dateFrom: '2999-01-01',
         });
 
-        res.statusCode.should.equal(200);
-        contents.should.deepEqual([]);
+        expect(res.statusCode).toBe(200);
+        expect(contents).toEqual([]);
       });
     });
   });

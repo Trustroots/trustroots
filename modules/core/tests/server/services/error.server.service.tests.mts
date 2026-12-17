@@ -1,10 +1,10 @@
+import { expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import errorServiceModule from './../../../server/services/error.server.service.mts';
 import mockModule from './../../../../../testutils/server/mock-module.mts';
 import winston from 'winston';
 import sinon from 'sinon';
-import should from 'should';
 
 type ErrorPayload = {
   errors?: Record<string, { message?: string }>;
@@ -113,7 +113,7 @@ describe('Service: error', function () {
       ),
       {},
     );
-    Object.keys(fresh).should.eql([
+    expect(Object.keys(fresh)).toEqual([
       'getErrorMessageByKey',
       'getErrorMessage',
       'errorResponse',
@@ -124,46 +124,44 @@ describe('Service: error', function () {
       'sendUnprocessableEntity',
       'sendUnsupportedMediaType',
     ]);
-    fresh
-      .getErrorMessageByKey()
-      .should.equal(
-        'Snap! Something went wrong. If this keeps happening, please contact us.',
-      );
+    expect(fresh.getErrorMessageByKey()).toBe(
+      'Snap! Something went wrong. If this keeps happening, please contact us.',
+    );
     const res = mockResponse('text/html');
     fresh.errorResponse(new Error('Boom'), {}, res);
-    sentPage(res).should.endWith('/modules/core/server/views/500.html');
+    expect(sentPage(res).endsWith('/modules/core/server/views/500.html')).toBe(
+      true,
+    );
   });
 
   describe('getErrorMessageByKey', function () {
     it('returns the message for a known key', function () {
-      errorService.getErrorMessageByKey('not-found').should.equal('Not found.');
-      errorService.getErrorMessageByKey('forbidden').should.equal('Forbidden.');
-      errorService.getErrorMessageByKey('conflict').should.equal('Conflict.');
-      errorService
-        .getErrorMessageByKey('unsupported-media-type')
-        .should.equal('Unsupported Media Type.');
-      errorService
-        .getErrorMessageByKey('bad-request')
-        .should.equal('Bad request.');
-      errorService
-        .getErrorMessageByKey('suspended')
-        .should.equal('Your account has been suspended.');
-      errorService
-        .getErrorMessageByKey('unprocessable-entity')
-        .should.equal('Unprocessable Entity.');
+      expect(errorService.getErrorMessageByKey('not-found')).toBe('Not found.');
+      expect(errorService.getErrorMessageByKey('forbidden')).toBe('Forbidden.');
+      expect(errorService.getErrorMessageByKey('conflict')).toBe('Conflict.');
+      expect(errorService.getErrorMessageByKey('unsupported-media-type')).toBe(
+        'Unsupported Media Type.',
+      );
+      expect(errorService.getErrorMessageByKey('bad-request')).toBe(
+        'Bad request.',
+      );
+      expect(errorService.getErrorMessageByKey('suspended')).toBe(
+        'Your account has been suspended.',
+      );
+      expect(errorService.getErrorMessageByKey('unprocessable-entity')).toBe(
+        'Unprocessable Entity.',
+      );
     });
 
     it('returns the default message for an unknown key', function () {
       const message = errorService.getErrorMessageByKey('does-not-exist');
-      message.should.startWith('Snap! Something went wrong.');
+      expect(message.startsWith('Snap! Something went wrong.')).toBe(true);
     });
 
     it('returns the default message when no key is given', function () {
-      errorService
-        .getErrorMessageByKey()
-        .should.equal(
-          'Snap! Something went wrong. If this keeps happening, please contact us.',
-        );
+      expect(errorService.getErrorMessageByKey()).toBe(
+        'Snap! Something went wrong. If this keeps happening, please contact us.',
+      );
     });
   });
 
@@ -174,23 +172,23 @@ describe('Service: error', function () {
           email: { message: 'Email is invalid.' },
         },
       };
-      errorService.getErrorMessage(err).should.equal('Email is invalid.');
+      expect(errorService.getErrorMessage(err)).toBe('Email is invalid.');
     });
 
     it('returns the default message when there are no validation errors', function () {
       const message = errorService.getErrorMessage({});
-      message.should.startWith('Snap! Something went wrong.');
+      expect(message.startsWith('Snap! Something went wrong.')).toBe(true);
     });
 
     it('keeps an earlier validation message when a later error has none', function () {
-      errorService
-        .getErrorMessage({
+      expect(
+        errorService.getErrorMessage({
           errors: {
             email: { message: 'Email is invalid.' },
             username: {},
           },
-        })
-        .should.equal('Email is invalid.');
+        }),
+      ).toBe('Email is invalid.');
     });
 
     it('falls back to the default message when validation errors have no message', function () {
@@ -199,7 +197,7 @@ describe('Service: error', function () {
           email: {},
         },
       });
-      message.should.startWith('Snap! Something went wrong.');
+      expect(message.startsWith('Snap! Something went wrong.')).toBe(true);
     });
   });
 
@@ -219,7 +217,7 @@ describe('Service: error', function () {
           );
         // Winston's overload omits the third metadata argument sent at runtime.
         const metadata = loggedError?.args as readonly unknown[] | undefined;
-        should(metadata?.[2]).deepEqual({ name: 'Error' });
+        expect(metadata?.[2]).toEqual({ name: 'Error' });
       } finally {
         log.restore();
       }
@@ -238,14 +236,16 @@ describe('Service: error', function () {
 
       errorService.errorResponse(errWithStatus, {}, res);
 
-      statusCode(res).should.equal(422);
-      jsonBody(res).message.should.equal('Boom');
+      expect(statusCode(res)).toBe(422);
+      expect(jsonBody(res).message).toBe('Boom');
     });
 
     it('uses the default message when err.message is empty', function () {
       const res = mockResponse('application/json');
       errorService.errorResponse({ message: '' }, {}, res);
-      jsonBody(res).message.should.startWith('Snap! Something went wrong.');
+      expect(
+        jsonBody(res).message.startsWith('Snap! Something went wrong.'),
+      ).toBe(true);
     });
 
     it('does not include the error object outside development mode', function () {
@@ -256,13 +256,13 @@ describe('Service: error', function () {
       errorService.errorResponse(new Error('Boom'), {}, res);
 
       process.env.NODE_ENV = originalEnv;
-      should(jsonBody(res).error).be.undefined();
+      expect(jsonBody(res).error).toBeUndefined();
     });
 
     it('sends the static error page for text/html requests', function () {
       const res = mockResponse('text/html');
       errorService.errorResponse(new Error('Boom'), {}, res);
-      readFileSync(sentPage(res), 'utf8').should.containEql(
+      expect(readFileSync(sentPage(res), 'utf8')).toContain(
         '<h1>Oops! Something went wrong...</h1>',
       );
     });
@@ -270,7 +270,7 @@ describe('Service: error', function () {
     it('sends a plain message for the default content type', function () {
       const res = mockResponse();
       errorService.errorResponse(new Error('Boom'), {}, res);
-      responseBody(res).should.equal('Boom');
+      expect(responseBody(res)).toBe('Boom');
     });
 
     it('includes the error object in development mode', function () {
@@ -283,7 +283,7 @@ describe('Service: error', function () {
 
       process.env.NODE_ENV = originalEnv;
 
-      jsonBody(res).error!.should.equal(err);
+      expect(jsonBody(res).error!).toBe(err);
     });
   });
 
@@ -291,8 +291,8 @@ describe('Service: error', function () {
     it('falls back to the bad-request message without an error', function () {
       const res = mockResponse();
       errorService.sendBadRequest(res);
-      statusCode(res).should.equal(400);
-      jsonBody(res).message.should.equal(
+      expect(statusCode(res)).toBe(400);
+      expect(jsonBody(res).message).toBe(
         errorService.getErrorMessageByKey('bad-request'),
       );
     });
@@ -302,8 +302,8 @@ describe('Service: error', function () {
     it('responds with 400 and the invalid-id message', function () {
       const res = mockResponse();
       errorService.sendInvalidId(res);
-      statusCode(res).should.equal(400);
-      jsonBody(res).message.should.equal('Cannot interpret id.');
+      expect(statusCode(res)).toBe(400);
+      expect(jsonBody(res).message).toBe('Cannot interpret id.');
     });
   });
 
@@ -311,8 +311,8 @@ describe('Service: error', function () {
     it('responds with 404 and the not-found message', function () {
       const res = mockResponse();
       errorService.sendNotFound(res);
-      statusCode(res).should.equal(404);
-      jsonBody(res).message.should.equal('Not found.');
+      expect(statusCode(res)).toBe(404);
+      expect(jsonBody(res).message).toBe('Not found.');
     });
   });
 
@@ -320,8 +320,8 @@ describe('Service: error', function () {
     it('responds with 403 and the forbidden message', function () {
       const res = mockResponse();
       errorService.sendForbidden(res);
-      statusCode(res).should.equal(403);
-      jsonBody(res).message.should.equal(
+      expect(statusCode(res)).toBe(403);
+      expect(jsonBody(res).message).toBe(
         errorService.getErrorMessageByKey('forbidden'),
       );
     });
@@ -331,8 +331,8 @@ describe('Service: error', function () {
     it('responds with 422 and the unprocessable-entity message', function () {
       const res = mockResponse();
       errorService.sendUnprocessableEntity(res);
-      statusCode(res).should.equal(422);
-      jsonBody(res).message.should.equal('Unprocessable Entity.');
+      expect(statusCode(res)).toBe(422);
+      expect(jsonBody(res).message).toBe('Unprocessable Entity.');
     });
   });
 
@@ -340,8 +340,8 @@ describe('Service: error', function () {
     it('responds with 415 and the unsupported-media-type message', function () {
       const res = mockResponse();
       errorService.sendUnsupportedMediaType(res);
-      statusCode(res).should.equal(415);
-      jsonBody(res).message.should.equal('Unsupported Media Type.');
+      expect(statusCode(res)).toBe(415);
+      expect(jsonBody(res).message).toBe('Unsupported Media Type.');
     });
   });
 });

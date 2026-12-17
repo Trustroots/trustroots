@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import sinon from 'sinon';
 import influx from 'influx';
 import winston from 'winston';
@@ -64,7 +64,7 @@ describe('Service: influx', function () {
     it('Getting client returns error if no InfluxDB configured', function (done) {
       influxService._getClient(function (err) {
         try {
-          err!.message.should.equal('No InfluxDB configured.');
+          expect(err!.message).toBe('No InfluxDB configured.');
           return done();
         } catch (e) {
           return done(e);
@@ -77,7 +77,7 @@ describe('Service: influx', function () {
         { namespace: 'supportRequest', counts: { count: 1 } },
         function (err) {
           try {
-            should.not.exist(err);
+            expect(err).not.to.exist;
             return done();
           } catch (e) {
             return done(e);
@@ -116,7 +116,7 @@ describe('Service: influx', function () {
       it(`Getting client returns error without a ${option}`, function (done) {
         Reflect.deleteProperty(config.influxdb.options, option);
         influxService._getClient(function (err) {
-          err!.message.should.equal('No InfluxDB configured.');
+          expect(err!.message).toBe('No InfluxDB configured.');
           done();
         });
       });
@@ -125,8 +125,8 @@ describe('Service: influx', function () {
       config.influxdb.options.pool = { requestTimeout: 60000, maxRetries: 10 };
       const constructor = sinon.stub(influx, 'InfluxDB').returns({});
       influxService._getClient(function (err) {
-        should.not.exist(err);
-        constructor.firstCall.args[0].pool.should.deepEqual({
+        expect(err).not.to.exist;
+        expect(constructor.firstCall.args[0].pool).toEqual({
           requestTimeout: 2000,
           maxRetries: 0,
         });
@@ -142,7 +142,7 @@ describe('Service: influx', function () {
           { tag: 'tag' },
           function (err) {
             try {
-              err!.message.should.equal(
+              expect(err!.message).toBe(
                 'InfluxDB Service: no `measurementName` defined. #ghi3kH',
               );
               return done();
@@ -160,7 +160,7 @@ describe('Service: influx', function () {
           { tag: 'tag' },
           function (err) {
             try {
-              err!.message.should.equal(
+              expect(err!.message).toBe(
                 'InfluxDB Service: no `fields` defined. #ghugGJ',
               );
               return done();
@@ -178,7 +178,7 @@ describe('Service: influx', function () {
           null as never,
           function (err) {
             try {
-              err!.message.should.equal(
+              expect(err!.message).toBe(
                 'InfluxDB Service: no `tags` defined. #ghj3ig',
               );
               return done();
@@ -196,7 +196,7 @@ describe('Service: influx', function () {
           { tag: 'tag' },
           function (err) {
             try {
-              err!.message.should.equal(
+              expect(err!.message).toBe(
                 'InfluxDB Service: expected `fields.time` to be `Date` object. #f93jkh',
               );
               return done();
@@ -214,7 +214,7 @@ describe('Service: influx', function () {
           { tag: 'tag' },
           function (err) {
             try {
-              err!.message.should.equal(
+              expect(err!.message).toBe(
                 'InfluxDB Service: no `measurementName` defined. #ghi3kH',
               );
               sinon.assert.notCalled(writeMeasurementStub());
@@ -238,23 +238,18 @@ describe('Service: influx', function () {
               service._writeMeasurement(null, {}, {}, function () {
                 process.env.NODE_ENV = originalEnv;
                 try {
-                  logger.args
-                    .map(a => [a[0], a[1]])
-                    .should.deepEqual([
-                      [
-                        'error',
-                        'InfluxDB Service: no `fields` defined. #ghugGJ',
-                      ],
-                      ['error', 'InfluxDB Service: no `tags` defined. #ghj3ig'],
-                      [
-                        'error',
-                        'InfluxDB Service: expected `fields.time` to be `Date` object. #f93jkh',
-                      ],
-                      [
-                        'error',
-                        'InfluxDB Service: no `measurementName` defined. #ghi3kH',
-                      ],
-                    ]);
+                  expect(logger.args.map(a => [a[0], a[1]])).toEqual([
+                    ['error', 'InfluxDB Service: no `fields` defined. #ghugGJ'],
+                    ['error', 'InfluxDB Service: no `tags` defined. #ghj3ig'],
+                    [
+                      'error',
+                      'InfluxDB Service: expected `fields.time` to be `Date` object. #f93jkh',
+                    ],
+                    [
+                      'error',
+                      'InfluxDB Service: no `measurementName` defined. #ghi3kH',
+                    ],
+                  ]);
                   return done();
                 } catch (e) {
                   return done(e);
@@ -294,12 +289,12 @@ describe('Service: influx', function () {
                         process.env.NODE_ENV = originalEnv;
 
                         try {
-                          measurementErr!.message.should.containEql(
+                          expect(measurementErr!.message).toContain(
                             'no `measurementName`',
                           );
-                          fieldsErr!.message.should.containEql('no `fields`');
-                          tagsErr!.message.should.containEql('no `tags`');
-                          timeErr!.message.should.containEql(
+                          expect(fieldsErr!.message).toContain('no `fields`');
+                          expect(tagsErr!.message).toContain('no `tags`');
+                          expect(timeErr!.message).toContain(
                             'expected `fields.time`',
                           );
                           sinon.assert.callCount(logger, 4);
@@ -336,13 +331,13 @@ describe('Service: influx', function () {
                 process.env.NODE_ENV = originalEnv;
 
                 try {
-                  fieldsErr!.message.should.containEql('no `fields`');
-                  tagsErr!.message.should.containEql('no `tags`');
+                  expect(fieldsErr!.message).toContain('no `fields`');
+                  expect(tagsErr!.message).toContain('no `tags`');
                   sinon.assert.calledTwice(logger);
-                  logger.firstCall.args[2].measurement.should.equal(
+                  expect(logger.firstCall.args[2].measurement).toBe(
                     'testMeasurement',
                   );
-                  logger.secondCall.args[2].measurement.should.equal(
+                  expect(logger.secondCall.args[2].measurement).toBe(
                     'testMeasurement',
                   );
                   return done();
@@ -369,12 +364,12 @@ describe('Service: influx', function () {
             process.env.NODE_ENV = originalEnv;
 
             try {
-              err!.message.should.containEql('expected `fields.time`');
+              expect(err!.message).toContain('expected `fields.time`');
               sinon.assert.calledOnce(logger);
-              logger.firstCall.args[2].measurement.should.equal(
+              expect(logger.firstCall.args[2].measurement).toBe(
                 'testMeasurement',
               );
-              logger.firstCall.args[2].time.should.equal('bad-time');
+              expect(logger.firstCall.args[2].time).toBe('bad-time');
               return done();
             } catch (e) {
               return done(e);
@@ -393,7 +388,7 @@ describe('Service: influx', function () {
           { tag: 'tag' },
           function (err) {
             try {
-              err!.message.should.containEql('no `measurementName`');
+              expect(err!.message).toContain('no `measurementName`');
               sinon.assert.notCalled(logger);
               return done();
             } catch (e) {
@@ -413,7 +408,7 @@ describe('Service: influx', function () {
           { tag: 'tag' },
           function (err) {
             try {
-              err!.message.should.containEql('no `fields`');
+              expect(err!.message).toContain('no `fields`');
               sinon.assert.notCalled(logger);
               return done();
             } catch (e) {
@@ -433,7 +428,7 @@ describe('Service: influx', function () {
           null,
           function (err) {
             try {
-              err!.message.should.containEql('no `tags`');
+              expect(err!.message).toContain('no `tags`');
               sinon.assert.notCalled(logger);
               return done();
             } catch (e) {
@@ -453,7 +448,7 @@ describe('Service: influx', function () {
           { tag: 'tag' },
           function (err) {
             try {
-              err!.message.should.containEql('expected `fields.time`');
+              expect(err!.message).toContain('expected `fields.time`');
               sinon.assert.notCalled(logger);
               return done();
             } catch (e) {
@@ -488,7 +483,7 @@ describe('Service: influx', function () {
         );
 
         sinon.assert.calledOnce(writeMeasurementStub());
-        should.not.exist(thrown);
+        expect(thrown).not.to.exist;
       });
 
       it('calls back once without an error after a successful write', function (done) {
@@ -504,7 +499,7 @@ describe('Service: influx', function () {
         setImmediate(function () {
           try {
             sinon.assert.calledOnce(callback);
-            callback.firstCall.args.should.deepEqual([]);
+            expect(callback.firstCall.args).toEqual([]);
             done();
           } catch (err) {
             done(err);
@@ -520,9 +515,10 @@ describe('Service: influx', function () {
               { namespace: 'other', counts: { sent: 1 } },
               function () {
                 try {
-                  writeMeasurementStub()
-                    .args.map(a => a[0])
-                    .should.deepEqual(['messageSent', 'other']);
+                  expect(writeMeasurementStub().args.map(a => a[0])).toEqual([
+                    'messageSent',
+                    'other',
+                  ]);
                   done();
                 } catch (err) {
                   done(err);
@@ -543,7 +539,7 @@ describe('Service: influx', function () {
           { value: 1 },
           { tag: 'tag' },
           function (err) {
-            err!.message.should.equal('client fail');
+            expect(err!.message).toBe('client fail');
             done();
           },
         );
@@ -559,7 +555,7 @@ describe('Service: influx', function () {
           { value: 1 },
           { tag: 'tag' },
           function (err) {
-            err!.message.should.equal('write failed');
+            expect(err!.message).toBe('write failed');
             done();
           },
         );
@@ -576,7 +572,7 @@ describe('Service: influx', function () {
           { tag: 'tag' },
           function (err) {
             try {
-              should.not.exist(err);
+              expect(err).not.to.exist;
               sinon.assert.notCalled(writeMeasurementStub());
               return done();
             } catch (e) {
@@ -599,7 +595,7 @@ describe('Service: influx', function () {
           { tag: 'tag' },
           function (err) {
             try {
-              err!.message.should.equal('write failed');
+              expect(err!.message).toBe('write failed');
               sinon.assert.notCalled(logger);
               return done();
             } catch (e) {
@@ -626,13 +622,13 @@ describe('Service: influx', function () {
             process.env.NODE_ENV = originalEnv;
 
             try {
-              err!.message.should.equal('write failed');
+              expect(err!.message).toBe('write failed');
               sinon.assert.calledOnce(logger);
-              logger.firstCall.args[0].should.equal('error');
-              logger.firstCall.args[1].should.equal(
+              expect(logger.firstCall.args[0]).toBe('error');
+              expect(logger.firstCall.args[1]).toBe(
                 'InfluxDB Service: Error while writing to InfluxDB #fj38hh',
               );
-              logger.firstCall.args[2].should.containEql({
+              expect(logger.firstCall.args[2]).toMatchObject({
                 measurement: 'test',
                 fields: { value: 1 },
                 tags: { tag: 'tag' },

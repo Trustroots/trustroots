@@ -1,9 +1,9 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import adminNotes from './../../server/controllers/admin.notes.server.controller.mts';
 import errorService from './../../../core/server/services/error.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 /**
  * Unit tests for the admin notes controller.
  */
@@ -77,8 +77,8 @@ describe('Admin notes controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
-      should(queryBody(res).message).equal('Empty note.');
+      expect(res.statusCode).toBe(400);
+      expect(queryBody(res).message).toBe('Empty note.');
     });
 
     it('rejects invalid user ids', async () => {
@@ -92,8 +92,8 @@ describe('Admin notes controller unit tests', () => {
           res,
         );
 
-        res.statusCode.should.equal(400);
-        should(queryBody(res).message).equal(
+        expect(res.statusCode).toBe(400);
+        expect(queryBody(res).message).toBe(
           errorService.getErrorMessageByKey('invalid-id'),
         );
       }
@@ -116,12 +116,12 @@ describe('Admin notes controller unit tests', () => {
         res,
       );
 
-      should(queryBody(res).message).equal('Note saved.');
+      expect(queryBody(res).message).toBe('Note saved.');
 
       const saved = await AdminNote.findOne({ user: target._id }).exec();
       if (!saved) throw new Error('Expected saved admin note');
-      saved.note.should.not.containEql('script');
-      saved.admin.toString().should.equal(admin._id.toString());
+      expect(saved.note).not.toContain('script');
+      expect(saved.admin.toString()).toBe(admin._id.toString());
     });
 
     it('accepts ObjectId-like values supported by Mongoose', async () => {
@@ -141,7 +141,7 @@ describe('Admin notes controller unit tests', () => {
         },
         res,
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when saving the note fails', async () => {
@@ -159,7 +159,7 @@ describe('Admin notes controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -168,8 +168,8 @@ describe('Admin notes controller unit tests', () => {
       const res = mockResponse();
       await adminNotes.getNotes({ query: { userId: 'bad-id' } }, res);
 
-      res.statusCode.should.equal(400);
-      should(queryBody(res).message).equal(
+      expect(res.statusCode).toBe(400);
+      expect(queryBody(res).message).toBe(
         errorService.getErrorMessageByKey('invalid-id'),
       );
     });
@@ -190,9 +190,9 @@ describe('Admin notes controller unit tests', () => {
       await res.waitForResponse();
 
       if (!Array.isArray(res.body)) throw new Error('Expected notes array');
-      res.body.length.should.equal(1);
-      should(res.body[0].note).equal('<p>saved note</p>');
-      should(res.body[0].admin.username).equal(admin.username);
+      expect(res.body.length).toBe(1);
+      expect(res.body[0].note).toBe('<p>saved note</p>');
+      expect(res.body[0].admin.username).toBe(admin.username);
     });
 
     it('returns an empty array when a user has no notes', async () => {
@@ -202,7 +202,7 @@ describe('Admin notes controller unit tests', () => {
       adminNotes.getNotes({ query: { userId: users[0]._id.toString() } }, res);
       await res.waitForResponse();
 
-      should(res.body).eql([]);
+      expect(res.body).toEqual([]);
     });
 
     it('returns an empty array when note lookup returns null', async () => {
@@ -222,7 +222,7 @@ describe('Admin notes controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      should(res.body).eql([]);
+      expect(res.body).toEqual([]);
     });
 
     it('returns 400 when note lookup fails', async () => {
@@ -241,7 +241,7 @@ describe('Admin notes controller unit tests', () => {
         res,
       );
       const response = await res.waitForResponse();
-      response.statusCode.should.equal(400);
+      expect(response.statusCode).toBe(400);
     });
   });
 
@@ -253,8 +253,8 @@ describe('Admin notes controller unit tests', () => {
     }
 
     function expectInvalidId(res: MockResponse): void {
-      res.statusCode.should.equal(400);
-      should(res.body).deepEqual({
+      expect(res.statusCode).toBe(400);
+      expect(res.body).toEqual({
         message: errorService.getErrorMessageByKey('invalid-id'),
       });
     }
@@ -275,8 +275,8 @@ describe('Admin notes controller unit tests', () => {
           id,
           toHexString: () => target.toHexString(),
         });
-        res.statusCode.should.equal(200);
-        (res.body as unknown[]).length.should.equal(1);
+        expect(res.statusCode).toBe(200);
+        expect((res.body as unknown[]).length).toBe(1);
       }
     });
 
@@ -303,8 +303,8 @@ describe('Admin notes controller unit tests', () => {
       ]) {
         const res = mockResponse();
         await adminNotes.addNote({ body }, res);
-        res.statusCode.should.equal(400);
-        should(res.body).deepEqual({ message: 'Empty note.' });
+        expect(res.statusCode).toBe(400);
+        expect(res.body).toEqual({ message: 'Empty note.' });
       }
     });
 
@@ -334,8 +334,8 @@ describe('Admin notes controller unit tests', () => {
         note: string;
         admin: unknown;
       }>;
-      notes.map(item => item.note).should.deepEqual(['newer', 'older']);
-      should(notes[0].admin).deepEqual({
+      expect(notes.map(item => item.note)).toEqual(['newer', 'older']);
+      expect(notes[0].admin).toEqual({
         _id: admin._id.toString(),
         username: admin.username,
       });

@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import express from '../../../../config/lib/express.mts';
 import controller from '../../server/controllers/admin.location-corrections.server.controller.mts';
 import mongoose, { type Types } from 'mongoose';
@@ -15,8 +16,6 @@ import type {
   MessageStatRecord,
   ThreadRecord,
 } from '../../../../testutils/server/model-contracts.mts';
-
-import should from 'should';
 
 interface UserWithId {
   _id: Types.ObjectId | string;
@@ -88,16 +87,20 @@ describe('Welcome team location corrections', () => {
       compareCandidates,
       isEligibleRecipient,
     } = controller._test;
-    compareCandidates(
-      { match: 'exact', username: 'a' },
-      { match: 'nearby', username: 'b' },
-    ).should.equal(-1);
-    compareCandidates(
-      { match: 'nearby', username: 'b' },
-      { match: 'exact', username: 'a' },
-    ).should.equal(1);
-    classifyLocation(exact)!.should.equal('exact');
-    classifyLocation(nearby)!.should.equal('nearby');
+    expect(
+      compareCandidates(
+        { match: 'exact', username: 'a' },
+        { match: 'nearby', username: 'b' },
+      ),
+    ).toBe(-1);
+    expect(
+      compareCandidates(
+        { match: 'nearby', username: 'b' },
+        { match: 'exact', username: 'a' },
+      ),
+    ).toBe(1);
+    expect(classifyLocation(exact)!).toBe('exact');
+    expect(classifyLocation(nearby)!).toBe('nearby');
     for (const location of [
       null,
       [48],
@@ -106,54 +109,63 @@ describe('Welcome team location corrections', () => {
       [48.69, 9.12],
       [48.69, 9.16],
     ]) {
-      should(classifyLocation(location)).be.null();
+      expect(classifyLocation(location)).toBeNull();
     }
     const first = [
       { _id: 'a', location: exact },
       { _id: 'b', location: nearby },
     ] as never[];
     const candidateUserId = new mongoose.Types.ObjectId().toHexString();
-    candidateKey(candidateUserId, first).should.equal(
+    expect(candidateKey(candidateUserId, first)).toBe(
       candidateKey(candidateUserId, first.slice().reverse()),
     );
-    should(isEligibleRecipient(null, team._id)).not.be.true();
-    isEligibleRecipient(
-      { ...member.toObject(), public: false },
-      team._id,
-    )!.should.not.be.true();
-    isEligibleRecipient(member, member._id)!.should.not.be.true();
-    isEligibleRecipient(
-      { ...member.toObject(), roles: ['shadowban'] },
-      team._id,
-    )!.should.not.be.true();
-    isEligibleRecipient(
-      { ...member.toObject(), removeProfileToken: 'pending' },
-      team._id,
-    )!.should.not.be.true();
-    isEligibleRecipient(
-      {
-        ...member.toObject(),
-        removeProfileToken: 'pending',
-        removeProfileExpires: 'invalid',
-      },
-      team._id,
-    )!.should.not.be.true();
-    isEligibleRecipient(
-      {
-        ...member.toObject(),
-        removeProfileToken: 'pending',
-        removeProfileExpires: new Date(Date.now() + 86400000),
-      },
-      team._id,
-    )!.should.not.be.true();
-    isEligibleRecipient(
-      {
-        ...member.toObject(),
-        removeProfileToken: 'expired',
-        removeProfileExpires: new Date(Date.now() - 86400000),
-      },
-      team._id,
-    )!.should.be.true();
+    expect(isEligibleRecipient(null, team._id)).not.toBe(true);
+    expect(
+      isEligibleRecipient({ ...member.toObject(), public: false }, team._id)!,
+    ).not.toBe(true);
+    expect(isEligibleRecipient(member, member._id)!).not.toBe(true);
+    expect(
+      isEligibleRecipient(
+        { ...member.toObject(), roles: ['shadowban'] },
+        team._id,
+      )!,
+    ).not.toBe(true);
+    expect(
+      isEligibleRecipient(
+        { ...member.toObject(), removeProfileToken: 'pending' },
+        team._id,
+      )!,
+    ).not.toBe(true);
+    expect(
+      isEligibleRecipient(
+        {
+          ...member.toObject(),
+          removeProfileToken: 'pending',
+          removeProfileExpires: 'invalid',
+        },
+        team._id,
+      )!,
+    ).not.toBe(true);
+    expect(
+      isEligibleRecipient(
+        {
+          ...member.toObject(),
+          removeProfileToken: 'pending',
+          removeProfileExpires: new Date(Date.now() + 86400000),
+        },
+        team._id,
+      )!,
+    ).not.toBe(true);
+    expect(
+      isEligibleRecipient(
+        {
+          ...member.toObject(),
+          removeProfileToken: 'expired',
+          removeProfileExpires: new Date(Date.now() - 86400000),
+        },
+        team._id,
+      )!,
+    ).toBe(true);
   });
 
   async function addOffer(
@@ -194,13 +206,15 @@ describe('Welcome team location corrections', () => {
     const { body } = await teamAgent
       .get('/api/admin/location-corrections')
       .expect(200);
-    body.should.have.length(1);
-    body[0].userId.should.equal(String(member._id));
-    body[0].match.should.equal('exact');
-    body[0].offers.should.have.length(2);
-    body[0].offers
-      .some((offer: Candidate['offers'][number]) => offer.match === 'nearby')
-      .should.be.true();
+    expect(body).toHaveLength(1);
+    expect(body[0].userId).toBe(String(member._id));
+    expect(body[0].match).toBe('exact');
+    expect(body[0].offers).toHaveLength(2);
+    expect(
+      body[0].offers.some(
+        (offer: Candidate['offers'][number]) => offer.match === 'nearby',
+      ),
+    ).toBe(true);
   });
 
   it('orders exact members before nearby members and sorts each group by username', async () => {
@@ -216,9 +230,11 @@ describe('Welcome team location corrections', () => {
     const { body } = await teamAgent
       .get('/api/admin/location-corrections')
       .expect(200);
-    body
-      .map((candidate: Candidate) => candidate.username)
-      .should.deepEqual(['a_exact', 'z_exact', 'a_nearby']);
+    expect(body.map((candidate: Candidate) => candidate.username)).toEqual([
+      'a_exact',
+      'z_exact',
+      'a_nearby',
+    ]);
   });
 
   it('sends once from the team member and hides unchanged locations', async () => {
@@ -235,49 +251,49 @@ describe('Welcome team location corrections', () => {
       .post('/api/admin/location-corrections/send')
       .send(payload)
       .expect(200);
-    sent.sent.should.be.true();
+    expect(sent.sent).toBe(true);
     const message = await Message.findById(sent.messageId);
     if (!message) throw new Error('Expected the correction message');
-    String(message.userFrom).should.equal(String(team._id));
-    String(message.userTo).should.equal(String(member._id));
-    message.locationCorrectionOffers!.should.have.length(1);
-    Array.from(
-      message.locationCorrectionOffers![0]!.location!,
-    ).should.deepEqual(exact);
-    (await Thread.countDocuments({ message: message._id })).should.equal(1);
-    (
+    expect(String(message.userFrom)).toBe(String(team._id));
+    expect(String(message.userTo)).toBe(String(member._id));
+    expect(message.locationCorrectionOffers!).toHaveLength(1);
+    expect(Array.from(message.locationCorrectionOffers![0]!.location!)).toEqual(
+      exact,
+    );
+    expect(await Thread.countDocuments({ message: message._id })).toBe(1);
+    expect(
       await MessageStat.countDocuments({
         firstMessageUserFrom: team._id,
         firstMessageUserTo: member._id,
-      })
-    ).should.equal(1);
-    (
-      await teamAgent.get('/api/admin/location-corrections').expect(200)
-    ).body.should.have.length(0);
+      }),
+    ).toBe(1);
+    expect(
+      (await teamAgent.get('/api/admin/location-corrections').expect(200)).body,
+    ).toHaveLength(0);
 
     const retry = await secondAgent
       .post('/api/admin/location-corrections/send')
       .send(payload)
       .expect(200);
-    retry.body.sent.should.be.false();
-    (
-      await Message.countDocuments({ locationCorrectionKey: candidate.key })
-    ).should.equal(1);
-    (
+    expect(retry.body.sent).toBe(false);
+    expect(
+      await Message.countDocuments({ locationCorrectionKey: candidate.key }),
+    ).toBe(1);
+    expect(
       await MessageStat.countDocuments({
         firstMessageUserFrom: team._id,
         firstMessageUserTo: member._id,
-      })
-    ).should.equal(1);
+      }),
+    ).toBe(1);
 
     offer.location = nearby;
     await offer.save();
     const changed = await secondAgent
       .get('/api/admin/location-corrections')
       .expect(200);
-    changed.body.should.have.length(1);
-    changed.body[0].match.should.equal('nearby');
-    changed.body[0].key.should.not.equal(candidate.key);
+    expect(changed.body).toHaveLength(1);
+    expect(changed.body[0].match).toBe('nearby');
+    expect(changed.body[0].key).not.toBe(candidate.key);
     await secondAgent
       .post('/api/admin/location-corrections/send')
       .send(payload)
@@ -304,21 +320,21 @@ describe('Welcome team location corrections', () => {
     const sent = await Message.findOne({
       locationCorrectionKey: candidate.key,
     });
-    sent!.content!.should.containEql('<br><br>');
+    expect(sent!.content!).toContain('<br><br>');
 
     meeting.validUntil = new Date(Date.now() - 86400000);
     await meeting.save();
-    (
-      await teamAgent.get('/api/admin/location-corrections').expect(200)
-    ).body.should.have.length(0);
+    expect(
+      (await teamAgent.get('/api/admin/location-corrections').expect(200)).body,
+    ).toHaveLength(0);
 
     hosting.location = nearby;
     await hosting.save();
     const { body: changed } = await teamAgent
       .get('/api/admin/location-corrections')
       .expect(200);
-    changed.should.have.length(1);
-    changed[0].key.should.not.equal(candidate.key);
+    expect(changed).toHaveLength(1);
+    expect(changed[0].key).not.toBe(candidate.key);
     await teamAgent
       .post('/api/admin/location-corrections/send')
       .send({
@@ -327,9 +343,9 @@ describe('Welcome team location corrections', () => {
         content: 'Please check the updated location.',
       })
       .expect(200);
-    (
-      await teamAgent.get('/api/admin/location-corrections').expect(200)
-    ).body.should.have.length(0);
+    expect(
+      (await teamAgent.get('/api/admin/location-corrections').expect(200)).body,
+    ).toHaveLength(0);
   });
 
   it('repairs the thread on a retry after message storage succeeded', async () => {
@@ -353,19 +369,19 @@ describe('Welcome team location corrections', () => {
     } finally {
       stub.restore();
     }
-    (
-      await Message.countDocuments({ locationCorrectionKey: candidate.key })
-    ).should.equal(1);
+    expect(
+      await Message.countDocuments({ locationCorrectionKey: candidate.key }),
+    ).toBe(1);
     const retry = await teamAgent
       .post('/api/admin/location-corrections/send')
       .send(payload)
       .expect(200);
-    retry.body.sent.should.be.false();
+    expect(retry.body.sent).toBe(false);
     const message = await Message.findOne({
       locationCorrectionKey: candidate.key,
     });
     if (!message) throw new Error('Expected the correction message');
-    (await Thread.countDocuments({ message: message._id })).should.equal(1);
+    expect(await Thread.countDocuments({ message: message._id })).toBe(1);
   });
 
   it('recovers from concurrent message and thread inserts', async () => {
@@ -414,10 +430,8 @@ describe('Welcome team location corrections', () => {
         .post('/api/admin/location-corrections/send')
         .send(payload)
         .expect(200);
-      body.sent.should.be.false();
-      (await Thread.countDocuments({ message: body.messageId })).should.equal(
-        1,
-      );
+      expect(body.sent).toBe(false);
+      expect(await Thread.countDocuments({ message: body.messageId })).toBe(1);
     } finally {
       if (messageStub.restore) messageStub.restore();
       threadStub.restore();
@@ -488,9 +502,9 @@ describe('Welcome team location corrections', () => {
         content: 'Please check.',
       })
       .expect(409);
-    (
-      await Message.countDocuments({ locationCorrectionKey: candidate.key })
-    ).should.equal(0);
+    expect(
+      await Message.countDocuments({ locationCorrectionKey: candidate.key }),
+    ).toBe(0);
   });
 
   it('checks the sender account again when sending', async () => {
@@ -524,7 +538,7 @@ describe('Welcome team location corrections', () => {
       .post('/api/admin/location-corrections/send')
       .send(payload)
       .expect(400);
-    (await Message.countDocuments()).should.equal(0);
+    expect(await Message.countDocuments()).toBe(0);
   });
 
   it('validates a missing request body', async () => {
@@ -544,7 +558,7 @@ describe('Welcome team location corrections', () => {
       },
     };
     await controller.send({ body: null }, result);
-    result.statusCode!.should.equal(400);
+    expect(result.statusCode!).toBe(400);
   });
 
   it('limits the queue and send endpoint to the welcome team', async () => {

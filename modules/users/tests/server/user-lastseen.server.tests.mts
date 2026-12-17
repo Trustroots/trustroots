@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 import request from 'supertest';
 import { milliseconds } from 'date-fns';
 import mongoose, { type QueryFilter, type HydratedDocument } from 'mongoose';
-import should from 'should';
 import sinon from 'sinon';
 import config from './../../../../config/config.mts';
 import express from './../../../../config/lib/express.mts';
@@ -98,7 +98,7 @@ describe('User last seen CRUD tests', function () {
         get: () => undefined,
         ip: '2001:db8::1',
       };
-      lastSeen.getClientIpAddress(req as never)!.should.equal('2001:db8::1');
+      expect(lastSeen.getClientIpAddress(req as never)!).toBe('2001:db8::1');
     });
 
     it('does not store an invalid client address', () => {
@@ -106,7 +106,7 @@ describe('User last seen CRUD tests', function () {
         get: () => 'not-an-ip-address',
         ip: 'not-an-ip-address',
       };
-      should(lastSeen.getClientIpAddress(req as never)).be.undefined();
+      expect(lastSeen.getClientIpAddress(req as never)).toBeUndefined();
     });
 
     it('should update the last seen date of logged user when accessing api', function (done) {
@@ -127,8 +127,8 @@ describe('User last seen CRUD tests', function () {
               try {
                 if (err) throw err;
                 assertUser(user);
-                should(user.seen).eql(new Date());
-                user.lastIpHash!.should.be.String();
+                expect(user.seen).toEqual(new Date());
+                expect(user.lastIpHash!).toBeTypeOf('string');
                 return done();
               } catch (err) {
                 return done(err);
@@ -150,10 +150,10 @@ describe('User last seen CRUD tests', function () {
       };
       const originalTime = new Date();
 
-      should(await seenAfterRequest(0)).eql(originalTime);
+      expect(await seenAfterRequest(0)).toEqual(originalTime);
       // Exactly the interval is not enough; one more millisecond is.
-      should(await seenAfterRequest(60 * 1000)).eql(originalTime);
-      should(await seenAfterRequest(1)).eql(new Date());
+      expect(await seenAfterRequest(60 * 1000)).toEqual(originalTime);
+      expect(await seenAfterRequest(1)).toEqual(new Date());
     });
   });
 });
@@ -220,9 +220,9 @@ describe('Last seen middleware', function () {
       const error = await new Promise(resolve =>
         middleware({ user, get: () => undefined, ip: visit?.ip }, {}, resolve),
       );
-      should(error).be.undefined();
+      expect(error).toBeUndefined();
       // Serialised, because the fake-timer Date has its own prototype.
-      JSON.stringify(findByIdAndUpdate.args).should.equal(
+      expect(JSON.stringify(findByIdAndUpdate.args)).toBe(
         JSON.stringify(update ? [['member-id', update]] : []),
       );
     });

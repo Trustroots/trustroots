@@ -1,8 +1,8 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import adminThreads from './../../server/controllers/admin.threads.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import 'should';
 
 const Thread = mongoose.model('Thread');
 
@@ -46,7 +46,7 @@ describe('Admin threads controller unit tests', () => {
       const res = mockResponse();
       await adminThreads.getThreads(req, res);
       const response = await res.waitForResponse();
-      response.statusCode.should.equal(400);
+      expect(response.statusCode).toBe(400);
     }
   });
 
@@ -66,7 +66,7 @@ describe('Admin threads controller unit tests', () => {
       res,
     );
     const response = await res.waitForResponse();
-    response.statusCode.should.equal(400);
+    expect(response.statusCode).toBe(400);
   });
 
   describe('with stored threads', () => {
@@ -104,22 +104,22 @@ describe('Admin threads controller unit tests', () => {
       adminThreads.getThreads({ body: { userId: user.toString() } }, res);
       const response = await res.waitForResponse();
 
-      response.statusCode.should.equal(200);
+      expect(response.statusCode).toBe(200);
       const threads = response.body as Array<{
         _id: import('mongoose').Types.ObjectId;
         firstMessage: Date | null;
         lastMessage: Date | null;
       }>;
-      threads
-        .map(({ _id, firstMessage, lastMessage }) => [
+      expect(
+        threads.map(({ _id, firstMessage, lastMessage }) => [
           String(_id),
           firstMessage!.toISOString().slice(0, 10),
           lastMessage!.toISOString().slice(0, 10),
-        ])
-        .should.deepEqual([
-          [String(newer._id), '2026-09-15', '2026-09-15'],
-          [String(older._id), '2026-08-10', '2026-08-20'],
-        ]);
+        ]),
+      ).toEqual([
+        [String(newer._id), '2026-09-15', '2026-09-15'],
+        [String(older._id), '2026-08-10', '2026-08-20'],
+      ]);
     });
 
     it('returns received threads when the requesting user has no roles', async () => {
@@ -139,9 +139,11 @@ describe('Admin threads controller unit tests', () => {
       );
       const response = await res.waitForResponse();
 
-      (response.body as Array<{ _id: import('mongoose').Types.ObjectId }>)
-        .map(thread => thread._id.toString())
-        .should.deepEqual([received._id.toString()]);
+      expect(
+        (
+          response.body as Array<{ _id: import('mongoose').Types.ObjectId }>
+        ).map(thread => thread._id.toString()),
+      ).toEqual([received._id.toString()]);
     });
   });
 });

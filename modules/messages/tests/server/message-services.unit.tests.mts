@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import config from './../../../../config/config.mts';
 import winston from 'winston';
@@ -107,9 +107,9 @@ describe('Message server services unit tests', function () {
         function (err: unknown, point?: MessageStatsPoint) {
           try {
             const stat = required(point);
-            should.not.exist(err);
+            expect(err).not.to.exist;
             sinon.assert.calledOnce(findOne);
-            required(findOne.firstCall.args[0]).should.eql({
+            expect(required(findOne.firstCall.args[0])).toEqual({
               $or: [
                 {
                   userTo: 'to-id',
@@ -121,18 +121,18 @@ describe('Message server services unit tests', function () {
                 },
               ],
             });
-            stat.meta.should.containEql({
+            expect(stat.meta).toMatchObject({
               messageId: 'message-id',
               userFrom: 'from-id',
               userTo: 'to-id',
               messageLength: 5,
             });
-            stat.tags.should.containEql({
+            expect(stat.tags).toMatchObject({
               position: 'first',
               messageLengthType: 'short',
               spam: 'unknown',
             });
-            stat.time.should.equal(created);
+            expect(stat.time).toBe(created);
             done();
           } catch (error) {
             done(error);
@@ -161,20 +161,20 @@ describe('Message server services unit tests', function () {
         function (err: unknown, point?: MessageStatsPoint) {
           try {
             const stat = required(point);
-            should.not.exist(err);
+            expect(err).not.to.exist;
             const query = required(findOne.firstCall.args[0]);
             if (!('$or' in query) || !Array.isArray(query.$or))
               throw new Error('Expected a message pair filter');
-            required(query.$or?.[0]).should.eql({
+            expect(required(query.$or?.[0])).toEqual({
               userTo: 'to-id',
               userFrom: 'from-id',
             });
-            stat.tags.should.containEql({
+            expect(stat.tags).toMatchObject({
               position: 'first',
               messageLengthType: 'long',
               spam: 'yes',
             });
-            stat.values.should.not.have.property('timeToFirstReply');
+            expect(stat.values).not.toHaveProperty('timeToFirstReply');
             done();
           } catch (error) {
             done(error);
@@ -221,17 +221,17 @@ describe('Message server services unit tests', function () {
         function (err: unknown, point?: MessageStatsPoint) {
           try {
             const stat = required(point);
-            should.not.exist(err);
+            expect(err).not.to.exist;
             sinon.assert.calledTwice(findOne);
-            required(findOne.secondCall.args[0]).should.eql({
+            expect(required(findOne.secondCall.args[0])).toEqual({
               userTo: 'from-id',
               userFrom: 'to-id',
             });
-            stat.tags.should.containEql({
+            expect(stat.tags).toMatchObject({
               position: 'firstReply',
               spam: 'no',
             });
-            required(stat.values.timeToFirstReply).should.equal(60 * 60 * 1000);
+            expect(required(stat.values.timeToFirstReply)).toBe(60 * 60 * 1000);
             done();
           } catch (error) {
             done(error);
@@ -284,9 +284,9 @@ describe('Message server services unit tests', function () {
         function (err: unknown, point?: MessageStatsPoint) {
           try {
             const stat = required(point);
-            should.not.exist(err);
-            stat.tags.position.should.equal('other');
-            stat.values.should.not.have.property('timeToFirstReply');
+            expect(err).not.to.exist;
+            expect(stat.tags.position).toBe('other');
+            expect(stat.values).not.toHaveProperty('timeToFirstReply');
             done();
           } catch (error) {
             done(error);
@@ -309,15 +309,15 @@ describe('Message server services unit tests', function () {
       try {
         service.save({ _id: 'message-id' } as never);
         sinon.assert.calledOnce(log);
-        log.firstCall.args
-          .slice(0, 2)
-          .should.deepEqual(['error', 'Saving message stats failed.']);
-        should.deepEqual(
+        expect(log.firstCall.args.slice(0, 2)).toEqual([
+          'error',
+          'Saving message stats failed.',
+        ]);
+        expect(
           (
             log.firstCall.args as unknown as [string, string, { name: string }]
           )[2],
-          { name: 'Error' },
-        );
+        ).toEqual({ name: 'Error' });
       } finally {
         process.env.NODE_ENV = originalNodeEnv;
       }
@@ -336,7 +336,7 @@ describe('Message server services unit tests', function () {
 
       service.save({ _id: 'message-id' } as never, function (err?: unknown) {
         try {
-          should(err).equal(error);
+          expect(err).toBe(error);
           sinon.assert.notCalled(log);
           done();
         } catch (assertionError) {
@@ -374,9 +374,9 @@ describe('Message server services unit tests', function () {
         function (err: unknown, point?: MessageStatsPoint) {
           try {
             const stat = required(point);
-            should.not.exist(err);
+            expect(err).not.to.exist;
             sinon.assert.calledOnce(findOne);
-            stat.tags.position.should.equal('other');
+            expect(stat.tags.position).toBe('other');
             done();
           } catch (error) {
             done(error);
@@ -392,8 +392,8 @@ describe('Message server services unit tests', function () {
         try {
           if (!(err instanceof Error))
             throw new Error('Expected disabled InfluxDB error');
-          err.should.be.an.Error();
-          err.message.should.match(/InfluxDB disabled/);
+          expect(err).toBeInstanceOf(Error);
+          expect(err.message).toMatch(/InfluxDB disabled/);
           done();
         } catch (error) {
           done(error);
@@ -408,7 +408,7 @@ describe('Message server services unit tests', function () {
 
       service.save({ _id: 'message-id' } as never, function (err?: unknown) {
         try {
-          should(err).equal(error);
+          expect(err).toBe(error);
           sinon.assert.notCalled(stat);
           done();
         } catch (assertionError) {
@@ -424,7 +424,7 @@ describe('Message server services unit tests', function () {
 
       service.send(statObject as never, function (err?: unknown) {
         try {
-          should.not.exist(err);
+          expect(err).not.to.exist;
           sinon.assert.calledOnceWithExactly(
             stat,
             statObject,
@@ -496,7 +496,7 @@ describe('Message server services unit tests', function () {
         function (err?: unknown) {
           try {
             if (!err) throw new Error('Expected save error');
-            err.should.equal(error);
+            expect(err).toBe(error);
             done();
           } catch (assertionError) {
             done(assertionError);
@@ -531,11 +531,11 @@ describe('Message server services unit tests', function () {
       service.updateMessageStat(firstReply as never, function (err?: unknown) {
         try {
           if (!err) throw new Error('Expected update error');
-          err.should.equal(error);
+          expect(err).toBe(error);
           sinon.assert.calledOnce(statFindOneAndUpdate);
-          required(
-            required(statFindOneAndUpdate.firstCall.args[1]).$set,
-          ).should.containEql({
+          expect(
+            required(required(statFindOneAndUpdate.firstCall.args[1]).$set),
+          ).toMatchObject({
             firstReplyCreated: firstReply.created,
             firstReplyLength: firstReply.content.length,
             timeToFirstReply:
@@ -561,7 +561,7 @@ describe('Message server services unit tests', function () {
         function (err?: unknown) {
           try {
             if (!err) throw new Error('Expected read error');
-            err.should.equal(error);
+            expect(err).toBe(error);
             done();
           } catch (assertionError) {
             done(assertionError);
@@ -591,7 +591,7 @@ describe('Message server services unit tests', function () {
           new Date('2026-02-01T00:00:00Z').getTime(),
           function (err?: unknown) {
             try {
-              should(err).equal(error);
+              expect(err).toBe(error);
               resolve();
             } catch (assertionError) {
               reject(assertionError);

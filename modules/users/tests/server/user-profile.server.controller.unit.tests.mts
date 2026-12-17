@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import { userAccountServices } from '../../../../layers/server/user-account.mts';
 import { userMessaging } from '../../../../layers/server/user-messaging.mts';
 import crypto from 'crypto';
@@ -6,7 +7,6 @@ import sinon from 'sinon';
 import './../../server/models/user.server.model.mts';
 import controllerModule from './../../server/controllers/users.profile.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 import * as nip19 from 'nostr-tools/nip19';
 import mockModule from '../../../../testutils/server/mock-module.mts';
 import { usernameFormatMessage } from '../../server/services/authentication.server.service.mts';
@@ -175,7 +175,7 @@ function assertFilterContains(filter: unknown, expected: unknown): void {
     !Array.isArray(filter.$and)
   )
     throw new Error('Expected an $and search filter');
-  filter.$and.should.containEql(expected);
+  expect(filter.$and).toContainEqual(expected);
 }
 function stubSearch(
   assertFilter: (filter: unknown) => void,
@@ -186,15 +186,15 @@ function stubSearch(
   const query = {
     select: () => query,
     sort: (sort: unknown) => {
-      should(sort).deepEqual({ score: { $meta: 'textScore' } });
+      expect(sort).toEqual({ score: { $meta: 'textScore' } });
       sorted = true;
       return query;
     },
     limit: () => query,
     skip: () => query,
     maxTimeMS: (budget: number) => {
-      sorted.should.be.true();
-      budget.should.equal(2000);
+      expect(sorted).toBe(true);
+      expect(budget).toBe(2000);
       return {
         exec: (
           callback?: (
@@ -279,7 +279,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -339,8 +339,8 @@ describe('Profile controller unit tests', () => {
           ),
         );
 
-        res.statusCode.should.equal(200);
-        logs.should.deepEqual(
+        expect(res.statusCode).toBe(200);
+        expect(logs).toEqual(
           failing
             ? [
                 [
@@ -351,11 +351,11 @@ describe('Profile controller unit tests', () => {
               ]
             : [],
         );
-        should.not.exist(await User.exists({ _id: saved._id }));
+        expect(await User.exists({ _id: saved._id })).not.to.exist;
         if (failing !== 'push')
-          (
-            await UnifiedPushRegistration.countDocuments({ user: other._id })
-          ).should.equal(1);
+          expect(
+            await UnifiedPushRegistration.countDocuments({ user: other._id }),
+          ).toBe(1);
       });
     }
 
@@ -366,7 +366,7 @@ describe('Profile controller unit tests', () => {
         [controller.userListingProfileFields, 'birthdate'],
         [controller.userSearchProfileFields, 'locationFrom'],
       ])
-        fields.split(' ').should.containEql(field);
+        expect(fields.split(' ')).toContain(field);
     });
 
     for (const roles of [['user'], ['suspended'], ['suspended', 'admin']]) {
@@ -390,15 +390,16 @@ describe('Profile controller unit tests', () => {
           true,
         );
         if (suspended)
-          (await removal).should.deepEqual({ cleanupIncomplete: false });
+          expect(await removal).toEqual({ cleanupIncomplete: false });
         else
-          await should(removal).be.rejectedWith(
+          await expect(removal).rejects.toHaveProperty(
+            'message',
             'Account changed or was already deleted. Refresh the member report.',
           );
-        Boolean(await User.exists({ _id: saved._id })).should.equal(!suspended);
-        Boolean(
-          await AccountActivity.exists({ _id: activity._id }),
-        ).should.equal(!suspended);
+        expect(Boolean(await User.exists({ _id: saved._id }))).toBe(!suspended);
+        expect(
+          Boolean(await AccountActivity.exists({ _id: activity._id })),
+        ).toBe(!suspended);
       });
     }
   });
@@ -412,7 +413,7 @@ describe('Profile controller unit tests', () => {
         const { res } = await runHandler(res =>
           profileController[method]({}, res),
         );
-        res.statusCode.should.equal(403);
+        expect(res.statusCode).toBe(403);
       });
 
       it(`${method} only reads and changes the caller's own request`, async () => {
@@ -431,8 +432,8 @@ describe('Profile controller unit tests', () => {
         const { res } = await runHandler(res =>
           profileController[method]({ user }, res),
         );
-        responseBody(res).should.deepEqual({ pending: false });
-        should.exist((await findUser(other._id)).removeProfileToken);
+        expect(responseBody(res)).toEqual({ pending: false });
+        expect((await findUser(other._id)).removeProfileToken).to.exist;
       });
 
       it(`${method} reports database failures`, async () => {
@@ -446,7 +447,7 @@ describe('Profile controller unit tests', () => {
         const { res } = await runHandler(res =>
           profileController[method]({ user }, res),
         );
-        res.statusCode.should.equal(400);
+        expect(res.statusCode).toBe(400);
       });
     }
   });
@@ -463,7 +464,7 @@ describe('Profile controller unit tests', () => {
       const { res } = await runHandler(res =>
         profileController.update({ body: {} }, res),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     const rejections: Array<[string, Record<string, unknown>, string]> = [
@@ -495,10 +496,10 @@ describe('Profile controller unit tests', () => {
         const { res } = await runHandler(res =>
           profileController.update({ user: userDoc, body }, res),
         );
-        res.statusCode.should.equal(400);
-        responseBody(res).should.deepEqual({ message });
+        expect(res.statusCode).toBe(400);
+        expect(responseBody(res)).toEqual({ message });
         // Rejected before any change is staged on the signed-in member.
-        (userDoc.emailTemporary || '').should.equal('');
+        expect(userDoc.emailTemporary || '').toBe('');
       });
     }
 
@@ -515,14 +516,14 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      responseBody(res).should.containEql({
+      expect(res.statusCode).toBe(200);
+      expect(responseBody(res)).toMatchObject({
         messageEmailFrequency: 'weekly',
         hostingReminderEmails: false,
       });
       const saved = await findUser(userDoc._id);
-      should(saved.get('messageEmailFrequency')).equal('weekly');
-      should(saved.get('hostingReminderEmails')).equal(false);
+      expect(saved.get('messageEmailFrequency')).toBe('weekly');
+      expect(saved.get('hostingReminderEmails')).toBe(false);
     });
 
     it('keeps levels of the saved languages when the request omits languages', async () => {
@@ -534,10 +535,10 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      (await findUser(userDoc._id))
-        .get('languageLevels')
-        .should.deepEqual({ eng: 'basic' });
+      expect(res.statusCode).toBe(200);
+      expect((await findUser(userDoc._id)).get('languageLevels')).toEqual({
+        eng: 'basic',
+      });
     });
 
     it('only trims levels when languages arrive as a list', async () => {
@@ -550,15 +551,16 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      (await findUser(userDoc._id))
-        .get('languageLevels')
-        .should.deepEqual({ eng: 'basic', ger: 'native' });
+      expect(res.statusCode).toBe(200);
+      expect((await findUser(userDoc._id)).get('languageLevels')).toEqual({
+        eng: 'basic',
+        ger: 'native',
+      });
     });
 
     it('updates languages on a legacy profile without language levels', async () => {
       userDoc.set('languageLevels', undefined);
-      should.not.exist(userDoc.get('languageLevels'));
+      expect(userDoc.get('languageLevels')).not.to.exist;
 
       const { res } = await runHandler(res =>
         profileController.update(
@@ -571,10 +573,10 @@ describe('Profile controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const saved = await findUser(userDoc._id);
-      should(saved.languages).deepEqual(['eng']);
-      (saved.get('languageLevels') || {}).should.deepEqual({});
+      expect(saved.languages).toEqual(['eng']);
+      expect(saved.get('languageLevels') || {}).toEqual({});
     });
 
     it('rejects an invalid locale', async () => {
@@ -584,7 +586,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('rejects a non-string nostrNpub', async () => {
@@ -594,7 +596,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     for (const nostrNpub of [
@@ -606,8 +608,8 @@ describe('Profile controller unit tests', () => {
         const { res } = await runHandler(res =>
           profileController.update({ user: userDoc, body: { nostrNpub } }, res),
         );
-        res.statusCode.should.equal(400);
-        responseBody(res).should.deepEqual({
+        expect(res.statusCode).toBe(400);
+        expect(responseBody(res)).toEqual({
           message:
             'Invalid nostr key. Please provide your npub (public key) starting with "npub". Never use your nsec (secret key).',
         });
@@ -627,8 +629,8 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      responseString(res, 'nostrNpub').should.equal(validNpub);
+      expect(res.statusCode).toBe(200);
+      expect(responseString(res, 'nostrNpub')).toBe(validNpub);
     });
 
     it('clears a saved Nostr key when the submitted field contains only whitespace', async () => {
@@ -645,8 +647,8 @@ describe('Profile controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(200);
-      should((await findUser(userDoc._id)).nostrNpub).equal('');
+      expect(res.statusCode).toBe(200);
+      expect((await findUser(userDoc._id)).nostrNpub).toBe('');
     });
 
     it('returns 400 when checking nostr npub availability fails', async () => {
@@ -663,7 +665,7 @@ describe('Profile controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('blocks username changes before the cooldown expires', async () => {
@@ -680,8 +682,8 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(403);
-      responseString(res, 'message').should.equal(
+      expect(res.statusCode).toBe(403);
+      expect(responseString(res, 'message')).toBe(
         'You cannot change your username at this time.',
       );
     });
@@ -700,15 +702,15 @@ describe('Profile controller unit tests', () => {
     it('returns not found if the account disappears before a username change', async () => {
       await User.deleteOne({ _id: userDoc._id });
       const { res } = await updateUsername();
-      res.statusCode.should.equal(404);
-      responseBody(res).should.deepEqual({ message: 'User not found.' });
+      expect(res.statusCode).toBe(404);
+      expect(responseBody(res)).toEqual({ message: 'User not found.' });
     });
 
     it('saves an unchanged username without reloading the account', async () => {
       await User.deleteOne({ _id: userDoc._id });
       const { res } = await updateUsername(userDoc.username);
       // The vanished account fails to save instead of answering not found.
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('accepts the username already saved by a concurrent request', async () => {
@@ -719,11 +721,11 @@ describe('Profile controller unit tests', () => {
 
       const { res } = await updateUsername(currentUsername);
 
-      res.statusCode.should.equal(200);
-      responseString(res, 'username').should.equal(currentUsername);
+      expect(res.statusCode).toBe(200);
+      expect(responseString(res, 'username')).toBe(currentUsername);
       const saved = await User.findById(userDoc._id).select('+usernameHistory');
       if (!saved) throw new Error('Expected the saved user');
-      (saved.usernameHistory || []).should.have.length(0);
+      expect(saved.usernameHistory || []).toHaveLength(0);
     });
 
     it('answers a conflict when another request renamed the account first', async () => {
@@ -735,13 +737,13 @@ describe('Profile controller unit tests', () => {
       );
       stubReload(sinon.stub().resolves(userDoc));
       const { res } = await updateUsername();
-      res.statusCode.should.equal(409);
-      responseBody(res).should.deepEqual({
+      expect(res.statusCode).toBe(409);
+      expect(responseBody(res)).toEqual({
         message: 'Your username changed in another request. Please try again.',
       });
-      should.exist(
+      expect(
         await User.exists({ _id: userDoc._id, username: 'renamedelsewhere' }),
-      );
+      ).to.exist;
     });
 
     it('returns a conflict when an external connection changed concurrently', async () => {
@@ -754,8 +756,8 @@ describe('Profile controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(409);
-      responseBody(res).should.deepEqual({
+      expect(res.statusCode).toBe(409);
+      expect(responseBody(res)).toEqual({
         message:
           'An external connection changed in another request. Please try again.',
       });
@@ -795,7 +797,7 @@ describe('Profile controller unit tests', () => {
         userDoc.created = new Date('2020-01-01');
         arrange();
         const { res } = await updateUsername();
-        res.statusCode.should.equal(status);
+        expect(res.statusCode).toBe(status);
       });
     }
 
@@ -811,7 +813,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('updates a simple field and the update time', async () => {
@@ -823,9 +825,11 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      responseString(res, 'tagline').should.equal('New tagline');
-      (await findUser(userDoc._id)).get('updated').should.be.above(before);
+      expect(res.statusCode).toBe(200);
+      expect(responseString(res, 'tagline')).toBe('New tagline');
+      expect(
+        (await findUser(userDoc._id)).get('updated').getTime(),
+      ).toBeGreaterThan(before.getTime());
     });
 
     for (const field of ['tagline', 'email']) {
@@ -846,10 +850,10 @@ describe('Profile controller unit tests', () => {
         const { res } = await runHandler(res =>
           controller.update({ user: userDoc, body }, res),
         );
-        res.statusCode.should.equal(200);
-        sendConfirmation.called.should.be.false();
+        expect(res.statusCode).toBe(200);
+        expect(sendConfirmation.called).toBe(false);
         lookup.restore();
-        ((await findUser(userDoc._id)).emailTemporary || '').should.equal('');
+        expect((await findUser(userDoc._id)).emailTemporary || '').toBe('');
       });
     }
 
@@ -866,7 +870,7 @@ describe('Profile controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(403);
+        expect(res.statusCode).toBe(403);
       });
     }
 
@@ -897,10 +901,10 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const stored = await User.collection.findOne({ _id: userDoc._id });
-      should(stored?.publicReminderAttempts).equal(2);
-      should(stored?.publicReminderAttemptedAt).eql(attemptedAt);
+      expect(stored?.publicReminderAttempts).toBe(2);
+      expect(stored?.publicReminderAttemptedAt).toEqual(attemptedAt);
     });
 
     it('preserves the authenticated session when saving a profile', async () => {
@@ -911,8 +915,8 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      login.called.should.equal(false);
+      expect(res.statusCode).toBe(200);
+      expect(login.called).toBe(false);
     });
 
     it('keeps derived and server-managed fields when applying profile edits', async () => {
@@ -937,13 +941,13 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const saved = await findUser(userDoc._id);
-      saved.tagline!.should.equal('A normal edit');
-      saved.displayName!.should.equal(previousName);
-      saved.lastIpHash!.should.equal('192.0.2.10');
-      saved.providerData!.should.deepEqual({ id: 'sample-provider' });
-      saved.roles!.should.not.containEql('admin');
+      expect(saved.tagline!).toBe('A normal edit');
+      expect(saved.displayName!).toBe(previousName);
+      expect(saved.lastIpHash!).toBe('192.0.2.10');
+      expect(saved.providerData!).toEqual({ id: 'sample-provider' });
+      expect(saved.roles!).not.toContain('admin');
     });
 
     it('returns 400 when saving profile updates fails', async () => {
@@ -960,7 +964,7 @@ describe('Profile controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('reports failure to generate an email-change token', async () => {
@@ -975,7 +979,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('reports failure to deliver the email-change confirmation', async () => {
@@ -993,7 +997,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('changes the email and triggers a confirmation token', async () => {
@@ -1016,20 +1020,18 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
 
       const reloaded = await findUser(userDoc._id);
-      reloaded.emailTemporary!.should.equal('brand-new-email@example.com');
+      expect(reloaded.emailTemporary!).toBe('brand-new-email@example.com');
       const stored = await User.collection.findOne({ _id: userDoc._id });
-      should.not.exist(stored?.publicReminderAttempts);
-      should.not.exist(stored?.publicReminderAttemptedAt);
-      reloaded.emailToken!.should.match(/^sha256:[a-f0-9]{64}$/);
-      reloaded.emailTokenIssuedAt!.should.be.a.Date();
-      reloaded
-        .emailTokenExpires!.getTime()
-        .should.equal(
-          reloaded.emailTokenIssuedAt!.getTime() + 24 * 60 * 60 * 1000,
-        );
+      expect(stored?.publicReminderAttempts).not.to.exist;
+      expect(stored?.publicReminderAttemptedAt).not.to.exist;
+      expect(reloaded.emailToken!).toMatch(/^sha256:[a-f0-9]{64}$/);
+      expect(reloaded.emailTokenIssuedAt!).toBeInstanceOf(Date);
+      expect(reloaded.emailTokenExpires!.getTime()).toBe(
+        reloaded.emailTokenIssuedAt!.getTime() + 24 * 60 * 60 * 1000,
+      );
     });
   });
 
@@ -1038,7 +1040,7 @@ describe('Profile controller unit tests', () => {
       const { res } = await runHandler(res =>
         profileController.initializeRemoveProfile({}, res),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     for (const role of ['suspended', 'shadowban']) {
@@ -1049,7 +1051,7 @@ describe('Profile controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(403);
+        expect(res.statusCode).toBe(403);
       });
     }
 
@@ -1063,11 +1065,11 @@ describe('Profile controller unit tests', () => {
         profileController.initializeRemoveProfile({ user: userDoc }, res),
       );
 
-      res.statusCode.should.equal(200);
-      responseBody(res).should.deepEqual({
+      expect(res.statusCode).toBe(200);
+      expect(responseBody(res)).toEqual({
         message: 'We sent you an email with further instructions.',
       });
-      stats.should.deepEqual([
+      expect(stats).toEqual([
         {
           namespace: 'profileRemoval',
           counts: { count: 1 },
@@ -1075,11 +1077,12 @@ describe('Profile controller unit tests', () => {
         },
       ]);
       const reloaded = await findUser(saved._id);
-      should.exist(reloaded.removeProfileToken);
-      reloaded
-        .removeProfileExpires!.getTime()
-        .should.be.within(before + 24 * 3600000, Date.now() + 24 * 3600000);
-      should.not.exist((await findUser(other._id)).removeProfileToken);
+      expect(reloaded.removeProfileToken).to.exist;
+      expect(reloaded.removeProfileExpires!.getTime()).to.be.within(
+        before + 24 * 3600000,
+        Date.now() + 24 * 3600000,
+      );
+      expect((await findUser(other._id)).removeProfileToken).not.to.exist;
     });
 
     it('still answers when the account vanished before the token was stored', async () => {
@@ -1094,7 +1097,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
     });
 
     it('returns 400 when sending the removal email fails', async () => {
@@ -1110,8 +1113,8 @@ describe('Profile controller unit tests', () => {
       const { res } = await runHandler(res =>
         controller.initializeRemoveProfile({ user: userDoc }, res),
       );
-      res.statusCode.should.equal(400);
-      responseBody(res).should.deepEqual({
+      expect(res.statusCode).toBe(400);
+      expect(responseBody(res)).toEqual({
         message:
           'Failure while sending confirmation email to you. Please try again later.',
       });
@@ -1126,8 +1129,8 @@ describe('Profile controller unit tests', () => {
       const { res } = await runHandler(res =>
         profileController.initializeRemoveProfile({ user: userDoc }, res),
       );
-      res.statusCode.should.equal(400);
-      responseString(res, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseString(res, 'message')).toBe(
         'Removing your profile failed.',
       );
     });
@@ -1143,8 +1146,8 @@ describe('Profile controller unit tests', () => {
         profileController.initializeRemoveProfile({ user: userDoc }, res),
       );
 
-      res.statusCode.should.equal(400);
-      responseString(res, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseString(res, 'message')).toBe(
         'Removing your profile failed.',
       );
     });
@@ -1160,10 +1163,10 @@ describe('Profile controller unit tests', () => {
       const { res } = await runHandler(res =>
         profileController.initializeRemoveProfile({ user: userDoc }, res),
       );
-      res.statusCode.should.equal(200);
-      send.calledOnce.should.be.true();
+      expect(res.statusCode).toBe(200);
+      expect(send.calledOnce).toBe(true);
       const saved = await findUser(userDoc._id);
-      should.exist(saved.removeProfileToken);
+      expect(saved.removeProfileToken).to.exist;
     });
   });
 
@@ -1172,7 +1175,7 @@ describe('Profile controller unit tests', () => {
       const { res } = await runHandler(res =>
         profileController.removeProfile(userAccountServices, {}, res),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     const outcomes: Array<[string, boolean, string, string]> = [
@@ -1205,9 +1208,9 @@ describe('Profile controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(status === 'removed' ? 200 : 400);
-        responseBody(res).should.deepEqual({ message });
-        stats.should.deepEqual([
+        expect(res.statusCode).toBe(status === 'removed' ? 200 : 400);
+        expect(responseBody(res)).toEqual({ message });
+        expect(stats).toEqual([
           {
             namespace: 'profileRemoval',
             counts: { count: 1 },
@@ -1236,16 +1239,16 @@ describe('Profile controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(200);
-      responseString(res, 'message').should.equal(
+      expect(res.statusCode).toBe(200);
+      expect(responseString(res, 'message')).toBe(
         'Your profile has been removed.',
       );
 
       const gone = await User.findById(saved._id);
-      should.not.exist(gone);
-      (
-        await UnifiedPushRegistration.countDocuments({ user: saved._id })
-      ).should.equal(0);
+      expect(gone).not.to.exist;
+      expect(
+        await UnifiedPushRegistration.countDocuments({ user: saved._id }),
+      ).toBe(0);
     });
 
     it('returns 400 when profile removal fails in the waterfall', async () => {
@@ -1270,8 +1273,8 @@ describe('Profile controller unit tests', () => {
       );
 
       sinon.assert.calledOnce(clearMessageNotifications);
-      res.statusCode.should.equal(400);
-      responseString(res, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseString(res, 'message')).toBe(
         'Removing your profile failed.',
       );
     });
@@ -1300,8 +1303,8 @@ describe('Profile controller unit tests', () => {
         ),
       );
       sinon.assert.calledOnce(removeLocalPath);
-      res.statusCode.should.equal(400);
-      responseString(res, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseString(res, 'message')).toBe(
         'Removing your profile failed.',
       );
     });
@@ -1330,7 +1333,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('reports a failed removal-token lookup', async () => {
@@ -1345,8 +1348,8 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
-      responseString(res, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseString(res, 'message')).toBe(
         'Profile remove token is invalid or has expired.',
       );
     });
@@ -1379,7 +1382,7 @@ describe('Profile controller unit tests', () => {
         ),
       );
 
-      queued.should.deepEqual([profile]);
+      expect(queued).toEqual([profile]);
     });
 
     it('returns another user profile without the public field', async () => {
@@ -1393,8 +1396,8 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      responseFieldIsUndefined(res, 'public').should.be.true();
-      res.headers['Cache-Control'].should.equal('private, no-store');
+      expect(responseFieldIsUndefined(res, 'public')).toBe(true);
+      expect(res.headers['Cache-Control']).toBe('private, no-store');
     });
 
     it('returns the own profile', async () => {
@@ -1405,7 +1408,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      responseBody(res).should.be.an.Object();
+      expect(responseBody(res)).toBeInstanceOf(Object);
     });
 
     it('returns an empty object without a profile', async () => {
@@ -1420,8 +1423,8 @@ describe('Profile controller unit tests', () => {
           thrown = error;
         }
       });
-      responseBody(res).should.deepEqual({});
-      should(thrown).be.undefined();
+      expect(responseBody(res)).toEqual({});
+      expect(thrown).toBeUndefined();
     });
   });
 
@@ -1432,30 +1435,30 @@ describe('Profile controller unit tests', () => {
       const { res } = await runHandler(res =>
         profileController.getMiniUser({ profile }, res),
       );
-      responseFieldIsUndefined(res, 'public').should.be.true();
-      responseFieldIsUndefined(res, 'roles').should.be.true();
+      expect(responseFieldIsUndefined(res, 'public')).toBe(true);
+      expect(responseFieldIsUndefined(res, 'roles')).toBe(true);
     });
 
     it('returns an empty object without a profile', async () => {
       const { res } = await runHandler(res =>
         profileController.getMiniUser({}, res),
       );
-      responseBody(res).should.deepEqual({});
+      expect(responseBody(res)).toEqual({});
     });
   });
 
   describe('userMiniByID', () => {
     it('includes avatarVersion in mini-profile query fields', () => {
-      profileController.userMiniProfileFields
-        .split(/\s+/)
-        .should.containEql('avatarVersion');
+      expect(profileController.userMiniProfileFields.split(/\s+/)).toContain(
+        'avatarVersion',
+      );
     });
 
     it('responds with 400 for an invalid id', async () => {
       const { res } = await runHandler((res, next) =>
         profileController.userMiniByID({ user: {} }, res, next, 'bad-id'),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('responds with 404 for a missing user', async () => {
@@ -1467,7 +1470,7 @@ describe('Profile controller unit tests', () => {
           new mongoose.Types.ObjectId().toString(),
         ),
       );
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('responds with 404 for a suspended profile', async () => {
@@ -1487,7 +1490,7 @@ describe('Profile controller unit tests', () => {
           target._id.toString(),
         ),
       );
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('calls next for a valid public profile', async () => {
@@ -1504,7 +1507,7 @@ describe('Profile controller unit tests', () => {
           target._id.toString(),
         ),
       );
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
 
     it('responds with 404 for a private profile', async () => {
@@ -1519,7 +1522,7 @@ describe('Profile controller unit tests', () => {
           target._id.toString(),
         ),
       );
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('responds with 404 when the viewer has blocked the profile owner', async () => {
@@ -1540,7 +1543,7 @@ describe('Profile controller unit tests', () => {
           target._id.toString(),
         ),
       );
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('allows admins to load a suspended profile', async () => {
@@ -1561,7 +1564,7 @@ describe('Profile controller unit tests', () => {
           target._id.toString(),
         ),
       );
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
   });
 
@@ -1576,7 +1579,7 @@ describe('Profile controller unit tests', () => {
           'someusername',
         ),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     for (const username of ['ab', 42, '   ']) {
@@ -1590,8 +1593,8 @@ describe('Profile controller unit tests', () => {
             username,
           ),
         );
-        res.statusCode.should.equal(400);
-        responseBody(res).should.deepEqual({
+        expect(res.statusCode).toBe(400);
+        expect(responseBody(res)).toEqual({
           message: 'Valid username required.',
         });
       });
@@ -1608,8 +1611,8 @@ describe('Profile controller unit tests', () => {
           'abc',
         ),
       );
-      res.statusCode.should.equal(404);
-      responseBody(res).should.deepEqual({ message: 'Not found.' });
+      expect(res.statusCode).toBe(404);
+      expect(responseBody(res)).toEqual({ message: 'Not found.' });
     });
 
     it('accepts a thenable profile lookup without populate or exec helpers', async () => {
@@ -1628,7 +1631,7 @@ describe('Profile controller unit tests', () => {
           'promiseusername',
         ),
       );
-      res.statusCode.should.equal(404);
+      expect(res.statusCode).toBe(404);
     });
 
     it('calls next for an existing public profile in any letter case', async () => {
@@ -1647,7 +1650,7 @@ describe('Profile controller unit tests', () => {
           targetDoc.username!.toUpperCase(),
         ),
       );
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
 
     it('responds with 404 when the profile owner has blocked the viewer', async () => {
@@ -1669,8 +1672,8 @@ describe('Profile controller unit tests', () => {
           targetDoc.username,
         ),
       );
-      res.statusCode.should.equal(404);
-      responseBody(res).should.deepEqual({ message: 'Not found.' });
+      expect(res.statusCode).toBe(404);
+      expect(responseBody(res)).toEqual({ message: 'Not found.' });
     });
 
     it('passes unexpected middleware errors to next', async () => {
@@ -1689,8 +1692,8 @@ describe('Profile controller unit tests', () => {
         ),
       );
 
-      nextCalled.should.be.true();
-      errorMessage(nextArg).should.equal(
+      expect(nextCalled).toBe(true);
+      expect(errorMessage(nextArg)).toBe(
         'unexpected profile middleware failure',
       );
     });
@@ -1713,7 +1716,7 @@ describe('Profile controller unit tests', () => {
         ),
       );
 
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
 
     it('does not continue middleware after a missing profile response', async () => {
@@ -1726,8 +1729,8 @@ describe('Profile controller unit tests', () => {
           'missingmember',
         ),
       );
-      res.statusCode.should.equal(404);
-      nextCalled.should.be.false();
+      expect(res.statusCode).toBe(404);
+      expect(nextCalled).toBe(false);
     });
   });
 
@@ -1736,7 +1739,7 @@ describe('Profile controller unit tests', () => {
       const { res } = await runHandler(res =>
         profileController.getUserMemberships({}, res),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('returns tribe memberships for the authenticated user', async () => {
@@ -1749,9 +1752,9 @@ describe('Profile controller unit tests', () => {
       const { res } = await runHandler(res =>
         profileController.getUserMemberships({ user: userDoc }, res),
       );
-      res.statusCode.should.equal(200);
-      responseArray(res).length.should.equal(1);
-      responseMemberLabel(res).should.equal('Membership Tribe');
+      expect(res.statusCode).toBe(200);
+      expect(responseArray(res).length).toBe(1);
+      expect(responseMemberLabel(res)).toBe('Membership Tribe');
     });
 
     it('returns an empty membership list when the user has no memberships', async () => {
@@ -1762,8 +1765,8 @@ describe('Profile controller unit tests', () => {
         profileController.getUserMemberships({ user: userDoc }, res),
       );
 
-      res.statusCode.should.equal(200);
-      Array.from(responseArray(res)).should.deepEqual([]);
+      expect(res.statusCode).toBe(200);
+      expect(Array.from(responseArray(res))).toEqual([]);
     });
 
     it('returns an empty membership list when memberships are null', async () => {
@@ -1783,8 +1786,8 @@ describe('Profile controller unit tests', () => {
         profileController.getUserMemberships({ user: { _id: saved._id } }, res),
       );
 
-      res.statusCode.should.equal(200);
-      responseBody(res).should.deepEqual([]);
+      expect(res.statusCode).toBe(200);
+      expect(responseBody(res)).toEqual([]);
     });
 
     it('returns 400 when loading memberships fails', async () => {
@@ -1803,8 +1806,8 @@ describe('Profile controller unit tests', () => {
       const { res } = await runHandler(res =>
         profileController.getUserMemberships({ user: { _id: saved._id } }, res),
       );
-      res.statusCode.should.equal(400);
-      responseString(res, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseString(res, 'message')).toBe(
         'Failed to get list of tribes.',
       );
     });
@@ -1818,7 +1821,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('removePushRegistration removes an existing registration', async () => {
@@ -1840,13 +1843,13 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      responseString(res, 'message').should.equal('Removed registration.');
+      expect(res.statusCode).toBe(200);
+      expect(responseString(res, 'message')).toBe('Removed registration.');
 
       const reloaded = await findUser(saved._id);
-      reloaded
-        .pushRegistration!.map(registration => registration.token)
-        .should.deepEqual(['other-token']);
+      expect(
+        reloaded.pushRegistration!.map(registration => registration.token),
+      ).toEqual(['other-token']);
     });
 
     it('addPushRegistration rejects new registrations', async () => {
@@ -1863,8 +1866,8 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
-      responseString(res, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseString(res, 'message')).toBe(
         'Push notifications are no longer available.',
       );
     });
@@ -1880,7 +1883,7 @@ describe('Profile controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(403);
+        expect(res.statusCode).toBe(403);
       });
 
       it(`${action} rejects an invalid tribe id`, async () => {
@@ -1895,7 +1898,7 @@ describe('Profile controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(400);
+        expect(res.statusCode).toBe(400);
       });
     }
 
@@ -1916,7 +1919,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(409);
+      expect(res.statusCode).toBe(409);
     });
 
     it('leaveTribe rejects leaving a tribe that no longer exists', async () => {
@@ -1937,7 +1940,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('leaveTribe rejects leaving a tribe you do not belong to', async () => {
@@ -1953,7 +1956,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(409);
+      expect(res.statusCode).toBe(409);
     });
 
     it('reports joins and leaves to stats and only pulls the left tribe', async () => {
@@ -1976,9 +1979,9 @@ describe('Profile controller unit tests', () => {
             res,
           ),
         );
-        res.statusCode.should.equal(200);
+        expect(res.statusCode).toBe(200);
       }
-      stats.should.deepEqual(
+      expect(stats).toEqual(
         [1, -1].map(count => ({
           namespace: 'tagAction',
           counts: { count },
@@ -1986,9 +1989,11 @@ describe('Profile controller unit tests', () => {
           meta: { slug: changed.slug },
         })),
       );
-      (await findUser(saved._id))
-        .member!.map(membership => String(membership.tribe))
-        .should.deepEqual([String(kept._id)]);
+      expect(
+        (await findUser(saved._id)).member!.map(membership =>
+          String(membership.tribe),
+        ),
+      ).toEqual([String(kept._id)]);
     });
 
     it('joinTribe rejects a tribe that does not exist', async () => {
@@ -2004,14 +2009,14 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('rejects updating a join reason without an authenticated user', async () => {
       const { res } = await runHandler(res =>
         profileController.updateTribeJoinReason({ params: {} }, res),
       );
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('rejects updating a join reason when the request body is absent', async () => {
@@ -2025,8 +2030,8 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
-      responseString(res, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseString(res, 'message')).toBe(
         'Please use a single line of up to 160 characters.',
       );
     });
@@ -2050,12 +2055,12 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      responseString(res, 'message').should.equal('Joined tribe.');
+      expect(res.statusCode).toBe(200);
+      expect(responseString(res, 'message')).toBe('Joined tribe.');
 
       const reloaded = await findUser(saved._id);
-      reloaded.member!.length.should.equal(1);
-      should(reloaded.member![0].joinReason).equal(reason);
+      expect(reloaded.member!.length).toBe(1);
+      expect(reloaded.member![0].joinReason).toBe(reason);
     });
 
     for (const joinReason of [
@@ -2082,15 +2087,15 @@ describe('Profile controller unit tests', () => {
           ),
         );
 
-        res.statusCode.should.equal(400);
-        responseString(res, 'message').should.equal(
+        expect(res.statusCode).toBe(400);
+        expect(responseString(res, 'message')).toBe(
           'Please use a single line of up to 160 characters.',
         );
         const reloaded = await findUser(saved._id);
-        reloaded.member!.length.should.equal(0);
-        (
-          await Tribe.findById(tribe._id).select('count').orFail()
-        ).count!.should.equal(0);
+        expect(reloaded.member!.length).toBe(0);
+        expect(
+          (await Tribe.findById(tribe._id).select('count').orFail()).count!,
+        ).toBe(0);
       });
     }
 
@@ -2109,9 +2114,9 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const reloaded = await findUser(saved._id);
-      should.not.exist(reloaded.member![0].joinReason);
+      expect(reloaded.member![0].joinReason).not.to.exist;
     });
 
     it('leaveTribe removes the user from a tribe', async () => {
@@ -2137,11 +2142,11 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(200);
-      responseString(res, 'message').should.equal('Left tribe.');
+      expect(res.statusCode).toBe(200);
+      expect(responseString(res, 'message')).toBe('Left tribe.');
 
       const reloaded = await findUser(saved._id);
-      reloaded.member!.length.should.equal(0);
+      expect(reloaded.member!.length).toBe(0);
     });
 
     it('joinTribe returns 400 when saving the membership fails', async () => {
@@ -2172,8 +2177,8 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
-      responseString(res, 'message').should.equal('Failed to join tribe.');
+      expect(res.statusCode).toBe(400);
+      expect(responseString(res, 'message')).toBe('Failed to join tribe.');
     });
 
     it('leaveTribe returns 400 when saving the membership fails', async () => {
@@ -2204,14 +2209,14 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      res.statusCode.should.equal(400);
-      responseString(res, 'message').should.equal('Failed to leave tribe.');
+      expect(res.statusCode).toBe(400);
+      expect(responseString(res, 'message')).toBe('Failed to leave tribe.');
     });
   });
 
   describe('sanitizeProfile', () => {
     it('returns undefined for a missing profile', () => {
-      (profileController.sanitizeProfile(null) === undefined).should.be.true();
+      expect(profileController.sanitizeProfile(null) === undefined).toBe(true);
     });
 
     it('shows join reasons only to signed-in viewers', async () => {
@@ -2236,8 +2241,8 @@ describe('Profile controller unit tests', () => {
         joinReason?: string;
       }>;
       const [guestMember] = guest.member as Array<{ joinReason?: string }>;
-      signedInMember.joinReason!.should.equal('A reason to be here.');
-      should.not.exist(guestMember.joinReason);
+      expect(signedInMember.joinReason!).toBe('A reason to be here.');
+      expect(guestMember.joinReason).not.to.exist;
     });
 
     const bareProfile = (extra: Record<string, unknown> = {}) => {
@@ -2262,16 +2267,16 @@ describe('Profile controller unit tests', () => {
           bareProfile(),
           viewer,
         );
-        should.not.exist(sanitized.email);
-        should.not.exist(sanitized.usernameUpdateAllowed);
+        expect(sanitized.email).not.to.exist;
+        expect(sanitized.usernameUpdateAllowed).not.to.exist;
       });
     }
 
     it('adds no description, memberships or providers the profile lacks', () => {
       const sanitized = profileController.sanitizeOwnProfile(bareProfile());
       for (const field of ['description', 'member', 'additionalProvidersData'])
-        (sanitized[field] === undefined).should.be.true();
-      sanitized.memberIds.should.deepEqual([]);
+        expect(sanitized[field] === undefined).toBe(true);
+      expect(sanitized.memberIds).toEqual([]);
     });
 
     it('keeps only the known providers a profile has', () => {
@@ -2283,9 +2288,9 @@ describe('Profile controller unit tests', () => {
           },
         }),
       );
-      JSON.parse(
-        JSON.stringify(sanitized.additionalProvidersData),
-      ).should.deepEqual({
+      expect(
+        JSON.parse(JSON.stringify(sanitized.additionalProvidersData)),
+      ).toEqual({
         facebook: {},
         github: { login: 'fictional-github-login' },
       });
@@ -2331,9 +2336,9 @@ describe('Profile controller unit tests', () => {
 
       const sanitized = profileController.sanitizeOwnProfile(profile);
 
-      sanitized.displayName.should.equal('Fictional Member');
-      sanitized.email.should.equal('member@example.test');
-      sanitized.locale.should.equal('en');
+      expect(sanitized.displayName).toBe('Fictional Member');
+      expect(sanitized.email).toBe('member@example.test');
+      expect(sanitized.locale).toBe('en');
       for (const field of [
         'lastIpHash',
         'pushRegistration',
@@ -2345,7 +2350,7 @@ describe('Profile controller unit tests', () => {
         'connectionHistoryRevision',
         'futurePrivateField',
       ]) {
-        (sanitized[field] === undefined).should.be.true();
+        expect(sanitized[field] === undefined).toBe(true);
       }
 
       const publicSanitized = profileController.sanitizeProfile(
@@ -2353,7 +2358,7 @@ describe('Profile controller unit tests', () => {
         false,
         null,
       );
-      (publicSanitized?.usernameHistory === undefined).should.be.true();
+      expect(publicSanitized?.usernameHistory === undefined).toBe(true);
     });
 
     it('derives public greeter recognition from current roles without exposing roles', async () => {
@@ -2361,12 +2366,12 @@ describe('Profile controller unit tests', () => {
       const userDoc = await findUser(saved._id);
       userDoc.roles = ['user', 'volunteer', 'welcome-team'];
       const first = profileController.sanitizeProfile(userDoc, userDoc);
-      first.isGreeter.should.be.true();
-      first.isVolunteer.should.be.true();
-      (first.roles === undefined).should.be.true();
+      expect(first.isGreeter).toBe(true);
+      expect(first.isVolunteer).toBe(true);
+      expect(first.roles === undefined).toBe(true);
       userDoc.roles = ['user'];
       const second = profileController.sanitizeProfile(userDoc, userDoc);
-      second.isGreeter.should.be.false();
+      expect(second.isGreeter).toBe(false);
     });
 
     for (const [role, flag] of [
@@ -2378,8 +2383,8 @@ describe('Profile controller unit tests', () => {
         const userDoc = await findUser(saved._id);
         userDoc.roles = ['user', role];
         const sanitized = profileController.sanitizeProfile(userDoc, userDoc);
-        sanitized[flag].should.be.true();
-        (sanitized.roles === undefined).should.be.true();
+        expect(sanitized[flag]).toBe(true);
+        expect(sanitized.roles === undefined).toBe(true);
       });
     }
 
@@ -2412,7 +2417,7 @@ describe('Profile controller unit tests', () => {
 
       const sanitized = profileController.sanitizeProfile(userDoc, userDoc);
 
-      sanitized.additionalProvidersData.should.deepEqual({
+      expect(sanitized.additionalProvidersData).toEqual({
         facebook: { id: 'fictional-facebook-id' },
         github: { login: 'fictional-github-login' },
         twitter: { screen_name: 'fictional-twitter-member' },
@@ -2426,7 +2431,7 @@ describe('Profile controller unit tests', () => {
 
       const sanitized = profileController.sanitizeProfile(userDoc, userDoc);
 
-      should.not.exist(sanitized.additionalProvidersData);
+      expect(sanitized.additionalProvidersData).not.to.exist;
     });
 
     it('hides external contact details from shadowbanned viewers', async () => {
@@ -2455,16 +2460,16 @@ describe('Profile controller unit tests', () => {
 
       const sanitized = profileController.sanitizeProfile(profile, viewer);
 
-      sanitized.description.should.equal('Contact ,  or .');
-      (sanitized.additionalProvidersData === undefined).should.be.true();
-      (sanitized.extSitesBW === undefined).should.be.true();
-      (sanitized.extSitesCS === undefined).should.be.true();
-      (sanitized.extSitesCouchers === undefined).should.be.true();
-      (sanitized.extSitesWS === undefined).should.be.true();
-      (sanitized.extSitesServas === undefined).should.be.true();
-      (sanitized.extSitesHitchwikiMaps === undefined).should.be.true();
-      (sanitized.extSitesHitchwiki === undefined).should.be.true();
-      (sanitized.nostrNpub === undefined).should.be.true();
+      expect(sanitized.description).toBe('Contact ,  or .');
+      expect(sanitized.additionalProvidersData === undefined).toBe(true);
+      expect(sanitized.extSitesBW === undefined).toBe(true);
+      expect(sanitized.extSitesCS === undefined).toBe(true);
+      expect(sanitized.extSitesCouchers === undefined).toBe(true);
+      expect(sanitized.extSitesWS === undefined).toBe(true);
+      expect(sanitized.extSitesServas === undefined).toBe(true);
+      expect(sanitized.extSitesHitchwikiMaps === undefined).toBe(true);
+      expect(sanitized.extSitesHitchwiki === undefined).toBe(true);
+      expect(sanitized.nostrNpub === undefined).toBe(true);
     });
 
     it('keeps external contact details on a shadowbanned member own profile', async () => {
@@ -2476,8 +2481,8 @@ describe('Profile controller unit tests', () => {
 
       const sanitized = profileController.sanitizeProfile(profile, profile);
 
-      sanitized.description.should.containEql('https://example.org/profile');
-      sanitized.extSitesBW.should.equal('fictional-member');
+      expect(sanitized.description).toContain('https://example.org/profile');
+      expect(sanitized.extSitesBW).toBe('fictional-member');
     });
 
     it('keeps external contact details for administrative viewers', async () => {
@@ -2492,8 +2497,8 @@ describe('Profile controller unit tests', () => {
 
       const sanitized = profileController.sanitizeProfile(profile, viewer);
 
-      sanitized.description.should.containEql('https://example.org/profile');
-      sanitized.extSitesBW.should.equal('fictional-member');
+      expect(sanitized.description).toContain('https://example.org/profile');
+      expect(sanitized.extSitesBW).toBe('fictional-member');
     });
 
     it('collects member tribe ids from unpopulated memberships', async () => {
@@ -2505,7 +2510,7 @@ describe('Profile controller unit tests', () => {
       const plain = await findUser(saved._id);
 
       const sanitized = profileController.sanitizeProfile(plain, plain);
-      sanitized.memberIds.should.containEql(tribe._id.toString());
+      expect(sanitized.memberIds).toContain(tribe._id.toString());
     });
 
     it('collects member tribe ids from populated memberships', async () => {
@@ -2520,7 +2525,7 @@ describe('Profile controller unit tests', () => {
       if (!populated) throw new Error('Expected populated user');
 
       const sanitized = profileController.sanitizeProfile(populated, populated);
-      sanitized.memberIds.should.containEql(tribe._id.toString());
+      expect(sanitized.memberIds).toContain(tribe._id.toString());
     });
 
     it('collects member tribe ids from plain unpopulated membership ids', () => {
@@ -2539,7 +2544,7 @@ describe('Profile controller unit tests', () => {
         _id: profileId,
       });
 
-      sanitized.memberIds.should.deepEqual([tribeId]);
+      expect(sanitized.memberIds).toEqual([tribeId]);
     });
 
     it('skips memberships with missing tribe references', async () => {
@@ -2556,8 +2561,8 @@ describe('Profile controller unit tests', () => {
 
       const sanitized = profileController.sanitizeProfile(profile, profile);
 
-      sanitized.memberIds.should.deepEqual([]);
-      sanitized.member.should.deepEqual([]);
+      expect(sanitized.memberIds).toEqual([]);
+      expect(sanitized.member).toEqual([]);
     });
 
     it('treats matching string ids as the authenticated user', () => {
@@ -2578,7 +2583,7 @@ describe('Profile controller unit tests', () => {
         _id: userId.toString(),
       });
 
-      sanitized.usernameUpdateAllowed.should.be.true();
+      expect(sanitized.usernameUpdateAllowed).toBe(true);
     });
   });
 
@@ -2596,7 +2601,7 @@ describe('Profile controller unit tests', () => {
           resolve();
         });
       });
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
 
     it('rejects a search string that is too short', async () => {
@@ -2607,7 +2612,7 @@ describe('Profile controller unit tests', () => {
           next,
         ),
       );
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     const searchOutcome = (search: string, skip: number) =>
@@ -2630,14 +2635,14 @@ describe('Profile controller unit tests', () => {
       it(`accepts ${label}`, async () => {
         stubSearch(() => {}, []);
         const { res } = await searchOutcome(search, skip);
-        res.statusCode.should.equal(200);
+        expect(res.statusCode).toBe(200);
       });
     }
 
     it('rejects pages beyond the search window', async () => {
       const { res } = await searchOutcome('Findme', 1001);
-      res.statusCode.should.equal(400);
-      responseBody(res).should.deepEqual({
+      expect(res.statusCode).toBe(400);
+      expect(responseBody(res)).toEqual({
         message:
           'Please refine your member search instead of requesting more pages.',
       });
@@ -2650,7 +2655,7 @@ describe('Profile controller unit tests', () => {
         [],
       );
       const { res } = await searchOutcome('  Findme  ', 0);
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       sinon.assert.calledOnce(sort);
     });
 
@@ -2673,8 +2678,8 @@ describe('Profile controller unit tests', () => {
           next,
         ),
       );
-      res.statusCode.should.equal(200);
-      responseArray(res).should.be.an.Array();
+      expect(res.statusCode).toBe(200);
+      expect(responseArray(res)).toBeInstanceOf(Array);
     });
 
     it('filters out users blocked by the viewer', async () => {
@@ -2705,8 +2710,8 @@ describe('Profile controller unit tests', () => {
           next,
         ),
       );
-      res.statusCode.should.equal(200);
-      responseArray(res).length.should.equal(1);
+      expect(res.statusCode).toBe(200);
+      expect(responseArray(res).length).toBe(1);
     });
 
     it('excludes suspended and shadowbanned users from the query', async () => {
@@ -2732,7 +2737,7 @@ describe('Profile controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
     });
 
     it('defaults blocked users to an empty list when searching', async () => {
@@ -2755,8 +2760,8 @@ describe('Profile controller unit tests', () => {
         ),
       );
 
-      res.statusCode.should.equal(200);
-      responseArray(res).length.should.equal(1);
+      expect(res.statusCode).toBe(200);
+      expect(responseArray(res).length).toBe(1);
     });
 
     it('passes search lookup errors to next', async () => {
@@ -2774,8 +2779,8 @@ describe('Profile controller unit tests', () => {
         ),
       );
 
-      nextCalled.should.be.true();
-      errorMessage(nextArg).should.equal('search failed');
+      expect(nextCalled).toBe(true);
+      expect(errorMessage(nextArg)).toBe('search failed');
     });
 
     it('filters out users who have blocked the viewer', async () => {
@@ -2798,8 +2803,8 @@ describe('Profile controller unit tests', () => {
           next,
         ),
       );
-      res.statusCode.should.equal(200);
-      responseArray(res).length.should.equal(0);
+      expect(res.statusCode).toBe(200);
+      expect(responseArray(res).length).toBe(0);
     });
   });
 });

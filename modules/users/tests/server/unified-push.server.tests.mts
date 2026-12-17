@@ -1,6 +1,6 @@
+import { expect } from 'vitest';
 import * as importedDependency0 from '../../server/services/web-push.server.transport.mts';
 import mongoose from 'mongoose';
-import 'should';
 import sinon from 'sinon';
 import winston from 'winston';
 import request from 'supertest';
@@ -64,7 +64,7 @@ describe('UnifiedPush registration and unread-message delivery', function () {
         {},
       )
     ).default;
-    Object.keys(freshService).should.deepEqual([
+    expect(Object.keys(freshService)).toEqual([
       'pushConfiguration',
       'validRegistration',
       'register',
@@ -82,7 +82,7 @@ describe('UnifiedPush registration and unread-message delivery', function () {
         {},
       )
     ).default;
-    Object.keys(controller).should.deepEqual([
+    expect(Object.keys(controller)).toEqual([
       'configuration',
       'add',
       'remove',
@@ -94,8 +94,8 @@ describe('UnifiedPush registration and unread-message delivery', function () {
     const schedule = sinon.stub(agenda, 'schedule').resolves();
     await freshService.register(user._id, registration);
     await freshService.scheduleTest(user._id, registration.endpoint);
-    schedule.calledOnce.should.equal(true);
-    schedule.firstCall.args[1].should.equal('send Android test notification');
+    expect(schedule.calledOnce).toBe(true);
+    expect(schedule.firstCall.args[1]).toBe('send Android test notification');
   });
   it('connects the transport to the real web-push delivery functions', async function () {
     const transport = await mockModule<
@@ -108,7 +108,7 @@ describe('UnifiedPush registration and unread-message delivery', function () {
       {},
     );
 
-    transport.webPush.should.deepEqual({
+    expect(transport.webPush).toEqual({
       sendNotification,
       setVapidDetails,
     });
@@ -123,28 +123,28 @@ describe('UnifiedPush registration and unread-message delivery', function () {
     };
     await push.register(other._id, registration);
     const status = () => agent.get('/api/users/unified-push').expect(200);
-    (await status()).body.hasRegistration.should.equal(false);
+    expect((await status()).body.hasRegistration).toBe(false);
     await push.register(user._id, registration);
-    (await status()).body.hasRegistration.should.equal(true);
+    expect((await status()).body.hasRegistration).toBe(true);
     config.webPush.privateKey = '';
-    (await status()).body.hasRegistration.should.equal(false);
+    expect((await status()).body.hasRegistration).toBe(false);
   });
   it('reports configuration and rejects registration when disabled', async function () {
     config.webPush.privateKey = '';
     const settings = await agent.get('/api/users/unified-push').expect(200);
-    settings.body.enabled.should.equal(false);
+    expect(settings.body.enabled).toBe(false);
     const { deliverTest } =
       await import('../../server/services/unified-push.server.service.mts');
     const sent = sinon.stub(webPush, 'sendNotification');
     await push.register(user._id, registration);
-    (await push.hasRegistrations(user._id)).should.equal(false);
+    expect(await push.hasRegistrations(user._id)).toBe(false);
     const registered = await Registration.findOne({ user: user._id }).orFail();
     await deliverTest({
       userId: String(user._id),
       registrationId: String(registered._id),
       expiresAt: Date.now() + 60_000,
     });
-    sent.called.should.equal(false);
+    expect(sent.called).toBe(false);
     await agent
       .post('/api/users/unified-push')
       .send(registration)
@@ -158,15 +158,15 @@ describe('UnifiedPush registration and unread-message delivery', function () {
       publicKey: '',
     };
     const missingKey = await agent.get('/api/users/unified-push').expect(200);
-    missingKey.body.enabled.should.equal(false);
-    (missingKey.body.publicKey === null).should.equal(true);
+    expect(missingKey.body.enabled).toBe(false);
+    expect(missingKey.body.publicKey === null).toBe(true);
 
     config.webPush = {
       ...originalConfiguration,
       allowedHosts: ['distributor.example.test'],
     };
     await push.notifyUnread(user._id, other._id);
-    sent.called.should.equal(false);
+    expect(sent.called).toBe(false);
   });
   it('schedules a test for the caller’s device and limits repeated requests', async function () {
     const { default: agenda } =
@@ -208,25 +208,28 @@ describe('UnifiedPush registration and unread-message delivery', function () {
       message: 'Please wait a minute before requesting another test.',
     });
 
-    schedule.calledOnce.should.equal(true);
-    sent.called.should.equal(false);
+    expect(schedule.calledOnce).toBe(true);
+    expect(sent.called).toBe(false);
     const [dueAt, jobName, data] = schedule.firstCall.args;
-    (dueAt as Date).getTime().should.be.within(before + 15_000, after + 15_000);
-    jobName.should.equal('send Android test notification');
+    expect((dueAt as Date).getTime()).to.be.within(
+      before + 15_000,
+      after + 15_000,
+    );
+    expect(jobName).toBe('send Android test notification');
     const job = data as Parameters<typeof deliverTest>[0];
     const now = Date.now();
     const clock = sinon.stub(Date, 'now').returns(now);
     await deliverTest({ ...job, expiresAt: now });
     clock.restore();
-    sent.called.should.equal(false);
+    expect(sent.called).toBe(false);
     await deliverTest(job);
-    sent.calledOnce.should.equal(true);
-    sent.firstCall.args[0].endpoint.should.equal(registration.endpoint);
-    sent.firstCall.args[1].should.equal('{"test":true}');
-    sent.firstCall.args.slice(2).should.deepEqual([{ TTL: 60 }]);
+    expect(sent.calledOnce).toBe(true);
+    expect(sent.firstCall.args[0].endpoint).toBe(registration.endpoint);
+    expect(sent.firstCall.args[1]).toBe('{"test":true}');
+    expect(sent.firstCall.args.slice(2)).toEqual([{ TTL: 60 }]);
     await push.register(other._id, registration);
     await deliverTest(job);
-    sent.calledOnce.should.equal(true);
+    expect(sent.calledOnce).toBe(true);
   });
 
   it('allows another request when the test job could not be queued', async function () {
@@ -238,7 +241,7 @@ describe('UnifiedPush registration and unread-message delivery', function () {
       endpoint: 'https://ntfy.sh/anonymous-device-with-a-pending-test',
     };
     await push.register(other._id, otherDevice);
-    (await push.scheduleTest(other._id, otherDevice.endpoint)).should.equal(
+    expect(await push.scheduleTest(other._id, otherDevice.endpoint)).toBe(
       'scheduled',
     );
     schedule.onSecondCall().rejects(new Error('Agenda unavailable'));
@@ -249,11 +252,11 @@ describe('UnifiedPush registration and unread-message delivery', function () {
       .post(path)
       .send(body)
       .expect(500, { message: 'Could not schedule the test notification.' });
-    (await push.scheduleTest(other._id, otherDevice.endpoint)).should.equal(
+    expect(await push.scheduleTest(other._id, otherDevice.endpoint)).toBe(
       'limited',
     );
     await agent.post(path).send(body).expect(202);
-    schedule.callCount.should.equal(3);
+    expect(schedule.callCount).toBe(3);
   });
 
   it('rejects unsafe endpoints and invalid keys', async function () {
@@ -261,7 +264,7 @@ describe('UnifiedPush registration and unread-message delivery', function () {
       registration.endpoint,
       `https://ntfy.sh/${'x'.repeat(2048 - 16)}`,
     ]) {
-      push.validRegistration({ ...registration, endpoint }).should.equal(true);
+      expect(push.validRegistration({ ...registration, endpoint })).toBe(true);
     }
     for (const changes of [
       {
@@ -294,12 +297,12 @@ describe('UnifiedPush registration and unread-message delivery', function () {
       })),
       { auth: `${registration.auth}!` },
     ]) {
-      push
-        .validRegistration({
+      expect(
+        push.validRegistration({
           ...registration,
           ...changes,
-        })
-        .should.equal(false);
+        }),
+      ).toBe(false);
     }
     await agent
       .post('/api/users/unified-push')
@@ -315,18 +318,18 @@ describe('UnifiedPush registration and unread-message delivery', function () {
       json: sinon.stub(),
     };
     await controller.add({} as never, response as unknown as Response);
-    response.status.calledOnceWithExactly(400).should.equal(true);
-    response.json.calledOnce.should.equal(true);
+    expect(response.status.calledOnceWithExactly(400)).toBe(true);
+    expect(response.json.calledOnce).toBe(true);
 
     response.status.resetHistory();
     response.json.resetHistory();
     await controller.test({} as never, response as unknown as Response);
-    response.status.calledOnceWithExactly(400).should.equal(true);
-    response.json
-      .calledOnceWithExactly({
+    expect(response.status.calledOnceWithExactly(400)).toBe(true);
+    expect(
+      response.json.calledOnceWithExactly({
         message: 'Invalid push endpoint.',
-      })
-      .should.equal(true);
+      }),
+    ).toBe(true);
   });
   it('attaches an endpoint to the current account and removes it on opt-out', async function () {
     await push.register(other._id, registration);
@@ -335,15 +338,15 @@ describe('UnifiedPush registration and unread-message delivery', function () {
       endpoint: registration.endpoint,
     });
     if (!saved) throw new Error('registration should be stored');
-    saved.user.toString().should.equal(user._id.toString());
-    saved.publicKey.should.equal(key);
+    expect(saved.user.toString()).toBe(user._id.toString());
+    expect(saved.publicKey).toBe(key);
     await agent
       .delete('/api/users/unified-push')
       .send({
         endpoint: registration.endpoint,
       })
       .expect(204);
-    (await Registration.countDocuments()).should.equal(0);
+    expect(await Registration.countDocuments()).toBe(0);
     for (const body of [{}, { endpoint: 42 }]) {
       await agent
         .delete('/api/users/unified-push')
@@ -359,9 +362,9 @@ describe('UnifiedPush registration and unread-message delivery', function () {
       .send({ ...registration, endpoint })
       .expect(204);
     const saved = await Registration.findOne({ endpoint }).orFail();
-    saved.user.toString().should.equal(user._id.toString());
-    saved.publicKey.should.equal(registration.publicKey);
-    saved.auth.should.equal(registration.auth);
+    expect(saved.user.toString()).toBe(user._id.toString());
+    expect(saved.publicKey).toBe(registration.publicKey);
+    expect(saved.auth).toBe(registration.auth);
   });
   it('does not remove another member’s endpoint', async function () {
     await push.register(other._id, registration);
@@ -371,7 +374,7 @@ describe('UnifiedPush registration and unread-message delivery', function () {
         endpoint: registration.endpoint,
       })
       .expect(204);
-    (await Registration.countDocuments()).should.equal(1);
+    expect(await Registration.countDocuments()).toBe(1);
   });
   it('reports storage failures without accepting a registration', async function () {
     const save = sinon
@@ -404,8 +407,8 @@ describe('UnifiedPush registration and unread-message delivery', function () {
       await push.register(user._id, registration);
       sent.resetHistory();
       await push.notifyUnread(user._id, other._id);
-      sent.calledOnce.should.equal(true);
-      sent.firstCall.args.should.deepEqual([
+      expect(sent.calledOnce).toBe(true);
+      expect(sent.firstCall.args).toEqual([
         {
           endpoint: registration.endpoint,
           keys: { p256dh: key, auth: registration.auth },
@@ -413,7 +416,7 @@ describe('UnifiedPush registration and unread-message delivery', function () {
         JSON.stringify({ senderId: other._id.toString() }),
         { TTL: 3600 },
       ]);
-      vapid.lastCall.args.should.deepEqual([
+      expect(vapid.lastCall.args).toEqual([
         config.webPush.subject,
         config.webPush.publicKey,
         config.webPush.privateKey,
@@ -421,9 +424,9 @@ describe('UnifiedPush registration and unread-message delivery', function () {
       sent.rejects({ statusCode });
       await push.notifyUnread(user._id, other._id);
       sent.resolves();
-      (await Registration.find())
-        .map(r => r.endpoint)
-        .should.deepEqual([othersEndpoint]);
+      expect((await Registration.find()).map(r => r.endpoint)).toEqual([
+        othersEndpoint,
+      ]);
     }
   });
   it('keeps registrations after a temporary push failure', async function () {
@@ -433,9 +436,9 @@ describe('UnifiedPush registration and unread-message delivery', function () {
     sinon.stub(webPush, 'setVapidDetails');
     const log = sinon.stub(winston.Logger.prototype, 'log');
     await push.notifyUnread(user._id, other._id);
-    (await Registration.countDocuments()).should.equal(1);
-    log.calledOnce.should.equal(true);
-    (log.firstCall.args as unknown[]).should.eql([
+    expect(await Registration.countDocuments()).toBe(1);
+    expect(log.calledOnce).toBe(true);
+    expect(log.firstCall.args as unknown[]).toEqual([
       'error',
       'UnifiedPush delivery failed.',
       { statusCode: 503 },
@@ -447,7 +450,7 @@ describe('UnifiedPush registration and unread-message delivery', function () {
     const lookup = sinon.spy(Registration, 'find');
     const sent = sinon.stub(webPush, 'sendNotification');
     await push.notifyUnread(user._id, other._id);
-    lookup.called.should.equal(false);
-    sent.called.should.equal(false);
+    expect(lookup.called).toBe(false);
+    expect(sent.called).toBe(false);
   });
 });

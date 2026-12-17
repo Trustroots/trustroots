@@ -1,6 +1,6 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
-import should from 'should';
 import controller from '../../server/controllers/admin.audit-log.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 type UserRecord =
@@ -118,28 +118,29 @@ describe('Audit history actor filters', () => {
     ]);
     const res = response();
     await controller.list({ query: { team: 'welcome-team' } }, res);
-    historyBody(res)
-      .map(item => item.user.username)
-      .should.eql(['bothstaff', 'forestwelcome']);
+    expect(historyBody(res).map(item => item.user.username)).toEqual([
+      'bothstaff',
+      'forestwelcome',
+    ]);
     await controller.list({ query: { username: '  FORESTWELCOME  ' } }, res);
-    historyBody(res).length.should.equal(1);
+    expect(historyBody(res).length).toBe(1);
     await controller.list(
       { query: { username: 'forestwelcome', team: 'admin' } },
       res,
     );
-    should(res.body).eql([]);
+    expect(res.body).toEqual([]);
     await controller.list(
       { query: { username: 'bothstaff', team: 'admin' } },
       res,
     );
-    historyBody(res).length.should.equal(1);
+    expect(historyBody(res).length).toBe(1);
     await controller.list({ query: { team: 'admin' } }, res);
-    historyBody(res).length.should.equal(100);
-    historyBody(res)
-      .every(item => item.user.username === 'riveradmin')
-      .should.be.true();
+    expect(historyBody(res).length).toBe(100);
+    expect(
+      historyBody(res).every(item => item.user.username === 'riveradmin'),
+    ).toBe(true);
     await controller.list({ query: { username: 'missingstaff' } }, res);
-    should(res.body).eql([]);
+    expect(res.body).toEqual([]);
     await User.updateOne(
       { _id: saved[1]._id },
       { $pull: { roles: 'welcome-team' } },
@@ -148,7 +149,7 @@ describe('Audit history actor filters', () => {
       { query: { username: 'forestwelcome', team: 'welcome-team' } },
       res,
     );
-    should(res.body).eql([]);
+    expect(res.body).toEqual([]);
   });
   it('intersects moderation actions with actor, team and viewer filters', async () => {
     const members = utils.generateUsers(2);
@@ -177,31 +178,34 @@ describe('Audit history actor filters', () => {
     };
     const res = response();
     await controller.list(req, res);
-    historyBody(res)
-      .map(item => item.user.username)
-      .should.eql([support.username]);
-    should(historyBody(res)[0].body).eql({ role: 'shadowban' });
+    expect(historyBody(res).map(item => item.user.username)).toEqual([
+      support.username,
+    ]);
+    expect(historyBody(res)[0].body).toEqual({ role: 'shadowban' });
     await controller.list(
       { ...req, query: { ...req.query, username: viewer.username } },
       res,
     );
-    should(res.body).eql([]);
+    expect(res.body).toEqual([]);
     await controller.list(
       { ...req, query: { ...req.query, hideOwn: 'false' } },
       res,
     );
-    historyBody(res).length.should.equal(2);
+    expect(historyBody(res).length).toBe(2);
     await controller.list(
       { ...req, query: { ...req.query, action: 'suspend' } },
       res,
     );
-    historyBody(res)
-      .map(item => item.user.username)
-      .should.eql([support.username]);
-    should(historyBody(res)[0].body).eql({ role: 'suspended', action: 'add' });
+    expect(historyBody(res).map(item => item.user.username)).toEqual([
+      support.username,
+    ]);
+    expect(historyBody(res)[0].body).toEqual({
+      role: 'suspended',
+      action: 'add',
+    });
     await controller.list({ ...req, query: { action: '' } }, res);
-    res.code.should.equal(200);
-    historyBody(res).length.should.equal(5);
+    expect(res.code).toBe(200);
+    expect(historyBody(res).length).toBe(5);
   });
   it('rejects unsupported teams and non-string filters', async () => {
     for (const query of [
@@ -215,8 +219,8 @@ describe('Audit history actor filters', () => {
     ]) {
       const res = response();
       await controller.list({ query }, res);
-      res.code.should.equal(400);
-      should(res.body).eql({ message: 'Invalid audit log filters.' });
+      expect(res.code).toBe(400);
+      expect(res.body).toEqual({ message: 'Invalid audit log filters.' });
     }
   });
   it('reports a failed actor lookup', async () => {
@@ -229,7 +233,7 @@ describe('Audit history actor filters', () => {
     });
     const res = response();
     await controller.list({ query: { username: 'river' } }, res);
-    res.code.should.equal(400);
+    expect(res.code).toBe(400);
   });
   it('lists historical actors with current roles and no sensitive fields', async () => {
     const members = utils.generateUsers(3);
@@ -246,16 +250,17 @@ describe('Audit history actor filters', () => {
     ]);
     const res = response();
     await controller.actors({}, res);
-    actorsBody(res)
-      .map(actor => actor.username)
-      .should.eql(['forestwelcome', 'riveradmin']);
-    actorsBody(res)[0].roles?.should.containEql('welcome-team');
-    should(actorsBody(res)[0]).not.have.property('password');
+    expect(actorsBody(res).map(actor => actor.username)).toEqual([
+      'forestwelcome',
+      'riveradmin',
+    ]);
+    expect(actorsBody(res)[0].roles).toContain('welcome-team');
+    expect(actorsBody(res)[0]).not.toHaveProperty('password');
   });
   it('returns no actor options without history', async () => {
     const res = response();
     await controller.actors({}, res);
-    should(res.body).eql([]);
+    expect(res.body).toEqual([]);
   });
   it('reports failed history lookups', async () => {
     sinon
@@ -263,6 +268,6 @@ describe('Audit history actor filters', () => {
       .rejects(new Error('History lookup failed'));
     const res = response();
     await controller.actors({}, res);
-    res.code.should.equal(400);
+    expect(res.code).toBe(400);
   });
 });

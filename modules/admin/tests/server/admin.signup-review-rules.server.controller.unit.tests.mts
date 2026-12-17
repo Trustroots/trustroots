@@ -1,9 +1,9 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import * as controller from '../../server/controllers/admin.signup-review-rules.server.controller.mts';
 import { strict as assert } from 'node:assert';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import 'should';
 
 interface TestResponse {
   statusCode: number;
@@ -36,10 +36,10 @@ describe('Admin signup review rules controller unit tests', () => {
   it('rejects direct unauthorised requests to list and save rules', async () => {
     const listResponse = response();
     await controller.list({}, listResponse);
-    listResponse.statusCode.should.equal(403);
+    expect(listResponse.statusCode).toBe(403);
     const saveResponse = response();
     await controller.save({}, saveResponse);
-    saveResponse.statusCode.should.equal(403);
+    expect(saveResponse.statusCode).toBe(403);
   });
 
   it('reports a read failure', async () => {
@@ -48,13 +48,13 @@ describe('Admin signup review rules controller unit tests', () => {
     } as unknown as ReturnType<typeof SignupReviewRules.findById>);
     const res = response();
     await controller.list({ user: { _id: 'admin', roles: ['admin'] } }, res);
-    res.statusCode.should.equal(500);
+    expect(res.statusCode).toBe(500);
   });
 
   it('rejects a direct save request that has no body', async () => {
     const res = response();
     await controller.save({ user: { _id: 'admin', roles: ['admin'] } }, res);
-    res.statusCode.should.equal(400);
+    expect(res.statusCode).toBe(400);
   });
 
   it('handles unique-key races and unexpected update failures', async () => {
@@ -70,7 +70,7 @@ describe('Admin signup review rules controller unit tests', () => {
       },
       duplicateResponse,
     );
-    duplicateResponse.statusCode.should.equal(409);
+    expect(duplicateResponse.statusCode).toBe(409);
 
     sinon.restore();
     sinon.stub(AuditLog.prototype, 'save').resolves({});
@@ -85,7 +85,7 @@ describe('Admin signup review rules controller unit tests', () => {
       },
       failedResponse,
     );
-    failedResponse.statusCode.should.equal(500);
+    expect(failedResponse.statusCode).toBe(500);
   });
 });
 

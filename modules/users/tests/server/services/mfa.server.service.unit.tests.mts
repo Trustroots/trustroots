@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
-import should from 'should';
 import sinon from 'sinon';
 import config from '../../../../../config/config.mts';
 
@@ -18,29 +18,29 @@ describe('Service: authenticator MFA', function () {
 
   it('requires a configured MFA encryption key', function () {
     sinon.stub(config, 'mfaEncryptionKey').value('');
-    should(() => mfaService.encryptSecret('JBSWY3DPEHPK3PXP')).throw(
+    expect(() => mfaService.encryptSecret('JBSWY3DPEHPK3PXP')).toThrow(
       'MFA_ENCRYPTION_KEY is required.',
     );
   });
 
   it('rejects encryption keys that are not 32 bytes', function () {
     sinon.stub(config, 'mfaEncryptionKey').value('c2hvcnQ=');
-    should(() => mfaService.encryptSecret('JBSWY3DPEHPK3PXP')).throw(
+    expect(() => mfaService.encryptSecret('JBSWY3DPEHPK3PXP')).toThrow(
       'MFA_ENCRYPTION_KEY must be a base64-encoded 32-byte key.',
     );
   });
 
   it('rejects non-canonical base64 encryption keys', function () {
     sinon.stub(config, 'mfaEncryptionKey').value('A'.repeat(43));
-    should(() => mfaService.encryptSecret('JBSWY3DPEHPK3PXP')).throw(
+    expect(() => mfaService.encryptSecret('JBSWY3DPEHPK3PXP')).toThrow(
       'MFA_ENCRYPTION_KEY must be a base64-encoded 32-byte key.',
     );
   });
 
   it('encrypts TOTP secrets with authenticated encryption', function () {
     const encrypted = mfaService.encryptSecret('JBSWY3DPEHPK3PXP');
-    encrypted.should.not.equal('JBSWY3DPEHPK3PXP');
-    mfaService.decryptSecret(encrypted).should.equal('JBSWY3DPEHPK3PXP');
+    expect(encrypted).not.toBe('JBSWY3DPEHPK3PXP');
+    expect(mfaService.decryptSecret(encrypted)).toBe('JBSWY3DPEHPK3PXP');
   });
 
   it('rejects a modified encrypted authenticator secret', function () {
@@ -50,31 +50,33 @@ describe('Service: authenticator MFA', function () {
       1,
     )}.${ciphertext}`;
 
-    (() => mfaService.decryptSecret(modified)).should.throw();
+    expect(() => mfaService.decryptSecret(modified)).toThrow();
   });
 
   it('rejects missing encrypted values and malformed base32 secrets', function () {
-    (() => mfaService.decryptSecret(null)).should.throw(
+    expect(() => mfaService.decryptSecret(null)).toThrow(
       'Invalid encrypted authenticator secret.',
     );
-    (() => mfaService.matchingCounter('!', '123456', 59000)).should.throw(
+    expect(() => mfaService.matchingCounter('!', '123456', 59000)).toThrow(
       'Invalid authenticator secret.',
     );
   });
 
   it('normalises an empty recovery-code input', function () {
-    mfaService.hashRecoveryCode(null).should.have.length(64);
+    expect(mfaService.hashRecoveryCode(null)).toHaveLength(64);
   });
 
   it('binds recovery-code digests to the MFA encryption key', function () {
     const code = 'A1B2C3D4E5F60718';
     const digest = mfaService.hashRecoveryCode(code);
-    digest.should.have.length(64);
-    digest.should.not.equal(
+    expect(digest).toHaveLength(64);
+    expect(digest).not.toBe(
       crypto.createHash('sha256').update(code).digest('hex'),
     );
     sinon.stub(config, 'mfaEncryptionKey').value('');
-    should(() => mfaService.hashRecoveryCode(code)).throw(/MFA_ENCRYPTION_KEY/);
+    expect(() => mfaService.hashRecoveryCode(code)).toThrow(
+      /MFA_ENCRYPTION_KEY/,
+    );
   });
 
   it('encodes staged secrets with non-byte-aligned base32 values', async function () {
@@ -85,7 +87,7 @@ describe('Service: authenticator MFA', function () {
 
     const setup = await mfaService.stageEnrollment('fictional-user', 'member');
 
-    setup.provisioningUri.should.containEql('secret=AE&');
+    expect(setup.provisioningUri).toContain('secret=AE&');
   });
 
   it('matches a six-digit TOTP within the allowed time window', function () {
@@ -101,26 +103,26 @@ describe('Service: authenticator MFA', function () {
   });
 
   it('rejects malformed and incorrect TOTP values', function () {
-    should(
+    expect(
       mfaService.matchingCounter(
         'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
         'bad-code',
         59000,
       ),
-    ).equal(null);
-    should(
+    ).toBe(null);
+    expect(
       mfaService.matchingCounter(
         'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
         '111111',
         59000,
       ),
-    ).equal(null);
-    should(
+    ).toBe(null);
+    expect(
       mfaService.matchingCounter(
         'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
         'bad-code',
       ),
-    ).equal(null);
+    ).toBe(null);
   });
 
   it('verifies TOTP and recovery attempts without an expected auth version', async function () {
@@ -140,20 +142,20 @@ describe('Service: authenticator MFA', function () {
     const updateQuery = { exec: sinon.stub().resolves(null) };
     sinon.stub(User, 'findOneAndUpdate').returns(updateQuery);
 
-    should(
+    expect(
       await mfaService.verifyAndConsume('fictional-user', '287082', 59000),
-    ).equal(null);
-    should(
+    ).toBe(null);
+    expect(
       await mfaService.verifyAndConsume('fictional-user', 'ABCDEF0123456789'),
-    ).equal(null);
-    should(await mfaService.verifyAndConsume('fictional-user', null)).equal(
+    ).toBe(null);
+    expect(await mfaService.verifyAndConsume('fictional-user', null)).toBe(
       null,
     );
-    User.findOneAndUpdate.calledTwice.should.be.true();
-    User.findOneAndUpdate.firstCall.args[0].should.not.have.property(
+    expect(User.findOneAndUpdate.calledTwice).toBe(true);
+    expect(User.findOneAndUpdate.firstCall.args[0]).not.toHaveProperty(
       'authVersion',
     );
-    User.findOneAndUpdate.secondCall.args[0].should.not.have.property(
+    expect(User.findOneAndUpdate.secondCall.args[0]).not.toHaveProperty(
       'authVersion',
     );
   });
@@ -163,25 +165,26 @@ describe('Service: authenticator MFA', function () {
       _id: 'fictional-user-id',
       authVersion: 3,
     });
-    mfaService.challengeIsValid(challenge).should.be.true();
-    mfaService
-      .createChallenge({ _id: 'legacy-fictional-user-id' })
-      .authVersion.should.equal(0);
-    mfaService
-      .challengeIsValid({ ...challenge, expiresAt: Date.now() - 1 })
-      .should.be.false();
+    expect(mfaService.challengeIsValid(challenge)).toBe(true);
+    expect(
+      mfaService.createChallenge({ _id: 'legacy-fictional-user-id' })
+        .authVersion,
+    ).toBe(0);
+    expect(
+      mfaService.challengeIsValid({ ...challenge, expiresAt: Date.now() - 1 }),
+    ).toBe(false);
   });
 
   it('creates recovery codes that survive display normalisation', function () {
     const codes = mfaService.createRecoveryCodes();
-    codes.should.have.length(10);
+    expect(codes).toHaveLength(10);
     codes.forEach(code => {
-      code.should.match(/^[A-F0-9]{16}$/u);
+      expect(code).toMatch(/^[A-F0-9]{16}$/u);
       const groups = code.match(/.{1,4}/gu);
       assert.ok(groups);
-      mfaService
-        .hashRecoveryCode(code)
-        .should.equal(mfaService.hashRecoveryCode(groups.join('-')));
+      expect(mfaService.hashRecoveryCode(code)).toBe(
+        mfaService.hashRecoveryCode(groups.join('-')),
+      );
     });
   });
 });

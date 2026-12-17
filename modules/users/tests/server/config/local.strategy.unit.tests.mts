@@ -1,6 +1,6 @@
+import { expect } from 'vitest';
 import mockModule from '../../../../../testutils/server/mock-module.mts';
 import sinon, { type SinonStub } from 'sinon';
-import should from 'should';
 /**
  * Unit tests for uncovered local passport strategy branches.
  */
@@ -81,7 +81,7 @@ describe('Local passport strategy unit tests', () => {
 
     configureStrategy();
 
-    passportUse.calledOnce.should.be.true();
+    expect(passportUse.calledOnce).toBe(true);
   });
 
   afterEach(() => {
@@ -106,16 +106,20 @@ describe('Local passport strategy unit tests', () => {
       const done = sinon.spy();
       verify(username, password, done);
       await new Promise(resolve => setImmediate(resolve));
-      done
-        .calledOnceWithExactly(null, false, {
+      expect(
+        done.calledOnceWithExactly(null, false, {
           message: 'Unknown user or invalid password',
-        })
-        .should.be.true();
-      passwordHashing.verifyPassword
-        .calledOnceWithExactly(expectedDummyPassword, null, null)
-        .should.be.true();
+        }),
+      ).toBe(true);
+      expect(
+        passwordHashing.verifyPassword.calledOnceWithExactly(
+          expectedDummyPassword,
+          null,
+          null,
+        ),
+      ).toBe(true);
     }
-    User.findOne.called.should.be.false();
+    expect(User.findOne.called).toBe(false);
   });
 
   it('looks up an identifier of exactly the maximum length', async () => {
@@ -123,12 +127,12 @@ describe('Local passport strategy unit tests', () => {
     const done = sinon.spy();
     verify('a'.repeat(320), 'example-password', done);
     await new Promise(resolve => setImmediate(resolve));
-    User.findOne.calledOnce.should.be.true();
+    expect(User.findOne.calledOnce).toBe(true);
   });
 
   it('configures username and password fields', () => {
-    strategyOptions.usernameField.should.equal('username');
-    strategyOptions.passwordField.should.equal('password');
+    expect(strategyOptions.usernameField).toBe('username');
+    expect(strategyOptions.passwordField).toBe('password');
   });
 
   it('returns an error when the database lookup fails', done => {
@@ -136,9 +140,9 @@ describe('Local passport strategy unit tests', () => {
 
     verify('testuser', 'password', (err, user, info) => {
       if (!err) return done(new Error('expected database error'));
-      err.message.should.equal('db down');
-      should(user).be.undefined();
-      should(info).be.undefined();
+      expect(err.message).toBe('db down');
+      expect(user).toBeUndefined();
+      expect(info).toBeUndefined();
       done();
     });
   });
@@ -147,12 +151,12 @@ describe('Local passport strategy unit tests', () => {
     User.findOne.resolves(null);
 
     verify('missinguser', 'password', (err, user, info) => {
-      should(err).be.null();
+      expect(err).toBeNull();
       if (user !== false)
         return done(new Error('expected authentication failure'));
-      user.should.equal(false);
+      expect(user).toBe(false);
       if (!info) return done(new Error('expected unknown-user message'));
-      info.message.should.equal('Unknown user or invalid password');
+      expect(info.message).toBe('Unknown user or invalid password');
       done();
     });
   });
@@ -165,12 +169,12 @@ describe('Local passport strategy unit tests', () => {
     User.findOne.resolves(user);
 
     verify('localstrategy', 'wrong-password', (err, foundUser, info) => {
-      should(err).be.null();
+      expect(err).toBeNull();
       if (foundUser !== false)
         return done(new Error('expected authentication failure'));
-      foundUser.should.equal(false);
+      expect(foundUser).toBe(false);
       if (!info) return done(new Error('expected unknown-user message'));
-      info.message.should.equal('Unknown user or invalid password');
+      expect(info.message).toBe('Unknown user or invalid password');
       done();
     });
   });
@@ -181,7 +185,7 @@ describe('Local passport strategy unit tests', () => {
     };
 
     User.findOne.callsFake(async query => {
-      query.should.deepEqual({
+      expect(query).toEqual({
         $or: [
           { username: 'mixedcase@example.com' },
           { email: 'mixedcase@example.com' },
@@ -194,15 +198,15 @@ describe('Local passport strategy unit tests', () => {
       'MixedCase@Example.com',
       'right-password',
       (err, foundUser, info) => {
-        should(err).be.null();
+        expect(err).toBeNull();
         if (!foundUser || typeof foundUser === 'boolean') {
           return done(new Error('expected authenticated user'));
         }
-        foundUser.should.equal(user);
-        should(info).be.undefined();
-        user.authenticate
-          .calledOnceWithExactly('right-password')
-          .should.be.true();
+        expect(foundUser).toBe(user);
+        expect(info).toBeUndefined();
+        expect(user.authenticate.calledOnceWithExactly('right-password')).toBe(
+          true,
+        );
         done();
       },
     );
@@ -212,15 +216,19 @@ describe('Local passport strategy unit tests', () => {
     User.findOne.resolves(null);
 
     verify('missinguser', 'candidate-password', (err, user, info) => {
-      should(err).be.null();
+      expect(err).toBeNull();
       if (user !== false)
         return done(new Error('expected authentication failure'));
-      user.should.equal(false);
+      expect(user).toBe(false);
       if (!info) return done(new Error('expected unknown-user message'));
-      info.message.should.equal('Unknown user or invalid password');
-      passwordHashing.verifyPassword
-        .calledOnceWithExactly('candidate-password', null, null)
-        .should.be.true();
+      expect(info.message).toBe('Unknown user or invalid password');
+      expect(
+        passwordHashing.verifyPassword.calledOnceWithExactly(
+          'candidate-password',
+          null,
+          null,
+        ),
+      ).toBe(true);
       done();
     });
   });
@@ -233,8 +241,8 @@ describe('Local passport strategy unit tests', () => {
 
     verify('localstrategy', 'candidate-password', (err, foundUser) => {
       if (!err) return done(new Error('expected KDF error'));
-      err.should.equal(error);
-      should(foundUser).be.undefined();
+      expect(err).toBe(error);
+      expect(foundUser).toBeUndefined();
       done();
     });
   });

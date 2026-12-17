@@ -1,5 +1,5 @@
+import { expect } from 'vitest';
 import requireMfaForAccountAccess from '../../server/middleware/mfa-session.server.middleware.mts';
-import should from 'should';
 import sinon from 'sinon';
 import mongoose from 'mongoose';
 import passport from 'passport';
@@ -75,8 +75,8 @@ describe('Users Passport session configuration', () => {
         $locals: { mfaVerified: true },
       },
       (error, session) => {
-        should.not.exist(error);
-        should(session).deepEqual({
+        expect(error).not.to.exist;
+        expect(session).toEqual({
           id: 'member-id',
           authVersion: 3,
           authenticatedAt,
@@ -85,7 +85,7 @@ describe('Users Passport session configuration', () => {
       },
     );
     serialize({ id: 'member-id' }, (error, session) =>
-      should(session).deepEqual({
+      expect(session).toEqual({
         id: 'member-id',
         authVersion: 0,
         authenticatedAt,
@@ -99,8 +99,8 @@ describe('Users Passport session configuration', () => {
       serialize(
         { id: 'member-id', mfaEnabled, $locals: { mfaVerified } },
         (error, session) => {
-          should.not.exist(error);
-          should(session).have.property('mfaVerified', false);
+          expect(error).not.to.exist;
+          expect(session).toHaveProperty('mfaVerified', false);
         },
       );
     }
@@ -118,9 +118,9 @@ describe('Users Passport session configuration', () => {
       { authVersion: 0 },
       { id: 'member-id', authVersion: 1.5 },
     ]) {
-      should(await restore(session)).equal(false);
+      expect(await restore(session)).toBe(false);
     }
-    findOne.called.should.equal(false);
+    expect(findOne.called).toBe(false);
   });
 
   it('rejects stale versions and deleted accounts while accepting the current version', async () => {
@@ -137,24 +137,24 @@ describe('Users Passport session configuration', () => {
     sinon.stub(User, 'findOne').callsFake(findOne);
     const { restore } = await installSessionHandlers();
 
-    should(await restore({ id: 'member-id', authVersion: 3 })).equal(false);
+    expect(await restore({ id: 'member-id', authVersion: 3 })).toBe(false);
     const restored = await restore({
       id: 'member-id',
       authVersion: 4,
       mfaVerified: true,
     });
-    should(restored).equal(currentUser);
+    expect(restored).toBe(currentUser);
     if (!restored) throw new Error('Expected the current session user');
-    should(restored.$locals?.mfaVerified).equal(true);
+    expect(restored.$locals?.mfaVerified).toBe(true);
     await restore({ id: 'member-id', authVersion: 4 });
-    should(restored.$locals?.mfaVerified).equal(false);
+    expect(restored.$locals?.mfaVerified).toBe(false);
     currentUser.mfaEnabled = false;
     await restore({ id: 'member-id', authVersion: 4, mfaVerified: true });
-    should(restored.$locals?.mfaVerified).equal(false);
-    should(await restore({ id: 'deleted-id', authVersion: 0 })).equal(null);
-    findOne
-      .alwaysCalledWithMatch(sinon.match.object, '-salt -password')
-      .should.be.true();
+    expect(restored.$locals?.mfaVerified).toBe(false);
+    expect(await restore({ id: 'deleted-id', authVersion: 0 })).toBe(null);
+    expect(
+      findOne.alwaysCalledWithMatch(sinon.match.object, '-salt -password'),
+    ).toBe(true);
   });
 
   it('reports a failed session lookup without restoring a user', async () => {
@@ -170,8 +170,8 @@ describe('Users Passport session configuration', () => {
       ),
     );
 
-    should(result.error).equal(failure);
-    should(result.user).equal(false);
+    expect(result.error).toBe(failure);
+    expect(result.user).toBe(false);
   });
 
   it('installs the strategies and keeps browser sessions off the mobile API', async () => {
@@ -181,16 +181,16 @@ describe('Users Passport session configuration', () => {
     sinon.stub(passport, 'session').returns(browserSession);
     const { app } = await installSessionHandlers(true);
 
-    strategies.args
-      .map(([strategy]) => (strategy as { name: string }).name)
-      .should.deepEqual(['local']);
-    app.use.args.should.have.length(5);
-    should(app.use.args[0]).deepEqual(['initialize']);
-    should(app.use.args[2]).deepEqual([
+    expect(
+      strategies.args.map(([strategy]) => (strategy as { name: string }).name),
+    ).toEqual(['local']);
+    expect(app.use.args).toHaveLength(5);
+    expect(app.use.args[0]).toEqual(['initialize']);
+    expect(app.use.args[2]).toEqual([
       usersSuspended.invalidateSuspendedSessions,
     ]);
-    should(app.use.args[3]).deepEqual([checkMemberSession]);
-    should(app.use.args[4]).deepEqual([requireMfaForAccountAccess]);
+    expect(app.use.args[3]).toEqual([checkMemberSession]);
+    expect(app.use.args[4]).toEqual([requireMfaForAccountAccess]);
     const browserSessionOnly: Middleware = app.use.args[1][0];
     for (const [path, mobile] of [
       ['/api/mobile/v0', true],
@@ -201,8 +201,8 @@ describe('Users Passport session configuration', () => {
       browserSession.resetHistory();
       const next = sinon.spy();
       browserSessionOnly({ path }, {}, next);
-      next.called.should.equal(mobile);
-      browserSession.called.should.equal(!mobile);
+      expect(next.called).toBe(mobile);
+      expect(browserSession.called).toBe(!mobile);
     }
   });
 });

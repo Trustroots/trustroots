@@ -1,9 +1,9 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import authController from './../../server/controllers/users.authentication.server.controller.mts';
 import passwordController from './../../server/controllers/users.password.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 import { deferredResponse } from '../../../../testutils/server/response.server.testutil.mts';
 /**
  * Authentication and password controller behaviour when the underlying
@@ -48,11 +48,11 @@ describe('Authentication controller mongoose error handling', () => {
     );
     await res.waitForResponse();
 
-    res.statusCode.should.equal(400);
+    expect(res.statusCode).toBe(400);
     const savedUser = attemptedUsers[0];
     if (!savedUser) throw new Error('Expected a user save attempt');
-    (savedUser.password === undefined).should.be.true();
-    (savedUser.salt === undefined).should.be.true();
+    expect(savedUser.password === undefined).toBe(true);
+    expect(savedUser.salt === undefined).toBe(true);
   });
 
   it('signupValidation treats a rejecting username lookup as available', async () => {
@@ -65,8 +65,8 @@ describe('Authentication controller mongoose error handling', () => {
     );
     await res.waitForResponse();
 
-    res.statusCode.should.equal(200);
-    should(res.body).deepEqual({ valid: true });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ valid: true });
   });
 
   it('validateEmailToken redirects to the invalid page when lookup rejects', async () => {
@@ -79,7 +79,7 @@ describe('Authentication controller mongoose error handling', () => {
     );
     await res.waitForResponse();
 
-    should(res.redirectUrl).equal('/confirm-email-invalid');
+    expect(res.redirectUrl).toBe('/confirm-email-invalid');
   });
 
   it('confirmEmail responds with 400 when lookup rejects', async () => {
@@ -89,8 +89,8 @@ describe('Authentication controller mongoose error handling', () => {
     authController.confirmEmail({ params: { token: 'token' } } as never, res);
     await res.waitForResponse();
 
-    res.statusCode.should.equal(400);
-    should(res.body).have.property(
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toHaveProperty(
       'message',
       'Email confirm token is invalid or has expired.',
     );
@@ -106,6 +106,6 @@ describe('Authentication controller mongoose error handling', () => {
     );
     await res.waitForResponse();
 
-    should(res.redirectUrl).equal('/password/reset/invalid');
+    expect(res.redirectUrl).toBe('/password/reset/invalid');
   });
 });

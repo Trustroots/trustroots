@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import sinon, { type SinonStub } from 'sinon';
-import 'should';
 import '../../../users/server/models/user.server.model.mts';
 import type { UserRecord } from '../../../../testutils/server/model-contracts.mts';
 
@@ -103,18 +103,20 @@ describe('Greeters controller unit tests', () => {
     );
     const response = await res.waitForResponse();
 
-    harness.find
-      .calledOnceWithExactly({
+    expect(
+      harness.find.calledOnceWithExactly({
         public: true,
         roles: { $all: ['welcome-team'], $nin: ['suspended', 'shadowban'] },
-      })
-      .should.be.true();
-    harness.select
-      .calledOnceWithExactly('username displayName')
-      .should.be.true();
-    harness.sort.calledOnceWithExactly('displayName username').should.be.true();
-    harness.limit.calledOnceWithExactly(500).should.be.true();
-    response.body!.should.deepEqual({
+      }),
+    ).toBe(true);
+    expect(harness.select.calledOnceWithExactly('username displayName')).toBe(
+      true,
+    );
+    expect(harness.sort.calledOnceWithExactly('displayName username')).toBe(
+      true,
+    );
+    expect(harness.limit.calledOnceWithExactly(500)).toBe(true);
+    expect(response.body!).toEqual({
       greeters: [
         {
           _id: 'greeter-id',
@@ -137,8 +139,8 @@ describe('Greeters controller unit tests', () => {
     );
     const response = await res.waitForResponse();
 
-    response.statusCode.should.equal(500);
+    expect(response.statusCode).toBe(500);
     assert.ok(response.body && typeof response.body.message === 'string');
-    response.body.message.should.startWith('Snap! Something went wrong.');
+    expect(response.body.message).toMatch(/^Snap! Something went wrong\./);
   });
 });

@@ -1,8 +1,8 @@
+import { expect } from 'vitest';
 // test whether the daily statistics job reaches influxdb via Stats api
 
 import type { NextFunction, Request, Response } from 'express';
 
-import should from 'should';
 import influx from 'influx';
 import sinon, { type SinonStub } from 'sinon';
 import config from './../../../../config/config.mts';
@@ -136,22 +136,22 @@ describe('Sparkpost Webhooks - Integration Test', function () {
       const res = createResponse();
 
       receiveBatch({}, res);
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('receiveBatch rejects empty batches', function () {
       const res = createResponse();
 
       receiveBatch([], res);
-      res.statusCode.should.equal(400);
-      res.body.should.have.property('message');
+      expect(res.statusCode).toBe(400);
+      expect(res.body).toHaveProperty('message');
     });
 
     it('processAndSendMetrics skips invalid event categories', function (done) {
       sparkpostWebhooks.processAndSendMetrics(
         { msys: { unknown: { type: 'click' } } },
         function (err: Error | null | undefined) {
-          should.not.exist(err);
+          expect(err).not.to.exist;
           sinon.assert.notCalled(writeMeasurementStub);
           done();
         },
@@ -179,13 +179,11 @@ describe('Sparkpost Webhooks - Integration Test', function () {
 
             const point = writeMeasurementStub.getCall(0).args[1][0];
 
-            should(point).have.propertyByPath('fields', 'country').eql('');
-            should(point).have.propertyByPath('fields', 'campaignId').eql('');
-            should(point).not.have.property('timestamp');
-            should(point)
-              .have.propertyByPath('tags', 'category')
-              .eql('track_event');
-            should(point).have.propertyByPath('tags', 'type').eql('open');
+            expect(point).toHaveProperty(['fields', 'country'], '');
+            expect(point).toHaveProperty(['fields', 'campaignId'], '');
+            expect(point).not.toHaveProperty('timestamp');
+            expect(point).toHaveProperty(['tags', 'category'], 'track_event');
+            expect(point).toHaveProperty(['tags', 'type'], 'open');
 
             return done();
           } catch (err) {
@@ -213,9 +211,9 @@ describe('Sparkpost Webhooks - Integration Test', function () {
         nextCalled = true;
       });
 
-      nextCalled.should.be.false();
-      res.statusCode.should.equal(401);
-      res.headers.should.have.property(
+      expect(nextCalled).toBe(false);
+      expect(res.statusCode).toBe(401);
+      expect(res.headers).toHaveProperty(
         'WWW-Authenticate',
         'Basic realm="Knock Knock"',
       );
@@ -240,8 +238,8 @@ describe('Sparkpost Webhooks - Integration Test', function () {
         nextCalled = true;
       });
 
-      nextCalled.should.be.false();
-      res.statusCode.should.equal(401);
+      expect(nextCalled).toBe(false);
+      expect(res.statusCode).toBe(401);
       config.sparkpostWebhook.enabled = originalEnabled;
     });
 
@@ -262,22 +260,21 @@ describe('Sparkpost Webhooks - Integration Test', function () {
       }
 
       it('accepts a password containing a colon', function () {
-        authenticates(`Basic ${token}`).should.be.true();
+        expect(authenticates(`Basic ${token}`)).toBe(true);
       });
 
       it('accepts a padded token', function () {
-        authenticates(`Basic ${paddedToken}`, 'pa:sss').should.be.true();
+        expect(authenticates(`Basic ${paddedToken}`, 'pa:sss')).toBe(true);
       });
 
       it('accepts an unpadded unaligned token', function () {
-        authenticates(
-          `Basic ${paddedToken.slice(0, -2)}`,
-          'pa:sss',
-        ).should.be.true();
+        expect(
+          authenticates(`Basic ${paddedToken.slice(0, -2)}`, 'pa:sss'),
+        ).toBe(true);
       });
 
       it('accepts a case-insensitive scheme and surrounding spaces', function () {
-        authenticates(`  bAsIc   ${token}  `).should.be.true();
+        expect(authenticates(`  bAsIc   ${token}  `)).toBe(true);
       });
 
       (
@@ -301,7 +298,7 @@ describe('Sparkpost Webhooks - Integration Test', function () {
         ] as [string, string, string?][]
       ).forEach(([description, authorization, password]) => {
         it(`rejects a header with ${description}`, function () {
-          authenticates(authorization, password).should.be.false();
+          expect(authenticates(authorization, password)).toBe(false);
         });
       });
     });
@@ -318,21 +315,20 @@ describe('Sparkpost Webhooks - Integration Test', function () {
 
             const measurement = writeMeasurementStub.getCall(0).args[0];
             const points = writeMeasurementStub.getCall(0).args[1];
-            should(points.length).eql(1);
+            expect(points.length).toEqual(1);
             const point = points[0];
 
-            should(measurement).eql('transactionalEmailEvent');
-            should(point).have.propertyByPath('fields', 'count').eql(1);
-            should(point).have.propertyByPath('fields', 'country').eql('ABC');
-            should(point)
-              .have.propertyByPath('fields', 'campaignId')
-              .eql('this-is-a-campaign-id');
-            should(point)
-              .have.propertyByPath('tags', 'category')
-              .eql('message_event');
-            should(point).have.propertyByPath('tags', 'type').eql('click');
+            expect(measurement).toEqual('transactionalEmailEvent');
+            expect(point).toHaveProperty(['fields', 'count'], 1);
+            expect(point).toHaveProperty(['fields', 'country'], 'ABC');
+            expect(point).toHaveProperty(
+              ['fields', 'campaignId'],
+              'this-is-a-campaign-id',
+            );
+            expect(point).toHaveProperty(['tags', 'category'], 'message_event');
+            expect(point).toHaveProperty(['tags', 'type'], 'click');
 
-            should(point).have.property('timestamp', new Date(1234567890000));
+            expect(point).toHaveProperty('timestamp', new Date(1234567890000));
 
             return done();
           } catch (e) {

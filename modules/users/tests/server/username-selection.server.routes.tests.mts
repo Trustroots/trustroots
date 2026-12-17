@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from '../../../../config/lib/express.mts';
@@ -11,7 +11,7 @@ import type {
 
 const User = mongoose.model<UserRecord, UserModel>('User');
 function assertPresent<T>(value: T | null | undefined): asserts value is T {
-  should.exist(value);
+  expect(value).to.exist;
   if (value === null || value === undefined) throw new Error('Expected a user');
 }
 
@@ -68,13 +68,13 @@ describe('Username selection and existing identities', function () {
         .post('/api/auth/signup')
         .send({ ...member(), ageConfirmed: true, username })
         .expect(400);
-      signup.body.message.should.equal(formatMessage);
+      expect(signup.body.message).toBe(formatMessage);
       const validation = await request(app)
         .post('/api/auth/signup/validate')
         .send({ username })
         .expect(200);
-      validation.body.valid.should.be.false();
-      validation.body.message.should.equal(formatMessage);
+      expect(validation.body.valid).toBe(false);
+      expect(validation.body.message).toBe(formatMessage);
       const [user] = await utils.saveUsers([member()]);
       const agent = request.agent(app);
       await utils.signIn(member(), agent);
@@ -82,10 +82,10 @@ describe('Username selection and existing identities', function () {
         .put('/api/users')
         .send({ username })
         .expect(400);
-      response.body.message.should.equal(formatMessage);
+      expect(response.body.message).toBe(formatMessage);
       const saved = await findUser(user._id);
-      saved.username.should.equal(member().username);
-      should.not.exist(saved.usernameUpdated);
+      expect(saved.username).toBe(member().username);
+      expect(saved.usernameUpdated).not.to.exist;
     });
   }
 
@@ -101,14 +101,14 @@ describe('Username selection and existing identities', function () {
           .post('/api/auth/signup/validate')
           .send({ username })
           .expect(400);
-        validation.body.valid.should.be.false();
+        expect(validation.body.valid).toBe(false);
         const [user] = await utils.saveUsers([member()]);
         const agent = request.agent(app);
         await utils.signIn(member(), agent);
         await agent.put('/api/users').send({ username }).expect(400);
         const saved = await findUser(user._id);
-        saved.username.should.equal(member().username);
-        should.not.exist(saved.usernameUpdated);
+        expect(saved.username).toBe(member().username);
+        expect(saved.usernameUpdated).not.to.exist;
       },
     );
   }
@@ -133,16 +133,16 @@ describe('Username selection and existing identities', function () {
       const lookup = await agent
         .get('/.well-known/nostr.json?name=' + username)
         .expect(200);
-      lookup.body.names[username].should.equal('0'.repeat(64));
+      expect(lookup.body.names[username]).toBe('0'.repeat(64));
       for (const body of [
         { lastName: 'River' },
         { username: ' ' + username.toUpperCase() + ' ', lastName: 'River' },
       ]) {
         await agent.put('/api/users').send(body).expect(200);
         const saved = await findUser(user._id);
-        saved.username.should.equal(username);
-        saved.lastName.should.equal('River');
-        should.not.exist(saved.usernameUpdated);
+        expect(saved.username).toBe(username);
+        expect(saved.lastName).toBe('River');
+        expect(saved.usernameUpdated).not.to.exist;
       }
       const saved = await findUser(user._id);
       saved.firstName = 'Mira';
@@ -154,9 +154,13 @@ describe('Username selection and existing identities', function () {
         { _id: user._id },
         { $set: { public: false } },
       );
-      (
-        await agent.get('/.well-known/nostr.json?name=' + username).expect(200)
-      ).body.names.should.deepEqual({});
+      expect(
+        (
+          await agent
+            .get('/.well-known/nostr.json?name=' + username)
+            .expect(200)
+        ).body.names,
+      ).toEqual({});
     });
   }
 
@@ -172,8 +176,8 @@ describe('Username selection and existing identities', function () {
       .put('/api/users')
       .send({ username: ' NewMember42 ' })
       .expect(200);
-    changed.body.username.should.equal('newmember42');
-    should.not.exist(changed.body.usernameHistory);
+    expect(changed.body.username).toBe('newmember42');
+    expect(changed.body.usernameHistory).not.to.exist;
     const first = await findUser(user._id);
     assertPresent(first.usernameUpdated);
     await agent
@@ -185,12 +189,12 @@ describe('Username selection and existing identities', function () {
       .send({ username: 'anothermember42' })
       .expect(403);
     const saved = await findUser(user._id);
-    saved.username.should.equal(first.username);
+    expect(saved.username).toBe(first.username);
     const savedUsernameUpdated = saved.usernameUpdated;
     const firstUsernameUpdated = first.usernameUpdated;
     assertPresent(savedUsernameUpdated);
     assertPresent(firstUsernameUpdated);
-    savedUsernameUpdated.getTime().should.equal(firstUsernameUpdated.getTime());
+    expect(savedUsernameUpdated.getTime()).toBe(firstUsernameUpdated.getTime());
 
     // A successful later rename appends to the same persisted history.
     await User.collection.updateOne(
@@ -205,18 +209,20 @@ describe('Username selection and existing identities', function () {
       '+usernameHistory',
     );
     assertPresent(historyOwner);
-    historyOwner
-      .usernameHistory!.map(({ oldUsername, newUsername }) => ({
+    expect(
+      historyOwner.usernameHistory!.map(({ oldUsername, newUsername }) => ({
         oldUsername,
         newUsername,
-      }))
-      .should.deepEqual([
-        { oldUsername: 'samplemember', newUsername: 'newmember42' },
-        { oldUsername: 'newmember42', newUsername: 'thirdmember42' },
-      ]);
-    historyOwner
-      .usernameHistory!.every(entry => entry.changedAt instanceof Date)
-      .should.be.true();
+      })),
+    ).toEqual([
+      { oldUsername: 'samplemember', newUsername: 'newmember42' },
+      { oldUsername: 'newmember42', newUsername: 'thirdmember42' },
+    ]);
+    expect(
+      historyOwner.usernameHistory!.every(
+        entry => entry.changedAt instanceof Date,
+      ),
+    ).toBe(true);
   });
 
   it('rejects reserved username changes before changing the timestamp', async function () {
@@ -227,10 +233,10 @@ describe('Username selection and existing identities', function () {
       .put('/api/users')
       .send({ username: 'nostr' })
       .expect(400);
-    response.body.message.should.equal('Username is not available.');
+    expect(response.body.message).toBe('Username is not available.');
     const saved = await User.findById(user._id).select('+usernameHistory');
     assertPresent(saved);
-    should.not.exist(saved.usernameUpdated);
-    (saved.usernameHistory || []).length.should.equal(0);
+    expect(saved.usernameUpdated).not.to.exist;
+    expect((saved.usernameHistory || []).length).toBe(0);
   });
 });

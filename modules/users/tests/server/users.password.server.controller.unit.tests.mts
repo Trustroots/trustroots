@@ -1,10 +1,10 @@
+import { expect } from 'vitest';
 import mockModule from '../../../../testutils/server/mock-module.mts';
 import mongoose from 'mongoose';
 import sinon from 'sinon';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import * as testutils from '../../../../testutils/server/server.testutil.mts';
 import errorService from '../../../core/server/services/error.server.service.mts';
-import should from 'should';
 import type { UserStatics } from '../../../../testutils/server/model-contracts.mts';
 import importedDependency0 from 'crypto';
 
@@ -182,7 +182,7 @@ describe('Password controller unit tests', () => {
       const res = deferredResponse();
       controller.forgot({ body: {} }, res, () => {});
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns the generic acknowledgement when the account does not exist', async () => {
@@ -190,8 +190,8 @@ describe('Password controller unit tests', () => {
       const res = deferredResponse();
       controller.forgot({ body: { username: 'nobody-here' } }, res, () => {});
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.message!.should.equal(
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message!).toBe(
         'If an account matches that username or email, we will send recovery instructions.',
       );
     });
@@ -226,8 +226,8 @@ describe('Password controller unit tests', () => {
         () => {},
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.message!.should.equal(
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message!).toBe(
         'If an account matches that username or email, we will send recovery instructions.',
       );
       let timeout: ReturnType<typeof setTimeout> | undefined;
@@ -271,8 +271,8 @@ describe('Password controller unit tests', () => {
 
       controller.forgot({ body: { username: 'known-member' } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.message!.should.equal(
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message!).toBe(
         'If an account matches that username or email, we will send recovery instructions.',
       );
 
@@ -290,8 +290,8 @@ describe('Password controller unit tests', () => {
         () => {},
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.message!.should.equal(
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message!).toBe(
         'If an account matches that username or email, we will send recovery instructions.',
       );
     });
@@ -312,8 +312,8 @@ describe('Password controller unit tests', () => {
       const res = deferredResponse();
       controller.forgot({ body: { username: userDoc.username } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.message!.should.equal(
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message!).toBe(
         'If an account matches that username or email, we will send recovery instructions.',
       );
     });
@@ -328,7 +328,7 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.redirectUrl!.should.equal('/password/reset/invalid');
+      expect(res.redirectUrl!).toBe('/password/reset/invalid');
     });
 
     it('redirects valid tokens to the reset form', async () => {
@@ -345,7 +345,7 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.redirectUrl!.should.equal('/password/reset/valid-token');
+      expect(res.redirectUrl!).toBe('/password/reset/valid-token');
     });
 
     it('preserves UTM parameters on valid token redirects', async () => {
@@ -370,10 +370,10 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.redirectUrl!.should.containEql('/password/reset/valid-token');
-      res.redirectUrl!.should.containEql('utm_source=newsletter');
-      res.redirectUrl!.should.containEql('utm_medium=email');
-      res.redirectUrl!.should.containEql('utm_campaign=reset');
+      expect(res.redirectUrl!).toContain('/password/reset/valid-token');
+      expect(res.redirectUrl!).toContain('utm_source=newsletter');
+      expect(res.redirectUrl!).toContain('utm_medium=email');
+      expect(res.redirectUrl!).toContain('utm_campaign=reset');
     });
   });
 
@@ -390,7 +390,7 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('resets the password and logs the user in', async () => {
@@ -414,8 +414,8 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.username!.should.equal(userDoc.username);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.username!).toBe(userDoc.username);
     });
 
     it('returns 400 when login fails after reset', async () => {
@@ -439,7 +439,7 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when saving the reset password fails', async () => {
@@ -467,8 +467,8 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.body.message!.should.equal('Password reset failed.');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message!).toBe('Password reset failed.');
     });
 
     it('rejects mismatched passwords', async () => {
@@ -489,8 +489,8 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.body.message!.should.equal('Passwords do not match.');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message!).toBe('Passwords do not match.');
     });
 
     it('still resets the password when the confirmation email fails', async () => {
@@ -530,8 +530,8 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.username!.should.equal(userDoc.username);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.username!).toBe(userDoc.username);
     });
   });
 
@@ -541,7 +541,7 @@ describe('Password controller unit tests', () => {
       const res = deferredResponse();
       controller.changePassword({ body: {} }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('requires a new password', async () => {
@@ -553,7 +553,7 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('rejects mismatched new passwords', async () => {
@@ -573,8 +573,8 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.body.message!.should.equal('Passwords do not match.');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message!).toBe('Passwords do not match.');
     });
 
     it('rejects a password change after the user has been deleted', async () => {
@@ -595,8 +595,8 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.body.message!.should.equal('Current password is incorrect.');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message!).toBe('Current password is incorrect.');
     });
 
     it('rejects an incorrect current password', async () => {
@@ -620,8 +620,8 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.body.message!.should.equal('Current password is incorrect.');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message!).toBe('Current password is incorrect.');
     });
 
     it('uses error status and default message for password lookup failures', async () => {
@@ -646,8 +646,8 @@ describe('Password controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(418);
-      res.body.message!.should.equal(
+      expect(res.statusCode).toBe(418);
+      expect(res.body.message!).toBe(
         errorService.getErrorMessageByKey('default'),
       );
     });
@@ -673,8 +673,8 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.message!.should.equal('Password changed successfully!');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message!).toBe('Password changed successfully!');
     });
 
     it('does not create a browser session for a mobile password change', async () => {
@@ -703,8 +703,8 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.message!.should.equal('Password changed successfully!');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message!).toBe('Password changed successfully!');
     });
 
     it('returns 400 when login fails after changing the password', async () => {
@@ -728,8 +728,8 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.body.message!.should.equal('login failed');
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message!).toBe('login failed');
     });
 
     it('still succeeds when the password change confirmation email fails', async () => {
@@ -769,8 +769,8 @@ describe('Password controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.message!.should.equal('Password changed successfully!');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message!).toBe('Password changed successfully!');
     });
   });
 });
@@ -1018,7 +1018,7 @@ describe('Password controller direct unit tests', () => {
     ] as const) {
       it(`answers ${status} for ${label}`, async () => {
         const res = await run(await loadController(), 'forgot', { body });
-        res.statusCode.should.equal(status);
+        expect(res.statusCode).toBe(status);
       });
     }
 
@@ -1029,15 +1029,17 @@ describe('Password controller direct unit tests', () => {
           finishTokenGeneration = cb;
         },
       });
-      (
-        await run(controller, 'forgot', {
-          body: { username: 'person@example.test' },
-        })
-      ).statusCode.should.equal(200);
+      expect(
+        (
+          await run(controller, 'forgot', {
+            body: { username: 'person@example.test' },
+          })
+        ).statusCode,
+      ).toBe(200);
       await new Promise(resolve => setImmediate(resolve));
       finishTokenGeneration(new Error('private token error'));
       await calls.statRecorded;
-      calls.lookups.should.deepEqual([]);
+      expect(calls.lookups).toEqual([]);
     });
 
     const forgotCases: Array<[string, LoadOptions, string, string?]> = [
@@ -1077,19 +1079,19 @@ describe('Password controller direct unit tests', () => {
         const res = await run(controller, 'forgot', {
           body: { username: 'Person@Example.test' },
         });
-        res.statusCode.should.equal(200);
+        expect(res.statusCode).toBe(200);
         await calls.statRecorded;
-        calls.stats.should.deepEqual([
+        expect(calls.stats).toEqual([
           {
             namespace: 'passwordReset',
             counts: { count: 1 },
             tags: { status },
           },
         ]);
-        calls.logs.should.deepEqual(logMessage ? [['error', logMessage]] : []);
+        expect(calls.logs).toEqual(logMessage ? [['error', logMessage]] : []);
         if (status !== 'failed:tokenGeneration') {
           const handle = 'person@example.test';
-          calls.lookups.should.deepEqual([
+          expect(calls.lookups).toEqual([
             [
               { $or: [{ username: handle }, { email: handle }] },
               '-salt -password',
@@ -1122,18 +1124,18 @@ describe('Password controller direct unit tests', () => {
           logout: callback =>
             callback(logoutFails ? new Error('logout failed') : null),
         });
-        res.statusCode.should.equal(logoutFails ? 400 : 200);
-        res.body!.should.deepEqual(
+        expect(res.statusCode).toBe(logoutFails ? 400 : 200);
+        expect(res.body!).toEqual(
           logoutFails
             ? { message: 'Password reset failed.' }
             : { mfaRequired: true },
         );
-        calls.confirmations.should.deepEqual(
+        expect(calls.confirmations).toEqual(
           logoutFails
             ? []
             : [{ displayName: user.displayName, email: user.email }],
         );
-        calls.logs.should.deepEqual(
+        expect(calls.logs).toEqual(
           emailFails
             ? [['error', 'Password reset confirmation email delivery failed.']]
             : [],
@@ -1147,9 +1149,9 @@ describe('Password controller direct unit tests', () => {
         ...resetRequest(),
         body: { newPassword: 'short', verifyPassword: 'short' },
       });
-      res.statusCode.should.equal(400);
-      res.body!.should.deepEqual({ message: 'Password reset failed.' });
-      (user.lastPasswordUpdate === undefined).should.be.true();
+      expect(res.statusCode).toBe(400);
+      expect(res.body!).toEqual({ message: 'Password reset failed.' });
+      expect(user.lastPasswordUpdate === undefined).toBe(true);
     });
 
     it('returns the reset failure response when login fails after the atomic update', async () => {
@@ -1159,16 +1161,16 @@ describe('Password controller direct unit tests', () => {
         'reset',
         resetRequest(new Error('login failed')),
       );
-      res.statusCode.should.equal(400);
-      res.body!.should.deepEqual({ message: 'Password reset failed.' });
-      calls.logs.should.deepEqual([
+      expect(res.statusCode).toBe(400);
+      expect(res.body!).toEqual({ message: 'Password reset failed.' });
+      expect(calls.logs).toEqual([
         ['error', 'Authenticating user after password reset failed.'],
       ]);
       const { update, options } = user.lastPasswordUpdate!;
-      update.$set!.password!.should.match(/^\$scrypt\$/);
-      update.$unset!.should.have.property('salt', 1);
-      update.$inc!.should.deepEqual({ authVersion: 1 });
-      options.should.deepEqual(updateOptions);
+      expect(update.$set!.password!).toMatch(/^\$scrypt\$/);
+      expect(update.$unset!).toHaveProperty('salt', 1);
+      expect(update.$inc!).toEqual({ authVersion: 1 });
+      expect(options).toEqual(updateOptions);
     });
 
     for (const confirmEmailError of [undefined, new Error('confirm failed')]) {
@@ -1179,12 +1181,12 @@ describe('Password controller direct unit tests', () => {
           'reset',
           resetRequest(),
         );
-        res.statusCode.should.equal(200);
-        res.body!.should.equal(user);
-        calls.confirmations.should.deepEqual([
+        expect(res.statusCode).toBe(200);
+        expect(res.body!).toBe(user);
+        expect(calls.confirmations).toEqual([
           { displayName: 'Direct User', email: 'direct@example.test' },
         ]);
-        calls.logs.should.deepEqual(
+        expect(calls.logs).toEqual(
           confirmEmailError
             ? [['error', 'Password reset confirmation email delivery failed.']]
             : [],
@@ -1221,11 +1223,11 @@ describe('Password controller direct unit tests', () => {
             },
           });
           const res = await run(controller, method, request);
-          res.statusCode.should.equal(status);
-          res.body!.message!.should.equal(
+          expect(res.statusCode).toBe(status);
+          expect(res.body!.message!).toBe(
             method === 'reset' ? 'Password reset failed.' : error.message,
           );
-          calls.logs.should.deepEqual(logs);
+          expect(calls.logs).toEqual(logs);
         });
       }
     }
@@ -1237,8 +1239,8 @@ describe('Password controller direct unit tests', () => {
         }),
       });
       const res = await run(controller, 'reset', resetRequest());
-      res.statusCode.should.equal(503);
-      res.body!.message!.should.equal('Password reset failed.');
+      expect(res.statusCode).toBe(503);
+      expect(res.body!.message!).toBe('Password reset failed.');
     });
   });
 
@@ -1254,11 +1256,11 @@ describe('Password controller direct unit tests', () => {
         const res = await run(controller, 'changePassword', {
           ...req,
           login(user, callback) {
-            should(user.$locals?.mfaVerified).equal(verified === true);
+            expect(user.$locals?.mfaVerified).toBe(verified === true);
             callback();
           },
         });
-        res.statusCode.should.equal(200);
+        expect(res.statusCode).toBe(200);
       });
     }
 
@@ -1266,8 +1268,8 @@ describe('Password controller direct unit tests', () => {
       const res = await run(await loadController(), 'changePassword', {
         body: {},
       });
-      res.statusCode.should.equal(403);
-      res.body!.should.deepEqual({ message: 'Forbidden.' });
+      expect(res.statusCode).toBe(403);
+      expect(res.body!).toEqual({ message: 'Forbidden.' });
     });
 
     const failures: Array<[string, LoadOptions, PasswordRequest, string]> = [
@@ -1306,8 +1308,8 @@ describe('Password controller direct unit tests', () => {
           'changePassword',
           request,
         );
-        res.statusCode.should.equal(400);
-        res.body!.message!.should.equal(message);
+        expect(res.statusCode).toBe(400);
+        expect(res.body!.message!).toBe(message);
       });
     }
 
@@ -1344,22 +1346,22 @@ describe('Password controller direct unit tests', () => {
           'changePassword',
           changeRequest(),
         );
-        res.statusCode.should.equal(200);
-        res.body!.message!.should.equal('Password changed successfully!');
-        calls.activities.should.deepEqual([
+        expect(res.statusCode).toBe(200);
+        expect(res.body!.message!).toBe('Password changed successfully!');
+        expect(calls.activities).toEqual([
           { userId: 'fictional-user-id', eventType: 'password_changed' },
         ]);
         const { query, update, options } = user.lastPasswordUpdate!;
-        query.should.deepEqual({
+        expect(query).toEqual({
           _id: 'fictional-user-id',
           password: 'oldpassword1',
           ...filter,
         });
-        options.should.deepEqual(updateOptions);
-        update.$set!.password!.should.match(/^\$scrypt\$/);
-        update.$unset!.should.deepEqual({ salt: 1 });
-        update.$inc!.should.deepEqual({ authVersion: 1 });
-        calls.logs.should.deepEqual(
+        expect(options).toEqual(updateOptions);
+        expect(update.$set!.password!).toMatch(/^\$scrypt\$/);
+        expect(update.$unset!).toEqual({ salt: 1 });
+        expect(update.$inc!).toEqual({ authVersion: 1 });
+        expect(calls.logs).toEqual(
           confirmEmailError
             ? [['error', 'Password change confirmation email delivery failed.']]
             : [],
@@ -1376,9 +1378,9 @@ describe('Password controller direct unit tests', () => {
         logout: callback => callback(new Error('logout failed')),
       });
 
-      res.statusCode.should.equal(400);
-      res.body!.should.deepEqual({ message: 'Password reset failed.' });
-      calls.confirmations.should.deepEqual([]);
+      expect(res.statusCode).toBe(400);
+      expect(res.body!).toEqual({ message: 'Password reset failed.' });
+      expect(calls.confirmations).toEqual([]);
     });
   });
 });

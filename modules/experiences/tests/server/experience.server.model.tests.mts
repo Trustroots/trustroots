@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   ExperienceModel,
   ExperienceRecord,
@@ -5,7 +6,6 @@ import type {
   UserModel,
   UserRecord,
 } from '../../../../testutils/server/model-contracts.mts';
-import should from 'should';
 import mongoose from 'mongoose';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 const User = mongoose.model<UserRecord, UserModel>('User');
@@ -52,8 +52,8 @@ describe('Experience Model Unit Tests', () => {
         recommend: 'yes',
       });
 
-      await should(experience1.save()).be.resolved();
-      await should(experience2.save()).be.resolved();
+      await expect(experience1.save()).resolves.toBeDefined();
+      await expect(experience2.save()).resolves.toBeDefined();
     });
 
     it('save multiple experiences from one user to different users without problems', async () => {
@@ -79,8 +79,8 @@ describe('Experience Model Unit Tests', () => {
         recommend: 'yes',
       });
 
-      await should(experience1.save()).be.resolved();
-      await should(experience2.save()).be.resolved();
+      await expect(experience1.save()).resolves.toBeDefined();
+      await expect(experience2.save()).resolves.toBeDefined();
     });
 
     it("show error when saving invalid values of 'met', 'recommend', 'guest', 'host'", async () => {
@@ -95,8 +95,7 @@ describe('Experience Model Unit Tests', () => {
         recommend: 'bar',
       });
 
-      const err = await should(experience.save()).be.rejected();
-      should(err).match({
+      await expect(experience.save()).rejects.toMatchObject({
         errors: {
           'interactions.met': { value: 'foo', kind: 'Boolean' },
           'interactions.guest': { value: 'foolme', kind: 'Boolean' },
@@ -130,16 +129,15 @@ describe('Experience Model Unit Tests', () => {
       });
 
       // the first experience should be successfully saved
-      await should(experience1.save()).be.resolved();
+      await expect(experience1.save()).resolves.toBeDefined();
 
       // the second experience should fail with unique error
-      const err = await should(experience2.save()).be.rejected();
-      should(err)
-        .have.property('errors')
-        .match({
+      await expect(experience2.save()).rejects.toMatchObject({
+        errors: {
           userFrom: { kind: 'unique' },
           userTo: { kind: 'unique' },
-        });
+        },
+      });
     });
   });
 });

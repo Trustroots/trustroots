@@ -1,11 +1,9 @@
+import { expect } from 'vitest';
 import paginationService from './../../../server/services/pagination.server.service.mts';
 import config from './../../../../../config/config.mts';
-import should from 'should';
 import express from 'express';
 import request from 'supertest';
 import imported5 from 'qs';
-
-void should;
 
 /**
  * Minimal Express-like response mock supporting the subset of methods used
@@ -78,20 +76,20 @@ describe('Service: pagination', function () {
       const res = await request(app)
         .get('/items' + query)
         .expect(200);
-      res.body.should.deepEqual({ query: { page, limit }, skip, offset: skip });
-      if (page === 5) should(res.headers.link).be.undefined();
-      else res.headers.link.should.containEql(`page=${page + 1}`);
+      expect(res.body).toEqual({ query: { page, limit }, skip, offset: skip });
+      if (page === 5) expect(res.headers.link).toBeUndefined();
+      else expect(res.headers.link).toContain(`page=${page + 1}`);
     }
     const res = await request(app)
       .get('/items?page=2&limit=10&filter[tag][]=one&filter[tag][]=two')
       .expect(200);
-    res.headers.link.should.equal(
+    expect(res.headers.link).toBe(
       '</items?page=3&limit=10&filter%5Btag%5D%5B0%5D=one&filter%5Btag%5D%5B1%5D=two>; rel="next"',
     );
   });
 
   it('exports the link helper', function () {
-    paginationService.setLinkHeader.should.be.a.Function();
+    expect(paginationService.setLinkHeader).toBeTypeOf('function');
   });
 
   describe('setLinkHeader', function () {
@@ -106,7 +104,7 @@ describe('Service: pagination', function () {
           res as unknown as import('express').Response,
           2,
         );
-        res.linksSet!.next.should.startWith('http://');
+        expect(res.linksSet!.next.startsWith('http://')).toBe(true);
       } finally {
         config.https = originalHttps;
       }

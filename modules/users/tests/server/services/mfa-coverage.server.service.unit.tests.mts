@@ -1,6 +1,6 @@
+import { expect } from 'vitest';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import should from 'should';
 import sinon from 'sinon';
 
 const require = createRequire(import.meta.url);
@@ -44,26 +44,28 @@ describe('Service: authenticator MFA security branches', function () {
       );
 
       const [selector, changes] = update.firstCall.args;
-      selector.should.deepEqual({ _id: 'fictional-user-id' });
-      changes.$set.mfaPendingLastTotpCounter.should.equal(-1);
+      expect(selector).toEqual({ _id: 'fictional-user-id' });
+      expect(changes.$set.mfaPendingLastTotpCounter).toBe(-1);
       const secret = result.provisioningUri.match(/secret=([^&]+)/u);
       assert.ok(secret);
       const provisioningSecret = decodeURIComponent(secret[1]);
-      changes.$set.mfaPendingSecretEncrypted.should.not.equal(
+      expect(changes.$set.mfaPendingSecretEncrypted).not.toBe(
         provisioningSecret,
       );
-      result.expires
-        .getTime()
-        .should.be.greaterThanOrEqual(before + 10 * 60 * 1000);
-      result.expires
-        .getTime()
-        .should.be.lessThanOrEqual(Date.now() + 10 * 60 * 1000);
-      result.provisioningUri.should.startWith(
-        'otpauth://totp/Trustroots%3Asample_member?',
+      expect(result.expires.getTime()).toBeGreaterThanOrEqual(
+        before + 10 * 60 * 1000,
       );
-      mfaService
-        .decryptSecret(changes.$set.mfaPendingSecretEncrypted)
-        .should.equal(provisioningSecret);
+      expect(result.expires.getTime()).toBeLessThanOrEqual(
+        Date.now() + 10 * 60 * 1000,
+      );
+      expect(
+        result.provisioningUri.startsWith(
+          'otpauth://totp/Trustroots%3Asample_member?',
+        ),
+      ).toBe(true);
+      expect(
+        mfaService.decryptSecret(changes.$set.mfaPendingSecretEncrypted),
+      ).toBe(provisioningSecret);
     });
   });
 
@@ -79,21 +81,21 @@ describe('Service: authenticator MFA security branches', function () {
       );
       const update = sinon.stub(User, 'findOneAndUpdate');
 
-      should(
+      expect(
         await mfaService.activateEnrollment(
           'fictional-user-id',
           RFC_TOTP_CODE,
           TEST_TIME,
         ),
-      ).equal(null);
-      should(
+      ).toBe(null);
+      expect(
         await mfaService.activateEnrollment(
           'fictional-user-id',
           RFC_TOTP_CODE,
           TEST_TIME,
         ),
-      ).equal(null);
-      update.called.should.be.false();
+      ).toBe(null);
+      expect(update.called).toBe(false);
     });
 
     it('atomically activates only the pending secret and unused TOTP counter', async function () {
@@ -116,20 +118,20 @@ describe('Service: authenticator MFA security branches', function () {
       );
 
       const [selector, changes, options] = update.firstCall.args;
-      selector.mfaPendingSecretEncrypted.should.equal(encrypted);
-      selector.mfaPendingSecretExpires.$gt.getTime().should.equal(TEST_TIME);
-      selector.mfaPendingLastTotpCounter.$lt.should.equal(1);
-      selector.mfaEnabled.$ne.should.equal(true);
-      changes.$set.mfaSecretEncrypted.should.equal(encrypted);
-      changes.$set.mfaLastTotpCounter.should.equal(1);
-      changes.$set.mfaRecoveryCodeHashes.should.have.length(10);
-      changes.$unset.mfaPendingSecretEncrypted.should.equal(1);
-      changes.$inc.authVersion.should.equal(1);
-      options.new.should.be.true();
+      expect(selector.mfaPendingSecretEncrypted).toBe(encrypted);
+      expect(selector.mfaPendingSecretExpires.$gt.getTime()).toBe(TEST_TIME);
+      expect(selector.mfaPendingLastTotpCounter.$lt).toBe(1);
+      expect(selector.mfaEnabled.$ne).toBe(true);
+      expect(changes.$set.mfaSecretEncrypted).toBe(encrypted);
+      expect(changes.$set.mfaLastTotpCounter).toBe(1);
+      expect(changes.$set.mfaRecoveryCodeHashes).toHaveLength(10);
+      expect(changes.$unset.mfaPendingSecretEncrypted).toBe(1);
+      expect(changes.$inc.authVersion).toBe(1);
+      expect(options.new).toBe(true);
       assert.ok(result);
-      result.user.should.equal(activated);
-      result.codes.should.have.length(10);
-      result.codes.forEach(code => code.should.match(/^[A-F0-9]{16}$/u));
+      expect(result.user).toBe(activated);
+      expect(result.codes).toHaveLength(10);
+      result.codes.forEach(code => expect(code).toMatch(/^[A-F0-9]{16}$/u));
     });
 
     it('rejects invalid TOTP without attempting activation', async function () {
@@ -141,14 +143,14 @@ describe('Service: authenticator MFA security branches', function () {
       );
       const update = sinon.stub(User, 'findOneAndUpdate');
 
-      should(
+      expect(
         await mfaService.activateEnrollment(
           'fictional-user-id',
           '123',
           TEST_TIME,
         ),
-      ).equal(null);
-      update.called.should.be.false();
+      ).toBe(null);
+      expect(update.called).toBe(false);
     });
 
     it('rejects concurrent activation after the pending secret changes', async function () {
@@ -160,13 +162,13 @@ describe('Service: authenticator MFA security branches', function () {
       );
       sinon.stub(User, 'findOneAndUpdate').returns(queryReturning(null));
 
-      should(
+      expect(
         await mfaService.activateEnrollment(
           'fictional-user-id',
           RFC_TOTP_CODE,
           TEST_TIME,
         ),
-      ).equal(null);
+      ).toBe(null);
     });
   });
 
@@ -183,23 +185,23 @@ describe('Service: authenticator MFA security branches', function () {
       );
       const update = sinon.stub(User, 'findOneAndUpdate');
 
-      should(
+      expect(
         await mfaService.verifyAndConsume(
           'fictional-user-id',
           RFC_TOTP_CODE,
           TEST_TIME,
           5,
         ),
-      ).equal(null);
-      should(
+      ).toBe(null);
+      expect(
         await mfaService.verifyAndConsume(
           'fictional-user-id',
           RFC_TOTP_CODE,
           TEST_TIME,
           4,
         ),
-      ).equal(null);
-      update.called.should.be.false();
+      ).toBe(null);
+      expect(update.called).toBe(false);
     });
 
     it('consumes a valid TOTP with a CAS on secret, role, auth version, and counter', async function () {
@@ -224,11 +226,11 @@ describe('Service: authenticator MFA security branches', function () {
       );
 
       const [selector, changes] = update.firstCall.args;
-      selector.mfaSecretEncrypted.should.equal(encrypted);
-      selector.roles.$nin.should.containEql('suspended');
-      selector.authVersion.should.equal(8);
-      selector.mfaLastTotpCounter.$lt.should.equal(1);
-      changes.$set.mfaLastTotpCounter.should.equal(1);
+      expect(selector.mfaSecretEncrypted).toBe(encrypted);
+      expect(selector.roles.$nin).toContain('suspended');
+      expect(selector.authVersion).toBe(8);
+      expect(selector.mfaLastTotpCounter.$lt).toBe(1);
+      expect(changes.$set.mfaLastTotpCounter).toBe(1);
       assert.deepEqual(result, {
         user: updated,
         recovery: false,
@@ -256,7 +258,7 @@ describe('Service: authenticator MFA security branches', function () {
         0,
       );
 
-      update.firstCall.args[0].authVersion.should.equal(0);
+      expect(update.firstCall.args[0].authVersion).toBe(0);
       assert.deepEqual(result, {
         user: updated,
         recovery: false,
@@ -277,16 +279,16 @@ describe('Service: authenticator MFA security branches', function () {
         .stub(User, 'findOneAndUpdate')
         .returns(queryReturning(null));
 
-      should(
+      expect(
         await mfaService.verifyAndConsume(
           'fictional-user-id',
           RFC_TOTP_CODE,
           TEST_TIME,
           2,
         ),
-      ).equal(null);
-      update.firstCall.args[0].roles.$nin.should.containEql('suspended');
-      update.firstCall.args[0].mfaLastTotpCounter.$lt.should.equal(1);
+      ).toBe(null);
+      expect(update.firstCall.args[0].roles.$nin).toContain('suspended');
+      expect(update.firstCall.args[0].mfaLastTotpCounter.$lt).toBe(1);
     });
 
     it('rejects malformed recovery codes without querying for consumption', async function () {
@@ -299,15 +301,15 @@ describe('Service: authenticator MFA security branches', function () {
       );
       const update = sinon.stub(User, 'findOneAndUpdate');
 
-      should(
+      expect(
         await mfaService.verifyAndConsume(
           'fictional-user-id',
           'not-a-code',
           TEST_TIME,
           2,
         ),
-      ).equal(null);
-      update.called.should.be.false();
+      ).toBe(null);
+      expect(update.called).toBe(false);
     });
 
     it('consumes a recovery code once using its normalised hash and CAS predicates', async function () {
@@ -333,13 +335,13 @@ describe('Service: authenticator MFA security branches', function () {
       );
 
       const [selector, changes] = update.firstCall.args;
-      selector.mfaSecretEncrypted.should.equal(encrypted);
-      selector.mfaRecoveryCodeHashes.should.equal(
+      expect(selector.mfaSecretEncrypted).toBe(encrypted);
+      expect(selector.mfaRecoveryCodeHashes).toBe(
         mfaService.hashRecoveryCode(recoveryCode),
       );
-      selector.roles.$nin.should.containEql('suspended');
-      selector.authVersion.should.equal(6);
-      changes.$pull.mfaRecoveryCodeHashes.should.equal(
+      expect(selector.roles.$nin).toContain('suspended');
+      expect(selector.authVersion).toBe(6);
+      expect(changes.$pull.mfaRecoveryCodeHashes).toBe(
         mfaService.hashRecoveryCode(recoveryCode),
       );
       assert.deepEqual(result, {
@@ -359,14 +361,14 @@ describe('Service: authenticator MFA security branches', function () {
       );
       sinon.stub(User, 'findOneAndUpdate').returns(queryReturning(null));
 
-      should(
+      expect(
         await mfaService.verifyAndConsume(
           'fictional-user-id',
           '1234ABCD5678EF90',
           TEST_TIME,
           6,
         ),
-      ).equal(null);
+      ).toBe(null);
     });
 
     it('rejects malformed encrypted secrets instead of authenticating', async function () {
@@ -378,9 +380,14 @@ describe('Service: authenticator MFA security branches', function () {
         }),
       );
 
-      await mfaService
-        .verifyAndConsume('fictional-user-id', RFC_TOTP_CODE, TEST_TIME, 6)
-        .should.be.rejected();
+      await expect(
+        mfaService.verifyAndConsume(
+          'fictional-user-id',
+          RFC_TOTP_CODE,
+          TEST_TIME,
+          6,
+        ),
+      ).rejects.toBeDefined();
     });
   });
 
@@ -398,57 +405,61 @@ describe('Service: authenticator MFA security branches', function () {
         .stub(PasskeyCeremony, 'deleteMany')
         .resolves({ deletedCount: 0 });
 
-      should(await mfaService.removeMfa('fictional-user-id', undefined)).equal(
+      expect(await mfaService.removeMfa('fictional-user-id', undefined)).toBe(
         null,
       );
-      update.called.should.be.false();
+      expect(update.called).toBe(false);
 
       const encrypted = mfaService.encryptSecret(RFC_TOTP_SECRET);
       const result = await mfaService.removeMfa('fictional-user-id', encrypted);
       const [selector, changes] = update.firstCall.args;
-      selector.should.deepEqual({
+      expect(selector).toEqual({
         _id: 'fictional-user-id',
         mfaEnabled: true,
         mfaSecretEncrypted: encrypted,
       });
-      changes.$set.mfaEnabled.should.be.false();
-      changes.$set.mfaRecoveryCodeHashes.should.deepEqual([]);
-      changes.$unset.mfaSecretEncrypted.should.equal(1);
-      changes.$inc.authVersion.should.equal(1);
+      expect(changes.$set.mfaEnabled).toBe(false);
+      expect(changes.$set.mfaRecoveryCodeHashes).toEqual([]);
+      expect(changes.$unset.mfaSecretEncrypted).toBe(1);
+      expect(changes.$inc.authVersion).toBe(1);
       assert.equal(result?.mfaEnabled, false);
-      deletePasskeys
-        .calledOnceWithExactly({
+      expect(
+        deletePasskeys.calledOnceWithExactly({
           user: 'fictional-user-id',
-        })
-        .should.be.true();
-      deleteCeremonies
-        .calledOnceWithExactly({
+        }),
+      ).toBe(true);
+      expect(
+        deleteCeremonies.calledOnceWithExactly({
           user: 'fictional-user-id',
-        })
-        .should.be.true();
+        }),
+      ).toBe(true);
     });
 
     it('returns null when the secret changed before the atomic disable', async function () {
       sinon.stub(User, 'findOneAndUpdate').returns(queryReturning(null));
       const deletePasskeys = sinon.stub(MemberPasskey, 'deleteMany');
 
-      should(
+      expect(
         await mfaService.removeMfa(
           'fictional-user-id',
           mfaService.encryptSecret(RFC_TOTP_SECRET),
         ),
-      ).equal(null);
-      deletePasskeys.called.should.be.false();
+      ).toBe(null);
+      expect(deletePasskeys.called).toBe(false);
     });
   });
 
   it('recognises privileged roles without treating ordinary or suspended roles as privileged', function () {
-    mfaService.isPrivileged({ roles: ['user', 'admin'] }).should.be.true();
-    mfaService.isPrivileged({ roles: ['user', 'moderator'] }).should.be.false();
-    mfaService
-      .isPrivileged({ roles: ['user', 'welcome-team'] })
-      .should.be.false();
-    mfaService.isPrivileged({ roles: ['user', 'suspended'] }).should.be.false();
-    mfaService.isPrivileged(null).should.be.false();
+    expect(mfaService.isPrivileged({ roles: ['user', 'admin'] })).toBe(true);
+    expect(mfaService.isPrivileged({ roles: ['user', 'moderator'] })).toBe(
+      false,
+    );
+    expect(mfaService.isPrivileged({ roles: ['user', 'welcome-team'] })).toBe(
+      false,
+    );
+    expect(mfaService.isPrivileged({ roles: ['user', 'suspended'] })).toBe(
+      false,
+    );
+    expect(mfaService.isPrivileged(null)).toBe(false);
   });
 });
