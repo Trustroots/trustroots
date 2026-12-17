@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   Credentials,
   OfferDocument,
@@ -308,6 +309,70 @@ describe('Offer CRUD tests', function () {
     await offer3.save();
   });
   afterEach(utils.clearDatabase);
+  describe('Circle visibility on direct reads', function () {
+    beforeEach(async function () {
+      offer2.showOnlyInMyCircles = true;
+      await offer2.save();
+    });
+
+    it('loads only circle IDs and only for restricted offers of another member', async function () {
+      await signIn(credentials2);
+      const { vi } = await import('vitest');
+      const lookup = vi.spyOn(User, 'findById');
+      try {
+        await agent.get('/api/offers-by/' + user2Id).expect(200);
+        await agent.get('/api/offers-by/' + user3Id).expect(200);
+        expect(lookup).not.toHaveBeenCalled();
+        offer3.showOnlyInMyCircles = true;
+        await offer3.save();
+        await agent.get('/api/offers-by/' + user3Id).expect(404);
+        expect(lookup).toHaveBeenCalledTimes(1);
+        expect(lookup.mock.results[0].value.projection()).toEqual({
+          'member.tribe': 1,
+        });
+      } finally {
+        lookup.mockRestore();
+      }
+    });
+
+    it('returns 404 on both routes when circles do not overlap', async function () {
+      user1.member = [{ tribe: tribe1Id, since: new Date() }];
+      await user1.save();
+      await signIn(credentials);
+      await agent.get('/api/offers/' + offer2Id).expect(404);
+      await agent.get('/api/offers-by/' + user2Id).expect(404);
+    });
+
+    it('returns the offer on both routes when any circle overlaps', async function () {
+      user1.member = [
+        { tribe: tribe1Id, since: new Date() },
+        { tribe: tribe2Id, since: new Date() },
+      ];
+      await user1.save();
+      await signIn(credentials);
+      const single = await agent.get('/api/offers/' + offer2Id).expect(200);
+      expect(single.body._id).toBe(offer2Id.toString());
+      const list = await agent.get('/api/offers-by/' + user2Id).expect(200);
+      expect(list.body[0]._id).toBe(offer2Id.toString());
+    });
+
+    it('lists only unrestricted offers for a viewer without circles', async function () {
+      const meet = await new Offer(meetOfferPayload({ user: user2Id })).save();
+      await signIn(credentials);
+      const list = await agent.get('/api/offers-by/' + user2Id).expect(200);
+      expect(list.body).toHaveLength(1);
+      expect(list.body[0]._id).toBe(meet._id.toString());
+      await agent.get('/api/offers-by/' + user2Id + '?types=host').expect(404);
+    });
+
+    it('keeps both reads available to an owner who left all circles', async function () {
+      user2.member = [];
+      await user2.save();
+      await signIn(credentials2);
+      await agent.get('/api/offers/' + offer2Id).expect(200);
+      await agent.get('/api/offers-by/' + user2Id).expect(200);
+    });
+  });
   describe('Read offer by offer id:', function () {
     it('should be able to read offers of other users by offer id when authenticated', function (done) {
       agent
