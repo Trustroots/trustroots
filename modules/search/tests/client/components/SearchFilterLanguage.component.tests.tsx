@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import '@/config/client/i18n';
+import { AuthProvider } from '@/modules/core/client/react-app/auth';
 import SearchFilterLanguage from '@/modules/search/client/components/SearchFilterLanguage.component';
 import type LanguageSelect from '@/modules/core/client/components/LanguageSelect';
 
@@ -44,12 +45,14 @@ describe('<SearchFilterLanguage />', () => {
         onChangeLanguages={onChangeLanguages}
         preSelectedLanguages={['en', 'fr']}
       />,
+      { wrapper: AuthProvider },
     );
 
     expect(
       screen.getByRole('heading', { name: 'Spoken languages' }),
     ).toHaveAttribute('id', 'filter-languages');
 
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     const filter = screen.getByRole('button', { name: 'Spoken languages' });
     expect(filter).toHaveAttribute('data-selected', 'en,fr');
     expect(filter).toHaveAttribute('data-exclude-deprecated', 'false');
@@ -61,5 +64,32 @@ describe('<SearchFilterLanguage />', () => {
     fireEvent.click(filter);
 
     expect(onChangeLanguages).toHaveBeenCalledWith(['es', 'de']);
+  });
+
+  it('selects and clears profile languages and follows manual edits', () => {
+    const onChangeLanguages = vi.fn();
+    const picker = (selected: string[]) => (
+      <AuthProvider initialUser={{ languages: ['ita', 'srp'] }}>
+        <SearchFilterLanguage
+          onChangeLanguages={onChangeLanguages}
+          preSelectedLanguages={selected}
+        />
+      </AuthProvider>
+    );
+    const { rerender } = render(picker(['eng', 'ita']));
+    const toggle = screen.getByRole('checkbox', {
+      name: 'Show only members who speak one of my languages',
+    });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(onChangeLanguages).toHaveBeenLastCalledWith(['ita', 'srp']);
+
+    rerender(picker(['srp', 'ita']));
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    expect(onChangeLanguages).toHaveBeenLastCalledWith([]);
+
+    rerender(picker(['ita', 'srp', 'eng']));
+    expect(toggle).not.toBeChecked();
   });
 });

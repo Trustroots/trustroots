@@ -2110,6 +2110,7 @@ const features = [
     },
     requiredScenarios: [
       'Search map loads for a signed-in member.',
+      'Members can select their profile languages and refine the selection.',
       'Location bounding-box query returns seeded offers.',
       'Map search can show only eligible connections with visible offers.',
       'Offer deep-link query resolves the selected offer.',
@@ -2138,6 +2139,10 @@ const features = [
         'place borders and account checkbox spacing survive Bootstrap 5',
       ),
       spec('member.spec.js', 'map offers API returns seeded hosts in Europe'),
+      spec(
+        'offers-and-circles.spec.js',
+        'map search filters by the languages on my profile',
+      ),
       spec(
         'search-map-rendered.spec.js',
         'search map renders with offline style and fixture offers',
