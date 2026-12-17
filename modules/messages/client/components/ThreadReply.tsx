@@ -26,6 +26,7 @@ type ThreadReplyProps = {
     hostingDescriptionAcknowledged?: boolean,
   ) => Promise<unknown>;
   cacheKey?: string;
+  allowHostingDetails?: boolean;
   autoFocus?: boolean;
   hostingContext?: HostingContext | null;
   hostingContextLoading?: boolean;
@@ -37,6 +38,7 @@ type ThreadReplyProps = {
 export default function ThreadReply({
   onSend,
   cacheKey,
+  allowHostingDetails = true,
   autoFocus = false,
   hostingContext = null,
   hostingContextLoading = false,
@@ -265,6 +267,7 @@ export default function ThreadReply({
       onSubmit={event => send(event)}
     >
       <div
+        hidden={!allowHostingDetails}
         className={`hosting-message-options tw:flex-[0_1_auto] tw:min-h-0 tw:overflow-y-auto tw:border tw:border-solid tw:border-(--tr-panel-border) tw:bg-(--tr-panel-bg) tw:px-3 tw:py-2 ${hostingMode ? 'tw:max-h-[57vh] tw:sm:max-h-[45vh]' : 'tw:max-h-[40vh]'}`}
       >
         <label>

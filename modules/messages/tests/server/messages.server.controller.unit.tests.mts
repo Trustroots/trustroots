@@ -3038,6 +3038,10 @@ describe('Messages controller unit tests', () => {
           bodyField<object[]>(page, 'messages')[0],
           'content',
         ).should.containEql('A fictional follow-up.');
+        bodyField<object>(page, 'hostingRequest').should.have.property(
+          'departure',
+          undefined,
+        );
         bodyField<boolean>(page, 'hasUnansweredHostingMessage').should.equal(
           true,
         );
@@ -3056,7 +3060,16 @@ describe('Messages controller unit tests', () => {
           'hasUnansweredHostingMessage',
         ).should.equal(false);
 
-        await Message.create({ ...incoming, created: new Date('2026-10-03') });
+        const datedRequest = {
+          ...incoming,
+          hostingDetails: {
+            guests: 1,
+            arrival: '2026-10-08',
+            departure: '2026-10-10',
+          },
+          created: new Date('2026-10-03'),
+        };
+        await Message.create(datedRequest);
         const tiedPage = await readPage();
         bodyField<boolean>(
           tiedPage,
@@ -3066,6 +3079,26 @@ describe('Messages controller unit tests', () => {
           bodyField<object[]>(tiedPage, 'messages')[0],
           'content',
         ).should.containEql(incoming.content);
+        const reply = { userFrom: viewer._id, userTo: guest._id };
+        await Message.create({
+          ...reply,
+          content: '<p data-hosting="yes">Yes</p>',
+          created: new Date('2026-10-05'),
+        });
+        await Message.create({
+          ...reply,
+          content: 'Welcome!',
+          created: new Date('2026-10-06'),
+        });
+        bodyField<object>(await readPage(), 'hostingRequest').should.deepEqual({
+          departure: '2026-10-10',
+        });
+        await Message.create({
+          ...reply,
+          content: '<p data-hosting="no">No</p>',
+          created: new Date('2026-10-07'),
+        });
+        (await readPage()).should.have.property('hostingRequest', null);
       });
 
       it('returns a bad request if the hosting reply query fails', async () => {

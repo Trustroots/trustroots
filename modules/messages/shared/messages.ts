@@ -25,9 +25,14 @@ export interface HostingDetails {
   departure?: string;
 }
 
+export const hostingDeclinePattern = /^\s*<p data-hosting="no"/;
+
+export type HostingRequest = Pick<HostingDetails, 'departure'> | null;
+
 export interface MessageConversationPage<Message = MessagePayload> {
   messages: Message[];
   hasUnansweredHostingMessage: boolean;
+  hostingRequest: HostingRequest;
 }
 
 export interface MessageHostingContext {

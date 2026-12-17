@@ -37,6 +37,7 @@ import type {
   MessageHostingContext,
   MessageConversationPage,
 } from '../../shared/messages.js';
+import { hostingDeclinePattern } from '../../shared/messages.ts';
 import { parseHostingDetails } from '../services/hosting-details.server.service.mts';
 import type { MessageRecord } from '../models/message.server.model.mts';
 import type { ThreadRecord } from '../models/thread.server.model.mts';
@@ -167,7 +168,10 @@ interface ControllerRequest {
   headers?: Record<string, string | string[] | undefined>;
   ip?: string;
   messages?: object[];
-  hasUnansweredHostingMessage?: boolean;
+  hostingStatus?: Pick<
+    MessageConversationPage,
+    'hasUnansweredHostingMessage' | 'hostingRequest'
+  >;
   method?: string;
   params?: Record<string, string | string[] | undefined>;
 }
@@ -858,11 +862,8 @@ service.thread = function (req, res) {
     req.messages as MessageEndpointRecord[] | undefined,
   );
   const payload = messages.map(prepareMessageResponse);
-  const { hasUnansweredHostingMessage } = req;
   return res.json(
-    hasUnansweredHostingMessage === undefined
-      ? payload
-      : { messages: payload, hasUnansweredHostingMessage },
+    req.hostingStatus ? { messages: payload, ...req.hostingStatus } : payload,
   );
 };
 
@@ -883,6 +884,27 @@ function conversationQuery(
     },
     user,
   );
+}
+
+// A decline clears the request. Acceptance and ordinary messages preserve its dates.
+async function latestHostingRequest(user: MessageUser, otherUserId: string) {
+  const latest = await Message.findOne({
+    $and: [
+      conversationQuery(user, otherUserId),
+      {
+        $or: [
+          { hostingDetails: { $exists: true } },
+          { content: hostingDeclinePattern },
+        ],
+      },
+    ],
+  })
+    .sort({ created: -1, _id: -1 })
+    .select('hostingDetails')
+    .exec();
+  return latest?.hostingDetails
+    ? { departure: latest.hostingDetails.departure }
+    : null;
 }
 
 async function hasUnansweredHostingMessage(
@@ -1007,9 +1029,15 @@ service.threadByUser = function (
         }
         req.messages = data.docs!;
         if (query.includeHostingReplyStatus !== 'true') return next();
-        return hasUnansweredHostingMessage(user, userId).then(
-          hasUnanswered => {
-            req.hasUnansweredHostingMessage = hasUnanswered;
+        return Promise.all([
+          hasUnansweredHostingMessage(user, userId),
+          latestHostingRequest(user, userId),
+        ]).then(
+          ([unanswered, hostingRequest]) => {
+            req.hostingStatus = {
+              hasUnansweredHostingMessage: unanswered,
+              hostingRequest,
+            };
             next();
           },
           error => errorService.sendBadRequest(res, error),

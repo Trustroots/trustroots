@@ -544,8 +544,9 @@ Expired offers and incoming shadow-hidden history SHALL be ignored.
 #### Scenario: Host replies to a request
 
 - **GIVEN** the latest visible hosting request came from the other member
-- **WHEN** the host opens hosting details, even after ordinary follow-up messages
-- **THEN** the requester’s hosting description, reminder and acknowledgement are absent
+- **WHEN** either member opens the web conversation, even after ordinary follow-up messages or an acceptance
+- **THEN** “Add hosting details” is hidden and ordinary messaging remains available
+- **AND** the option returns after an explicit decline or on the local calendar day after departure, even if the request was accepted
 
 #### Scenario: Ordinary contact
 
