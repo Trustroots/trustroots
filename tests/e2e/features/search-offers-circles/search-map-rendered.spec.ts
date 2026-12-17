@@ -628,6 +628,42 @@ test.describe('rendered search map feature coverage', () => {
     await expectCentreHostPinPreservesZoom(page);
   });
 
+  test('grey pins awaiting a reply still open the offer', async ({
+    page,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'search.map', [
+      'Offers awaiting a reply are grey and remain selectable.',
+    ]);
+    await prepareRasterMap(page);
+    await page.route('**/api/offers?**', route =>
+      route.fulfill({
+        json: {
+          type: 'FeatureCollection',
+          features: [
+            {
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: [13.405, 52.52] },
+              properties: {
+                id: '665100000000000000000001',
+                type: 'host',
+                status: 'yes',
+                offer: 'host-yes',
+                awaitingReply: true,
+              },
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto('/search');
+    const surface = page.locator('.search-map-container .leaflet-container');
+    const pin = surface.locator('path.leaflet-interactive');
+    await expect(pin).toHaveAttribute('fill', '#858585');
+    await captureSection(surface, 'map-awaiting-reply');
+    await pin.click();
+    await expect(page).toHaveURL(/offer=665100000000000000000001/);
+  });
+
   test('search map opens offers from Leaflet pins without WebGL', async ({
     page,
   }, testInfo) => {

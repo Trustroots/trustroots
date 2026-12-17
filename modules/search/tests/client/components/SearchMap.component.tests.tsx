@@ -604,6 +604,33 @@ describe('Search', () => {
     expect(onVisibleOffersChange).toHaveBeenLastCalledWith([{ id: 'new' }]);
   });
 
+  it('restores the offer colour when the owner replies', async () => {
+    const host = DATELINE_OFFER_FEATURES[0]!;
+    mockQueryOffers.mockResolvedValue({
+      type: 'FeatureCollection',
+      features: [
+        {
+          ...host,
+          properties: { ...host.properties, awaitingReply: true },
+        },
+      ],
+    });
+    renderSearchMap();
+    flushMapViewport({ latitude: 0, longitude: 180, zoom: 8 });
+    await waitFor(() =>
+      expect(layer('offers').points[0]?.colour).toBe('#858585'),
+    );
+
+    mockQueryOffers.mockResolvedValue({
+      type: 'FeatureCollection',
+      features: [host],
+    });
+    moveEnd();
+    await waitFor(() =>
+      expect(layer('offers').points[0]?.colour).toBe('#409b64'),
+    );
+  });
+
   it('reports only offer pins inside a viewport crossing the dateline', async () => {
     const onVisibleOffersChange = vi.fn();
     const onVisibleMapCountsChange = vi.fn();

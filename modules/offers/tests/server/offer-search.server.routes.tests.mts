@@ -238,6 +238,38 @@ describe('Offer search tests', function () {
     offer1.user = user3Id;
   });
   afterEach(utils.clearDatabase);
+  it('marks only the viewer’s outgoing threads on web map offers', async function () {
+    const threads = mongoose.connection.collection('threads');
+    const { insertedId } = await threads.insertOne({
+      userFrom: user1._id,
+      userTo: user2Id,
+      read: true,
+    });
+    await threads.insertOne({ userFrom: user2Id, userTo: user3Id });
+    await utils.signIn(credentials, agent);
+    const search = async (view: string) => {
+      const response = await agent
+        .get('/api/offers' + testLocations.Europe.queryBoundingBox)
+        .query({ view })
+        .expect(200);
+      const features = response.body.features as OfferFeature[];
+      const properties = (id: string) =>
+        features.find(feature => feature.properties.id === id)?.properties;
+      return [properties(offer2Id.toString()), properties(offer3Id.toString())];
+    };
+
+    const [contacted, other] = await search('map');
+    should(contacted).have.property('awaitingReply', true);
+    should(other).not.have.property('awaitingReply');
+    should((await search('legacy'))[0]).not.have.property('awaitingReply');
+
+    await threads.updateOne(
+      { _id: insertedId },
+      { $set: { userFrom: user2Id, userTo: user1._id, read: false } },
+    );
+    should((await search('map'))[0]).not.have.property('awaitingReply');
+  });
+
   it('uses the same connection policy in web and mobile offer search', async function () {
     await mongoose.connection.collection('experiences').insertOne({
       userFrom: user1._id,
