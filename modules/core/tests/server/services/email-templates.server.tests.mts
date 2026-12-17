@@ -246,7 +246,9 @@ function content(html: string, full = false) {
   return body.replace(/></g, '>\n<').replaceAll('\r', '\\r');
 }
 
-describe('Email templates', function () {
+// Keep the normal server timeout for rendering and reading snapshots, even
+// when Stryker shortens the default for stalled request handlers.
+describe('Email templates', { timeout: 10000 }, function () {
   let sent: Rendered[];
 
   beforeEach(function () {
