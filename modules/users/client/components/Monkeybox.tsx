@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 // Internal dependencies
 import MemberIdentity from './MemberIdentity';
+import MemberSummaryHeading from './MemberSummaryHeading';
 import LanguageList from './LanguageList';
 import TribesInCommon from './TribesInCommon.component';
 import type { UserProfile, TribeMembership } from '../types';
@@ -28,7 +29,7 @@ export default function Monkeybox({
   };
   const locationLiving = user.locationLiving?.trim();
   return (
-    <div className="monkeybox panel panel-default">
+    <div className="monkeybox panel panel-default tw:mb-0 tw:text-start">
       <div className="panel-body">
         <MemberIdentity
           user={user}
@@ -43,15 +44,17 @@ export default function Monkeybox({
         )}
         {children}
         <TribesInCommon
-          className="monkeybox-section"
+          className="tw:mt-3"
           memberships={user.member}
           memberIds={otherUser.memberIds}
         />
         {user.languages.length > 0 && (
-          <div className="monkeybox-section">
-            <h4>{t('Languages')}</h4>
+          <div className="tw:mt-3">
+            <MemberSummaryHeading icon="icon-globe">
+              {t('Languages')}
+            </MemberSummaryHeading>
             <LanguageList
-              className="list-unstyled"
+              summary
               languages={user.languages}
               languageLevels={user.languageLevels}
             />

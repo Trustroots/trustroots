@@ -301,10 +301,9 @@ test.describe('seeded message flows', () => {
       hasText: 'Awaiting their confirmation',
     });
     await expect(waiting).toBeVisible();
-    await expect(waiting.locator('img')).toHaveAttribute(
-      'src',
-      '/img/icons/meeting-handshake.svg',
-    );
+    await expect(
+      page.getByRole('region', { name: 'Meeting status' }).locator('img'),
+    ).toHaveCount(1);
     await captureSection(
       page.getByRole('region', { name: 'Meeting status' }),
       'conversation-meeting-waiting',

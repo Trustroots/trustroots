@@ -70,12 +70,12 @@ export default function MeetingCheckbox({
 
   if (error === 'unavailable') return null;
   const controls = (
-    <div>
-      <label className="tw:m-0 tw:flex tw:min-h-11 tw:cursor-pointer tw:items-center tw:gap-2 tw:rounded-md tw:px-2 tw:hover:bg-brand-primary/10 tw:focus-within:outline-2 tw:focus-within:outline-brand-primary">
-        <span className="tw:grid tw:size-8 tw:shrink-0 tw:place-items-center tw:rounded-full tw:bg-[#dff8ef]">
-          <MeetingHandshakeIcon />
+    <div className="tw:grid tw:gap-2 tw:text-start tw:wrap-anywhere">
+      <label className="tw:m-0 tw:flex tw:min-h-8 tw:cursor-pointer tw:items-center tw:gap-2 tw:rounded-md tw:text-text tw:hover:bg-brand-primary/10 tw:focus-within:outline-2 tw:focus-within:outline-brand-primary">
+        {!status?.metInRealLife && <MeetingHandshakeIcon />}
+        <span className="tw:grow tw:text-[14px] tw:font-semibold">
+          {t('Met in real life?')}
         </span>
-        <span className="tw:grow tw:font-medium">{t('Met in real life?')}</span>
         <input
           type="checkbox"
           className="tw:m-0 tw:size-5 tw:shrink-0 tw:accent-brand-primary"
@@ -89,13 +89,16 @@ export default function MeetingCheckbox({
       {!status?.metInRealLife && status?.confirmedByMe && (
         <span
           role="status"
-          className="tw:inline-flex tw:items-center tw:gap-2 tw:text-muted"
+          className="tw:flex tw:items-center tw:gap-2 tw:rounded-md tw:bg-amber-50 tw:px-2 tw:py-1.5 tw:text-[13px] tw:font-medium tw:text-amber-900"
         >
-          <MeetingHandshakeIcon />
+          <span
+            aria-hidden="true"
+            className="tw:size-1.5 tw:shrink-0 tw:rounded-full tw:bg-amber-600"
+          />
           {t('Awaiting their confirmation')}
         </span>
       )}
-      <small className="tw:mt-1 tw:block tw:px-2 tw:text-muted">
+      <small className="tw:block tw:text-[12px] tw:leading-4.5 tw:text-black/65">
         {t('Once you both confirm, Trustroots members can see you’ve met.')}
       </small>
       {error === 'load' && (

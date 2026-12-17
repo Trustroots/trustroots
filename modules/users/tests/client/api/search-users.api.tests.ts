@@ -1,7 +1,10 @@
 import axios from 'axios';
 import { response } from '@/modules/core/tests/client/api/axios-response';
 
-import { searchUsers } from '@/modules/users/client/api/search-users.api';
+import {
+  hasSearchConnections,
+  searchUsers,
+} from '@/modules/users/client/api/search-users.api';
 
 vi.mock(
   'axios',
@@ -15,6 +18,14 @@ afterEach(() => {
 });
 
 describe('search-users api', () => {
+  it('checks whether relationship filters are available to the viewer', async () => {
+    axiosMock.get.mockResolvedValueOnce(response({ hasConnections: false }));
+    await expect(hasSearchConnections()).resolves.toBe(false);
+    expect(axiosMock.get).toHaveBeenCalledWith(
+      '/api/users/me/search-connections',
+    );
+  });
+
   it('searches users by query string', async () => {
     const result = response([{ _id: 'user-1' }]);
     axiosMock.get.mockResolvedValueOnce(result);

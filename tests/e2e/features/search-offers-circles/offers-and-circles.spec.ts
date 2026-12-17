@@ -1949,6 +1949,38 @@ test('connections search includes positive Experiences and respects negative one
   }
 });
 
+test('map hides relationship choices for a member without connections', async ({
+  browser,
+  baseURL,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'search.map', [
+    'Members without connections see the remaining offer filters.',
+  ]);
+  const viewer = createUser();
+  await registerViaApi(request, viewer);
+  await updateUserByUsername(viewer.username, { $set: { public: true } });
+  const context = await createIsolatedContext(browser, baseURL);
+  try {
+    const page = await context.newPage();
+    await prepareRasterMap(page);
+    await signInViaApi(page, request, viewer);
+    const lookup = page.waitForResponse('**/api/users/me/search-connections');
+    await page.goto('/search');
+    expect(await (await lookup).json()).toEqual({ hasConnections: false });
+    await expect(
+      page.getByRole('group', { name: 'Filter by circles' }),
+    ).toBeVisible();
+    await expect(page.getByText('Show offers from')).toHaveCount(0);
+    await captureSection(
+      page.locator('.search-sidebar-filters'),
+      'map-filters-without-connections',
+    );
+  } finally {
+    await context.close();
+  }
+});
+
 test('map relationship choices fit on mobile and support keyboard selection', async ({
   browser,
   baseURL,

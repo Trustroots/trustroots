@@ -1476,6 +1476,11 @@ function getMemberSearchOfferStages(
   ];
 }
 
+service.searchConnections = async function (findSearchConnectionIds, req, res) {
+  const ids = await findSearchConnectionIds(req.user._id);
+  return res.json({ hasConnections: ids.length > 0 });
+};
+
 /*
  * This middleware sends response with an array of found users
  * We assume that req.query.search exists
