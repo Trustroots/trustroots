@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   Credentials,
   OfferDocument,
@@ -330,17 +331,17 @@ describe('Offer CRUD tests', function () {
       await user1.save();
       await signIn(credentials);
       const single = await agent.get('/api/offers/' + offer2Id).expect(200);
-      single.body._id.should.equal(offer2Id.toString());
+      expect(single.body._id).toBe(offer2Id.toString());
       const list = await agent.get('/api/offers-by/' + user2Id).expect(200);
-      list.body[0]._id.should.equal(offer2Id.toString());
+      expect(list.body[0]._id).toBe(offer2Id.toString());
     });
 
     it('lists only unrestricted offers for a viewer without circles', async function () {
       const meet = await new Offer(meetOfferPayload({ user: user2Id })).save();
       await signIn(credentials);
       const list = await agent.get('/api/offers-by/' + user2Id).expect(200);
-      list.body.should.have.lengthOf(1);
-      list.body[0]._id.should.equal(meet._id.toString());
+      expect(list.body).toHaveLength(1);
+      expect(list.body[0]._id).toBe(meet._id.toString());
       await agent.get('/api/offers-by/' + user2Id + '?types=host').expect(404);
     });
 
