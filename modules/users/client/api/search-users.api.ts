@@ -1,5 +1,12 @@
 import { api } from '@trustroots/core/http-client';
 
+export async function hasSearchConnections() {
+  const result = await api.get<{ hasConnections: boolean }>(
+    '/api/users/me/search-connections',
+  );
+  return result.hasConnections;
+}
+
 export interface MemberSearchFilters {
   connectionsOnly?: boolean;
   types?: Array<'host' | 'meet'>;

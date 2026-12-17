@@ -346,6 +346,20 @@ describe('Search users: GET /users?search=string', function () {
           .expect(400);
       });
 
+      it('reports whether the viewer has search connections without exposing IDs', async function () {
+        const path = '/api/users/me/search-connections';
+        await agent.get(path).expect(200, { hasConnections: false });
+        const [other] = await promisify(createUsers)([
+          { username: 'hillwalker' },
+        ]);
+        await mongoose.model('Contact').create({
+          userFrom: loggedUser._id,
+          userTo: other._id,
+          confirmed: true,
+        });
+        await agent.get(path).expect(200, { hasConnections: true });
+      });
+
       it('restricts results to confirmed contacts and fails closed if the lookup fails', async function () {
         const [confirmed, pending] = await promisify(createUsers)([
           { username: 'fernwalker', locationLiving: 'Exampleville' },

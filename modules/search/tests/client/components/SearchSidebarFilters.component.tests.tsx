@@ -66,6 +66,7 @@ const render = (...[ui, options]: Parameters<typeof rtlRender>) =>
   rtlRender(ui, { wrapper: analytics.wrapper, ...options });
 
 const defaultProps: SidebarProps = {
+  showRelationshipFilter: true,
   filters: {
     tribes: ['cyclists'],
     types: ['host', 'meet'],

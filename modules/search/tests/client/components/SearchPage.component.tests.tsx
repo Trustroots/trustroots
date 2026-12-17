@@ -14,6 +14,7 @@ import '@/config/client/i18n';
 import i18n from '@/config/client/i18n';
 import spanishSearch from '../../../../../public/locales/es/search.json';
 import spanishUsers from '../../../../../public/locales/es/users.json';
+import { hasSearchConnections } from '@/modules/users/client/api/search-users.api';
 import SearchPage from '@/modules/search/client/components/SearchPage.component';
 import type SearchMap from '@/modules/search/client/components/SearchMap.component';
 import * as locationApiModule from '@/modules/core/client/api/location.api';
@@ -72,6 +73,7 @@ vi.mock('@tanstack/react-router', async () =>
     await import('@/testutils/client/router-location.testutil')
   ).mockRouterModule(),
 );
+vi.mock('@/modules/users/client/api/search-users.api');
 vi.mock('@/modules/core/client/api/location.api');
 vi.mock('@/modules/tribes/client/api/tribes.api');
 vi.mock('@/modules/offers/client/api/offers.api');
@@ -284,6 +286,7 @@ function openResultsWithVisibleOfferIds(offerIds: string[]) {
 describe('<SearchPage />', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(hasSearchConnections).mockResolvedValue(true);
     searchMapProps = {
       filters: '{}',
       isUserPublic: false,
@@ -346,7 +349,9 @@ describe('<SearchPage />', () => {
 
   it('shows only the shared contacts from the current map results when opening a cached result', async () => {
     renderSearchPage();
-    fireEvent.click(screen.getByRole('radio', { name: 'Connections +' }));
+    fireEvent.click(
+      await screen.findByRole('radio', { name: 'Connections +' }),
+    );
     expect(JSON.parse(searchMapProps.filters)).toMatchObject({
       relationship: 'extended',
     });
@@ -649,7 +654,9 @@ describe('<SearchPage />', () => {
       ],
     });
     renderSearchPage();
-    fireEvent.click(screen.getByRole('radio', { name: 'Connections +' }));
+    fireEvent.click(
+      await screen.findByRole('radio', { name: 'Connections +' }),
+    );
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Search places' }), {
       target: { value: 'Sample Harbour' },
@@ -1232,7 +1239,29 @@ describe('<SearchPage />', () => {
     });
   });
 
-  it('restores a shared filter URL and updates the same map on history navigation', () => {
+  it('hides the relationship filter and ignores a saved restriction without connections', async () => {
+    vi.mocked(hasSearchConnections).mockResolvedValue(false);
+    window.localStorage.setItem(
+      'search.filters.user-1',
+      JSON.stringify({ relationship: 'extended', languages: ['fi'] }),
+    );
+    renderSearchPage();
+    await waitFor(() =>
+      expect(JSON.parse(searchMapProps.filters)).toMatchObject({
+        relationship: 'everyone',
+        languages: ['fi'],
+      }),
+    );
+    expect(screen.queryByText('Show offers from')).not.toBeInTheDocument();
+  });
+
+  it('keeps relationship filters available if the lookup fails', async () => {
+    vi.mocked(hasSearchConnections).mockRejectedValue(new Error('Unavailable'));
+    renderSearchPage();
+    expect(await screen.findByText('Show offers from')).toBeVisible();
+  });
+
+  it('restores a shared filter URL and updates the same map on history navigation', async () => {
     window.localStorage.setItem(
       'search.filters.user-1',
       JSON.stringify({ types: ['meet'], communityNotes: true }),
@@ -1250,7 +1279,7 @@ describe('<SearchPage />', () => {
     window.history.replaceState({}, '', url);
     renderSearchPage();
 
-    const connections = screen.getByRole('radio', {
+    const connections = await screen.findByRole('radio', {
       name: 'Connections',
     });
     expect(connections).toBeChecked();

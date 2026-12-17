@@ -15,6 +15,7 @@ import { VOLUNTEERING_COLOUR } from './constants';
 import type { SearchFilters } from '../utils/search-filters';
 
 interface SearchSidebarFiltersProps {
+  showRelationshipFilter?: boolean;
   filters: SearchFilters;
   onCloseSidebar: () => void;
   onFiltersChange: (filters: Partial<SearchFilters>) => void;
@@ -24,6 +25,7 @@ interface SearchSidebarFiltersProps {
 }
 
 export default function SearchSidebarFilters({
+  showRelationshipFilter,
   filters,
   onCloseSidebar,
   onFiltersChange,
@@ -75,48 +77,53 @@ export default function SearchSidebarFilters({
 
       <hr className="hr-gray hr-tight" />
 
-      <div>
-        <h4 id={relationshipId}>{t('Show offers from')}</h4>
-        <ToggleGroup
-          name={relationshipId}
-          value={filters.relationship}
-          onValueChange={(relationship: OfferSearchRelationship) =>
-            changeFilters(
-              relationship === 'extended' ||
-                (relationship === 'everyone' && extendedRelationship)
-                ? 'contacts_of_contacts_only'
-                : 'connections_only',
-              { relationship },
-            )
-          }
-          aria-labelledby={relationshipId}
-          aria-describedby={
-            extendedRelationship ? `${relationshipId}-hint` : undefined
-          }
-          size="compact"
-        >
-          <ToggleGroupItem value="everyone">{t('Everyone')}</ToggleGroupItem>
-          <ToggleGroupItem value="extended">
-            {t('Connections +')}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="connections">
-            {t('Connections')}
-          </ToggleGroupItem>
-        </ToggleGroup>
-        {extendedRelationship && (
-          <p
-            id={`${relationshipId}-hint`}
-            className="tw:mt-2 tw:mb-0 tw:text-sm"
-          >
-            {t(
-              'Includes your connections and people you share a contact with.',
+      {showRelationshipFilter && (
+        <>
+          <div>
+            <h4 id={relationshipId}>{t('Show offers from')}</h4>
+            <ToggleGroup
+              name={relationshipId}
+              value={filters.relationship}
+              onValueChange={(relationship: OfferSearchRelationship) =>
+                changeFilters(
+                  relationship === 'extended' ||
+                    (relationship === 'everyone' && extendedRelationship)
+                    ? 'contacts_of_contacts_only'
+                    : 'connections_only',
+                  { relationship },
+                )
+              }
+              aria-labelledby={relationshipId}
+              aria-describedby={
+                extendedRelationship ? `${relationshipId}-hint` : undefined
+              }
+              size="compact"
+            >
+              <ToggleGroupItem value="everyone">
+                {t('Everyone')}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="extended">
+                {t('Connections +')}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="connections">
+                {t('Connections')}
+              </ToggleGroupItem>
+            </ToggleGroup>
+            {extendedRelationship && (
+              <p
+                id={`${relationshipId}-hint`}
+                className="tw:mt-2 tw:mb-0 tw:text-sm"
+              >
+                {t(
+                  'Includes your connections and people you share a contact with.',
+                )}
+              </p>
             )}
-          </p>
-        )}
-      </div>
+          </div>
 
-      <hr className="hr-gray hr-tight" />
-
+          <hr className="hr-gray hr-tight" />
+        </>
+      )}
       <div aria-label="Filter by circles" role="group">
         <div className="tw:grid-row">
           <div className="tw:grid-col-6">

@@ -13,6 +13,7 @@ import { Button } from '@trustroots/ui/Button';
 import { useAnalytics } from '@trustroots/analytics/client';
 import { matchesMediaQuery } from '@/modules/core/client/hooks/use-media-query';
 import type { MapDefaultLocation } from '@/modules/core/client/utils/use-map-default-location';
+import { hasSearchConnections } from '@/modules/users/client/api/search-users.api';
 import { getOffer } from '@/modules/offers/client/api/offers.api';
 import type {
   OfferSearchFeatureProperties,
@@ -106,11 +107,21 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     enabled: Boolean(legacyTribeSlug),
     retry: false,
   });
-  const filters =
+  const { data: hasConnections, isError: connectionsError } = useQuery({
+    queryKey: ['search-connections', user?._id],
+    queryFn: hasSearchConnections,
+    enabled: Boolean(user?._id),
+    retry: false,
+  });
+  const selectedFilters =
     urlFilters ??
     (legacyTribe
       ? { ...initialFilters, tribes: [legacyTribe.id] }
       : initialFilters);
+  const filters =
+    hasConnections === false && selectedFilters.relationship !== 'everyone'
+      ? { ...selectedFilters, relationship: 'everyone' as const }
+      : selectedFilters;
   const [bounds, setBounds] = useState<Partial<SearchMapBounds>>({});
   const [city, setCity] = useState<CitySearch>();
   const [showCityResults, setShowCityResults] = useState(false);
@@ -694,6 +705,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
               onSelectHost: previewCityHost,
               offerError: placeOfferError,
             }}
+            showRelationshipFilter={hasConnections ?? connectionsError}
             filters={filters}
             isLoadingOffer={isLoadingOffer}
             offer={offer}
