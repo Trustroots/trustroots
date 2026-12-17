@@ -193,7 +193,10 @@ for (const width of [390, 1280]) {
         );
         return summary;
       }
-      await expectDatedHostingDetails(page);
+      await captureSection(
+        await expectDatedHostingDetails(page),
+        `conversation-hosting-details-${width}px`,
+      );
       const guestDetails = page.getByRole('checkbox', {
         name: 'Add hosting details',
       });

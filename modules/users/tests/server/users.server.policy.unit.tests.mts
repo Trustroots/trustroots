@@ -47,6 +47,7 @@ describe('Users policy unit tests', () => {
       'user GET /api/users',
       'user PUT /api/users',
       'user DELETE /api/users',
+      'user GET /api/users/me/search-connections',
       'user PUT /api/users/me/safety-visit',
       `user GET ${profilePath}`,
       `admin GET ${profilePath}`,

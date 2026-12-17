@@ -614,7 +614,9 @@ describe('API route registrations', () => {
       },
       userAccountServices,
     );
-    assert.strictEqual(routes.length, 25);
+    assert.strictEqual(routes.length, 26);
+    const connections = routeByPath(routes, '/api/users/me/search-connections');
+    assert.equal(connections.get.length, 1);
 
     const unsubscribeRoute = routeByPath(routes, '/email/unsubscribe/:token');
     assert.deepStrictEqual(unsubscribeRoute.all, []);
@@ -622,7 +624,7 @@ describe('API route registrations', () => {
     assert.deepStrictEqual(unsubscribeRoute.post, [unsubscribe]);
     for (const route of routes) {
       if (route === unsubscribeRoute) continue;
-      if (route.path === '/api/users/activity') {
+      if (route.path === '/api/users/activity' || route === connections) {
         assert.equal(route.all.length, 2);
         assert.equal(route.all[0].name, 'setActivityResponseHeaders');
         assert.equal(route.all[1], policy.isAllowed);

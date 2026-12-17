@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import '@/config/client/i18n';
 import TribesInCommon from '@/modules/users/client/components/TribesInCommon.component';
@@ -56,5 +56,33 @@ describe('TribesInCommon', () => {
     expect(
       screen.queryByRole('link', { name: 'Hikers' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('expands and collapses a long list of shared circles', () => {
+    const circles = Array.from({ length: 9 }, (_, i) => ({
+      tribe: {
+        _id: String(i),
+        slug: 'circle-' + i,
+        label: 'Circle ' + i,
+        count: 1,
+      },
+    }));
+    render(
+      <TribesInCommon
+        memberships={circles}
+        memberIds={circles.map(({ tribe }) => tribe._id)}
+      />,
+    );
+    expect(screen.getAllByRole('link')).toHaveLength(4);
+    const toggle = screen.getByRole('button', {
+      name: 'Show 5 more',
+      expanded: false,
+    });
+    fireEvent.click(toggle);
+    expect(screen.getAllByRole('link')).toHaveLength(9);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show less', expanded: true }),
+    );
+    expect(screen.getAllByRole('link')).toHaveLength(4);
   });
 });

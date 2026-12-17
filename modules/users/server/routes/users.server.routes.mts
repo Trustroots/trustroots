@@ -60,6 +60,16 @@ export default function (app: RouteApplication, services: UserAccountServices) {
     .put(userProfile.update);
 
   app
+    .route('/api/users/me/search-connections')
+    .all(setActivityResponseHeaders, usersPolicy.isAllowed)
+    .get(
+      userProfile.searchConnections.bind(
+        null,
+        services.findSearchConnectionIds,
+      ),
+    );
+
+  app
     .route('/api/users/me/safety-visit')
     .all(usersPolicy.isAllowed)
     .put(userProfile.recordSafetyPageVisit);

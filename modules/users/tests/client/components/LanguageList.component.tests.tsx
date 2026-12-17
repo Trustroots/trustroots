@@ -132,3 +132,20 @@ it('shows levels beside languages and leaves unspecified levels blank', () => {
   expect(screen.getByText('Polish — advanced')).toBeInTheDocument();
   expect(screen.getByText('French')).toBeInTheDocument();
 });
+
+it('pairs summary levels with their languages and omits missing levels', () => {
+  useLanguagesQueryMock.mockReturnValue(
+    queryResult({ eng: 'English', pol: 'Polish' }, false),
+  );
+  render(
+    <LanguageList
+      summary
+      languages={['eng', 'pol']}
+      languageLevels={{ eng: 'advanced' }}
+    />,
+  );
+  const [english, polish] = screen.getAllByRole('listitem');
+  expect(english).toHaveTextContent('English');
+  expect(english).toHaveTextContent('Advanced');
+  expect(polish).toHaveTextContent(/^Polish$/);
+});

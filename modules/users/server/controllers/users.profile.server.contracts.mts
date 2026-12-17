@@ -97,6 +97,7 @@ export interface SanitizedProfileRequest extends Omit<
 
 export type ProfileResponseBody =
   | undefined
+  | { hasConnections: boolean }
   | { pending: boolean }
   | ProfileErrorResponse
   | Record<string, never>
@@ -174,6 +175,11 @@ export interface UserProfileController {
   getUserMemberships(req: ProfileRequest, res: ProfileResponse): unknown;
   removePushRegistration(req: ProfileRequest, res: ProfileResponse): unknown;
   addPushRegistration(req: ProfileRequest, res: ProfileResponse): unknown;
+  searchConnections(
+    findSearchConnectionIds: UserAccountServices['findSearchConnectionIds'],
+    req: AuthenticatedProfileRequest,
+    res: ProfileResponse,
+  ): unknown;
   search(
     findSearchConnectionIds: UserAccountServices['findSearchConnectionIds'],
     req: ProfileRequest,

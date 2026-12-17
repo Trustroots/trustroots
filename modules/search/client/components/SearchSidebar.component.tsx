@@ -27,6 +27,7 @@ type SearchSidebarResultsPassthrough = Pick<
 
 interface SearchSidebarProps extends SearchSidebarResultsPassthrough {
   activeTab: 'filters' | 'results';
+  showRelationshipFilter?: boolean;
   filters: SearchFilters;
   onFiltersChange: (filters: Partial<SearchFilters>) => void;
   onPlaceQueryChange?: (location?: string) => void;
@@ -48,6 +49,7 @@ interface SearchSidebarProps extends SearchSidebarResultsPassthrough {
 
 export default function SearchSidebar({
   activeTab,
+  showRelationshipFilter,
   filters,
   onFiltersChange,
   onPlaceQueryChange,
@@ -124,6 +126,7 @@ export default function SearchSidebar({
         >
           <SearchSidebarFilters
             filters={filters}
+            showRelationshipFilter={showRelationshipFilter}
             onCloseSidebar={resultsProps.onCloseSidebar}
             onFiltersChange={onFiltersChange}
             onlineInPast6Months={onlineInPast6Months}
