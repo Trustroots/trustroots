@@ -3046,6 +3046,12 @@ describe('Messages controller unit tests', () => {
         expect(findLatest.firstCall.returnValue.projection()!).toEqual({
           userFrom: 1,
         });
+        const hostingQuery = findLatest.secondCall.returnValue;
+        expect(hostingQuery.getOptions().sort!).toEqual({
+          created: -1,
+          _id: -1,
+        });
+        expect(hostingQuery.projection()!).toEqual({ hostingDetails: 1 });
 
         await Message.create([
           { ...incoming, created: new Date('2026-10-01') },
