@@ -267,6 +267,22 @@ export function sendMessageDigest(
   service.renderEmailAndSend('messages-digest', params, callback);
 }
 
+function confirmationLinks(
+  urlConfirm: string,
+  campaign: string,
+  content?: string,
+) {
+  return {
+    urlConfirmPlainText: urlConfirm,
+    urlConfirm: analyticsHandler.appendUTMParams(urlConfirm, {
+      source: 'transactional-email',
+      medium: 'email',
+      campaign,
+      ...(content && { content }),
+    }),
+  };
+}
+
 function sendConfirmContact(
   user: MailUser,
   friend: MailUser,
@@ -295,13 +311,7 @@ function sendConfirmContact(
       campaign,
       content: 'profile',
     }),
-    urlConfirmPlainText: urlConfirm,
-    urlConfirm: analyticsHandler.appendUTMParams(urlConfirm, {
-      source: 'transactional-email',
-      medium: 'email',
-      campaign,
-      content: 'confirm-contact',
-    }),
+    ...confirmationLinks(urlConfirm, campaign, 'confirm-contact'),
     utmCampaign: campaign,
     sparkpostCampaign: campaign,
   });
@@ -322,12 +332,7 @@ function sendRemoveProfile(user: MailUser, callback: MailCallback) {
     email: user.email,
     utmCampaign: campaign,
     sparkpostCampaign: campaign,
-    urlConfirmPlainText: urlConfirm,
-    urlConfirm: analyticsHandler.appendUTMParams(urlConfirm, {
-      source: 'transactional-email',
-      medium: 'email',
-      campaign,
-    }),
+    ...confirmationLinks(urlConfirm, campaign),
   });
   service.renderEmailAndSend('remove-profile', params, callback);
 }
@@ -356,12 +361,7 @@ function sendResetPassword(user: MailUser, callback: MailCallback) {
     email: user.email,
     utmCampaign: campaign,
     sparkpostCampaign: campaign,
-    urlConfirmPlainText: urlConfirm,
-    urlConfirm: analyticsHandler.appendUTMParams(urlConfirm, {
-      source: 'transactional-email',
-      medium: 'email',
-      campaign,
-    }),
+    ...confirmationLinks(urlConfirm, campaign),
   });
   if (user.resetPasswordExpires) {
     params.deliveryDeadline = new Date(user.resetPasswordExpires);
@@ -393,12 +393,7 @@ function sendChangeEmailConfirmation(user: MailUser, callback: MailCallback) {
     deliveryDeadline: user.emailTokenExpires,
     name: user.displayName,
     email: user.emailTemporary,
-    urlConfirmPlainText: urlConfirm,
-    urlConfirm: analyticsHandler.appendUTMParams(urlConfirm, {
-      source: 'transactional-email',
-      medium: 'email',
-      campaign,
-    }),
+    ...confirmationLinks(urlConfirm, campaign),
     utmCampaign: campaign,
     sparkpostCampaign: campaign,
   });
@@ -413,12 +408,7 @@ function sendSignupEmailConfirmation(user: MailUser, callback: MailCallback) {
     deliveryDeadline: user.emailTokenExpires,
     name: user.displayName,
     email: user.emailTemporary || user.email,
-    urlConfirmPlainText: urlConfirm,
-    urlConfirm: analyticsHandler.appendUTMParams(urlConfirm, {
-      source: 'transactional-email',
-      medium: 'email',
-      campaign,
-    }),
+    ...confirmationLinks(urlConfirm, campaign),
     utmCampaign: campaign,
     sparkpostCampaign: campaign,
   });
@@ -487,12 +477,7 @@ function sendSignupEmailReminder(
     deliveryDeadline: user.emailTokenExpires,
     name: user.displayName,
     email: user.emailTemporary || user.email,
-    urlConfirmPlainText: urlConfirm,
-    urlConfirm: analyticsHandler.appendUTMParams(urlConfirm, {
-      source: 'transactional-email',
-      medium: 'email',
-      campaign,
-    }),
+    ...confirmationLinks(urlConfirm, campaign),
     utmCampaign: campaign,
     sparkpostCampaign: campaign,
     reminderCount,
