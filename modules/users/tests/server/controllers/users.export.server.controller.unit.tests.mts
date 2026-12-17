@@ -634,7 +634,7 @@ describe('Member data export controller', () => {
       expect(query.sort.args).toEqual([[{ created: 1 }]]);
       expect(query.populate.args).toEqual([['userTo', 'username displayName']]);
     }
-    expect(messages).toEqual([
+    expect(messages).toStrictEqual([
       {
         _id: 'message-1',
         created: '2024-01-01T00:00:00.000Z',
@@ -669,7 +669,7 @@ describe('Member data export controller', () => {
       },
     ]);
     expect(messages[3]!.userTo!).toBe(recipientFunction);
-    expect(experiences).toEqual([
+    expect(experiences).toStrictEqual([
       {
         _id: 'experience-1',
         created: '2024-02-01T00:00:00.000Z',
