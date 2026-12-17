@@ -139,7 +139,9 @@ test('mass mail waits for delivery, records success and delays before fetching t
         }),
       };
     }
-    update() {
+    update(query: { _id: number }, changes: { $set: { sentBatchId: string } }) {
+      assert.equal(query._id, 1);
+      assert.equal(changes.$set.sentBatchId, 'fictional-batch');
       events.push('update');
     }
   }
@@ -157,9 +159,10 @@ test('mass mail waits for delivery, records success and delays before fetching t
     ),
     {
       require: (name: string) => {
-        if (name === 'nedb') return Store;
+        if (name === './mail-store.cts') return new Store();
         if (name === 'sparkpost') return SparkPost;
-        if (name === 'shortid') return { generate: () => 'fictional-batch' };
+        if (name === 'node:crypto')
+          return { randomUUID: () => 'fictional-batch' };
         return require(name);
       },
       console: { log() {} },

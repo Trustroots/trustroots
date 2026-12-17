@@ -1,28 +1,6 @@
-interface MailRecord extends Record<string, unknown> {
-  _id?: unknown;
-}
-type Done = (error?: unknown) => void;
-interface MailStore {
-  insert(record: MailRecord, callback: Done): void;
-  find(query: Record<string, unknown>): {
-    limit(count: number): {
-      exec(callback: (error: unknown, records: MailRecord[]) => void): unknown;
-    };
-  };
-  update(
-    query: Record<string, unknown>,
-    changes: Record<string, unknown>,
-  ): void;
-}
-type StoreConstructor = new (options: {
-  filename: string;
-  autoload: boolean;
-}) => MailStore;
+const mailStore =
+  require('./mail-store.cts') as import('./mail-store.cts').MailStore;
 const fs = require('node:fs') as typeof import('node:fs');
-// nedb is a local disk backed mongo alternative for simple local scripts
-const Datastore = require('nedb') as StoreConstructor;
-const users = new Datastore({ filename: 'data/users.db', autoload: true });
-
 // Read the mongo dump (a JSON object on one line per document)
 const lines = fs.readFileSync('data/users.json', { encoding: 'utf-8' });
 
@@ -76,7 +54,7 @@ async function loadData(): Promise<void> {
 
     // Insert the user into the nedb store
     await new Promise<void>(resolve =>
-      users.insert(user, err => {
+      mailStore.insert(user, err => {
         if (err) {
           console.error('nedb insert error', err);
         }
