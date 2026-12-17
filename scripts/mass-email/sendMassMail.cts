@@ -1,29 +1,7 @@
-interface MailRecord extends Record<string, unknown> {
-  _id?: unknown;
-}
-type Done = (error?: unknown) => void;
-interface MailStore {
-  insert(record: MailRecord, callback: Done): void;
-  find(query: Record<string, unknown>): {
-    limit(count: number): {
-      exec(callback: (error: unknown, records: MailRecord[]) => void): unknown;
-    };
-  };
-  update(
-    query: Record<string, unknown>,
-    changes: Record<string, unknown>,
-  ): void;
-}
-type StoreConstructor = new (options: {
-  filename: string;
-  autoload: boolean;
-}) => MailStore;
-const shortid = require('shortid') as { generate(): string };
-
-// nedb is a local disk backed mongo alternative for simple local scripts
-const Datastore = require('nedb') as StoreConstructor;
-const Users = new Datastore({ filename: 'data/users.db', autoload: true });
-
+import type { MailRecord } from './mail-store.cts';
+const mailStore =
+  require('./mail-store.cts') as import('./mail-store.cts').MailStore;
+const { randomUUID } = require('node:crypto') as typeof import('node:crypto');
 // Instantiate sparkpost which reads the key from SPARKPOST_API_KEY
 interface Recipient {
   address: { email: unknown; name: unknown };
@@ -79,7 +57,7 @@ const userToRecipient = function (user: MailRecord): Recipient {
 const sendOneGroup = async function (i: number): Promise<void> {
   // Log the time of successful delivery
   const when = new Date();
-  const batchId = shortid.generate();
+  const batchId = randomUUID();
 
   // Log this group iteration
   console.log(
@@ -88,7 +66,8 @@ const sendOneGroup = async function (i: number): Promise<void> {
   );
 
   const users = await new Promise<MailRecord[]>((resolve, reject) =>
-    Users.find({ sentAt: { $exists: false } })
+    mailStore
+      .find({ sentAt: { $exists: false } })
       .limit(usersPerApiCall)
       .exec((err, users) => (err ? reject(err) : resolve(users))),
   );
@@ -120,7 +99,7 @@ const sendOneGroup = async function (i: number): Promise<void> {
     }),
   );
   for (const user of users) {
-    Users.update(
+    mailStore.update(
       { _id: user._id },
       { $set: { sentAt: when, sentBatchId: batchId } },
     );
