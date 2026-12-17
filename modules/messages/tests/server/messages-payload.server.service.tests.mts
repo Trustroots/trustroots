@@ -66,6 +66,10 @@ describe('Message API payload construction', () => {
         acknowledged,
       );
       assert.equal(
+        projected.hostingDescriptionAcknowledged,
+        acknowledged ? true : undefined,
+      );
+      assert.equal(
         Object.hasOwn(projected, 'hostingDescriptionAcknowledged'),
         acknowledged,
       );
