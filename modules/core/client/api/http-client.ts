@@ -1,3 +1,4 @@
+import { viewNavigation } from '../services/member-view.js';
 import axios, { type AxiosRequestConfig, type AxiosResponse } from 'axios';
 
 declare module 'axios' {
@@ -18,6 +19,27 @@ const httpClient = axios.create({
 const stateChangingMethods = new Set(['post', 'put', 'patch', 'delete']);
 
 httpClient.interceptors.request.use(config => {
+  if (window.viewContext) {
+    config.headers.set(
+      'X-Trustroots-View',
+      window.viewContext.generation,
+      true,
+    );
+    if (
+      window.viewContext.username &&
+      config.method &&
+      stateChangingMethods.has(config.method) &&
+      !['/api/auth/masquerade/stop', '/api/auth/signout'].includes(
+        config.url || '',
+      )
+    ) {
+      return Promise.reject(
+        new Error(
+          'This member view is read-only. Return to your account to make changes.',
+        ),
+      );
+    }
+  }
   if (config.method && stateChangingMethods.has(config.method)) {
     config.headers.set('X-Trustroots-Request', '1', true);
   }
@@ -84,6 +106,12 @@ httpClient.interceptors.response.use(undefined, (error: unknown) => {
     const failure = describeRequestFailure(error);
     requestFailureListeners.forEach(listener => listener(failure));
   }
+  const code = getErrorResponse(error)?.data?.code;
+  if (
+    code === 'VIEW_CONTEXT_CHANGED' ||
+    (code === 'VIEW_EXPIRED' && !window.viewContext?.expired)
+  )
+    viewNavigation.reload();
   return Promise.reject(error);
 });
 

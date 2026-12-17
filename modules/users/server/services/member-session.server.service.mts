@@ -10,6 +10,7 @@ export interface SessionMember {
 }
 
 interface MemberBrowserSession {
+  memberSessionId?: string;
   memberSessionCreatedAt?: number;
   memberActivityEventId?: string;
   passport?: { user?: { authenticatedAt?: number } };
@@ -28,6 +29,13 @@ export function sessionId(id: string) {
     .update('member-session:' + id)
     .digest('hex');
 }
+// A view transition rotates the cookie but continues the same revocable login.
+export function currentSessionId(
+  req: Pick<MemberBrowserRequest, 'session' | 'sessionID'>,
+) {
+  return req.session.memberSessionId ?? sessionId(req.sessionID);
+}
+
 export function sessionLifetimes() {
   // Every signed-in member keeps the same idle and absolute lifetimes.
   // Privileged admin tooling uses a separate password step-up instead of a
@@ -51,7 +59,7 @@ export async function checkMemberSession(
     req.session.memberSessionCreatedAt = createdAt;
     const expiresAt = new Date(createdAt + lifetimes.absolute);
     const Session = mongoose.model('MemberSession');
-    const id = sessionId(req.sessionID);
+    const id = currentSessionId(req);
     // Insert once. Revoked records remain as tombstones until absolute expiry.
     try {
       const result = await Session.updateOne(

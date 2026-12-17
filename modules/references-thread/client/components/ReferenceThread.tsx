@@ -46,6 +46,7 @@ export default function ReferenceThread({
       readApiError(query.error).data.allowCreatingReference === true
     : true;
 
+  const readOnly = Boolean(window.viewContext?.username);
   const question = t('Have their messages felt kind and respectful?') as string;
 
   const answer = (value: 'yes' | 'no') => {
@@ -79,10 +80,18 @@ export default function ReferenceThread({
               aria-label={question}
               className="tw:justify-start"
             >
-              <Button type="button" onClick={() => answer('yes')}>
+              <Button
+                type="button"
+                disabled={readOnly}
+                onClick={() => answer('yes')}
+              >
                 {t('Yes') as string}
               </Button>
-              <Button type="button" onClick={() => answer('no')}>
+              <Button
+                type="button"
+                disabled={readOnly}
+                onClick={() => answer('no')}
+              >
                 {t('No') as string}
               </Button>
             </ButtonGroup>
@@ -109,6 +118,7 @@ export default function ReferenceThread({
                 type="button"
                 className="tw:m-0 tw:inline tw:p-0"
                 variant="link"
+                disabled={readOnly}
                 onClick={() => setAsking(true)}
               >
                 {t('Change') as string}

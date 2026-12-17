@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-router';
 import React, { useEffect } from 'react';
 
+import MemberViewBanner from '@/modules/core/client/components/MemberViewBanner';
 import AppHeader from '@/apps/web/src/components/AppHeader.component';
 import NotFoundPage from '@/modules/core/client/components/NotFoundPage.component';
 import { useAuth } from '@trustroots/core/auth';
@@ -55,8 +56,14 @@ export default function ReactAppShell() {
   return (
     <>
       <div id="tr-wrap">
-        {!route?.headerHidden && (
-          <AppHeader currentPath={currentPath} user={user} />
+        {route?.headerHidden ? (
+          <div className="tw:fixed tw:inset-x-0 tw:top-0 tw:z-1030">
+            <MemberViewBanner />
+          </div>
+        ) : (
+          <AppHeader currentPath={currentPath} user={user}>
+            <MemberViewBanner />
+          </AppHeader>
         )}
         <article className="content" id="tr-main" role="main" tabIndex={-1}>
           <LegacyAndroidUpgradeNotice />

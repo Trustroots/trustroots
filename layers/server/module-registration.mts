@@ -17,6 +17,7 @@ import statistics from '../../modules/statistics/server/index.mts';
 import support from '../../modules/support/server/index.mts';
 import tribes from '../../modules/tribes/server/index.mts';
 import type { ReadDiscoveryOfferLocations } from '../../modules/tribes/server/controllers/tribes.server.controller.mts';
+import type { WriteMemberViewAudit } from '../../modules/users/server/config/users.config.server.mts';
 import users from '../../modules/users/server/index.mts';
 
 interface ServerModule {
@@ -76,7 +77,21 @@ export async function loadModuleModels() {
 export async function initModulesConfiguration(app: Express, db?: Connection) {
   for (const file of getModuleFiles('config')) {
     const { default: configure } = await import(pathToFileURL(file).href);
-    await configure(app, db);
+    if (file === resolve(users.directory, 'config/users.config.server.mts')) {
+      const { AuditLog } =
+        await import('../../modules/core/server/models/audit-log.server.model.mts');
+      const writeAudit: WriteMemberViewAudit = (event, expiryId) =>
+        expiryId
+          ? AuditLog.updateOne(
+              { _id: expiryId },
+              { $setOnInsert: event },
+              { upsert: true },
+            ).exec()
+          : AuditLog.create(event);
+      await configure(app, db, writeAudit);
+    } else {
+      await configure(app, db);
+    }
   }
 }
 

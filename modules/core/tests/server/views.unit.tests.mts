@@ -55,6 +55,15 @@ const pages: Record<string, [() => string, ((html: string) => string)?]> = {
 };
 
 describe('Start shell head', function () {
+  it('serialises an active member view safely in the bootstrap script', function () {
+    const html = index({
+      ...locals,
+      viewContext: { generation: 'example', username: '</script>' },
+    });
+    expect(html).toContain(
+      String.raw`viewContext = {"generation":"example","username":"\u003c/script\u003e"}`,
+    );
+  });
   for (const [name, [render, pick = String]] of Object.entries(pages)) {
     it(`renders ${name}`, async function () {
       // Not .html: Stryker rewrites script elements in HTML files.

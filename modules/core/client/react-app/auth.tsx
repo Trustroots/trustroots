@@ -10,6 +10,7 @@ import React, {
   type SetStateAction,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { notifyViewChange } from '../services/member-view.js';
 
 export type AuthUser = {
   _id?: string;
@@ -72,6 +73,9 @@ async function postSignout(): Promise<boolean> {
       method: 'POST',
       credentials: 'same-origin',
       redirect: 'manual',
+      ...(window.viewContext && {
+        headers: { 'X-Trustroots-View': window.viewContext.generation },
+      }),
     });
     // The server answers 302 /, which fetch reports as an opaque redirect.
     return response.ok || response.type === 'opaqueredirect';
@@ -105,6 +109,7 @@ export function useAuth(): AuthContextValue {
     } catch {
       // Signing out must continue when browser storage is unavailable.
     }
+    if (window.viewContext) notifyViewChange();
     setUser(null);
     // A full reload drops every other piece of in-memory member state.
     await router.navigate({ to: '/', reloadDocument: true });

@@ -175,6 +175,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  delete window.viewContext;
   vi.clearAllMocks();
   window.localStorage.clear();
 });
@@ -482,6 +483,23 @@ describe('<Thread>', () => {
     showThread(routeParams);
   });
 
+  it('shows meeting status without allowing changes in a member view', async () => {
+    window.viewContext = { generation: 'example', username: 'examplemember' };
+    api.messages.fetchMetInRealLife.mockResolvedValueOnce({
+      confirmedByMe: true,
+      metInRealLife: true,
+    });
+    api.messages.fetchMessages.mockResolvedValueOnce({
+      messages: [createMessage(otherUser)],
+    });
+    render(<Thread user={me} profileMinimumLength={0} />);
+    expect(await screen.findByText('Met in real life')).toBeVisible();
+    const checkbox = screen.getByRole('checkbox', {
+      name: 'Met in real life?',
+    });
+    expect(checkbox).toBeChecked();
+    expect(checkbox).toBeDisabled();
+  });
   it('allows the member to confirm and withdraw their own answer', async () => {
     api.messages.fetchMessages.mockResolvedValueOnce({
       messages: [createMessage(otherUser)],
@@ -612,6 +630,7 @@ describe('<Thread>', () => {
   });
 
   afterEach(() => {
+    delete window.viewContext;
     if (originalVisualViewport) {
       Object.defineProperty(window, 'visualViewport', originalVisualViewport);
     } else {
@@ -1452,6 +1471,25 @@ describe('<Thread>', () => {
   });
 
   describe('unread messages from other user', () => {
+    it('preserves unread state and hides reply controls in a member view', async () => {
+      window.viewContext = {
+        generation: 'example-generation',
+        username: 'examplemember',
+      };
+      api.messages.fetchMessages.mockResolvedValueOnce({
+        messages: [
+          createMessage(otherUser, { content: 'Example unread message' }),
+        ],
+      });
+      render(<Thread user={me} profileMinimumLength={0} />);
+      expect(
+        await screen.findByText('Example unread message'),
+      ).toBeInTheDocument();
+      expect(api.messages.markRead).not.toHaveBeenCalled();
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('quick-reply')).not.toBeInTheDocument();
+    });
+
     it('marks them read and refreshes the unread message count', async () => {
       const unreadMessage = createMessage(otherUser);
       unreadMessage._id = 'unread-message';

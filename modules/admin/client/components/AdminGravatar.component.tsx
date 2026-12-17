@@ -1,3 +1,4 @@
+import { avatarUrl } from '@/modules/core/client/services/member-view';
 import {
   keepPreviousData,
   useQuery,
@@ -139,7 +140,7 @@ export default function AdminGravatar() {
                             height={32}
                             loading="lazy"
                             referrerPolicy="no-referrer"
-                            src={`/api/users/${member._id}/avatar?size=32`}
+                            src={avatarUrl(member._id, 32)}
                           />{' '}
                           {member.username}
                         </a>

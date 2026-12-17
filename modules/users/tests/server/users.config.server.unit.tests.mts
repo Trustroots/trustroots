@@ -42,9 +42,9 @@ async function installSessionHandlers(loadStrategies = false) {
     .stub(passport, 'deserializeUser')
     .callsFake(handler => (deserialize = handler as DeserializeHandler));
   if (!loadStrategies) sinon.stub(config.utils, 'getGlobbedPaths').returns([]);
-  const app = { use: sinon.stub() };
+  const app = { post: sinon.stub(), use: sinon.stub() };
 
-  await (await import(controllerPath)).default(app);
+  await (await import(controllerPath)).default(app, undefined, sinon.stub());
 
   if (!serialize || !deserialize)
     throw new Error('Passport handlers were not installed');
@@ -184,7 +184,7 @@ describe('Users Passport session configuration', () => {
     strategies.args
       .map(([strategy]) => (strategy as { name: string }).name)
       .should.deepEqual(['local']);
-    app.use.args.should.have.length(5);
+    app.use.args.should.have.length(6);
     should(app.use.args[0]).deepEqual(['initialize']);
     should(app.use.args[2]).deepEqual([
       usersSuspended.invalidateSuspendedSessions,

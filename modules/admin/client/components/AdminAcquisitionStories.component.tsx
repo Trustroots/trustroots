@@ -1,3 +1,4 @@
+import { avatarUrl } from '@/modules/core/client/services/member-view';
 import { Input } from '@trustroots/ui/Input';
 import { Select } from '@trustroots/ui/Select';
 import { useAuth } from '@trustroots/core/auth';
@@ -471,7 +472,7 @@ export default function AdminAcquisitionStories() {
                           aria-hidden="true"
                           className="avatar avatar-32"
                           loading="lazy"
-                          src={`/api/users/${story._id}/avatar?size=32`}
+                          src={avatarUrl(story._id, 32)}
                         />
                       </a>
                       <UserLink

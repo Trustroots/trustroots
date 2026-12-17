@@ -1,4 +1,5 @@
 import { AxiosHeaders, type AxiosAdapter } from 'axios';
+import { viewNavigation } from '../../../client/services/member-view';
 
 import httpClient, {
   api,
@@ -9,6 +10,77 @@ import httpClient, {
 } from '@trustroots/core/http-client';
 
 describe('shared module HTTP client', () => {
+  afterEach(() => {
+    delete window.viewContext;
+    vi.restoreAllMocks();
+  });
+  it('binds reads and lifecycle writes to the current view and rejects member mutations locally', async () => {
+    window.viewContext = {
+      generation: 'example-generation',
+      username: 'examplemember',
+    };
+    const adapter: AxiosAdapter = vi.fn(async config => ({
+      config,
+      data: {},
+      headers: new AxiosHeaders(),
+      status: 200,
+      statusText: 'OK',
+    }));
+    await httpClient.get('/api/messages', { adapter });
+    await httpClient.post('/api/auth/masquerade/stop', {}, { adapter });
+    await expect(httpClient.put('/api/users', {}, { adapter })).rejects.toThrow(
+      'read-only',
+    );
+    await expect(
+      httpClient.request({ method: 'post', adapter }),
+    ).rejects.toThrow('read-only');
+    const calls = vi.mocked(adapter).mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[0][0].headers.get('X-Trustroots-View')).toBe(
+      'example-generation',
+    );
+    window.viewContext = { generation: 'restored-generation' };
+    await httpClient.put('/api/users', {}, { adapter });
+  });
+  it('reloads a stale context without retrying the failed request', async () => {
+    const reload = vi
+      .spyOn(viewNavigation, 'reload')
+      .mockImplementation(() => {});
+    const error = { response: { data: { code: 'VIEW_CONTEXT_CHANGED' } } };
+    const adapter: AxiosAdapter = vi.fn(async () => {
+      throw error;
+    });
+    await expect(httpClient.get('/api/messages', { adapter })).rejects.toBe(
+      error,
+    );
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(adapter).toHaveBeenCalledTimes(1);
+    const expired = { response: { data: { code: 'VIEW_EXPIRED' } } };
+    await expect(
+      httpClient.get('/api/messages', {
+        adapter: async () => {
+          throw expired;
+        },
+      }),
+    ).rejects.toBe(expired);
+    expect(reload).toHaveBeenCalledTimes(2);
+    window.viewContext = { generation: 'expired', expired: true };
+    await expect(
+      httpClient.get('/api/messages', {
+        adapter: async () => {
+          throw expired;
+        },
+      }),
+    ).rejects.toBe(expired);
+    expect(reload).toHaveBeenCalledTimes(2);
+    await expect(
+      httpClient.get('/api/messages', {
+        adapter: async () => {
+          throw new Error('offline');
+        },
+      }),
+    ).rejects.toThrow('offline');
+  });
   it('uses a finite default timeout', () => {
     expect(httpClient.defaults.timeout).toBe(120000);
   });

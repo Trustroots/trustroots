@@ -8,7 +8,7 @@ import type {
 import {
   type MemberBrowserRequest,
   type SessionMember,
-  sessionId,
+  currentSessionId,
   sessionLifetimes,
 } from '../services/member-session.server.service.mts';
 
@@ -62,7 +62,7 @@ export async function list(
         id: record.id,
         createdAt: record.createdAt,
         lastSeenAt: record.lastSeenAt,
-        current: record.id === sessionId(req.sessionID),
+        current: record.id === currentSessionId(req),
       })),
     );
   } catch (error) {
@@ -113,7 +113,7 @@ export async function revoke(
       userId: req.user._id,
       eventType: 'session_revoked',
     });
-    if (id === sessionId(req.sessionID))
+    if (id === currentSessionId(req))
       return req.session.destroy(error =>
         error ? next(error) : res.sendStatus(204),
       );

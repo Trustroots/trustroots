@@ -16,9 +16,9 @@ enableVisibilityWatching();
 enableFaviconUpdater();
 
 void hydrateStart().then(router => {
-  const analyticsTracker = startUmamiTracker(pathname =>
-    routeTemplate(router, pathname),
-  );
+  const analyticsTracker = window.viewContext?.username
+    ? undefined
+    : startUmamiTracker(pathname => routeTemplate(router, pathname));
   hydrateRoot(
     document,
     <AppProviders
