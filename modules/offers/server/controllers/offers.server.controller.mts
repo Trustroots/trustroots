@@ -1,3 +1,7 @@
+import {
+  canReadCircleOffer,
+  viewerCircleIds,
+} from '../policies/offer-visibility.server.policy.mts';
 import userProfile from '../../../users/server/controllers/users.profile.server.controller.mts';
 import { readFileSync } from 'node:fs';
 import config from './../../../../config/config.mts';
@@ -750,11 +754,11 @@ async function list(
       showOnlyInMyCircles: false,
     },
   ];
-  req.user.member?.forEach(function (membership) {
+  viewerCircleIds(req.user).forEach(function (circleId) {
     // Add all the circles that the authenticated user is member of. One of them
     // must match for an offer to appear in the search result.
     showOnlyInMyCirclesQueries.push({
-      'user.member.tribe': membership.tribe._id,
+      'user.member.tribe': circleId,
     });
   });
   query.push({
@@ -883,8 +887,12 @@ function getOffer(req: OfferRequest, res: OfferResponse) {
   if (!offer || !offer.user || !offer.location) {
     return errorService.sendNotFound(res);
   }
+  const offerUser = offer.user as PopulatedOfferUser;
+  // Hidden offers have the same response as missing offers.
+  if (offer.showOnlyInMyCircles && !canReadCircleOffer(req.user, offerUser)) {
+    return errorService.sendNotFound(res);
+  }
   async function populateOffer(): Promise<void> {
-    const offerUser = offer!.user as PopulatedOfferUser;
     if (offerUser.member && offerUser.member.length > 0) {
       offer!.user = await User.populate(
         offer!.user,
@@ -902,7 +910,7 @@ function getOffer(req: OfferRequest, res: OfferResponse) {
 }
 
 // Offer reading middleware
-function offersByUserId(
+async function offersByUserId(
   req: OfferRequest,
   res: OfferResponse,
   next: OfferNext,
@@ -956,23 +964,26 @@ function offersByUserId(
     query.type = { $in: requestedTypes };
   }
 
-  // Get offers
-  Offer.find(query).then(
-    function (offers: OfferEndpointDocument[]) {
-      if (!offers || offers.length === 0) {
-        return errorService.sendNotFound(res);
+  try {
+    let offers = await Offer.find(query);
+    if (
+      offers.some(offer => offer.showOnlyInMyCircles) &&
+      !req.user._id.equals(userId)
+    ) {
+      // Keep the offer payload's user field as an ID. Only load memberships once.
+      const owner = await User.findById(userId).select('member.tribe');
+      if (!canReadCircleOffer(req.user, owner)) {
+        offers = offers.filter(offer => !offer.showOnlyInMyCircles);
       }
+    }
 
-      // Sanitize offers
-      req.offers = offers.map(function (offer) {
-        return sanitizeOffer(offer, req.user);
-      });
-      next();
-    },
-    function (err: CallbackError) {
-      next(err);
-    },
-  );
+    // An entirely hidden list is indistinguishable from an empty one.
+    if (!offers.length) return errorService.sendNotFound(res);
+    req.offers = offers.map(offer => sanitizeOffer(offer, req.user));
+  } catch (err) {
+    return next(err);
+  }
+  next();
 }
 
 // Offer reading middleware
