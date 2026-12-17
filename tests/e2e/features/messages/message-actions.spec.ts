@@ -194,6 +194,29 @@ for (const width of [390, 1280]) {
         return summary;
       }
       await expectDatedHostingDetails(page);
+      const guestDetails = page.getByRole('checkbox', {
+        name: 'Add hosting details',
+      });
+      await expect(guestDetails).toHaveCount(0);
+      await page.clock.setFixedTime(new Date('2028-03-03T12:00:00Z'));
+      await page.reload();
+      await expect(guestDetails).toBeVisible();
+      await page.clock.setFixedTime(new Date('2028-03-02T12:00:00Z'));
+      await page.reload();
+      await expectDatedHostingDetails(page);
+      await expect(guestDetails).toHaveCount(0);
+      await hostPage.goto(`/messages/${berlin.username}`);
+      const replyDetails = hostPage.getByRole('checkbox', {
+        name: 'Add hosting details',
+      });
+      await expect(hostPage.getByTestId('quick-reply')).toBeVisible();
+      await expect(replyDetails).toHaveCount(0);
+      await hostPage
+        .getByRole('button', { name: "Sorry I can't host" })
+        .click();
+      await expect(replyDetails).toBeVisible();
+      await page.reload();
+      await expect(guestDetails).toBeVisible();
 
       await editor.fill(
         'A fictional second hosting request with unknown dates.',
@@ -238,24 +261,17 @@ for (const width of [390, 1280]) {
         }
       }
       await expect(hostPage.getByTestId('quick-reply')).toBeVisible();
-      const replyDetails = hostPage.getByRole('checkbox', {
-        name: 'Add hosting details',
-      });
-      await replyDetails.check();
-      await expect(
-        hostPage.getByRole('spinbutton', { name: 'Guests' }),
-      ).toBeVisible();
-      await expect(
-        hostPage.getByRole('region', { name: 'Host’s description' }),
-      ).toHaveCount(0);
-      await expect(hostPage.getByText(/Please read the host/)).toHaveCount(0);
+      await expect(replyDetails).toHaveCount(0);
       await captureSection(
-        hostPage.locator('.hosting-message-details'),
+        hostPage.locator('#message-reply'),
         `host-reply-details-${width}px`,
       );
-      await replyDetails.uncheck();
       await hostPage.getByRole('button', { name: 'Yes, I can host!' }).click();
       await expect(hostPage.getByTestId('quick-reply')).toHaveCount(0);
+      await expect(replyDetails).toHaveCount(0);
+      await page.reload();
+      await expect(page.getByText('Yes, I can host!')).toBeVisible();
+      await expect(guestDetails).toHaveCount(0);
     } finally {
       await context.close();
     }

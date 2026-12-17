@@ -59,6 +59,7 @@ export async function fetchMessages(
 ): Promise<{
   messages: Message[];
   hasUnansweredHostingMessage?: boolean;
+  hostingRequest?: MessageConversationPage['hostingRequest'];
   nextParams?: PageParams;
 }> {
   const { data, nextParams } = await fetchWithNextParams<

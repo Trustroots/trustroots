@@ -19,6 +19,10 @@ import BlockedMemberBanner from '@/modules/users/client/components/BlockedMember
 import ThreadReply from '@/modules/messages/client/components/ThreadReply';
 import ActivateProfileNotice from '@/modules/users/client/components/ActivateProfileNotice.component';
 import ThreadMessages from '@/modules/messages/client/components/ThreadMessages';
+import {
+  hostingDeclinePattern,
+  type HostingRequest,
+} from '../../shared/messages';
 import MeetingCheckbox from './MeetingCheckbox';
 import QuickReply from '@/modules/messages/client/components/QuickReply';
 import Flashcard from '@/modules/messages/client/components/Flashcard';
@@ -137,6 +141,22 @@ function MessageGateShown({ reason }: { reason: MessageGateReason }) {
   return null;
 }
 
+// Stay dates are local calendar days. Refresh an open thread at midnight.
+function useDeparturePassed(departure?: string) {
+  const [, refresh] = React.useReducer(count => count + 1, 0);
+  const today = new Date().setHours(0, 0, 0, 0);
+  const passed = Boolean(
+    departure && new Date(departure + 'T00:00:00').getTime() < today,
+  );
+  useEffect(() => {
+    if (!departure || passed) return;
+    const midnight = new Date(today).setHours(24, 0, 0, 0);
+    const timer = window.setTimeout(refresh, midnight - Date.now());
+    return () => window.clearTimeout(timer);
+  }, [departure, passed, today]);
+  return passed;
+}
+
 export default function Thread({
   user,
   profileMinimumLength,
@@ -169,6 +189,7 @@ export default function Thread({
   const [failedToLoad, setFailedToLoad] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  const [request, setRequest] = useState<HostingRequest>();
   const [hostingReplyStatus, setHostingReplyStatus] = useState<boolean>();
   const [hostingContext, setHostingContext] = useState<HostingContext | null>(
     null,
@@ -198,8 +219,21 @@ export default function Thread({
       message.hostingDetails !== undefined &&
       (!latestOutgoingTime || message.created > latestOutgoingTime),
   );
-  const showQuickReply =
-    showReply && (hostingReplyStatus ?? hasUnansweredHostingMessage);
+  const unanswered = hostingReplyStatus ?? hasUnansweredHostingMessage;
+  // Older servers only return the loaded messages.
+  const currentRequest =
+    request === undefined
+      ? messages.reduce<HostingRequest>(
+          (latest, message) => {
+            if (hostingDeclinePattern.test(message.content)) return null;
+            return message.hostingDetails ?? latest;
+          },
+          unanswered ? {} : null,
+        )
+      : request;
+  const departed = useDeparturePassed(currentRequest?.departure);
+  const showQuickReply = showReply && unanswered && !departed;
+  const hasActiveRequest = currentRequest !== null && !departed;
 
   const isExtraSmall = useMediaQuery('(max-width: 767px)');
 
@@ -319,8 +353,13 @@ export default function Thread({
       }
       setRemoved(userRemoved);
 
-      const { messages, nextParams, hasUnansweredHostingMessage } =
-        await api.messages.fetchMessages(otherUser._id);
+      const {
+        messages,
+        nextParams,
+        hasUnansweredHostingMessage,
+        hostingRequest,
+      } = await api.messages.fetchMessages(otherUser._id);
+      setRequest(hostingRequest);
       setHostingReplyStatus(hasUnansweredHostingMessage);
       setOtherUser(otherUser);
       const sortedMessages = messages.sort((a, b) =>
@@ -426,7 +465,11 @@ export default function Thread({
     const { data: message } = apiResponse;
     setMessages(messages => [...messages, message]);
     setHostingReplyStatus(false);
+    if (via === 'quick_reply' && hostingDeclinePattern.test(content)) {
+      setRequest(null);
+    }
     if (hostingDetails) {
+      setRequest(hostingDetails);
       setHostingContext(context =>
         context ? { ...context, acknowledgementRequired: false } : context,
       );
@@ -571,6 +614,7 @@ export default function Thread({
                   <ThreadReply
                     key={cacheKey}
                     cacheKey={cacheKey}
+                    allowHostingDetails={!hasActiveRequest}
                     autoFocus={!isExtraSmall}
                     onSend={(content, details, acknowledged) =>
                       sendMessage(content, 'editor', details, acknowledged)

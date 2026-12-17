@@ -301,8 +301,8 @@ describe('<Thread>', () => {
       expect(screen.getByRole('textbox', { name: '' })).toHaveValue(''),
     );
     expect(
-      screen.getByRole('checkbox', { name: 'Add hosting details' }),
-    ).not.toBeChecked();
+      screen.queryByRole('checkbox', { name: 'Add hosting details' }),
+    ).not.toBeInTheDocument();
   });
 
   it('refreshes a newly required acknowledgement and preserves the draft and details', async () => {
@@ -1324,6 +1324,94 @@ describe('<Thread>', () => {
       expect(await screen.findByTestId('quick-reply')).toBeInTheDocument();
     });
 
+    it('keeps hosting details hidden after acceptance outside the loaded page', async () => {
+      api.messages.fetchMessages.mockReset().mockResolvedValueOnce({
+        messages: [createMessage(me)],
+        hasUnansweredHostingMessage: false,
+        hostingRequest: {},
+      });
+      render(<Thread user={me} profileMinimumLength={0} />);
+      expect(await screen.findByRole('textbox')).toBeEnabled();
+      expect(
+        screen.queryByRole('checkbox', { name: 'Add hosting details' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it.each([true, false])(
+      'allows another request after departure (unanswered %s)',
+      async unanswered => {
+        api.messages.fetchMessages.mockReset().mockResolvedValueOnce({
+          messages: [createMessage(me)],
+          hasUnansweredHostingMessage: unanswered,
+          hostingRequest: { departure: '2001-01-01' },
+        });
+        render(<Thread user={me} profileMinimumLength={0} />);
+        expect(
+          await screen.findByRole('checkbox', { name: 'Add hosting details' }),
+        ).toBeVisible();
+        expect(screen.queryByTestId('quick-reply')).not.toBeInTheDocument();
+      },
+    );
+
+    it('keeps acceptance through departure day and reopens the composer at local midnight', async () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+      try {
+        vi.setSystemTime(new Date(2026, 9, 10, 23, 59, 59));
+        api.messages.fetchMessages.mockReset().mockResolvedValueOnce({
+          messages: [createMessage(me)],
+          hostingRequest: { departure: '2026-10-10' },
+          hasUnansweredHostingMessage: false,
+        });
+        await act(async () => {
+          render(<Thread user={me} profileMinimumLength={0} />);
+        });
+        expect(screen.getByRole('textbox')).toBeEnabled();
+        expect(
+          screen.queryByRole('checkbox', { name: 'Add hosting details' }),
+        ).not.toBeInTheDocument();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1000);
+        });
+        expect(
+          screen.getByRole('checkbox', { name: 'Add hosting details' }),
+        ).toBeVisible();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('recognizes a decline in legacy message history', async () => {
+      api.messages.fetchMessages.mockReset().mockResolvedValueOnce({
+        messages: [
+          createMessage(me, {
+            created: '2026-10-01',
+            hostingDetails: { guests: 1 },
+          }),
+          createMessage(otherUser, {
+            created: '2026-10-02',
+            content: '<p data-hosting="no">No</p>',
+          }),
+        ],
+      });
+      render(<Thread user={me} profileMinimumLength={0} />);
+      expect(
+        await screen.findByRole('checkbox', { name: 'Add hosting details' }),
+      ).toBeVisible();
+    });
+
+    it('allows another request after declining', async () => {
+      api.messages.sendMessage.mockResolvedValueOnce({
+        data: createMessage(me, { content: '<p data-hosting="no">No</p>' }),
+      } as Awaited<ReturnType<typeof messagesAPI.sendMessage>>);
+      render(<Thread user={me} profileMinimumLength={0} />);
+      fireEvent.click(
+        await screen.findByRole('button', { name: "Sorry I can't host" }),
+      );
+      expect(
+        await screen.findByRole('checkbox', { name: 'Add hosting details' }),
+      ).toBeVisible();
+    });
+
     it('sends a hosting quick reply through the thread API', async () => {
       // The component consumes only AxiosResponse.data in this mock.
       api.messages.sendMessage.mockResolvedValueOnce({
@@ -1337,6 +1425,9 @@ describe('<Thread>', () => {
 
       render(<Thread user={me} profileMinimumLength={0} />);
       await screen.findByRole('button', { name: 'Yes, I can host!' });
+      expect(
+        screen.queryByRole('checkbox', { name: 'Add hosting details' }),
+      ).not.toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: 'Yes, I can host!' }));
 
@@ -1350,6 +1441,9 @@ describe('<Thread>', () => {
         expect(screen.queryByTestId('quick-reply')).not.toBeInTheDocument(),
       );
       expect(screen.getByText('Yes, I can host!')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('checkbox', { name: 'Add hosting details' }),
+      ).not.toBeInTheDocument();
       expect(analytics.track).toHaveBeenCalledWith('message_sent', {
         kind: 'reply',
         via: 'quick_reply',
