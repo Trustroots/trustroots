@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import assert from 'node:assert/strict';
 import '../../../users/server/models/user.server.model.mts';
 import '../../../core/server/models/audit-log.server.model.mts';
@@ -76,39 +76,39 @@ function request(
 function stubAggregate(result: unknown[], reject = false): void {
   const query = {
     exec: reject
-      ? sinon.stub().rejects(new Error('aggregate failed'))
-      : sinon.stub().resolves(result),
+      ? vi.fn().mockRejectedValue(new Error('aggregate failed'))
+      : vi.fn().mockResolvedValue(result),
   };
-  sinon
-    .stub(User, 'aggregate')
-    .returns(query as unknown as ReturnType<typeof User.aggregate>);
+  stubMethod(User, 'aggregate').mockReturnValue(
+    query as unknown as ReturnType<typeof User.aggregate>,
+  );
 }
 
 function stubFind(result: Member[], reject = false) {
   const query = {
-    select: sinon.stub(),
-    sort: sinon.stub(),
-    skip: sinon.stub(),
-    limit: sinon.stub(),
-    lean: sinon.stub(),
+    select: vi.fn(),
+    sort: vi.fn(),
+    skip: vi.fn(),
+    limit: vi.fn(),
+    lean: vi.fn(),
   };
-  query.select.returns(query);
-  query.sort.returns(query);
-  query.skip.returns(query);
-  query.limit.returns(query);
-  query.lean.returns(
+  query.select.mockReturnValue(query);
+  query.sort.mockReturnValue(query);
+  query.skip.mockReturnValue(query);
+  query.limit.mockReturnValue(query);
+  query.lean.mockReturnValue(
     reject ? Promise.reject(new Error('find failed')) : Promise.resolve(result),
   );
-  const find = sinon
-    .stub(User, 'find')
-    .returns(query as unknown as ReturnType<typeof User.find>);
+  const find = stubMethod(User, 'find').mockReturnValue(
+    query as unknown as ReturnType<typeof User.find>,
+  );
   return { find, query };
 }
 
 function stubAuditSave(reject = false) {
-  const save = sinon.stub(AuditLog.prototype, 'save');
-  if (reject) save.rejects(new Error('audit failed'));
-  else save.resolves({} as never);
+  const save = stubMethod(AuditLog.prototype, 'save');
+  if (reject) save.mockRejectedValue(new Error('audit failed'));
+  else save.mockResolvedValue({} as never);
   return save;
 }
 
@@ -125,7 +125,7 @@ async function callSearch(req: StaffRequest): Promise<ControllerResponse> {
 }
 
 describe('Admin network connections controller unit tests', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   describe('history', () => {
     it('rejects invalid page and member identifiers before querying', async () => {
@@ -163,8 +163,8 @@ describe('Admin network connections controller unit tests', () => {
         additionalProvidersData: { github: { login: 'current-name' } },
         history,
       };
-      const aggregate = sinon.stub(User, 'aggregate').returns({
-        exec: sinon.stub().resolves([member]),
+      const aggregate = stubMethod(User, 'aggregate').mockReturnValue({
+        exec: vi.fn().mockResolvedValue([member]),
       } as unknown as ReturnType<typeof User.aggregate>);
       const save = stubAuditSave();
 
@@ -189,8 +189,8 @@ describe('Admin network connections controller unit tests', () => {
         network: 'github',
         identifier: 'current-name',
       });
-      expect(aggregate.calledOnce).toBe(true);
-      expect(save.calledOnce).toBe(true);
+      expect(aggregate).toHaveBeenCalledTimes(1);
+      expect(save).toHaveBeenCalledTimes(1);
     });
 
     it('returns 404 when the member does not exist', async () => {
@@ -200,7 +200,7 @@ describe('Admin network connections controller unit tests', () => {
         request({}, new mongoose.Types.ObjectId().toString()),
       );
       expect(response.statusCode).toBe(404);
-      expect(save.called).toBe(false);
+      expect(save).not.toHaveBeenCalled();
     });
 
     it('returns an empty final page and reports aggregate failures', async () => {
@@ -217,7 +217,7 @@ describe('Admin network connections controller unit tests', () => {
         false,
       );
 
-      sinon.restore();
+      vi.restoreAllMocks();
       stubAggregate([], true);
       const failed = await callHistory(request({}, id.toString()));
       expect(failed.statusCode).toBe(500);
@@ -274,7 +274,7 @@ describe('Admin network connections controller unit tests', () => {
         request({ network: 'github', identifier: 'example'.padEnd(2048) }),
       );
       expect(response.statusCode).toBe(200);
-      assert.deepEqual(find.firstCall.args[0], {
+      assert.deepEqual(find.mock.calls[0][0], {
         connectionSearchKeys: 'github:example',
       });
     });
@@ -320,16 +320,16 @@ describe('Admin network connections controller unit tests', () => {
       expect(body.members[0]!.current).toBe(true);
       expect(body.members[1]!.current).toBe(false);
       expect(body.hasNextPage).toBe(false);
-      expect(find.calledOnce).toBe(true);
-      assert.deepStrictEqual((find.firstCall.args as unknown[])[0], {
+      expect(find).toHaveBeenCalledTimes(1);
+      assert.deepStrictEqual((find.mock.calls[0] as unknown[])[0], {
         connectionSearchKeys: 'github:example',
       });
-      assert.match(query.select.firstCall.args[0], /^username displayName /);
-      expect(query.sort.calledOnceWithExactly({ _id: 1 })).toBe(true);
-      expect(query.skip.calledOnceWithExactly(0)).toBe(true);
-      expect(query.limit.calledOnceWithExactly(51)).toBe(true);
-      expect(save.calledOnce).toBe(true);
-      const auditDocument = (save.thisValues as unknown[])[0] as {
+      assert.match(query.select.mock.calls[0][0], /^username displayName /);
+      expect(query.sort).toHaveBeenCalledExactlyOnceWith({ _id: 1 });
+      expect(query.skip).toHaveBeenCalledExactlyOnceWith(0);
+      expect(query.limit).toHaveBeenCalledExactlyOnceWith(51);
+      expect(save).toHaveBeenCalledTimes(1);
+      const auditDocument = (save.mock.contexts as unknown[])[0] as {
         query: Record<string, unknown>;
         params: Record<string, unknown>;
         body: Record<string, unknown>;
@@ -360,7 +360,7 @@ describe('Admin network connections controller unit tests', () => {
       expect(body.page).toBe(2);
       expect(body.hasNextPage).toBe(true);
 
-      sinon.restore();
+      vi.restoreAllMocks();
       stubFind([], true);
       const failed = await callSearch(
         request({ network: 'github', identifier: 'member' }),

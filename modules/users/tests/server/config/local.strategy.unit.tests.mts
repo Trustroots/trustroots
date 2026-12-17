@@ -1,6 +1,5 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
 import mockModule from '../../../../../testutils/server/mock-module.mts';
-import sinon, { type SinonStub } from 'sinon';
 /**
  * Unit tests for uncovered local passport strategy branches.
  */
@@ -23,12 +22,15 @@ describe('Local passport strategy unit tests', () => {
     $or: Array<{ username?: string; email?: string }>;
   };
   type UserDouble = {
-    findOne: SinonStub<[query: UserQuery], Promise<AuthenticatedUser | null>>;
+    findOne: Mock<
+      (...args: [query: UserQuery]) => Promise<AuthenticatedUser | null>
+    >;
   };
   type PasswordHashingDouble = {
-    verifyPassword: SinonStub<
-      [password: string, storedHash: null, legacySalt: null],
-      Promise<{ valid: boolean; needsRehash: boolean }>
+    verifyPassword: Mock<
+      (
+        ...args: [password: string, storedHash: null, legacySalt: null]
+      ) => Promise<{ valid: boolean; needsRehash: boolean }>
     >;
   };
   let User: UserDouble;
@@ -38,15 +40,17 @@ describe('Local passport strategy unit tests', () => {
 
   beforeEach(async () => {
     User = {
-      findOne: sinon.stub<[UserQuery], Promise<AuthenticatedUser | null>>(),
+      findOne:
+        vi.fn<(...args: [UserQuery]) => Promise<AuthenticatedUser | null>>(),
     };
     passwordHashing = {
-      verifyPassword: sinon
-        .stub<
-          [password: string, storedHash: null, legacySalt: null],
-          Promise<{ valid: boolean; needsRehash: boolean }>
+      verifyPassword: vi
+        .fn<
+          (
+            ...args: [password: string, storedHash: null, legacySalt: null]
+          ) => Promise<{ valid: boolean; needsRehash: boolean }>
         >()
-        .resolves({
+        .mockResolvedValue({
           valid: false,
           needsRehash: false,
         }),
@@ -60,7 +64,7 @@ describe('Local passport strategy unit tests', () => {
       verify = strategyVerify;
     }
 
-    const passportUse = sinon.spy();
+    const passportUse = vi.fn();
     const configureStrategy = (
       await mockModule<{ default: () => void }>(
         new URL('../../../server/config/strategies/local.mts', import.meta.url),
@@ -81,11 +85,11 @@ describe('Local passport strategy unit tests', () => {
 
     configureStrategy();
 
-    expect(passportUse.calledOnce).toBe(true);
+    expect(passportUse).toHaveBeenCalledTimes(1);
   });
 
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   it('rejects structured credentials before looking up an account', async () => {
@@ -102,32 +106,28 @@ describe('Local passport strategy unit tests', () => {
       password,
       expectedDummyPassword,
     ] of invalidCredentials) {
-      passwordHashing.verifyPassword.resetHistory();
-      const done = sinon.spy();
+      passwordHashing.verifyPassword.mockClear();
+      const done = vi.fn();
       verify(username, password, done);
       await new Promise(resolve => setImmediate(resolve));
-      expect(
-        done.calledOnceWithExactly(null, false, {
-          message: 'Unknown user or invalid password',
-        }),
-      ).toBe(true);
-      expect(
-        passwordHashing.verifyPassword.calledOnceWithExactly(
-          expectedDummyPassword,
-          null,
-          null,
-        ),
-      ).toBe(true);
+      expect(done).toHaveBeenCalledExactlyOnceWith(null, false, {
+        message: 'Unknown user or invalid password',
+      });
+      expect(passwordHashing.verifyPassword).toHaveBeenCalledExactlyOnceWith(
+        expectedDummyPassword,
+        null,
+        null,
+      );
     }
-    expect(User.findOne.called).toBe(false);
+    expect(User.findOne).not.toHaveBeenCalled();
   });
 
   it('looks up an identifier of exactly the maximum length', async () => {
-    User.findOne.resolves(null);
-    const done = sinon.spy();
+    User.findOne.mockResolvedValue(null);
+    const done = vi.fn();
     verify('a'.repeat(320), 'example-password', done);
     await new Promise(resolve => setImmediate(resolve));
-    expect(User.findOne.calledOnce).toBe(true);
+    expect(User.findOne).toHaveBeenCalledTimes(1);
   });
 
   it('configures username and password fields', () => {
@@ -136,7 +136,7 @@ describe('Local passport strategy unit tests', () => {
   });
 
   it('returns an error when the database lookup fails', done => {
-    User.findOne.rejects(new Error('db down'));
+    User.findOne.mockRejectedValue(new Error('db down'));
 
     verify('testuser', 'password', (err, user, info) => {
       if (!err) return done(new Error('expected database error'));
@@ -148,7 +148,7 @@ describe('Local passport strategy unit tests', () => {
   });
 
   it('returns false when the user does not exist', done => {
-    User.findOne.resolves(null);
+    User.findOne.mockResolvedValue(null);
 
     verify('missinguser', 'password', (err, user, info) => {
       expect(err).toBeNull();
@@ -163,10 +163,10 @@ describe('Local passport strategy unit tests', () => {
 
   it('returns false when the password is invalid', done => {
     const user = {
-      authenticate: sinon.stub().resolves(false),
+      authenticate: vi.fn().mockResolvedValue(false),
     };
 
-    User.findOne.resolves(user);
+    User.findOne.mockResolvedValue(user);
 
     verify('localstrategy', 'wrong-password', (err, foundUser, info) => {
       expect(err).toBeNull();
@@ -181,10 +181,12 @@ describe('Local passport strategy unit tests', () => {
 
   it('finds users by lowercase username or email and returns the user on valid password', done => {
     const user = {
-      authenticate: sinon.stub().withArgs('right-password').resolves(true),
+      authenticate: vi.fn(
+        async (password: string) => password === 'right-password',
+      ),
     };
 
-    User.findOne.callsFake(async query => {
+    User.findOne.mockImplementation(async query => {
       expect(query).toEqual({
         $or: [
           { username: 'mixedcase@example.com' },
@@ -204,8 +206,8 @@ describe('Local passport strategy unit tests', () => {
         }
         expect(foundUser).toBe(user);
         expect(info).toBeUndefined();
-        expect(user.authenticate.calledOnceWithExactly('right-password')).toBe(
-          true,
+        expect(user.authenticate).toHaveBeenCalledExactlyOnceWith(
+          'right-password',
         );
         done();
       },
@@ -213,7 +215,7 @@ describe('Local passport strategy unit tests', () => {
   });
 
   it('does current-cost dummy verification when the user does not exist', done => {
-    User.findOne.resolves(null);
+    User.findOne.mockResolvedValue(null);
 
     verify('missinguser', 'candidate-password', (err, user, info) => {
       expect(err).toBeNull();
@@ -222,13 +224,11 @@ describe('Local passport strategy unit tests', () => {
       expect(user).toBe(false);
       if (!info) return done(new Error('expected unknown-user message'));
       expect(info.message).toBe('Unknown user or invalid password');
-      expect(
-        passwordHashing.verifyPassword.calledOnceWithExactly(
-          'candidate-password',
-          null,
-          null,
-        ),
-      ).toBe(true);
+      expect(passwordHashing.verifyPassword).toHaveBeenCalledExactlyOnceWith(
+        'candidate-password',
+        null,
+        null,
+      );
       done();
     });
   });
@@ -236,8 +236,8 @@ describe('Local passport strategy unit tests', () => {
   it('passes KDF errors to Passport for retryable handling', done => {
     const error = new Error('capacity full');
     Object.assign(error, { code: 'KDF_OVERLOADED' });
-    const user = { authenticate: sinon.stub().rejects(error) };
-    User.findOne.resolves(user);
+    const user = { authenticate: vi.fn().mockRejectedValue(error) };
+    User.findOne.mockResolvedValue(user);
 
     verify('localstrategy', 'candidate-password', (err, foundUser) => {
       if (!err) return done(new Error('expected KDF error'));

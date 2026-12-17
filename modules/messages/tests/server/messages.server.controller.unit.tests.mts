@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose, { type QueryFilter, type UpdateQuery } from 'mongoose';
-import sinon from 'sinon';
 import messagesController from './../../server/controllers/messages.server.controller.mts';
 import config from './../../../../config/config.mts';
 import messageStatService from './../../server/services/message-stat.server.service.mts';
@@ -49,11 +49,10 @@ const Message = mongoose.model('Message') as unknown as MessageTestModel;
 function typedStub<TArgs extends readonly unknown[]>(
   target: object,
   method: string,
-): import('sinon').SinonStub<TArgs, unknown> {
+): Mock<(...args: TArgs) => unknown> {
   const methods = target as Record<string, (...args: TArgs) => unknown>;
-  return sinon.stub(methods, method) as unknown as import('sinon').SinonStub<
-    TArgs,
-    unknown
+  return stubMethod(methods, method) as unknown as Mock<
+    (...args: TArgs) => unknown
   >;
 }
 
@@ -252,18 +251,18 @@ describe('Messages controller unit tests', () => {
     });
 
     it('checks only the sender of the latest hosting request, breaking ties by id', async () => {
-      const findRequest = sinon.spy(Message, 'findOne');
+      const findRequest = vi.spyOn(Message, 'findOne');
       expect((await context()).statusCode).toBe(200);
-      const query = findRequest.firstCall.returnValue;
+      const query = findRequest.mock.results[0].value;
       expect(query.getOptions().sort!).toEqual({ created: -1, _id: -1 });
       expect(query.projection()!).toEqual({ userFrom: 1 });
     });
 
     it('looks up opted-in offers first and selects only hosting context fields', async () => {
-      const findOffer = sinon.spy(Offer, 'findOne');
+      const findOffer = vi.spyOn(Offer, 'findOne');
       try {
         expect((await context()).statusCode).toBe(200);
-        const query = findOffer.firstCall.returnValue;
+        const query = findOffer.mock.results[0].value;
         expect(query.getOptions().sort!).toEqual({
           requireHostingDescriptionAcknowledgement: -1,
         });
@@ -272,7 +271,7 @@ describe('Messages controller unit tests', () => {
           requireHostingDescriptionAcknowledgement: 1,
         });
       } finally {
-        findOffer.restore();
+        findOffer.mockRestore();
       }
     });
 
@@ -316,13 +315,13 @@ describe('Messages controller unit tests', () => {
     }
 
     it('returns errors from the context offer lookup', async () => {
-      const stub = sinon
-        .stub(Offer, 'findOne')
-        .throws(new Error('Lookup failed'));
+      const stub = stubMethod(Offer, 'findOne').mockThrow(
+        new Error('Lookup failed'),
+      );
       try {
         expect((await context()).statusCode).toBe(400);
       } finally {
-        stub.restore();
+        stub.mockRestore();
       }
     });
 
@@ -397,14 +396,14 @@ describe('Messages controller unit tests', () => {
     }
 
     it('reports history lookup failures without creating a conversation', async () => {
-      const stub = sinon
-        .stub(Message, 'findOne')
-        .throws(new Error('Lookup failed'));
+      const stub = stubMethod(Message, 'findOne').mockThrow(
+        new Error('Lookup failed'),
+      );
       try {
         expect((await send()).statusCode).toBe(400);
         expect(await Message.countDocuments({})).toBe(0);
       } finally {
-        stub.restore();
+        stub.mockRestore();
       }
     });
 
@@ -456,14 +455,14 @@ describe('Messages controller unit tests', () => {
     });
 
     it('reports offer query failures without creating a conversation', async () => {
-      const stub = sinon
-        .stub(Offer, 'findOne')
-        .throws(new Error('Fictional lookup failure'));
+      const stub = stubMethod(Offer, 'findOne').mockThrow(
+        new Error('Fictional lookup failure'),
+      );
       try {
         expect((await send()).statusCode).toBe(400);
         expect(await Thread.countDocuments({})).toBe(0);
       } finally {
-        stub.restore();
+        stub.mockRestore();
       }
     });
   });
@@ -516,7 +515,7 @@ describe('Messages controller unit tests', () => {
     });
   });
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
@@ -641,14 +640,16 @@ describe('Messages controller unit tests', () => {
 
   describe('send validation', () => {
     let sender: UserDocument;
-    let notify: import('sinon').SinonStub;
+    let notify: Mock;
 
     beforeEach(async () => {
       [sender] = await utils.saveUsers(
         utils.generateUsers(1, { public: true }),
       );
       sender.roles = ['user'];
-      notify = sinon.stub(messageThrottleAlerts, 'notify').resolves();
+      notify = stubMethod(messageThrottleAlerts, 'notify').mockResolvedValue(
+        undefined,
+      );
     });
 
     it('requires a userTo field', async () => {
@@ -711,7 +712,7 @@ describe('Messages controller unit tests', () => {
       );
       await res.waitForResponse();
       expect(res.statusCode).toBe(404);
-      expect(notify.called).toBe(false);
+      expect(notify).not.toHaveBeenCalled();
     });
 
     it('rejects a first message from an empty profile', async () => {
@@ -739,7 +740,7 @@ describe('Messages controller unit tests', () => {
       const originalCount = throttle.count;
       throttle.count = -1;
       try {
-        const distinct = sinon.stub(Message, 'distinct').resolves([]);
+        const distinct = stubMethod(Message, 'distinct').mockResolvedValue([]);
         const res = deferredResponse();
         messagesController.send(
           {
@@ -753,12 +754,13 @@ describe('Messages controller unit tests', () => {
         );
         await res.waitForResponse();
         expect(res.statusCode).toBe(429);
-        const { windowStart, windowEnd } = notify.firstCall.args[2];
-        expect(
-          notify.calledOnceWithExactly(sender, 0, { windowStart, windowEnd }),
-        ).toBe(true);
-        expect(distinct.calledOnce).toBe(true);
-        expect(distinct.firstCall.args).toEqual([
+        const { windowStart, windowEnd } = notify.mock.calls[0][2];
+        expect(notify).toHaveBeenCalledExactlyOnceWith(sender, 0, {
+          windowStart,
+          windowEnd,
+        });
+        expect(distinct).toHaveBeenCalledTimes(1);
+        expect(distinct.mock.calls[0]).toEqual([
           'userTo',
           {
             userFrom: sender._id,
@@ -771,15 +773,13 @@ describe('Messages controller unit tests', () => {
     });
 
     it('retains HTTP 429 when throttle notification fails', async () => {
-      sinon
-        .stub(Message, 'distinct')
-        .resolves(
-          Array.from(
-            { length: config.limits.messagesToIndividualsThrottle.count + 1 },
-            () => new mongoose.Types.ObjectId(),
-          ),
-        );
-      notify.rejects(new Error('Notification unavailable'));
+      stubMethod(Message, 'distinct').mockResolvedValue(
+        Array.from(
+          { length: config.limits.messagesToIndividualsThrottle.count + 1 },
+          () => new mongoose.Types.ObjectId(),
+        ),
+      );
+      notify.mockRejectedValue(new Error('Notification unavailable'));
       const res = deferredResponse();
       await messagesController.send(
         {
@@ -800,14 +800,12 @@ describe('Messages controller unit tests', () => {
     for (const role of ['welcome-team', 'admin']) {
       it(`exempts ${role} from throttling while retaining recipient validation`, async () => {
         sender.roles = ['user', role];
-        const distinct = sinon
-          .stub(Message, 'distinct')
-          .resolves(
-            Array.from(
-              { length: config.limits.messagesToIndividualsThrottle.count + 1 },
-              () => new mongoose.Types.ObjectId(),
-            ),
-          );
+        const distinct = stubMethod(Message, 'distinct').mockResolvedValue(
+          Array.from(
+            { length: config.limits.messagesToIndividualsThrottle.count + 1 },
+            () => new mongoose.Types.ObjectId(),
+          ),
+        );
         const res = deferredResponse();
         await messagesController.send(
           {
@@ -821,8 +819,8 @@ describe('Messages controller unit tests', () => {
         );
         await res.waitForResponse();
         expect(res.statusCode).toBe(404);
-        expect(distinct.called).toBe(false);
-        expect(notify.called).toBe(false);
+        expect(distinct).not.toHaveBeenCalled();
+        expect(notify).not.toHaveBeenCalled();
 
         sender.roles = ['user'];
         const revokedResponse = deferredResponse();
@@ -838,7 +836,7 @@ describe('Messages controller unit tests', () => {
         );
         await revokedResponse.waitForResponse();
         expect(revokedResponse.statusCode).toBe(429);
-        expect(distinct.calledOnce).toBe(true);
+        expect(distinct).toHaveBeenCalledTimes(1);
       });
     }
 
@@ -1051,7 +1049,7 @@ describe('Messages controller unit tests', () => {
       it(`rejects invalid message identifiers ${JSON.stringify(
         messageIds,
       )}`, async () => {
-        const update = sinon.spy(Message, 'updateMany');
+        const update = vi.spyOn(Message, 'updateMany');
         const res = deferredResponse();
         messagesController.markRead(
           {
@@ -1062,7 +1060,7 @@ describe('Messages controller unit tests', () => {
         );
         await res.waitForResponse();
         expect(res.statusCode).toBe(400);
-        expect(update.called).toBe(false);
+        expect(update).not.toHaveBeenCalled();
       });
     }
 
@@ -1138,7 +1136,7 @@ describe('Messages controller unit tests', () => {
           update: UpdateQuery<ThreadRecord>,
           callback: LegacyCallback,
         ]
-      >(Thread, 'updateMany').callsFake((query, update, callback) => {
+      >(Thread, 'updateMany').mockImplementation((query, update, callback) => {
         callback(new Error('Thread update failed'));
       });
       const [receiver] = await utils.saveUsers(utils.generateUsers(1));
@@ -1494,9 +1492,9 @@ describe('Messages controller unit tests', () => {
         userTo: receiver._id,
         read: false,
       });
-      sinon
-        .stub(Message, 'updateMany')
-        .rejects(new Error('Read update failed'));
+      stubMethod(Message, 'updateMany').mockRejectedValue(
+        new Error('Read update failed'),
+      );
 
       const { nextCalled, res } = await runThreadByUser(
         { user: receiver, query: {} },
@@ -1658,7 +1656,10 @@ describe('Messages controller unit tests', () => {
 
     it('returns 404 when recipient lookup errors', async () => {
       const { sender, receiver } = await prepareSender();
-      typedStub<[query?: QueryFilter<UserRecord>]>(User, 'findOne').returns({
+      typedStub<[query?: QueryFilter<UserRecord>]>(
+        User,
+        'findOne',
+      ).mockReturnValue({
         exec: () => Promise.reject(new Error('recipient lookup failed')),
       });
 
@@ -1687,7 +1688,7 @@ describe('Messages controller unit tests', () => {
           options: Record<string, unknown>,
           callback: LegacyCallback,
         ]
-      >(Thread, 'updateOne').callsFake(() =>
+      >(Thread, 'updateOne').mockImplementation(() =>
         Promise.reject(new Error('thread upsert failed')),
       );
 
@@ -1711,7 +1712,7 @@ describe('Messages controller unit tests', () => {
       const { sender, receiver } = await prepareSender();
       sender.roles = ['user', 'shadowban'];
       await sender.save();
-      const updateMessageStat = sinon.stub(
+      const updateMessageStat = stubMethod(
         messageStatService,
         'updateMessageStat',
       );
@@ -1739,7 +1740,7 @@ describe('Messages controller unit tests', () => {
       );
       expect(saved.shadowHidden).toBe(true);
       expect(saved.read).toBe(true);
-      sinon.assert.notCalled(updateMessageStat);
+      expect(updateMessageStat).not.toHaveBeenCalled();
     });
   });
 
@@ -1815,7 +1816,7 @@ describe('Messages controller unit tests', () => {
           options: Record<string, unknown>,
           callback: LegacyCallback<PaginationPayload>,
         ]
-      >(Thread, 'paginate').callsFake((query, options, cb) => {
+      >(Thread, 'paginate').mockImplementation((query, options, cb) => {
         cb(new Error('paginate failed'));
       });
       const [user] = await utils.saveUsers(utils.generateUsers(1));
@@ -1861,7 +1862,7 @@ describe('Messages controller unit tests', () => {
           options: Record<string, unknown>,
           callback: LegacyCallback,
         ]
-      >(Message, 'updateMany').callsFake(() =>
+      >(Message, 'updateMany').mockImplementation(() =>
         Promise.reject(new Error('update failed')),
       );
       const [user] = await utils.saveUsers(utils.generateUsers(1));
@@ -1880,7 +1881,7 @@ describe('Messages controller unit tests', () => {
     it('returns 400 when messagesCount lookup fails', async () => {
       typedStub<
         [query: QueryFilter<ThreadRecord>, callback: LegacyCallback<number>]
-      >(Thread, 'countDocuments').callsFake(() =>
+      >(Thread, 'countDocuments').mockImplementation(() =>
         Promise.reject(new Error('count failed')),
       );
       const [user] = await utils.saveUsers(utils.generateUsers(1));
@@ -1891,7 +1892,10 @@ describe('Messages controller unit tests', () => {
     });
 
     it('returns 400 when sync message lookup fails', async () => {
-      typedStub<[query?: QueryFilter<MessageRecord>]>(Message, 'find').returns({
+      typedStub<[query?: QueryFilter<MessageRecord>]>(
+        Message,
+        'find',
+      ).mockReturnValue({
         sort: () => ({
           select: () => ({
             exec: () => Promise.reject(new Error('find failed')),
@@ -1915,7 +1919,7 @@ describe('Messages controller unit tests', () => {
           options: Record<string, unknown>,
           callback: LegacyCallback<PaginationPayload>,
         ]
-      >(Message, 'paginate').callsFake((query, options, cb) => {
+      >(Message, 'paginate').mockImplementation((query, options, cb) => {
         cb(new Error('paginate failed'));
       });
 
@@ -2021,7 +2025,7 @@ describe('Messages controller unit tests', () => {
           options: Record<string, unknown>,
           callback: LegacyCallback<PaginationPayload>,
         ]
-      >(Thread, 'paginate').callsFake((query, options, cb) => {
+      >(Thread, 'paginate').mockImplementation((query, options, cb) => {
         cb(null, {
           docs: [
             {
@@ -2083,7 +2087,7 @@ describe('Messages controller unit tests', () => {
           options: Record<string, unknown>,
           callback: LegacyCallback<PaginationPayload>,
         ]
-      >(Thread, 'paginate').callsFake((query, options, cb) => {
+      >(Thread, 'paginate').mockImplementation((query, options, cb) => {
         cb(null, {
           docs: [
             {
@@ -2112,7 +2116,7 @@ describe('Messages controller unit tests', () => {
           field: string,
           callback: LegacyCallback,
         ]
-      >(Thread, 'findById').callsFake(() =>
+      >(Thread, 'findById').mockImplementation(() =>
         Promise.reject(new Error('backfill failed')),
       );
 
@@ -2137,7 +2141,7 @@ describe('Messages controller unit tests', () => {
           options: Record<string, unknown>,
           callback: LegacyCallback<PaginationPayload>,
         ]
-      >(Thread, 'paginate').callsFake((query, options, cb) => {
+      >(Thread, 'paginate').mockImplementation((query, options, cb) => {
         cb(null, {
           docs: [
             {
@@ -2166,7 +2170,7 @@ describe('Messages controller unit tests', () => {
           field: string,
           callback: LegacyCallback,
         ]
-      >(Thread, 'findById').callsFake(() => Promise.resolve(null));
+      >(Thread, 'findById').mockImplementation(() => Promise.resolve(null));
 
       const res = deferredResponse();
       messagesController.inbox({ user: { _id: viewerId }, query: {} }, res);
@@ -2213,7 +2217,7 @@ describe('Messages controller unit tests', () => {
       typedStub<[id: import('mongoose').Types.ObjectId]>(
         User,
         'findById',
-      ).returns({
+      ).mockReturnValue({
         exec: () => Promise.reject(new Error('profile lookup failed')),
       });
 
@@ -2237,9 +2241,9 @@ describe('Messages controller unit tests', () => {
       typedStub<[callback: LegacyCallback]>(
         Message.prototype,
         'save',
-      ).callsFake(function () {
+      ).mockImplementation(function () {
         const fakeMessage = {
-          populate: sinon.stub().rejects(new Error('populate failed')),
+          populate: vi.fn().mockRejectedValue(new Error('populate failed')),
         };
         return Promise.resolve(fakeMessage);
       });
@@ -2265,7 +2269,7 @@ describe('Messages controller unit tests', () => {
       typedStub<[callback: LegacyCallback]>(
         Message.prototype,
         'save',
-      ).callsFake(() => Promise.reject(new Error('save failed')));
+      ).mockImplementation(() => Promise.reject(new Error('save failed')));
       const { sender, receiver } = await prepareSender();
 
       const res = deferredResponse();
@@ -2294,7 +2298,7 @@ describe('Messages controller unit tests', () => {
           options: Record<string, unknown>,
           callback: LegacyCallback<PaginationPayload>,
         ]
-      >(Message, 'paginate').callsFake((query, options, cb) => {
+      >(Message, 'paginate').mockImplementation((query, options, cb) => {
         cb(null, { docs: null });
       });
 
@@ -2320,7 +2324,10 @@ describe('Messages controller unit tests', () => {
         userTo: viewerId,
         created: new Date(),
       };
-      typedStub<[query?: QueryFilter<MessageRecord>]>(Message, 'find').returns({
+      typedStub<[query?: QueryFilter<MessageRecord>]>(
+        Message,
+        'find',
+      ).mockReturnValue({
         sort: () => ({
           select: () => ({
             exec: () => Promise.resolve([incoming]),
@@ -2364,7 +2371,10 @@ describe('Messages controller unit tests', () => {
         userTo: receiver._id,
         created: new Date(),
       };
-      typedStub<[query?: QueryFilter<MessageRecord>]>(Message, 'find').returns({
+      typedStub<[query?: QueryFilter<MessageRecord>]>(
+        Message,
+        'find',
+      ).mockReturnValue({
         sort: () => ({
           select: () => ({
             exec: () => Promise.resolve([outgoing]),
@@ -2402,7 +2412,10 @@ describe('Messages controller unit tests', () => {
         utils.generateUsers(2, { public: true }),
       );
       const viewerId = receiver._id;
-      typedStub<[query?: QueryFilter<MessageRecord>]>(Message, 'find').returns({
+      typedStub<[query?: QueryFilter<MessageRecord>]>(
+        Message,
+        'find',
+      ).mockReturnValue({
         sort: () => ({
           select: () => ({
             exec: () =>
@@ -2417,7 +2430,10 @@ describe('Messages controller unit tests', () => {
           }),
         }),
       });
-      typedStub<[query?: QueryFilter<UserRecord>]>(User, 'find').returns({
+      typedStub<[query?: QueryFilter<UserRecord>]>(
+        User,
+        'find',
+      ).mockReturnValue({
         select: () => ({
           exec: () => Promise.reject(new Error('user lookup failed')),
         }),
@@ -2431,14 +2447,20 @@ describe('Messages controller unit tests', () => {
     });
 
     it('returns 400 when sync user lookup fails', async () => {
-      typedStub<[query?: QueryFilter<MessageRecord>]>(Message, 'find').returns({
+      typedStub<[query?: QueryFilter<MessageRecord>]>(
+        Message,
+        'find',
+      ).mockReturnValue({
         sort: () => ({
           select: () => ({
             exec: () => Promise.resolve([]),
           }),
         }),
       });
-      typedStub<[query?: QueryFilter<UserRecord>]>(User, 'find').returns({
+      typedStub<[query?: QueryFilter<UserRecord>]>(
+        User,
+        'find',
+      ).mockReturnValue({
         select: () => ({
           exec: () => Promise.reject(new Error('user lookup failed')),
         }),
@@ -2590,7 +2612,7 @@ describe('Messages controller unit tests', () => {
             options: Record<string, unknown>,
             callback: LegacyCallback<PaginationPayload>,
           ]
-        >(Thread, 'paginate').callsFake((query, options, cb) => {
+        >(Thread, 'paginate').mockImplementation((query, options, cb) => {
           cb(null, { docs: null, pages: 0 });
         });
         const [viewer] = await saveMembers(1);
@@ -2604,12 +2626,14 @@ describe('Messages controller unit tests', () => {
     });
 
     describe('send', () => {
-      let notify: import('sinon').SinonStub;
+      let notify: Mock;
       const throttle = config.limits.messagesToIndividualsThrottle;
       const originalCount = throttle.count;
 
       beforeEach(() => {
-        notify = sinon.stub(messageThrottleAlerts, 'notify').resolves();
+        notify = stubMethod(messageThrottleAlerts, 'notify').mockResolvedValue(
+          undefined,
+        );
       });
       afterEach(() => {
         throttle.count = originalCount;
@@ -2647,7 +2671,7 @@ describe('Messages controller unit tests', () => {
           content: 'Hello there friend',
         });
         expect(atLimit.statusCode).toBe(404);
-        expect(notify.called).toBe(false);
+        expect(notify).not.toHaveBeenCalled();
 
         await Message.create({
           content: 'Mine again',
@@ -2659,29 +2683,27 @@ describe('Messages controller unit tests', () => {
           content: 'Hello there friend',
         });
         expect(overLimit.statusCode).toBe(429);
-        expect(
-          notify.calledOnceWithExactly(
-            sender,
-            2,
-            sinon.match({
-              windowStart: sinon.match.date,
-              windowEnd: sinon.match.date,
-            }),
-          ),
-        ).toBe(true);
+        expect(notify).toHaveBeenCalledExactlyOnceWith(
+          sender,
+          2,
+          expect.objectContaining({
+            windowStart: expect.any(Date),
+            windowEnd: expect.any(Date),
+          }),
+        );
       });
 
       it('records the throttle hit in the statistics', async () => {
         throttle.count = -1;
-        const stat = sinon.stub(statService, 'stat');
+        const stat = stubMethod(statService, 'stat');
         const { sender } = await prepareSender();
         await sendMessage(sender, {
           userTo: new mongoose.Types.ObjectId().toString(),
           content: 'Hello there friend',
         });
 
-        expect(stat.calledOnce).toBe(true);
-        expect(stat.firstCall.args[0]).toEqual({
+        expect(stat).toHaveBeenCalledTimes(1);
+        expect(stat.mock.calls[0][0]).toEqual({
           namespace: 'message-throttle',
           counts: { count: 1 },
           tags: {},
@@ -2691,8 +2713,8 @@ describe('Messages controller unit tests', () => {
       it('logs a failure to queue the throttle alert', async () => {
         throttle.count = -1;
         const failure = new Error('Notification unavailable');
-        notify.rejects(failure);
-        const log = sinon.stub(winston.Logger.prototype, 'log');
+        notify.mockRejectedValue(failure);
+        const log = stubMethod(winston.Logger.prototype, 'log');
         const { sender } = await prepareSender();
         await sendMessage(sender, {
           userTo: new mongoose.Types.ObjectId().toString(),
@@ -2700,8 +2722,8 @@ describe('Messages controller unit tests', () => {
         });
 
         const entry = required(
-          log
-            .getCalls()
+          log.mock.calls
+            .map(args => ({ args }))
             .find(
               call =>
                 call.args[1] ===
@@ -2727,7 +2749,10 @@ describe('Messages controller unit tests', () => {
 
       it('gives the same answer when the recipient lookup fails', async () => {
         const { sender, receiver } = await prepareSender();
-        typedStub<[query?: QueryFilter<UserRecord>]>(User, 'findOne').returns({
+        typedStub<[query?: QueryFilter<UserRecord>]>(
+          User,
+          'findOne',
+        ).mockReturnValue({
           exec: () => Promise.reject(new Error('recipient lookup failed')),
         });
         const res = await sendMessage(sender, {
@@ -2857,8 +2882,8 @@ describe('Messages controller unit tests', () => {
         typedStub<[callback: LegacyCallback]>(
           Message.prototype,
           'save',
-        ).callsFake(() => Promise.reject(new Error('save failed')));
-        const log = sinon.stub(winston.Logger.prototype, 'log');
+        ).mockImplementation(() => Promise.reject(new Error('save failed')));
+        const log = stubMethod(winston.Logger.prototype, 'log');
         const { sender, receiver } = await prepareSender();
         const res = await sendMessage(sender, {
           userTo: receiver._id.toString(),
@@ -2867,8 +2892,8 @@ describe('Messages controller unit tests', () => {
 
         expect(res.statusCode).toBe(400);
         const entry = required(
-          log
-            .getCalls()
+          log.mock.calls
+            .map(args => ({ args }))
             .find(call => call.args[1] === 'Message failed to send. #sa239'),
         );
         expect(entry.args[0]).toBe('error');
@@ -2900,7 +2925,7 @@ describe('Messages controller unit tests', () => {
       }
 
       it('accepts an empty list without touching any message', async () => {
-        const update = sinon.spy(Message, 'updateMany');
+        const update = vi.spyOn(Message, 'updateMany');
         const res = deferredResponse();
         messagesController.markRead(
           {
@@ -2912,11 +2937,13 @@ describe('Messages controller unit tests', () => {
         await res.waitForResponse();
 
         expect(res.statusCode).toBe(200);
-        expect(update.called).toBe(false);
+        expect(update).not.toHaveBeenCalled();
       });
 
       it('explains why marking messages read failed', async () => {
-        sinon.stub(Message, 'updateMany').rejects(new Error('update failed'));
+        stubMethod(Message, 'updateMany').mockRejectedValue(
+          new Error('update failed'),
+        );
         const [user] = await saveMembers(1);
         const res = deferredResponse();
         messagesController.markRead(
@@ -2965,7 +2992,9 @@ describe('Messages controller unit tests', () => {
       });
 
       it('explains why counting unread threads failed', async () => {
-        sinon.stub(Thread, 'countDocuments').rejects(new Error('count failed'));
+        stubMethod(Thread, 'countDocuments').mockRejectedValue(
+          new Error('count failed'),
+        );
         const [user] = await saveMembers(1);
         const res = deferredResponse();
         messagesController.messagesCount({ user }, res);
@@ -2976,7 +3005,7 @@ describe('Messages controller unit tests', () => {
       });
 
       it('explains why a sync failed', async () => {
-        sinon.stub(Message, 'find').returns({
+        stubMethod(Message, 'find').mockReturnValue({
           sort: () => ({
             select: () => ({
               exec: () => Promise.reject(new Error('find failed')),
@@ -3039,14 +3068,14 @@ describe('Messages controller unit tests', () => {
           return (await res.waitForResponse()).body;
         }
 
-        const findLatest = sinon.spy(Message, 'findOne');
+        const findLatest = vi.spyOn(Message, 'findOne');
         expect(
           bodyField<boolean>(await readPage(), 'hasUnansweredHostingMessage'),
         ).toBe(false);
-        expect(findLatest.firstCall.returnValue.projection()!).toEqual({
+        expect(findLatest.mock.results[0].value.projection()!).toEqual({
           userFrom: 1,
         });
-        const hostingQuery = findLatest.secondCall.returnValue;
+        const hostingQuery = findLatest.mock.results[1].value;
         expect(hostingQuery.getOptions().sort!).toEqual({
           created: -1,
           _id: -1,
@@ -3136,7 +3165,7 @@ describe('Messages controller unit tests', () => {
 
       it('returns a bad request if the hosting reply query fails', async () => {
         const [viewer, guest] = await saveMembers(2);
-        typedStub(Message, 'findOne').returns({
+        typedStub(Message, 'findOne').mockReturnValue({
           sort() {
             return this;
           },
@@ -3199,8 +3228,8 @@ describe('Messages controller unit tests', () => {
 
       it('does not write anything when the viewer received nothing', async () => {
         const { viewer, alice } = await seedConversations();
-        const messageUpdate = sinon.spy(Message, 'updateMany');
-        const threadUpdate = sinon.spy(Thread, 'updateMany');
+        const messageUpdate = vi.spyOn(Message, 'updateMany');
+        const threadUpdate = vi.spyOn(Thread, 'updateMany');
         await new Promise<void>(resolve => {
           messagesController.threadByUser(
             { user: alice, query: {} },
@@ -3211,8 +3240,8 @@ describe('Messages controller unit tests', () => {
           );
         });
 
-        expect(messageUpdate.called).toBe(false);
-        expect(threadUpdate.called).toBe(false);
+        expect(messageUpdate).not.toHaveBeenCalled();
+        expect(threadUpdate).not.toHaveBeenCalled();
       });
 
       it('stops when pagination reports an error', async () => {
@@ -3223,7 +3252,7 @@ describe('Messages controller unit tests', () => {
             options: Record<string, unknown>,
             callback: LegacyCallback<PaginationPayload>,
           ]
-        >(Message, 'paginate').callsFake((query, options, cb) => {
+        >(Message, 'paginate').mockImplementation((query, options, cb) => {
           cb(new Error('paginate failed'), { docs: [], pages: 1 });
         });
         const res = deferredResponse();
@@ -3250,7 +3279,7 @@ describe('Messages controller unit tests', () => {
             options: Record<string, unknown>,
             callback: LegacyCallback<PaginationPayload>,
           ]
-        >(Message, 'paginate').callsFake((query, options, cb) => {
+        >(Message, 'paginate').mockImplementation((query, options, cb) => {
           cb(null, { docs: [], pages: 2 });
         });
         const res = deferredResponse();

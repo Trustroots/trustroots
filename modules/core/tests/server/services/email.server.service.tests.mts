@@ -1,5 +1,9 @@
 import { expect } from 'vitest';
-import sinon from 'sinon';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import imported2 from './../../../../../config/lib/agenda.mts';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -103,8 +107,6 @@ let emailService: EmailService;
 describe('Service: email', function () {
   let jobs: EmailJob[];
 
-  const sandbox = sinon.createSandbox();
-
   function job(index: number): EmailJob {
     const savedJob = jobs[index];
     if (!savedJob) throw new Error(`Expected email job at index ${index}`);
@@ -112,10 +114,10 @@ describe('Service: email', function () {
   }
 
   function loadEmailService(stubs: DependencyStubs = {}): EmailService {
-    sandbox.restore();
+    restoreMocks();
     jobs = [];
     const enqueue = stubs['../../../../config/lib/agenda'];
-    sandbox.stub(agenda, 'now').callsFake(
+    stubMethod(agenda, 'now').mockImplementation(
       enqueue
         ? enqueue.now
         : (type, data) => {
@@ -127,14 +129,14 @@ describe('Service: email', function () {
     if (overrides) {
       for (const key of Object.keys(overrides) as Array<keyof typeof config>) {
         if (overrides[key] !== config[key])
-          sandbox.stub(config, key).value(overrides[key]);
+          overrideProperty(config, key, overrides[key]);
       }
     }
     return imported7 as EmailService;
   }
 
   afterEach(function () {
-    sandbox.restore();
+    restoreMocks();
   });
 
   beforeEach(function () {
@@ -785,13 +787,13 @@ describe('Service: email', function () {
   });
 
   it('builds HTTPS account links when loaded with production proxy settings', async function () {
-    sandbox.stub(config, 'https').value(true);
-    sandbox.stub(config, 'domain').value('secure.example.test');
+    overrideProperty(config, 'https', true);
+    overrideProperty(config, 'domain', 'secure.example.test');
     const secureModule = (await import(
       `${pathToFileURL(path.resolve(import.meta.dirname, '../../../server/services/email.server.service.mts')).href}?production-https`
     )) as { default: EmailService };
     const { default: secureService } = secureModule;
-    const send = sandbox.stub(secureService, 'renderEmailAndSend');
+    const send = stubMethod(secureService, 'renderEmailAndSend');
     secureService.sendResetPassword(
       {
         displayName: 'Example Member',
@@ -800,7 +802,7 @@ describe('Service: email', function () {
       },
       function () {},
     );
-    expect(send.firstCall.args[1].urlConfirmPlainText!).toBe(
+    expect(send.mock.calls[0][1].urlConfirmPlainText!).toBe(
       'https://secure.example.test/api/auth/reset/fictional-token',
     );
   });
@@ -1028,9 +1030,9 @@ describe('Service: email', function () {
 
   it('returns an error without queueing when the renderer supplies no message', function (done) {
     const service = loadEmailService();
-    sandbox
-      .stub(service, 'renderEmail')
-      .callsFake((_template, _params, callback) => callback(null));
+    stubMethod(service, 'renderEmail').mockImplementation(
+      (_template, _params, callback) => callback(null),
+    );
 
     service.renderEmailAndSend('signup-reminder', {}, function (err) {
       expect(err!.message).toBe('Email renderer returned no message');

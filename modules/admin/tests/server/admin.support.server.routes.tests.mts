@@ -1,8 +1,8 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import express from '../../../../config/lib/express.mts';
 import mongoose, { type HydratedDocument, Types } from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import controller from '../../server/controllers/admin.support.server.controller.mts';
 import supportController from '../../../support/server/controllers/support.server.controller.mts';
@@ -82,7 +82,7 @@ describe('Support team access and investigation', () => {
     });
   });
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
   const endpoint = (id: Types.ObjectId | string) => `/api/admin/support/${id}`;
@@ -228,9 +228,9 @@ describe('Support team access and investigation', () => {
       .patch('/api/admin/support-members/000000000000000000000001/flag')
       .send({ flagged: false })
       .expect(404);
-    sinon
-      .stub(AuditLog.prototype, 'save')
-      .rejects(new Error('audit unavailable'));
+    stubMethod(AuditLog.prototype, 'save').mockRejectedValue(
+      new Error('audit unavailable'),
+    );
     await agent.patch(path).send({ flagged: true }).expect(500);
     const saved = await User.findById(users[2]._id).lean();
     expect(saved!.roles!.includes('flagged')).toBe(false);
@@ -351,9 +351,9 @@ describe('Support team access and investigation', () => {
     expect(fullPage.body.items).toHaveLength(50);
     expect(fullPage.body.hasMore).toBe(false);
 
-    sinon
-      .stub(AuditLog.prototype, 'save')
-      .rejects(new Error('Audit unavailable'));
+    stubMethod(AuditLog.prototype, 'save').mockRejectedValue(
+      new Error('Audit unavailable'),
+    );
     const failed = await agent.get(path).expect(500);
     expect(Object.hasOwn(failed.body, 'items')).toBe(false);
   });
@@ -462,8 +462,8 @@ describe('Support team access and investigation', () => {
         created: windowEnd,
       })),
     );
-    const collation = sinon.spy(mongoose.Aggregate.prototype, 'collation');
-    const option = sinon.spy(mongoose.Aggregate.prototype, 'option');
+    const collation = vi.spyOn(mongoose.Aggregate.prototype, 'collation');
+    const option = vi.spyOn(mongoose.Aggregate.prototype, 'option');
     const path = `${endpoint(report._id)}/repeated-messages`;
     await request(app).get(path).expect(403);
     const result = await agent
@@ -475,8 +475,8 @@ describe('Support team access and investigation', () => {
       })
       .expect(200)
       .expect('Cache-Control', 'no-store');
-    sinon.assert.calledWithExactly(collation, { locale: 'simple' });
-    sinon.assert.calledWithExactly(option, { maxTimeMS: 5_000 });
+    expect(collation).toHaveBeenCalledWith({ locale: 'simple' });
+    expect(option).toHaveBeenCalledWith({ maxTimeMS: 5_000 });
     expect(result.body).toEqual({
       windowStart: windowStart.toISOString(),
       windowEnd: windowEnd.toISOString(),
@@ -519,9 +519,9 @@ describe('Support team access and investigation', () => {
       'params.requestId': report._id.toString(),
     }).orFail();
     expect(log.query!).toEqual({ page: 1 });
-    sinon
-      .stub(AuditLog.prototype, 'save')
-      .rejects(new Error('Audit unavailable'));
+    stubMethod(AuditLog.prototype, 'save').mockRejectedValue(
+      new Error('Audit unavailable'),
+    );
     const failed = await agent.get(path).expect(500);
     expect(Object.hasOwn(failed.body, 'items')).toBe(false);
     await SupportRequest.updateOne(
@@ -822,30 +822,31 @@ describe('Support team access and investigation', () => {
       >,
     ) => ReturnType<typeof User.find>;
     const originalFind = User.find as unknown as FindUsers;
-    (sinon.stub(User, 'find') as unknown as sinon.SinonStub).callsFake(
-      function (this: typeof User, ...args: Parameters<FindUsers>) {
-        const criteria = args[0];
-        if (
-          typeof criteria === 'object' &&
-          criteria !== null &&
-          '$text' in criteria
-        ) {
-          return {
-            select() {
-              return this;
-            },
-            sort() {
-              return this;
-            },
-            limit() {
-              return this;
-            },
-            lean: () => Promise.reject(new Error('text index unavailable')),
-          } as unknown as ReturnType<typeof User.find>;
-        }
-        return originalFind.apply(this, args);
-      },
-    );
+    (stubMethod(User, 'find') as unknown as Mock).mockImplementation(function (
+      this: typeof User,
+      ...args: Parameters<FindUsers>
+    ) {
+      const criteria = args[0];
+      if (
+        typeof criteria === 'object' &&
+        criteria !== null &&
+        '$text' in criteria
+      ) {
+        return {
+          select() {
+            return this;
+          },
+          sort() {
+            return this;
+          },
+          limit() {
+            return this;
+          },
+          lean: () => Promise.reject(new Error('text index unavailable')),
+        } as unknown as ReturnType<typeof User.find>;
+      }
+      return originalFind.apply(this, args);
+    });
     expect(
       (
         await agent
@@ -855,13 +856,13 @@ describe('Support team access and investigation', () => {
           .expect(200)
       ).body.map((member: { username: string }) => member.username),
     ).toContain(users[1].username);
-    sinon.restore();
+    vi.restoreAllMocks();
     const page = Array.from({ length: 50 }, (_, index) => ({
       _id: new mongoose.Types.ObjectId(),
       username: `fictional-page-${index}`,
     }));
     let lookups = 0;
-    sinon.stub(User, 'find').callsFake(function (
+    stubMethod(User, 'find').mockImplementation(function (
       this: typeof User,
       ...args: Parameters<FindUsers>
     ) {
@@ -895,7 +896,7 @@ describe('Support team access and investigation', () => {
       ).body.length,
     ).toBe(50);
     expect(lookups).toBe(1);
-    sinon.restore();
+    vi.restoreAllMocks();
     await agent
       .post('/api/admin/notes')
       .set('X-Trustroots-Request', '1')
@@ -1012,18 +1013,19 @@ describe('Support team access and investigation', () => {
       (await agent.get(`${endpoint(report._id)}/messages?page=2`).expect(200))
         .body.items.length,
     ).toBe(1);
-    sinon
-      .stub(AuditLog.prototype, 'save')
-      .rejects(new Error('Storage failure'));
+    stubMethod(AuditLog.prototype, 'save').mockRejectedValue(
+      new Error('Storage failure'),
+    );
     const response = await agent
       .get(`${endpoint(report._id)}/messages`)
       .expect(500);
     expect(Object.hasOwn(response.body, 'items')).toBe(false);
   });
   it('preserves non-string error messages from legacy audit failures', async () => {
-    sinon
-      .stub(AuditLog.prototype, 'save')
-      .rejects({ status: 422, message: 42 });
+    stubMethod(AuditLog.prototype, 'save').mockRejectedValue({
+      status: 422,
+      message: 42,
+    });
     const response = await agent
       .get(`${endpoint(report._id)}/messages`)
       .expect(422);
@@ -1034,10 +1036,10 @@ describe('Support team access and investigation', () => {
       Array.from({ length: 51 }, () => ({ message: 'Fictional request' })),
     );
     const res = {
-      send: sinon.spy(),
-      json: sinon.spy(),
-      set: sinon.stub().returnsThis(),
-      status: sinon.stub().returnsThis(),
+      send: vi.fn(),
+      json: vi.fn(),
+      set: vi.fn().mockReturnThis(),
+      status: vi.fn().mockReturnThis(),
     };
     await controller.list(
       {
@@ -1049,7 +1051,7 @@ describe('Support team access and investigation', () => {
       },
       res,
     );
-    expect(res.send.firstCall.args[0].hasMore).toBe(true);
+    expect(res.send.mock.calls[0][0].hasMore).toBe(true);
     expect(
       (await agent.get('/api/admin/support?status=all&page=2').expect(200)).body
         .items.length,
@@ -1127,15 +1129,15 @@ describe('Support team access and investigation', () => {
         })
         .expect(400);
     }
-    sinon.stub(User, 'findOne').returns({
+    stubMethod(User, 'findOne').mockReturnValue({
       select: async () => {
         throw new Error('Lookup unavailable');
       },
     } as unknown as ReturnType<typeof User.findOne>);
     const response = {
-      status: sinon.stub().returnsThis(),
-      send: sinon.spy(),
-      json: sinon.spy(),
+      status: vi.fn().mockReturnThis(),
+      send: vi.fn(),
+      json: vi.fn(),
     };
     await supportController.supportRequest(
       {
@@ -1149,9 +1151,15 @@ describe('Support team access and investigation', () => {
       },
       response,
     );
-    sinon.assert.calledWith(response.status, 500);
-    sinon.assert.calledWith(response.send, {
-      message: 'Unable to verify the reported member.',
-    });
+    expect(
+      response.status.mock.calls.map(args => args.slice(0, 1)),
+    ).toContainEqual([500]);
+    expect(
+      response.send.mock.calls.map(args => args.slice(0, 1)),
+    ).toContainEqual([
+      {
+        message: 'Unable to verify the reported member.',
+      },
+    ]);
   });
 });

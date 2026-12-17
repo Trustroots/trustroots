@@ -1,10 +1,9 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import sinon from 'sinon';
 import config from './../../../../../config/config.mts';
 import {
   readUpload,
@@ -110,7 +109,7 @@ describe('file-upload.service unit tests', () => {
   });
 
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     fs.rmSync(uploadDirectory, { recursive: true, force: true });
     config.uploadTmpDir = originalTmpDir as string;
     if (originalFallback === undefined) {

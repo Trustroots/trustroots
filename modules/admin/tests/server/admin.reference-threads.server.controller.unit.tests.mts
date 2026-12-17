@@ -1,6 +1,9 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+} from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import adminReferenceThreads from './../../server/controllers/admin.reference-threads.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 type ReferenceThreadRecord =
@@ -98,24 +101,20 @@ function mockResponse(): MockResponse {
 
 describe('Admin reference threads controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    restoreMocks();
   });
 
   it('sends an empty result when the query resolves null', async () => {
-    sinon
-      .stub(ReferenceThread, 'find')
-      .returns(
-        referenceQuery(null) as unknown as ReturnType<
-          typeof ReferenceThread.find
-        >,
-      );
-    sinon
-      .stub(ReferenceThread, 'aggregate')
-      .returns(
-        aggregateQuery(null) as unknown as ReturnType<
-          typeof ReferenceThread.aggregate
-        >,
-      );
+    stubMethod(ReferenceThread, 'find').mockReturnValue(
+      referenceQuery(null) as unknown as ReturnType<
+        typeof ReferenceThread.find
+      >,
+    );
+    stubMethod(ReferenceThread, 'aggregate').mockReturnValue(
+      aggregateQuery(null) as unknown as ReturnType<
+        typeof ReferenceThread.aggregate
+      >,
+    );
 
     const res = mockResponse();
     adminReferenceThreads.list({}, res);
@@ -128,26 +127,20 @@ describe('Admin reference threads controller unit tests', () => {
 
   it('returns top negative recipients', async () => {
     const now = new Date('2026-07-27T12:00:00.000Z');
-    const clock = sinon.useFakeTimers(now);
+    const clock = vi.useFakeTimers({ now });
     const userId = new mongoose.Types.ObjectId();
     const user = { _id: userId, displayName: 'Negative Receiver' };
-    sinon
-      .stub(ReferenceThread, 'find')
-      .returns(
-        referenceQuery([]) as unknown as ReturnType<
-          typeof ReferenceThread.find
-        >,
-      );
-    const aggregate = sinon
-      .stub(ReferenceThread, 'aggregate')
-      .returns(
-        aggregateQuery([{ _id: userId, count: 3 }]) as unknown as ReturnType<
-          typeof ReferenceThread.aggregate
-        >,
-      );
-    sinon
-      .stub(User, 'find')
-      .returns(usersQuery([user]) as unknown as ReturnType<typeof User.find>);
+    stubMethod(ReferenceThread, 'find').mockReturnValue(
+      referenceQuery([]) as unknown as ReturnType<typeof ReferenceThread.find>,
+    );
+    const aggregate = stubMethod(ReferenceThread, 'aggregate').mockReturnValue(
+      aggregateQuery([{ _id: userId, count: 3 }]) as unknown as ReturnType<
+        typeof ReferenceThread.aggregate
+      >,
+    );
+    stubMethod(User, 'find').mockReturnValue(
+      usersQuery([user]) as unknown as ReturnType<typeof User.find>,
+    );
 
     const res = mockResponse();
     adminReferenceThreads.list({}, res);
@@ -158,33 +151,29 @@ describe('Admin reference threads controller unit tests', () => {
         user,
       },
     ]);
-    expect(aggregate.firstCall.args[0][0]).toEqual({
+    expect(aggregate.mock.calls[0][0][0]).toEqual({
       $match: {
         created: { $gte: new Date('2025-07-27T12:00:00.000Z') },
         reference: 'no',
       },
     });
-    clock.restore();
+    clock.useRealTimers();
   });
 
   it('keeps recipient ids when their profiles are unavailable', async () => {
     const missingUserId = new mongoose.Types.ObjectId();
-    sinon
-      .stub(ReferenceThread, 'find')
-      .returns(
-        referenceQuery([]) as unknown as ReturnType<
-          typeof ReferenceThread.find
-        >,
-      );
-    sinon.stub(ReferenceThread, 'aggregate').returns(
+    stubMethod(ReferenceThread, 'find').mockReturnValue(
+      referenceQuery([]) as unknown as ReturnType<typeof ReferenceThread.find>,
+    );
+    stubMethod(ReferenceThread, 'aggregate').mockReturnValue(
       aggregateQuery([
         { _id: null, count: 1 },
         { _id: missingUserId, count: 2 },
       ]) as unknown as ReturnType<typeof ReferenceThread.aggregate>,
     );
-    sinon
-      .stub(User, 'find')
-      .returns(usersQuery([]) as unknown as ReturnType<typeof User.find>);
+    stubMethod(User, 'find').mockReturnValue(
+      usersQuery([]) as unknown as ReturnType<typeof User.find>,
+    );
 
     const res = mockResponse();
     adminReferenceThreads.list({}, res);
@@ -196,20 +185,16 @@ describe('Admin reference threads controller unit tests', () => {
   });
 
   it('returns an error response when loading reference threads fails', async () => {
-    sinon
-      .stub(ReferenceThread, 'find')
-      .returns(
-        referenceQuery([], new Error('lookup failed')) as unknown as ReturnType<
-          typeof ReferenceThread.find
-        >,
-      );
-    sinon
-      .stub(ReferenceThread, 'aggregate')
-      .returns(
-        aggregateQuery([]) as unknown as ReturnType<
-          typeof ReferenceThread.aggregate
-        >,
-      );
+    stubMethod(ReferenceThread, 'find').mockReturnValue(
+      referenceQuery([], new Error('lookup failed')) as unknown as ReturnType<
+        typeof ReferenceThread.find
+      >,
+    );
+    stubMethod(ReferenceThread, 'aggregate').mockReturnValue(
+      aggregateQuery([]) as unknown as ReturnType<
+        typeof ReferenceThread.aggregate
+      >,
+    );
 
     const res = mockResponse();
     adminReferenceThreads.list({}, res);

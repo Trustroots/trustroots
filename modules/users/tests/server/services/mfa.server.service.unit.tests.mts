@@ -1,8 +1,12 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
-import sinon from 'sinon';
 import config from '../../../../../config/config.mts';
 
 const require = createRequire(import.meta.url);
@@ -13,25 +17,25 @@ const User = require('mongoose').model('User');
 
 describe('Service: authenticator MFA', function () {
   afterEach(function () {
-    sinon.restore();
+    restoreMocks();
   });
 
   it('requires a configured MFA encryption key', function () {
-    sinon.stub(config, 'mfaEncryptionKey').value('');
+    overrideProperty(config, 'mfaEncryptionKey', '');
     expect(() => mfaService.encryptSecret('JBSWY3DPEHPK3PXP')).toThrow(
       'MFA_ENCRYPTION_KEY is required.',
     );
   });
 
   it('rejects encryption keys that are not 32 bytes', function () {
-    sinon.stub(config, 'mfaEncryptionKey').value('c2hvcnQ=');
+    overrideProperty(config, 'mfaEncryptionKey', 'c2hvcnQ=');
     expect(() => mfaService.encryptSecret('JBSWY3DPEHPK3PXP')).toThrow(
       'MFA_ENCRYPTION_KEY must be a base64-encoded 32-byte key.',
     );
   });
 
   it('rejects non-canonical base64 encryption keys', function () {
-    sinon.stub(config, 'mfaEncryptionKey').value('A'.repeat(43));
+    overrideProperty(config, 'mfaEncryptionKey', 'A'.repeat(43));
     expect(() => mfaService.encryptSecret('JBSWY3DPEHPK3PXP')).toThrow(
       'MFA_ENCRYPTION_KEY must be a base64-encoded 32-byte key.',
     );
@@ -73,15 +77,15 @@ describe('Service: authenticator MFA', function () {
     expect(digest).not.toBe(
       crypto.createHash('sha256').update(code).digest('hex'),
     );
-    sinon.stub(config, 'mfaEncryptionKey').value('');
+    overrideProperty(config, 'mfaEncryptionKey', '');
     expect(() => mfaService.hashRecoveryCode(code)).toThrow(
       /MFA_ENCRYPTION_KEY/,
     );
   });
 
   it('encodes staged secrets with non-byte-aligned base32 values', async function () {
-    sinon.stub(User, 'updateOne').returns({ exec: async () => ({}) });
-    sinon.replace(crypto, 'randomBytes', (size: number) =>
+    stubMethod(User, 'updateOne').mockReturnValue({ exec: async () => ({}) });
+    overrideProperty(crypto, 'randomBytes', (size: number) =>
       Buffer.alloc(size === 20 ? 1 : size, 1),
     );
 
@@ -135,12 +139,12 @@ describe('Service: authenticator MFA', function () {
       authVersion: 0,
     };
     const findQuery = {
-      select: sinon.stub().returnsThis(),
-      exec: sinon.stub().resolves(storedUser),
+      select: vi.fn().mockReturnThis(),
+      exec: vi.fn().mockResolvedValue(storedUser),
     };
-    sinon.stub(User, 'findById').returns(findQuery);
-    const updateQuery = { exec: sinon.stub().resolves(null) };
-    sinon.stub(User, 'findOneAndUpdate').returns(updateQuery);
+    stubMethod(User, 'findById').mockReturnValue(findQuery);
+    const updateQuery = { exec: vi.fn().mockResolvedValue(null) };
+    stubMethod(User, 'findOneAndUpdate').mockReturnValue(updateQuery);
 
     expect(
       await mfaService.verifyAndConsume('fictional-user', '287082', 59000),
@@ -151,11 +155,11 @@ describe('Service: authenticator MFA', function () {
     expect(await mfaService.verifyAndConsume('fictional-user', null)).toBe(
       null,
     );
-    expect(User.findOneAndUpdate.calledTwice).toBe(true);
-    expect(User.findOneAndUpdate.firstCall.args[0]).not.toHaveProperty(
+    expect(User.findOneAndUpdate).toHaveBeenCalledTimes(2);
+    expect(User.findOneAndUpdate.mock.calls[0][0]).not.toHaveProperty(
       'authVersion',
     );
-    expect(User.findOneAndUpdate.secondCall.args[0]).not.toHaveProperty(
+    expect(User.findOneAndUpdate.mock.calls[1][0]).not.toHaveProperty(
       'authVersion',
     );
   });

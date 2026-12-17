@@ -1,4 +1,5 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import type {
   ExperienceModel,
   MessageStatModel,
@@ -11,7 +12,6 @@ import type {
  * Unit tests for statistics controller helpers and write endpoints.
  */
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 
 import './../../../offers/server/models/offer.server.model.mts';
 import './../../../users/server/models/user.server.model.mts';
@@ -115,11 +115,10 @@ function required<T>(value: T | null | undefined): NonNullable<T> {
 function typedStub<TArgs extends readonly unknown[]>(
   target: object,
   method: string,
-): import('sinon').SinonStub<TArgs, unknown> {
+): Mock<(...args: TArgs) => unknown> {
   const methods = target as Record<string, (...args: TArgs) => unknown>;
-  return sinon.stub(methods, method) as unknown as import('sinon').SinonStub<
-    TArgs,
-    unknown
+  return stubMethod(methods, method) as unknown as Mock<
+    (...args: TArgs) => unknown
   >;
 }
 
@@ -209,7 +208,7 @@ function deferredResponse(): DeferredResponse {
 
 describe('Statistics controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     statistics.clearPublicStatisticsCache();
     if (mongoose.connection.readyState !== 1) {
       return undefined;
@@ -234,7 +233,7 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, count: number) => void]>(
         User,
         'countDocuments',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getUsersCount(err => {
         expect(err!).toBeInstanceOf(Error);
         done();
@@ -245,7 +244,7 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, count: number) => void]>(
         User,
         'countDocuments',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getNewsletterSubscriptionsCount(err => {
         expect(err!).toBeInstanceOf(Error);
         done();
@@ -256,7 +255,7 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, count: number) => void]>(
         User,
         'countDocuments',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getLastSeenStatistic({ days: 7 }, err => {
         expect(err!).toBeInstanceOf(Error);
         done();
@@ -267,7 +266,7 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, count: number) => void]>(
         User,
         'countDocuments',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getExternalSiteCount('github', err => {
         expect(err!).toBeInstanceOf(Error);
         done();
@@ -278,7 +277,7 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, count: number) => void]>(
         Offer,
         'countDocuments',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getMeetOffersCount(err => {
         expect(err!).toBeInstanceOf(Error);
         done();
@@ -289,7 +288,7 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, rows: unknown[]) => void]>(
         Offer,
         'aggregate',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getHostOffersCount(err => {
         expect(err!).toBeInstanceOf(Error);
         done();
@@ -300,7 +299,7 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, rows: unknown[]) => void]>(
         User,
         'aggregate',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getUserLanguagesCount(5, err => {
         expect(err!).toBeInstanceOf(Error);
         done();
@@ -311,7 +310,7 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, rows: unknown[]) => void]>(
         Experience,
         'aggregate',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getExperienceStatistics(new Date(), err => {
         expect(err!).toBeInstanceOf(Error);
         done();
@@ -322,7 +321,7 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, rows: unknown[]) => void]>(
         MessageStat,
         'aggregate',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getMessageInteractionStatistics(new Date(), err => {
         expect(err!).toBeInstanceOf(Error);
         done();
@@ -333,7 +332,7 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, rows: unknown[]) => void]>(
         Message,
         'aggregate',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getRecentActivityStatistics(new Date(), err => {
         expect(err!).toBeInstanceOf(Error);
         done();
@@ -349,7 +348,7 @@ describe('Statistics controller unit tests', () => {
         typedStub<[unknown, (error: Error | null, rows: unknown[]) => void]>(
           model,
           'aggregate',
-        ).rejects(dbError);
+        ).mockRejectedValue(dbError);
         statistics.getRecentActivityStatistics(new Date(), err => {
           expect(err!).toBeInstanceOf(Error);
           done();
@@ -819,7 +818,7 @@ describe('Statistics controller unit tests', () => {
             rows: Array<{ _id: string; count: string }>,
           ) => void,
         ]
-      >(Offer, 'aggregate').resolves([
+      >(Offer, 'aggregate').mockResolvedValue([
         { _id: 'yes', count: '2' },
         { _id: 'maybe', count: 'not-a-number' },
         { _id: 'other', count: '9' },
@@ -1001,7 +1000,7 @@ describe('Statistics controller unit tests', () => {
     });
 
     it('returns zeroed host counters when the aggregation yields nothing', async () => {
-      typedStub<[unknown]>(Offer, 'aggregate').resolves(undefined);
+      typedStub<[unknown]>(Offer, 'aggregate').mockResolvedValue(undefined);
 
       expect(
         await result<HostingResult>(callback =>
@@ -1269,7 +1268,7 @@ describe('Statistics controller unit tests', () => {
     });
 
     it('returns 400 when collecting public statistics fails', async () => {
-      sinon.stub(statistics, 'getUsersCount').callsFake(cb => {
+      stubMethod(statistics, 'getUsersCount').mockImplementation(cb => {
         cb(new Error('statistics unavailable'));
       });
 
@@ -1321,11 +1320,12 @@ describe('Statistics controller unit tests', () => {
     });
 
     it('returns 400 when newsletter count fails', async () => {
-      sinon
-        .stub(statistics, 'getNewsletterSubscriptionsCount')
-        .callsFake(cb => {
-          cb(new Error('newsletter count failed'));
-        });
+      stubMethod(
+        statistics,
+        'getNewsletterSubscriptionsCount',
+      ).mockImplementation(cb => {
+        cb(new Error('newsletter count failed'));
+      });
 
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
@@ -1334,7 +1334,7 @@ describe('Statistics controller unit tests', () => {
     });
 
     it('returns 400 when hosting count fails', async () => {
-      sinon.stub(statistics, 'getHostOffersCount').callsFake(cb => {
+      stubMethod(statistics, 'getHostOffersCount').mockImplementation(cb => {
         cb(new Error('hosting count failed'));
       });
 
@@ -1345,11 +1345,11 @@ describe('Statistics controller unit tests', () => {
     });
 
     it('returns 400 when experience statistics fail', async () => {
-      sinon
-        .stub(statistics, 'getExperienceStatistics')
-        .callsFake((since, cb) => {
+      stubMethod(statistics, 'getExperienceStatistics').mockImplementation(
+        (since, cb) => {
           cb(new Error('experience statistics failed'));
-        });
+        },
+      );
 
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
@@ -1358,11 +1358,12 @@ describe('Statistics controller unit tests', () => {
     });
 
     it('returns 400 when message interaction statistics fail', async () => {
-      sinon
-        .stub(statistics, 'getMessageInteractionStatistics')
-        .callsFake((since, cb) => {
-          cb(new Error('message interaction statistics failed'));
-        });
+      stubMethod(
+        statistics,
+        'getMessageInteractionStatistics',
+      ).mockImplementation((since, cb) => {
+        cb(new Error('message interaction statistics failed'));
+      });
 
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
@@ -1372,11 +1373,11 @@ describe('Statistics controller unit tests', () => {
     });
 
     it('returns 400 when recent activity statistics fail', async () => {
-      sinon
-        .stub(statistics, 'getRecentActivityStatistics')
-        .callsFake((now, cb) => {
+      stubMethod(statistics, 'getRecentActivityStatistics').mockImplementation(
+        (now, cb) => {
           cb(new Error('recent activity statistics failed'));
-        });
+        },
+      );
 
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
@@ -1390,12 +1391,12 @@ describe('Statistics controller unit tests', () => {
       statistics.getPublicStatistics({}, firstResponse);
       await firstResponse.waitForResponse();
 
-      const getUsersCount = sinon.spy(statistics, 'getUsersCount');
+      const getUsersCount = vi.spyOn(statistics, 'getUsersCount');
       const cachedResponse = deferredResponse();
       statistics.getPublicStatistics({}, cachedResponse);
       await cachedResponse.waitForResponse();
 
-      expect(getUsersCount.called).toBe(false);
+      expect(getUsersCount).not.toHaveBeenCalled();
       expect(cachedResponse.body).toEqual(firstResponse.body);
       expect(cachedResponse.headers['cache-control']).toBe(
         'public, max-age=3600',
@@ -1408,49 +1409,52 @@ describe('Statistics controller unit tests', () => {
       await firstResponse.waitForResponse();
 
       const afterCacheExpiry = Date.now() + 60 * 60 * 1000 + 1;
-      sinon.stub(Date, 'now').returns(afterCacheExpiry);
-      const getUsersCount = sinon.spy(statistics, 'getUsersCount');
+      stubMethod(Date, 'now').mockReturnValue(afterCacheExpiry);
+      const getUsersCount = vi.spyOn(statistics, 'getUsersCount');
       const refreshedResponse = deferredResponse();
       statistics.getPublicStatistics({}, refreshedResponse);
       await refreshedResponse.waitForResponse();
 
-      expect(getUsersCount.calledOnce).toBe(true);
+      expect(getUsersCount).toHaveBeenCalledTimes(1);
       expect(refreshedResponse.statusCode).toBe(200);
     });
 
     it('serves the cache until exactly one hour after it was filled', async () => {
       const start = Date.now();
-      const now = sinon.stub(Date, 'now').returns(start);
+      const now = stubMethod(Date, 'now').mockReturnValue(start);
       const first = deferredResponse();
       statistics.getPublicStatistics({}, first);
       await first.waitForResponse();
 
-      const getUsersCount = sinon.spy(statistics, 'getUsersCount');
-      now.returns(start + 60 * 60 * 1000 - 1);
+      const getUsersCount = vi.spyOn(statistics, 'getUsersCount');
+      now.mockReturnValue(start + 60 * 60 * 1000 - 1);
       const cached = deferredResponse();
       statistics.getPublicStatistics({}, cached);
       await cached.waitForResponse();
-      expect(getUsersCount.called).toBe(false);
+      expect(getUsersCount).not.toHaveBeenCalled();
 
-      now.returns(start + 60 * 60 * 1000);
+      now.mockReturnValue(start + 60 * 60 * 1000);
       const refreshed = deferredResponse();
       statistics.getPublicStatistics({}, refreshed);
       await refreshed.waitForResponse();
-      expect(getUsersCount.calledOnce).toBe(true);
+      expect(getUsersCount).toHaveBeenCalledTimes(1);
       expect(refreshed.headers['cache-control']).toBe('public, max-age=3600');
     });
 
     it('computes percentages from the member total', async () => {
-      sinon.stub(statistics, 'getUsersCount').callsFake(cb => cb(null, 8));
-      sinon
-        .stub(statistics, 'getNewsletterSubscriptionsCount')
-        .callsFake(cb => cb(null, 2));
-      sinon
-        .stub(statistics, 'getExternalSiteCount')
-        .callsFake((site, cb) => cb(null, 1));
-      sinon
-        .stub(statistics, 'getHostOffersCount')
-        .callsFake(cb => cb(null, { yes: 1, maybe: 2, no: 4 }));
+      stubMethod(statistics, 'getUsersCount').mockImplementation(cb =>
+        cb(null, 8),
+      );
+      stubMethod(
+        statistics,
+        'getNewsletterSubscriptionsCount',
+      ).mockImplementation(cb => cb(null, 2));
+      stubMethod(statistics, 'getExternalSiteCount').mockImplementation(
+        (site, cb) => cb(null, 1),
+      );
+      stubMethod(statistics, 'getHostOffersCount').mockImplementation(cb =>
+        cb(null, { yes: 1, maybe: 2, no: 4 }),
+      );
 
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
@@ -1473,15 +1477,16 @@ describe('Statistics controller unit tests', () => {
     });
 
     it('responds with the validation message when collecting fails', async () => {
-      sinon
-        .stub(statistics, 'getNewsletterSubscriptionsCount')
-        .callsFake(cb => {
-          cb(
-            Object.assign(new Error('boom'), {
-              errors: { field: { message: 'Field is invalid.' } },
-            }),
-          );
-        });
+      stubMethod(
+        statistics,
+        'getNewsletterSubscriptionsCount',
+      ).mockImplementation(cb => {
+        cb(
+          Object.assign(new Error('boom'), {
+            errors: { field: { message: 'Field is invalid.' } },
+          }),
+        );
+      });
       const failing = deferredResponse();
       statistics.getPublicStatistics({}, failing);
       await failing.waitForResponse();
@@ -1491,7 +1496,7 @@ describe('Statistics controller unit tests', () => {
     });
 
     it('responds with the default message for errors without details', async () => {
-      sinon.stub(statistics, 'getUsersCount').callsFake(cb => {
+      stubMethod(statistics, 'getUsersCount').mockImplementation(cb => {
         cb(new Error('statistics unavailable'));
       });
       const failing = deferredResponse();
@@ -1515,7 +1520,7 @@ describe('Statistics controller unit tests', () => {
 
   describe('collectStatistics', () => {
     it('rejects missing stats payload', async () => {
-      const stat = sinon.stub(statService, 'stat');
+      const stat = stubMethod(statService, 'stat');
       const res = deferredResponse();
       statistics.collectStatistics(
         { body: { collection: 'mobileAppInit' } },
@@ -1525,11 +1530,11 @@ describe('Statistics controller unit tests', () => {
       expect(res.statusCode).toBe(400);
       expect(res.sendCount).toBe(1);
       expect(res.headers['x-tr-update-needed']).toContain('update');
-      expect(stat.called).toBe(false);
+      expect(stat).not.toHaveBeenCalled();
     });
 
     it('rejects an invalid collection', async () => {
-      const stat = sinon.stub(statService, 'stat');
+      const stat = stubMethod(statService, 'stat');
       const res = deferredResponse();
       statistics.collectStatistics(
         { body: { stats: { version: '1.0.0' }, collection: 'invalid' } },
@@ -1539,11 +1544,11 @@ describe('Statistics controller unit tests', () => {
       expect(res.statusCode).toBe(400);
       expect(res.sendCount).toBe(1);
       expect(res.headers['x-tr-update-needed']).toContain('update');
-      expect(stat.called).toBe(false);
+      expect(stat).not.toHaveBeenCalled();
     });
 
     it('rejects a missing collection', async () => {
-      const stat = sinon.stub(statService, 'stat');
+      const stat = stubMethod(statService, 'stat');
       const res = deferredResponse();
       statistics.collectStatistics(
         { body: { stats: { version: '1.0.0' } } },
@@ -1554,13 +1559,15 @@ describe('Statistics controller unit tests', () => {
       expect(res.body.message).toBe('Missing or invalid `collection`.');
       expect(res.sendCount).toBe(1);
       expect(res.headers['x-tr-update-needed']).toContain('update');
-      expect(stat.called).toBe(false);
+      expect(stat).not.toHaveBeenCalled();
     });
 
     it('accepts a current mobile app version', async () => {
-      const stat = sinon.stub(statService, 'stat').callsFake((stats, cb) => {
-        cb();
-      });
+      const stat = stubMethod(statService, 'stat').mockImplementation(
+        (stats, cb) => {
+          cb();
+        },
+      );
       const res = deferredResponse();
       statistics.collectStatistics(
         {
@@ -1575,17 +1582,17 @@ describe('Statistics controller unit tests', () => {
       expect(res.statusCode).toBe(200);
       expect(res.body.message).toBe('OK');
       expect(res.sendCount).toBe(1);
-      expect(stat.calledOnce).toBe(true);
-      expect(stat.firstCall.args[0].namespace).toBe('mobileAppInit');
-      expect(stat.firstCall.args[0].counts.count).toBe(1);
-      expect(stat.firstCall.args[0].tags.version).toBe('1.0.0');
-      expect(stat.firstCall.args[0].tags.deviceYearClass).toBe('unknown');
-      expect(stat.firstCall.args[0].meta.os).toBe('android');
-      expect(stat.firstCall.args[0].meta.expoVersion).toBe('unknown');
+      expect(stat).toHaveBeenCalledTimes(1);
+      expect(stat.mock.calls[0][0].namespace).toBe('mobileAppInit');
+      expect(stat.mock.calls[0][0].counts.count).toBe(1);
+      expect(stat.mock.calls[0][0].tags.version).toBe('1.0.0');
+      expect(stat.mock.calls[0][0].tags.deviceYearClass).toBe('unknown');
+      expect(stat.mock.calls[0][0].meta.os).toBe('android');
+      expect(stat.mock.calls[0][0].meta.expoVersion).toBe('unknown');
     });
 
     it('rejects a missing or non-object stats payload with an explanation', async () => {
-      const stat = sinon.stub(statService, 'stat');
+      const stat = stubMethod(statService, 'stat');
       const inherited = Object.assign(
         Object.create({ stats: { version: '1.0.0' } }),
         { collection: 'mobileAppInit' },
@@ -1608,11 +1615,11 @@ describe('Statistics controller unit tests', () => {
           'You should update Trustroots app or otherwise it will not continue functioning.',
         );
       }
-      expect(stat.called).toBe(false);
+      expect(stat).not.toHaveBeenCalled();
     });
 
     it('rejects an invalid collection with an explanation', async () => {
-      sinon.stub(statService, 'stat');
+      stubMethod(statService, 'stat');
       for (const collection of ['invalid', '', undefined, null]) {
         const res = deferredResponse();
         statistics.collectStatistics(
@@ -1626,9 +1633,11 @@ describe('Statistics controller unit tests', () => {
     });
 
     it('records every submitted stat and defaults the missing ones to unknown', async () => {
-      const stat = sinon.stub(statService, 'stat').callsFake((stats, cb) => {
-        cb();
-      });
+      const stat = stubMethod(statService, 'stat').mockImplementation(
+        (stats, cb) => {
+          cb();
+        },
+      );
       const full = deferredResponse();
       statistics.collectStatistics(
         {
@@ -1652,13 +1661,13 @@ describe('Statistics controller unit tests', () => {
       );
       await empty.waitForResponse();
 
-      expect(stat.firstCall.args[0]).toEqual({
+      expect(stat.mock.calls[0][0]).toEqual({
         namespace: 'mobileAppInit',
         counts: { count: 1 },
         tags: { version: '2.3.4', deviceYearClass: '2012' },
         meta: { os: 'android', expoVersion: '49.0.0' },
       });
-      expect(stat.secondCall.args[0]).toEqual({
+      expect(stat.mock.calls[1][0]).toEqual({
         namespace: 'mobileAppInit',
         counts: { count: 1 },
         tags: { version: 'unknown', deviceYearClass: 'unknown' },
@@ -1670,7 +1679,7 @@ describe('Statistics controller unit tests', () => {
     });
 
     it('asks outdated mobile apps to update', async () => {
-      sinon.stub(statService, 'stat').callsFake((stats, cb) => {
+      stubMethod(statService, 'stat').mockImplementation((stats, cb) => {
         cb();
       });
       const res = deferredResponse();

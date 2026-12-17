@@ -1,9 +1,9 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import type { UserServerRecord } from '../../../users/server/models/user.server.types.mts';
 
 import request from 'supertest';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import express from '../../../../config/lib/express.mts';
 import config from '../../../../config/config.mts';
 const User = mongoose.model<UserServerRecord>('User');
@@ -42,7 +42,7 @@ describe('SparkPost newsletter unsubscribe HTTP integration', () => {
   });
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await User.deleteOne({ email });
   });
 
@@ -73,7 +73,7 @@ describe('SparkPost newsletter unsubscribe HTTP integration', () => {
   });
 
   it('returns 503 on persistence failure and applies the same batch on retry', async () => {
-    const update = sinon.stub(User, 'updateOne').returns({
+    const update = stubMethod(User, 'updateOne').mockReturnValue({
       exec: () => Promise.reject(new Error('database unavailable')),
     } as unknown as ReturnType<typeof User.updateOne>);
     const batch = [event('list_unsubscribe')];
@@ -84,7 +84,7 @@ describe('SparkPost newsletter unsubscribe HTTP integration', () => {
     expect((await User.findOne({ email }).lean().exec())!.newsletter).toBe(
       true,
     );
-    update.restore();
+    update.mockRestore();
     await post(batch).expect(200);
     expect((await User.findOne({ email }).lean().exec())!.newsletter).toBe(
       false,

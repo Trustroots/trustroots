@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 
 import type { MobileAuthenticationController } from '../../server/controllers/mobile-authentication.server.controller.cts';
 import type { MobileSessionService } from '../../server/services/mobile-session.server.service.cts';
@@ -18,7 +18,7 @@ const validToken = 'a'.repeat(64);
 
 describe('Mobile credential versions and persistence failures', function () {
   afterEach(function () {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   for (const [storedVersion, currentVersion] of [
@@ -36,13 +36,15 @@ describe('Mobile credential versions and persistence failures', function () {
           operation === 'authenticate'
             ? 'findByAccessToken'
             : 'rotateRefreshToken';
-        sinon.stub(mobileSession, method).callsArgWith(1, null, session);
+        stubMethod(mobileSession, method).mockImplementation((...args) =>
+          args[1](null, session),
+        );
         const res = response();
-        const next = sinon.stub();
+        const next = vi.fn();
 
         mobileAuthentication[operation](
           {
-            get: sinon.stub().returns(`Bearer ${validToken}`),
+            get: vi.fn().mockReturnValue(`Bearer ${validToken}`),
             body: { refreshToken: validToken },
           },
           res,
@@ -50,15 +52,18 @@ describe('Mobile credential versions and persistence failures', function () {
         );
 
         expect(res.statusCode).toBe(401);
-        sinon.assert.notCalled(next);
+        expect(next).not.toHaveBeenCalled();
       });
     }
   }
 
   it('passes failed invalid-credential verification to the error handler', async function () {
     const error = new Error('Password verification unavailable');
-    const verify = sinon.stub(passwordHashing, 'verifyPassword').rejects(error);
-    const next = sinon.stub();
+    const verify = stubMethod(
+      passwordHashing,
+      'verifyPassword',
+    ).mockRejectedValue(error);
+    const next = vi.fn();
 
     await mobileAuthentication.signin(
       { body: { username: 'examplemember', password: 'a'.repeat(1025) } },
@@ -66,13 +71,15 @@ describe('Mobile credential versions and persistence failures', function () {
       next,
     );
 
-    sinon.assert.calledOnceWithExactly(verify, '', null, null);
-    sinon.assert.calledOnceWithExactly(next, error);
+    expect(verify).toHaveBeenCalledExactlyOnceWith('', null, null);
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   it('returns access-token lookup failures through the service callback', async function () {
     const error = new Error('Session lookup unavailable');
-    sinon.stub(MobileSession, 'findOne').returns(sessionLookupResult(error));
+    stubMethod(MobileSession, 'findOne').mockReturnValue(
+      sessionLookupResult(error),
+    );
     const [receivedError, session] = await serviceResult(callback =>
       mobileSession.findByAccessToken(validToken, callback),
     );
@@ -83,7 +90,7 @@ describe('Mobile credential versions and persistence failures', function () {
 
   it('reports refresh reuse revocation failures', async function () {
     const error = new Error('Session update unavailable');
-    sinon.stub(MobileSession, 'findOneAndUpdate').rejects(error);
+    stubMethod(MobileSession, 'findOneAndUpdate').mockRejectedValue(error);
     const [receivedError, session, tokens] = await serviceResult(callback =>
       mobileSession.revokeForRefreshTokenReuse('example-hash', callback),
     );
@@ -95,7 +102,7 @@ describe('Mobile credential versions and persistence failures', function () {
 
   it('reports sign-out persistence failures', async function () {
     const error = new Error('Session persistence unavailable');
-    const session = { save: sinon.stub().rejects(error) };
+    const session = { save: vi.fn().mockRejectedValue(error) };
     const [receivedError] = await serviceResult(callback =>
       mobileSession.revoke(session, callback),
     );
@@ -108,21 +115,25 @@ function response() {
   const res = {
     statusCode: 200,
     body: {} as Record<string, unknown>,
-    set: sinon.stub(),
-    status: sinon.stub(),
-    send: sinon.stub(),
-    json: sinon.stub(),
+    set: vi.fn(),
+    status: vi.fn(),
+    send: vi.fn(),
+    json: vi.fn(),
   };
-  res.set = sinon.stub().returns(res);
-  res.status = sinon.stub().callsFake(function (statusCode: number) {
+  res.set = vi.fn().mockReturnValue(res);
+  res.status = vi.fn().mockImplementation(function (statusCode: number) {
     res.statusCode = statusCode;
     return res;
   });
-  res.send = sinon.stub().callsFake(function (body: Record<string, unknown>) {
+  res.send = vi.fn().mockImplementation(function (
+    body: Record<string, unknown>,
+  ) {
     res.body = body;
     return res;
   });
-  res.json = sinon.stub().callsFake(function (body: Record<string, unknown>) {
+  res.json = vi.fn().mockImplementation(function (
+    body: Record<string, unknown>,
+  ) {
     res.body = body;
     return res;
   });
@@ -147,7 +158,7 @@ function serviceResult(
 
 describe('Mobile authentication controller error branches', function () {
   afterEach(function () {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   it('formats a pre-release API build identifier in UTC', function () {
@@ -176,61 +187,63 @@ describe('Mobile authentication controller error branches', function () {
   });
 
   it('rejects a request without a bearer token', function () {
-    const req = { get: sinon.stub().returns(undefined) };
+    const req = { get: vi.fn().mockReturnValue(undefined) };
     const res = response();
-    const next = sinon.stub();
+    const next = vi.fn();
 
     mobileAuthentication.authenticate(req, res, next);
 
     expect(res.statusCode).toBe(401);
     expect(res.body.code).toBe('authentication_required');
     expect(res.body.message).toBe('Mobile authentication is required.');
-    sinon.assert.notCalled(next);
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('passes access-token lookup errors to the error handler', function () {
     const error = new Error('Access-token lookup failed');
-    const req = { get: sinon.stub().returns(`Bearer ${validToken}`) };
+    const req = { get: vi.fn().mockReturnValue(`Bearer ${validToken}`) };
     const res = response();
-    const next = sinon.stub();
-    sinon.stub(mobileSession, 'findByAccessToken').callsArgWith(1, error);
+    const next = vi.fn();
+    stubMethod(mobileSession, 'findByAccessToken').mockImplementation(
+      (...args) => args[1](error),
+    );
 
     mobileAuthentication.authenticate(req, res, next);
 
-    sinon.assert.calledOnceWithExactly(next, error);
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   it('rejects an access token belonging to a suspended member', function () {
-    const req = { get: sinon.stub().returns(`Bearer ${validToken}`) };
+    const req = { get: vi.fn().mockReturnValue(`Bearer ${validToken}`) };
     const res = response();
-    const next = sinon.stub();
-    sinon
-      .stub(mobileSession, 'findByAccessToken')
-      .callsArgWith(1, null, { user: { roles: ['suspended'] } });
+    const next = vi.fn();
+    stubMethod(mobileSession, 'findByAccessToken').mockImplementation(
+      (...args) => args[1](null, { user: { roles: ['suspended'] } }),
+    );
 
     mobileAuthentication.authenticate(req, res, next);
 
     expect(res.statusCode).toBe(401);
-    sinon.assert.notCalled(next);
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('rejects malformed bearer tokens before database lookup', function () {
-    const req = { get: sinon.stub().returns('Bearer not-an-opaque-token') };
+    const req = { get: vi.fn().mockReturnValue('Bearer not-an-opaque-token') };
     const res = response();
-    const next = sinon.stub();
-    const lookup = sinon.stub(mobileSession, 'findByAccessToken');
+    const next = vi.fn();
+    const lookup = stubMethod(mobileSession, 'findByAccessToken');
 
     mobileAuthentication.authenticate(req, res, next);
 
     expect(res.statusCode).toBe(401);
-    sinon.assert.notCalled(lookup);
-    sinon.assert.notCalled(next);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('rejects missing sign-in credentials', async function () {
     const res = response();
 
-    await mobileAuthentication.signin({ body: {} }, res, sinon.stub());
+    await mobileAuthentication.signin({ body: {} }, res, vi.fn());
 
     expect(res.statusCode).toBe(401);
   });
@@ -241,7 +254,7 @@ describe('Mobile authentication controller error branches', function () {
     await mobileAuthentication.signin(
       { body: { username: 'example_member' } },
       res,
-      sinon.stub(),
+      vi.fn(),
     );
 
     expect(res.statusCode).toBe(401);
@@ -249,22 +262,22 @@ describe('Mobile authentication controller error branches', function () {
 
   it('rejects oversized credentials before member lookup', async function () {
     const res = response();
-    const lookup = sinon.stub(User, 'findOne');
+    const lookup = stubMethod(User, 'findOne');
 
     await mobileAuthentication.signin(
       { body: { username: 'a'.repeat(255), password: 'secret' } },
       res,
-      sinon.stub(),
+      vi.fn(),
     );
 
     expect(res.statusCode).toBe(401);
-    sinon.assert.notCalled(lookup);
+    expect(lookup).not.toHaveBeenCalled();
   });
 
   it('passes member lookup errors to the error handler', async function () {
     const error = new Error('Member lookup failed');
-    const next = sinon.stub();
-    sinon.stub(User, 'findOne').rejects(error);
+    const next = vi.fn();
+    stubMethod(User, 'findOne').mockRejectedValue(error);
 
     await mobileAuthentication.signin(
       { body: { username: 'example_member', password: 'secret' } },
@@ -272,57 +285,69 @@ describe('Mobile authentication controller error branches', function () {
       next,
     );
 
-    sinon.assert.calledOnceWithExactly(next, error);
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   it('rejects an unknown member', async function () {
     const res = response();
-    sinon.stub(User, 'findOne').resolves(null);
-    const verifyPassword = sinon
-      .stub(passwordHashing, 'verifyPassword')
-      .resolves(false as never);
+    stubMethod(User, 'findOne').mockResolvedValue(null);
+    const verifyPassword = stubMethod(
+      passwordHashing,
+      'verifyPassword',
+    ).mockResolvedValue(false as never);
 
     await mobileAuthentication.signin(
       { body: { username: 'unknown_member', password: 'secret' } },
       res,
-      sinon.stub(),
+      vi.fn(),
     );
 
     expect(res.statusCode).toBe(401);
-    sinon.assert.calledOnceWithExactly(verifyPassword, 'secret', null, null);
+    expect(verifyPassword).toHaveBeenCalledExactlyOnceWith(
+      'secret',
+      null,
+      null,
+    );
   });
 
   it('rejects a suspended member at sign-in', async function () {
     const res = response();
     const suspendedMember = {
       roles: ['suspended'],
-      authenticate: sinon.stub(),
+      authenticate: vi.fn(),
     };
-    sinon.stub(User, 'findOne').resolves(suspendedMember);
-    const verifyPassword = sinon
-      .stub(passwordHashing, 'verifyPassword')
-      .resolves(false as never);
+    stubMethod(User, 'findOne').mockResolvedValue(suspendedMember);
+    const verifyPassword = stubMethod(
+      passwordHashing,
+      'verifyPassword',
+    ).mockResolvedValue(false as never);
 
     await mobileAuthentication.signin(
       { body: { username: 'suspended_member', password: 'secret' } },
       res,
-      sinon.stub(),
+      vi.fn(),
     );
 
     expect(res.statusCode).toBe(401);
-    sinon.assert.notCalled(suspendedMember.authenticate);
-    sinon.assert.calledOnceWithExactly(verifyPassword, 'secret', null, null);
+    expect(suspendedMember.authenticate).not.toHaveBeenCalled();
+    expect(verifyPassword).toHaveBeenCalledExactlyOnceWith(
+      'secret',
+      null,
+      null,
+    );
   });
 
   it('passes session creation errors to the error handler', async function () {
     const error = new Error('Session creation failed');
-    const next = sinon.stub();
+    const next = vi.fn();
     const activeMember = {
       roles: ['user'],
-      authenticate: sinon.stub().resolves(true),
+      authenticate: vi.fn().mockResolvedValue(true),
     };
-    sinon.stub(User, 'findOne').resolves(activeMember);
-    sinon.stub(mobileSession, 'create').callsArgWith(1, error, null);
+    stubMethod(User, 'findOne').mockResolvedValue(activeMember);
+    stubMethod(mobileSession, 'create').mockImplementation((...args) =>
+      args[1](error, null),
+    );
 
     await mobileAuthentication.signin(
       { body: { username: 'example_member', password: 'secret' } },
@@ -330,21 +355,23 @@ describe('Mobile authentication controller error branches', function () {
       next,
     );
 
-    sinon.assert.calledOnceWithExactly(next, error);
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   it('rejects a missing refresh token', function () {
     const res = response();
 
-    mobileAuthentication.refresh({ body: {} }, res, sinon.stub());
+    mobileAuthentication.refresh({ body: {} }, res, vi.fn());
 
     expect(res.statusCode).toBe(401);
   });
 
   it('passes refresh-token errors to the error handler', function () {
     const error = new Error('Refresh failed');
-    const next = sinon.stub();
-    sinon.stub(mobileSession, 'rotateRefreshToken').callsArgWith(1, error);
+    const next = vi.fn();
+    stubMethod(mobileSession, 'rotateRefreshToken').mockImplementation(
+      (...args) => args[1](error),
+    );
 
     mobileAuthentication.refresh(
       { body: { refreshToken: validToken } },
@@ -352,19 +379,19 @@ describe('Mobile authentication controller error branches', function () {
       next,
     );
 
-    sinon.assert.calledOnceWithExactly(next, error);
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   it('rejects a refresh token belonging to a suspended member', function () {
     const res = response();
-    sinon
-      .stub(mobileSession, 'rotateRefreshToken')
-      .callsArgWith(1, null, { user: { roles: ['suspended'] } }, null);
+    stubMethod(mobileSession, 'rotateRefreshToken').mockImplementation(
+      (...args) => args[1](null, { user: { roles: ['suspended'] } }, null),
+    );
 
     mobileAuthentication.refresh(
       { body: { refreshToken: validToken } },
       res,
-      sinon.stub(),
+      vi.fn(),
     );
 
     expect(res.statusCode).toBe(401);
@@ -372,24 +399,26 @@ describe('Mobile authentication controller error branches', function () {
 
   it('passes sign-out errors to the error handler', function () {
     const error = new Error('Sign-out failed');
-    const next = sinon.stub();
-    const req = { mobileSession: { save: sinon.stub() } };
-    sinon.stub(mobileSession, 'revoke').callsArgWith(1, error);
+    const next = vi.fn();
+    const req = { mobileSession: { save: vi.fn() } };
+    stubMethod(mobileSession, 'revoke').mockImplementation((...args) =>
+      args[1](error),
+    );
 
     mobileAuthentication.signout(req, response(), next);
 
-    sinon.assert.calledOnceWithExactly(next, error);
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 });
 
 describe('Mobile session service error branches', function () {
   afterEach(function () {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   it('does not return tokens when saving a session fails', async function () {
     const error = new Error('Session save failed');
-    sinon.stub(MobileSession.prototype, 'save').rejects(error);
+    stubMethod(MobileSession.prototype, 'save').mockRejectedValue(error);
     const [sessionError, tokens] = await serviceResult(callback =>
       mobileSession.create({ _id: new mongoose.Types.ObjectId() }, callback),
     );
@@ -399,7 +428,9 @@ describe('Mobile session service error branches', function () {
 
   it('returns a refresh-token lookup error', async function () {
     const error = new Error('Refresh lookup failed');
-    sinon.stub(MobileSession, 'findOne').returns(sessionLookupResult(error));
+    stubMethod(MobileSession, 'findOne').mockReturnValue(
+      sessionLookupResult(error),
+    );
     const [sessionError, session, tokens] = await serviceResult(callback =>
       mobileSession.rotateRefreshToken('opaque-refresh-token', callback),
     );
@@ -409,27 +440,30 @@ describe('Mobile session service error branches', function () {
   });
 
   it('rejects an unrecognised refresh token without revoking a session', async function () {
-    sinon
-      .stub(MobileSession, 'findOne')
-      .returns(sessionLookupResult(null, null));
-    const revoke = sinon.stub(MobileSession, 'findOneAndUpdate').resolves(null);
+    stubMethod(MobileSession, 'findOne').mockReturnValue(
+      sessionLookupResult(null, null),
+    );
+    const revoke = stubMethod(
+      MobileSession,
+      'findOneAndUpdate',
+    ).mockResolvedValue(null);
     const [sessionError, session, tokens] = await serviceResult(callback =>
       mobileSession.rotateRefreshToken('unknown-refresh-token', callback),
     );
     expect(sessionError).not.to.exist;
     expect(session).not.to.exist;
     expect(tokens).not.to.exist;
-    sinon.assert.calledOnce(revoke);
+    expect(revoke).toHaveBeenCalledTimes(1);
   });
 
   it('does not mutate a suspended member session', async function () {
-    sinon.stub(MobileSession, 'findOne').returns(
+    stubMethod(MobileSession, 'findOne').mockReturnValue(
       sessionLookupResult(null, {
         _id: new mongoose.Types.ObjectId(),
         user: { roles: ['suspended'] },
       }),
     );
-    const update = sinon.stub(MobileSession, 'findOneAndUpdate');
+    const update = stubMethod(MobileSession, 'findOneAndUpdate');
 
     const [sessionError, session, tokens] = await serviceResult(callback =>
       mobileSession.rotateRefreshToken('suspended-refresh-token', callback),
@@ -438,18 +472,18 @@ describe('Mobile session service error branches', function () {
     expect(session).not.to.exist;
     expect(tokens).not.to.exist;
 
-    sinon.assert.notCalled(update);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('returns a refresh-token update error', async function () {
     const error = new Error('Refresh update failed');
-    sinon.stub(MobileSession, 'findOne').returns(
+    stubMethod(MobileSession, 'findOne').mockReturnValue(
       sessionLookupResult(null, {
         _id: new mongoose.Types.ObjectId(),
         user: { roles: ['user'] },
       }),
     );
-    sinon.stub(MobileSession, 'findOneAndUpdate').rejects(error);
+    stubMethod(MobileSession, 'findOneAndUpdate').mockRejectedValue(error);
     const [sessionError, session, tokens] = await serviceResult(callback =>
       mobileSession.rotateRefreshToken('opaque-refresh-token', callback),
     );
@@ -459,22 +493,22 @@ describe('Mobile session service error branches', function () {
   });
 
   it('revokes the session when another request already rotated the token', async function () {
-    sinon.stub(MobileSession, 'findOne').returns(
+    stubMethod(MobileSession, 'findOne').mockReturnValue(
       sessionLookupResult(null, {
         _id: new mongoose.Types.ObjectId(),
         user: { roles: ['user'] },
       }),
     );
-    const update = sinon.stub(MobileSession, 'findOneAndUpdate');
-    update.onFirstCall().resolves(null);
-    update.onSecondCall().resolves({});
+    const update = stubMethod(MobileSession, 'findOneAndUpdate');
+    update.mockResolvedValueOnce(null);
+    update.mockResolvedValueOnce({});
     const [sessionError, session, tokens] = await serviceResult(callback =>
       mobileSession.rotateRefreshToken('already-rotated-token', callback),
     );
     expect(sessionError).not.to.exist;
     expect(session).not.to.exist;
     expect(tokens).not.to.exist;
-    sinon.assert.calledTwice(update);
+    expect(update).toHaveBeenCalledTimes(2);
   });
 
   it('expires stored sessions at refresh-token expiry', function () {

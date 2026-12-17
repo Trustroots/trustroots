@@ -1,4 +1,5 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { restoreMocks } from '../../../../testutils/server/mocks.mts';
 import type {
   ExperienceModel,
   ExperienceRecord,
@@ -7,7 +8,6 @@ import type {
   UserDocument,
 } from '../../../../testutils/server/model-contracts.mts';
 import request from 'supertest';
-import sinon from 'sinon';
 import mongoose from 'mongoose';
 import { faker } from '@faker-js/faker';
 import * as testutils from '../../../../testutils/server/server.testutil.mts';
@@ -58,14 +58,14 @@ describe('Create an experience', () => {
   const _users = [..._usersPublic, ..._usersNonpublic];
   beforeEach(() => {
     realNow = Date.now();
-    sinon.useFakeTimers({
+    vi.useFakeTimers({
       // MongoDB uses real time to expire authentication sessions.
       now: realNow,
       toFake: ['Date'],
     });
   });
   afterEach(() => {
-    sinon.restore();
+    restoreMocks();
   });
   beforeEach(async () => {
     [user1, user2] = await utils.saveUsersWithCachedPasswords(_users);

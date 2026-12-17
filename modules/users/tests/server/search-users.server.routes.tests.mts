@@ -1,8 +1,12 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import importedDependency0 from './../../server/controllers/users.profile.server.controller.mts';
 import { promisify } from 'node:util';
 import request from 'supertest';
-import sinon from 'sinon';
 import mongoose from 'mongoose';
 import config from './../../../../config/config.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -41,7 +45,7 @@ describe('Search users: GET /users?search=string', function () {
   // initialize the testing environment
   before(async function () {
     // Stub the limit value
-    sinon.stub(config.limits, 'paginationLimit').value(limit);
+    overrideProperty(config.limits, 'paginationLimit', limit);
     // the limit is used in this config, so we needed to stub limit before importing this
 
     // Get application
@@ -56,7 +60,7 @@ describe('Search users: GET /users?search=string', function () {
   });
   afterEach(utils.clearDatabase);
   after(function () {
-    sinon.restore();
+    restoreMocks();
   });
   function createUsers(
     users: NewSearchUser[],
@@ -259,21 +263,21 @@ describe('Search users: GET /users?search=string', function () {
           userTo: host._id,
           confirmed: true,
         });
-        const aggregate = sinon.spy(User, 'aggregate');
+        const aggregate = vi.spyOn(User, 'aggregate');
         try {
           const connections = await agent
             .get(
               '/api/users?search=Rankedplace&types=host&connectionsOnly=true',
             )
             .expect(200);
-          expect(aggregate.firstCall.returnValue.options.maxTimeMS).toBe(2000);
+          expect(aggregate.mock.results[0].value.options.maxTimeMS).toBe(2000);
           const [connection] = connections.body as SearchResponse;
           expect(connection.username).toBe('openhost');
           expect(connection).toHaveProperty('score');
           for (const key of ['blocked', 'searchOffers', 'email'])
             expect(connection).not.toHaveProperty(key);
         } finally {
-          aggregate.restore();
+          aggregate.mockRestore();
         }
 
         await User.updateOne(
@@ -284,15 +288,15 @@ describe('Search users: GET /users?search=string', function () {
           await matches('&types=host&tribes=' + circleId.toString()),
         ).toEqual(['circlemember']);
 
-        const offerLookup = sinon
-          .stub(User, 'aggregate')
-          .throws(new Error('Lookup failed'));
+        const offerLookup = stubMethod(User, 'aggregate').mockThrow(
+          new Error('Lookup failed'),
+        );
         try {
           await agent
             .get('/api/users?search=Rankedplace&types=host')
             .expect(500);
         } finally {
-          offerLookup.restore();
+          offerLookup.mockRestore();
         }
       });
 
@@ -362,13 +366,13 @@ describe('Search users: GET /users?search=string', function () {
           (response.body as SearchResponse).map(member => member.username),
         ).toEqual(['fernwalker']);
 
-        const lookup = sinon
-          .stub(Contact, 'find')
-          .throws(new Error('Lookup failed'));
+        const lookup = stubMethod(Contact, 'find').mockThrow(
+          new Error('Lookup failed'),
+        );
         try {
           await agent.get(endpoint).expect(500);
         } finally {
-          lookup.restore();
+          lookup.mockRestore();
         }
       });
 

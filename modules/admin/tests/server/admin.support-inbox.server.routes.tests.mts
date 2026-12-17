@@ -1,8 +1,12 @@
 import { expect } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import express from '../../../../config/lib/express.mts';
 import mongoose, { type HydratedDocument, Types } from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import config from '../../../../config/config.mts';
 import agenda from '../../../../config/lib/agenda.mts';
@@ -45,7 +49,7 @@ describe('Shared support inbox', () => {
     });
   });
   afterEach(async () => {
-    sinon.restore();
+    restoreMocks();
     await utils.clearDatabase();
   });
   const endpoint = (id: Types.ObjectId | string) => `/api/admin/support/${id}`;
@@ -259,11 +263,9 @@ describe('Shared support inbox', () => {
       .set('X-Trustroots-Request', '1')
       .send({ status: 'open' })
       .expect(200);
-    sinon
-      .stub(Request, 'updateOne')
-      .resolves({ matchedCount: 0 } as unknown as Awaited<
-        ReturnType<typeof Request.updateOne>
-      >);
+    stubMethod(Request, 'updateOne').mockResolvedValue({
+      matchedCount: 0,
+    } as unknown as Awaited<ReturnType<typeof Request.updateOne>>);
     await agent
       .patch(endpoint(report._id))
       .set('X-Trustroots-Request', '1')
@@ -272,14 +274,13 @@ describe('Shared support inbox', () => {
   });
 
   it('queues and retries replies through explicit staff-only endpoints', async () => {
-    sinon
-      .stub(config, 'supportInbox')
-      .value({ ...config.supportInbox, enabled: true });
-    sinon
-      .stub(agenda, 'create')
-      .returns({ save: async () => ({}) } as unknown as ReturnType<
-        typeof agenda.create
-      >);
+    overrideProperty(config, 'supportInbox', {
+      ...config.supportInbox,
+      enabled: true,
+    });
+    stubMethod(agenda, 'create').mockReturnValue({
+      save: async () => ({}),
+    } as unknown as ReturnType<typeof agenda.create>);
     const posted = await write(`${endpoint(report._id)}/replies`, {
       body: 'Fictional staff response',
       idempotencyKey: 'fictional-api-key',
@@ -395,14 +396,13 @@ describe('Shared support inbox', () => {
   });
 
   it('persists enabled web submissions and queues a threaded acknowledgement without mailbox forwarding', async () => {
-    sinon
-      .stub(config, 'supportInbox')
-      .value({ ...config.supportInbox, enabled: true });
-    sinon
-      .stub(agenda, 'create')
-      .returns({ save: async () => ({}) } as unknown as ReturnType<
-        typeof agenda.create
-      >);
+    overrideProperty(config, 'supportInbox', {
+      ...config.supportInbox,
+      enabled: true,
+    });
+    stubMethod(agenda, 'create').mockReturnValue({
+      save: async () => ({}),
+    } as unknown as ReturnType<typeof agenda.create>);
     await write('/api/support', {
       category: 'account',
       message: 'Fictional new support question',
@@ -419,18 +419,19 @@ describe('Shared support inbox', () => {
   });
 
   it('fails enabled submissions closed on storage errors and reports acknowledgement queue failure', async () => {
-    sinon
-      .stub(config, 'supportInbox')
-      .value({ ...config.supportInbox, enabled: true });
-    const save = sinon
-      .stub(Request.prototype, 'save')
-      .rejects(new Error('Fictional database failure'));
+    overrideProperty(config, 'supportInbox', {
+      ...config.supportInbox,
+      enabled: true,
+    });
+    const save = stubMethod(Request.prototype, 'save').mockRejectedValue(
+      new Error('Fictional database failure'),
+    );
     await write('/api/support', { message: 'Fictional storage error' }).expect(
       503,
     );
     expect(await SupportMessage.countDocuments()).toBe(0);
-    save.restore();
-    sinon.stub(agenda, 'create').returns({
+    save.mockRestore();
+    stubMethod(agenda, 'create').mockReturnValue({
       save: async () => {
         throw new Error('Fictional queue unavailable');
       },
@@ -446,9 +447,10 @@ describe('Shared support inbox', () => {
   });
 
   it('retains requests without a usable return address without sending an acknowledgement', async () => {
-    sinon
-      .stub(config, 'supportInbox')
-      .value({ ...config.supportInbox, enabled: true });
+    overrideProperty(config, 'supportInbox', {
+      ...config.supportInbox,
+      enabled: true,
+    });
     await request(app)
       .post('/api/support')
       .set('X-Trustroots-Request', '1')

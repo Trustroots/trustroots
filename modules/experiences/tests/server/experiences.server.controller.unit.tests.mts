@@ -1,4 +1,5 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import type {
   ContactModel,
   ContactRecord,
@@ -9,7 +10,6 @@ import type {
  * Unit tests for experiences controller branches not covered by route tests.
  */
 import mongoose, { type Types } from 'mongoose';
-import sinon from 'sinon';
 
 import './../../../contacts/server/models/contacts.server.model.mts';
 import './../../server/models/experiences.server.model.mts';
@@ -62,8 +62,8 @@ function deferredResponse<Body = null>(): DeferredResponse<Body> {
 describe('Experiences controller unit tests', () => {
   it('passes reply recipient lookup failures to the error handler', async () => {
     const error = new Error('lookup failed');
-    sinon.stub(mongoose.model('User'), 'findOne').throws(error);
-    const next = sinon.spy();
+    stubMethod(mongoose.model('User'), 'findOne').mockThrow(error);
+    const next = vi.fn();
     await experiencesController.readReplyRecipient(
       {
         user: { _id: new mongoose.Types.ObjectId() },
@@ -74,10 +74,10 @@ describe('Experiences controller unit tests', () => {
       deferredResponse(),
       next,
     );
-    sinon.assert.calledOnceWithExactly(next, error);
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
@@ -192,7 +192,7 @@ describe('Experiences controller unit tests', () => {
       const [user] = await utils.saveUsersWithCachedPasswords(
         utils.generateUsersWithSharedPassword(1, { public: true }),
       );
-      sinon.stub(Experience, 'aggregate').returns({
+      stubMethod(Experience, 'aggregate').mockReturnValue({
         exec: () => {
           throw new Error('count failed');
         },
@@ -222,10 +222,10 @@ describe('Experiences controller unit tests', () => {
   describe('getSuggestion', () => {
     it('treats a missing blocked list as empty', async () => {
       const selfId = new mongoose.Types.ObjectId();
-      sinon.stub(Experience, 'distinct').returns({
+      stubMethod(Experience, 'distinct').mockReturnValue({
         exec: () => Promise.resolve([]),
       } as unknown as ReturnType<typeof Experience.distinct>);
-      const aggregate = sinon.stub(Contact, 'aggregate').returns({
+      const aggregate = stubMethod(Contact, 'aggregate').mockReturnValue({
         exec: () => Promise.resolve([]),
       } as unknown as ReturnType<typeof Contact.aggregate>);
       const res = deferredResponse();
@@ -239,7 +239,7 @@ describe('Experiences controller unit tests', () => {
       expect(res.body === null).toBe(true);
       expect(
         (
-          aggregate.firstCall.args[0][2] as {
+          aggregate.mock.calls[0][0][2] as {
             $match: { userId: { $nin: Types.ObjectId[] } };
           }
         ).$match.userId.$nin,
@@ -251,7 +251,7 @@ describe('Experiences controller unit tests', () => {
         utils.generateUsersWithSharedPassword(1, { public: true }),
       );
       const error = new Error('suggestion failed');
-      sinon.stub(Experience, 'distinct').returns({
+      stubMethod(Experience, 'distinct').mockReturnValue({
         exec: () => Promise.reject(error),
       } as unknown as ReturnType<typeof Experience.distinct>);
 

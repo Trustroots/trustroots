@@ -1,8 +1,8 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import './../../../users/server/models/user.server.model.mts';
 import './../../../offers/server/models/offer.server.model.mts';
 import { Readable } from 'stream';
-import sinon from 'sinon';
 import mongoose from 'mongoose';
 import config from './../../../../config/config.mts';
 import userRolesService from '../../../core/server/services/user-roles.server.service.mts';
@@ -71,8 +71,8 @@ async function loadController({
 }: { findResults?: NewsletterUser[] } = {}) {
   const User = mongoose.model('User');
   const findStub = (
-    sinon.stub(User, 'find') as unknown as sinon.SinonStub
-  ).returns({
+    stubMethod(User, 'find') as unknown as Mock
+  ).mockReturnValue({
     exec: async () => findResults,
   });
   const roles = userRolesService.restrictedMessagingRoles;
@@ -108,7 +108,7 @@ function multipartRequest(field: string, filename: string, content: string) {
 
 describe('Admin newsletter controller edge-case unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     if (roleReset) {
       roleReset.roles.length = roleReset.rolesLength;
       roleReset = undefined;
@@ -230,7 +230,7 @@ describe('Admin newsletter controller edge-case unit tests', () => {
         res,
       );
 
-      expect(findStub.calledOnce).toBe(true);
+      expect(findStub).toHaveBeenCalledTimes(1);
       expect(res.statusCode).toBe(200);
       expect(res.body.totalEmailCount!).toBe(1);
       expect(res.body.subscribedCount!).toBe(1);
@@ -303,7 +303,7 @@ describe('Admin newsletter controller edge-case unit tests', () => {
         res,
       );
 
-      expect(findStub.calledOnce).toBe(true);
+      expect(findStub).toHaveBeenCalledTimes(1);
       expect(res.statusCode).toBe(200);
       expect(res.body.subscribedCount!).toBe(0);
       expect(res.body.unsubscribedCount!).toBe(5);

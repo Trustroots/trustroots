@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import authController from './../../server/controllers/users.authentication.server.controller.mts';
 import passwordController from './../../server/controllers/users.password.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -17,14 +17,14 @@ const User =
 
 describe('Authentication controller mongoose error handling', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
   it('signup responds with 400 and clears credentials when save rejects', async () => {
     const attemptedUsers: import('../../../../testutils/server/model-contracts.mts').UserModelDocument[] =
       [];
-    sinon.stub(User.prototype, 'save').callsFake(function (
+    stubMethod(User.prototype, 'save').mockImplementation(function (
       this: import('../../../../testutils/server/model-contracts.mts').UserModelDocument,
     ) {
       attemptedUsers.push(this);
@@ -56,7 +56,7 @@ describe('Authentication controller mongoose error handling', () => {
   });
 
   it('signupValidation treats a rejecting username lookup as available', async () => {
-    sinon.stub(User, 'findOne').rejects(new Error('db down'));
+    stubMethod(User, 'findOne').mockRejectedValue(new Error('db down'));
 
     const res = deferredResponse();
     authController.signupValidation(
@@ -70,7 +70,7 @@ describe('Authentication controller mongoose error handling', () => {
   });
 
   it('validateEmailToken redirects to the invalid page when lookup rejects', async () => {
-    sinon.stub(User, 'findOne').rejects(new Error('db down'));
+    stubMethod(User, 'findOne').mockRejectedValue(new Error('db down'));
 
     const res = deferredResponse();
     authController.validateEmailToken(
@@ -83,7 +83,7 @@ describe('Authentication controller mongoose error handling', () => {
   });
 
   it('confirmEmail responds with 400 when lookup rejects', async () => {
-    sinon.stub(User, 'findOne').rejects(new Error('db down'));
+    stubMethod(User, 'findOne').mockRejectedValue(new Error('db down'));
 
     const res = deferredResponse();
     authController.confirmEmail({ params: { token: 'token' } } as never, res);
@@ -97,7 +97,7 @@ describe('Authentication controller mongoose error handling', () => {
   });
 
   it('validateResetToken redirects to the invalid page when lookup rejects', async () => {
-    sinon.stub(User, 'findOne').rejects(new Error('db down'));
+    stubMethod(User, 'findOne').mockRejectedValue(new Error('db down'));
 
     const res = deferredResponse();
     passwordController.validateResetToken(

@@ -1,8 +1,8 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import { createRequire } from 'node:module';
 import EventEmitter from 'events';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 
 const require = createRequire(import.meta.url);
 const mobileAuthenticationThrottle = require('../../server/middleware/mobile-authentication-throttle.server.middleware.cts');
@@ -16,19 +16,19 @@ function response() {
     headers: {} as Record<string, string>,
     statusCode: 200,
     body: {} as { code?: string },
-    set: sinon.stub(),
-    status: sinon.stub(),
-    send: sinon.stub(),
+    set: vi.fn(),
+    status: vi.fn(),
+    send: vi.fn(),
   });
-  res.set = sinon.stub().callsFake(function (name: string, value: string) {
+  res.set = vi.fn().mockImplementation(function (name: string, value: string) {
     res.headers[name] = value;
     return res;
   });
-  res.status = sinon.stub().callsFake(function (statusCode: number) {
+  res.status = vi.fn().mockImplementation(function (statusCode: number) {
     res.statusCode = statusCode;
     return res;
   });
-  res.send = sinon.stub().callsFake(function (body: { code?: string }) {
+  res.send = vi.fn().mockImplementation(function (body: { code?: string }) {
     res.body = body;
     return res;
   });
@@ -38,7 +38,7 @@ function response() {
 function queryResult(err: Error | null, value?: object | null) {
   const pending = err ? Promise.reject(err) : Promise.resolve(value);
   return Object.assign(pending, {
-    exec: sinon.stub().returns(pending),
+    exec: vi.fn().mockReturnValue(pending),
   }) as never;
 }
 
@@ -50,109 +50,106 @@ function request(
   return {
     body: { username, refreshToken: undefined as string | undefined },
     connection: { remoteAddress: directAddress },
-    get: sinon.stub().returns(passengerAddress),
+    get: vi.fn().mockReturnValue(passengerAddress),
     ip: directAddress,
     socket: { remoteAddress: directAddress },
   };
 }
 
 function allowExpiredDeletion() {
-  return sinon
-    .stub(MobileAuthenticationAttempt, 'deleteOne')
-    .returns(queryResult(null));
+  return stubMethod(MobileAuthenticationAttempt, 'deleteOne').mockReturnValue(
+    queryResult(null),
+  );
 }
 
 describe('Mobile authentication throttle', function () {
   afterEach(function () {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   it('passes expired-attempt deletion errors to the error handler', async function () {
     const error = new Error('Attempt deletion failed');
-    const next = sinon.stub();
-    sinon
-      .stub(MobileAuthenticationAttempt, 'deleteOne')
-      .returns(queryResult(error));
+    const next = vi.fn();
+    stubMethod(MobileAuthenticationAttempt, 'deleteOne').mockReturnValue(
+      queryResult(error),
+    );
 
     mobileAuthenticationThrottle.signin(request(), response(), next);
     await new Promise(resolve => setImmediate(resolve));
 
-    sinon.assert.calledOnceWithExactly(next, error);
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   it('uses an empty identifier when a sign-in attempt has no username', async function () {
-    const next = sinon.stub();
+    const next = vi.fn();
     allowExpiredDeletion();
-    sinon
-      .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
-      .onFirstCall()
-      .returns(queryResult(null, { count: 1 }))
-      .onSecondCall()
-      .returns(queryResult(null, { count: 1 }));
+    stubMethod(MobileAuthenticationAttempt, 'findOneAndUpdate')
+      .mockReturnValueOnce(queryResult(null, { count: 1 }))
+      .mockReturnValueOnce(queryResult(null, { count: 1 }));
 
     mobileAuthenticationThrottle.signin(request(null), response(), next);
     await new Promise(resolve => setImmediate(resolve));
 
-    sinon.assert.calledOnceWithExactly(next);
+    expect(next).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('passes atomic increment errors to the error handler', async function () {
     const error = new Error('Attempt increment failed');
-    const next = sinon.stub();
+    const next = vi.fn();
     allowExpiredDeletion();
-    sinon
-      .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
-      .returns(queryResult(error));
+    stubMethod(MobileAuthenticationAttempt, 'findOneAndUpdate').mockReturnValue(
+      queryResult(error),
+    );
 
     mobileAuthenticationThrottle.signin(request(), response(), next);
     await new Promise(resolve => setImmediate(resolve));
 
-    sinon.assert.calledOnceWithExactly(next, error);
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   it('retries an upsert race without allowing an attempt through twice', async function () {
     const duplicate = Object.assign(new Error('Duplicate key'), {
       code: 11000,
     });
-    const next = sinon.stub();
+    const next = vi.fn();
     allowExpiredDeletion();
-    const increment = sinon.stub(
+    const increment = stubMethod(
       MobileAuthenticationAttempt,
       'findOneAndUpdate',
     );
-    increment.onFirstCall().returns(queryResult(duplicate));
-    increment.onSecondCall().returns(queryResult(null, { count: 1 }));
-    increment.onThirdCall().returns(queryResult(null, { count: 1 }));
+    increment.mockReturnValueOnce(queryResult(duplicate));
+    increment.mockReturnValueOnce(queryResult(null, { count: 1 }));
+    increment.mockReturnValueOnce(queryResult(null, { count: 1 }));
 
     mobileAuthenticationThrottle.signin(request(), response(), next);
     await new Promise(resolve => setImmediate(resolve));
 
-    sinon.assert.calledThrice(increment);
-    expect(increment.secondCall.args[2]?.upsert).toBe(false);
-    sinon.assert.calledOnceWithExactly(next);
+    expect(increment).toHaveBeenCalledTimes(3);
+    expect(increment.mock.calls[1][2]?.upsert).toBe(false);
+    expect(next).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('rejects a missing atomic counter result', async function () {
-    const next = sinon.stub();
+    const next = vi.fn();
     allowExpiredDeletion();
-    sinon
-      .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
-      .returns(queryResult(null, null));
+    stubMethod(MobileAuthenticationAttempt, 'findOneAndUpdate').mockReturnValue(
+      queryResult(null, null),
+    );
 
     mobileAuthenticationThrottle.signin(request(), response(), next);
     await new Promise(resolve => setImmediate(resolve));
 
-    sinon.assert.calledOnce(next);
-    expect(next.firstCall.args[0].message).toBe(
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next.mock.calls[0][0].message).toBe(
       'Authentication attempt was not recorded.',
     );
   });
 
   it('returns a stable rate-limit response', async function () {
     const res = response();
-    const next = sinon.stub();
+    const next = vi.fn();
     allowExpiredDeletion();
-    sinon.stub(MobileAuthenticationAttempt, 'findOneAndUpdate').returns(
+    stubMethod(MobileAuthenticationAttempt, 'findOneAndUpdate').mockReturnValue(
       queryResult(null, {
         count: mobileAuthenticationThrottle.attemptLimit + 1,
       }),
@@ -166,85 +163,85 @@ describe('Mobile authentication throttle', function () {
     expect(res.headers['Retry-After']).toBe(
       String(mobileAuthenticationThrottle.attemptWindowMs / 1000),
     );
-    sinon.assert.notCalled(next);
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('clears the atomic failure budget after a successful response', async function () {
     const res = response();
-    const next = sinon.stub();
+    const next = vi.fn();
     const deletion = allowExpiredDeletion();
-    sinon
-      .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
-      .returns(queryResult(null, { count: 1 }));
+    stubMethod(MobileAuthenticationAttempt, 'findOneAndUpdate').mockReturnValue(
+      queryResult(null, { count: 1 }),
+    );
 
     mobileAuthenticationThrottle.signin(request(), res, next);
     await new Promise(resolve => setImmediate(resolve));
     res.statusCode = 200;
     res.emit('finish');
 
-    sinon.assert.calledOnceWithExactly(next);
-    sinon.assert.callCount(deletion, 4);
+    expect(next).toHaveBeenCalledExactlyOnceWith();
+    expect(deletion).toHaveBeenCalledTimes(4);
   });
 
   it('retains the atomic failure budget after a rejected response', async function () {
     const res = response();
-    const next = sinon.stub();
+    const next = vi.fn();
     const deletion = allowExpiredDeletion();
-    sinon
-      .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
-      .returns(queryResult(null, { count: 1 }));
+    stubMethod(MobileAuthenticationAttempt, 'findOneAndUpdate').mockReturnValue(
+      queryResult(null, { count: 1 }),
+    );
 
     mobileAuthenticationThrottle.signin(request(), res, next);
     await new Promise(resolve => setImmediate(resolve));
     res.statusCode = 401;
     res.emit('finish');
 
-    sinon.assert.calledTwice(deletion);
+    expect(deletion).toHaveBeenCalledTimes(2);
   });
 
   it('applies both the IP and token budgets to refresh attempts', async function () {
-    const next = sinon.stub();
+    const next = vi.fn();
     allowExpiredDeletion();
-    const increment = sinon
-      .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
-      .onFirstCall()
-      .returns(queryResult(null, { count: 1 }))
-      .onSecondCall()
-      .returns(queryResult(null, { count: 1 }));
+    const increment = stubMethod(
+      MobileAuthenticationAttempt,
+      'findOneAndUpdate',
+    )
+      .mockReturnValueOnce(queryResult(null, { count: 1 }))
+      .mockReturnValueOnce(queryResult(null, { count: 1 }));
     const req = request();
     req.body.refreshToken = 'a'.repeat(64);
 
     mobileAuthenticationThrottle.refresh(req, response(), next);
     await new Promise(resolve => setImmediate(resolve));
 
-    sinon.assert.calledTwice(increment);
-    sinon.assert.calledOnceWithExactly(next);
+    expect(increment).toHaveBeenCalledTimes(2);
+    expect(next).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('passes refresh IP-budget errors to the error handler', async function () {
     const error = new Error('Refresh attempt deletion failed');
-    const next = sinon.stub();
-    sinon
-      .stub(MobileAuthenticationAttempt, 'deleteOne')
-      .returns(queryResult(error));
+    const next = vi.fn();
+    stubMethod(MobileAuthenticationAttempt, 'deleteOne').mockReturnValue(
+      queryResult(error),
+    );
 
     mobileAuthenticationThrottle.refresh(request(), response(), next);
     await new Promise(resolve => setImmediate(resolve));
 
-    sinon.assert.calledOnceWithExactly(next, error);
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   it('uses an empty token identity when a refresh token is missing', async function () {
-    const next = sinon.stub();
+    const next = vi.fn();
     allowExpiredDeletion();
-    sinon
-      .stub(MobileAuthenticationAttempt, 'findOneAndUpdate')
-      .returns(queryResult(null, { count: 1 }));
+    stubMethod(MobileAuthenticationAttempt, 'findOneAndUpdate').mockReturnValue(
+      queryResult(null, { count: 1 }),
+    );
 
     mobileAuthenticationThrottle.refresh(request(), response(), next);
     await new Promise(resolve => setImmediate(resolve));
 
-    sinon.assert.calledOnceWithExactly(next);
+    expect(next).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('trusts the Passenger address only over a loopback app connection', async function () {

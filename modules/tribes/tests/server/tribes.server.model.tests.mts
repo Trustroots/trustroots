@@ -1,4 +1,5 @@
 import { expect } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import type {
   TribeDocument,
   TribeModel,
@@ -7,7 +8,6 @@ import type {
 /**
  * Module dependencies.
  */
-import sinon from 'sinon';
 import mongoose from 'mongoose';
 import config from './../../../../config/config.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -57,11 +57,11 @@ describe('Tribe Model Unit Tests:', function () {
     }
   });
   it('should give new circles varied dark colours readable with white text', function () {
-    const random = sinon.stub(Math, 'random');
+    const random = stubMethod(Math, 'random');
     const colours = new Set();
     try {
       for (let index = 0; index < 100; index += 1) {
-        random.returns(index / 100);
+        random.mockReturnValue(index / 100);
         const colour = new Tribe({ label: `Circle ${index}` }).color;
         expect(colour!).toMatch(/^[0-9a-f]{6}$/);
         colours.add(colour);
@@ -77,7 +77,7 @@ describe('Tribe Model Unit Tests:', function () {
         expect(contrastWithWhite).toBeGreaterThan(4.5);
       }
     } finally {
-      random.restore();
+      random.mockRestore();
     }
     expect(colours.size).toBeGreaterThan(7);
   });

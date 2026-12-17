@@ -1,7 +1,7 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import { hashIpAddress } from '../../../core/server/services/ip-hash.server.service.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import winston from 'winston';
 import adminAuditLog from './../../server/controllers/admin.audit-log.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -111,20 +111,20 @@ function stubFind(execute: () => Promise<AuditLogRecord[] | null>): void {
     },
     exec: execute,
   };
-  sinon
-    .stub(AuditLog, 'find')
-    .returns(query as unknown as ReturnType<typeof AuditLog.find>);
+  stubMethod(AuditLog, 'find').mockReturnValue(
+    query as unknown as ReturnType<typeof AuditLog.find>,
+  );
 }
 
 describe('Admin audit log controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
   it('records only allowlisted thread ids for Support and everything for admins', async () => {
     const saved: Array<{ route: string; body: Record<string, unknown> }> = [];
-    sinon.stub(AuditLog.prototype, 'save').callsFake(function (
+    stubMethod(AuditLog.prototype, 'save').mockImplementation(function (
       this: InstanceType<AuditLogModel>,
     ) {
       saved.push({ route: this.route, body: this.body });
@@ -191,10 +191,12 @@ describe('Admin audit log controller unit tests', () => {
   });
 
   it('blocks Support thread reads when the audit write fails', async () => {
-    sinon.stub(AuditLog.prototype, 'save').rejects(new Error('save failed'));
-    const logged = sinon.stub(winston, 'log');
+    stubMethod(AuditLog.prototype, 'save').mockRejectedValue(
+      new Error('save failed'),
+    );
+    const logged = stubMethod(winston, 'log');
     const res = mockResponse();
-    const next = sinon.spy();
+    const next = vi.fn();
     adminAuditLog.recordThreadInspection(
       {
         body: { user1: new mongoose.Types.ObjectId().toString() },
@@ -213,8 +215,8 @@ describe('Admin audit log controller unit tests', () => {
     expect(response.body).toEqual({
       message: 'Unable to record thread access.',
     });
-    expect(next.called).toBe(false);
-    const [level, message, meta] = logged.lastCall.args as unknown[];
+    expect(next).not.toHaveBeenCalled();
+    const [level, message, meta] = logged.mock.calls.at(-1)! as unknown[];
     expect([level, message, Object.keys(meta as object)]).toEqual([
       'error',
       'Failed storing thread inspection audit entry.',
@@ -305,7 +307,9 @@ describe('Admin audit log controller unit tests', () => {
 
     it('still calls next when saving the audit log fails', async () => {
       const [user] = await utils.saveUsers(utils.generateUsers(1));
-      sinon.stub(AuditLog.prototype, 'save').rejects(new Error('save failed'));
+      stubMethod(AuditLog.prototype, 'save').mockRejectedValue(
+        new Error('save failed'),
+      );
       let nextCalled = false;
 
       await new Promise<void>(resolve => {
@@ -412,7 +416,7 @@ describe('Admin audit log controller unit tests', () => {
         },
       );
       const error = new Error('save failed');
-      sinon.stub(AuditLog.prototype, 'save').rejects(error);
+      stubMethod(AuditLog.prototype, 'save').mockRejectedValue(error);
 
       await new Promise<void>(resolve => {
         controller.record(
@@ -511,7 +515,9 @@ describe('Admin audit log controller unit tests', () => {
           'Snap! Something went wrong. If this keeps happening, please contact us.',
       });
 
-      sinon.stub(AuditLog, 'distinct').rejects(new Error('distinct failed'));
+      stubMethod(AuditLog, 'distinct').mockRejectedValue(
+        new Error('distinct failed'),
+      );
       const actorsRes = mockResponse();
       await adminAuditLog.actors({}, actorsRes);
       expect(actorsRes.statusCode).toBe(400);

@@ -1,7 +1,7 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import '../../server/models/user.server.model.mts';
 import * as service from '../../server/services/connection-history.server.service.mts';
 
@@ -23,26 +23,26 @@ function trackedUser(options?: {
     isNew: options?.isNew || false,
     $locals: { connectionSnapshot: options?.snapshot || {} },
     isModified: (path: string) => modifiedPaths.includes(path),
-    markModified: sinon.spy(),
+    markModified: vi.fn(),
     ...(options?.values || {}),
   } as unknown as UserDocument;
 }
 
 function stubPersisted(record: Partial<UserRecord> | null) {
   const query = {
-    select: sinon.stub(),
-    lean: sinon.stub(),
-    exec: sinon.stub().resolves(record),
+    select: vi.fn(),
+    lean: vi.fn(),
+    exec: vi.fn().mockResolvedValue(record),
   };
-  query.select.returns(query);
-  query.lean.returns(query);
-  sinon.stub(User, 'findById').returns(query as never);
+  query.select.mockReturnValue(query);
+  query.lean.mockReturnValue(query);
+  stubMethod(User, 'findById').mockReturnValue(query as never);
   return query;
 }
 
 describe('connection history service', function () {
   afterEach(function () {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   it('adds current connections to a new account as ordinary changes', async function () {
@@ -80,8 +80,8 @@ describe('connection history service', function () {
       'nostr:npub1example',
       'email:connection-owner@example.test',
     ]);
-    const markModified = user.markModified as sinon.SinonSpy;
-    expect(markModified.getCalls().map(call => call.args)).toEqual([
+    const markModified = user.markModified as Mock;
+    expect(markModified.mock.calls).toEqual([
       ['connectionHistory'],
       ['connectionSearchKeys'],
     ]);
@@ -89,11 +89,11 @@ describe('connection history service', function () {
 
   it('does not query for saves without changed identity paths', async function () {
     const user = trackedUser();
-    sinon.stub(User, 'findById');
+    stubMethod(User, 'findById');
 
     await service.trackConnectionHistoryBeforeSave(user);
 
-    expect((User.findById as sinon.SinonStub).called).toBe(false);
+    expect(User.findById as Mock).not.toHaveBeenCalled();
   });
 
   it('CAS-checks a normalised no-op connection change without adding history', async function () {
@@ -112,8 +112,7 @@ describe('connection history service', function () {
 
     await service.trackConnectionHistoryBeforeSave(user);
 
-    sinon.assert.calledOnceWithExactly(
-      persisted.select,
+    expect(persisted.select).toHaveBeenCalledExactlyOnceWith(
       '+connectionHistory +connectionSearchKeys +connectionHistoryInitialised +connectionHistoryRevision email extSitesCouchers extSitesBW extSitesCS extSitesWS extSitesServas nostrNpub additionalProvidersData',
     );
     expect(user.connectionHistory).toHaveLength(0);

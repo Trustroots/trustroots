@@ -1,14 +1,14 @@
+import { vi } from 'vitest';
+import { restoreMocks } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
 import config from './../../../../config/config.mts';
 import express from './../../../../config/lib/express.mts';
 import * as utils from './../../../../testutils/server/data.server.testutil.mts';
 import * as testutils from './../../../../testutils/server/server.testutil.mts';
 
 describe('Signup and support request allowances', () => {
-  const sandbox = sinon.createSandbox();
   const jobs = testutils.catchJobs();
   let app: import('../../../../testutils/server/model-contracts.mts').TestExpressApp;
   let originalSignup: typeof config.targetedRequestLimits.signup;
@@ -18,13 +18,13 @@ describe('Signup and support request allowances', () => {
   });
   beforeEach(() => {
     // Keep requests in one window with expiry ahead of MongoDB's real clock.
-    sandbox.useFakeTimers({ now: Date.now() + 60_000, toFake: ['Date'] });
+    vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ['Date'] });
     originalSignup = config.targetedRequestLimits.signup;
     originalSupport = config.targetedRequestLimits.support;
     jobs.length = 0;
   });
   afterEach(async () => {
-    sandbox.restore();
+    restoreMocks();
     config.targetedRequestLimits.signup = originalSignup;
     config.targetedRequestLimits.support = originalSupport;
     await utils.clearDatabase();

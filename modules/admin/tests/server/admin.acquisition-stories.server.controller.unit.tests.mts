@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import mail from '../../../core/server/services/email.server.service.mts';
 import {
   emailConfirmationTokenQuery,
@@ -197,7 +197,7 @@ function mockResponse(): MockResponse {
 
 describe('Admin acquisition stories controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
@@ -264,13 +264,10 @@ describe('Admin acquisition stories controller unit tests', () => {
         { _id: saved[4]._id },
         { $pull: { roles: 'welcome-team' } },
       );
-      const aggregate = sinon.spy(
-        Message,
-        'aggregate',
-      ) as unknown as sinon.SinonSpy;
+      const aggregate = vi.spyOn(Message, 'aggregate') as unknown as Mock;
       const res = mockResponse();
       await adminAcquisitionStories.list({}, res);
-      expect(aggregate.firstCall.args[0][0].$match.userFrom.$in).toEqual([
+      expect(aggregate.mock.calls[0][0][0].$match.userFrom.$in).toEqual([
         recipient._id,
         saved[1]._id,
         saved[2]._id,
@@ -352,27 +349,29 @@ describe('Admin acquisition stories controller unit tests', () => {
           email: `restricted${index}@example.test`,
           emailTemporary: '',
         }));
-        const find = sinon.stub(User, 'find') as unknown as sinon.SinonStub;
-        const storyLimit = sinon.stub().returns({ exec: async () => stories });
-        find.onFirstCall().returns({
+        const find = stubMethod(User, 'find') as unknown as Mock;
+        const storyLimit = vi
+          .fn()
+          .mockReturnValue({ exec: async () => stories });
+        find.mockReturnValueOnce({
           sort: () => ({ limit: storyLimit }),
         });
-        find.onSecondCall().returns({
+        find.mockReturnValueOnce({
           select: () => ({ exec: async () => [] }),
         });
-        find.onThirdCall().returns({
+        find.mockReturnValueOnce({
           select: () => ({
             sort: () => ({
               limit: () => ({ exec: async () => restrictedUsers }),
             }),
           }),
         });
-        (sinon.stub(Offer, 'find') as unknown as sinon.SinonStub).returns({
+        (stubMethod(Offer, 'find') as unknown as Mock).mockReturnValue({
           select: () => ({ sort: () => ({ exec: async () => [] }) }),
         });
-        (
-          sinon.stub(Message, 'aggregate') as unknown as sinon.SinonStub
-        ).returns({ exec: async () => [] });
+        (stubMethod(Message, 'aggregate') as unknown as Mock).mockReturnValue({
+          exec: async () => [],
+        });
         let ioTurns = 0;
         let pending;
         const heartbeat = () => {
@@ -386,7 +385,7 @@ describe('Admin acquisition stories controller unit tests', () => {
         } finally {
           clearImmediate(pending);
         }
-        sinon.assert.calledOnceWithExactly(storyLimit, 500);
+        expect(storyLimit).toHaveBeenCalledExactlyOnceWith(500);
         expect(ioTurns).toBeGreaterThanOrEqual(5000);
         expect(storyList(res)).toHaveLength(500);
         expect(
@@ -580,7 +579,7 @@ describe('Admin acquisition stories controller unit tests', () => {
       const users = generateStoryUsers(1);
       users[0].acquisitionStory = 'Found through friends';
       const [savedUser] = await utils.saveUsersWithCachedPasswords(users);
-      (sinon.stub(Offer, 'find') as unknown as sinon.SinonStub).returns({
+      (stubMethod(Offer, 'find') as unknown as Mock).mockReturnValue({
         select: () => ({
           sort: () => ({
             exec: () =>
@@ -610,7 +609,7 @@ describe('Admin acquisition stories controller unit tests', () => {
       const users = generateStoryUsers(1);
       users[0].acquisitionStory = 'Found through a gathering';
       const [savedUser] = await utils.saveUsersWithCachedPasswords(users);
-      (sinon.stub(Offer, 'find') as unknown as sinon.SinonStub).returns({
+      (stubMethod(Offer, 'find') as unknown as Mock).mockReturnValue({
         select: () => ({
           sort: () => ({
             exec: () =>
@@ -635,7 +634,7 @@ describe('Admin acquisition stories controller unit tests', () => {
       const users = generateStoryUsers(1);
       users[0].acquisitionStory = 'Found through a cyclist';
       await utils.saveUsersWithCachedPasswords(users);
-      (sinon.stub(Offer, 'find') as unknown as sinon.SinonStub).returns({
+      (stubMethod(Offer, 'find') as unknown as Mock).mockReturnValue({
         select: () => ({
           sort: () => ({
             exec: () => Promise.resolve(null),
@@ -657,7 +656,7 @@ describe('Admin acquisition stories controller unit tests', () => {
     });
 
     it('returns an empty array when story lookup returns null', async () => {
-      (sinon.stub(User, 'find') as unknown as sinon.SinonStub).returns({
+      (stubMethod(User, 'find') as unknown as Mock).mockReturnValue({
         sort: () => ({
           limit: () => ({
             exec: () => Promise.resolve(null),
@@ -683,23 +682,24 @@ describe('Admin acquisition stories controller unit tests', () => {
       setEmailConfirmationToken(fixture, oldToken);
       const [user] = await utils.saveUsersWithCachedPasswords([fixture]);
       let sentToken = '';
-      const send = sinon
-        .stub(mail, 'sendSignupEmailConfirmation')
-        .callsFake(
-          (
-            sentUser: Parameters<typeof mail.sendSignupEmailConfirmation>[0],
-            done: Parameters<typeof mail.sendSignupEmailConfirmation>[1],
-          ) => {
-            sentToken = String(
-              (
-                sentUser as {
-                  $locals?: { actionTokens?: Record<string, string> };
-                }
-              ).$locals?.actionTokens?.emailToken,
-            );
-            done();
-          },
-        );
+      const send = stubMethod(
+        mail,
+        'sendSignupEmailConfirmation',
+      ).mockImplementation(
+        (
+          sentUser: Parameters<typeof mail.sendSignupEmailConfirmation>[0],
+          done: Parameters<typeof mail.sendSignupEmailConfirmation>[1],
+        ) => {
+          sentToken = String(
+            (
+              sentUser as {
+                $locals?: { actionTokens?: Record<string, string> };
+              }
+            ).$locals?.actionTokens?.emailToken,
+          );
+          done();
+        },
+      );
       const res = mockResponse();
 
       await adminAcquisitionStories.resendConfirmation(
@@ -716,7 +716,7 @@ describe('Admin acquisition stories controller unit tests', () => {
       expect(Buffer.from(sentToken.slice(40), 'hex').toString('utf8')).toBe(
         fixture.email,
       );
-      expect(send.calledOnce).toBe(true);
+      expect(send).toHaveBeenCalledTimes(1);
       const updated = await User.findById(user._id).exec();
       expect(updated?.public).toBe(false);
       expect(updated?.emailTemporary).toBe(fixture.email);
@@ -735,7 +735,7 @@ describe('Admin acquisition stories controller unit tests', () => {
       fixture.public = true;
       fixture.emailTemporary = 'pending-change@example.test';
       const [user] = await utils.saveUsersWithCachedPasswords([fixture]);
-      const send = sinon.stub(mail, 'sendSignupEmailConfirmation');
+      const send = stubMethod(mail, 'sendSignupEmailConfirmation');
       const invalid = mockResponse();
       await adminAcquisitionStories.resendConfirmation(
         { params: { memberId: 'not-an-id' } },
@@ -748,7 +748,7 @@ describe('Admin acquisition stories controller unit tests', () => {
         confirmed,
       );
       expect(confirmed.statusCode).toBe(400);
-      expect(send.called).toBe(false);
+      expect(send).not.toHaveBeenCalled();
     });
 
     it('does not overwrite an account changed before the atomic update', async () => {
@@ -759,10 +759,10 @@ describe('Admin acquisition stories controller unit tests', () => {
       fixture.emailTemporary = fixture.email;
       setEmailConfirmationToken(fixture, 'fictional-current-token');
       const [user] = await utils.saveUsersWithCachedPasswords([fixture]);
-      const update = sinon.stub(User, 'updateOne').returns({
+      const update = stubMethod(User, 'updateOne').mockReturnValue({
         exec: async () => ({ modifiedCount: 0 }),
       } as never);
-      const send = sinon.stub(mail, 'sendSignupEmailConfirmation');
+      const send = stubMethod(mail, 'sendSignupEmailConfirmation');
       const res = mockResponse();
 
       await adminAcquisitionStories.resendConfirmation(
@@ -770,9 +770,9 @@ describe('Admin acquisition stories controller unit tests', () => {
         res,
       );
 
-      expect(update.calledOnce).toBe(true);
+      expect(update).toHaveBeenCalledTimes(1);
       expect(res.statusCode).toBe(400);
-      expect(send.called).toBe(false);
+      expect(send).not.toHaveBeenCalled();
     });
 
     it('reports delivery failures without returning signup details', async () => {
@@ -782,14 +782,12 @@ describe('Admin acquisition stories controller unit tests', () => {
       fixture.public = false;
       fixture.emailTemporary = fixture.email;
       const [user] = await utils.saveUsersWithCachedPasswords([fixture]);
-      sinon
-        .stub(mail, 'sendSignupEmailConfirmation')
-        .callsFake(
-          (
-            _sentUser: Parameters<typeof mail.sendSignupEmailConfirmation>[0],
-            done: Parameters<typeof mail.sendSignupEmailConfirmation>[1],
-          ) => done(new Error('fictional failure')),
-        );
+      stubMethod(mail, 'sendSignupEmailConfirmation').mockImplementation(
+        (
+          _sentUser: Parameters<typeof mail.sendSignupEmailConfirmation>[0],
+          done: Parameters<typeof mail.sendSignupEmailConfirmation>[1],
+        ) => done(new Error('fictional failure')),
+      );
       const res = mockResponse();
 
       await adminAcquisitionStories.resendConfirmation(
@@ -808,7 +806,7 @@ describe('Admin acquisition stories controller unit tests', () => {
 
 describe('Admin acquisition stories controller edge cases', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
@@ -847,20 +845,20 @@ describe('Admin acquisition stories controller edge cases', () => {
         member: [],
         acquisitionStory: 'A fictional source.',
       };
-      const find = sinon.stub(User, 'find') as unknown as sinon.SinonStub;
-      find.onFirstCall().returns({
+      const find = stubMethod(User, 'find') as unknown as Mock;
+      find.mockReturnValueOnce({
         sort: () => ({ limit: () => ({ exec: async () => [story] }) }),
       });
-      find.onSecondCall().returns({ select: () => ({ exec: async () => [] }) });
-      find.onThirdCall().returns({
+      find.mockReturnValueOnce({ select: () => ({ exec: async () => [] }) });
+      find.mockReturnValueOnce({
         select: () => ({
           sort: () => ({ limit: () => ({ exec: async () => [] }) }),
         }),
       });
-      (sinon.stub(Offer, 'find') as unknown as sinon.SinonStub).returns({
+      (stubMethod(Offer, 'find') as unknown as Mock).mockReturnValue({
         select: () => ({ sort: () => ({ exec: async () => [] }) }),
       });
-      (sinon.stub(Message, 'aggregate') as unknown as sinon.SinonStub).returns({
+      (stubMethod(Message, 'aggregate') as unknown as Mock).mockReturnValue({
         exec: async () => [],
       });
       const res = mockResponse();
@@ -879,7 +877,7 @@ describe('Admin acquisition stories controller edge cases', () => {
         content: 'Welcome.',
       });
       const find = User.find;
-      sinon.stub(User, 'find').callsFake(function (
+      stubMethod(User, 'find').mockImplementation(function (
         this: typeof User,
         ...args: Parameters<typeof User.find>
       ) {
@@ -975,14 +973,12 @@ describe('Admin acquisition stories controller edge cases', () => {
       body: { message: 'Sent confirmation email.' },
     };
     function stubSend() {
-      return sinon
-        .stub(mail, 'sendSignupEmailConfirmation')
-        .callsFake(
-          (
-            _user: Parameters<typeof mail.sendSignupEmailConfirmation>[0],
-            done: Parameters<typeof mail.sendSignupEmailConfirmation>[1],
-          ) => done(),
-        );
+      return stubMethod(mail, 'sendSignupEmailConfirmation').mockImplementation(
+        (
+          _user: Parameters<typeof mail.sendSignupEmailConfirmation>[0],
+          done: Parameters<typeof mail.sendSignupEmailConfirmation>[1],
+        ) => done(),
+      );
     }
 
     it('rejects malformed member IDs', async () => {
@@ -993,7 +989,7 @@ describe('Admin acquisition stories controller edge cases', () => {
       for (const memberId of [[id], 'x' + id, id + 'x']) {
         expect(await resend({ memberId })).toEqual(invalidAccount);
       }
-      expect(send.called).toBe(false);
+      expect(send).not.toHaveBeenCalled();
     });
 
     it('refuses members without a story or a pending address', async () => {
@@ -1007,7 +1003,7 @@ describe('Admin acquisition stories controller edge cases', () => {
           ineligible,
         );
       }
-      expect(send.called).toBe(false);
+      expect(send).not.toHaveBeenCalled();
     });
 
     it('replaces an empty previous token', async () => {
@@ -1018,13 +1014,13 @@ describe('Admin acquisition stories controller edge cases', () => {
       );
       const send = stubSend();
       expect(await resend({ memberId: user._id.toString() })).toEqual(sent);
-      expect(send.calledOnce).toBe(true);
+      expect(send).toHaveBeenCalledTimes(1);
     });
 
     it('does not send when the story is removed during the resend', async () => {
       const user = await pendingMember();
       const findOne = User.findOne;
-      sinon.stub(User, 'findOne').callsFake(function (
+      stubMethod(User, 'findOne').mockImplementation(function (
         this: typeof User,
         ...args: Parameters<typeof User.findOne>
       ) {
@@ -1042,7 +1038,7 @@ describe('Admin acquisition stories controller edge cases', () => {
       });
       const send = stubSend();
       expect(await resend({ memberId: user._id.toString() })).toEqual(changed);
-      expect(send.called).toBe(false);
+      expect(send).not.toHaveBeenCalled();
     });
   });
 });

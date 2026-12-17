@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import adminThreads from './../../server/controllers/admin.threads.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 
@@ -38,7 +38,7 @@ function mockResponse(): ControllerResponse {
 
 describe('Admin threads controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   it('rejects a missing body and ids that are neither text nor ObjectIds', async () => {
@@ -56,9 +56,9 @@ describe('Admin threads controller unit tests', () => {
         return Promise.reject(new Error('aggregate failed'));
       },
     };
-    sinon
-      .stub(Thread, 'aggregate')
-      .returns(query as unknown as ReturnType<typeof Thread.aggregate>);
+    stubMethod(Thread, 'aggregate').mockReturnValue(
+      query as unknown as ReturnType<typeof Thread.aggregate>,
+    );
 
     const res = mockResponse();
     adminThreads.getThreads(

@@ -1,7 +1,7 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
 import express from './../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import files from '../../../core/server/services/file-removal.server.service.mts';
@@ -384,9 +384,9 @@ describe('Admin User CRUD tests', () => {
           .send({ revision: initial.body.revision, rules })
           .expect(400);
 
-      sinon
-        .stub(AuditLog.prototype, 'save')
-        .rejects(new Error('audit unavailable'));
+      stubMethod(AuditLog.prototype, 'save').mockRejectedValue(
+        new Error('audit unavailable'),
+      );
       try {
         await agent
           .put('/api/admin/signup-review-rules')
@@ -396,7 +396,7 @@ describe('Admin User CRUD tests', () => {
           })
           .expect(500);
       } finally {
-        sinon.restore();
+        vi.restoreAllMocks();
       }
       expect(await SignupReviewRules.findById('signup-review').lean()).toBe(
         null,
@@ -405,7 +405,7 @@ describe('Admin User CRUD tests', () => {
       const current = await agent
         .get('/api/admin/signup-review-rules')
         .expect(200);
-      sinon.stub(SignupReviewRules, 'findOneAndUpdate').resolves(null);
+      stubMethod(SignupReviewRules, 'findOneAndUpdate').mockResolvedValue(null);
       try {
         await agent
           .put('/api/admin/signup-review-rules')
@@ -415,7 +415,7 @@ describe('Admin User CRUD tests', () => {
           })
           .expect(409);
       } finally {
-        sinon.restore();
+        vi.restoreAllMocks();
       }
     });
     describe('Delete suspended users', () => {
@@ -519,9 +519,9 @@ describe('Admin User CRUD tests', () => {
         await utils.signIn(credentialsAdmin, agent);
         userRegular.roles = [...(userRegular.roles || []), 'suspended'];
         await userRegular.save();
-        sinon
-          .stub(AuditLog.prototype, 'save')
-          .rejects(new Error('audit unavailable'));
+        stubMethod(AuditLog.prototype, 'save').mockRejectedValue(
+          new Error('audit unavailable'),
+        );
         try {
           await agent
             .post('/api/admin/user/delete')
@@ -533,7 +533,7 @@ describe('Admin User CRUD tests', () => {
             .expect(500);
           expect(await User.findById(userRegularId)).to.exist;
         } finally {
-          sinon.restore();
+          vi.restoreAllMocks();
         }
       });
 
@@ -541,7 +541,7 @@ describe('Admin User CRUD tests', () => {
         await utils.signIn(credentialsAdmin, agent);
         userRegular.roles = [...(userRegular.roles || []), 'suspended'];
         await userRegular.save();
-        sinon.stub(User, 'findOneAndDelete').resolves(null);
+        stubMethod(User, 'findOneAndDelete').mockResolvedValue(null);
         try {
           await agent
             .post('/api/admin/user/delete')
@@ -556,13 +556,15 @@ describe('Admin User CRUD tests', () => {
             await AuditLog.countDocuments({ route: '/api/admin/user/delete' }),
           ).toBe(1);
         } finally {
-          sinon.restore();
+          vi.restoreAllMocks();
         }
       });
 
       it('reports lookup failures without writing an audit record', async () => {
         await utils.signIn(credentialsAdmin, agent);
-        sinon.stub(User, 'findById').rejects(new Error('lookup unavailable'));
+        stubMethod(User, 'findById').mockRejectedValue(
+          new Error('lookup unavailable'),
+        );
         try {
           await agent
             .post('/api/admin/user/delete')
@@ -576,7 +578,7 @@ describe('Admin User CRUD tests', () => {
             await AuditLog.countDocuments({ route: '/api/admin/user/delete' }),
           ).toBe(0);
         } finally {
-          sinon.restore();
+          vi.restoreAllMocks();
         }
       });
 
@@ -585,41 +587,42 @@ describe('Admin User CRUD tests', () => {
         userRegular.roles = [...(userRegular.roles || []), 'suspended'];
         await userRegular.save();
 
-        sinon
-          .stub(files, 'removeLocalPath')
-          .rejects(new Error('cleanup failed'));
-        sinon
-          .stub(UnifiedPushRegistration, 'deleteMany')
-          .rejects(new Error('push cleanup failed'));
-        const offerCleanup = sinon
-          .stub(offers, 'removeAllByUserId')
-          .callsFake((_id, callback) =>
-            callback?.(new Error('offer cleanup failed')),
-          );
-        const contactCleanup = sinon
-          .stub(contacts, 'removeAllByUserId')
-          .callsFake((_id, callback) =>
-            callback?.(new Error('contact cleanup failed')),
-          );
-        const messageCleanup = sinon
-          .stub(messages, 'markAllMessagesToUserNotified')
-          .callsFake((_id, callback) =>
-            callback(new Error('message cleanup failed')),
-          );
+        stubMethod(files, 'removeLocalPath').mockRejectedValue(
+          new Error('cleanup failed'),
+        );
+        stubMethod(UnifiedPushRegistration, 'deleteMany').mockRejectedValue(
+          new Error('push cleanup failed'),
+        );
+        const offerCleanup = stubMethod(
+          offers,
+          'removeAllByUserId',
+        ).mockImplementation((_id, callback) =>
+          callback?.(new Error('offer cleanup failed')),
+        );
+        const contactCleanup = stubMethod(
+          contacts,
+          'removeAllByUserId',
+        ).mockImplementation((_id, callback) =>
+          callback?.(new Error('contact cleanup failed')),
+        );
+        const messageCleanup = stubMethod(
+          messages,
+          'markAllMessagesToUserNotified',
+        ).mockImplementation((_id, callback) =>
+          callback(new Error('message cleanup failed')),
+        );
         const tribe = await mongoose
           .model('Tribe')
           .create({ label: 'Cleanup test circle' });
         userRegular.member = [{ tribe: tribe._id, since: new Date() }];
         await userRegular.save();
-        const circleCleanup = sinon
-          .stub(tribes, 'updateCount')
-          .callsFake((_tribe, _count, _create, callback) =>
-            callback(new Error('circle cleanup failed')),
-          );
-        const confirmationEmail = sinon.spy(
-          email,
-          'sendRemoveProfileConfirmed',
+        const circleCleanup = stubMethod(
+          tribes,
+          'updateCount',
+        ).mockImplementation((_tribe, _count, _create, callback) =>
+          callback(new Error('circle cleanup failed')),
         );
+        const confirmationEmail = vi.spyOn(email, 'sendRemoveProfileConfirmed');
         try {
           const { body } = await agent
             .post('/api/admin/user/delete')
@@ -631,13 +634,13 @@ describe('Admin User CRUD tests', () => {
             .expect(200);
           expect(await User.findById(userRegularId)).not.to.exist;
           expect(body.cleanupIncomplete).toBe(true);
-          sinon.assert.calledOnce(offerCleanup);
-          sinon.assert.calledOnce(contactCleanup);
-          sinon.assert.calledOnce(messageCleanup);
-          sinon.assert.calledOnce(circleCleanup);
-          sinon.assert.notCalled(confirmationEmail);
+          expect(offerCleanup).toHaveBeenCalledTimes(1);
+          expect(contactCleanup).toHaveBeenCalledTimes(1);
+          expect(messageCleanup).toHaveBeenCalledTimes(1);
+          expect(circleCleanup).toHaveBeenCalledTimes(1);
+          expect(confirmationEmail).not.toHaveBeenCalled();
         } finally {
-          sinon.restore();
+          vi.restoreAllMocks();
         }
       });
     });

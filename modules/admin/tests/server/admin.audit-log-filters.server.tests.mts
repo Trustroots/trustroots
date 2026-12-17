@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import controller from '../../server/controllers/admin.audit-log.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 type UserRecord =
@@ -82,7 +82,7 @@ function isHistoricalActor(actor: unknown): actor is HistoricalActor {
 }
 describe('Audit history actor filters', () => {
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
   it('filters history before limiting and intersects actor and current team', async () => {
@@ -224,7 +224,7 @@ describe('Audit history actor filters', () => {
     }
   });
   it('reports a failed actor lookup', async () => {
-    (sinon.stub(User, 'find') as unknown as sinon.SinonStub).returns({
+    (stubMethod(User, 'find') as unknown as Mock).mockReturnValue({
       select: () => ({
         lean: async () => {
           throw new Error('Actor lookup failed');
@@ -263,9 +263,9 @@ describe('Audit history actor filters', () => {
     expect(res.body).toEqual([]);
   });
   it('reports failed history lookups', async () => {
-    sinon
-      .stub(AuditLog, 'distinct')
-      .rejects(new Error('History lookup failed'));
+    stubMethod(AuditLog, 'distinct').mockRejectedValue(
+      new Error('History lookup failed'),
+    );
     const res = response();
     await controller.actors({}, res);
     expect(res.code).toBe(400);

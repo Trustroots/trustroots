@@ -1,5 +1,5 @@
 import { expect, vi } from 'vitest';
-import sinon from 'sinon';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import winston from 'winston';
 import languagesObject from './../../../../config/languages/languages.json' with { type: 'json' };
 import languagesArray from './../../../../config/languages/languages-array.json' with { type: 'json' };
@@ -140,7 +140,7 @@ function mockResponse(acceptType?: string): MockResponse {
 
 describe('Controller: core', function () {
   afterEach(function () {
-    sinon.restore();
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });
   describe('renderIndex', function () {
@@ -163,9 +163,9 @@ describe('Controller: core', function () {
       const res = mockResponse();
       const error = new Error('template failed');
       res.renderError = error;
-      const next = sinon.spy();
+      const next = vi.fn();
       await renderIndex({ path: '/' }, res, next);
-      sinon.assert.calledOnceWithExactly(next, error);
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
       expect(res.body).toBeNull();
     });
 
@@ -255,13 +255,15 @@ describe('Controller: core', function () {
       vi.stubEnv('NODE_ENV', 'development');
       vi.stubEnv('TRUSTROOTS_VITE_DEV_SERVER', 'true');
       const error = new Error('shell failed to load');
-      sinon.stub(globalThis, 'fetch').rejects(error);
+      stubMethod(globalThis, 'fetch').mockRejectedValue(error);
       const res = mockResponse('text/html');
-      const next = sinon.spy();
+      const next = vi.fn();
 
       renderNotFound({ path: '/api/nope' }, res, next);
 
-      await vi.waitFor(() => sinon.assert.calledOnceWithExactly(next, error));
+      await vi.waitFor(() =>
+        expect(next).toHaveBeenCalledExactlyOnceWith(error),
+      );
       expect(res.rendered).toBe('');
       expect(res.body).toBeNull();
     });
@@ -269,12 +271,14 @@ describe('Controller: core', function () {
     it('forwards errors thrown while starting the HTML render', async function () {
       const error = new Error('render setup failed');
       const res = mockResponse('text/html');
-      sinon.stub(res, 'render').throws(error);
-      const next = sinon.spy();
+      stubMethod(res, 'render').mockThrow(error);
+      const next = vi.fn();
 
       renderNotFound({ path: '/api/nope' }, res, next);
 
-      await vi.waitFor(() => sinon.assert.calledOnceWithExactly(next, error));
+      await vi.waitFor(() =>
+        expect(next).toHaveBeenCalledExactlyOnceWith(error),
+      );
       expect(res.body).toBeNull();
     });
 

@@ -1,6 +1,10 @@
 import { expect } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import config from '../../../../config/config.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import controller from '../../server/controllers/admin.support.server.controller.mts';
@@ -149,7 +153,7 @@ async function listIds(query: Record<string, unknown>): Promise<string[]> {
 
 function stubFailingTextSearch(): void {
   const originalFind = User.find;
-  sinon.stub(User, 'find').callsFake(function (
+  stubMethod(User, 'find').mockImplementation(function (
     this: typeof User,
     ...args: Parameters<typeof User.find>
   ) {
@@ -173,7 +177,7 @@ function stubFailingTextSearch(): void {
 
 describe('Admin support controller unit tests', () => {
   afterEach(async () => {
-    sinon.restore();
+    restoreMocks();
     await utils.clearDatabase();
   });
 
@@ -221,7 +225,7 @@ describe('Admin support controller unit tests', () => {
     });
 
     it('hides unexpected errors behind a generic message', async () => {
-      sinon.stub(SupportRequest, 'findById').throws(new Error('db down'));
+      stubMethod(SupportRequest, 'findById').mockThrow(new Error('db down'));
       expectError(
         await call(controller.detail, { params: { requestId: hexId() } }),
         500,
@@ -494,7 +498,7 @@ describe('Admin support controller unit tests', () => {
         [String(report._id)]: 4,
         [String(legacyId)]: null,
       };
-      sinon.stub(AuditLog.prototype, 'save').callsFake(async function (
+      stubMethod(AuditLog.prototype, 'save').mockImplementation(async function (
         this: InstanceType<typeof AuditLog>,
       ) {
         const requestId = (
@@ -612,9 +616,10 @@ describe('Admin support controller unit tests', () => {
 
   describe('replies', () => {
     it('passes missing reply input on to the support inbox validation', async () => {
-      sinon
-        .stub(config, 'supportInbox')
-        .value({ ...config.supportInbox, enabled: true });
+      overrideProperty(config, 'supportInbox', {
+        ...config.supportInbox,
+        enabled: true,
+      });
       const report = await SupportRequest.create({
         message: 'Fictional',
         email: 'requester@example.test',

@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import * as utils from '../../../../../testutils/server/data.server.testutil.mts';
 import * as rules from '../../../server/services/signup-review-rules.server.service.mts';
 import { matchSignupProfile } from '../../../server/services/signup-safety.server.service.mts';
@@ -10,7 +10,7 @@ const SignupReviewRules = mongoose.model('SignupReviewRules');
 
 describe('Signup review rules service', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
@@ -110,7 +110,7 @@ describe('Signup review rules service', () => {
 
   it('logs and falls back to built-in signup matching if saved rules cannot be loaded', async () => {
     const error = new Error('Fictional storage failure');
-    const findById = sinon.stub(SignupReviewRules, 'findById').returns({
+    const findById = stubMethod(SignupReviewRules, 'findById').mockReturnValue({
       lean: () => Promise.reject(error),
     } as unknown as ReturnType<typeof SignupReviewRules.findById>);
     const logs: unknown[][] = [];
@@ -126,7 +126,7 @@ describe('Signup review rules service', () => {
     const profile = { displayName: 'Fictional ordinary member' };
     const result = await service.matchSignupReviewRules(profile);
     expect(result).toEqual(matchSignupProfile(profile));
-    expect(findById.calledOnceWithExactly('signup-review')).toBe(true);
+    expect(findById).toHaveBeenCalledExactlyOnceWith('signup-review');
     expect(logs).toEqual([
       ['error', 'Signup review rules could not be loaded.', { error }],
     ]);

@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import config from './../../../../config/config.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import messageStatService from './../../server/services/message-stat.server.service.mts';
@@ -24,15 +24,15 @@ describe('Integration of the MessageStat service', function () {
   });
   beforeEach(function () {
     // stub the updateMessageStat to emit an event which we could catch in a test
-    sinon.stub(messageStatService, 'updateMessageStat').callsFake(function (
-      ...args
-    ) {
-      reachEventEmitter.emit('reachedUpdateMessageStat', args);
-    });
+    stubMethod(messageStatService, 'updateMessageStat').mockImplementation(
+      function (...args) {
+        reachEventEmitter.emit('reachedUpdateMessageStat', args);
+      },
+    );
   });
   // reverting the stubbing of updateMessageStat
   afterEach(function () {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
   // creating some users before each test
   let user1: UserDocument;

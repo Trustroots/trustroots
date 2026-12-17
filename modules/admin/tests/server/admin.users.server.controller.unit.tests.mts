@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import adminUsers from './../../server/controllers/admin.users.server.controller.mts';
 import errorService from './../../../core/server/services/error.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -218,9 +218,9 @@ function stubMemberListQuery({
     exec: () =>
       countError ? Promise.reject(countError) : Promise.resolve(count),
   };
-  sinon
-    .stub(User, 'countDocuments')
-    .returns(countQuery as unknown as ReturnType<typeof User.countDocuments>);
+  stubMethod(User, 'countDocuments').mockReturnValue(
+    countQuery as unknown as ReturnType<typeof User.countDocuments>,
+  );
   const findQuery = {
     select() {
       return this;
@@ -241,15 +241,15 @@ function stubMemberListQuery({
       return findError ? Promise.reject(findError) : Promise.resolve(users);
     },
   };
-  sinon
-    .stub(User, 'find')
-    .returns(findQuery as unknown as ReturnType<typeof User.find>);
+  stubMethod(User, 'find').mockReturnValue(
+    findQuery as unknown as ReturnType<typeof User.find>,
+  );
   return calls;
 }
 
 describe('Admin users controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
@@ -700,16 +700,12 @@ describe('Admin users controller unit tests', () => {
           return resolve(null);
         },
       };
-      sinon
-        .stub(Contact, 'find')
-        .returns(
-          nullContactQuery as unknown as ReturnType<typeof Contact.find>,
-        );
-      sinon
-        .stub(Offer, 'find')
-        .returns(
-          Promise.resolve(null) as unknown as ReturnType<typeof Offer.find>,
-        );
+      stubMethod(Contact, 'find').mockReturnValue(
+        nullContactQuery as unknown as ReturnType<typeof Contact.find>,
+      );
+      stubMethod(Offer, 'find').mockReturnValue(
+        Promise.resolve(null) as unknown as ReturnType<typeof Offer.find>,
+      );
       const res = mockResponse();
 
       await adminUsers.getUser({ body: { id: users[0]._id.toString() } }, res);
@@ -721,7 +717,7 @@ describe('Admin users controller unit tests', () => {
 
     it('defaults nullable thread references to an empty array', async () => {
       const users = await saveMembers(1);
-      sinon.stub(ReferenceThread, 'find').returns({
+      stubMethod(ReferenceThread, 'find').mockReturnValue({
         sort: () => ({
           limit: () => ({
             populate: () => ({
@@ -739,7 +735,7 @@ describe('Admin users controller unit tests', () => {
     });
 
     it('returns 400 when loading a user fails', async () => {
-      sinon.stub(User, 'findById').returns({
+      stubMethod(User, 'findById').mockReturnValue({
         select: () => ({
           populate: () => Promise.reject(new Error('lookup failed')),
         }),
@@ -826,7 +822,7 @@ describe('Admin users controller unit tests', () => {
     });
 
     it('returns an empty list when there are no staff records', async () => {
-      sinon.stub(User, 'find').returns({
+      stubMethod(User, 'find').mockReturnValue({
         select() {
           return this;
         },
@@ -846,7 +842,7 @@ describe('Admin users controller unit tests', () => {
     });
 
     it('returns 400 when staff blockers cannot be loaded', async () => {
-      sinon.stub(User, 'find').returns({
+      stubMethod(User, 'find').mockReturnValue({
         select() {
           return this;
         },
@@ -1070,8 +1066,8 @@ describe('Admin users controller unit tests', () => {
 
     it('retries a stale role update without applying the change twice', async () => {
       const [admin, target] = await saveMembers(2);
-      const updateOne = sinon.stub(User, 'updateOne').callThrough();
-      updateOne.onFirstCall().resolves({
+      const updateOne = vi.spyOn(User, 'updateOne');
+      updateOne.mockResolvedValueOnce({
         acknowledged: true,
         matchedCount: 0,
         modifiedCount: 0,
@@ -1089,7 +1085,7 @@ describe('Admin users controller unit tests', () => {
       );
 
       expect(res.statusCode).toBe(200);
-      sinon.assert.calledTwice(updateOne);
+      expect(updateOne).toHaveBeenCalledTimes(2);
       const updated = await User.findById(target._id).exec();
       assertPresent(updated, 'updated user');
       expect(present(updated.roles, 'user roles')).toEqual([
@@ -1308,7 +1304,9 @@ describe('Admin users controller unit tests', () => {
 
     it('returns 400 when updating a role fails', async () => {
       const users = await saveMembers(2);
-      sinon.stub(User, 'updateOne').rejects(new Error('update failed'));
+      stubMethod(User, 'updateOne').mockRejectedValue(
+        new Error('update failed'),
+      );
 
       const res = mockResponse();
       await adminUsers.changeRole(
@@ -1328,18 +1326,18 @@ describe('Admin users controller unit tests', () => {
       it(`rejects a non-string username ${JSON.stringify(
         username,
       )}`, async () => {
-        const find = sinon.spy(User, 'findOne');
+        const find = vi.spyOn(User, 'findOne');
         const res = mockResponse();
-        const next = sinon.spy();
+        const next = vi.fn();
         await adminUsers.usernameToUserId({ body: { username } }, res, next);
         await res.waitForResponse();
         expect(res.statusCode).toBe(400);
-        expect(find.called).toBe(false);
-        expect(next.called).toBe(false);
+        expect(find).not.toHaveBeenCalled();
+        expect(next).not.toHaveBeenCalled();
       });
     }
     it('rejects structured and oversized usernames before looking up an account', async () => {
-      const find = sinon.spy(User, 'findOne');
+      const find = vi.spyOn(User, 'findOne');
       for (const username of [
         { $ne: null },
         ['sample-member'],
@@ -1348,12 +1346,12 @@ describe('Admin users controller unit tests', () => {
         'a'.repeat(321),
       ]) {
         const res = mockResponse();
-        const next = sinon.spy();
+        const next = vi.fn();
         await adminUsers.usernameToUserId({ body: { username } }, res, next);
         expect(res.statusCode).toBe(400);
-        expect(next.called).toBe(false);
+        expect(next).not.toHaveBeenCalled();
       }
-      expect(find.called).toBe(false);
+      expect(find).not.toHaveBeenCalled();
     });
     it('attaches a user id when the username exists', async () => {
       const users = await saveMembers(1);
@@ -1380,11 +1378,11 @@ describe('Admin users controller unit tests', () => {
           body?: Record<string, never>;
           userIdFromUsername?: import('mongoose').Types.ObjectId;
         } = { body };
-        const next = sinon.spy();
+        const next = vi.fn();
 
         await adminUsers.usernameToUserId(req, {}, next);
 
-        expect(next.calledOnce).toBe(true);
+        expect(next).toHaveBeenCalledTimes(1);
         expect(req.userIdFromUsername).not.to.exist;
       }
     });
@@ -1507,7 +1505,7 @@ describe('Admin users controller with stored members', () => {
   }
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
 
@@ -1967,18 +1965,20 @@ describe('Admin users controller with stored members', () => {
         const member = await insertUser();
         const updateOne = User.updateOne;
         let calls = 0;
-        const stub = sinon.stub(User, 'updateOne').callsFake(async function (
-          this: typeof User,
-          ...args: Parameters<typeof User.updateOne>
-        ) {
-          calls += 1;
-          if (calls <= conflicts) {
-            await User.collection.updateOne({ _id: member._id }, {
-              $push: { roles: `concurrent-${calls}` },
-            } as never);
-          }
-          return updateOne.apply(this, args);
-        } as never);
+        const stub = stubMethod(User, 'updateOne').mockImplementation(
+          async function (
+            this: typeof User,
+            ...args: Parameters<typeof User.updateOne>
+          ) {
+            calls += 1;
+            if (calls <= conflicts) {
+              await User.collection.updateOne({ _id: member._id }, {
+                $push: { roles: `concurrent-${calls}` },
+              } as never);
+            }
+            return updateOne.apply(this, args);
+          } as never,
+        );
         const res = mockResponse();
         await adminUsers.changeRole(
           {
@@ -1989,7 +1989,7 @@ describe('Admin users controller with stored members', () => {
         );
         expect(res.statusCode).toBe(status);
         if (status === 404) expect(res.body).toEqual({ message: NOT_FOUND });
-        stub.restore();
+        stub.mockRestore();
       }
     });
   });
@@ -2084,19 +2084,19 @@ describe('Admin users controller with stored members', () => {
       [
         'getUser',
         'Failed to load member in admin tool. #ggi323',
-        () => sinon.stub(User, 'findById').throws(error),
+        () => stubMethod(User, 'findById').mockThrow(error),
         async () => ({ body: { id: String(new mongoose.Types.ObjectId()) } }),
       ],
       [
         'listStaffBlockers',
         'Failed to load members who blocked staff.',
-        () => sinon.stub(User, 'find').throws(error),
+        () => stubMethod(User, 'find').mockThrow(error),
         async () => ({ user: adminUser }),
       ],
       [
         'changeRole',
         'Failed to update member in admin tool. #ggi323',
-        () => sinon.stub(AdminNote.prototype, 'save').rejects(error),
+        () => stubMethod(AdminNote.prototype, 'save').mockRejectedValue(error),
         async () => ({
           body: { id: String((await insertUser())._id), role: 'welcome-team' },
           user: adminUser,

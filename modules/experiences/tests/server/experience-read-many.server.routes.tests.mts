@@ -1,3 +1,5 @@
+import { expect, vi } from 'vitest';
+import { restoreMocks } from '../../../../testutils/server/mocks.mts';
 import type {
   TestAgent,
   TestExpressApp,
@@ -5,8 +7,6 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
-import { expect } from 'vitest';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import userProfile from './../../../users/server/controllers/users.profile.server.controller.mts';
 import express from './../../../../config/lib/express.mts';
@@ -44,14 +44,14 @@ describe('Read experiences by userTo Id', () => {
   });
   const _users = [..._usersPublic, ..._usersPrivate];
   beforeEach(() => {
-    sinon.useFakeTimers({
+    vi.useFakeTimers({
       // MongoDB uses real time to expire authentication sessions.
       now: Date.now(),
       toFake: ['Date'],
     });
   });
   afterEach(() => {
-    sinon.restore();
+    restoreMocks();
   });
   beforeEach(async () => {
     users = await utils.saveUsersWithCachedPasswords(_users);
@@ -277,7 +277,7 @@ describe('Read experiences by userTo Id', () => {
         },
       ]);
 
-      const distinct = sinon.spy(mongoose.model('Experience'), 'distinct');
+      const distinct = vi.spyOn(mongoose.model('Experience'), 'distinct');
       const profile = `/api/experiences?userTo=${users[0]._id}`;
       const { body: ownerRows } = await agent.get(profile).expect(200);
       const ownerRow = ownerRows.find(
@@ -294,7 +294,7 @@ describe('Read experiences by userTo Id', () => {
           (ref: ExperienceListItem) => ref.userFrom._id === users[2].id,
         )?.response,
       ).toBeTruthy();
-      expect(distinct.firstCall.args).toEqual([
+      expect(distinct.mock.calls[0]).toEqual([
         'userTo',
         {
           userFrom: users[0]._id,
@@ -308,7 +308,7 @@ describe('Read experiences by userTo Id', () => {
           removedAt: { $exists: true },
         },
       ]);
-      expect(distinct.firstCall.args[1]).toHaveProperty(
+      expect(distinct.mock.calls[0][1]).toHaveProperty(
         ['userTo', '$in', 'length'],
         3,
       );
@@ -321,7 +321,7 @@ describe('Read experiences by userTo Id', () => {
       );
       expect(visitorRow).toMatchObject({ response: null });
       expect(visitorRow).not.toHaveProperty('replyBlocked');
-      expect(distinct.callCount).toBe(1);
+      expect(distinct.mock.calls.length).toBe(1);
     });
     it('[param userTo] userTo is self, respond with all public and pending experiences to userTo', async () => {
       const { body } = await agent

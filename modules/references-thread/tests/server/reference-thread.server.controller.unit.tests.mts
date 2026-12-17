@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import referenceController from './../../server/controllers/reference-thread.server.controller.mts';
 import statService from './../../../stats/server/services/stats.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -156,7 +156,7 @@ async function createThreadWithMessage(
 
 describe('Reference thread controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
@@ -294,11 +294,13 @@ describe('Reference thread controller unit tests', () => {
           return Promise.resolve(null);
         },
       };
-      sinon.stub(referenceThreadQueries, 'findOne').returns(noReferenceQuery);
+      stubMethod(referenceThreadQueries, 'findOne').mockReturnValue(
+        noReferenceQuery,
+      );
       const messageModelWithPromiseFindOne = Message as unknown as {
         findOne(query: object): { exec(): Promise<MessageDocument | null> };
       };
-      sinon.stub(messageModelWithPromiseFindOne, 'findOne').returns({
+      stubMethod(messageModelWithPromiseFindOne, 'findOne').mockReturnValue({
         exec: () => Promise.reject(new Error('message lookup failed')),
       });
 
@@ -378,7 +380,7 @@ describe('Reference thread controller unit tests', () => {
           } | null>;
         };
       };
-      sinon.stub(threadModelWithCallbackFindOne, 'findOne').returns({
+      stubMethod(threadModelWithCallbackFindOne, 'findOne').mockReturnValue({
         exec: () =>
           Promise.resolve({
             _id: new mongoose.Types.ObjectId(),
@@ -453,7 +455,7 @@ describe('Reference thread controller unit tests', () => {
       const messageModelWithPromiseFindOne = Message as unknown as {
         findOne(query: object): { exec(): Promise<MessageDocument | null> };
       };
-      sinon.stub(messageModelWithPromiseFindOne, 'findOne').returns({
+      stubMethod(messageModelWithPromiseFindOne, 'findOne').mockReturnValue({
         exec: () => Promise.reject(new Error('message lookup failed')),
       });
 
@@ -491,7 +493,7 @@ describe('Reference thread controller unit tests', () => {
           select(fields: string): { exec(): Promise<UserDocument | null> };
         };
       };
-      sinon.stub(userModelWithQuery, 'findById').returns({
+      stubMethod(userModelWithQuery, 'findById').mockReturnValue({
         select: () => ({ exec: async () => null }),
       });
 
@@ -536,7 +538,7 @@ describe('Reference thread controller unit tests', () => {
       const threadModelWithExecOnly = Thread as unknown as {
         findOne(query: object, fields: string): { exec(): Promise<null> };
       };
-      sinon.stub(threadModelWithExecOnly, 'findOne').returns({
+      stubMethod(threadModelWithExecOnly, 'findOne').mockReturnValue({
         exec: () => Promise.resolve(null),
       });
 
@@ -555,19 +557,17 @@ describe('Reference thread controller unit tests', () => {
     });
 
     it('accepts a message lookup that resolves without a query object', async () => {
-      sinon
-        .stub(statService, 'stat')
-        .callsFake((_data, callback) => callback?.());
+      stubMethod(statService, 'stat').mockImplementation((_data, callback) =>
+        callback?.(),
+      );
       const [author, other] = await utils.saveUsersWithCachedPasswords(
         utils.generateUsersWithSharedPassword(2, { public: true }),
       );
       const { message } = await createThreadWithMessage(author, other, false);
-      sinon
-        .stub(
-          Message as unknown as { findOne(query: object): unknown },
-          'findOne',
-        )
-        .resolves(message);
+      stubMethod(
+        Message as unknown as { findOne(query: object): unknown },
+        'findOne',
+      ).mockResolvedValue(message);
 
       const res = deferredResponse();
       controller.createReferenceThread(
@@ -584,9 +584,9 @@ describe('Reference thread controller unit tests', () => {
     });
 
     it('reports the genders of both people in the thread reference stat', async () => {
-      const stat = sinon
-        .stub(statService, 'stat')
-        .callsFake((_data, callback) => callback?.());
+      const stat = stubMethod(statService, 'stat').mockImplementation(
+        (_data, callback) => callback?.(),
+      );
       const [author, other] = await utils.saveUsersWithCachedPasswords(
         utils.generateUsersWithSharedPassword(2, { public: true }),
       );
@@ -604,8 +604,8 @@ describe('Reference thread controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      expect(stat.calledOnce).toBe(true);
-      expect(stat.firstCall.args[0]).toEqual({
+      expect(stat).toHaveBeenCalledTimes(1);
+      expect(stat.mock.calls[0][0]).toEqual({
         namespace: 'threadReference',
         counts: { count: 1 },
         tags: {
@@ -617,9 +617,9 @@ describe('Reference thread controller unit tests', () => {
     });
 
     it('reports unknown genders in the thread reference stat', async () => {
-      const stat = sinon
-        .stub(statService, 'stat')
-        .callsFake((_data, callback) => callback?.());
+      const stat = stubMethod(statService, 'stat').mockImplementation(
+        (_data, callback) => callback?.(),
+      );
       const [author, other] = await utils.saveUsersWithCachedPasswords(
         utils.generateUsersWithSharedPassword(2, { public: true }),
       );
@@ -635,8 +635,8 @@ describe('Reference thread controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      expect(stat.calledOnce).toBe(true);
-      expect(stat.firstCall.args[0]).toEqual({
+      expect(stat).toHaveBeenCalledTimes(1);
+      expect(stat.mock.calls[0][0]).toEqual({
         namespace: 'threadReference',
         counts: { count: 1 },
         tags: {
@@ -648,9 +648,9 @@ describe('Reference thread controller unit tests', () => {
     });
 
     it('creates a reference thread when messaging rules allow it', async () => {
-      sinon
-        .stub(statService, 'stat')
-        .callsFake((_data, callback) => callback?.());
+      stubMethod(statService, 'stat').mockImplementation((_data, callback) =>
+        callback?.(),
+      );
       const [author, other] = await utils.saveUsersWithCachedPasswords(
         utils.generateUsersWithSharedPassword(2, { public: true }),
       );

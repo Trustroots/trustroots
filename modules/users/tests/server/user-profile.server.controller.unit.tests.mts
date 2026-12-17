@@ -1,9 +1,9 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import { userAccountServices } from '../../../../layers/server/user-account.mts';
 import { userMessaging } from '../../../../layers/server/user-messaging.mts';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import './../../server/models/user.server.model.mts';
 import controllerModule from './../../server/controllers/users.profile.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -215,8 +215,10 @@ function stubSearch(
     assertFilter(filter);
     return query;
   };
-  const sort = sinon.spy(query, 'sort');
-  sinon.stub(User, 'find').callsFake(fake as unknown as typeof User.find);
+  const sort = vi.spyOn(query, 'sort');
+  stubMethod(User, 'find').mockImplementation(
+    fake as unknown as typeof User.find,
+  );
   return sort;
 }
 
@@ -235,9 +237,9 @@ async function stubControllerDependencies<
     for (const [method, implementation] of Object.entries(methods)) {
       if (typeof implementation !== 'function')
         throw new TypeError(`Expected ${method} mock to be a function`);
-      sinon
-        .stub(dependency, method)
-        .callsFake(implementation as (...args: never[]) => unknown);
+      stubMethod(dependency, method).mockImplementation(
+        implementation as (...args: never[]) => unknown,
+      );
     }
   }
   return (await import(controllerPath)).default;
@@ -260,13 +262,13 @@ async function recordStats(): Promise<unknown[]> {
 
 describe('Profile controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
   describe('deleteUserAccount', () => {
     it('fails closed when the account no longer matches the deletion criteria', async () => {
-      sinon.stub(User, 'findOneAndDelete').resolves(null);
+      stubMethod(User, 'findOneAndDelete').mockResolvedValue(null);
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       const userDoc = await findUser(saved._id);
       userDoc.removeProfileToken = 'valid-remove-token';
@@ -295,7 +297,9 @@ describe('Profile controller unit tests', () => {
         (_id: unknown, cb: (error: Error | null) => void) =>
           cb(step === failing ? error : null);
       if (failing === 'push')
-        sinon.stub(UnifiedPushRegistration, 'deleteMany').rejects(error);
+        stubMethod(UnifiedPushRegistration, 'deleteMany').mockRejectedValue(
+          error,
+        );
       const controller = (
         await mockModule<{ default: typeof profileController }>(
           new URL(controllerPath, import.meta.url),
@@ -438,12 +442,10 @@ describe('Profile controller unit tests', () => {
 
       it(`${method} reports database failures`, async () => {
         const [user] = await utils.saveUsers(utils.generateUsers(1));
-        sinon
-          .stub(
-            User,
-            method === 'getProfileRemovalStatus' ? 'exists' : 'updateOne',
-          )
-          .rejects(new Error('Fictional database failure'));
+        stubMethod(
+          User,
+          method === 'getProfileRemovalStatus' ? 'exists' : 'updateOne',
+        ).mockRejectedValue(new Error('Fictional database failure'));
         const { res } = await runHandler(res =>
           profileController[method]({ user }, res),
         );
@@ -652,7 +654,7 @@ describe('Profile controller unit tests', () => {
     });
 
     it('returns 400 when checking nostr npub availability fails', async () => {
-      sinon.stub(User, 'findOne').rejects(new Error('lookup failed'));
+      stubMethod(User, 'findOne').mockRejectedValue(new Error('lookup failed'));
 
       const { res } = await runHandler(res =>
         profileController.update(
@@ -692,11 +694,11 @@ describe('Profile controller unit tests', () => {
       runHandler(res =>
         profileController.update({ user: userDoc, body: { username } }, res),
       );
-    const stubReload = (exec: import('sinon').SinonStub) => {
+    const stubReload = (exec: Mock) => {
       const query = { select: () => query, exec };
-      sinon
-        .stub(User, 'findById')
-        .returns(query as unknown as ReturnType<typeof User.findById>);
+      stubMethod(User, 'findById').mockReturnValue(
+        query as unknown as ReturnType<typeof User.findById>,
+      );
     };
 
     it('returns not found if the account disappears before a username change', async () => {
@@ -735,7 +737,7 @@ describe('Profile controller unit tests', () => {
         { _id: userDoc._id },
         { username: 'renamedelsewhere' },
       );
-      stubReload(sinon.stub().resolves(userDoc));
+      stubReload(vi.fn().mockResolvedValue(userDoc));
       const { res } = await updateUsername();
       expect(res.statusCode).toBe(409);
       expect(responseBody(res)).toEqual({
@@ -747,7 +749,9 @@ describe('Profile controller unit tests', () => {
     });
 
     it('returns a conflict when an external connection changed concurrently', async () => {
-      sinon.stub(userDoc, 'save').rejects(new ConnectionHistoryConflictError());
+      stubMethod(userDoc, 'save').mockRejectedValue(
+        new ConnectionHistoryConflictError(),
+      );
 
       const { res } = await runHandler(res =>
         profileController.update(
@@ -766,28 +770,26 @@ describe('Profile controller unit tests', () => {
     const usernameFailures: Array<[string, () => void, number]> = [
       [
         'reloading the account fails',
-        () => stubReload(sinon.stub().rejects(new Error('lookup failed'))),
+        () => stubReload(vi.fn().mockRejectedValue(new Error('lookup failed'))),
         400,
       ],
       [
         'a concurrent save wins the version check',
         () => {
-          stubReload(sinon.stub().resolves(userDoc));
-          sinon
-            .stub(userDoc, 'save')
-            .rejects(
-              new mongoose.Error.VersionError(userDoc, userDoc.__v, [
-                'username',
-              ]),
-            );
+          stubReload(vi.fn().mockResolvedValue(userDoc));
+          stubMethod(userDoc, 'save').mockRejectedValue(
+            new mongoose.Error.VersionError(userDoc, userDoc.__v, ['username']),
+          );
         },
         409,
       ],
       [
         'saving fails for another reason',
         () => {
-          stubReload(sinon.stub().resolves(userDoc));
-          sinon.stub(userDoc, 'save').rejects(new Error('save failed'));
+          stubReload(vi.fn().mockResolvedValue(userDoc));
+          stubMethod(userDoc, 'save').mockRejectedValue(
+            new Error('save failed'),
+          );
         },
         400,
       ],
@@ -836,14 +838,12 @@ describe('Profile controller unit tests', () => {
       it(`does no email-change work when saving the ${field === 'email' ? 'current email' : 'tagline'}`, async () => {
         const body = { [field]: userDoc.get(field) || 'New tagline' };
         // Another member already holds the address: only a lookup would see it.
-        const lookup = sinon
-          .stub(User, 'findOne')
-          .resolves(
-            new User({ _id: new mongoose.Types.ObjectId() }) as Awaited<
-              ReturnType<typeof User.findOne>
-            >,
-          );
-        const sendConfirmation = sinon.spy();
+        const lookup = stubMethod(User, 'findOne').mockResolvedValue(
+          new User({ _id: new mongoose.Types.ObjectId() }) as Awaited<
+            ReturnType<typeof User.findOne>
+          >,
+        );
+        const sendConfirmation = vi.fn();
         const controller = await stubControllerDependencies(controllerPath, {
           [emailServicePath]: { sendChangeEmailConfirmation: sendConfirmation },
         });
@@ -851,8 +851,8 @@ describe('Profile controller unit tests', () => {
           controller.update({ user: userDoc, body }, res),
         );
         expect(res.statusCode).toBe(200);
-        expect(sendConfirmation.called).toBe(false);
-        lookup.restore();
+        expect(sendConfirmation).not.toHaveBeenCalled();
+        lookup.mockRestore();
         expect((await findUser(userDoc._id)).emailTemporary || '').toBe('');
       });
     }
@@ -908,7 +908,7 @@ describe('Profile controller unit tests', () => {
     });
 
     it('preserves the authenticated session when saving a profile', async () => {
-      const login = sinon.spy();
+      const login = vi.fn();
       const { res } = await runHandler(res =>
         profileController.update(
           { user: userDoc, body: { tagline: 'Updated tagline' }, login },
@@ -916,7 +916,7 @@ describe('Profile controller unit tests', () => {
         ),
       );
       expect(res.statusCode).toBe(200);
-      expect(login.called).toBe(false);
+      expect(login).not.toHaveBeenCalled();
     });
 
     it('keeps derived and server-managed fields when applying profile edits', async () => {
@@ -951,7 +951,7 @@ describe('Profile controller unit tests', () => {
     });
 
     it('returns 400 when saving profile updates fails', async () => {
-      sinon.stub(userDoc, 'save').rejects(new Error('save failed'));
+      stubMethod(userDoc, 'save').mockRejectedValue(new Error('save failed'));
 
       const { res } = await runHandler(res =>
         profileController.update(
@@ -968,11 +968,9 @@ describe('Profile controller unit tests', () => {
     });
 
     it('reports failure to generate an email-change token', async () => {
-      sinon
-        .stub(crypto, 'randomBytes')
-        .callsFake((size, cb) =>
-          cb(new Error('Entropy unavailable'), Buffer.alloc(size)),
-        );
+      stubMethod(crypto, 'randomBytes').mockImplementation((size, cb) =>
+        cb(new Error('Entropy unavailable'), Buffer.alloc(size)),
+      );
       const { res } = await runHandler(res =>
         profileController.update(
           { user: userDoc, body: { email: 'sample-new@example.com' } },
@@ -1123,9 +1121,9 @@ describe('Profile controller unit tests', () => {
     it('returns 400 without sending a removal email when token persistence fails', async () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       const userDoc = await findUser(saved._id);
-      sinon
-        .stub(User, 'findOneAndUpdate')
-        .rejects(new Error('storage unavailable'));
+      stubMethod(User, 'findOneAndUpdate').mockRejectedValue(
+        new Error('storage unavailable'),
+      );
       const { res } = await runHandler(res =>
         profileController.initializeRemoveProfile({ user: userDoc }, res),
       );
@@ -1138,7 +1136,7 @@ describe('Profile controller unit tests', () => {
     it('returns 400 when generating the removal token fails', async () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       const userDoc = await findUser(saved._id);
-      sinon.stub(crypto, 'randomBytes').callsFake((size, cb) => {
+      stubMethod(crypto, 'randomBytes').mockImplementation((size, cb) => {
         cb(new Error('entropy unavailable'), Buffer.alloc(size));
       });
 
@@ -1157,14 +1155,15 @@ describe('Profile controller unit tests', () => {
       const userDoc = await findUser(created._id);
       const emailService: typeof import('../../../core/server/services/email.server.service.mts') =
         (await import(emailServicePath)).default;
-      const send = sinon
-        .stub(emailService, 'sendRemoveProfile')
-        .callsFake((_user, cb) => cb());
+      const send = stubMethod(
+        emailService,
+        'sendRemoveProfile',
+      ).mockImplementation((_user, cb) => cb());
       const { res } = await runHandler(res =>
         profileController.initializeRemoveProfile({ user: userDoc }, res),
       );
       expect(res.statusCode).toBe(200);
-      expect(send.calledOnce).toBe(true);
+      expect(send).toHaveBeenCalledTimes(1);
       const saved = await findUser(userDoc._id);
       expect(saved.removeProfileToken).to.exist;
     });
@@ -1199,7 +1198,9 @@ describe('Profile controller unit tests', () => {
           },
         );
         if (deletionFails)
-          sinon.stub(User, 'findOneAndDelete').rejects(new Error('db down'));
+          stubMethod(User, 'findOneAndDelete').mockRejectedValue(
+            new Error('db down'),
+          );
         const stats = await recordStats();
         const { res } = await runHandler(res =>
           profileController.removeProfile(
@@ -1258,9 +1259,9 @@ describe('Profile controller unit tests', () => {
       userDoc.removeProfileExpires = new Date(Date.now() + 3600000);
       await userDoc.save();
 
-      const clearMessageNotifications = sinon
-        .stub()
-        .callsArgWith(1, new Error('messages failed'));
+      const clearMessageNotifications = vi
+        .fn()
+        .mockImplementation((...args) => args[1](new Error('messages failed')));
       const { res } = await runHandler(res =>
         profileController.removeProfile(
           { ...userAccountServices, clearMessageNotifications },
@@ -1272,7 +1273,7 @@ describe('Profile controller unit tests', () => {
         ),
       );
 
-      sinon.assert.calledOnce(clearMessageNotifications);
+      expect(clearMessageNotifications).toHaveBeenCalledTimes(1);
       expect(res.statusCode).toBe(400);
       expect(responseString(res, 'message')).toBe(
         'Removing your profile failed.',
@@ -1280,7 +1281,9 @@ describe('Profile controller unit tests', () => {
     });
 
     it('reports upload deletion failures without leaving the request pending', async () => {
-      const removeLocalPath = sinon.stub().rejects(new Error('uploads failed'));
+      const removeLocalPath = vi
+        .fn()
+        .mockRejectedValue(new Error('uploads failed'));
       const controller = await stubControllerDependencies(controllerPath, {
         '../../../core/server/services/file-removal.server.service.mts': {
           removeLocalPath,
@@ -1302,7 +1305,7 @@ describe('Profile controller unit tests', () => {
           res,
         ),
       );
-      sinon.assert.calledOnce(removeLocalPath);
+      expect(removeLocalPath).toHaveBeenCalledTimes(1);
       expect(res.statusCode).toBe(400);
       expect(responseString(res, 'message')).toBe(
         'Removing your profile failed.',
@@ -1337,7 +1340,9 @@ describe('Profile controller unit tests', () => {
     });
 
     it('reports a failed removal-token lookup', async () => {
-      sinon.stub(User, 'findOne').rejects(new Error('Lookup unavailable'));
+      stubMethod(User, 'findOne').mockRejectedValue(
+        new Error('Lookup unavailable'),
+      );
       const { res } = await runHandler(res =>
         profileController.removeProfile(
           userAccountServices,
@@ -1617,11 +1622,9 @@ describe('Profile controller unit tests', () => {
 
     it('accepts a thenable profile lookup without populate or exec helpers', async () => {
       const [viewer] = await utils.saveUsers(utils.generateUsers(1));
-      sinon
-        .stub(User, 'findOne')
-        .returns(
-          Promise.resolve(null) as unknown as ReturnType<typeof User.findOne>,
-        );
+      stubMethod(User, 'findOne').mockReturnValue(
+        Promise.resolve(null) as unknown as ReturnType<typeof User.findOne>,
+      );
       const { res } = await runHandler((res, next) =>
         profileController.userByUsername(
           userMessaging.readReplyStats,
@@ -1677,9 +1680,9 @@ describe('Profile controller unit tests', () => {
     });
 
     it('passes unexpected middleware errors to next', async () => {
-      sinon
-        .stub(User, 'findOne')
-        .throws(new Error('unexpected profile middleware failure'));
+      stubMethod(User, 'findOne').mockThrow(
+        new Error('unexpected profile middleware failure'),
+      );
       const controller = profileController;
 
       const { nextCalled, nextArg } = await runHandler((res, next) =>
@@ -1776,11 +1779,9 @@ describe('Profile controller unit tests', () => {
           exec: () => Promise.resolve({ member: null }),
         }),
       };
-      sinon
-        .stub(User, 'findById')
-        .returns(
-          membershipQuery as unknown as ReturnType<typeof User.findById>,
-        );
+      stubMethod(User, 'findById').mockReturnValue(
+        membershipQuery as unknown as ReturnType<typeof User.findById>,
+      );
 
       const { res } = await runHandler(res =>
         profileController.getUserMemberships({ user: { _id: saved._id } }, res),
@@ -1797,11 +1798,9 @@ describe('Profile controller unit tests', () => {
           exec: () => Promise.reject(new Error('membership lookup failed')),
         }),
       };
-      sinon
-        .stub(User, 'findById')
-        .returns(
-          failedMembershipQuery as unknown as ReturnType<typeof User.findById>,
-        );
+      stubMethod(User, 'findById').mockReturnValue(
+        failedMembershipQuery as unknown as ReturnType<typeof User.findById>,
+      );
 
       const { res } = await runHandler(res =>
         profileController.getUserMemberships({ user: { _id: saved._id } }, res),
@@ -2159,13 +2158,11 @@ describe('Profile controller unit tests', () => {
       const failedMembershipUpdate = {
         exec: () => Promise.reject(new Error('save failed')),
       };
-      sinon
-        .stub(User, 'findByIdAndUpdate')
-        .returns(
-          failedMembershipUpdate as unknown as ReturnType<
-            typeof User.findByIdAndUpdate
-          >,
-        );
+      stubMethod(User, 'findByIdAndUpdate').mockReturnValue(
+        failedMembershipUpdate as unknown as ReturnType<
+          typeof User.findByIdAndUpdate
+        >,
+      );
 
       const { res } = await runHandler(res =>
         profileController.joinTribe(
@@ -2191,13 +2188,11 @@ describe('Profile controller unit tests', () => {
       const failedMembershipUpdate = {
         exec: () => Promise.reject(new Error('save failed')),
       };
-      sinon
-        .stub(User, 'findByIdAndUpdate')
-        .returns(
-          failedMembershipUpdate as unknown as ReturnType<
-            typeof User.findByIdAndUpdate
-          >,
-        );
+      stubMethod(User, 'findByIdAndUpdate').mockReturnValue(
+        failedMembershipUpdate as unknown as ReturnType<
+          typeof User.findByIdAndUpdate
+        >,
+      );
 
       const { res } = await runHandler(res =>
         profileController.leaveTribe(
@@ -2656,7 +2651,7 @@ describe('Profile controller unit tests', () => {
       );
       const { res } = await searchOutcome('  Findme  ', 0);
       expect(res.statusCode).toBe(200);
-      sinon.assert.calledOnce(sort);
+      expect(sort).toHaveBeenCalledTimes(1);
     });
 
     it('returns matching public profiles', async () => {

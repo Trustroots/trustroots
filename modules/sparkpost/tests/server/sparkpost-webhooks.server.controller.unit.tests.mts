@@ -1,9 +1,14 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import {
+  matchesCalls,
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import config from './../../../../config/config.mts';
 import winston from 'winston';
 import statService from './../../../stats/server/services/stats.server.service.mts';
 import controller from './../../server/controllers/sparkpost-webhooks.server.controller.mts';
-import sinon from 'sinon';
 import mongoose from 'mongoose';
 type WebhookEvent = { msys?: Record<string, Record<string, unknown>> };
 type StatPoint =
@@ -85,18 +90,16 @@ function authenticate(
 function loadController(
   options: { statError?: Error; enabled?: boolean } = {},
 ) {
-  const stat = sinon.stub(
-    statService,
-    'stat',
-  ) as unknown as import('sinon').SinonStub<
-    [point: StatPoint, callback: (error?: Error | null) => void],
-    void
+  const stat = stubMethod(statService, 'stat') as unknown as Mock<
+    (
+      ...args: [point: StatPoint, callback: (error?: Error | null) => void]
+    ) => void
   >;
-  stat.callsFake((_statsObject, callback) => {
+  stat.mockImplementation((_statsObject, callback) => {
     callback(options.statError || null);
   });
-  const log = sinon.stub(winston.Logger.prototype, 'log');
-  sinon.stub(config, 'sparkpostWebhook').value({
+  const log = stubMethod(winston.Logger.prototype, 'log');
+  overrideProperty(config, 'sparkpostWebhook', {
     enabled: options.enabled !== false,
     password: 'secret',
     username: 'sparkpost',
@@ -112,14 +115,14 @@ function processEvent(controller: WebhookController, event: WebhookEvent) {
 }
 
 describe('SparkPost webhook controller unit tests', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => restoreMocks());
 
   function stubPreferenceUpdate(error?: Error) {
-    const exec = sinon.stub();
-    if (error) exec.rejects(error);
-    else exec.resolves({ matchedCount: 1, modifiedCount: 1 });
-    const updateOne = sinon.stub().returns({ exec });
-    sinon.stub(mongoose, 'model').returns({
+    const exec = vi.fn();
+    if (error) exec.mockRejectedValue(error);
+    else exec.mockResolvedValue({ matchedCount: 1, modifiedCount: 1 });
+    const updateOne = vi.fn().mockReturnValue({ exec });
+    stubMethod(mongoose, 'model').mockReturnValue({
       updateOne,
     } as unknown as ReturnType<typeof mongoose.model>);
     return { updateOne, exec };
@@ -130,7 +133,7 @@ describe('SparkPost webhook controller unit tests', () => {
       const { controller, stat } = loadController();
       const { updateOne, exec } = stubPreferenceUpdate();
       let finish!: () => void;
-      exec.returns(new Promise<void>(resolve => (finish = resolve)));
+      exec.mockReturnValue(new Promise<void>(resolve => (finish = resolve)));
       const res = mockResponse();
 
       receiveBatch(
@@ -148,17 +151,16 @@ describe('SparkPost webhook controller unit tests', () => {
         res,
       );
 
-      expect(stat.called).toBe(false);
+      expect(stat).not.toHaveBeenCalled();
       finish();
       await res.waitForResponse();
 
       expect(res.statusCode).toBe(200);
-      sinon.assert.calledWithExactly(
-        updateOne,
+      expect(updateOne).toHaveBeenCalledWith(
         { email: 'member@example.test', newsletter: true },
         { $set: { newsletter: false } },
       );
-      expect(stat.calledOnce).toBe(true);
+      expect(stat).toHaveBeenCalledTimes(1);
     });
   }
 
@@ -195,7 +197,7 @@ describe('SparkPost webhook controller unit tests', () => {
         controller.processUnsubscribe(event, () => resolve()),
       );
     }
-    sinon.assert.notCalled(updateOne);
+    expect(updateOne).not.toHaveBeenCalled();
   });
 
   it('returns a retryable response when an opt-out cannot be persisted', async () => {
@@ -223,7 +225,7 @@ describe('SparkPost webhook controller unit tests', () => {
     expect(res.body).toEqual({
       message: 'Could not process SparkPost unsubscribe events.',
     });
-    expect(stat.called).toBe(false);
+    expect(stat).not.toHaveBeenCalled();
   });
 
   it('keeps a persisted opt-out when metrics fail', async () => {
@@ -248,7 +250,7 @@ describe('SparkPost webhook controller unit tests', () => {
     );
     await res.waitForResponse();
     expect(res.statusCode).toBe(200);
-    expect(updateOne.calledOnce).toBe(true);
+    expect(updateOne).toHaveBeenCalledTimes(1);
   });
 
   it('logs and ignores events with invalid category or type', async () => {
@@ -263,9 +265,12 @@ describe('SparkPost webhook controller unit tests', () => {
     });
 
     expect(err).not.to.exist;
-    expect(stat.called).toBe(false);
+    expect(stat).not.toHaveBeenCalled();
     expect(
-      log.calledWith('error', 'Could not validate SparkPost event webhook.'),
+      matchesCalls(log, 'calledWith', [
+        'error',
+        'Could not validate SparkPost event webhook.',
+      ]),
     ).toBe(true);
   });
 
@@ -284,8 +289,8 @@ describe('SparkPost webhook controller unit tests', () => {
     });
 
     expect(err).not.to.exist;
-    expect(stat.calledOnce).toBe(true);
-    const statsObject = stat.firstCall.args[0];
+    expect(stat).toHaveBeenCalledTimes(1);
+    const statsObject = stat.mock.calls[0][0];
     expect(statsObject.namespace).toBe('transactionalEmailEvent');
     expect(statsObject.tags!).toEqual({
       category: 'message_event',
@@ -312,12 +317,12 @@ describe('SparkPost webhook controller unit tests', () => {
     });
 
     expect(err).not.to.exist;
-    expect(stat.calledOnce).toBe(true);
-    expect(stat.firstCall.args[0].meta!).toEqual({
+    expect(stat).toHaveBeenCalledTimes(1);
+    expect(stat.mock.calls[0][0].meta!).toEqual({
       campaignId: '',
       country: '',
     });
-    expect(stat.firstCall.args[0].time).not.to.exist;
+    expect(stat.mock.calls[0][0].time).not.to.exist;
   });
 
   it('rejects batches that are not a non-empty array', async () => {
@@ -338,8 +343,8 @@ describe('SparkPost webhook controller unit tests', () => {
       expect(await processEvent(controller, event)).not.to.exist;
     }
 
-    expect(stat.called).toBe(false);
-    expect(log.called).toBe(false);
+    expect(stat).not.toHaveBeenCalled();
+    expect(log).not.toHaveBeenCalled();
   });
 
   const eventCategories = [
@@ -382,8 +387,8 @@ describe('SparkPost webhook controller unit tests', () => {
         }),
       ).not.to.exist;
 
-      expect(stat.calledOnce).toBe(true);
-      expect(stat.firstCall.args[0].tags!).toEqual({
+      expect(stat).toHaveBeenCalledTimes(1);
+      expect(stat.mock.calls[0][0].tags!).toEqual({
         category,
         type: 'open',
       });
@@ -400,8 +405,8 @@ describe('SparkPost webhook controller unit tests', () => {
         }),
       ).not.to.exist;
 
-      expect(stat.calledOnce).toBe(true);
-      expect(stat.firstCall.args[0].tags!).toEqual({
+      expect(stat).toHaveBeenCalledTimes(1);
+      expect(stat.mock.calls[0][0].tags!).toEqual({
         category: 'message_event',
         type,
       });
@@ -415,7 +420,7 @@ describe('SparkPost webhook controller unit tests', () => {
       msys: { unknown_event: { type: 'unknown-type' } },
     });
 
-    expect((log.firstCall.args as unknown[]).slice(0, 3)).toEqual([
+    expect((log.mock.calls[0] as unknown[]).slice(0, 3)).toEqual([
       'error',
       'Could not validate SparkPost event webhook.',
       { type: 'unknown-type', category: 'unknown_event' },
@@ -436,7 +441,7 @@ describe('SparkPost webhook controller unit tests', () => {
       msys: { message_event: null },
     } as unknown as WebhookEvent);
 
-    expect(stat.called).toBe(false);
+    expect(stat).not.toHaveBeenCalled();
   });
 
   it('truncates long campaign ids at a word boundary within 255 characters', async () => {
@@ -448,7 +453,7 @@ describe('SparkPost webhook controller unit tests', () => {
       },
     });
 
-    expect(stat.firstCall.args[0].meta!.campaignId).toBe(
+    expect(stat.mock.calls[0][0].meta!.campaignId).toBe(
       `${'abcd-'.repeat(50)}abcd`,
     );
   });
@@ -463,8 +468,8 @@ describe('SparkPost webhook controller unit tests', () => {
       msys: { message_event: { type: 'open' } },
     });
 
-    expect(stat.callCount).toBe(2);
-    for (const call of stat.getCalls()) {
+    expect(stat.mock.calls.length).toBe(2);
+    for (const call of stat.mock.calls.map(args => ({ args }))) {
       expect(call.args[0].meta!.campaignId).toBe('');
     }
   });
@@ -478,8 +483,8 @@ describe('SparkPost webhook controller unit tests', () => {
       });
     }
 
-    expect(stat.getCall(0).args[0].meta!.country).toBe('USA');
-    expect(stat.getCall(1).args[0].meta!.country).toBe('');
+    expect(stat.mock.calls[0][0].meta!.country).toBe('USA');
+    expect(stat.mock.calls[1][0].meta!.country).toBe('');
   });
 
   it('denies webhook auth when credentials are missing', () => {

@@ -1,10 +1,14 @@
-import { expect } from 'vitest';
+import { expect, type Mock } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 // test whether the daily statistics job reaches influxdb via Stats api
 
 import type { NextFunction, Request, Response } from 'express';
 
 import influx from 'influx';
-import sinon, { type SinonStub } from 'sinon';
 import config from './../../../../config/config.mts';
 import sparkpostWebhooks from './../../server/controllers/sparkpost-webhooks.server.controller.mts';
 
@@ -52,31 +56,31 @@ function basicAuthenticate(
 }
 
 describe('Sparkpost Webhooks - Integration Test', function () {
-  let writeMeasurementStub: SinonStub;
+  let writeMeasurementStub: Mock;
 
   // restoring the stubs
   afterEach(function () {
     // restore the stubbed services
-    sinon.restore();
+    restoreMocks();
   });
 
   // stub the influx endpoint
   beforeEach(function () {
     // stub the influx endpoint(s)
-    writeMeasurementStub = sinon.stub(
+    writeMeasurementStub = stubMethod(
       influx.InfluxDB.prototype,
       'writeMeasurement',
     );
 
     // and writeMeasurement returns a Promise
-    writeMeasurementStub.returns(
+    writeMeasurementStub.mockReturnValue(
       new Promise<void>((resolve: () => void) =>
         process.nextTick(resolve() as unknown as () => void),
       ),
     );
 
     // provide config options for influxdb
-    sinon.stub(config.influxdb, 'options').value({
+    overrideProperty(config.influxdb, 'options', {
       host: 'localhost',
       port: 8086,
       protocol: 'http',
@@ -129,7 +133,7 @@ describe('Sparkpost Webhooks - Integration Test', function () {
   context('influxdb configured', function () {
     beforeEach(function () {
       // stub enable influx in config
-      sinon.stub(config.influxdb, 'enabled').value(true);
+      overrideProperty(config.influxdb, 'enabled', true);
     });
 
     it('receiveBatch rejects non-array payloads', function () {
@@ -152,7 +156,7 @@ describe('Sparkpost Webhooks - Integration Test', function () {
         { msys: { unknown: { type: 'click' } } },
         function (err: Error | null | undefined) {
           expect(err).not.to.exist;
-          sinon.assert.notCalled(writeMeasurementStub);
+          expect(writeMeasurementStub).not.toHaveBeenCalled();
           done();
         },
       );
@@ -175,9 +179,9 @@ describe('Sparkpost Webhooks - Integration Test', function () {
           if (e) return done(e);
 
           try {
-            sinon.assert.callCount(writeMeasurementStub, 1);
+            expect(writeMeasurementStub).toHaveBeenCalledTimes(1);
 
-            const point = writeMeasurementStub.getCall(0).args[1][0];
+            const point = writeMeasurementStub.mock.calls[0][1][0];
 
             expect(point).toHaveProperty(['fields', 'country'], '');
             expect(point).toHaveProperty(['fields', 'campaignId'], '');
@@ -249,9 +253,9 @@ describe('Sparkpost Webhooks - Integration Test', function () {
       const paddedToken = 'c3Bhcmtwb3N0OnBhOnNzcw==';
 
       function authenticates(authorization: string, password = 'pa:ss') {
-        sinon.stub(config.sparkpostWebhook, 'enabled').value(true);
-        sinon.stub(config.sparkpostWebhook, 'username').value('sparkpost');
-        sinon.stub(config.sparkpostWebhook, 'password').value(password);
+        overrideProperty(config.sparkpostWebhook, 'enabled', true);
+        overrideProperty(config.sparkpostWebhook, 'username', 'sparkpost');
+        overrideProperty(config.sparkpostWebhook, 'password', password);
         let nextCalled = false;
         basicAuthenticate({ authorization }, createResponse(), () => {
           nextCalled = true;
@@ -311,10 +315,10 @@ describe('Sparkpost Webhooks - Integration Test', function () {
 
           try {
             // test influx endpoint
-            sinon.assert.callCount(writeMeasurementStub, 1);
+            expect(writeMeasurementStub).toHaveBeenCalledTimes(1);
 
-            const measurement = writeMeasurementStub.getCall(0).args[0];
-            const points = writeMeasurementStub.getCall(0).args[1];
+            const measurement = writeMeasurementStub.mock.calls[0][0];
+            const points = writeMeasurementStub.mock.calls[0][1];
             expect(points.length).toEqual(1);
             const point = points[0];
 

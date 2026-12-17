@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose, { type Types } from 'mongoose';
-import sinon from 'sinon';
 import './../../server/models/user.server.model.mts';
 import './../../../contacts/server/models/contacts.server.model.mts';
 import './../../../messages/server/models/message.server.model.mts';
@@ -103,7 +103,7 @@ function failedQuery(error: unknown): {
 
 describe('Profile controller push/membership unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return mongoose.connection.readyState ? utils.clearDatabase() : undefined;
   });
 
@@ -136,11 +136,9 @@ describe('Profile controller push/membership unit tests', () => {
           return Promise.reject(new Error('db error'));
         },
       };
-      sinon
-        .stub(User, 'findById')
-        .returns(
-          failedMembershipQuery as unknown as ReturnType<typeof User.findById>,
-        );
+      stubMethod(User, 'findById').mockReturnValue(
+        failedMembershipQuery as unknown as ReturnType<typeof User.findById>,
+      );
 
       const res = deferredResponse();
       profileController.getUserMemberships({ user: { _id: saved._id } }, res);
@@ -160,13 +158,11 @@ describe('Profile controller push/membership unit tests', () => {
 
     it('returns 400 when removing a registration fails', async () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
-      sinon
-        .stub(User, 'findByIdAndUpdate')
-        .returns(
-          failedQuery(new Error('remove failed')) as unknown as ReturnType<
-            typeof User.findByIdAndUpdate
-          >,
-        );
+      stubMethod(User, 'findByIdAndUpdate').mockReturnValue(
+        failedQuery(new Error('remove failed')) as unknown as ReturnType<
+          typeof User.findByIdAndUpdate
+        >,
+      );
 
       const res = deferredResponse();
       profileController.removePushRegistration(
@@ -179,13 +175,9 @@ describe('Profile controller push/membership unit tests', () => {
 
     it('uses the default message when removing a registration fails without details', async () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
-      sinon
-        .stub(User, 'findByIdAndUpdate')
-        .returns(
-          failedQuery({}) as unknown as ReturnType<
-            typeof User.findByIdAndUpdate
-          >,
-        );
+      stubMethod(User, 'findByIdAndUpdate').mockReturnValue(
+        failedQuery({}) as unknown as ReturnType<typeof User.findByIdAndUpdate>,
+      );
 
       const res = deferredResponse();
       profileController.removePushRegistration(

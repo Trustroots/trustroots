@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import type {
   ContactModel,
   ContactRecord,
@@ -17,7 +17,6 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import express from './../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 const User = mongoose.model<UserRecord, UserModel>('User');
@@ -117,7 +116,7 @@ describe('Tribe CRUD tests', function () {
     }
 
     const detail = `/api/tribes/${tribe.slug}`;
-    const findBySlug = sinon.spy(Tribe, 'findOne');
+    const findBySlug = vi.spyOn(Tribe, 'findOne');
     try {
       for (const path of [
         '/api/tribes',
@@ -136,9 +135,9 @@ describe('Tribe CRUD tests', function () {
         .set(clientAddressHeader, clientAddress)
         .send({ description: 'Sample circle' })
         .expect(429);
-      sinon.assert.notCalled(findBySlug);
+      expect(findBySlug).not.toHaveBeenCalled();
     } finally {
-      findBySlug.restore();
+      findBySlug.mockRestore();
     }
 
     await request(app)

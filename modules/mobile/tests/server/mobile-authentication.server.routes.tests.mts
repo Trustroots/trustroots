@@ -1,7 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import { finalizeEvent, getPublicKey, nip19 } from 'nostr-tools';
 import express from '../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -823,7 +822,7 @@ describe('Mobile authentication API', function () {
       user: member._id,
     }).lean<SessionHashes>();
 
-    const clock = sinon.useFakeTimers({
+    const clock = vi.useFakeTimers({
       now: refreshExpiresAt.getTime() + 1,
       toFake: ['Date'],
     });
@@ -834,7 +833,7 @@ describe('Mobile authentication API', function () {
         .send({ refreshToken: signin.body.refreshToken })
         .expect(401);
     } finally {
-      clock.restore();
+      clock.useRealTimers();
     }
 
     const after = await MobileSession.findOne({

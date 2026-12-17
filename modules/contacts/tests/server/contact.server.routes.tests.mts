@@ -1,7 +1,10 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import {
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import config from '../../../../config/config.mts';
 import express from './../../../../config/lib/express.mts';
 import agenda from './../../../../config/lib/agenda.mts';
@@ -580,10 +583,10 @@ describe('Contact CRUD tests', function () {
       .post('/api/auth/signin')
       .send({ username: user4.username, password: credentials.password })
       .expect(200);
-    const sandbox = sinon.createSandbox();
+
     try {
-      sandbox.useFakeTimers({ now: Date.now() + 60_000, toFake: ['Date'] });
-      sandbox.stub(config.targetedRequestLimits, 'contactRequest').value({
+      vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ['Date'] });
+      overrideProperty(config.targetedRequestLimits, 'contactRequest', {
         windowMs: 3_600_000,
         ipLimit: 0,
         identityLimit: 1,
@@ -603,7 +606,7 @@ describe('Contact CRUD tests', function () {
         .to.exist;
       expect(jobs.length).toBe(sent);
     } finally {
-      sandbox.restore();
+      restoreMocks();
     }
   });
 

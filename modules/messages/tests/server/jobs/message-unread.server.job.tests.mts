@@ -1,10 +1,14 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import unreadJob from '../../../server/jobs/message-unread.server.job.mts';
 import { queueMessageDigests } from '../../../server/jobs/message-digest.server.job.mts';
 import config from '../../../../../config/config.mts';
 import { milliseconds, sub } from 'date-fns';
 import emailService from './../../../../core/server/services/email.server.service.mts';
-import sinon from 'sinon';
 import winston from 'winston';
 import * as testutils from '../../../../../testutils/server/server.testutil.mts';
 import mongoose from 'mongoose';
@@ -243,22 +247,22 @@ describe('Job: message unread', function () {
       $set: { created: new Date('2026-01-05T11:30:00.000Z') },
     });
     const recipient = required(await User.findById(userToId).lean().exec());
-    const findRecipient = sinon.stub(User, 'find').callThrough();
-    findRecipient.onFirstCall().returns({
+    const findRecipient = vi.spyOn(User, 'find');
+    findRecipient.mockReturnValueOnce({
       lean: () => ({
         async *cursor() {
           yield recipient;
         },
       }),
     } as never);
-    const aggregate = sinon.spy(Message, 'aggregate');
+    const aggregate = vi.spyOn(Message, 'aggregate');
     try {
       await queueMessageDigests(new Date('2026-01-05T12:00:00.000Z'));
       expect(jobs.length).toBe(0);
-      sinon.assert.notCalled(aggregate);
+      expect(aggregate).not.toHaveBeenCalled();
     } finally {
-      aggregate.restore();
-      findRecipient.restore();
+      aggregate.mockRestore();
+      findRecipient.mockRestore();
     }
   });
 
@@ -292,12 +296,12 @@ describe('Job: message unread', function () {
       { ..._message, userTo: dailyDone._id, created },
       { ..._message, userTo: weeklyDone._id, created },
     ]);
-    const aggregate = sinon.spy(Message, 'aggregate');
+    const aggregate = vi.spyOn(Message, 'aggregate');
     try {
       await queueMessageDigests(new Date('2026-01-07T12:00:00.000Z'));
-      expect(aggregate.callCount).toBe(1);
+      expect(aggregate.mock.calls.length).toBe(1);
     } finally {
-      aggregate.restore();
+      aggregate.mockRestore();
     }
 
     expect(jobs.length).toBe(1);
@@ -337,14 +341,14 @@ describe('Job: message unread', function () {
       { $set: { messageEmailFrequency: 'daily', blocked: [userFromId] } },
     );
     await message.updateOne({ $set: { created } });
-    const lookups = sinon.spy(User, 'find');
+    const lookups = vi.spyOn(User, 'find');
     try {
       await queueMessageDigests(now);
       expect(jobs.length).toBe(0);
       // An empty aggregate must not issue a second query to load senders.
-      sinon.assert.calledOnce(lookups);
+      expect(lookups).toHaveBeenCalledTimes(1);
     } finally {
-      lookups.restore();
+      lookups.mockRestore();
     }
 
     await User.updateOne({ _id: userToId }, { $set: { blocked: [] } });
@@ -382,14 +386,14 @@ describe('Job: message unread', function () {
     await message.updateOne({
       $set: { created: new Date('2026-01-05T11:30:00.000Z') },
     });
-    const reserve = sinon
-      .stub(User, 'updateOne')
-      .resolves({ modifiedCount: 0 } as never);
+    const reserve = stubMethod(User, 'updateOne').mockResolvedValue({
+      modifiedCount: 0,
+    } as never);
     try {
       await queueMessageDigests(now);
       expect(jobs.length).toBe(0);
     } finally {
-      reserve.restore();
+      reserve.mockRestore();
     }
   });
 
@@ -406,15 +410,15 @@ describe('Job: message unread', function () {
     await message.updateOne({
       $set: { created: new Date('2026-01-07T11:30:00.000Z') },
     });
-    const sandbox = sinon.createSandbox();
-    const find = sandbox.spy(User, 'find');
-    const aggregate = sandbox.spy(Message, 'aggregate');
-    const reserve = sandbox.spy(User, 'updateOne');
-    const notify = sandbox.spy(Message, 'updateMany');
+
+    const find = vi.spyOn(User, 'find');
+    const aggregate = vi.spyOn(Message, 'aggregate');
+    const reserve = vi.spyOn(User, 'updateOne');
+    const notify = vi.spyOn(Message, 'updateMany');
     try {
       await queueMessageDigests(now);
 
-      expect(find.firstCall.args.slice(0, 2)).toEqual([
+      expect(find.mock.calls[0].slice(0, 2)).toEqual([
         {
           $or: [
             {
@@ -429,11 +433,11 @@ describe('Job: message unread', function () {
         },
         'displayName username roles email messageEmailFrequency blocked',
       ]);
-      expect(find.secondCall.args.slice(0, 2)).toEqual([
+      expect(find.mock.calls[1].slice(0, 2)).toEqual([
         { _id: { $in: [userFromId] } },
         'displayName username roles',
       ]);
-      const matching = aggregate.firstCall.args[0]?.[0] as {
+      const matching = aggregate.mock.calls[0][0]?.[0] as {
         $match: { created: { $lt: Date }; userFrom: { $nin: unknown[] } };
       };
       expect(matching.$match.userFrom.$nin).toEqual([]);
@@ -445,7 +449,7 @@ describe('Job: message unread', function () {
             ),
           ),
       );
-      expect(reserve.firstCall.args.slice(0, 2)).toEqual([
+      expect(reserve.mock.calls[0].slice(0, 2)).toEqual([
         {
           _id: userToId,
           messageEmailFrequency: 'daily',
@@ -457,7 +461,7 @@ describe('Job: message unread', function () {
         },
         { $set: { dailyMessageDigestPeriod: today } },
       ]);
-      expect(notify.firstCall.args.slice(0, 2)).toEqual([
+      expect(notify.mock.calls[0].slice(0, 2)).toEqual([
         { _id: { $in: [message._id] }, notificationCount: 0 },
         {
           $set: {
@@ -466,7 +470,7 @@ describe('Job: message unread', function () {
         },
       ]);
     } finally {
-      sandbox.restore();
+      restoreMocks();
     }
   });
 
@@ -504,9 +508,10 @@ describe('Job: message unread', function () {
       $set: { created: new Date('2026-01-05T11:30:00.000Z') },
     });
     const failure = new Error('queue failure');
-    const queueEmail = sinon
-      .stub(emailService, 'renderEmailAndSend')
-      .callsFake((_template, _params, callback) => callback(failure));
+    const queueEmail = stubMethod(
+      emailService,
+      'renderEmailAndSend',
+    ).mockImplementation((_template, _params, callback) => callback(failure));
     try {
       await expect(queueMessageDigests(now)).rejects.toThrow(failure);
       const recipient = await User.findById(userToId).lean().exec();
@@ -514,7 +519,7 @@ describe('Job: message unread', function () {
         Object.hasOwn(required(recipient), 'dailyMessageDigestPeriod'),
       ).toBe(false);
     } finally {
-      queueEmail.restore();
+      queueEmail.mockRestore();
     }
   });
 
@@ -556,17 +561,19 @@ describe('Job: message unread', function () {
         'BNPRQG83KHuc4ZkSKlmSKQWC3PQm2YD-yOiPdjFbQyB8VM6ZZSLD2caRpXad6G_2qXqb_WUz7V2T7w1KqAXbslQ',
       auth: 'abcdefghijklmnopqrstuv',
     });
-    const sent = sinon.stub(webPush, 'sendNotification').resolves();
+    const sent = stubMethod(webPush, 'sendNotification').mockResolvedValue(
+      undefined,
+    );
     try {
       const data = { messageId: String(message._id) };
       const { default: config } =
         await import('../../../../../config/config.mts');
-      const key = sinon.stub(config.webPush, 'privateKey').value('');
-      const lookup = sinon.spy(Message, 'findOne');
+      const key = overrideProperty(config.webPush, 'privateKey', '');
+      const lookup = vi.spyOn(Message, 'findOne');
       await deliverMessagePush(data);
-      expect(lookup.called).toBe(false);
-      lookup.restore();
-      key.restore();
+      expect(lookup).not.toHaveBeenCalled();
+      lookup.mockRestore();
+      key.mockRestore();
 
       for (const state of [
         { read: true, shadowHidden: false, created: new Date() },
@@ -591,10 +598,10 @@ describe('Job: message unread', function () {
         { $set: { userFrom: userFromId }, $unset: { userTo: 1 } },
       );
       await deliverMessagePush(data);
-      expect(sent.called).toBe(false);
+      expect(sent).not.toHaveBeenCalled();
       expect(jobs.length).toBe(0);
     } finally {
-      sinon.restore();
+      restoreMocks();
     }
   });
 
@@ -764,20 +771,20 @@ describe('Job: message unread', function () {
       const restricted = member === 'sender' ? userFrom : userTo;
       restricted.roles = ['user', role];
       await restricted.save();
-      const sendReminder = sinon.spy(emailService, 'sendMessagesUnread');
+      const sendReminder = vi.spyOn(emailService, 'sendMessagesUnread');
       try {
         await new Promise<void>((resolve, reject) => {
           messageUnreadJobHandler({}, (err?: Error | null) =>
             err ? reject(err) : resolve(),
           );
         });
-        expect(sendReminder.called).toBe(false);
+        expect(sendReminder).not.toHaveBeenCalled();
         expect(jobs.length).toBe(0);
         expect(
           required((await Message.findById(message._id))?.notificationCount),
         ).toBe(1);
       } finally {
-        sendReminder.restore();
+        sendReminder.mockRestore();
       }
     });
   }
@@ -789,7 +796,7 @@ describe('Job: message unread', function () {
         'BNPRQG83KHuc4ZkSKlmSKQWC3PQm2YD-yOiPdjFbQyB8VM6ZZSLD2caRpXad6G_2qXqb_WUz7V2T7w1KqAXbslQ',
       auth: 'abcdefghijklmnopqrstuv',
     });
-    const sent = sinon.stub(webPush, 'sendNotification');
+    const sent = stubMethod(webPush, 'sendNotification');
     try {
       const { deliverMessagePush } =
         await import('../../../server/jobs/message-push.server.job.mts');
@@ -798,13 +805,13 @@ describe('Job: message unread', function () {
         { _id: userFromId },
         { roles: ['user', 'shadowban'] },
       );
-      const members = sinon.spy(User, 'find');
+      const members = vi.spyOn(User, 'find');
       await deliverMessagePush(data);
-      expect(members.firstCall.args).toEqual([
+      expect(members.mock.calls[0]).toEqual([
         { _id: { $in: [userFromId, userToId] } },
         'roles blocked',
       ]);
-      members.restore();
+      members.mockRestore();
       await User.updateOne({ _id: userFromId }, { roles: ['user'] });
       await User.updateOne({ _id: userToId }, { roles: ['user', 'suspended'] });
       await deliverMessagePush(data);
@@ -817,10 +824,10 @@ describe('Job: message unread', function () {
       await deliverMessagePush(data);
       await User.deleteOne({ _id: userFromId });
       await deliverMessagePush(data);
-      expect(sent.called).toBe(false);
+      expect(sent).not.toHaveBeenCalled();
       expect(jobs.length).toBe(0);
     } finally {
-      sinon.restore();
+      restoreMocks();
     }
   });
 
@@ -872,11 +879,11 @@ describe('Job: message unread', function () {
 
   context('messages straddling the reminder cutoff', function () {
     beforeEach(function () {
-      sinon.useFakeTimers({ now: 1800000000000, toFake: ['Date'] });
+      vi.useFakeTimers({ now: 1800000000000, toFake: ['Date'] });
     });
 
     afterEach(function () {
-      sinon.restore();
+      restoreMocks();
     });
 
     function runJob(): Promise<void> {
@@ -901,7 +908,7 @@ describe('Job: message unread', function () {
         required((await Message.findById(message._id))?.notificationCount),
       ).toBe(0);
 
-      sinon.clock.tick(5 * 60 * 1000);
+      vi.advanceTimersByTime(5 * 60 * 1000);
       await runJob();
       expect(jobs.length).toBe(1);
       for (const id of [message._id, newer._id]) {
@@ -910,7 +917,7 @@ describe('Job: message unread', function () {
         );
       }
 
-      sinon.clock.tick(5 * 60 * 1000);
+      vi.advanceTimersByTime(5 * 60 * 1000);
       await runJob();
       expect(jobs.length).toBe(1);
     });
@@ -927,7 +934,7 @@ describe('Job: message unread', function () {
 
       await runJob();
       expect(jobs.length).toBe(0);
-      sinon.clock.tick(2 * 60 * 1000);
+      vi.advanceTimersByTime(2 * 60 * 1000);
       await runJob();
       expect(jobs.length).toBe(1);
       for (const id of [message._id, newer._id]) {
@@ -974,7 +981,7 @@ describe('Job: message unread', function () {
     beforeEach(function () {
       // Keep the system clock fixed. Only Date is faked so the job's
       // asynchronous queue can still finish.
-      sinon.useFakeTimers({
+      vi.useFakeTimers({
         now: 1500000000000,
         toFake: ['Date'],
       });
@@ -982,7 +989,7 @@ describe('Job: message unread', function () {
 
     // restore the original state
     afterEach(function () {
-      sinon.restore();
+      restoreMocks();
     });
 
     it('Remind user again after a specified time.', function (done) {
@@ -992,7 +999,7 @@ describe('Job: message unread', function () {
         .save()
         .then(function () {
           // wait for 10 minutes
-          sinon.clock.tick(milliseconds({ minutes: 10 }) + 1);
+          vi.advanceTimersByTime(milliseconds({ minutes: 10 }) + 1);
 
           messageUnreadJobHandler({}, function (err?: Error | null) {
             if (err) return done(err);
@@ -1001,7 +1008,7 @@ describe('Job: message unread', function () {
             expect(jobs.length).toBe(1);
 
             // wait for 24 hours
-            sinon.clock.tick(milliseconds({ hours: 23, minutes: 50 }));
+            vi.advanceTimersByTime(milliseconds({ hours: 23, minutes: 50 }));
 
             messageUnreadJobHandler({}, function (err?: Error | null) {
               if (err) return done(err);
@@ -1030,7 +1037,7 @@ describe('Job: message unread', function () {
         .save()
         .then(function () {
           // wait a minute
-          sinon.clock.tick(milliseconds({ minutes: 1 }));
+          vi.advanceTimersByTime(milliseconds({ minutes: 1 }));
 
           // update: message is created at the current time
           message.created = new Date();
@@ -1038,7 +1045,7 @@ describe('Job: message unread', function () {
             .save()
             .then(function () {
               // wait for 10 minutes
-              sinon.clock.tick(milliseconds({ minutes: 10 }) + 1);
+              vi.advanceTimersByTime(milliseconds({ minutes: 10 }) + 1);
 
               messageUnreadJobHandler({}, function (err?: Error | null) {
                 if (err) return done(err);
@@ -1047,7 +1054,9 @@ describe('Job: message unread', function () {
                 expect(jobs.length).toBe(1);
 
                 // wait for 24 hours
-                sinon.clock.tick(milliseconds({ hours: 23, minutes: 50 }));
+                vi.advanceTimersByTime(
+                  milliseconds({ hours: 23, minutes: 50 }),
+                );
 
                 messageUnreadJobHandler({}, function (err?: Error | null) {
                   if (err) return done(err);
@@ -1081,7 +1090,7 @@ describe('Job: message unread', function () {
         .save()
         .then(function () {
           // wait a minute
-          sinon.clock.tick(milliseconds({ minutes: 1 }));
+          vi.advanceTimersByTime(milliseconds({ minutes: 1 }));
 
           // update: message is created at the current time
           message.created = new Date();
@@ -1089,7 +1098,7 @@ describe('Job: message unread', function () {
             .save()
             .then(function () {
               // wait for 10 minutes
-              sinon.clock.tick(milliseconds({ minutes: 10 }) + 1);
+              vi.advanceTimersByTime(milliseconds({ minutes: 10 }) + 1);
 
               messageUnreadJobHandler({}, function (err?: Error | null) {
                 if (err) return done(err);
@@ -1098,7 +1107,9 @@ describe('Job: message unread', function () {
                 expect(jobs.length).toBe(1);
 
                 // wait for 24 hours
-                sinon.clock.tick(milliseconds({ hours: 23, minutes: 50 }));
+                vi.advanceTimersByTime(
+                  milliseconds({ hours: 23, minutes: 50 }),
+                );
 
                 messageUnreadJobHandler({}, function (err?: Error | null) {
                   if (err) return done(err);
@@ -1125,7 +1136,7 @@ describe('Job: message unread', function () {
         .save()
         .then(function () {
           // wait for 10 minutes
-          sinon.clock.tick(milliseconds({ minutes: 10 }) + 1);
+          vi.advanceTimersByTime(milliseconds({ minutes: 10 }) + 1);
 
           messageUnreadJobHandler({}, function (err?: Error | null) {
             if (err) return done(err);
@@ -1139,7 +1150,7 @@ describe('Job: message unread', function () {
             expect(jobs[0].data.to.address).toBe(_userTo.email);
 
             // wait for 24 hours
-            sinon.clock.tick(milliseconds({ hours: 23, minutes: 50 }));
+            vi.advanceTimersByTime(milliseconds({ hours: 23, minutes: 50 }));
 
             messageUnreadJobHandler({}, function (err?: Error | null) {
               if (err) return done(err);
@@ -1167,7 +1178,7 @@ describe('Job: message unread', function () {
         .save()
         .then(function () {
           // wait for 24 hours
-          sinon.clock.tick(milliseconds({ hours: 24 }) + 1);
+          vi.advanceTimersByTime(milliseconds({ hours: 24 }) + 1);
 
           messageUnreadJobHandler({}, function (err?: Error | null) {
             if (err) return done(err);
@@ -1191,7 +1202,7 @@ describe('Job: message unread', function () {
         .save()
         .then(function () {
           // wait for 10 minutes
-          sinon.clock.tick(milliseconds({ minutes: 10 }) + 1);
+          vi.advanceTimersByTime(milliseconds({ minutes: 10 }) + 1);
 
           messageUnreadJobHandler({}, function (err?: Error | null) {
             if (err) return done(err);
@@ -1200,7 +1211,7 @@ describe('Job: message unread', function () {
             expect(jobs.length).toBe(1);
 
             // wait for 14 days
-            sinon.clock.tick(milliseconds({ days: 14 }));
+            vi.advanceTimersByTime(milliseconds({ days: 14 }));
 
             messageUnreadJobHandler({}, function (err?: Error | null) {
               if (err) return done(err);
@@ -1218,7 +1229,7 @@ describe('Job: message unread', function () {
 
   describe('error handling branches', function () {
     afterEach(function () {
-      sinon.restore();
+      restoreMocks();
     });
 
     it('limits delivery to five workers and waits for every delivery before updating counts', async function () {
@@ -1229,17 +1240,16 @@ describe('Job: message unread', function () {
         ],
         notificationCount: 0,
       }));
-      const aggregate = sinon.stub(Message, 'aggregate').resolves([]);
-      aggregate.onFirstCall().resolves(notifications);
-      sinon.stub(User, 'find').returns({
+      const aggregate = stubMethod(Message, 'aggregate').mockResolvedValue([]);
+      aggregate.mockResolvedValueOnce(notifications);
+      stubMethod(User, 'find').mockReturnValue({
         exec: async () => [userFrom, userTo],
       } as unknown as ReturnType<typeof User.find>);
       let active = 0;
       let maximum = 0;
       let completed = 0;
-      sinon
-        .stub(emailService, 'sendMessagesUnread')
-        .callsFake((_, __, ___, callback) => {
+      stubMethod(emailService, 'sendMessagesUnread').mockImplementation(
+        (_, __, ___, callback) => {
           active++;
           maximum = Math.max(maximum, active);
           setImmediate(() => {
@@ -1249,26 +1259,29 @@ describe('Job: message unread', function () {
               completed === 1 ? new Error('Delivery failed') : undefined,
             );
           });
-        });
-      const update = sinon.stub(Message, 'updateMany').callsFake(() => {
-        expect(completed).toBe(12);
-        expect(active).toBe(0);
-        return Promise.resolve() as unknown as ReturnType<
-          typeof Message.updateMany
-        >;
-      });
+        },
+      );
+      const update = stubMethod(Message, 'updateMany').mockImplementation(
+        () => {
+          expect(completed).toBe(12);
+          expect(active).toBe(0);
+          return Promise.resolve() as unknown as ReturnType<
+            typeof Message.updateMany
+          >;
+        },
+      );
       await new Promise<void>((resolve, reject) => {
         messageUnreadJobHandler({}, err => (err ? reject(err) : resolve()));
       });
       expect(maximum).toBe(5);
-      expect(update.callCount).toBe(1);
+      expect(update.mock.calls.length).toBe(1);
     });
 
     it('logs the first queue error and completes after multiple task failures', function (done) {
-      const queueLog = sinon.stub(winston.Logger.prototype, 'log');
+      const queueLog = stubMethod(winston.Logger.prototype, 'log');
       const missingRecipientId = new mongoose.Types.ObjectId();
 
-      sinon.stub(Message, 'aggregate').resolves([
+      stubMethod(Message, 'aggregate').mockResolvedValue([
         {
           _id: { userTo: missingRecipientId, userFrom: userFromId },
           messages: [
@@ -1284,8 +1297,8 @@ describe('Job: message unread', function () {
           notificationCount: 0,
         },
       ]);
-      const findUsers = sinon.stub(User, 'find');
-      findUsers.returns({
+      const findUsers = stubMethod(User, 'find');
+      findUsers.mockReturnValue({
         exec: () =>
           Promise.resolve([
             {
@@ -1304,15 +1317,15 @@ describe('Job: message unread', function () {
       } as unknown as ReturnType<typeof findUsers>);
       const emailFailure = new Error('email failed');
       emailFailure.name = 'EmailDeliveryError';
-      sinon
-        .stub(emailService, 'sendMessagesUnread')
-        .callsArgWith(3, emailFailure);
-      sinon.stub(Message, 'updateMany').resolves();
+      stubMethod(emailService, 'sendMessagesUnread').mockImplementation(
+        (...args) => args[3](emailFailure),
+      );
+      stubMethod(Message, 'updateMany').mockResolvedValue(undefined);
 
       unreadJob({}, function (err?: Error | null) {
         if (err) return done(err);
-        const queueErrorLog = queueLog
-          .getCalls()
+        const queueErrorLog = queueLog.mock.calls
+          .map(args => ({ args }))
           .find(
             call =>
               call.args[1] ===
@@ -1332,17 +1345,19 @@ describe('Job: message unread', function () {
     });
 
     it('continues when notifications have no message ids', function (done) {
-      sinon.stub(emailService, 'sendMessagesUnread').callsArg(3);
+      stubMethod(emailService, 'sendMessagesUnread').mockImplementation(
+        (...args) => args[3](),
+      );
 
-      sinon.stub(Message, 'aggregate').resolves([
+      stubMethod(Message, 'aggregate').mockResolvedValue([
         {
           _id: { userTo: userToId, userFrom: userFromId },
           messages: [],
           notificationCount: 0,
         },
       ]);
-      const findUsers = sinon.stub(User, 'find');
-      findUsers.returns({
+      const findUsers = stubMethod(User, 'find');
+      findUsers.mockReturnValue({
         exec: () =>
           Promise.resolve([
             {
@@ -1359,7 +1374,7 @@ describe('Job: message unread', function () {
             },
           ]),
       } as unknown as ReturnType<typeof findUsers>);
-      sinon.stub(Message, 'updateMany').resolves();
+      stubMethod(Message, 'updateMany').mockResolvedValue(undefined);
 
       unreadJob({}, function (err?: Error | null) {
         if (err) return done(err);
@@ -1372,7 +1387,9 @@ describe('Job: message unread', function () {
       message
         .save()
         .then(function () {
-          sinon.stub(Message, 'updateMany').rejects(new Error('update failed'));
+          stubMethod(Message, 'updateMany').mockRejectedValue(
+            new Error('update failed'),
+          );
 
           messageUnreadJobHandler({}, function (err?: Error | null) {
             if (!err) throw new Error('Expected update error');
@@ -1400,12 +1417,14 @@ describe('Job: message unread', function () {
         );
       });
     }
-    function logCalls(log: import('sinon').SinonStub, text: string) {
-      return log.getCalls().filter(call => call.args[1] === text);
+    function logCalls(log: Mock, text: string) {
+      return log.mock.calls
+        .map(args => ({ args }))
+        .filter(call => call.args[1] === text);
     }
 
     afterEach(function () {
-      sinon.restore();
+      restoreMocks();
     });
 
     it('puts the unread message text into the reminder', async function () {
@@ -1420,13 +1439,13 @@ describe('Job: message unread', function () {
     });
 
     it('looks up only the members involved, with the fields the email needs', async function () {
-      const find = sinon.spy(User, 'find');
-      const log = sinon.stub(winston.Logger.prototype, 'log');
+      const find = vi.spyOn(User, 'find');
+      const log = stubMethod(winston.Logger.prototype, 'log');
       await ageMessage();
       await runJob();
 
-      expect(find.calledOnce).toBe(true);
-      const [filter, projection] = find.firstCall.args as unknown as [
+      expect(find).toHaveBeenCalledTimes(1);
+      const [filter, projection] = find.mock.calls[0] as unknown as [
         { _id: { $in: unknown[] } },
         string,
       ];
@@ -1441,15 +1460,15 @@ describe('Job: message unread', function () {
     });
 
     it('does no work when nothing is old enough to remind about', async function () {
-      const find = sinon.spy(User, 'find');
-      const update = sinon.spy(Message, 'updateMany');
-      const log = sinon.stub(winston.Logger.prototype, 'log');
+      const find = vi.spyOn(User, 'find');
+      const update = vi.spyOn(Message, 'updateMany');
+      const log = stubMethod(winston.Logger.prototype, 'log');
       await ageMessage(9);
       await runJob();
 
-      expect(find.called).toBe(false);
-      expect(update.called).toBe(false);
-      expect(log.called).toBe(false);
+      expect(find).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+      expect(log).not.toHaveBeenCalled();
       expect(jobs.length).toBe(0);
     });
 
@@ -1475,12 +1494,11 @@ describe('Job: message unread', function () {
     it('honours a digest preference set after reminder selection', async function () {
       await ageMessage();
       const find = User.find.bind(User);
-      const selectedRecipients = sinon
-        .stub(User, 'find')
-        .callsFake((...args) => {
+      const selectedRecipients = stubMethod(User, 'find').mockImplementation(
+        (...args) => {
           const query = find(...args);
           const exec = query.exec.bind(query);
-          sinon.stub(query, 'exec').callsFake(async () => {
+          stubMethod(query, 'exec').mockImplementation(async () => {
             await User.updateOne(
               { _id: userToId },
               { $set: { messageEmailFrequency: 'daily' } },
@@ -1488,18 +1506,19 @@ describe('Job: message unread', function () {
             return exec();
           });
           return query;
-        });
+        },
+      );
 
       await runJob();
 
-      sinon.assert.calledOnce(selectedRecipients);
+      expect(selectedRecipients).toHaveBeenCalledTimes(1);
       expect(jobs.length).toBe(0);
       const saved = await Message.findById(message._id).orFail().exec();
       expect(required(saved.notificationCount)).toBe(0);
     });
 
     it('bounds the email preview and marks the full conversation notified', async function () {
-      const aggregate = sinon.spy(Message, 'aggregate');
+      const aggregate = vi.spyOn(Message, 'aggregate');
       await ageMessage(60);
       const created = sub(new Date(), { minutes: 30 });
       await Message.create(
@@ -1511,7 +1530,7 @@ describe('Job: message unread', function () {
       );
       await runJob();
 
-      const pipeline = required(aggregate.lastCall.args[0]);
+      const pipeline = required(aggregate.mock.calls.at(-1)![0]);
       expect(pipeline).toContainEqual({
         $match: {
           'recipient.messageEmailFrequency': {
@@ -1563,7 +1582,7 @@ describe('Job: message unread', function () {
     });
 
     it('logs why a reminder was skipped for a removed member', async function () {
-      const log = sinon.stub(winston.Logger.prototype, 'log');
+      const log = stubMethod(winston.Logger.prototype, 'log');
       await ageMessage();
       await userFrom.deleteOne();
       await runJob();
@@ -1579,19 +1598,23 @@ describe('Job: message unread', function () {
     });
 
     it('warns when a notification carries no message ids and updates nothing', async function () {
-      const log = sinon.stub(winston.Logger.prototype, 'log');
-      sinon.stub(emailService, 'sendMessagesUnread').callsArg(3);
-      sinon.stub(Message, 'aggregate').resolves([
+      const log = stubMethod(winston.Logger.prototype, 'log');
+      stubMethod(emailService, 'sendMessagesUnread').mockImplementation(
+        (...args) => args[3](),
+      );
+      stubMethod(Message, 'aggregate').mockResolvedValue([
         {
           _id: { userTo: userToId, userFrom: userFromId },
           messages: [],
           notificationCount: 0,
         },
       ]);
-      const update = sinon.stub(Message, 'updateMany').resolves();
+      const update = stubMethod(Message, 'updateMany').mockResolvedValue(
+        undefined,
+      );
       await runJob();
 
-      expect(update.called).toBe(false);
+      expect(update).not.toHaveBeenCalled();
       expect(
         logCalls(
           log,
@@ -1601,10 +1624,10 @@ describe('Job: message unread', function () {
     });
 
     it('logs a failure to mark messages as notified', async function () {
-      const log = sinon.stub(winston.Logger.prototype, 'log');
+      const log = stubMethod(winston.Logger.prototype, 'log');
       const failure = new Error('update failed');
       await ageMessage();
-      sinon.stub(Message, 'updateMany').rejects(failure);
+      stubMethod(Message, 'updateMany').mockRejectedValue(failure);
 
       await runJob().then(
         () => {
@@ -1622,9 +1645,10 @@ describe('Job: message unread', function () {
     });
 
     it('sends the first reminder after the shortest configured delay whatever the config order', async function () {
-      sinon
-        .stub(config.limits, 'unreadMessageReminders')
-        .value([{ hours: 24 }, { minutes: 10 }]);
+      overrideProperty(config.limits, 'unreadMessageReminders', [
+        { hours: 24 },
+        { minutes: 10 },
+      ]);
       await ageMessage();
       await runJob();
 
@@ -1635,7 +1659,7 @@ describe('Job: message unread', function () {
     });
 
     it('still sends a further reminder for a message exactly at the too-late limit', async function () {
-      sinon.useFakeTimers({ now: 1500000000000, toFake: ['Date'] });
+      vi.useFakeTimers({ now: 1500000000000, toFake: ['Date'] });
       const tooOld = sub(
         new Date(),
         config.limits.unreadMessageRemindersTooLate,
@@ -1659,16 +1683,16 @@ describe('Job: message unread', function () {
           'BNPRQG83KHuc4ZkSKlmSKQWC3PQm2YD-yOiPdjFbQyB8VM6ZZSLD2caRpXad6G_2qXqb_WUz7V2T7w1KqAXbslQ',
         auth: 'abcdefghijklmnopqrstuv',
       });
-      const sent = sinon
-        .stub(webPush, 'sendNotification')
-        .rejects(new Error('push down'));
+      const sent = stubMethod(webPush, 'sendNotification').mockRejectedValue(
+        new Error('push down'),
+      );
       await deliverMessagePush({ messageId: String(message._id) });
-      expect(sent.calledOnce).toBe(true);
+      expect(sent).toHaveBeenCalledTimes(1);
       await ageMessage();
       await runJob();
       expect(jobs.length).toBe(1);
       expect(jobs[0].type).toBe('send email');
-      expect(sent.calledOnce).toBe(true);
+      expect(sent).toHaveBeenCalledTimes(1);
     });
   });
 

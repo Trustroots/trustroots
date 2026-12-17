@@ -1,5 +1,9 @@
 import { expect } from 'vitest';
-import sinon from 'sinon';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import config from './../../../../../config/config.mts';
 import agenda from './../../../../../config/lib/agenda.mts';
 import emailService, {
@@ -173,7 +177,7 @@ const emails: Record<string, Send> = {
     ),
   'reactivate-hosts': done => emailService.sendReactivateHosts(ada, done),
   'reactivate-hosts-without-survey': done => {
-    sinon.stub(config, 'surveyReactivateHosts').value(false);
+    overrideProperty(config, 'surveyReactivateHosts', false);
     emailService.sendReactivateHosts(noId, done);
   },
   'welcome-sequence-first': done =>
@@ -247,15 +251,15 @@ describe('Email templates', function () {
 
   beforeEach(function () {
     sent = [];
-    sinon.stub(config, 'supportVolunteerNames').value(['Dee']);
-    sinon.stub(agenda, 'now').callsFake((_name, email) => {
+    overrideProperty(config, 'supportVolunteerNames', ['Dee']);
+    stubMethod(agenda, 'now').mockImplementation((_name, email) => {
       sent.push(email as Rendered);
       return Promise.resolve({} as never);
     });
   });
 
   afterEach(function () {
-    sinon.restore();
+    restoreMocks();
   });
 
   for (const [name, send] of Object.entries(emails)) {

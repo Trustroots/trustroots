@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import winston from 'winston';
 import config from './../../../../config/config.mts';
 import messageToStatsService from './../../server/services/message-to-stats.server.service.mts';
@@ -61,14 +61,14 @@ describe('Message to stats server service Unit Tests:', function () {
     await user2.save();
   });
   afterEach(function () {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
   describe('save', function () {
     it('does not log expected disabled influx errors', function (done) {
       const originalEnabled = config.influxdb.enabled;
       const originalNodeEnv = process.env.NODE_ENV;
-      const log = sinon.stub(winston.Logger.prototype, 'log');
+      const log = stubMethod(winston.Logger.prototype, 'log');
       const service = statsService;
       config.influxdb.enabled = false;
       process.env.NODE_ENV = 'development';
@@ -77,7 +77,7 @@ describe('Message to stats server service Unit Tests:', function () {
           if (!err) throw new Error('Expected InfluxDB to be disabled');
           expect(err).toBeInstanceOf(Error);
           expect(err.message).toMatch(/InfluxDB disabled/);
-          sinon.assert.notCalled(log);
+          expect(log).not.toHaveBeenCalled();
           done();
         } catch (error) {
           done(error);
@@ -95,9 +95,9 @@ describe('Message to stats server service Unit Tests:', function () {
           exec: () => Promise.resolve(null),
         }),
       };
-      sinon
-        .stub(Message, 'findOne')
-        .returns(fakeQuery as unknown as ReturnType<typeof Message.findOne>);
+      stubMethod(Message, 'findOne').mockReturnValue(
+        fakeQuery as unknown as ReturnType<typeof Message.findOne>,
+      );
       const message = new Message({
         userFrom: user1._id,
         userTo: user2._id,

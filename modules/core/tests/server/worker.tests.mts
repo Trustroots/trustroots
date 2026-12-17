@@ -1,7 +1,11 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import {
+  matchesCalls,
+  stubMethod,
+  restoreMocks,
+} from '../../../../testutils/server/mocks.mts';
 import type { Agenda } from 'agenda';
 import { MongoClient } from 'mongodb';
-import sinon from 'sinon';
 import agendaModule from './../../../../config/lib/agenda.mts';
 import workerModule from './../../../../config/lib/worker.mts';
 import experiences from '../../../experiences/server/worker-entry.mts';
@@ -54,10 +58,10 @@ describe('Worker tests', function () {
   };
 
   let failHandler: JobFailureHandler;
-  let startStub: import('sinon').SinonStub;
-  let stopStub: import('sinon').SinonStub;
-  let drainStub: import('sinon').SinonStub;
-  let everyStub: import('sinon').SinonStub;
+  let startStub: Mock;
+  let stopStub: Mock;
+  let drainStub: Mock;
+  let everyStub: Mock;
   const definedJobs: DefinedJob[] = [];
   const scheduledJobs: ScheduledJob[] = [];
 
@@ -69,13 +73,15 @@ describe('Worker tests', function () {
 
     // Stub out all of agendas functionality as we are not testing agenda
 
-    startStub = sinon.stub(agenda, 'start').resolves();
-    stopStub = sinon.stub(agenda, 'stop').resolves();
-    drainStub = sinon.stub(agenda, 'drain').resolves({ timedOut: false });
+    startStub = stubMethod(agenda, 'start').mockResolvedValue(undefined);
+    stopStub = stubMethod(agenda, 'stop').mockResolvedValue(undefined);
+    drainStub = stubMethod(agenda, 'drain').mockResolvedValue({
+      timedOut: false,
+    });
 
     // Save handler for agenda.on('fail')
 
-    sinon.stub(agenda, 'on').callsFake(function (name, fn) {
+    stubMethod(agenda, 'on').mockImplementation(function (name, fn) {
       if (name === 'fail') {
         failHandler = fn as JobFailureHandler;
       }
@@ -83,21 +89,25 @@ describe('Worker tests', function () {
 
     // Collect calls to agenda.define() and agenda.every()
 
-    sinon.stub(agenda, 'define').callsFake(function (name, fn, options) {
-      definedJobs.push({ name, options, fn });
-    });
+    stubMethod(agenda, 'define').mockImplementation(
+      function (name, fn, options) {
+        definedJobs.push({ name, options, fn });
+      },
+    );
 
-    everyStub = sinon.stub(agenda, 'every').callsFake(function (repeat, name) {
-      scheduledJobs.push({ repeat, name });
-      return Promise.resolve();
-    });
+    everyStub = stubMethod(agenda, 'every').mockImplementation(
+      function (repeat, name) {
+        scheduledJobs.push({ repeat, name });
+        return Promise.resolve();
+      },
+    );
     // Allow for easily maths for nextRunAt calculations
 
-    sinon.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(function () {
-    sinon.restore();
+    restoreMocks();
     worker.removeExitListeners();
   });
 
@@ -128,9 +138,9 @@ describe('Worker tests', function () {
       },
     };
     const err = new Error('some regular error');
-    const schedule = sinon.spy(job, 'schedule');
+    const schedule = vi.spyOn(job, 'schedule');
     failHandler(err, job);
-    expect(schedule.notCalled).toBe(true);
+    expect(schedule).toHaveBeenCalledTimes(0);
   });
 
   it('registers Agenda delivery retention every 15 minutes', function () {
@@ -173,38 +183,45 @@ describe('Worker tests', function () {
   });
 
   it('starts Agenda before scheduling recurring jobs', function () {
-    expect(startStub.calledBefore(everyStub)).toBe(true);
+    expect(
+      startStub.mock.invocationCallOrder[0] <
+        everyStub.mock.invocationCallOrder[0],
+    ).toBe(true);
   });
 
   it('drains running jobs before stopping on a worker signal', async function () {
-    const exit = sinon.stub(process, 'exit').returns(undefined as never);
+    const exit = stubMethod(process, 'exit').mockReturnValue(
+      undefined as never,
+    );
     await worker.gracefulExit();
 
-    expect(drainStub.calledOnceWithExactly(30_000)).toBe(true);
-    expect(stopStub.calledOnce).toBe(true);
-    expect(exit.calledOnceWithExactly(0)).toBe(true);
+    expect(drainStub).toHaveBeenCalledExactlyOnceWith(30_000);
+    expect(stopStub).toHaveBeenCalledTimes(1);
+    expect(exit).toHaveBeenCalledExactlyOnceWith(0);
   });
 
   it('exits unsuccessfully when graceful worker shutdown times out', async function () {
-    drainStub.resolves({ timedOut: true, running: 1 });
-    const error = sinon.stub(console, 'error');
-    const exit = sinon.stub(process, 'exit').returns(undefined as never);
+    drainStub.mockResolvedValue({ timedOut: true, running: 1 });
+    const error = stubMethod(console, 'error');
+    const exit = stubMethod(process, 'exit').mockReturnValue(
+      undefined as never,
+    );
     await worker.gracefulExit();
 
-    expect(drainStub.calledOnceWithExactly(30_000)).toBe(true);
-    expect(stopStub.calledOnce).toBe(true);
+    expect(drainStub).toHaveBeenCalledExactlyOnceWith(30_000);
+    expect(stopStub).toHaveBeenCalledTimes(1);
     expect(
-      error.calledWith(
+      matchesCalls(error, 'calledWith', [
         '[Worker] Agenda drain timed out with %d running job(s).',
         1,
-      ),
+      ]),
     ).toBe(true);
-    expect(exit.calledOnceWithExactly(1)).toBe(true);
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
   });
 
   it('reports recurring scheduling failures during worker startup', async function () {
     const scheduleError = new Error('Recurring job could not be scheduled');
-    everyStub.rejects(scheduleError);
+    everyStub.mockRejectedValue(scheduleError);
 
     try {
       await new Promise<void>(function (resolve, reject) {
@@ -218,7 +235,7 @@ describe('Worker tests', function () {
           })
           .catch(function () {});
       });
-      expect(startStub.calledTwice).toBe(true);
+      expect(startStub).toHaveBeenCalledTimes(2);
     } finally {
       worker.removeExitListeners();
     }
@@ -286,7 +303,7 @@ describe('Worker tests', function () {
   });
 
   it('unlocks unfinished Agenda jobs through the direct MongoDB connection', function (done) {
-    const updateMany = sinon.stub().callsFake(function (
+    const updateMany = vi.fn().mockImplementation(function (
       filter: { lockedAt: { $lte: Date }; lastFinishedAt: null },
       update: { $unset: Record<string, string>; $set: { nextRunAt: Date } },
     ) {
@@ -305,9 +322,9 @@ describe('Worker tests', function () {
       expect(update.$set.nextRunAt).toBeInstanceOf(Date);
       return Promise.resolve({ modifiedCount: 2 });
     });
-    const close = sinon.stub().resolves();
+    const close = vi.fn().mockResolvedValue(undefined);
 
-    sinon.stub(MongoClient, 'connect').resolves({
+    stubMethod(MongoClient, 'connect').mockResolvedValue({
       close,
       db() {
         return {
@@ -321,16 +338,16 @@ describe('Worker tests', function () {
 
     worker.unlockAgendaJobs(function (err?: Error) {
       if (err) return done(err);
-      expect(updateMany.calledOnce).toBe(true);
-      expect(close.calledOnce).toBe(true);
+      expect(updateMany).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(1);
       done();
     });
   });
 
   it('reports MongoDB connection failures while unlocking jobs', function (done) {
     const connectionError = new Error('connection failed');
-    sinon.stub(console, 'error');
-    sinon.stub(MongoClient, 'connect').rejects(connectionError);
+    stubMethod(console, 'error');
+    stubMethod(MongoClient, 'connect').mockRejectedValue(connectionError);
 
     worker.unlockAgendaJobs(function (err?: Error) {
       if (!err) return done(new Error('Expected the connection error'));
@@ -341,9 +358,9 @@ describe('Worker tests', function () {
 
   it('closes MongoDB and reports update failures while unlocking jobs', function (done) {
     const updateError = new Error('update failed');
-    const close = sinon.stub().resolves();
-    sinon.stub(console, 'error');
-    sinon.stub(MongoClient, 'connect').resolves({
+    const close = vi.fn().mockResolvedValue(undefined);
+    stubMethod(console, 'error');
+    stubMethod(MongoClient, 'connect').mockResolvedValue({
       close,
       db() {
         return {
@@ -361,7 +378,7 @@ describe('Worker tests', function () {
     worker.unlockAgendaJobs(function (err?: Error) {
       if (!err) return done(new Error('Expected the update error'));
       expect(err).toBe(updateError);
-      expect(close.calledOnce).toBe(true);
+      expect(close).toHaveBeenCalledTimes(1);
       done();
     });
   });

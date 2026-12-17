@@ -1,7 +1,11 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import winston from 'winston';
 import * as testutils from '../../../../testutils/server/server.testutil.mts';
 import './../../server/models/user.server.model.mts';
@@ -46,21 +50,17 @@ type LegacyRandomBytes = (
   size: number,
   callback?: (error: Error | null, bytes?: Buffer) => void,
 ) => Buffer | void;
-function stubLegacyRandomBytes(): import('sinon').SinonStub<
-  Parameters<LegacyRandomBytes>,
-  ReturnType<LegacyRandomBytes>
+function stubLegacyRandomBytes(): Mock<
+  (...args: Parameters<LegacyRandomBytes>) => ReturnType<LegacyRandomBytes>
 > {
   const legacyCrypto = crypto as unknown as { randomBytes: LegacyRandomBytes };
-  return sinon.stub(legacyCrypto, 'randomBytes');
+  return stubMethod(legacyCrypto, 'randomBytes');
 }
 function stubLegacySave(
   user: AuthenticationUserDocument,
-): import('sinon').SinonStub<
-  Parameters<LegacyUserSave>,
-  ReturnType<LegacyUserSave>
-> {
+): Mock<(...args: Parameters<LegacyUserSave>) => ReturnType<LegacyUserSave>> {
   const legacyUser = user as unknown as { save: LegacyUserSave };
-  return sinon.stub(legacyUser, 'save');
+  return stubMethod(legacyUser, 'save');
 }
 async function findUser(id: unknown): Promise<AuthenticationUserDocument> {
   const user = await User.findById(id);
@@ -90,11 +90,9 @@ async function stubControllerDependencies(
         string,
         (...args: unknown[]) => unknown
       >;
-      sinon
-        .stub(stubbableDependency, method)
-        .callsFake((...args: unknown[]) =>
-          Reflect.apply(implementation, dependency, args),
-        );
+      stubMethod(stubbableDependency, method).mockImplementation(
+        (...args: unknown[]) => Reflect.apply(implementation, dependency, args),
+      );
     }
   }
 
@@ -194,7 +192,7 @@ const SNAP =
 /** Record what the controller logs and sends to the stats servers. */
 function captureTelemetry() {
   const logs: unknown[][] = [];
-  sinon.stub(winston.Logger.prototype, 'log').callsFake(function (
+  stubMethod(winston.Logger.prototype, 'log').mockImplementation(function (
     this: import('winston').Logger,
     ...args: unknown[]
   ) {
@@ -202,7 +200,7 @@ function captureTelemetry() {
     return this;
   });
   const stats: unknown[] = [];
-  sinon.stub(statService, 'stat').callsFake((stat, callback) => {
+  stubMethod(statService, 'stat').mockImplementation((stat, callback) => {
     stats.push(stat);
     callback?.(null);
   });
@@ -216,7 +214,7 @@ describe('Authentication controller OAuth unit tests', () => {
   const jobs = testutils.catchJobs();
 
   afterEach(async () => {
-    sinon.restore();
+    restoreMocks();
     jobs.length = 0;
     await utils.clearDatabase();
   });
@@ -249,7 +247,7 @@ describe('Authentication controller OAuth unit tests', () => {
       };
       userDoc.markModified('additionalProvidersData');
       await userDoc.save();
-      stubLegacySave(userDoc).callsFake(() =>
+      stubLegacySave(userDoc).mockImplementation(() =>
         Promise.reject(new Error('save failed')),
       );
 
@@ -274,7 +272,7 @@ describe('Authentication controller OAuth unit tests', () => {
       };
       userDoc.markModified('additionalProvidersData');
       await userDoc.save();
-      stubLegacySave(userDoc).callsFake(() =>
+      stubLegacySave(userDoc).mockImplementation(() =>
         Promise.reject(
           new mongoose.Error.DocumentNotFoundError('private query'),
         ),
@@ -452,7 +450,7 @@ describe('Authentication controller OAuth unit tests', () => {
 
     it('forwards Passport logout errors', () => {
       const error = new Error('logout failed');
-      const next = sinon.spy();
+      const next = vi.fn();
 
       authController.signout(
         { logout: (callback: AuthCallback) => callback(error) },
@@ -460,7 +458,7 @@ describe('Authentication controller OAuth unit tests', () => {
         next,
       );
 
-      expect(next.calledOnceWithExactly(error)).toBe(true);
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
     });
 
     it('records a revoked session only after an authenticated logout', async () => {
@@ -562,21 +560,23 @@ describe('Authentication controller OAuth unit tests', () => {
     });
 
     it('returns 400 when generating a new confirmation token fails', async () => {
-      const randomBytesStub = stubLegacyRandomBytes().callsFake((size, cb) => {
-        if (typeof cb === 'function') {
-          cb(new Error('entropy unavailable'));
-          return;
-        }
+      const randomBytesStub = stubLegacyRandomBytes().mockImplementation(
+        (size, cb) => {
+          if (typeof cb === 'function') {
+            cb(new Error('entropy unavailable'));
+            return;
+          }
 
-        return Buffer.alloc(size);
-      });
+          return Buffer.alloc(size);
+        },
+      );
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       const userDoc = await findUser(saved._id);
       userDoc.public = false;
       userDoc.emailTemporary = userDoc.email;
       await userDoc.save();
-      randomBytesStub.restore();
-      stubLegacyRandomBytes().callsFake((size, cb) => {
+      randomBytesStub.mockRestore();
+      stubLegacyRandomBytes().mockImplementation((size, cb) => {
         if (!cb) throw new Error('Expected callback-based randomBytes');
         cb(new Error('entropy unavailable'));
       });
@@ -593,7 +593,7 @@ describe('Authentication controller OAuth unit tests', () => {
       userDoc.public = false;
       userDoc.emailTemporary = userDoc.email;
       await userDoc.save();
-      stubLegacySave(userDoc).callsFake(() =>
+      stubLegacySave(userDoc).mockImplementation(() =>
         Promise.reject(new Error('save failed')),
       );
 
@@ -715,7 +715,7 @@ describe('Authentication controller OAuth unit tests', () => {
 
     it('keeps internal signup errors private', async () => {
       const controller = await loadSignupController();
-      stubLegacyRandomBytes().callsFake((size, callback) => {
+      stubLegacyRandomBytes().mockImplementation((size, callback) => {
         if (!callback) throw new Error('Expected callback-based randomBytes');
         callback(new Error('Internal secret detail'));
       });
@@ -745,7 +745,7 @@ describe('Authentication controller OAuth unit tests', () => {
         new Error('Password service is temporarily busy. Please try again.'),
         { code: 'KDF_OVERLOADED', userFacing: true },
       );
-      sinon.stub(User.prototype, 'save').rejects(overload);
+      stubMethod(User.prototype, 'save').mockRejectedValue(overload);
       const controller = await loadSignupController();
       const res = deferredResponse();
 
@@ -812,9 +812,9 @@ describe('Authentication controller OAuth unit tests', () => {
 
     it('sends one alert after a matching user is saved', async () => {
       const { logs } = captureTelemetry();
-      const sendFlaggedSignupAlert = sinon
-        .stub()
-        .callsFake(
+      const sendFlaggedSignupAlert = vi
+        .fn()
+        .mockImplementation(
           (user: unknown, matchedKeywords: string[], callback: AuthCallback) =>
             callback(),
         );
@@ -844,8 +844,8 @@ describe('Authentication controller OAuth unit tests', () => {
       await res.waitForResponse();
 
       expect(res.statusCode).toBe(200);
-      expect(sendFlaggedSignupAlert.calledOnce).toBe(true);
-      expect(sendFlaggedSignupAlert.firstCall.args[1]).toEqual([
+      expect(sendFlaggedSignupAlert).toHaveBeenCalledTimes(1);
+      expect(sendFlaggedSignupAlert.mock.calls[0][1]).toEqual([
         'keyword: trustroots',
       ]);
       const saved = await User.findOne({ username: 'flaggedmember' });
@@ -965,7 +965,9 @@ describe('Authentication controller OAuth unit tests', () => {
     });
 
     it('continues username validation when the availability lookup fails', async () => {
-      sinon.stub(User, 'findOne').rejects(new Error('Lookup unavailable'));
+      stubMethod(User, 'findOne').mockRejectedValue(
+        new Error('Lookup unavailable'),
+      );
       const res = deferredResponse();
       authController.signupValidation(
         { body: { username: 'samplemember' } },
@@ -1175,9 +1177,9 @@ describe('Authentication controller OAuth unit tests', () => {
     });
 
     it('continues with an authenticator challenge when passkey lookup fails', async () => {
-      sinon
-        .stub(MemberPasskey, 'exists')
-        .rejects(new Error('lookup unavailable'));
+      stubMethod(MemberPasskey, 'exists').mockRejectedValue(
+        new Error('lookup unavailable'),
+      );
       const controller = await loadSigninController(() => [
         null,
         {
@@ -1205,7 +1207,7 @@ describe('Authentication controller OAuth unit tests', () => {
 
     it('starts a short-lived challenge instead of creating an MFA session', async () => {
       const { stats } = captureTelemetry();
-      sinon.stub(MemberPasskey, 'exists').resolves(null);
+      stubMethod(MemberPasskey, 'exists').mockResolvedValue(null);
       const controller = await loadSigninController(() => [
         null,
         {
@@ -1234,9 +1236,9 @@ describe('Authentication controller OAuth unit tests', () => {
     });
 
     it('advertises passkeys only when the account already has one', async () => {
-      sinon
-        .stub(MemberPasskey, 'exists')
-        .resolves({ _id: new mongoose.Types.ObjectId() });
+      stubMethod(MemberPasskey, 'exists').mockResolvedValue({
+        _id: new mongoose.Types.ObjectId(),
+      });
       const controller = await loadSigninController(() => [
         null,
         {
@@ -1259,12 +1261,10 @@ describe('Authentication controller OAuth unit tests', () => {
       expect(res.statusCode).toBe(202);
       expect(responseField(res, 'passkeyAvailable')).toBe(true);
       expect(
-        (
-          MemberPasskey.exists as unknown as import('sinon').SinonStub
-        ).calledOnceWithExactly({
-          user: 'fictional-user',
-        }),
-      ).toBe(true);
+        MemberPasskey.exists as unknown as Mock,
+      ).toHaveBeenCalledExactlyOnceWith({
+        user: 'fictional-user',
+      });
     });
   });
 
@@ -1288,7 +1288,7 @@ describe('Authentication controller OAuth unit tests', () => {
         },
       );
       const user = await findUser(saved._id);
-      sinon.stub(Date, 'now').returns(59000);
+      stubMethod(Date, 'now').mockReturnValue(59000);
       return {
         challenge: mfaService.createChallenge(user),
         user,
@@ -1446,7 +1446,7 @@ describe('Authentication controller OAuth unit tests', () => {
         { $set: { mfaEnabled: true, authVersion: 2 } },
       );
       const user = await findUser(saved._id);
-      sinon.stub(mfaService, 'verifyAndConsume').resolves({
+      stubMethod(mfaService, 'verifyAndConsume').mockResolvedValue({
         user,
         recovery: true,
         secret: 'fictional-secret',
@@ -1479,7 +1479,7 @@ describe('Authentication controller OAuth unit tests', () => {
 
     it('explains when the site cannot verify authenticator codes', async () => {
       const { challenge, code } = await createMfaChallenge();
-      sinon.stub(config, 'mfaEncryptionKey').value('');
+      overrideProperty(config, 'mfaEncryptionKey', '');
       const res = deferredResponse();
 
       await authController.verifyMfa(
@@ -1494,7 +1494,7 @@ describe('Authentication controller OAuth unit tests', () => {
     });
 
     it('returns unavailable when the account lookup fails', async () => {
-      sinon.stub(User, 'findOne').callsFake(() => {
+      stubMethod(User, 'findOne').mockImplementation(() => {
         throw new Error('database unavailable');
       });
       const res = deferredResponse();
@@ -1555,7 +1555,7 @@ describe('Authentication controller OAuth unit tests', () => {
       it(`cancels the matching pending change atomically (token: ${useToken})`, async () => {
         const member = await pendingChange();
         const res = Object.assign(deferredResponse(), {
-          set: sinon.stub().returnsThis(),
+          set: vi.fn().mockReturnThis(),
         });
         authController.cancelEmailChange(
           useToken
@@ -1587,7 +1587,7 @@ describe('Authentication controller OAuth unit tests', () => {
 
     it('rejects unauthenticated settings cancellation', async () => {
       const res = Object.assign(deferredResponse(), {
-        set: sinon.stub().returnsThis(),
+        set: vi.fn().mockReturnThis(),
       });
       authController.cancelEmailChange({}, res);
       await res.waitForResponse();
@@ -1595,14 +1595,17 @@ describe('Authentication controller OAuth unit tests', () => {
       expect(res.body!).toEqual({
         message: 'Please sign in to cancel your email change.',
       });
-      sinon.assert.calledWith(res.set, 'Cache-Control', 'no-store');
+      expect(res.set.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+        'Cache-Control',
+        'no-store',
+      ]);
     });
 
     for (const body of [undefined, {}, { newEmail: '' }, { newEmail: 42 }]) {
       it(`rejects missing or malformed pending addresses (${JSON.stringify(body)})`, async () => {
         const member = await pendingChange();
         const res = Object.assign(deferredResponse(), {
-          set: sinon.stub().returnsThis(),
+          set: vi.fn().mockReturnThis(),
         });
         authController.cancelEmailChange({ user: member, body }, res);
         await res.waitForResponse();
@@ -1619,7 +1622,7 @@ describe('Authentication controller OAuth unit tests', () => {
         req: Parameters<typeof authController.cancelEmailChange>[0],
       ) {
         const res = Object.assign(deferredResponse(), {
-          set: sinon.stub().returnsThis(),
+          set: vi.fn().mockReturnThis(),
         });
         authController.cancelEmailChange(req, res);
         await res.waitForResponse();
@@ -1650,11 +1653,11 @@ describe('Authentication controller OAuth unit tests', () => {
     });
 
     it('handles cancellation database errors', async () => {
-      sinon
-        .stub(User, 'findOneAndUpdate')
-        .rejects(new Error('database unavailable'));
+      stubMethod(User, 'findOneAndUpdate').mockRejectedValue(
+        new Error('database unavailable'),
+      );
       const res = Object.assign(deferredResponse(), {
-        set: sinon.stub().returnsThis(),
+        set: vi.fn().mockReturnThis(),
       });
       authController.cancelEmailChange(
         { params: { token: 'cancel-token' } },
@@ -1679,7 +1682,7 @@ describe('Authentication controller OAuth unit tests', () => {
         userDoc.emailTokenExpires = new Date(Date.now() + 3600000);
         await userDoc.save();
         const res = Object.assign(deferredResponse(), {
-          set: sinon.stub().returnsThis(),
+          set: vi.fn().mockReturnThis(),
         });
         authController.emailConfirmationDetails(
           { params: { token: 'preview-token' } },
@@ -1691,7 +1694,9 @@ describe('Authentication controller OAuth unit tests', () => {
           newEmail: 'new@example.org',
           signup,
         });
-        sinon.assert.calledWith(res.set, 'Cache-Control', 'no-store');
+        expect(res.set.mock.calls.map(args => args.slice(0, 2))).toContainEqual(
+          ['Cache-Control', 'no-store'],
+        );
         const reloaded = await findUser(saved._id);
         expect(reloaded.email).toBe('previous@example.org');
         expect(reloaded.emailToken!).toBe('preview-token');
@@ -1713,7 +1718,7 @@ describe('Authentication controller OAuth unit tests', () => {
       );
       for (const token of ['missing-preview', 'expired-preview']) {
         const res = Object.assign(deferredResponse(), {
-          set: sinon.stub().returnsThis(),
+          set: vi.fn().mockReturnThis(),
         });
         authController.emailConfirmationDetails({ params: { token } }, res);
         await res.waitForResponse();
@@ -1726,10 +1731,12 @@ describe('Authentication controller OAuth unit tests', () => {
 
     it('handles preview database errors without returning addresses', async () => {
       const query = User.findOne({});
-      sinon.stub(query, 'exec').rejects(new Error('database unavailable'));
-      sinon.stub(User, 'findOne').returns(query);
+      stubMethod(query, 'exec').mockRejectedValue(
+        new Error('database unavailable'),
+      );
+      stubMethod(User, 'findOne').mockReturnValue(query);
       const res = Object.assign(deferredResponse(), {
-        set: sinon.stub().returnsThis(),
+        set: vi.fn().mockReturnThis(),
       });
       authController.emailConfirmationDetails(
         { params: { token: 'preview-token' } },
@@ -1903,7 +1910,7 @@ describe('Authentication controller OAuth unit tests', () => {
             },
           },
         );
-        const login = sinon.spy((_user: unknown, callback: AuthCallback) =>
+        const login = vi.fn((_user: unknown, callback: AuthCallback) =>
           callback(),
         );
         const res = deferredResponse();
@@ -1928,7 +1935,7 @@ describe('Authentication controller OAuth unit tests', () => {
 
         expect(res.statusCode).toBe(200);
         expect(responseField(res, 'mfaRequired')).toBe(true);
-        expect(login.called).toBe(false);
+        expect(login).not.toHaveBeenCalled();
       });
     }
 
@@ -1947,7 +1954,7 @@ describe('Authentication controller OAuth unit tests', () => {
           },
         },
       );
-      const login = sinon.spy((_user: unknown, callback: AuthCallback) =>
+      const login = vi.fn((_user: unknown, callback: AuthCallback) =>
         callback(),
       );
       const res = deferredResponse();
@@ -1967,8 +1974,8 @@ describe('Authentication controller OAuth unit tests', () => {
 
       expect(res.statusCode).toBe(200);
       expect(responseBody(res).mfaRequired).toBe(undefined);
-      expect(login.calledOnce).toBe(true);
-      expect(login.firstCall.args[0]).toHaveProperty(
+      expect(login).toHaveBeenCalledTimes(1);
+      expect(login.mock.calls[0][0]).toHaveProperty(
         ['$locals', 'mfaVerified'],
         true,
       );
@@ -2027,7 +2034,7 @@ describe('Authentication controller OAuth unit tests', () => {
           },
         },
       );
-      const clock = sinon.useFakeTimers({
+      const clock = vi.useFakeTimers({
         now: new Date('2026-11-01T00:00:00.000Z').getTime(),
         toFake: ['Date'],
       });
@@ -2043,7 +2050,7 @@ describe('Authentication controller OAuth unit tests', () => {
         const unchanged = await findUser(saved._id);
         expect(userField(unchanged, 'public')).toBe(false);
       } finally {
-        clock.restore();
+        clock.useRealTimers();
       }
     });
 
@@ -2113,18 +2120,17 @@ describe('Authentication controller OAuth unit tests', () => {
         const legacyUserModel = User as unknown as {
           findOneAndUpdate: LegacyFindOneAndUpdate;
         };
-        sinon
-          .stub(legacyUserModel, 'findOneAndUpdate')
-          .callsFake((filter, update, options) =>
+        stubMethod(legacyUserModel, 'findOneAndUpdate').mockImplementation(
+          (filter, update, options) =>
             User.updateOne(
               { _id: saved._id },
               { $inc: { authVersion: 1 } },
             ).then(() =>
               originalFindOneAndUpdate.call(User, filter, update, options),
             ),
-          );
+        );
 
-        const login = sinon.spy((_user: unknown, callback: AuthCallback) =>
+        const login = vi.fn((_user: unknown, callback: AuthCallback) =>
           callback(),
         );
         const res = deferredResponse();
@@ -2135,7 +2141,7 @@ describe('Authentication controller OAuth unit tests', () => {
         expect(res.body!).toEqual({
           message: 'Email confirm token is invalid or has expired.',
         });
-        expect(login.called).toBe(false);
+        expect(login).not.toHaveBeenCalled();
         const unchanged = await findUser(saved._id);
         expect(userField(unchanged, 'authVersion')).toBe(authVersion + 1);
         expect(userField(unchanged, 'public')).toBe(false);
@@ -2205,7 +2211,7 @@ describe('Authentication controller OAuth unit tests', () => {
           },
         },
       );
-      const login = sinon.spy((user, cb) => cb());
+      const login = vi.fn((user, cb) => cb());
       const res = deferredResponse();
 
       authController.confirmEmail(
@@ -2219,7 +2225,7 @@ describe('Authentication controller OAuth unit tests', () => {
 
       expect(res.statusCode).toBe(200);
       expect(responseField(res, 'mfaRequired')).toBe(true);
-      expect(login.called).toBe(false);
+      expect(login).not.toHaveBeenCalled();
     });
 
     it('preserves an already MFA-verified session for a changed email', async () => {
@@ -2239,7 +2245,7 @@ describe('Authentication controller OAuth unit tests', () => {
           },
         },
       );
-      const login = sinon.spy((user, cb) => cb());
+      const login = vi.fn((user, cb) => cb());
       const res = deferredResponse();
 
       authController.confirmEmail(
@@ -2256,7 +2262,7 @@ describe('Authentication controller OAuth unit tests', () => {
 
       expect(res.statusCode).toBe(200);
       expect(responseBody(res).mfaRequired).toBe(undefined);
-      expect(login.calledOnce).toBe(true);
+      expect(login).toHaveBeenCalledTimes(1);
       expect(
         await AccountActivity.countDocuments({
           user: saved._id,
@@ -2281,7 +2287,7 @@ describe('Authentication controller OAuth unit tests', () => {
           $unset: { authVersion: '' },
         },
       );
-      const login = sinon.spy((user, cb) => cb());
+      const login = vi.fn((user, cb) => cb());
       const res = deferredResponse();
 
       authController.confirmEmail(
@@ -2300,7 +2306,7 @@ describe('Authentication controller OAuth unit tests', () => {
 
       expect(res.statusCode).toBe(200);
       expect(responseBody(res).mfaRequired).toBe(undefined);
-      expect(login.calledOnce).toBe(true);
+      expect(login).toHaveBeenCalledTimes(1);
     });
 
     it('does not preserve an MFA session with a stale authVersion', async () => {
@@ -2319,7 +2325,7 @@ describe('Authentication controller OAuth unit tests', () => {
           },
         },
       );
-      const login = sinon.spy((user, cb) => cb());
+      const login = vi.fn((user, cb) => cb());
       const res = deferredResponse();
 
       authController.confirmEmail(
@@ -2338,7 +2344,7 @@ describe('Authentication controller OAuth unit tests', () => {
 
       expect(res.statusCode).toBe(200);
       expect(responseField(res, 'mfaRequired')).toBe(true);
-      expect(login.called).toBe(false);
+      expect(login).not.toHaveBeenCalled();
     });
 
     it('returns 400 when the token is invalid', async () => {
@@ -2353,9 +2359,9 @@ describe('Authentication controller OAuth unit tests', () => {
       const member = await User.findOne({ _id: saved._id }).orFail();
       member.emailTemporary = undefined;
       const query = User.findOne({});
-      sinon.stub(query, 'exec').resolves(member);
-      sinon.stub(User, 'findOne').returns(query);
-      const update = sinon.spy(User, 'findOneAndUpdate');
+      stubMethod(query, 'exec').mockResolvedValue(member);
+      stubMethod(User, 'findOne').mockReturnValue(query);
+      const update = vi.spyOn(User, 'findOneAndUpdate');
 
       const res = deferredResponse();
       authController.confirmEmail({ params: { token: 'pending' } }, res);
@@ -2364,7 +2370,7 @@ describe('Authentication controller OAuth unit tests', () => {
       expect(res.body!).toEqual({
         message: 'Email confirm token is invalid or has expired.',
       });
-      expect(update.called).toBe(false);
+      expect(update).not.toHaveBeenCalled();
     });
 
     it('confirms an address on a legacy account without a previous email', async () => {
@@ -2404,7 +2410,9 @@ describe('Authentication controller OAuth unit tests', () => {
       userDoc.emailTokenExpires = new Date(Date.now() + 60 * 60 * 1000);
       await userDoc.save();
 
-      sinon.stub(User, 'findOneAndUpdate').rejects(new Error('update failed'));
+      stubMethod(User, 'findOneAndUpdate').mockRejectedValue(
+        new Error('update failed'),
+      );
 
       const res = deferredResponse();
       authController.confirmEmail(

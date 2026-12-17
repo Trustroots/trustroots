@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import adminDashboard from './../../server/controllers/admin.dashboard.server.controller.mts';
 import type {
   ExperienceModel,
@@ -44,9 +44,8 @@ type DashboardFilter = {
 type DashboardQuery<T> = TestQuery<T> & {
   select(...args: unknown[]): DashboardQuery<T>;
 };
-type QueryStub<TFilter, TResult> = import('sinon').SinonStub<
-  [filter: TFilter],
-  DashboardQuery<TResult>
+type QueryStub<TFilter, TResult> = Mock<
+  (...args: [filter: TFilter]) => DashboardQuery<TResult>
 >;
 
 function dashboardQuery<T>(result: T): DashboardQuery<T> {
@@ -62,37 +61,35 @@ function dashboardQuery<T>(result: T): DashboardQuery<T> {
 
 function stubAggregate(result: MessageCount[] | null, error?: Error) {
   const query = dashboardQuery(result);
-  const exec = sinon.stub(query, 'exec');
-  if (error) exec.rejects(error);
-  else exec.resolves(result);
-  const aggregate = sinon.stub(
-    Message,
-    'aggregate',
-  ) as unknown as import('sinon').SinonStub<
-    [pipeline: import('mongoose').PipelineStage[]],
-    DashboardQuery<MessageCount[] | null>
+  const exec = stubMethod(query, 'exec');
+  if (error) exec.mockRejectedValue(error);
+  else exec.mockResolvedValue(result);
+  const aggregate = stubMethod(Message, 'aggregate') as unknown as Mock<
+    (
+      ...args: [pipeline: import('mongoose').PipelineStage[]]
+    ) => DashboardQuery<MessageCount[] | null>
   >;
-  aggregate.returns(query);
+  aggregate.mockReturnValue(query);
   return aggregate;
 }
 
 function stubUserFind(result: Messenger[]) {
   const query = dashboardQuery(result);
-  const find = sinon.stub(User, 'find') as unknown as QueryStub<
+  const find = stubMethod(User, 'find') as unknown as QueryStub<
     Record<string, unknown>,
     Messenger[]
   >;
-  find.returns(query);
+  find.mockReturnValue(query);
   return find;
 }
 
 function stubThreadFind(result: DashboardThreadVote[] | null) {
   const query = dashboardQuery(result);
-  const find = sinon.stub(ReferenceThread, 'find') as unknown as QueryStub<
+  const find = stubMethod(ReferenceThread, 'find') as unknown as QueryStub<
     Record<string, unknown>,
     DashboardThreadVote[] | null
   >;
-  find.returns(query);
+  find.mockReturnValue(query);
   return find;
 }
 
@@ -139,18 +136,18 @@ describe('Admin dashboard controller unit tests', () => {
 
   beforeEach(() => {
     const query = dashboardQuery<DashboardNegativeExperience[] | null>([]);
-    findNegativeExperiences = sinon.stub(
+    findNegativeExperiences = stubMethod(
       Experience,
       'find',
     ) as unknown as QueryStub<
       DashboardFilter,
       DashboardNegativeExperience[] | null
     >;
-    findNegativeExperiences.returns(query);
+    findNegativeExperiences.mockReturnValue(query);
   });
 
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   it('returns top messengers and recent negative thread votes', async () => {
@@ -169,9 +166,9 @@ describe('Admin dashboard controller unit tests', () => {
       recommend: 'no',
     };
     const negativeExperienceQuery = dashboardQuery([negativeExperience]);
-    const negativeExperienceSort = sinon.spy(negativeExperienceQuery, 'sort');
-    const negativeExperienceLimit = sinon.spy(negativeExperienceQuery, 'limit');
-    findNegativeExperiences.returns(negativeExperienceQuery);
+    const negativeExperienceSort = vi.spyOn(negativeExperienceQuery, 'sort');
+    const negativeExperienceLimit = vi.spyOn(negativeExperienceQuery, 'limit');
+    findNegativeExperiences.mockReturnValue(negativeExperienceQuery);
 
     stubAggregate([{ _id: messengerId, messageCount: 7 }]);
     stubUserFind([messenger]);
@@ -191,17 +188,19 @@ describe('Admin dashboard controller unit tests', () => {
         },
       ],
     });
-    sinon.assert.calledOnceWithExactly(findNegativeExperiences, {
+    expect(findNegativeExperiences).toHaveBeenCalledExactlyOnceWith({
       recommend: 'no',
       removedAt: { $exists: false },
     });
-    sinon.assert.calledOnceWithExactly(negativeExperienceSort, '-created');
-    sinon.assert.calledOnceWithExactly(negativeExperienceLimit, 10);
-    sinon.assert.calledOnceWithExactly(findThreadVotes, { reference: 'no' });
+    expect(negativeExperienceSort).toHaveBeenCalledExactlyOnceWith('-created');
+    expect(negativeExperienceLimit).toHaveBeenCalledExactlyOnceWith(10);
+    expect(findThreadVotes).toHaveBeenCalledExactlyOnceWith({
+      reference: 'no',
+    });
   });
 
   it('uses empty dashboard lists when dashboard queries return null', async () => {
-    findNegativeExperiences.returns(dashboardQuery(null));
+    findNegativeExperiences.mockReturnValue(dashboardQuery(null));
     stubAggregate(null);
     stubThreadFind(null);
 
@@ -244,7 +243,7 @@ describe('Admin dashboard controller unit tests', () => {
     adminDashboard.getDashboard({}, res);
     const response = await res.waitForResponse();
 
-    sinon.assert.notCalled(findUsers);
+    expect(findUsers).not.toHaveBeenCalled();
     expect(response.body.topMessengers).toEqual([
       { messageCount: 3, user: null },
     ]);

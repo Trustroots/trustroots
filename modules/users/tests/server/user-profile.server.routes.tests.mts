@@ -1,8 +1,8 @@
 import { expect } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { subMonths } from 'date-fns';
-import sinon from 'sinon';
 import { setTimeout as delay } from 'node:timers/promises';
 import config from './../../../../config/config.mts';
 import express from './../../../../config/lib/express.mts';
@@ -180,7 +180,7 @@ describe('User profile CRUD tests', function () {
     const photo = new Promise<Response>(resolve => {
       resolvePhoto = resolve;
     });
-    const upstream = sinon.stub(globalThis, 'fetch').returns(photo);
+    const upstream = stubMethod(globalThis, 'fetch').mockReturnValue(photo);
     try {
       const profile = await agent.get(url).expect(200);
       assert.equal(profile.body.avatarSource, 'gravatar');
@@ -194,7 +194,7 @@ describe('User profile CRUD tests', function () {
         await delay(25);
       }
       assert.equal(storedSource, 'none');
-      sinon.assert.calledOnce(upstream);
+      expect(upstream).toHaveBeenCalledTimes(1);
       await agent
         .get(url)
         .expect(200)
@@ -203,7 +203,7 @@ describe('User profile CRUD tests', function () {
         });
     } finally {
       resolvePhoto(new Response(null, { status: 503 }));
-      upstream.restore();
+      upstream.mockRestore();
     }
   });
   it('saves, preserves and clears a Mastodon profile URL through the profile API', async () => {
@@ -227,7 +227,7 @@ describe('User profile CRUD tests', function () {
         .expect(200);
       assert.equal(unrelated.body.mastodonProfileUrl, mastodonProfileUrl);
       await agent.put('/api/users').send({ mastodonProfileUrl }).expect(200);
-      sinon.assert.calledTwice(remote.get);
+      expect(remote.get).toHaveBeenCalledTimes(2);
 
       await agent
         .put('/api/users')
@@ -250,9 +250,9 @@ describe('User profile CRUD tests', function () {
               'Enter a Mastodon profile URL like https://social.example.org/@username.',
           });
       }
-      sinon.assert.calledThrice(remote.get);
+      expect(remote.get).toHaveBeenCalledTimes(3);
     } finally {
-      remote.restore();
+      remote.mockRestore();
     }
 
     const viewer = request.agent(app);

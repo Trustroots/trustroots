@@ -1,9 +1,9 @@
 import { expect } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import express from '../../../../config/lib/express.mts';
 import controller from '../../server/controllers/admin.location-corrections.server.controller.mts';
 import mongoose, { type Types } from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import type {
   TestAgent,
@@ -358,16 +358,16 @@ describe('Welcome team location corrections', () => {
       key: candidate.key,
       content: 'Please check your location.',
     };
-    const stub = sinon
-      .stub(Thread, 'updateOne')
-      .throws(new Error('thread unavailable'));
+    const stub = stubMethod(Thread, 'updateOne').mockThrow(
+      new Error('thread unavailable'),
+    );
     try {
       await teamAgent
         .post('/api/admin/location-corrections/send')
         .send(payload)
         .expect(500);
     } finally {
-      stub.restore();
+      stub.mockRestore();
     }
     expect(
       await Message.countDocuments({ locationCorrectionKey: candidate.key }),
@@ -395,12 +395,17 @@ describe('Welcome team location corrections', () => {
       content: 'Please check your location.',
     };
     const originalMessageUpdate = Message.findOneAndUpdate;
-    const messageStub = sinon.stub(Message, 'findOneAndUpdate').callsFake(
+    const messageStub = stubMethod(
+      Message,
+      'findOneAndUpdate',
+    ).mockImplementation(
       (...args) =>
         ({
           exec: async () => {
-            messageStub.restore();
-            await originalMessageUpdate.apply(Message, args).exec();
+            messageStub.mockRestore();
+            await originalMessageUpdate
+              .apply(Message, args as Parameters<typeof originalMessageUpdate>)
+              .exec();
             const error = Object.assign(
               new Error('concurrent message insert'),
               { code: 11000 },
@@ -411,20 +416,28 @@ describe('Welcome team location corrections', () => {
     );
     const originalThreadUpdate = Thread.updateOne;
     let firstThreadUpdate = true;
-    const threadStub = sinon.stub(Thread, 'updateOne').callsFake((...args) => {
-      if (firstThreadUpdate) {
-        firstThreadUpdate = false;
-        return {
-          exec: async () => {
-            const error = Object.assign(new Error('concurrent thread insert'), {
-              code: 11000,
-            });
-            throw error;
-          },
-        } as unknown as ReturnType<typeof Thread.updateOne>;
-      }
-      return originalThreadUpdate.apply(Thread, args);
-    });
+    const threadStub = stubMethod(Thread, 'updateOne').mockImplementation(
+      (...args) => {
+        if (firstThreadUpdate) {
+          firstThreadUpdate = false;
+          return {
+            exec: async () => {
+              const error = Object.assign(
+                new Error('concurrent thread insert'),
+                {
+                  code: 11000,
+                },
+              );
+              throw error;
+            },
+          } as unknown as ReturnType<typeof Thread.updateOne>;
+        }
+        return originalThreadUpdate.apply(
+          Thread,
+          args as Parameters<typeof originalThreadUpdate>,
+        );
+      },
+    );
     try {
       const { body } = await teamAgent
         .post('/api/admin/location-corrections/send')
@@ -433,8 +446,8 @@ describe('Welcome team location corrections', () => {
       expect(body.sent).toBe(false);
       expect(await Thread.countDocuments({ message: body.messageId })).toBe(1);
     } finally {
-      if (messageStub.restore) messageStub.restore();
-      threadStub.restore();
+      if (messageStub.mockRestore) messageStub.mockRestore();
+      threadStub.mockRestore();
     }
   });
 
@@ -443,9 +456,9 @@ describe('Welcome team location corrections', () => {
     const {
       body: [candidate],
     } = await teamAgent.get('/api/admin/location-corrections').expect(200);
-    const stub = sinon
-      .stub(Message, 'findOneAndUpdate')
-      .throws(new Error('message storage unavailable'));
+    const stub = stubMethod(Message, 'findOneAndUpdate').mockThrow(
+      new Error('message storage unavailable'),
+    );
     try {
       await teamAgent
         .post('/api/admin/location-corrections/send')
@@ -456,14 +469,14 @@ describe('Welcome team location corrections', () => {
         })
         .expect(500);
     } finally {
-      stub.restore();
+      stub.mockRestore();
     }
   });
 
   it('handles candidate loading failures without sending', async () => {
-    const stub = sinon
-      .stub(Offer, 'find')
-      .throws(new Error('database unavailable'));
+    const stub = stubMethod(Offer, 'find').mockThrow(
+      new Error('database unavailable'),
+    );
     try {
       await teamAgent.get('/api/admin/location-corrections').expect(500);
       await teamAgent
@@ -475,7 +488,7 @@ describe('Welcome team location corrections', () => {
         })
         .expect(500);
     } finally {
-      stub.restore();
+      stub.mockRestore();
     }
   });
 

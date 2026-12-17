@@ -1,10 +1,10 @@
 import { expect } from 'vitest';
+import { stubMethod } from '../../../../../testutils/server/mocks.mts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import errorServiceModule from './../../../server/services/error.server.service.mts';
 import mockModule from './../../../../../testutils/server/mock-module.mts';
 import winston from 'winston';
-import sinon from 'sinon';
 
 type ErrorPayload = {
   errors?: Record<string, { message?: string }>;
@@ -203,14 +203,14 @@ describe('Service: error', function () {
 
   describe('errorResponse middleware', function () {
     it('logs classified Error metadata without forwarding its message or stack', function () {
-      const log = sinon.stub(winston, 'log');
+      const log = stubMethod(winston, 'log');
 
       try {
         const err = new Error('recovery token: private-token');
         errorService.errorResponse(err, {}, mockResponse('application/json'));
 
-        const loggedError = log
-          .getCalls()
+        const loggedError = log.mock.calls
+          .map(args => ({ args }))
           .find(
             ({ args: [level, event] }) =>
               level === 'error' && event === 'API error response',
@@ -219,7 +219,7 @@ describe('Service: error', function () {
         const metadata = loggedError?.args as readonly unknown[] | undefined;
         expect(metadata?.[2]).toEqual({ name: 'Error' });
       } finally {
-        log.restore();
+        log.mockRestore();
       }
     });
 

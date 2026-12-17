@@ -1,4 +1,8 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import {
+  matchesCalls,
+  stubMethod,
+} from '../../../../testutils/server/mocks.mts';
 import type {
   ExperienceDocument,
   ExperienceModel,
@@ -12,7 +16,6 @@ import type {
 import crypto from 'crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
 
 import express from '../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -56,9 +59,9 @@ interface TestResponse {
   send(body: unknown): TestResponse;
 }
 const createTestResponse = () => {
-  const statusSpy = sinon.spy();
-  const jsonSpy = sinon.spy();
-  const sendSpy = sinon.spy();
+  const statusSpy = vi.fn();
+  const jsonSpy = vi.fn();
+  const sendSpy = vi.fn();
   const response: TestResponse = {
     status(code) {
       statusSpy(code);
@@ -132,7 +135,7 @@ describe('Experience change requests', () => {
   });
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await Promise.all([
       utils.signOut(adminAgent),
       utils.signOut(authorAgent),
@@ -374,8 +377,10 @@ describe('Experience change requests', () => {
       .send({ kind: 'remove' })
       .expect(201);
     const query = ExperienceChangeRequest.findOneAndUpdate({}, {});
-    sinon.stub(query, 'exec').resolves(null);
-    sinon.stub(ExperienceChangeRequest, 'findOneAndUpdate').returns(query);
+    stubMethod(query, 'exec').mockResolvedValue(null);
+    stubMethod(ExperienceChangeRequest, 'findOneAndUpdate').mockReturnValue(
+      query,
+    );
     await adminAgent
       .post(
         `/api/admin/experience-change-requests/${submitted.body._id}/decision`,
@@ -826,7 +831,7 @@ describe('Experience change requests', () => {
 
   it('passes null and missing request bodies through the controller error path', async () => {
     const secret = await issue(author._id.toString());
-    const next = sinon.spy();
+    const next = vi.fn();
     const { response } = createTestResponse();
 
     await memberChanges.submit(
@@ -839,10 +844,10 @@ describe('Experience change requests', () => {
       response,
       next,
     );
-    expect(next.calledOnce).toBe(true);
-    expect(next.firstCall.args[0]).toBeInstanceOf(TypeError);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next.mock.calls[0][0]).toBeInstanceOf(TypeError);
 
-    next.resetHistory();
+    next.mockClear();
     await adminChanges.issueLink(
       {
         params: { id: String(experience._id) },
@@ -853,12 +858,12 @@ describe('Experience change requests', () => {
       response,
       next,
     );
-    expect(next.calledOnce).toBe(true);
-    expect(next.firstCall.args[0]).toBeInstanceOf(TypeError);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next.mock.calls[0][0]).toBeInstanceOf(TypeError);
   });
 
   it('checks invalid admin IDs before reading null request bodies', async () => {
-    const next = sinon.spy();
+    const next = vi.fn();
     const { response, statusSpy, jsonSpy } = createTestResponse();
 
     await adminChanges.issueLink(
@@ -871,14 +876,16 @@ describe('Experience change requests', () => {
       response,
       next,
     );
-    expect(statusSpy.calledWith(400)).toBe(true);
+    expect(matchesCalls(statusSpy, 'calledWith', [400])).toBe(true);
     expect(
-      jsonSpy.calledWith({ message: 'Invalid Experience or member.' }),
+      matchesCalls(jsonSpy, 'calledWith', [
+        { message: 'Invalid Experience or member.' },
+      ]),
     ).toBe(true);
-    expect(next.called).toBe(false);
+    expect(next).not.toHaveBeenCalled();
 
-    statusSpy.resetHistory();
-    jsonSpy.resetHistory();
+    statusSpy.mockClear();
+    jsonSpy.mockClear();
     await adminChanges.decide(
       {
         params: { id: 'invalid' },
@@ -889,11 +896,13 @@ describe('Experience change requests', () => {
       response,
       next,
     );
-    expect(statusSpy.calledWith(400)).toBe(true);
-    expect(jsonSpy.calledWith({ message: 'Invalid review decision.' })).toBe(
-      true,
-    );
-    expect(next.called).toBe(false);
+    expect(matchesCalls(statusSpy, 'calledWith', [400])).toBe(true);
+    expect(
+      matchesCalls(jsonSpy, 'calledWith', [
+        { message: 'Invalid review decision.' },
+      ]),
+    ).toBe(true);
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('reports processing and keeps unavailable Experiences rejectable', async () => {
@@ -932,7 +941,9 @@ describe('Experience change requests', () => {
 
   it('returns a conflict when a concurrent request wins the unique index', async () => {
     const secret = await issue(author._id.toString());
-    sinon.stub(ExperienceChangeRequest, 'create').rejects({ code: 11000 });
+    stubMethod(ExperienceChangeRequest, 'create').mockRejectedValue({
+      code: 11000,
+    });
     await authorAgent
       .post(`/api/experiences/${experience._id}/change-requests`)
       .set(secretHeader(secret))
@@ -951,12 +962,12 @@ describe('Experience change requests', () => {
     };
 
     for (const error of [null, undefined]) {
-      sinon
-        .stub(ExperienceChangeRequest, 'create')
-        .callsFake(() => Promise.reject(error));
+      stubMethod(ExperienceChangeRequest, 'create').mockImplementation(() =>
+        Promise.reject(error),
+      );
       let rejected: unknown;
       try {
-        await memberChanges.submit(request, response, sinon.spy());
+        await memberChanges.submit(request, response, vi.fn());
       } catch (caught) {
         rejected = caught;
       }
@@ -964,23 +975,23 @@ describe('Experience change requests', () => {
         throw new Error('Expected the rejected handler to throw a TypeError');
       }
       expect(rejected).toBeInstanceOf(TypeError);
-      sinon.restore();
+      vi.restoreAllMocks();
     }
 
     const primitiveError = 'Database unavailable';
-    const next = sinon.spy();
-    sinon
-      .stub(ExperienceChangeRequest, 'create')
-      .callsFake(() => Promise.reject(primitiveError));
+    const next = vi.fn();
+    stubMethod(ExperienceChangeRequest, 'create').mockImplementation(() =>
+      Promise.reject(primitiveError),
+    );
     await memberChanges.submit(request, response, next);
-    expect(next.calledOnceWithExactly(primitiveError)).toBe(true);
-    sinon.restore();
+    expect(next).toHaveBeenCalledExactlyOnceWith(primitiveError);
+    vi.restoreAllMocks();
   });
 
   it('passes database failures to the API error handler', async () => {
     const error = new Error('Database unavailable');
-    const next = sinon.spy();
-    sinon.stub(Experience, 'findById').throws(error);
+    const next = vi.fn();
+    stubMethod(Experience, 'findById').mockThrow(error);
     const memberRequest: MemberRequest = {
       params: { id: String(experience._id) },
       body: undefined,
@@ -1002,11 +1013,11 @@ describe('Experience change requests', () => {
       createTestResponse().response,
       next,
     );
-    expect(next.callCount).toBe(3);
-    expect(next.alwaysCalledWithExactly(error)).toBe(true);
-    sinon.restore();
+    expect(next.mock.calls.length).toBe(3);
+    expect(matchesCalls(next, 'alwaysCalledWithExactly', [error])).toBe(true);
+    vi.restoreAllMocks();
 
-    sinon.stub(User, 'findOne').throws(error);
+    stubMethod(User, 'findOne').mockThrow(error);
     await adminChanges.findExperiences(
       {
         params: {},
@@ -1017,8 +1028,8 @@ describe('Experience change requests', () => {
       createTestResponse().response,
       next,
     );
-    sinon.restore();
-    sinon.stub(Experience, 'findOne').throws(error);
+    vi.restoreAllMocks();
+    stubMethod(Experience, 'findOne').mockThrow(error);
     await adminChanges.issueLink(
       {
         params: { id: String(experience._id) },
@@ -1029,8 +1040,8 @@ describe('Experience change requests', () => {
       createTestResponse().response,
       next,
     );
-    sinon.restore();
-    sinon.stub(ExperienceChangeRequest, 'find').throws(error);
+    vi.restoreAllMocks();
+    stubMethod(ExperienceChangeRequest, 'find').mockThrow(error);
     await adminChanges.listRequests(
       {
         params: {},
@@ -1041,8 +1052,8 @@ describe('Experience change requests', () => {
       createTestResponse().response,
       next,
     );
-    sinon.restore();
-    sinon.stub(ExperienceChangeRequest, 'findOne').throws(error);
+    vi.restoreAllMocks();
+    stubMethod(ExperienceChangeRequest, 'findOne').mockThrow(error);
     await adminChanges.decide(
       {
         params: { id: String(experience._id) },
@@ -1053,8 +1064,8 @@ describe('Experience change requests', () => {
       createTestResponse().response,
       next,
     );
-    expect(next.callCount).toBe(7);
-    expect(next.alwaysCalledWithExactly(error)).toBe(true);
+    expect(next.mock.calls.length).toBe(7);
+    expect(matchesCalls(next, 'alwaysCalledWithExactly', [error])).toBe(true);
   });
 
   it('can approve an unchanged edit even when MongoDB modifies no values', async () => {
@@ -1093,12 +1104,11 @@ describe('Experience change requests', () => {
       },
     });
     const failedQuery = ExperienceChangeRequest.updateOne({}, {});
-    sinon
-      .stub(failedQuery, 'exec')
-      .rejects(new Error('Temporary decision write failure'));
-    const save = sinon.stub(ExperienceChangeRequest, 'updateOne');
-    save.onFirstCall().returns(failedQuery);
-    save.callThrough();
+    stubMethod(failedQuery, 'exec').mockRejectedValue(
+      new Error('Temporary decision write failure'),
+    );
+    const save = vi.spyOn(ExperienceChangeRequest, 'updateOne');
+    save.mockReturnValueOnce(failedQuery);
     const decisionUrl = `/api/admin/experience-change-requests/${pending._id}/decision`;
     await adminAgent
       .post(decisionUrl)
@@ -1152,10 +1162,11 @@ describe('Experience change requests', () => {
       kind: 'remove',
     });
     const failedQuery = ExperienceChangeRequest.updateOne({}, {});
-    sinon.stub(failedQuery, 'exec').rejects(new Error('Decision unavailable'));
-    const finalise = sinon.stub(ExperienceChangeRequest, 'updateOne');
-    finalise.onFirstCall().returns(failedQuery);
-    finalise.callThrough();
+    stubMethod(failedQuery, 'exec').mockRejectedValue(
+      new Error('Decision unavailable'),
+    );
+    const finalise = vi.spyOn(ExperienceChangeRequest, 'updateOne');
+    finalise.mockReturnValueOnce(failedQuery);
     const url = `/api/admin/experience-change-requests/${pending._id}/decision`;
     await adminAgent.post(url).send({ decision: 'approve' }).expect(500);
     const removed = await Experience.findById(experience._id).lean().orFail();
@@ -1185,18 +1196,20 @@ describe('Experience change requests', () => {
       })
       .expect(201);
     const write = Experience.updateOne.bind(Experience);
-    const stub = sinon.stub(Experience, 'updateOne').callsFake((...args) => {
-      const query = write(...args);
-      const exec = query.exec.bind(query);
-      sinon.stub(query, 'exec').callsFake(async () => {
-        await exec();
-        throw new Error('Response lost');
-      });
-      return query;
-    });
+    const stub = stubMethod(Experience, 'updateOne').mockImplementation(
+      (...args) => {
+        const query = write(...(args as Parameters<typeof write>));
+        const exec = query.exec.bind(query);
+        stubMethod(query, 'exec').mockImplementation(async () => {
+          await exec();
+          throw new Error('Response lost');
+        });
+        return query;
+      },
+    );
     const url = `/api/admin/experience-change-requests/${submitted.body._id}/decision`;
     await adminAgent.post(url).send({ decision: 'approve' }).expect(500);
-    stub.restore();
+    stub.mockRestore();
     const queue = await adminAgent
       .get('/api/admin/experience-change-requests')
       .expect(200);
@@ -1215,11 +1228,15 @@ describe('Experience change requests', () => {
       status: 'processing',
     });
     const failedQuery = Experience.updateOne({}, {});
-    sinon.stub(failedQuery, 'exec').rejects(new Error('Write unavailable'));
-    const stub = sinon.stub(Experience, 'updateOne').returns(failedQuery);
+    stubMethod(failedQuery, 'exec').mockRejectedValue(
+      new Error('Write unavailable'),
+    );
+    const stub = stubMethod(Experience, 'updateOne').mockReturnValue(
+      failedQuery,
+    );
     const url = `/api/admin/experience-change-requests/${pending._id}/decision`;
     await adminAgent.post(url).send({ decision: 'approve' }).expect(500);
-    stub.restore();
+    stub.mockRestore();
     expect(
       await Experience.findById(experience._id).lean().orFail(),
     ).not.toHaveProperty('removedAt');

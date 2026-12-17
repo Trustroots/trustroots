@@ -1,4 +1,8 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+} from '../../../../testutils/server/mocks.mts';
 import { findDiscoveryOfferLocations } from '../../../offers/server/services/discovery-offers.server.service.mts';
 import assert from 'node:assert/strict';
 import type {
@@ -12,7 +16,6 @@ import type {
  */
 import express from 'express';
 import mongoose, { type Types } from 'mongoose';
-import sinon from 'sinon';
 
 import tribesController from './../../server/controllers/tribes.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -88,7 +91,7 @@ function deferredResponse<
 
 describe('Tribes controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    restoreMocks();
     return utils.clearDatabase();
   });
 
@@ -96,15 +99,14 @@ describe('Tribes controller unit tests', () => {
     const { register } =
       await import('../../server/routes/tribes.server.routes.mts');
     const app = express();
-    const route = sinon.spy(app, 'route');
-    const param = sinon.spy(app, 'param');
+    const route = vi.spyOn(app, 'route');
+    const param = vi.spyOn(app, 'param');
     register(app, findDiscoveryOfferLocations);
 
-    sinon.assert.calledWithExactly(route, '/api/tribes/discovery/connections');
-    sinon.assert.calledWithExactly(route, '/api/tribes/:tribe/members');
-    sinon.assert.calledWithExactly(route, '/api/tribes/:tribe');
-    sinon.assert.calledOnceWithExactly(
-      param,
+    expect(route).toHaveBeenCalledWith('/api/tribes/discovery/connections');
+    expect(route).toHaveBeenCalledWith('/api/tribes/:tribe/members');
+    expect(route).toHaveBeenCalledWith('/api/tribes/:tribe');
+    expect(param).toHaveBeenCalledExactlyOnceWith(
       'tribe',
       tribesController.tribeBySlug,
     );
@@ -292,7 +294,7 @@ describe('Tribes controller unit tests', () => {
     });
 
     it('returns 400 when tribe lookup fails', async () => {
-      sinon.stub(Tribe, 'find').returns({
+      stubMethod(Tribe, 'find').mockReturnValue({
         select: () => ({
           sort: () => ({
             limit: () => ({
@@ -352,11 +354,11 @@ describe('Tribes controller unit tests', () => {
         organiserIds: [organiserId],
       });
       const memberQuery = mongoose.model('User').find();
-      const select = sinon.spy(memberQuery, 'select');
-      const find = sinon
-        .stub(mongoose.model('User'), 'find')
-        .returns(memberQuery);
-      sinon.stub(memberQuery, 'exec').resolves([]);
+      const select = vi.spyOn(memberQuery, 'select');
+      const find = stubMethod(mongoose.model('User'), 'find').mockReturnValue(
+        memberQuery,
+      );
+      stubMethod(memberQuery, 'exec').mockResolvedValue([]);
       const res = deferredResponse();
       await tribesController.getTribe(
         {
@@ -369,17 +371,16 @@ describe('Tribes controller unit tests', () => {
         },
       );
       expect(res.body).toHaveProperty('organisers', []);
-      sinon.assert.calledWithMatch(
-        find,
-        sinon.match.has('_id', { $in: [organiserId], $nin: [] }),
-      );
-      sinon.assert.calledOnceWithExactly(select, 'username displayName');
+      expect(find.mock.calls.map(args => args.slice(0, 1))).toContainEqual([
+        expect.objectContaining({ _id: { $in: [organiserId], $nin: [] } }),
+      ]);
+      expect(select).toHaveBeenCalledExactlyOnceWith('username displayName');
     });
 
     it('forwards an organiser lookup failure to the route error handler', async () => {
       const error = new Error('Assignments unavailable');
-      sinon.stub(Tribe, 'findById').throws(error);
-      const next = sinon.spy();
+      stubMethod(Tribe, 'findById').mockThrow(error);
+      const next = vi.fn();
       await tribesController.getTribe(
         {
           tribe: { _id: new mongoose.Types.ObjectId() },
@@ -388,15 +389,15 @@ describe('Tribes controller unit tests', () => {
         deferredResponse(),
         next,
       );
-      sinon.assert.calledOnceWithExactly(next, error);
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
     });
   });
 
   it('checks organiser eligibility before attempting a circle edit', async () => {
-    const write = sinon.spy(Tribe, 'findOneAndUpdate');
+    const write = vi.spyOn(Tribe, 'findOneAndUpdate');
     const tribe = { _id: new mongoose.Types.ObjectId() };
     const body = { label: 'Example walkers' };
-    const next = sinon.spy();
+    const next = vi.fn();
 
     for (const user of [
       undefined,
@@ -406,8 +407,8 @@ describe('Tribes controller unit tests', () => {
       await tribesController.editTribe({ tribe, user, body }, res, next);
       assert.equal(res.statusCode, 403);
     }
-    sinon.assert.notCalled(write);
-    sinon.assert.notCalled(next);
+    expect(write).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('refuses a circle edit if the circle was hidden after its slug was resolved', async () => {
@@ -419,7 +420,7 @@ describe('Tribes controller unit tests', () => {
     await Tribe.updateOne({ _id: tribe._id }, { public: false });
 
     const res = deferredResponse();
-    const next = sinon.spy();
+    const next = vi.fn();
     await tribesController.editTribe(
       {
         tribe,
@@ -434,13 +435,13 @@ describe('Tribes controller unit tests', () => {
       (await Tribe.findById(tribe._id).orFail().exec()).label,
       tribe.label,
     );
-    sinon.assert.notCalled(next);
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('passes unexpected circle edit failures to the error handler', async () => {
     const error = new Error('Write unavailable');
-    sinon.stub(Tribe, 'findOneAndUpdate').throws(error);
-    const next = sinon.spy();
+    stubMethod(Tribe, 'findOneAndUpdate').mockThrow(error);
+    const next = vi.fn();
     await tribesController.editTribe(
       {
         tribe: { _id: new mongoose.Types.ObjectId() },
@@ -450,7 +451,7 @@ describe('Tribes controller unit tests', () => {
       deferredResponse(),
       next,
     );
-    sinon.assert.calledOnceWithExactly(next, error);
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   describe('updateCount', () => {
@@ -527,7 +528,7 @@ describe('Tribes controller unit tests', () => {
     });
 
     it('returns 400 when tribe lookup fails', async () => {
-      sinon.stub(Tribe, 'findOne').returns({
+      stubMethod(Tribe, 'findOne').mockReturnValue({
         exec: () => Promise.reject(new Error('find failed')),
       } as unknown as ReturnType<typeof Tribe.findOne>);
       const res = deferredResponse();
@@ -557,7 +558,7 @@ describe('Tribes controller unit tests', () => {
           tribe: { _id: circleId },
         },
         res,
-        sinon.stub(),
+        vi.fn(),
       );
 
       expect(res.body).toEqual({ contacts: [], recommenders: [], active: [] });
@@ -571,7 +572,7 @@ describe('Tribes controller unit tests', () => {
         res.statusCode = code;
         return res;
       };
-      const next = sinon.stub();
+      const next = vi.fn();
 
       await tribesController.listMembers(
         findDiscoveryOfferLocations,
@@ -584,21 +585,20 @@ describe('Tribes controller unit tests', () => {
       );
 
       expect(status).toBe(403);
-      expect(next.called).toBe(false);
+      expect(next).not.toHaveBeenCalled();
     });
 
     it('bounds discovery queries and projects active members in recent order', async () => {
       const circleId = new mongoose.Types.ObjectId();
-      const users = sinon.spy(mongoose.model('User'), 'find');
+      const users = vi.spyOn(mongoose.model('User'), 'find');
       const options: unknown[] = [];
       const originalOption = mongoose.Aggregate.prototype.option;
-      sinon.stub(mongoose.Aggregate.prototype, 'option').callsFake(function (
-        this: unknown,
-        value: unknown,
-      ) {
-        options.push(value);
-        return originalOption.call(this, value as never);
-      });
+      stubMethod(mongoose.Aggregate.prototype, 'option').mockImplementation(
+        function (this: unknown, value: unknown) {
+          options.push(value);
+          return originalOption.call(this, value as never);
+        },
+      );
       const res = deferredResponse();
 
       await tribesController.listMembers(
@@ -611,11 +611,11 @@ describe('Tribes controller unit tests', () => {
           tribe: { _id: circleId },
         },
         res,
-        sinon.stub(),
+        vi.fn(),
       );
 
       expect(options).toEqual([{ maxTimeMS: 1000 }, { maxTimeMS: 1000 }]);
-      const active = users.firstCall.returnValue;
+      const active = users.mock.results[0].value;
       expect(active.projection()!).toMatchObject({ seen: 1, displayName: 1 });
       expect(active.getOptions().sort).toEqual({ seen: -1, _id: 1 });
     });
@@ -624,12 +624,12 @@ describe('Tribes controller unit tests', () => {
       const userId = new mongoose.Types.ObjectId();
       const tribeId = new mongoose.Types.ObjectId();
       const error = new Error('discovery failed');
-      sinon.stub(Contact, 'aggregate').returns({
+      stubMethod(Contact, 'aggregate').mockReturnValue({
         option: () => ({
           exec: () => Promise.reject(error),
         }),
       } as unknown as ReturnType<typeof Contact.aggregate>);
-      const next = sinon.stub();
+      const next = vi.fn();
       const res = deferredResponse();
 
       await tribesController.listMembers(
@@ -642,7 +642,7 @@ describe('Tribes controller unit tests', () => {
         next,
       );
 
-      expect(next.calledOnceWithExactly(error)).toBe(true);
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
     });
   });
 
@@ -651,58 +651,58 @@ describe('Tribes controller unit tests', () => {
     const Experience = mongoose.model('Experience');
     const day = 86_400_000;
     const now = new Date('2026-01-31T12:00:00Z');
-    sinon.useFakeTimers({ now, toFake: ['Date'] });
+    vi.useFakeTimers({ now, toFake: ['Date'] });
     const self = new mongoose.Types.ObjectId();
     const ids = Array.from({ length: 4 }, () => new mongoose.Types.ObjectId());
-    const contacts = sinon.spy(Contact, 'distinct');
-    const references = sinon.spy(Experience, 'distinct');
-    const users = sinon.spy(User, 'find');
-    const exec = sinon.stub(mongoose.Query.prototype, 'exec');
-    exec.onCall(0).resolves([ids[0]]);
-    exec.onCall(1).resolves([ids[1]]);
-    exec.onCall(2).resolves(ids.slice(2));
-    exec.onCall(3).resolves(
+    const contacts = vi.spyOn(Contact, 'distinct');
+    const references = vi.spyOn(Experience, 'distinct');
+    const users = vi.spyOn(User, 'find');
+    const exec = stubMethod(mongoose.Query.prototype, 'exec');
+    exec.mockResolvedValueOnce([ids[0]]);
+    exec.mockResolvedValueOnce([ids[1]]);
+    exec.mockResolvedValueOnce(ids.slice(2));
+    exec.mockResolvedValueOnce(
       ids.map((_id, index) => ({
         _id,
         seen: new Date(now.getTime() - [1, 7, 30, 31][index] * day),
       })),
     );
-    exec
-      .onCall(4)
-      .resolves([{ _id: ids[0], username: 'host', displayName: 'Host' }]);
-    exec.onCall(5).resolves([]);
+    exec.mockResolvedValueOnce([
+      { _id: ids[0], username: 'host', displayName: 'Host' },
+    ]);
+    exec.mockResolvedValueOnce([]);
     const response = deferredResponse<{
       recent: { activity: string }[];
       hosts: unknown[];
     }>();
-    const next = sinon.stub();
+    const next = vi.fn();
     await tribesController.listConnections(
       findDiscoveryOfferLocations,
       { user: { _id: self } },
       response,
       next,
     );
-    assert.equal(next.callCount, 0);
-    assert.deepEqual(contacts.firstCall.args, [
+    assert.equal(next.mock.calls.length, 0);
+    assert.deepEqual(contacts.mock.calls[0], [
       'userTo',
       { userFrom: self, confirmed: true },
     ]);
-    assert.deepEqual(contacts.secondCall.args, [
+    assert.deepEqual(contacts.mock.calls[1], [
       'userFrom',
       { userTo: self, confirmed: true },
     ]);
-    assert.deepEqual(references.firstCall.args, [
+    assert.deepEqual(references.mock.calls[0], [
       'userFrom',
       { userTo: self, public: true, recommend: 'yes' },
     ]);
-    const recent = users.firstCall.returnValue;
+    const recent = users.mock.results[0].value;
     assert.deepEqual(recent.getFilter().$and?.[1], { _id: { $in: ids } });
     assert.deepEqual(recent.getFilter().seen, {
       $gte: new Date(now.getTime() - 30 * day),
     });
     assert.deepEqual(recent.getOptions().sort, { seen: -1, _id: 1 });
     assert.equal(recent.projection()?.seen, 1);
-    assert.deepEqual(users.secondCall.returnValue.projection(), {
+    assert.deepEqual(users.mock.results[1].value.projection(), {
       username: 1,
       displayName: 1,
       'member.tribe': 1,
@@ -716,14 +716,14 @@ describe('Tribes controller unit tests', () => {
 
   it('passes connection discovery failures to the error handler', async () => {
     const error = new Error('connection discovery failed');
-    sinon.stub(Contact, 'distinct').throws(error);
-    const next = sinon.stub();
+    stubMethod(Contact, 'distinct').mockThrow(error);
+    const next = vi.fn();
     await tribesController.listConnections(
       findDiscoveryOfferLocations,
       { user: { _id: new mongoose.Types.ObjectId() } },
       deferredResponse(),
       next,
     );
-    expect(next.calledOnceWithExactly(error)).toBe(true);
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 });

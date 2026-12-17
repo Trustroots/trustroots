@@ -1,11 +1,11 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import sinon from 'sinon';
-import { vi } from 'vitest';
 
 import {
   getStartShell,
@@ -130,18 +130,18 @@ describe('Start shell service', function () {
       vi.stubEnv('TRUSTROOTS_VITE_DEV_SERVER', 'true');
       vi.stubEnv('TRUSTROOTS_VITE_URL', undefined);
       vi.stubEnv('PORT', undefined);
-      const fetch = sinon
-        .stub(globalThis, 'fetch')
-        .resolves(new Response('<html>default</html>'));
+      const fetch = stubMethod(globalThis, 'fetch').mockResolvedValue(
+        new Response('<html>default</html>'),
+      );
 
       try {
         assert.equal(await getStartShell(), '<html>default</html>');
         assert.equal(
-          String(fetch.firstCall.args[0]),
+          String(fetch.mock.calls[0][0]),
           'http://localhost:3000/assets/_shell',
         );
       } finally {
-        fetch.restore();
+        fetch.mockRestore();
       }
     });
 

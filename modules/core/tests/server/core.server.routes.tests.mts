@@ -1,10 +1,10 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
 import config from './../../../../config/config.mts';
 import * as utils from './../../../../testutils/server/data.server.testutil.mts';
-import sinon from 'sinon';
 import * as nip19 from 'nostr-tools/nip19';
 
 import { npubEncode } from 'nostr-tools/nip19';
@@ -199,31 +199,31 @@ describe('Core CRUD tests', function () {
         description: 'A test circle',
         public: true,
       });
-      const lookup = sinon.spy(Tribe, 'findOne');
+      const lookup = vi.spyOn(Tribe, 'findOne');
       try {
         await request(app)
           .get('/tribes/' + slug)
           .expect(301)
           .expect('Location', '/circles/' + slug);
-        sinon.assert.calledOnce(lookup);
+        expect(lookup).toHaveBeenCalledTimes(1);
 
-        lookup.resetHistory();
+        lookup.mockClear();
         const page = await request(app)
           .get('/circles/' + slug)
           .expect(200);
         expect(page.text).toContain(
           `<title>${label} - Trustroots circle</title>`,
         );
-        sinon.assert.calledOnce(lookup);
+        expect(lookup).toHaveBeenCalledTimes(1);
 
-        lookup.resetHistory();
+        lookup.mockClear();
         const detail = await request(app)
           .get('/api/tribes/' + slug)
           .expect(200);
         expect(detail.body.slug).toBe(slug);
-        sinon.assert.calledOnce(lookup);
+        expect(lookup).toHaveBeenCalledTimes(1);
       } finally {
-        lookup.restore();
+        lookup.mockRestore();
       }
     });
     it('redirects unknown tribe slugs to /circles', function (done) {
@@ -279,12 +279,12 @@ describe('Core CRUD tests', function () {
         });
     }
     it('should return 500 when the user lookup fails', function (done) {
-      sinon.stub(User, 'findOne').rejects(new Error('db down'));
+      stubMethod(User, 'findOne').mockRejectedValue(new Error('db down'));
       agent
         .get('/.well-known/nostr.json?name=nostruser')
         .expect(500)
         .end(function (err, res) {
-          sinon.restore();
+          vi.restoreAllMocks();
           if (err) {
             return done(err);
           }
@@ -715,12 +715,12 @@ describe('Core CRUD tests', function () {
         });
     });
     it('returns an error when the author lookup fails', function (done) {
-      sinon.stub(User, 'find').rejects(new Error('db unavailable'));
+      stubMethod(User, 'find').mockRejectedValue(new Error('db unavailable'));
       agent
         .get('/api/nostr/author-visibility?pubkey=' + validNpubHex)
         .expect(500)
         .end(function (err, res) {
-          sinon.restore();
+          vi.restoreAllMocks();
           if (err) return done(err);
           expect(res.body.error).toBe('Internal server error');
           return done();

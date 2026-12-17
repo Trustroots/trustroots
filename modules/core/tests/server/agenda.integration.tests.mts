@@ -1,10 +1,9 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { Agenda, Job as AgendaJob } from 'agenda';
 import { MongoBackend } from '@agendajs/mongo-backend';
 import express from 'express';
 import supertest from 'supertest';
 import { createExpressMiddleware } from 'agendash';
-import sinon from 'sinon';
 import {
   MongoClient,
   type Collection,
@@ -417,11 +416,11 @@ describe('Agenda integration tests', function () {
     });
     const dashboardAgenda = new Agenda({ backend });
     await dashboardAgenda.ready;
-    const disconnect = sinon.spy(backend, 'disconnect');
+    const disconnect = vi.spyOn(backend, 'disconnect');
 
     await shutdownDashboard(dashboardAgenda, backend);
 
-    expect(disconnect.calledOnce).toBe(true);
+    expect(disconnect).toHaveBeenCalledTimes(1);
   });
 
   it('persists and executes an immediate job', async function () {

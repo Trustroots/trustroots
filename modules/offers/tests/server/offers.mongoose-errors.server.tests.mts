@@ -1,9 +1,9 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 /**
  * Offers controller behaviour when the underlying Mongoose calls reject.
  */
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 
 import offersController from './../../server/controllers/offers.server.controller.mts';
 
@@ -13,12 +13,12 @@ const Offer =
   >('Offer');
 
 describe('Offers controller mongoose error handling', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   describe('removeAllByUserId', () => {
     it('passes the error to the callback when deleteMany rejects', done => {
       const failure = new Error('delete failed');
-      sinon.stub(Offer, 'deleteMany').rejects(failure);
+      stubMethod(Offer, 'deleteMany').mockRejectedValue(failure);
 
       offersController.removeAllByUserId(
         new mongoose.Types.ObjectId(),
@@ -30,12 +30,14 @@ describe('Offers controller mongoose error handling', () => {
     });
 
     it('does not throw without a callback when deleteMany rejects', async () => {
-      const stub = sinon.stub(Offer, 'deleteMany').rejects(new Error('fail'));
+      const stub = stubMethod(Offer, 'deleteMany').mockRejectedValue(
+        new Error('fail'),
+      );
 
       offersController.removeAllByUserId(new mongoose.Types.ObjectId());
       await new Promise(resolve => setImmediate(resolve));
 
-      expect(stub.calledOnce).toBe(true);
+      expect(stub).toHaveBeenCalledTimes(1);
     });
   });
 });

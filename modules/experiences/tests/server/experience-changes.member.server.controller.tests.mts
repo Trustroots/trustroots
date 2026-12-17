@@ -1,4 +1,5 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import type {
   ExperienceDocument,
   ExperienceModel,
@@ -7,7 +8,6 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import memberChanges from '../../server/controllers/experience-changes.server.controller.mts';
@@ -132,7 +132,7 @@ describe('Experience member change controller', () => {
   });
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
 
@@ -242,7 +242,7 @@ describe('Experience member change controller', () => {
 
     it('forwards unexpected failures to next', async () => {
       const failure = new Error('db down');
-      sinon.stub(Experience, 'findById').throws(failure);
+      stubMethod(Experience, 'findById').mockThrow(failure);
       const out = await call(memberChanges.readAccess, author);
       expect(out.error!).toBe(failure);
     });
@@ -353,7 +353,7 @@ describe('Experience member change controller', () => {
 
     it('forwards unexpected failures to next', async () => {
       const failure = new Error('db down');
-      sinon.stub(Experience, 'findById').throws(failure);
+      stubMethod(Experience, 'findById').mockThrow(failure);
       const out = await call(memberChanges.readMine, author);
       expect(out.error!).toBe(failure);
     });
@@ -621,7 +621,9 @@ describe('Experience member change controller', () => {
         { code: 11000 },
         Object.assign(() => undefined, { code: 11000 }),
       ]) {
-        sinon.stub(ExperienceChangeRequest, 'create').rejects(rejection);
+        stubMethod(ExperienceChangeRequest, 'create').mockRejectedValue(
+          rejection,
+        );
         const out = await call(memberChanges.submit, author, {
           body: { kind: 'remove' },
         });
@@ -629,32 +631,32 @@ describe('Experience member change controller', () => {
         expect(out.body!).toEqual({
           message: 'An Experience change is already pending.',
         });
-        sinon.restore();
+        vi.restoreAllMocks();
       }
     });
 
     it('forwards other rejections to next', async () => {
       await link(author);
       for (const rejection of [{ code: 1 }, 'plain', 11000]) {
-        sinon
-          .stub(ExperienceChangeRequest, 'create')
-          .callsFake(() => Promise.reject(rejection));
+        stubMethod(ExperienceChangeRequest, 'create').mockImplementation(() =>
+          Promise.reject(rejection),
+        );
         const out = await call(memberChanges.submit, author, {
           body: { kind: 'remove' },
         });
         expect(out.nextCalled).toBe(true);
         expect(out.error).toBe(rejection);
         expect(out.status).toBeUndefined();
-        sinon.restore();
+        vi.restoreAllMocks();
       }
     });
 
     it('names the rejected value when it is nullish', async () => {
       await link(author);
       for (const rejection of [null, undefined]) {
-        sinon
-          .stub(ExperienceChangeRequest, 'create')
-          .callsFake(() => Promise.reject(rejection));
+        stubMethod(ExperienceChangeRequest, 'create').mockImplementation(() =>
+          Promise.reject(rejection),
+        );
         let thrown: unknown;
         try {
           await call(memberChanges.submit, author, {
@@ -666,7 +668,7 @@ describe('Experience member change controller', () => {
         expect((thrown as Error).message).toBe(
           `Cannot read properties of ${rejection} (reading 'code')`,
         );
-        sinon.restore();
+        vi.restoreAllMocks();
       }
     });
   });

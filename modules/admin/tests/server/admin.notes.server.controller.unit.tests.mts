@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import adminNotes from './../../server/controllers/admin.notes.server.controller.mts';
 import errorService from './../../../core/server/services/error.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -65,7 +65,7 @@ function mockResponse(): MockResponse {
 
 describe('Admin notes controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
@@ -148,7 +148,9 @@ describe('Admin notes controller unit tests', () => {
       const users = await utils.saveUsers(utils.generateUsers(2));
       const admin = users[0];
       const target = users[1];
-      sinon.stub(AdminNote.prototype, 'save').rejects(new Error('save failed'));
+      stubMethod(AdminNote.prototype, 'save').mockRejectedValue(
+        new Error('save failed'),
+      );
 
       const res = mockResponse();
       await adminNotes.addNote(
@@ -211,9 +213,9 @@ describe('Admin notes controller unit tests', () => {
         populate: () => nullQuery,
         exec: () => Promise.resolve(null),
       };
-      sinon
-        .stub(AdminNote, 'find')
-        .returns(nullQuery as unknown as ReturnType<typeof AdminNote.find>);
+      stubMethod(AdminNote, 'find').mockReturnValue(
+        nullQuery as unknown as ReturnType<typeof AdminNote.find>,
+      );
 
       const res = mockResponse();
       adminNotes.getNotes(
@@ -231,9 +233,9 @@ describe('Admin notes controller unit tests', () => {
         populate: () => errorQuery,
         exec: () => Promise.reject(new Error('lookup failed')),
       };
-      sinon
-        .stub(AdminNote, 'find')
-        .returns(errorQuery as unknown as ReturnType<typeof AdminNote.find>);
+      stubMethod(AdminNote, 'find').mockReturnValue(
+        errorQuery as unknown as ReturnType<typeof AdminNote.find>,
+      );
 
       const res = mockResponse();
       adminNotes.getNotes(

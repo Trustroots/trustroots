@@ -1,9 +1,13 @@
-import { expect } from 'vitest';
+import { expect, type Mock } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import statisticsController from './../../../server/controllers/statistics.server.controller.mts';
 // test whether the daily statistics job reaches influxdb via Stats api
 
 import influx from 'influx';
-import sinon from 'sinon';
 import winston from 'winston';
 
 import config from './../../../../../config/config.mts';
@@ -41,32 +45,33 @@ type StatisticsController = {
     callback: (error: Error | null, count?: number) => void,
   ): void;
 };
-let writeMeasurementStub: import('sinon').SinonStub<
-  Parameters<typeof influx.InfluxDB.prototype.writeMeasurement>,
-  ReturnType<typeof influx.InfluxDB.prototype.writeMeasurement>
+let writeMeasurementStub: Mock<
+  (
+    ...args: Parameters<typeof influx.InfluxDB.prototype.writeMeasurement>
+  ) => ReturnType<typeof influx.InfluxDB.prototype.writeMeasurement>
 >;
 
 describe('Daily Statistics Job - Unit Test', function () {
   afterEach(function () {
     // restore the stubbed services
-    sinon.restore();
+    restoreMocks();
   });
 
   // stub the influx endpoint
   beforeEach(function () {
     // stub the influx endpoint(s)
-    writeMeasurementStub = sinon.stub(
+    writeMeasurementStub = stubMethod(
       influx.InfluxDB.prototype,
       'writeMeasurement',
     );
 
     // and writeMeasurement returns a Promise
-    writeMeasurementStub.callsFake(
+    writeMeasurementStub.mockImplementation(
       () => new Promise<void>(resolve => process.nextTick(resolve)),
     );
 
     // provide config options for influxdb
-    sinon.stub(config.influxdb, 'options').value({
+    overrideProperty(config.influxdb, 'options', {
       host: 'localhost',
       port: 8086,
       protocol: 'http',
@@ -87,15 +92,14 @@ describe('Daily Statistics Job - Unit Test', function () {
 
     beforeEach(function () {
       // stub enable influx in config
-      sinon.stub(config.influxdb, 'enabled').value(true);
+      overrideProperty(config.influxdb, 'enabled', true);
     });
 
     it('continues when fetching the user count fails', function (done) {
-      sinon
-        .stub(statistics, 'getUsersCount')
-        .callsFake((cb: Parameters<StatisticsController['getUsersCount']>[0]) =>
+      stubMethod(statistics, 'getUsersCount').mockImplementation(
+        (cb: Parameters<StatisticsController['getUsersCount']>[0]) =>
           cb(new Error('db down')),
-        );
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -104,12 +108,10 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when fetching host offer counts fails', function (done) {
-      sinon
-        .stub(statistics, 'getHostOffersCount')
-        .callsFake(
-          (cb: Parameters<StatisticsController['getHostOffersCount']>[0]) =>
-            cb(new Error('offers db down')),
-        );
+      stubMethod(statistics, 'getHostOffersCount').mockImplementation(
+        (cb: Parameters<StatisticsController['getHostOffersCount']>[0]) =>
+          cb(new Error('offers db down')),
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -118,12 +120,10 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when fetching meet offer count fails', function (done) {
-      sinon
-        .stub(statistics, 'getMeetOffersCount')
-        .callsFake(
-          (cb: Parameters<StatisticsController['getMeetOffersCount']>[0]) =>
-            cb(new Error('meet db down')),
-        );
+      stubMethod(statistics, 'getMeetOffersCount').mockImplementation(
+        (cb: Parameters<StatisticsController['getMeetOffersCount']>[0]) =>
+          cb(new Error('meet db down')),
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -132,14 +132,12 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when fetching spoken language counts fails', function (done) {
-      sinon
-        .stub(statistics, 'getUserLanguagesCount')
-        .callsFake(
-          (
-            limit: number,
-            cb: Parameters<StatisticsController['getUserLanguagesCount']>[1],
-          ) => cb(new Error('languages db down')),
-        );
+      stubMethod(statistics, 'getUserLanguagesCount').mockImplementation(
+        (
+          limit: number,
+          cb: Parameters<StatisticsController['getUserLanguagesCount']>[1],
+        ) => cb(new Error('languages db down')),
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -148,23 +146,20 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('writes language statistics when spoken language counts are available', function (done) {
-      sinon
-        .stub(statistics, 'getUserLanguagesCount')
-        .callsFake(
-          (
-            limit: number,
-            cb: Parameters<StatisticsController['getUserLanguagesCount']>[1],
-          ) =>
-            cb(null, [
-              { _id: 'en', count: 3 },
-              { _id: 'fi', count: 1 },
-            ]),
-        );
-      sinon
-        .stub(statistics, 'getUsersCount')
-        .callsFake((cb: Parameters<StatisticsController['getUsersCount']>[0]) =>
+      stubMethod(statistics, 'getUserLanguagesCount').mockImplementation(
+        (
+          limit: number,
+          cb: Parameters<StatisticsController['getUserLanguagesCount']>[1],
+        ) =>
+          cb(null, [
+            { _id: 'en', count: 3 },
+            { _id: 'fi', count: 1 },
+          ]),
+      );
+      stubMethod(statistics, 'getUsersCount').mockImplementation(
+        (cb: Parameters<StatisticsController['getUsersCount']>[0]) =>
           cb(null, 4),
-        );
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -173,14 +168,12 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when collecting last-seen statistics fails', function (done) {
-      sinon
-        .stub(statistics, 'getLastSeenStatistic')
-        .callsFake(
-          (
-            since: unknown,
-            cb: Parameters<StatisticsController['getLastSeenStatistic']>[1],
-          ) => cb(new Error('last seen db down')),
-        );
+      stubMethod(statistics, 'getLastSeenStatistic').mockImplementation(
+        (
+          since: unknown,
+          cb: Parameters<StatisticsController['getLastSeenStatistic']>[1],
+        ) => cb(new Error('last seen db down')),
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -208,11 +201,10 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when writing to influx fails with a general error', function (done) {
-      sinon
-        .stub(statsService, 'deliver')
-        .callsFake((statObject: StatObject, cb: (error?: unknown) => void) =>
+      stubMethod(statsService, 'deliver').mockImplementation(
+        (statObject: StatObject, cb: (error?: unknown) => void) =>
           cb(new Error('influx unavailable')),
-        );
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -221,14 +213,13 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when writing to influx fails with an influx-specific error', function (done) {
-      sinon
-        .stub(statsService, 'deliver')
-        .callsFake((statObject: StatObject, cb: (error?: unknown) => void) =>
+      stubMethod(statsService, 'deliver').mockImplementation(
+        (statObject: StatObject, cb: (error?: unknown) => void) =>
           cb({
             message: 'Writing to Influx service failed.',
             errors: { influx: new Error('influx write failed') },
           }),
-        );
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -237,13 +228,12 @@ describe('Daily Statistics Job - Unit Test', function () {
     });
 
     it('continues when an influx-specific error lacks nested details', function (done) {
-      sinon
-        .stub(statsService, 'deliver')
-        .callsFake((statObject: StatObject, cb: (error?: unknown) => void) =>
+      stubMethod(statsService, 'deliver').mockImplementation(
+        (statObject: StatObject, cb: (error?: unknown) => void) =>
           cb({
             message: 'Writing to Influx service failed.',
           }),
-        );
+      );
 
       statsJob(null, function (e) {
         if (e) return done(e);
@@ -259,11 +249,11 @@ describe('Daily Statistics Job - Unit Test', function () {
           // test influx endpoint
 
           // Called once per each remaining daily stat write
-          sinon.assert.callCount(writeMeasurementStub, 16);
+          expect(writeMeasurementStub).toHaveBeenCalledTimes(16);
 
           // Member count stat point
-          const memberMeasurement = writeMeasurementStub.getCall(0).args[0];
-          const memberPoints = writeMeasurementStub.getCall(0).args[1];
+          const memberMeasurement = writeMeasurementStub.mock.calls[0][0];
+          const memberPoints = writeMeasurementStub.mock.calls[0][1];
           const memberPoint = memberPoints[0];
           expect(memberPoints.length).toEqual(1);
           expect(memberMeasurement).toEqual('members');
@@ -289,20 +279,20 @@ describe('Daily Statistics Job - Unit Test', function () {
       unknown
     >;
     let delivered: Delivered[];
-    let logStub: import('sinon').SinonStub;
+    let logStub: Mock;
     let lastSeenSince: unknown[];
 
     function coded(code: string): Error {
       return Object.assign(new Error('boom'), { code });
     }
 
-    let statisticStubs: Record<string, import('sinon').SinonStub>;
+    let statisticStubs: Record<string, Mock>;
 
     function stubStatistic(name: string, fake: (...args: never[]) => void) {
       if (!statisticStubs[name]) {
-        statisticStubs[name] = sinon.stub(statistics, name);
+        statisticStubs[name] = stubMethod(statistics, name);
       }
-      statisticStubs[name].callsFake(fake);
+      statisticStubs[name].mockImplementation(fake);
     }
 
     function runJob(): Promise<unknown[]> {
@@ -311,19 +301,17 @@ describe('Daily Statistics Job - Unit Test', function () {
       });
     }
 
-    function stubDeliver(
-      fail?: (statObject: Delivered) => unknown,
-    ): import('sinon').SinonStub {
-      return sinon
-        .stub(statsService, 'deliver')
-        .callsFake((statObject: StatObject, cb: (error?: unknown) => void) => {
+    function stubDeliver(fail?: (statObject: Delivered) => unknown): Mock {
+      return stubMethod(statsService, 'deliver').mockImplementation(
+        (statObject: StatObject, cb: (error?: unknown) => void) => {
           delivered.push(statObject as unknown as Delivered);
           cb(fail ? fail(statObject as unknown as Delivered) : undefined);
-        });
+        },
+      );
     }
 
     function logged(): unknown[][] {
-      return logStub.getCalls().map(call => call.args);
+      return logStub.mock.calls;
     }
 
     function namespaces(): string[] {
@@ -334,7 +322,7 @@ describe('Daily Statistics Job - Unit Test', function () {
       delivered = [];
       lastSeenSince = [];
       statisticStubs = {};
-      logStub = sinon.stub(winston, 'log');
+      logStub = stubMethod(winston, 'log');
       stubStatistic('getUsersCount', (cb: (e: null, n: number) => void) =>
         cb(null, 200),
       );

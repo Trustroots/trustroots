@@ -1,8 +1,8 @@
-import { expect } from 'vitest';
+import { expect, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import config from '../../../../config/config.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import * as connectionHistoryBackfill from '../../server/services/connection-history-backfill.server.service.mts';
@@ -950,14 +950,16 @@ describe('User Model Unit Tests:', function () {
         import('../../server/models/user.server.types.mts').UserServerRecord
       >;
       const updateOne = User.updateOne.bind(User);
-      const interceptedUpdate = sinon.stub(User, 'updateOne');
-      interceptedUpdate.callsFake(
+      const interceptedUpdate = stubMethod(User, 'updateOne');
+      interceptedUpdate.mockImplementation(
         (...args) =>
           ({
             exec: async () => {
               concurrent.extSitesBW = 'new-member';
               await concurrent.save();
-              return updateOne(...args).exec();
+              return updateOne(
+                ...(args as Parameters<typeof updateOne>),
+              ).exec();
             },
           }) as never,
       );
@@ -967,7 +969,7 @@ describe('User Model Unit Tests:', function () {
           await connectionHistoryBackfill.backfillConnectionHistory(model),
         ).toBe(0);
       } finally {
-        interceptedUpdate.restore();
+        interceptedUpdate.mockRestore();
       }
 
       const saved = await User.findById(member._id)
@@ -1033,14 +1035,10 @@ describe('User Model Unit Tests:', function () {
         password: legacyPassword,
         salt: legacySalt.toString('base64'),
       });
-      const update = sinon.stub(
-        User,
-        'updateOne',
-      ) as unknown as import('sinon').SinonStub<
-        Parameters<UserUpdateOne>,
-        ReturnType<UserUpdateOne>
+      const update = stubMethod(User, 'updateOne') as unknown as Mock<
+        (...args: Parameters<UserUpdateOne>) => ReturnType<UserUpdateOne>
       >;
-      update.callsFake((filter, changes) => {
+      update.mockImplementation((filter, changes) => {
         if (!filter || !changes || '$set' in changes === false) {
           throw new Error('Expected a password upgrade update');
         }
@@ -1067,9 +1065,9 @@ describe('User Model Unit Tests:', function () {
         expect(await candidate.authenticate('legacy-password')).toBe(true);
         expect(present(candidate.password)).toMatch(/^\$scrypt\$v=1\$/);
         expect(candidate.salt).toBeUndefined();
-        expect(update.calledOnce).toBe(true);
+        expect(update).toHaveBeenCalledTimes(1);
       } finally {
-        update.restore();
+        update.mockRestore();
       }
     });
     it('rejects a legacy login when a concurrent password reset wins the CAS', async function () {
@@ -1083,7 +1081,7 @@ describe('User Model Unit Tests:', function () {
         salt: legacySalt.toString('base64'),
       });
       const resetHash = await User.hashPassword('other-password');
-      const update = sinon.stub(User, 'updateOne').returns({
+      const update = stubMethod(User, 'updateOne').mockReturnValue({
         exec: async () => ({
           acknowledged: true,
           matchedCount: 0,
@@ -1092,7 +1090,7 @@ describe('User Model Unit Tests:', function () {
           upsertedId: null,
         }),
       } as unknown as ReturnType<typeof User.updateOne>);
-      const findById = sinon.stub(User, 'findById').returns({
+      const findById = stubMethod(User, 'findById').mockReturnValue({
         select() {
           return this;
         },
@@ -1105,11 +1103,11 @@ describe('User Model Unit Tests:', function () {
         expect(await candidate.authenticate('legacy-password')).toBe(false);
         expect(present(candidate.password)).toBe(legacyPassword);
         expect(candidate.salt).toBe(legacySalt.toString('base64'));
-        expect(update.calledOnce).toBe(true);
-        expect(findById.calledOnce).toBe(true);
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(findById).toHaveBeenCalledTimes(1);
       } finally {
-        update.restore();
-        findById.restore();
+        update.mockRestore();
+        findById.mockRestore();
       }
     });
     it('accepts a legacy login when a concurrent upgrade already stored scrypt', async function () {
@@ -1123,7 +1121,7 @@ describe('User Model Unit Tests:', function () {
         salt: legacySalt.toString('base64'),
       });
       const upgraded = await User.hashPassword('legacy-password');
-      const update = sinon.stub(User, 'updateOne').returns({
+      const update = stubMethod(User, 'updateOne').mockReturnValue({
         exec: async () => ({
           acknowledged: true,
           matchedCount: 0,
@@ -1132,7 +1130,7 @@ describe('User Model Unit Tests:', function () {
           upsertedId: null,
         }),
       } as unknown as ReturnType<typeof User.updateOne>);
-      const findById = sinon.stub(User, 'findById').returns({
+      const findById = stubMethod(User, 'findById').mockReturnValue({
         select() {
           return this;
         },
@@ -1145,11 +1143,11 @@ describe('User Model Unit Tests:', function () {
         expect(await candidate.authenticate('legacy-password')).toBe(true);
         expect(present(candidate.password)).toBe(upgraded);
         expect(candidate.salt).toBeUndefined();
-        expect(update.calledOnce).toBe(true);
-        expect(findById.calledOnce).toBe(true);
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(findById).toHaveBeenCalledTimes(1);
       } finally {
-        update.restore();
-        findById.restore();
+        update.mockRestore();
+        findById.mockRestore();
       }
     });
   });

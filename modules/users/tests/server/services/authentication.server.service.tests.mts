@@ -1,16 +1,21 @@
 import { expect } from 'vitest';
-import sinon from 'sinon';
+import {
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import config from './../../../../../config/config.mts';
 import authenticationService from './../../../server/services/authentication.server.service.mts';
 
 describe('Service: authentication', function () {
   beforeEach(function () {
-    sinon
-      .stub(config, 'illegalStrings')
-      .value(['trustroots', 'trust', 'roots']);
+    overrideProperty(config, 'illegalStrings', [
+      'trustroots',
+      'trust',
+      'roots',
+    ]);
   });
   afterEach(function () {
-    sinon.restore();
+    restoreMocks();
   });
   describe('generateEmailToken', function () {
     it('generates a hex token from salt and email', function () {

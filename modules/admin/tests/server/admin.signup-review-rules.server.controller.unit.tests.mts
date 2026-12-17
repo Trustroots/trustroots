@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import * as controller from '../../server/controllers/admin.signup-review-rules.server.controller.mts';
 import { strict as assert } from 'node:assert';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -31,7 +31,7 @@ function response(): TestResponse {
 const SignupReviewRules = mongoose.model('SignupReviewRules');
 
 describe('Admin signup review rules controller unit tests', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   it('rejects direct unauthorised requests to list and save rules', async () => {
     const listResponse = response();
@@ -43,7 +43,7 @@ describe('Admin signup review rules controller unit tests', () => {
   });
 
   it('reports a read failure', async () => {
-    sinon.stub(SignupReviewRules, 'findById').returns({
+    stubMethod(SignupReviewRules, 'findById').mockReturnValue({
       lean: () => Promise.reject(new Error('storage unavailable')),
     } as unknown as ReturnType<typeof SignupReviewRules.findById>);
     const res = response();
@@ -59,9 +59,11 @@ describe('Admin signup review rules controller unit tests', () => {
 
   it('handles unique-key races and unexpected update failures', async () => {
     const AuditLog = mongoose.model('AuditLog');
-    sinon.stub(AuditLog.prototype, 'save').resolves({});
+    stubMethod(AuditLog.prototype, 'save').mockResolvedValue({});
     const duplicate = Object.assign(new Error('duplicate'), { code: 11000 });
-    sinon.stub(SignupReviewRules, 'findOneAndUpdate').rejects(duplicate);
+    stubMethod(SignupReviewRules, 'findOneAndUpdate').mockRejectedValue(
+      duplicate,
+    );
     const duplicateResponse = response();
     await controller.save(
       {
@@ -72,11 +74,11 @@ describe('Admin signup review rules controller unit tests', () => {
     );
     expect(duplicateResponse.statusCode).toBe(409);
 
-    sinon.restore();
-    sinon.stub(AuditLog.prototype, 'save').resolves({});
-    sinon
-      .stub(SignupReviewRules, 'findOneAndUpdate')
-      .rejects(new Error('database unavailable'));
+    vi.restoreAllMocks();
+    stubMethod(AuditLog.prototype, 'save').mockResolvedValue({});
+    stubMethod(SignupReviewRules, 'findOneAndUpdate').mockRejectedValue(
+      new Error('database unavailable'),
+    );
     const failedResponse = response();
     await controller.save(
       {
@@ -108,7 +110,7 @@ describe('Admin signup review rules controller with stored rules', () => {
   };
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
 
@@ -132,7 +134,7 @@ describe('Admin signup review rules controller with stored rules', () => {
         body: { message: 'Administrator access required.' },
       });
     }
-    sinon.stub(SignupReviewRules, 'findById').returns({
+    stubMethod(SignupReviewRules, 'findById').mockReturnValue({
       lean: () => Promise.reject(new Error('storage unavailable')),
     } as unknown as ReturnType<typeof SignupReviewRules.findById>);
     assert.deepEqual(await call('list'), {
@@ -171,11 +173,11 @@ describe('Admin signup review rules controller with stored rules', () => {
   });
 
   it('does not recreate rules removed after they were read', async () => {
-    sinon.stub(SignupReviewRules, 'findById').returns({
+    stubMethod(SignupReviewRules, 'findById').mockReturnValue({
       lean: () => Promise.resolve({ _id: 'signup-review', revision: 1, rules }),
     } as unknown as ReturnType<typeof SignupReviewRules.findById>);
     assert.deepEqual(await call('save', { revision: 1, rules }), changed);
-    sinon.restore();
+    vi.restoreAllMocks();
     assert.equal(await SignupReviewRules.countDocuments(), 0);
   });
 
@@ -187,11 +189,11 @@ describe('Admin signup review rules controller with stored rules', () => {
       ['unavailable', saveFailed],
       [null, saveFailed],
     ] as const) {
-      sinon
-        .stub(SignupReviewRules, 'findOneAndUpdate')
-        .callsFake(() => Promise.reject(failure) as never);
+      stubMethod(SignupReviewRules, 'findOneAndUpdate').mockImplementation(
+        () => Promise.reject(failure) as never,
+      );
       assert.deepEqual(await call('save', { revision: 0, rules }), expected);
-      sinon.restore();
+      vi.restoreAllMocks();
     }
   });
 });

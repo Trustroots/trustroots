@@ -1,9 +1,9 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import { once } from 'node:events';
 import request from 'supertest';
 import { addMinutes } from 'date-fns';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import winston from 'winston';
 import push from '../../../users/server/services/unified-push.server.service.mts';
 import { webPush } from '../../../users/server/services/web-push.server.transport.mts';
@@ -111,7 +111,7 @@ describe('Message CRUD tests', function () {
     });
 
     afterEach(function () {
-      sinon.restore();
+      vi.restoreAllMocks();
     });
 
     it('persists a due-now push job for a saved message and delivers it to the recipient', async function () {
@@ -126,9 +126,11 @@ describe('Message CRUD tests', function () {
         nextRunAt: Date;
         data: { messageId: string };
       }>('agendaJobs');
-      const sent = sinon.stub(webPush, 'sendNotification').resolves();
+      const sent = stubMethod(webPush, 'sendNotification').mockResolvedValue(
+        undefined,
+      );
       // Run the real push processor without starting unrelated recurring jobs.
-      sinon.stub(agenda, 'every').resolves();
+      stubMethod(agenda, 'every').mockResolvedValue(undefined);
       await User.updateOne({ _id: userToId }, { blocked: null });
       await push.register(userFromId, {
         ...registration,
@@ -147,16 +149,16 @@ describe('Message CRUD tests', function () {
         throw new Error('The message route did not persist a push job.');
       try {
         expect(job.nextRunAt.getTime()).to.be.within(before, Date.now());
-        expect(sent.called).toBe(false);
+        expect(sent).not.toHaveBeenCalled();
         await Promise.all([
           once(agenda, `success:${messagePushJobName}`, {
             signal: AbortSignal.timeout(6_000),
           }),
           worker.start({ maxAttempts: 3, retryDelaySeconds: 3 }),
         ]);
-        expect(sent.calledOnce).toBe(true);
-        expect(sent.firstCall.args[0].endpoint).toBe(registration.endpoint);
-        expect(sent.firstCall.args[1]).toBe(
+        expect(sent).toHaveBeenCalledTimes(1);
+        expect(sent.mock.calls[0][0].endpoint).toBe(registration.endpoint);
+        expect(sent.mock.calls[0][1]).toBe(
           JSON.stringify({ senderId: String(userFromId) }),
         );
       } finally {
@@ -170,20 +172,22 @@ describe('Message CRUD tests', function () {
     it('keeps a saved message available when push scheduling fails', async function () {
       const { default: agenda } =
         await import('../../../../config/lib/agenda.mts');
-      const schedule = sinon
-        .stub(agenda, 'schedule')
-        .rejects(new Error('Agenda unavailable'));
-      const log = sinon.stub(winston.Logger.prototype, 'log');
+      const schedule = stubMethod(agenda, 'schedule').mockRejectedValue(
+        new Error('Agenda unavailable'),
+      );
+      const log = stubMethod(winston.Logger.prototype, 'log');
 
       const response = await agent
         .post('/api/messages')
         .send(message)
         .expect(200);
-      expect(schedule.calledOnce).toBe(true);
+      expect(schedule).toHaveBeenCalledTimes(1);
       const saved = await Message.findById(String(response.body._id));
       expect(saved?.content).toBe(message.content);
       const warning = 'Could not queue Android message notification.';
-      const entry = log.getCalls().find(call => call.args[1] === warning);
+      const entry = log.mock.calls
+        .map(args => ({ args }))
+        .find(call => call.args[1] === warning);
       expect(entry?.args).toEqual([
         'error',
         warning,
@@ -194,21 +198,21 @@ describe('Message CRUD tests', function () {
     it('skips scheduling for members without a registration', async function () {
       const { default: agenda } =
         await import('../../../../config/lib/agenda.mts');
-      const schedule = sinon.spy(agenda, 'schedule');
+      const schedule = vi.spyOn(agenda, 'schedule');
       await push.unregister(userToId, registration.endpoint);
       await push.register(userFromId, registration);
       await agent.post('/api/messages').send(message).expect(200);
-      expect(schedule.called).toBe(false);
+      expect(schedule).not.toHaveBeenCalled();
     });
 
     it('skips scheduling when an admin writes to a restricted recipient', async function () {
       const { default: agenda } =
         await import('../../../../config/lib/agenda.mts');
-      const schedule = sinon.spy(agenda, 'schedule');
+      const schedule = vi.spyOn(agenda, 'schedule');
       await User.updateOne({ _id: userFromId }, { roles: ['user', 'admin'] });
       await User.updateOne({ _id: userToId }, { roles: ['user', 'shadowban'] });
       await agent.post('/api/messages').send(message).expect(200);
-      expect(schedule.called).toBe(false);
+      expect(schedule).not.toHaveBeenCalled();
     });
   });
 
@@ -1434,14 +1438,14 @@ describe('Message CRUD tests', function () {
       .sort();
     const pair = { firstMember, secondMember };
 
-    const update = sinon
-      .stub(Relationship, 'updateOne')
-      .throws(new Error('Write unavailable'));
+    const update = stubMethod(Relationship, 'updateOne').mockThrow(
+      new Error('Write unavailable'),
+    );
     try {
       await confirmMeeting().expect(500);
       expect(await Relationship.countDocuments(pair)).toBe(0);
     } finally {
-      update.restore();
+      update.mockRestore();
     }
 
     const confirmSuccessfully = () =>

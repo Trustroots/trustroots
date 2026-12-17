@@ -1,7 +1,7 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mockModule from '../../../../testutils/server/mock-module.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import * as testutils from '../../../../testutils/server/server.testutil.mts';
 import errorService from '../../../core/server/services/error.server.service.mts';
@@ -142,36 +142,42 @@ interface LookupUserDouble {
   username?: string;
   save(callback: (error?: Error | null) => void): void;
 }
-type LegacyFindOneStub = import('sinon').SinonStub<
-  [
-    import('mongoose').QueryFilter<PasswordUserRecord>,
-    unknown,
-    (error: Error | null, user: LookupUserDouble | null) => void,
-  ],
-  void
+type LegacyFindOneStub = Mock<
+  (
+    ...args: [
+      import('mongoose').QueryFilter<PasswordUserRecord>,
+      unknown,
+      (error: Error | null, user: LookupUserDouble | null) => void,
+    ]
+  ) => void
 >;
 function stubLegacyFindOne(): LegacyFindOneStub {
-  return sinon.stub(User, 'findOne') as unknown as LegacyFindOneStub;
+  return stubMethod(User, 'findOne') as unknown as LegacyFindOneStub;
 }
-type FailedUpdateStub = import('sinon').SinonStub<
-  [
-    unknown,
-    unknown,
-    unknown,
-    (error: Error | null, user?: PasswordUserDocument | null) => void,
-  ],
-  void
+type FailedUpdateStub = Mock<
+  (
+    ...args: [
+      unknown,
+      unknown,
+      unknown,
+      (error: Error | null, user?: PasswordUserDocument | null) => void,
+    ]
+  ) => void
 >;
-type FailedLookupStub = import('sinon').SinonStub<
-  [unknown, (error: Error | null, user?: PasswordUserDocument | null) => void],
-  void
+type FailedLookupStub = Mock<
+  (
+    ...args: [
+      unknown,
+      (error: Error | null, user?: PasswordUserDocument | null) => void,
+    ]
+  ) => void
 >;
 
 describe('Password controller unit tests', () => {
   const jobs = testutils.catchJobs();
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     jobs.length = 0;
     await utils.clearDatabase();
   });
@@ -266,7 +272,7 @@ describe('Password controller unit tests', () => {
       const fakeUser: LookupUserDouble = {
         save: () => Promise.resolve(),
       };
-      stubLegacyFindOne().callsFake(() => Promise.resolve(fakeUser));
+      stubLegacyFindOne().mockImplementation(() => Promise.resolve(fakeUser));
       const res = deferredResponse();
 
       controller.forgot({ body: { username: 'known-member' } }, res);
@@ -301,7 +307,7 @@ describe('Password controller unit tests', () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       const userDoc = await findUser(saved._id);
 
-      stubLegacyFindOne().callsFake(() =>
+      stubLegacyFindOne().mockImplementation(() =>
         Promise.resolve({
           email: userDoc.email,
           username: userDoc.username,
@@ -451,8 +457,8 @@ describe('Password controller unit tests', () => {
       await userDoc.save();
 
       (
-        sinon.stub(User, 'findOneAndUpdate') as unknown as FailedUpdateStub
-      ).rejects(new Error('save failed'));
+        stubMethod(User, 'findOneAndUpdate') as unknown as FailedUpdateStub
+      ).mockRejectedValue(new Error('save failed'));
 
       const res = deferredResponse();
       controller.reset(
@@ -627,9 +633,9 @@ describe('Password controller unit tests', () => {
     it('uses error status and default message for password lookup failures', async () => {
       const controller = await loadPasswordController();
       const lookupError = Object.assign(new Error(''), { status: 418 });
-      (sinon.stub(User, 'findById') as unknown as FailedLookupStub).rejects(
-        lookupError,
-      );
+      (
+        stubMethod(User, 'findById') as unknown as FailedLookupStub
+      ).mockRejectedValue(lookupError);
 
       const res = deferredResponse();
       controller.changePassword(

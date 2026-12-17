@@ -1,4 +1,9 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import { addDays } from 'date-fns';
 import type {
   OfferDocument,
@@ -16,7 +21,6 @@ import type { OfferPayload, PlaceHostResult } from '../../shared/offer.js';
  */
 import mongoose from 'mongoose';
 
-import sinon from 'sinon';
 import winston from 'winston';
 
 import config from './../../../../config/config.mts';
@@ -132,7 +136,7 @@ describe('Offers controller unit tests', () => {
   });
 
   afterEach(() => {
-    sinon.restore();
+    restoreMocks();
     return utils.clearDatabase();
   });
 
@@ -254,7 +258,7 @@ describe('Offers controller unit tests', () => {
     });
 
     it('defaults meet offer expiry when max validity config is absent', async () => {
-      sinon.stub(config, 'limits').value({});
+      overrideProperty(config, 'limits', {});
       const controller = offersController;
 
       const { res } = await runHandler(res =>
@@ -306,14 +310,12 @@ describe('Offers controller unit tests', () => {
     });
 
     it('returns 400 when saving a new offer fails', async () => {
-      const saveOffer = sinon.stub(
-        Offer.prototype,
-        'save',
-      ) as unknown as import('sinon').SinonStub<
-        [(error?: Error | null) => void],
-        void
+      const saveOffer = stubMethod(Offer.prototype, 'save') as unknown as Mock<
+        (...args: [(error?: Error | null) => void]) => void
       >;
-      saveOffer.callsFake(() => Promise.reject(new Error('save failed')));
+      saveOffer.mockImplementation(() =>
+        Promise.reject(new Error('save failed')),
+      );
 
       const { res } = await runHandler(res =>
         offersController.create(
@@ -647,7 +649,9 @@ describe('Offers controller unit tests', () => {
       const offerReq = populatedOffer(
         await Offer.findById(offer._id).populate('user', '_id'),
       );
-      sinon.stub(Offer, 'findOneAndDelete').rejects(new Error('remove failed'));
+      stubMethod(Offer, 'findOneAndDelete').mockRejectedValue(
+        new Error('remove failed'),
+      );
 
       const { res } = await runHandler(res =>
         offersController.delete({ user: owner, offer: offerReq }, res),
@@ -723,8 +727,8 @@ describe('Offers controller unit tests', () => {
 
     it('returns 400 when the map query fails', async () => {
       const ownerDoc = required(await User.findById(owner._id));
-      const aggregate = sinon.stub(Offer, 'aggregate');
-      aggregate.returns({
+      const aggregate = stubMethod(Offer, 'aggregate');
+      aggregate.mockReturnValue({
         exec: () => Promise.reject(new Error('aggregate failed')),
       } as unknown as ReturnType<typeof aggregate>);
 
@@ -816,7 +820,7 @@ describe('Offers controller unit tests', () => {
         location: [16, 26],
         status: 'maybe',
       });
-      const aggregate = sinon.spy(Offer, 'aggregate');
+      const aggregate = vi.spyOn(Offer, 'aggregate');
       const search = async (blocked?: UserDocument['_id'][]) => {
         const { res } = await runHandler(res =>
           list(
@@ -835,7 +839,7 @@ describe('Offers controller unit tests', () => {
       };
 
       expect(await search()).toEqual([]);
-      const firstPipeline = aggregate.firstCall.args[0] as Array<{
+      const firstPipeline = aggregate.mock.calls[0][0] as Array<{
         $match?: Record<string, unknown>;
       }>;
       const connectionMatch = firstPipeline.find(
@@ -860,7 +864,7 @@ describe('Offers controller unit tests', () => {
         location: [16, 26],
         status: 'yes',
       });
-      const aggregate = sinon.spy(Offer, 'aggregate');
+      const aggregate = vi.spyOn(Offer, 'aggregate');
       const search = async (blocked?: UserDocument['_id'][]) => {
         const { res } = await runHandler(res =>
           list(
@@ -876,7 +880,7 @@ describe('Offers controller unit tests', () => {
       };
 
       expect(await search()).toMatchObject([{ _id: host._id }]);
-      const pipeline = aggregate.firstCall.args[0] as Array<{
+      const pipeline = aggregate.mock.calls[0][0] as Array<{
         $match?: Record<string, unknown>;
       }>;
       const blockedMatch = pipeline.find(
@@ -1089,7 +1093,7 @@ describe('Offers controller unit tests', () => {
           { userFrom: owner._id, userTo: shared._id, confirmed: true },
           { userFrom: shared._id, userTo: stranger._id, confirmed: true },
         ]);
-        const aggregate = sinon.spy(Offer, 'aggregate');
+        const aggregate = vi.spyOn(Offer, 'aggregate');
 
         const result = await search(
           { _id: owner._id, blocked: [shared._id] },
@@ -1098,7 +1102,7 @@ describe('Offers controller unit tests', () => {
 
         expect(result.statusCode).toBe(200);
         expect(result.features).toEqual([]);
-        const pipeline = required(aggregate.firstCall.args[0]);
+        const pipeline = required(aggregate.mock.calls[0][0]);
         expect(
           pipeline.filter(
             stage => '$match' in stage && 'user._id' in stage.$match,
@@ -1477,20 +1481,19 @@ describe('Offers controller unit tests', () => {
     });
 
     it('logs the failure when the map query fails', async () => {
-      const log = sinon.stub(winston, 'log');
-      sinon.stub(Offer, 'aggregate').returns({
+      const log = stubMethod(winston, 'log');
+      stubMethod(Offer, 'aggregate').mockReturnValue({
         exec: () => Promise.reject(new Error('aggregate failed')),
       } as unknown as ReturnType<typeof Offer.aggregate>);
 
       const { statusCode } = await search(owner);
 
       expect(statusCode).toBe(400);
-      sinon.assert.calledWithMatch(
-        log,
+      expect(log.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
         'error',
         'Querying for offers caused an error. #g28fb1',
-      );
-      expect((log.firstCall.args as unknown[])[2]).toHaveProperty('error');
+      ]);
+      expect((log.mock.calls[0] as unknown[])[2]).toHaveProperty('error');
     });
 
     it('respects showOnlyInMyCircles on offers', async () => {
@@ -1698,8 +1701,8 @@ describe('Offers controller unit tests', () => {
       );
       offerReq.user.member = [{ tribe: new mongoose.Types.ObjectId() }];
 
-      const populate = sinon.stub(User, 'populate');
-      populate.rejects(new Error('populate failed'));
+      const populate = stubMethod(User, 'populate');
+      populate.mockRejectedValue(new Error('populate failed'));
 
       const { res } = await runHandler(res =>
         offersController.getOffer({ user: owner, offer: offerReq }, res),
@@ -1750,8 +1753,8 @@ describe('Offers controller unit tests', () => {
     });
 
     it('does not look up tribes for an owner without memberships', async () => {
-      const populate = sinon.stub(User, 'populate');
-      populate.rejects(new Error('populate failed'));
+      const populate = stubMethod(User, 'populate');
+      populate.mockRejectedValue(new Error('populate failed'));
       const offerOf = (user: Record<string, unknown>) => ({
         _id: new mongoose.Types.ObjectId(),
         type: 'host',
@@ -1773,12 +1776,14 @@ describe('Offers controller unit tests', () => {
         );
         expect(res.statusCode).toBe(200);
       }
-      expect(populate.called).toBe(false);
+      expect(populate).not.toHaveBeenCalled();
     });
 
     it('logs and answers with the default message when the tribe lookup fails', async () => {
-      const log = sinon.stub(winston, 'log');
-      sinon.stub(User, 'populate').rejects(new Error('populate failed'));
+      const log = stubMethod(winston, 'log');
+      stubMethod(User, 'populate').mockRejectedValue(
+        new Error('populate failed'),
+      );
       const offer = await createOffer(owner._id);
       const offerReq = populatedOffer(
         await Offer.findById(offer._id).populate(
@@ -1796,12 +1801,11 @@ describe('Offers controller unit tests', () => {
       expect(res.body.message).toBe(
         'Snap! Something went wrong. If this keeps happening, please contact us.',
       );
-      sinon.assert.calledWithMatch(
-        log,
+      expect(log.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
         'error',
         'Failed to load offer. #g34gss',
-      );
-      expect((log.firstCall.args as unknown[])[2]).toHaveProperty('error');
+      ]);
+      expect((log.mock.calls[0] as unknown[])[2]).toHaveProperty('error');
     });
 
     it('returns an offer when tribe memberships are undefined', async () => {
@@ -1990,17 +1994,17 @@ describe('Offers controller unit tests', () => {
     });
 
     it('passes lookup errors to next', async () => {
-      const findOffers = sinon.stub(
-        Offer,
-        'find',
-      ) as unknown as import('sinon').SinonStub<
-        [
-          import('mongoose').QueryFilter<OfferRecord>,
-          (error: Error | null, offers?: OfferDocument[]) => void,
-        ],
-        void
+      const findOffers = stubMethod(Offer, 'find') as unknown as Mock<
+        (
+          ...args: [
+            import('mongoose').QueryFilter<OfferRecord>,
+            (error: Error | null, offers?: OfferDocument[]) => void,
+          ]
+        ) => void
       >;
-      findOffers.callsFake(() => Promise.reject(new Error('lookup failed')));
+      findOffers.mockImplementation(() =>
+        Promise.reject(new Error('lookup failed')),
+      );
 
       const { nextArg } = await runHandler((res, next) =>
         offersController.offersByUserId(
@@ -2048,12 +2052,8 @@ describe('Offers controller unit tests', () => {
     });
 
     it('responds with 404 when loading an offer errors', async () => {
-      const findOfferById = sinon.stub(
-        Offer,
-        'findById',
-      ) as unknown as import('sinon').SinonStub<
-        [string],
-        {
+      const findOfferById = stubMethod(Offer, 'findById') as unknown as Mock<
+        (...args: [string]) => {
           populate(): {
             exec(
               callback: (
@@ -2064,7 +2064,7 @@ describe('Offers controller unit tests', () => {
           };
         }
       >;
-      findOfferById.returns({
+      findOfferById.mockReturnValue({
         populate: () => ({
           exec: () => Promise.reject(new Error('lookup failed')),
         }),
@@ -2083,8 +2083,8 @@ describe('Offers controller unit tests', () => {
     });
 
     it('logs the failure when loading an offer errors', async () => {
-      const log = sinon.stub(winston, 'log');
-      sinon.stub(Offer, 'findById').returns({
+      const log = stubMethod(winston, 'log');
+      stubMethod(Offer, 'findById').mockReturnValue({
         populate: () => ({
           exec: () => Promise.reject(new Error('lookup failed')),
         }),
@@ -2099,12 +2099,11 @@ describe('Offers controller unit tests', () => {
         ),
       );
 
-      sinon.assert.calledWithMatch(
-        log,
+      expect(log.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
         'error',
         'Getting offer by id caused an error. #2kg3g3',
-      );
-      expect((log.firstCall.args as unknown[])[2]).toHaveProperty('error');
+      ]);
+      expect((log.mock.calls[0] as unknown[])[2]).toHaveProperty('error');
     });
 
     it('calls next and attaches the offer', async () => {
@@ -2147,7 +2146,9 @@ describe('Offers controller unit tests', () => {
     });
 
     it('passes a failed removal to the callback', async () => {
-      sinon.stub(Offer, 'deleteMany').rejects(new Error('remove failed'));
+      stubMethod(Offer, 'deleteMany').mockRejectedValue(
+        new Error('remove failed'),
+      );
 
       const error = await new Promise<Error | null | undefined>(resolve =>
         offersController.removeAllByUserId(owner._id, resolve),
@@ -2157,7 +2158,9 @@ describe('Offers controller unit tests', () => {
     });
 
     it('does not raise when a failed removal has no callback', async () => {
-      sinon.stub(Offer, 'deleteMany').rejects(new Error('remove failed'));
+      stubMethod(Offer, 'deleteMany').mockRejectedValue(
+        new Error('remove failed'),
+      );
       const unhandled: unknown[] = [];
       const onUnhandled = (reason: unknown) => unhandled.push(reason);
       process.on('unhandledRejection', onUnhandled);
@@ -2173,19 +2176,12 @@ describe('Offers controller unit tests', () => {
     });
 
     it('does not require a callback', done => {
-      const deleteOffers = sinon.stub(
-        Offer,
-        'deleteMany',
-      ) as unknown as import('sinon').SinonStub<
-        [
-          import('mongoose').QueryFilter<OfferRecord>,
-          (error?: Error | null) => void,
-        ],
-        void
-      >;
-      deleteOffers.resolves({ acknowledged: true, deletedCount: 0 });
+      const deleteOffers = stubMethod(Offer, 'deleteMany').mockResolvedValue({
+        acknowledged: true,
+        deletedCount: 0,
+      });
       offersController.removeAllByUserId(new mongoose.Types.ObjectId());
-      sinon.assert.calledOnce(deleteOffers);
+      expect(deleteOffers).toHaveBeenCalledTimes(1);
       done();
     });
   });

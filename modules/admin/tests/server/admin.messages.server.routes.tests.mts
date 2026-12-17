@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import sinon from 'sinon';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
@@ -246,16 +246,16 @@ describe('Admin Message CRUD tests', () => {
         content: 'Please ignore the earlier message.',
         requestId: '22222222222242228222222222222222',
       };
-      const bulkWrite = sinon
-        .stub(Thread, 'bulkWrite')
-        .rejects(new Error('Temporary thread write failure'));
+      const bulkWrite = stubMethod(Thread, 'bulkWrite').mockRejectedValue(
+        new Error('Temporary thread write failure'),
+      );
       try {
         await agent
           .post('/api/admin/messages/scammer-warning')
           .send(payload)
           .expect(400);
       } finally {
-        bulkWrite.restore();
+        bulkWrite.mockRestore();
       }
       const filter = {
         userFrom: userAdmin._id,
@@ -352,15 +352,13 @@ describe('Admin Message CRUD tests', () => {
       const barrier = new Promise<void>(resolve => {
         release = resolve;
       });
-      const bulkWrite = sinon
-        .stub(Thread, 'bulkWrite')
-        .callsFake(
-          async (writes: ThreadBulkOperations, options?: ThreadBulkOptions) => {
-            if (++waiting === retries) release();
-            await barrier;
-            return originalBulkWrite.call(Thread, writes, options);
-          },
-        );
+      const bulkWrite = stubMethod(Thread, 'bulkWrite').mockImplementation(
+        async (writes: ThreadBulkOperations, options?: ThreadBulkOptions) => {
+          if (++waiting === retries) release();
+          await barrier;
+          return originalBulkWrite.call(Thread, writes, options);
+        },
+      );
       try {
         await Promise.all(
           Array.from(
@@ -371,7 +369,7 @@ describe('Admin Message CRUD tests', () => {
           ),
         );
       } finally {
-        bulkWrite.restore();
+        bulkWrite.mockRestore();
       }
       expect(
         await Message.countDocuments({
@@ -383,19 +381,17 @@ describe('Admin Message CRUD tests', () => {
     it('repairs a thread after another warning request wins the insert race', async () => {
       await utils.signIn(credentialsAdmin, agent);
       const originalBulkWrite = Thread.bulkWrite;
-      const bulkWrite = sinon.stub(Thread, 'bulkWrite');
-      bulkWrite.onFirstCall().rejects(
+      const bulkWrite = stubMethod(Thread, 'bulkWrite');
+      bulkWrite.mockRejectedValueOnce(
         Object.assign(new Error('Concurrent insert'), {
           code: 11000,
         }),
       );
-      bulkWrite
-        .onSecondCall()
-        .callsFake(
-          (writes: ThreadBulkOperations, options?: ThreadBulkOptions) => {
-            return originalBulkWrite.call(Thread, writes, options);
-          },
-        );
+      bulkWrite.mockImplementationOnce(
+        (writes: ThreadBulkOperations, options?: ThreadBulkOptions) => {
+          return originalBulkWrite.call(Thread, writes, options);
+        },
+      );
       try {
         await agent
           .post('/api/admin/messages/scammer-warning')
@@ -405,10 +401,10 @@ describe('Admin Message CRUD tests', () => {
             requestId: '55555555555555555555555555555555',
           })
           .expect(200);
-        expect(bulkWrite.callCount).toBe(2);
+        expect(bulkWrite.mock.calls.length).toBe(2);
         expect(await Thread.countDocuments({})).toBe(1);
       } finally {
-        bulkWrite.restore();
+        bulkWrite.mockRestore();
       }
     });
     it('updates an existing reverse-direction thread and preserves a newer reply on retry', async () => {

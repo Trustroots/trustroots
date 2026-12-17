@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import config from '../../../../config/config.mts';
 import assert from 'node:assert/strict';
 import * as emailService from '../../server/services/support-email.server.service.mts';
@@ -8,7 +10,6 @@ import * as sendJob from '../../server/jobs/send-support-message.server.job.mts'
 import mongoose from 'mongoose';
 import { MongoClient } from 'mongodb';
 import agenda from '../../../../config/lib/agenda.mts';
-import sinon from 'sinon';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 
 const SupportRequest = mongoose.model('SupportRequest');
@@ -32,7 +33,7 @@ type StubbedAgenda = {
 function stubSupportJobs() {
   const jobs: Array<{ name: string; data: Record<string, unknown> }> = [];
   const agendaTestDouble = agenda as unknown as StubbedAgenda;
-  sinon.stub(agendaTestDouble, 'create').callsFake((name, data) => ({
+  stubMethod(agendaTestDouble, 'create').mockImplementation((name, data) => ({
     unique() {
       return this;
     },
@@ -45,7 +46,7 @@ function stubSupportJobs() {
 
 describe('Support email service', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox.enabled = false;
     config.mailer.options = originalMailerOptions;
   });
@@ -151,9 +152,9 @@ describe('Support email service', () => {
       attempts: 0,
       requestRevision: 0,
     });
-    sinon
-      .stub(SupportMessage, 'findOneAndUpdate')
-      .rejects(new Error('temporary database failure'));
+    stubMethod(SupportMessage, 'findOneAndUpdate').mockRejectedValue(
+      new Error('temporary database failure'),
+    );
     await new Promise<void>((resolve, reject) => {
       sendJob.sendSupportMessage(
         { attrs: { data: { messageId: String(message._id) } } } as never,
@@ -335,7 +336,7 @@ describe('Support email service', () => {
 
   it('leaves failed acknowledgement scheduling queued for recovery without duplicating it', async () => {
     config.supportInbox.enabled = true;
-    const schedule = sinon.stub(agenda, 'create').callsFake(
+    const schedule = stubMethod(agenda, 'create').mockImplementation(
       () =>
         ({
           save: async () => {
@@ -363,14 +364,14 @@ describe('Support email service', () => {
     assert.equal(first.deliveryState, 'queued');
     assert.equal(first.errorCode, 'queue_failed');
     assert.equal(first.idempotencyKey, `ack:${request._id}`);
-    assert.equal(schedule.callCount, 1);
+    assert.equal(schedule.mock.calls.length, 1);
 
     const repeated = await emailService.queueAcknowledgement(
       String(request._id),
     );
     assert.equal(String(repeated._id), String(first._id));
     assert.equal(repeated.messageId, first.messageId);
-    assert.equal(schedule.callCount, 1);
+    assert.equal(schedule.mock.calls.length, 1);
     assert.equal(
       await SupportMessage.countDocuments({
         request: request._id,
@@ -939,16 +940,17 @@ describe('Support email service', () => {
       attempts: 0,
       requestRevision: 5,
     });
-    const updateStub = sinon
-      .stub(SupportRequest, 'updateOne')
-      .rejects(new Error('temporary request write failure'));
+    const updateStub = stubMethod(
+      SupportRequest,
+      'updateOne',
+    ).mockRejectedValue(new Error('temporary request write failure'));
     await new Promise<void>((resolve, reject) => {
       sendJob.sendSupportMessage(
         { attrs: { data: { messageId: String(message._id) } } } as never,
         error => (error ? reject(error) : resolve()),
       );
     });
-    updateStub.restore();
+    updateStub.mockRestore();
     const accepted = (await SupportMessage.findById(message._id).lean()) as {
       deliveryState: string;
       acceptedAt: Date;
@@ -1027,21 +1029,22 @@ describe('Support email service', () => {
       requestRevision: 7,
     });
     const actualUpdate = SupportRequest.updateOne.bind(SupportRequest);
-    const updateStub = sinon
-      .stub(SupportRequest, 'updateOne')
-      .callsFake((async (
-        ...args: Parameters<typeof SupportRequest.updateOne>
-      ) => {
-        await actualUpdate(...args);
-        throw new Error('request write acknowledgement lost');
-      }) as never);
+    const updateStub = stubMethod(
+      SupportRequest,
+      'updateOne',
+    ).mockImplementation((async (
+      ...args: Parameters<typeof SupportRequest.updateOne>
+    ) => {
+      await actualUpdate(...args);
+      throw new Error('request write acknowledgement lost');
+    }) as never);
     await new Promise<void>((resolve, reject) => {
       sendJob.sendSupportMessage(
         { attrs: { data: { messageId: String(message._id) } } } as never,
         error => (error ? reject(error) : resolve()),
       );
     });
-    updateStub.restore();
+    updateStub.mockRestore();
     const first = (await SupportRequest.findById(request._id).lean()) as {
       statusRevision: number;
       lastActivityAt: Date;
@@ -1130,15 +1133,17 @@ describe('Support email service', () => {
         status: 'new',
         statusRevision: 0,
       });
-      const createStub = sinon.stub(agenda, 'create').callsFake((() => ({
-        save: async () => {
-          throw new Error('fixture queue failure');
-        },
-      })) as never);
+      const createStub = stubMethod(agenda, 'create').mockImplementation(
+        (() => ({
+          save: async () => {
+            throw new Error('fixture queue failure');
+          },
+        })) as never,
+      );
       await assert.rejects(
         emailService.queueAcknowledgement(String(request._id)),
       );
-      createStub.restore();
+      createStub.mockRestore();
 
       const acknowledgement = await SupportMessage.findOne({
         request: request._id,
@@ -1271,9 +1276,9 @@ describe('Support email service', () => {
 
   it('reports queue recovery database errors through the job callback', async () => {
     config.supportInbox.enabled = true;
-    sinon
-      .stub(SupportMessage, 'updateMany')
-      .rejects(new Error('fixture error'));
+    stubMethod(SupportMessage, 'updateMany').mockRejectedValue(
+      new Error('fixture error'),
+    );
     await new Promise<void>(resolve => {
       recoveryJob.recoverSupportMessages({ attrs: {} } as never, error => {
         assert.ok(error);
@@ -1356,11 +1361,9 @@ describe('Support email service behaviour', () => {
   /** Makes the first SupportMessage.findOne miss, then behave normally. */
   function missFirstFindOne() {
     const real = SupportMessage.findOne.bind(SupportMessage);
-    sinon
-      .stub(SupportMessage, 'findOne')
-      .onFirstCall()
-      .returns({ lean: async () => null } as never)
-      .callsFake(real as never);
+    stubMethod(SupportMessage, 'findOne')
+      .mockReturnValueOnce({ lean: async () => null } as never)
+      .mockImplementation(real as never);
   }
 
   let requestId: string;
@@ -1410,7 +1413,7 @@ describe('Support email service behaviour', () => {
     requestId = String((await createRequest())._id);
     calls = [];
     queueFailure = undefined;
-    sinon.stub(agenda, 'create').callsFake(((
+    stubMethod(agenda, 'create').mockImplementation(((
       name: string,
       data: Record<string, unknown>,
     ) => ({
@@ -1422,7 +1425,7 @@ describe('Support email service behaviour', () => {
   });
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     Object.assign(config.supportInbox, originalInbox);
     await utils.clearDatabase();
   });
@@ -1494,11 +1497,11 @@ describe('Support email service behaviour', () => {
 
     it('returns the earlier reply for a repeated key and rejects a different payload', async () => {
       const first = await reply();
-      const create = sinon.spy(SupportMessage, 'create');
+      const create = vi.spyOn(SupportMessage, 'create');
       const repeated = await reply();
       assert.equal(String(repeated._id), String(first._id));
       assert.equal(calls.length, 1);
-      assert.equal(create.callCount, 0);
+      assert.equal(create.mock.calls.length, 0);
       await rejects(reply('Other'), KEY_USED);
       const ack = await emailService.queueAcknowledgement(requestId);
       assert.equal(ack.kind, 'acknowledgement');
@@ -1603,7 +1606,7 @@ describe('Support email service behaviour', () => {
         idempotencyKey: 'race',
         idempotencyKeys: ['race'],
       });
-      sinon.stub(SupportMessage, 'create').rejects(duplicateError());
+      stubMethod(SupportMessage, 'create').mockRejectedValue(duplicateError());
       missFirstFindOne();
       const repeated = await reply('Fictional reply', 'race');
       assert.equal(String(repeated._id), String(winner._id));
@@ -1614,13 +1617,13 @@ describe('Support email service behaviour', () => {
         idempotencyKey: 'race',
         idempotencyKeys: ['race'],
       });
-      sinon.stub(SupportMessage, 'create').rejects(duplicateError());
+      stubMethod(SupportMessage, 'create').mockRejectedValue(duplicateError());
       missFirstFindOne();
       await rejects(reply('Different', 'race'), KEY_USED);
     });
 
     it('rethrows a duplicate error that matches no stored reply', async () => {
-      sinon.stub(SupportMessage, 'create').rejects(duplicateError());
+      stubMethod(SupportMessage, 'create').mockRejectedValue(duplicateError());
       await assert.rejects(reply('Hi', 'nothing-stored'), /duplicate/);
     });
   });
@@ -1658,12 +1661,14 @@ describe('Support email service behaviour', () => {
 
     /** Makes the claim miss and serves `current` as the re-read reply. */
     async function lostClaim() {
-      sinon.stub(SupportMessage, 'findOneAndUpdate').resolves(null as never);
+      stubMethod(SupportMessage, 'findOneAndUpdate').mockResolvedValue(
+        null as never,
+      );
       const stored = await state(failed._id);
-      const findById = sinon.stub(SupportMessage, 'findById');
+      const findById = stubMethod(SupportMessage, 'findById');
       return (patch: Record<string, unknown>) => {
         const current = { ...stored, ...patch };
-        findById.returns({ lean: async () => current } as never);
+        findById.mockReturnValue({ lean: async () => current } as never);
       };
     }
 
@@ -1775,14 +1780,16 @@ describe('Support email service behaviour', () => {
     });
 
     it('rethrows other claim errors', async () => {
-      sinon
-        .stub(SupportMessage, 'findOneAndUpdate')
-        .rejects(Object.assign(new Error('Claim broke'), { code: 5 }));
+      stubMethod(SupportMessage, 'findOneAndUpdate').mockRejectedValue(
+        Object.assign(new Error('Claim broke'), { code: 5 }),
+      );
       await assert.rejects(retry(), /Claim broke/);
     });
 
     it('reports a reply that changed before it could be claimed', async () => {
-      sinon.stub(SupportMessage, 'findOneAndUpdate').resolves(null as never);
+      stubMethod(SupportMessage, 'findOneAndUpdate').mockResolvedValue(
+        null as never,
+      );
       await rejects(retry(), CHANGED);
     });
 
@@ -1857,8 +1864,8 @@ describe('Support email service validation and recovery boundaries', () => {
   }
 
   function stubQueue() {
-    const save = sinon.stub().resolves();
-    sinon.stub(agenda, 'create').returns({ save } as never);
+    const save = vi.fn().mockResolvedValue(undefined);
+    stubMethod(agenda, 'create').mockReturnValue({ save } as never);
     return save;
   }
 
@@ -1866,7 +1873,7 @@ describe('Support email service validation and recovery boundaries', () => {
     config.supportInbox.enabled = true;
   });
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox.enabled = false;
     config.supportInbox.fromAddress = originalSender;
     await utils.clearDatabase();
@@ -1962,7 +1969,7 @@ describe('Support email service validation and recovery boundaries', () => {
 
   it('marks a durable message failed when the queue is unavailable', async () => {
     const save = stubQueue();
-    save.rejects(new Error('Queue unavailable'));
+    save.mockRejectedValue(new Error('Queue unavailable'));
     const report = await request();
     await assert.rejects(
       emailService.queueReply(
@@ -2070,7 +2077,7 @@ describe('Support email service validation and recovery boundaries', () => {
       { _id: message._id },
       { $set: { deliveryState: 'failed' } },
     );
-    save.rejects(new Error('Retry queue unavailable'));
+    save.mockRejectedValue(new Error('Retry queue unavailable'));
     await assert.rejects(
       emailService.retryReply(
         String(report._id),
@@ -2084,7 +2091,7 @@ describe('Support email service validation and recovery boundaries', () => {
     const saved = await Message.findById(message._id).lean();
     assert.equal(saved?.deliveryState, 'failed');
     assert.equal(saved?.errorCode, 'queue_failed');
-    save.resolves();
+    save.mockResolvedValue(undefined);
     const retried = await emailService.retryReply(
       String(report._id),
       String(message._id),
@@ -2134,7 +2141,7 @@ describe('Support email service validation and recovery boundaries', () => {
       ),
       expectCode('not-found'),
     );
-    assert.equal(save.callCount, 1);
+    assert.equal(save.mock.calls.length, 1);
   });
 
   it('starts a new activity snapshot when an accepted reply is retried after a bounce', async () => {
@@ -2182,7 +2189,7 @@ describe('Support email service validation and recovery boundaries', () => {
     const originalCreate = Message.create.bind(Message);
     for (const variant of ['same', 'body', 'kind'] as const) {
       const key = `insert-race-${variant}`;
-      const stub = sinon.stub(Message, 'create').callsFake((async (
+      const stub = stubMethod(Message, 'create').mockImplementation((async (
         input: import('../../server/models/support-message.server.model.mts').SupportMessageRecord,
       ) => {
         await originalCreate({
@@ -2211,7 +2218,7 @@ describe('Support email service validation and recovery boundaries', () => {
           expectCode('conflict'),
         );
       }
-      stub.restore();
+      stub.mockRestore();
     }
     assert.equal(await Message.countDocuments({ request: report._id }), 3);
   });
@@ -2225,9 +2232,11 @@ describe('Support email service validation and recovery boundaries', () => {
       { code: 'unknown' },
       { code: 11000 },
     ]) {
-      const stub = sinon.stub(Message, 'create').callsFake((async () => {
-        throw failure;
-      }) as never);
+      const stub = stubMethod(Message, 'create').mockImplementation(
+        (async () => {
+          throw failure;
+        }) as never,
+      );
       try {
         await emailService.queueReply(
           String(report._id),
@@ -2239,7 +2248,7 @@ describe('Support email service validation and recovery boundaries', () => {
       } catch (error) {
         assert.equal(error, failure);
       }
-      stub.restore();
+      stub.mockRestore();
     }
   });
 
@@ -2263,11 +2272,11 @@ describe('Support email service validation and recovery boundaries', () => {
       { code: 'unknown' },
       { code: 11000 },
     ]) {
-      const stub = sinon
-        .stub(Message, 'findOneAndUpdate')
-        .callsFake((async () => {
+      const stub = stubMethod(Message, 'findOneAndUpdate').mockImplementation(
+        (async () => {
           throw failure;
-        }) as never);
+        }) as never,
+      );
       if (
         failure &&
         typeof failure === 'object' &&
@@ -2298,7 +2307,7 @@ describe('Support email service validation and recovery boundaries', () => {
           assert.equal(error, failure);
         }
       }
-      stub.restore();
+      stub.mockRestore();
     }
   });
 
@@ -2322,9 +2331,8 @@ describe('Support email service validation and recovery boundaries', () => {
         { _id: message._id },
         { $set: { deliveryState: 'failed' } },
       );
-      const stub = sinon
-        .stub(Message, 'findOneAndUpdate')
-        .callsFake((async () => {
+      const stub = stubMethod(Message, 'findOneAndUpdate').mockImplementation(
+        (async () => {
           if (variant === 'deleted')
             await Message.deleteOne({ _id: message._id });
           else
@@ -2343,8 +2351,9 @@ describe('Support email service validation and recovery boundaries', () => {
               },
             );
           return null;
-        }) as never);
-      const queuedBefore = save.callCount;
+        }) as never,
+      );
+      const queuedBefore = save.mock.calls.length;
       if (variant === 'legacy-key' || variant === 'key-set') {
         const current = await emailService.retryReply(
           String(report._id),
@@ -2366,8 +2375,8 @@ describe('Support email service validation and recovery boundaries', () => {
           expectCode('conflict'),
         );
       }
-      assert.equal(save.callCount, queuedBefore);
-      stub.restore();
+      assert.equal(save.mock.calls.length, queuedBefore);
+      stub.mockRestore();
     }
   });
 });

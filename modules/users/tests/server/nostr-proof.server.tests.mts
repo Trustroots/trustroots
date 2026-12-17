@@ -1,6 +1,10 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import {
+  matchesCalls,
+  stubMethod,
+  restoreMocks,
+} from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import config from '../../../../config/config.mts';
 import { finalizeEvent, getPublicKey, nip19 } from 'nostr-tools';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -31,7 +35,7 @@ describe('Nostr ownership proofs', () => {
     await user.save();
   });
   afterEach(async () => {
-    sinon.restore();
+    restoreMocks();
     await utils.clearDatabase();
   });
 
@@ -99,7 +103,7 @@ describe('Nostr ownership proofs', () => {
 
   for (const offset of [-300, 30]) {
     it(`accepts a signed proof at the ${offset} second timestamp boundary`, async () => {
-      sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+      vi.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
       const event = await createChallenge(user._id, npub);
       const proof = finalizeEvent(
         { ...event, created_at: event.created_at + offset },
@@ -162,7 +166,7 @@ describe('Nostr ownership proofs', () => {
 
   it('rejects malformed nonces before looking up a stored challenge', async () => {
     const event = await createChallenge(user._id, npub);
-    const update = sinon.spy(User, 'updateOne');
+    const update = vi.spyOn(User, 'updateOne');
     const nonceValue = event.tags[2][1];
     for (const nonce of ['', 'invalid', `x${nonceValue}`, `${nonceValue}x`]) {
       const proof = finalizeEvent(
@@ -174,7 +178,7 @@ describe('Nostr ownership proofs', () => {
       );
       expect(await consumeProof(user._id, npub, proof)).toBe(false);
     }
-    expect(update.called).toBe(false);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('normalises whitespace and mixed case in a public key', () => {
@@ -204,41 +208,41 @@ describe('Nostr ownership proofs', () => {
           this.code = code;
           return this;
         },
-        json: sinon.spy(),
-        sendStatus: sinon.spy(),
+        json: vi.fn(),
+        sendStatus: vi.fn(),
       };
       return res;
     };
     let res = response();
     await challenge({ body: {} } as never, res as never);
-    expect(res.sendStatus.calledWith(403)).toBe(true);
+    expect(matchesCalls(res.sendStatus, 'calledWith', [403])).toBe(true);
     res = response();
     await challenge(
       { user, body: { nostrNpub: 'invalid' } } as never,
       res as never,
     );
     expect(res.code).toBe(400);
-    expect(res.json.firstCall.args).toEqual([
+    expect(res.json.mock.calls[0]).toEqual([
       { message: 'Please provide a valid npub, never an nsec.' },
     ]);
     res = response();
     await challenge({ user, body: { nostrNpub: npub } } as never, res as never);
     expect(res.code).toBe(200);
-    const stub = sinon
-      .stub(User, 'updateOne')
-      .rejects(new Error('unavailable'));
+    const stub = stubMethod(User, 'updateOne').mockRejectedValue(
+      new Error('unavailable'),
+    );
     res = response();
     await challenge({ user, body: { nostrNpub: npub } } as never, res as never);
     expect(res.code).toBe(503);
-    expect(res.json.firstCall.args).toEqual([
+    expect(res.json.mock.calls[0]).toEqual([
       { message: 'Nostr verification is unavailable. Please try again.' },
     ]);
-    stub.restore();
+    stub.mockRestore();
   });
 
   it('retains the profile when proof validation encounters a database failure', async () => {
     const proof = finalizeEvent(await createChallenge(user._id, npub), key);
-    sinon.stub(User, 'updateOne').rejects(new Error('unavailable'));
+    stubMethod(User, 'updateOne').mockRejectedValue(new Error('unavailable'));
     const res = await new Promise<{ code: number }>(resolve => {
       const response = {
         code: 200,

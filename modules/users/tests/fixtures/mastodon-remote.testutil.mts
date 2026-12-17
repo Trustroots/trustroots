@@ -4,22 +4,22 @@ import { EventEmitter } from 'node:events';
 import type { IncomingMessage } from 'node:http';
 import https, { type RequestOptions } from 'node:https';
 import { Readable } from 'node:stream';
-import sinon from 'sinon';
+import { vi, type Mock } from 'vitest';
 
 export type MastodonResponse = { status: number; body?: string } | Error;
 
 export function stubMastodonRemote(...responses: MastodonResponse[]) {
-  const lookup = sinon.stub(dns, 'lookup') as unknown as sinon.SinonStub<
-    [string, LookupAllOptions],
-    Promise<LookupAddress[]>
+  const lookup = vi.spyOn(dns, 'lookup') as unknown as Mock<
+    (...args: [string, LookupAllOptions]) => Promise<LookupAddress[]>
   >;
-  lookup.resolves([{ address: '1.1.1.1', family: 4 }]);
-  const get = sinon.stub(https, 'get') as unknown as sinon.SinonStub<
-    [RequestOptions, (response: IncomingMessage) => void],
-    EventEmitter
+  lookup.mockResolvedValue([{ address: '1.1.1.1', family: 4 }]);
+  const get = vi.spyOn(https, 'get') as unknown as Mock<
+    (
+      ...args: [RequestOptions, (response: IncomingMessage) => void]
+    ) => EventEmitter
   >;
   const incoming: IncomingMessage[] = [];
-  get.callsFake((_options, deliver) => {
+  get.mockImplementation((_options, deliver) => {
     const request = new EventEmitter();
     const response = responses.shift();
     queueMicrotask(() => {
@@ -43,9 +43,9 @@ export function stubMastodonRemote(...responses: MastodonResponse[]) {
     lookup,
     get,
     incoming,
-    restore() {
-      get.restore();
-      lookup.restore();
+    mockRestore() {
+      get.mockRestore();
+      lookup.mockRestore();
     },
   };
 }

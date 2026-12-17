@@ -1,10 +1,11 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import { findDiscoveryOfferLocations } from '../../../offers/server/services/discovery-offers.server.service.mts';
 import {
   removePendingContacts,
   userAccountServices,
 } from '../../../../layers/server/user-account.mts';
 import assert from 'assert';
-import sinon from 'sinon';
 import proxyquire from './../../../../testutils/server/mock-module.mts';
 import { challenge } from './../../../users/server/controllers/users.nostr.server.controller.mts';
 import userProfile from './../../../users/server/controllers/users.profile.server.controller.mts';
@@ -205,7 +206,7 @@ describe('API route registrations', () => {
     );
 
     const reader = async () => new Set<string>();
-    const listByUser = sinon.stub(contacts, 'contactListByUser');
+    const listByUser = stubMethod(contacts, 'contactListByUser');
     const { params, routes } = await register(
       './../../../contacts/server/routes/contacts.server.routes.mts',
       {
@@ -249,10 +250,10 @@ describe('API route registrations', () => {
     assert.equal(params[2].middleware, contacts.contactByUserId);
     const req = {};
     const res = {};
-    const next = sinon.spy();
+    const next = vi.fn();
     Reflect.apply(params[0].middleware, null, [req, res, next, 'member-id']);
-    sinon.assert.calledOnce(listByUser);
-    assert.deepStrictEqual(listByUser.firstCall.args, [
+    expect(listByUser).toHaveBeenCalledTimes(1);
+    assert.deepStrictEqual(listByUser.mock.calls[0], [
       req,
       res,
       next,
@@ -312,8 +313,8 @@ describe('API route registrations', () => {
     );
     const req = {};
     const res = {};
-    const next = sinon.spy();
-    const threadByUser = sinon.stub(messages, 'threadByUser');
+    const next = vi.fn();
+    const threadByUser = stubMethod(messages, 'threadByUser');
     try {
       Reflect.apply(params[0].middleware, undefined, [
         req,
@@ -322,11 +323,11 @@ describe('API route registrations', () => {
         'member-id',
         'messageUserId',
       ]);
-      assert.deepStrictEqual(threadByUser.args, [
+      assert.deepStrictEqual(threadByUser.mock.calls, [
         [req, res, next, 'member-id'],
       ]);
     } finally {
-      threadByUser.restore();
+      threadByUser.mockRestore();
     }
   });
 
@@ -348,7 +349,7 @@ describe('API route registrations', () => {
     );
 
     const findConnections = async () => [];
-    const createListHandler = sinon.stub().returns(offers.list);
+    const createListHandler = vi.fn().mockReturnValue(offers.list);
     const { params, routes } = await register(
       './../../../offers/server/routes/offers.server.routes.mts',
       {
@@ -364,7 +365,7 @@ describe('API route registrations', () => {
       findConnections,
     );
 
-    sinon.assert.calledOnceWithExactly(createListHandler, findConnections);
+    expect(createListHandler).toHaveBeenCalledExactlyOnceWith(findConnections);
     assertHandlers(routeByPath(routes, '/api/offers-by/:offerUserId').get, [
       offers.listOffersByUser,
     ]);
@@ -665,7 +666,7 @@ describe('API route registrations', () => {
 
   it('registers blocked-user routes', async () => {
     const policy = { isAllowed: handler('usersPolicy.isAllowed') };
-    const blockUser = sinon.spy();
+    const blockUser = vi.fn();
     const block = controller(
       ['blockUser', 'getBlockedUsers', 'unblockUser'],
       'userBlock',
@@ -688,8 +689,7 @@ describe('API route registrations', () => {
     const req = {};
     const res = {};
     puts[0]!(req, res);
-    sinon.assert.calledOnceWithExactly(
-      blockUser,
+    expect(blockUser).toHaveBeenCalledExactlyOnceWith(
       removePendingContacts,
       req,
       res,

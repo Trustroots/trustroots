@@ -1,4 +1,5 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { restoreMocks } from '../../../../testutils/server/mocks.mts';
 import type { ExperienceDataEntry } from '../../../../testutils/common/data.common.testutil.mts';
 import type {
   TestAgent,
@@ -7,7 +8,6 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import express from './../../../../config/lib/express.mts';
 describe('Read my experience to userTo Id', () => {
@@ -28,14 +28,14 @@ describe('Read my experience to userTo Id', () => {
   });
   const _users = [..._usersPublic, ..._usersPrivate];
   beforeEach(() => {
-    sinon.useFakeTimers({
+    vi.useFakeTimers({
       // MongoDB uses real time to expire authentication sessions.
       now: Date.now(),
       toFake: ['Date'],
     });
   });
   afterEach(() => {
-    sinon.restore();
+    restoreMocks();
   });
   beforeEach(async () => {
     users = await utils.saveUsersWithCachedPasswords(_users);

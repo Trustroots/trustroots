@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, type Mock } from 'vitest';
+import { stubMethod } from '../../../../../testutils/server/mocks.mts';
 import crypto from 'node:crypto';
-import sinon from 'sinon';
 import passwordHashing from '../../../server/services/password-hashing.server.service.mts';
 
 describe('Service: password hashing', { timeout: 15000 }, function () {
@@ -13,15 +13,15 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
 
   it('bounds production work to one active and 64 queued derivations', async function () {
     let releaseFirst: (() => void) | undefined;
-    const scryptStub = sinon
-      .stub(crypto, 'scrypt')
-      .callsFake((password, salt, keyLength, options, callback) => {
+    const scryptStub = stubMethod(crypto, 'scrypt').mockImplementation(
+      (password, salt, keyLength, options, callback) => {
         if (!releaseFirst) {
           releaseFirst = () => callback(null, Buffer.alloc(keyLength, 1));
           return;
         }
         callback(null, Buffer.alloc(keyLength, 1));
-      });
+      },
+    );
 
     try {
       const requests = Array.from({ length: 66 }, () =>
@@ -47,7 +47,7 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
       expect(overloaded).toBeInstanceOf(passwordHashing.KdfOverloadedError);
       expect(passwordHashing.getKdfState()).toEqual({ active: 0, queued: 0 });
     } finally {
-      scryptStub.restore();
+      scryptStub.mockRestore();
     }
   });
 
@@ -213,18 +213,17 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
         value.slice(0, -1) +
         String.fromCharCode(value.charCodeAt(value.length - 1) + 1);
       let derived: Uint8Array;
-      let scrypt: sinon.SinonStub;
+      let scrypt: Mock;
 
       beforeEach(function () {
         derived = Buffer.alloc(32, 1);
-        scrypt = sinon
-          .stub(crypto, 'scrypt')
-          .callsFake((password, salt, keyLength, options, callback) =>
+        scrypt = stubMethod(crypto, 'scrypt').mockImplementation(
+          (password, salt, keyLength, options, callback) =>
             callback(null, derived as NonSharedBuffer),
-          );
+        );
       });
       afterEach(function () {
-        scrypt.restore();
+        scrypt.mockRestore();
       });
 
       it('accepts only the exact current format without a legacy salt', async function () {
@@ -265,7 +264,7 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
         await passwordHashing.dummyVerifyPassword('pw');
         await passwordHashing.dummyVerifyPassword(null);
         await passwordHashing.verifyPassword(null, hash(salt, key));
-        expect(scrypt.args.map(args => args[0])).toEqual(['pw', '', '']);
+        expect(scrypt.mock.calls.map(args => args[0])).toEqual(['pw', '', '']);
       });
 
       it('verifies legacy PBKDF2 hashes and runs dummy work only on failure', async function () {
@@ -292,28 +291,26 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
           ['candidate', 'bad-key', 'AA==', false, 1],
         ];
         for (const [password, stored, salt, valid, dummyRuns] of cases) {
-          scrypt.resetHistory();
+          scrypt.mockClear();
           expect(
             await passwordHashing.verifyPassword(password, stored, salt),
           ).toEqual({ valid, needsRehash: valid });
-          expect(scrypt.callCount).toBe(dummyRuns);
+          expect(scrypt.mock.calls.length).toBe(dummyRuns);
         }
       });
     });
 
     it('propagates KDF provider errors and releases the scheduler slot', async function () {
-      const scryptStub = sinon
-        .stub(crypto, 'scrypt')
-        .callsFake((password, salt, keyLength, options, callback) => {
+      const scryptStub = stubMethod(crypto, 'scrypt').mockImplementation(
+        (password, salt, keyLength, options, callback) => {
           callback(new Error('scrypt unavailable'), Buffer.alloc(keyLength));
-        });
-      const pbkdf2Stub = sinon
-        .stub(crypto, 'pbkdf2')
-        .callsFake(
-          (password, salt, iterations, keyLength, digest, callback) => {
-            callback(new Error('pbkdf2 unavailable'), Buffer.alloc(keyLength));
-          },
-        );
+        },
+      );
+      const pbkdf2Stub = stubMethod(crypto, 'pbkdf2').mockImplementation(
+        (password, salt, iterations, keyLength, digest, callback) => {
+          callback(new Error('pbkdf2 unavailable'), Buffer.alloc(keyLength));
+        },
+      );
       try {
         await expect(
           passwordHashing.hashPassword('candidate'),
@@ -329,8 +326,8 @@ describe('Service: password hashing', { timeout: 15000 }, function () {
           ),
         ).rejects.toHaveProperty('message', 'pbkdf2 unavailable');
       } finally {
-        scryptStub.restore();
-        pbkdf2Stub.restore();
+        scryptStub.mockRestore();
+        pbkdf2Stub.mockRestore();
       }
       expect(await passwordHashing.hashPassword('capacity restored')).toMatch(
         /^\$scrypt\$/,

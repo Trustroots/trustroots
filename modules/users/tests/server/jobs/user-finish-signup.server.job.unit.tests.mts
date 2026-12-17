@@ -1,5 +1,9 @@
-import { expect } from 'vitest';
-import sinon from 'sinon';
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import mongoose, { type HydratedDocument } from 'mongoose';
 import { sub } from 'date-fns';
 import emailService from './../../../../core/server/services/email.server.service.mts';
@@ -59,7 +63,7 @@ describe('Job: user finish signup unit tests', () => {
       .catch(done);
   });
   afterEach(function (done) {
-    sinon.restore();
+    restoreMocks();
     User.deleteMany()
       .exec()
       .then(() => done())
@@ -77,9 +81,9 @@ describe('Job: user finish signup unit tests', () => {
         return Promise.reject(new Error('lookup failed'));
       },
     };
-    sinon
-      .stub(User, 'find')
-      .returns(fakeQuery as unknown as ReturnType<typeof User.find>);
+    stubMethod(User, 'find').mockReturnValue(
+      fakeQuery as unknown as ReturnType<typeof User.find>,
+    );
     userFinishSignupJobHandler(
       { attrs: { _id: new mongoose.Types.ObjectId() } },
       function (err?: Error | null) {
@@ -92,7 +96,7 @@ describe('Job: user finish signup unit tests', () => {
   });
   it('keeps the previous link and reminder count when SMTP fails', async () => {
     const options = config.mailer.options;
-    sinon.stub(config.mailer, 'options').value({
+    overrideProperty(config.mailer, 'options', {
       ...options,
       send: (_mail: unknown, done: (error: Error) => void) =>
         done(new Error('smtp failed')),
@@ -121,7 +125,7 @@ describe('Job: user finish signup unit tests', () => {
   });
 
   it('lets other signups use the next batch after a failed reminder', async () => {
-    sinon.stub(config.limits, 'maxProcessSignupReminders').value(1);
+    overrideProperty(config.limits, 'maxProcessSignupReminders', 1);
     const secondUser = await User.create({
       ...unConfirmedUser.toObject(),
       _id: undefined,
@@ -243,17 +247,17 @@ describe('Job: user finish signup unit tests', () => {
     const data = jobs[0]?.data;
     assert.ok(data);
     data.to.address = undefined;
-    const findPendingSignup = sinon.spy(User, 'exists');
+    const findPendingSignup = vi.spyOn(User, 'exists');
 
     await deliver();
-    sinon.assert.notCalled(findPendingSignup);
+    expect(findPendingSignup).not.toHaveBeenCalled();
     assert.equal(emails.length, 0);
   });
 
   it('keeps a newer token issued during SMTP delivery', async () => {
     await run();
     const options = config.mailer.options;
-    sinon.stub(config.mailer, 'options').value({
+    overrideProperty(config.mailer, 'options', {
       ...options,
       send: (_mail: unknown, done: (error?: unknown) => void) => {
         User.updateOne(
@@ -274,9 +278,9 @@ describe('Job: user finish signup unit tests', () => {
   });
 
   it('passes email queue errors to agenda', async () => {
-    sinon
-      .stub(emailService, 'sendSignupEmailReminder')
-      .callsFake((user, cb) => cb(new Error('queue failed')));
+    stubMethod(emailService, 'sendSignupEmailReminder').mockImplementation(
+      (user, cb) => cb(new Error('queue failed')),
+    );
     await assert.rejects(run(), /queue failed/);
     assert.equal(jobs.length, 0);
   });

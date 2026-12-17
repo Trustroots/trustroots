@@ -1,7 +1,7 @@
+import { expect, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
 import { finalizeEvent, generateSecretKey, nip19 } from 'nostr-tools';
 import express from './../../../../config/lib/express.mts';
 import * as users from './../../../../testutils/server/data.server.testutil.mts';
@@ -72,12 +72,12 @@ describe('Admin featured Nostr notes', () => {
       .delete(`${featurePath}/${event.id}`)
       .set('X-Trustroots-Request', '1')
       .expect(204);
-    const findAuthors = sinon.spy(mongoose.model('User'), 'find');
+    const findAuthors = vi.spyOn(mongoose.model('User'), 'find');
     try {
       await request(app).get(publicPath).expect(200, []);
-      sinon.assert.notCalled(findAuthors);
+      expect(findAuthors).not.toHaveBeenCalled();
     } finally {
-      findAuthors.restore();
+      findAuthors.mockRestore();
     }
     const removed = await FeaturedNote.findById(event.id).lean().orFail();
     assert.equal(removed.content, '');

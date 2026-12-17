@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 
 import userMiniService, {
   visibleMeetingMemberIds,
@@ -9,7 +9,7 @@ import userRolesService from '../../../core/server/services/user-roles.server.se
 
 describe('Service: user mini', function () {
   afterEach(function () {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   describe('userMiniProfileFields', function () {
@@ -128,16 +128,17 @@ describe('Service: user mini', function () {
     it('uses an empty exclusion list when the viewer has no blocked users', async function () {
       const viewerId = new mongoose.Types.ObjectId();
       const candidateId = new mongoose.Types.ObjectId();
-      const distinct = sinon
-        .stub(mongoose.model('User'), 'distinct')
-        .resolves([candidateId]);
+      const distinct = stubMethod(
+        mongoose.model('User'),
+        'distinct',
+      ).mockResolvedValue([candidateId]);
 
       const visibleIds = await visibleMeetingMemberIds({ _id: viewerId }, [
         candidateId,
       ]);
 
-      sinon.assert.calledOnce(distinct);
-      expect(distinct.firstCall.args).toEqual([
+      expect(distinct).toHaveBeenCalledTimes(1);
+      expect(distinct.mock.calls[0]).toEqual([
         '_id',
         {
           _id: { $in: [candidateId], $nin: [] },

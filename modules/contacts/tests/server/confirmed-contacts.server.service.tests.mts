@@ -1,6 +1,7 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import { findConfirmedContactIds } from '../../server/services/confirmed-contacts.server.service.mts';
 
 function queryReturning<T>(result: T[]) {
@@ -13,14 +14,14 @@ function queryReturning<T>(result: T[]) {
 }
 
 describe('Confirmed contacts service', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   it('queries confirmed contacts in either direction with only the required fields', async () => {
     const viewerId = new mongoose.Types.ObjectId();
     const incomingId = new mongoose.Types.ObjectId();
     const outgoingId = new mongoose.Types.ObjectId();
     const Contact = mongoose.model('Contact');
-    const find = sinon.stub(Contact, 'find').returns(
+    const find = stubMethod(Contact, 'find').mockReturnValue(
       queryReturning([
         { userFrom: incomingId, userTo: viewerId },
         { userFrom: viewerId, userTo: outgoingId },
@@ -31,11 +32,11 @@ describe('Confirmed contacts service', () => {
       incomingId,
       outgoingId,
     ]);
-    assert.deepEqual(find.firstCall.args[0], {
+    assert.deepEqual(find.mock.calls[0][0], {
       confirmed: true,
       $or: [{ userFrom: viewerId }, { userTo: viewerId }],
     });
-    assert.deepEqual(find.firstCall.args[1], {
+    assert.deepEqual(find.mock.calls[0][1], {
       _id: 0,
       userFrom: 1,
       userTo: 1,

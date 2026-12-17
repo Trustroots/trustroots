@@ -1,8 +1,11 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+} from '../../../../testutils/server/mocks.mts';
 import { promisify } from 'node:util';
 import fs from 'fs';
 import * as actionTokenService from '../../../core/server/services/action-token.server.service.mts';
-import sinon from 'sinon';
 import request from 'supertest';
 import path from 'path';
 import mongoose from 'mongoose';
@@ -97,17 +100,16 @@ describe('User removal CRUD tests', function () {
       done();
     })().catch(done);
   });
-  // initialize sinon
   beforeEach(function () {
     const testClockStart = Date.now();
-    sinon.useFakeTimers({
+    vi.useFakeTimers({
       // Use the current clock because Mongo's TTL monitor uses real time.
       now: testClockStart,
       toFake: ['Date'],
     });
   });
   afterEach(function () {
-    sinon.restore();
+    restoreMocks();
   });
   // Create an user A
   beforeEach(function (done: DoneCallback) {
@@ -594,14 +596,14 @@ describe('User removal CRUD tests', function () {
           eventType: 'password_changed',
         },
       ]);
-      const removeActivity = sinon.spy(AccountActivity, 'deleteMany');
+      const removeActivity = vi.spyOn(AccountActivity, 'deleteMany');
 
       await agent
         .delete('/api/users/remove/' + userA.removeProfileToken)
         .set('X-Trustroots-Request', '1')
         .expect(200);
-      sinon.assert.calledOnce(removeActivity);
-      expect(removeActivity.firstCall.args).toEqual([{ user: userA._id }]);
+      expect(removeActivity).toHaveBeenCalledTimes(1);
+      expect(removeActivity.mock.calls[0]).toEqual([{ user: userA._id }]);
       expect(await AccountActivity.countDocuments({ user: userA._id })).toBe(0);
       expect(await AccountActivity.findById('other-account-activity')).to.exist;
     });
@@ -611,16 +613,17 @@ describe('User removal CRUD tests', function () {
         user: userA._id,
         eventType: 'password_changed',
       });
-      const removeActivity = sinon
-        .stub(AccountActivity, 'deleteMany')
-        .rejects(new Error('Activity storage unavailable'));
+      const removeActivity = stubMethod(
+        AccountActivity,
+        'deleteMany',
+      ).mockRejectedValue(new Error('Activity storage unavailable'));
 
       const response = await agent
         .delete('/api/users/remove/' + userA.removeProfileToken)
         .set('X-Trustroots-Request', '1')
         .expect(400)
         .then(result => result)
-        .finally(() => removeActivity.restore());
+        .finally(() => removeActivity.mockRestore());
       expect(response.body.message).toBe('Removing your profile failed.');
       expect(await User.findById(userA._id).exec()).to.exist;
       expect(await AccountActivity.findById(activity._id).exec()).to.exist;

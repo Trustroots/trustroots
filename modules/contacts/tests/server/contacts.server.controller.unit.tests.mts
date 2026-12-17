@@ -1,6 +1,9 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  whenCalledWith,
+} from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import contactsController from './../../server/controllers/contacts.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import emailService from './../../../core/server/services/email.server.service.mts';
@@ -113,7 +116,7 @@ describe('Contacts controller unit tests', () => {
   });
 
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
@@ -156,9 +159,9 @@ describe('Contacts controller unit tests', () => {
           ),
         ];
         await blockedBy.save();
-        const email = sinon.spy(emailService, 'sendConfirmContact');
-        const contactLookup = sinon.spy(Contact, 'findOne');
-        const saveContact = sinon.spy(Contact.prototype, 'save');
+        const email = vi.spyOn(emailService, 'sendConfirmContact');
+        const contactLookup = vi.spyOn(Contact, 'findOne');
+        const saveContact = vi.spyOn(Contact.prototype, 'save');
         const { res } = await runHandler(res =>
           contactsController.add(
             {
@@ -170,11 +173,11 @@ describe('Contacts controller unit tests', () => {
         );
         expect(res.statusCode).toBe(403);
         expect(await Contact.countDocuments()).toBe(0);
-        expect(email.called).toBe(false);
+        expect(email).not.toHaveBeenCalled();
         if (blocker === 'sender') {
-          expect(contactLookup.called).toBe(false);
+          expect(contactLookup).not.toHaveBeenCalled();
         }
-        expect(saveContact.called).toBe(false);
+        expect(saveContact).not.toHaveBeenCalled();
       });
 
       it(`does not reveal an existing connection when the ${blocker} blocked the other member`, async () => {
@@ -199,13 +202,13 @@ describe('Contacts controller unit tests', () => {
     }
     it('removes the new request if a block is recorded while it is saved', async () => {
       const save = Contact.prototype.save;
-      sinon.stub(Contact.prototype, 'save').callsFake(async function (
+      stubMethod(Contact.prototype, 'save').mockImplementation(async function (
         this: ContactDocument,
       ) {
         await user2.updateOne({ $addToSet: { blocked: user1._id } });
         return save.call(this);
       });
-      const email = sinon.spy(emailService, 'sendConfirmContact');
+      const email = vi.spyOn(emailService, 'sendConfirmContact');
       const { res } = await runHandler(res =>
         contactsController.add(
           { user: user1, body: { friendUserId: user2.id } },
@@ -215,7 +218,7 @@ describe('Contacts controller unit tests', () => {
 
       expect(res.statusCode).toBe(403);
       expect(await Contact.countDocuments()).toBe(0);
-      expect(email.called).toBe(false);
+      expect(email).not.toHaveBeenCalled();
     });
 
     it('rejects an invalid friend user id', async () => {
@@ -283,7 +286,7 @@ describe('Contacts controller unit tests', () => {
     });
 
     it('passes the sanitised message and the recipient to the email', async () => {
-      const email = sinon.spy(emailService, 'sendConfirmContact');
+      const email = vi.spyOn(emailService, 'sendConfirmContact');
       const { res } = await runHandler(res =>
         contactsController.add(
           {
@@ -298,8 +301,8 @@ describe('Contacts controller unit tests', () => {
       );
       expect(res.statusCode).toBe(200);
 
-      expect(email.calledOnce).toBe(true);
-      const [sender, friend, , html] = email.firstCall.args as unknown as [
+      expect(email).toHaveBeenCalledTimes(1);
+      const [sender, friend, , html] = email.mock.calls[0] as unknown as [
         unknown,
         { _id: { equals(id: unknown): boolean }; email: string },
         unknown,
@@ -317,7 +320,7 @@ describe('Contacts controller unit tests', () => {
 
     for (const message of [undefined, '']) {
       it(`sends no message text to the email when the message is ${JSON.stringify(message)}`, async () => {
-        const email = sinon.spy(emailService, 'sendConfirmContact');
+        const email = vi.spyOn(emailService, 'sendConfirmContact');
         await runHandler(res =>
           contactsController.add(
             { user: user1, body: { friendUserId: user2.id, message } },
@@ -325,8 +328,8 @@ describe('Contacts controller unit tests', () => {
           ),
         );
 
-        expect(email.calledOnce).toBe(true);
-        expect(email.firstCall.args[3]).toBe(false);
+        expect(email).toHaveBeenCalledTimes(1);
+        expect(email.mock.calls[0][3]).toBe(false);
       });
     }
 
@@ -342,7 +345,9 @@ describe('Contacts controller unit tests', () => {
     });
 
     it('accepts a sender document without a blocked list', async () => {
-      sinon.stub(emailService, 'sendConfirmContact').callsArgWith(4, null);
+      stubMethod(emailService, 'sendConfirmContact').mockImplementation(
+        (...args) => args[4](null),
+      );
       const { res } = await runHandler(res =>
         contactsController.add(
           {
@@ -357,12 +362,19 @@ describe('Contacts controller unit tests', () => {
     });
 
     it('accepts a recipient document without a blocked list', async () => {
-      sinon.stub(emailService, 'sendConfirmContact').callsArgWith(4, null);
-      sinon
-        .stub(mongoose.model('User'), 'findOne')
-        .callThrough()
-        .withArgs(sinon.match.has('roles'))
-        .resolves({ _id: user2._id, email: user2.email, roles: ['user'] });
+      stubMethod(emailService, 'sendConfirmContact').mockImplementation(
+        (...args) => args[4](null),
+      );
+      const UserModel = mongoose.model('User');
+      const original = UserModel.findOne.bind(UserModel);
+      whenCalledWith(
+        vi.spyOn(UserModel, 'findOne').mockImplementation(original),
+        expect.objectContaining({ roles: expect.anything() }),
+      ).mockResolvedValue({
+        _id: user2._id,
+        email: user2.email,
+        roles: ['user'],
+      });
       const { res } = await runHandler(res =>
         contactsController.add(
           { user: user1, body: { friendUserId: user2.id } },
@@ -429,7 +441,9 @@ describe('Contacts controller unit tests', () => {
     });
 
     it('responds with 400 when the contact lookup fails before creation', async () => {
-      sinon.stub(Contact, 'findOne').rejects(new Error('lookup failed'));
+      stubMethod(Contact, 'findOne').mockRejectedValue(
+        new Error('lookup failed'),
+      );
 
       const { res } = await runHandler(res =>
         contactsController.add(
@@ -441,9 +455,9 @@ describe('Contacts controller unit tests', () => {
     });
 
     it('cleans up the contact when email sending fails', async () => {
-      sinon
-        .stub(emailService, 'sendConfirmContact')
-        .callsArgWith(4, new Error('mail failed'));
+      stubMethod(emailService, 'sendConfirmContact').mockImplementation(
+        (...args) => args[4](new Error('mail failed')),
+      );
       const controller = contactsController;
 
       const { res } = await runHandler(res =>
@@ -549,9 +563,9 @@ describe('Contacts controller unit tests', () => {
       const failSave = () => {
         return Promise.reject(new Error('save failed'));
       };
-      sinon
-        .stub(Contact.prototype, 'save')
-        .callsFake(failSave as unknown as typeof Contact.prototype.save);
+      stubMethod(Contact.prototype, 'save').mockImplementation(
+        failSave as unknown as typeof Contact.prototype.save,
+      );
 
       const { res } = await runHandler(res =>
         contactsController.confirm({ user: user2, contact: populated }, res),
@@ -614,9 +628,9 @@ describe('Contacts controller unit tests', () => {
         confirmed: true,
       }).save();
 
-      sinon
-        .stub(Contact.prototype, 'deleteOne')
-        .rejects(new Error('remove failed'));
+      stubMethod(Contact.prototype, 'deleteOne').mockRejectedValue(
+        new Error('remove failed'),
+      );
 
       const { res } = await runHandler(res =>
         contactsController.remove({ contact }, res),
@@ -656,7 +670,7 @@ describe('Contacts controller unit tests', () => {
         { userFrom: user3._id, userTo: user1._id, confirmed: true },
         { userFrom: user2._id, userTo: user3._id, confirmed: true },
       ]);
-      const unhandled = sinon.stub();
+      const unhandled = vi.fn();
       process.on('unhandledRejection', unhandled);
       try {
         contactsController.removeAllByUserId(user1._id);
@@ -668,7 +682,7 @@ describe('Contacts controller unit tests', () => {
         const left = await Contact.find();
         expect(left.length).toBe(1);
         expect(left[0].userFrom.equals(user2._id)).toBe(true);
-        expect(unhandled.called).toBe(false);
+        expect(unhandled).not.toHaveBeenCalled();
       } finally {
         process.off('unhandledRejection', unhandled);
       }
@@ -678,16 +692,16 @@ describe('Contacts controller unit tests', () => {
       const model = Contact as unknown as {
         deleteMany: () => { exec: () => Promise<never> };
       };
-      const deleteMany = sinon.stub(model, 'deleteMany').returns({
+      const deleteMany = stubMethod(model, 'deleteMany').mockReturnValue({
         exec: () => Promise.reject(new Error('delete failed')),
       });
-      const unhandled = sinon.stub();
+      const unhandled = vi.fn();
       process.on('unhandledRejection', unhandled);
       try {
         contactsController.removeAllByUserId(user1._id);
         await new Promise(resolve => setTimeout(resolve, 50));
-        expect(deleteMany.calledOnce).toBe(true);
-        expect(unhandled.called).toBe(false);
+        expect(deleteMany).toHaveBeenCalledTimes(1);
+        expect(unhandled).not.toHaveBeenCalled();
       } finally {
         process.off('unhandledRejection', unhandled);
       }
@@ -701,7 +715,7 @@ describe('Contacts controller unit tests', () => {
       const model = Contact as unknown as {
         deleteMany: () => DeleteManyQuery;
       };
-      sinon.stub(model, 'deleteMany').returns({
+      stubMethod(model, 'deleteMany').mockReturnValue({
         exec: () => Promise.reject(new Error('delete failed')),
       });
 
@@ -797,13 +811,11 @@ describe('Contacts controller unit tests', () => {
     });
 
     it('passes contact lookup errors to next', async () => {
-      sinon
-        .stub(Contact, 'findOne')
-        .returns(
-          callbackQuery(
-            new Error('contact lookup failed'),
-          ) as unknown as ReturnType<typeof Contact.findOne>,
-        );
+      stubMethod(Contact, 'findOne').mockReturnValue(
+        callbackQuery(
+          new Error('contact lookup failed'),
+        ) as unknown as ReturnType<typeof Contact.findOne>,
+      );
 
       const { nextArg } = await runHandler((res, next) =>
         contactsController.contactByUserId(
@@ -899,13 +911,11 @@ describe('Contacts controller unit tests', () => {
     });
 
     it('passes contact id lookup errors to next', async () => {
-      sinon
-        .stub(Contact, 'findById')
-        .returns(
-          callbackQuery(
-            new Error('contact id lookup failed'),
-          ) as unknown as ReturnType<typeof Contact.findById>,
-        );
+      stubMethod(Contact, 'findById').mockReturnValue(
+        callbackQuery(
+          new Error('contact id lookup failed'),
+        ) as unknown as ReturnType<typeof Contact.findById>,
+      );
 
       const { nextArg } = await runHandler((res, next) =>
         contactsController.contactById(
@@ -939,7 +949,7 @@ describe('Contacts controller unit tests', () => {
 
   describe('filterByCommon', () => {
     it('calls next when contacts have not been attached', async () => {
-      const find = sinon.spy(Contact, 'find');
+      const find = vi.spyOn(Contact, 'find');
       const req: { user: UserDocument; contacts?: ContactRequestEntry[] } = {
         user: user1,
       };
@@ -948,11 +958,11 @@ describe('Contacts controller unit tests', () => {
       );
       expect(nextCalled).toBe(true);
       expect(req.contacts).toBeUndefined();
-      expect(find.called).toBe(false);
+      expect(find).not.toHaveBeenCalled();
     });
 
     it('leaves an empty contacts list untouched without querying', async () => {
-      const find = sinon.spy(Contact, 'find');
+      const find = vi.spyOn(Contact, 'find');
       const req: { user: UserDocument; contacts: ContactRequestEntry[] } = {
         user: user1,
         contacts: [],
@@ -962,7 +972,7 @@ describe('Contacts controller unit tests', () => {
       );
       expect(nextCalled).toBe(true);
       expect(req.contacts).toEqual([]);
-      expect(find.called).toBe(false);
+      expect(find).not.toHaveBeenCalled();
     });
 
     it('returns an empty list when the user has no confirmed contacts', async () => {
@@ -978,13 +988,11 @@ describe('Contacts controller unit tests', () => {
     });
 
     it('calls next with a database error', async () => {
-      sinon
-        .stub(Contact, 'find')
-        .returns(
-          callbackQuery(new Error('find failed')) as unknown as ReturnType<
-            typeof Contact.find
-          >,
-        );
+      stubMethod(Contact, 'find').mockReturnValue(
+        callbackQuery(new Error('find failed')) as unknown as ReturnType<
+          typeof Contact.find
+        >,
+      );
 
       const req: { user: UserDocument; contacts: ContactRequestEntry[] } = {
         user: user1,
@@ -1209,13 +1217,11 @@ describe('Contacts controller unit tests', () => {
     });
 
     it('passes aggregate errors to next', async () => {
-      sinon
-        .stub(Contact, 'aggregate')
-        .returns(
-          callbackQuery(new Error('aggregate failed')) as unknown as ReturnType<
-            typeof Contact.aggregate
-          >,
-        );
+      stubMethod(Contact, 'aggregate').mockReturnValue(
+        callbackQuery(new Error('aggregate failed')) as unknown as ReturnType<
+          typeof Contact.aggregate
+        >,
+      );
 
       const { nextArg } = await runHandler((res, next) =>
         contactsController.contactListByUser(
@@ -1230,13 +1236,11 @@ describe('Contacts controller unit tests', () => {
     });
 
     it('passes missing aggregate results to next', async () => {
-      sinon
-        .stub(Contact, 'aggregate')
-        .returns(
-          callbackQuery(null, null) as unknown as ReturnType<
-            typeof Contact.aggregate
-          >,
-        );
+      stubMethod(Contact, 'aggregate').mockReturnValue(
+        callbackQuery(null, null) as unknown as ReturnType<
+          typeof Contact.aggregate
+        >,
+      );
 
       const { nextArg } = await runHandler((res, next) =>
         contactsController.contactListByUser(

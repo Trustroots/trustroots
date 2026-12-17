@@ -1,9 +1,9 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import express from './../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import sinon from 'sinon';
 import mail from '../../../core/server/services/email.server.service.mts';
 type Credentials = { username: string; password: string };
 type AcquisitionStoryRow = {
@@ -57,7 +57,7 @@ describe('Admin acquisition stories CRUD tests', () => {
     });
     describe('As authenticated user...', () => {
       afterEach(async () => {
-        sinon.restore();
+        vi.restoreAllMocks();
         await utils.signOut(agent);
       });
       it('non-admin users should not be allowed to read acquisition stories', async () => {
@@ -191,14 +191,15 @@ describe('Admin acquisition stories CRUD tests', () => {
             { username: credentialsRegular.username },
             { $set: { roles: ['user', role] } },
           );
-          const send = sinon
-            .stub(mail, 'sendSignupEmailConfirmation')
-            .callsFake(
-              (
-                _user: Parameters<typeof mail.sendSignupEmailConfirmation>[0],
-                done: Parameters<typeof mail.sendSignupEmailConfirmation>[1],
-              ) => done(),
-            );
+          const send = stubMethod(
+            mail,
+            'sendSignupEmailConfirmation',
+          ).mockImplementation(
+            (
+              _user: Parameters<typeof mail.sendSignupEmailConfirmation>[0],
+              done: Parameters<typeof mail.sendSignupEmailConfirmation>[1],
+            ) => done(),
+          );
           await utils.signIn(credentialsRegular, agent);
 
           const { body }: { body: { message: string } } = await agent
@@ -219,7 +220,7 @@ describe('Admin acquisition stories CRUD tests', () => {
             )
             .set('X-Trustroots-Request', '1')
             .expect(400);
-          expect(send.calledOnce).toBe(true);
+          expect(send).toHaveBeenCalledTimes(1);
         });
       }
       it('admin users should be allowed to read acquisition stories', async () => {

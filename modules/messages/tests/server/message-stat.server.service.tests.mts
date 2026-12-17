@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import messageStatService from './../../server/services/message-stat.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import type {
@@ -200,7 +200,7 @@ describe('Count Message Statistics of User', function () {
       firstMessageCreated: new Date(NOW - DAY),
       timeToFirstReply: null,
     });
-    sinon.stub(MessageStat, 'find').returns({
+    stubMethod(MessageStat, 'find').mockReturnValue({
       sort: () => ({
         populate: () => ({
           exec: () =>
@@ -217,7 +217,7 @@ describe('Count Message Statistics of User', function () {
       users[0]._id,
       NOW,
       (error, stats) => {
-        sinon.restore();
+        vi.restoreAllMocks();
         if (error) return done(error);
         try {
           // Two ordinary conversations stay below the three-conversation minimum.
@@ -534,11 +534,11 @@ describe('MessageStat Creation & Updating Test', function () {
 
     context('Empty thread', function () {
       afterEach(function () {
-        sinon.restore();
+        vi.restoreAllMocks();
       });
 
       it('returns an error when no first message exists in the thread', function (done) {
-        sinon.stub(Message, 'findOne').returns({
+        stubMethod(Message, 'findOne').mockReturnValue({
           sort: () => ({
             exec: () => Promise.resolve(null),
           }),

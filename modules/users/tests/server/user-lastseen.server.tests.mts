@@ -1,8 +1,12 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import request from 'supertest';
 import { milliseconds } from 'date-fns';
 import mongoose, { type QueryFilter, type HydratedDocument } from 'mongoose';
-import sinon from 'sinon';
 import config from './../../../../config/config.mts';
 import express from './../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -48,14 +52,14 @@ describe('User last seen CRUD tests', function () {
     })().catch(done);
   });
   beforeEach(function () {
-    sinon.useFakeTimers({
+    vi.useFakeTimers({
       // MongoDB uses real time to expire authentication sessions.
       now: Date.now(),
       toFake: ['Date'],
     });
   });
   afterEach(function () {
-    sinon.restore();
+    restoreMocks();
   });
 
   // Create a confirmed user
@@ -111,7 +115,7 @@ describe('User last seen CRUD tests', function () {
 
     it('should update the last seen date of logged user when accessing api', function (done) {
       // Read statistics
-      sinon.clock.tick(20);
+      vi.advanceTimersByTime(20);
       agent
         .get('/api/messages')
         .expect(200)
@@ -138,11 +142,11 @@ describe('User last seen CRUD tests', function () {
         });
     });
     it('should update the last seen date only after the configured interval', async function () {
-      sinon
-        .stub(config.limits, 'timeToUpdateLastSeenUser')
-        .value({ minutes: 1 });
+      overrideProperty(config.limits, 'timeToUpdateLastSeenUser', {
+        minutes: 1,
+      });
       const seenAfterRequest = async (tick: number) => {
-        sinon.clock.tick(tick);
+        vi.advanceTimersByTime(tick);
         await agent.get('/api/messages').expect(200);
         const user = await User.findOne({ username: _confirmedUser.username });
         assertUser(user);
@@ -171,8 +175,8 @@ describe('Last seen middleware', function () {
   const ip = '192.0.2.1';
   const otherIp = '192.0.2.2';
 
-  beforeEach(() => sinon.useFakeTimers({ now, toFake: ['Date'] }));
-  afterEach(() => sinon.restore());
+  beforeEach(() => vi.useFakeTimers({ now, toFake: ['Date'] }));
+  afterEach(() => restoreMocks());
 
   const cases: Array<
     [string, { seenAgo?: number; ip: string } | null, object | null]
@@ -206,9 +210,10 @@ describe('Last seen middleware', function () {
   ];
   cases.forEach(([name, visit, update]) => {
     it(name, async () => {
-      const findByIdAndUpdate = sinon
-        .stub(User, 'findByIdAndUpdate')
-        .resolves(null);
+      const findByIdAndUpdate = stubMethod(
+        User,
+        'findByIdAndUpdate',
+      ).mockResolvedValue(null);
       const user = visit && {
         id: 'member-id',
         lastIpHash: hashIpAddress(ip),
@@ -222,7 +227,7 @@ describe('Last seen middleware', function () {
       );
       expect(error).toBeUndefined();
       // Serialised, because the fake-timer Date has its own prototype.
-      expect(JSON.stringify(findByIdAndUpdate.args)).toBe(
+      expect(JSON.stringify(findByIdAndUpdate.mock.calls)).toBe(
         JSON.stringify(update ? [['member-id', update]] : []),
       );
     });

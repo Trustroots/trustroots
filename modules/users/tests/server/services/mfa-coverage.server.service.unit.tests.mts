@@ -1,7 +1,7 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import sinon from 'sinon';
 
 const require = createRequire(import.meta.url);
 const mongoose = require('mongoose');
@@ -29,11 +29,11 @@ function queryReturning<T>(result: T) {
 }
 
 describe('Service: authenticator MFA security branches', function () {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   describe('stageEnrollment', function () {
     it('stores an encrypted secret with a bounded expiry and reset counter', async function () {
-      const update = sinon.stub(User, 'updateOne').returns({
+      const update = stubMethod(User, 'updateOne').mockReturnValue({
         exec: async () => ({ acknowledged: true }),
       });
       const before = Date.now();
@@ -43,7 +43,7 @@ describe('Service: authenticator MFA security branches', function () {
         'sample_member',
       );
 
-      const [selector, changes] = update.firstCall.args;
+      const [selector, changes] = update.mock.calls[0];
       expect(selector).toEqual({ _id: 'fictional-user-id' });
       expect(changes.$set.mfaPendingLastTotpCounter).toBe(-1);
       const secret = result.provisioningUri.match(/secret=([^&]+)/u);
@@ -71,15 +71,15 @@ describe('Service: authenticator MFA security branches', function () {
 
   describe('activateEnrollment', function () {
     it('rejects missing and expired pending secrets', async function () {
-      const findById = sinon.stub(User, 'findById');
-      findById.onFirstCall().returns(queryReturning(null));
-      findById.onSecondCall().returns(
+      const findById = stubMethod(User, 'findById');
+      findById.mockReturnValueOnce(queryReturning(null));
+      findById.mockReturnValueOnce(
         queryReturning({
           mfaPendingSecretEncrypted: mfaService.encryptSecret(RFC_TOTP_SECRET),
           mfaPendingSecretExpires: new Date(TEST_TIME),
         }),
       );
-      const update = sinon.stub(User, 'findOneAndUpdate');
+      const update = stubMethod(User, 'findOneAndUpdate');
 
       expect(
         await mfaService.activateEnrollment(
@@ -95,29 +95,29 @@ describe('Service: authenticator MFA security branches', function () {
           TEST_TIME,
         ),
       ).toBe(null);
-      expect(update.called).toBe(false);
+      expect(update).not.toHaveBeenCalled();
     });
 
     it('atomically activates only the pending secret and unused TOTP counter', async function () {
-      sinon.stub(Date, 'now').returns(TEST_TIME);
+      stubMethod(Date, 'now').mockReturnValue(TEST_TIME);
       const encrypted = mfaService.encryptSecret(RFC_TOTP_SECRET);
-      sinon.stub(User, 'findById').returns(
+      stubMethod(User, 'findById').mockReturnValue(
         queryReturning({
           mfaPendingSecretEncrypted: encrypted,
           mfaPendingSecretExpires: new Date(TEST_TIME + 1),
         }),
       );
       const activated = { _id: 'fictional-user-id', mfaEnabled: true };
-      const update = sinon
-        .stub(User, 'findOneAndUpdate')
-        .returns(queryReturning(activated));
+      const update = stubMethod(User, 'findOneAndUpdate').mockReturnValue(
+        queryReturning(activated),
+      );
 
       const result = await mfaService.activateEnrollment(
         'fictional-user-id',
         RFC_TOTP_CODE,
       );
 
-      const [selector, changes, options] = update.firstCall.args;
+      const [selector, changes, options] = update.mock.calls[0];
       expect(selector.mfaPendingSecretEncrypted).toBe(encrypted);
       expect(selector.mfaPendingSecretExpires.$gt.getTime()).toBe(TEST_TIME);
       expect(selector.mfaPendingLastTotpCounter.$lt).toBe(1);
@@ -135,13 +135,13 @@ describe('Service: authenticator MFA security branches', function () {
     });
 
     it('rejects invalid TOTP without attempting activation', async function () {
-      sinon.stub(User, 'findById').returns(
+      stubMethod(User, 'findById').mockReturnValue(
         queryReturning({
           mfaPendingSecretEncrypted: mfaService.encryptSecret(RFC_TOTP_SECRET),
           mfaPendingSecretExpires: new Date(TEST_TIME + 1),
         }),
       );
-      const update = sinon.stub(User, 'findOneAndUpdate');
+      const update = stubMethod(User, 'findOneAndUpdate');
 
       expect(
         await mfaService.activateEnrollment(
@@ -150,17 +150,19 @@ describe('Service: authenticator MFA security branches', function () {
           TEST_TIME,
         ),
       ).toBe(null);
-      expect(update.called).toBe(false);
+      expect(update).not.toHaveBeenCalled();
     });
 
     it('rejects concurrent activation after the pending secret changes', async function () {
-      sinon.stub(User, 'findById').returns(
+      stubMethod(User, 'findById').mockReturnValue(
         queryReturning({
           mfaPendingSecretEncrypted: mfaService.encryptSecret(RFC_TOTP_SECRET),
           mfaPendingSecretExpires: new Date(TEST_TIME + 1),
         }),
       );
-      sinon.stub(User, 'findOneAndUpdate').returns(queryReturning(null));
+      stubMethod(User, 'findOneAndUpdate').mockReturnValue(
+        queryReturning(null),
+      );
 
       expect(
         await mfaService.activateEnrollment(
@@ -174,16 +176,16 @@ describe('Service: authenticator MFA security branches', function () {
 
   describe('verifyAndConsume', function () {
     it('rejects users without an active MFA secret and stale auth versions', async function () {
-      const findById = sinon.stub(User, 'findById');
-      findById.onFirstCall().returns(queryReturning({ mfaEnabled: false }));
-      findById.onSecondCall().returns(
+      const findById = stubMethod(User, 'findById');
+      findById.mockReturnValueOnce(queryReturning({ mfaEnabled: false }));
+      findById.mockReturnValueOnce(
         queryReturning({
           mfaEnabled: true,
           mfaSecretEncrypted: mfaService.encryptSecret(RFC_TOTP_SECRET),
           authVersion: 5,
         }),
       );
-      const update = sinon.stub(User, 'findOneAndUpdate');
+      const update = stubMethod(User, 'findOneAndUpdate');
 
       expect(
         await mfaService.verifyAndConsume(
@@ -201,12 +203,12 @@ describe('Service: authenticator MFA security branches', function () {
           4,
         ),
       ).toBe(null);
-      expect(update.called).toBe(false);
+      expect(update).not.toHaveBeenCalled();
     });
 
     it('consumes a valid TOTP with a CAS on secret, role, auth version, and counter', async function () {
       const encrypted = mfaService.encryptSecret(RFC_TOTP_SECRET);
-      sinon.stub(User, 'findById').returns(
+      stubMethod(User, 'findById').mockReturnValue(
         queryReturning({
           mfaEnabled: true,
           mfaSecretEncrypted: encrypted,
@@ -214,9 +216,9 @@ describe('Service: authenticator MFA security branches', function () {
         }),
       );
       const updated = { _id: 'fictional-user-id' };
-      const update = sinon
-        .stub(User, 'findOneAndUpdate')
-        .returns(queryReturning(updated));
+      const update = stubMethod(User, 'findOneAndUpdate').mockReturnValue(
+        queryReturning(updated),
+      );
 
       const result = await mfaService.verifyAndConsume(
         'fictional-user-id',
@@ -225,7 +227,7 @@ describe('Service: authenticator MFA security branches', function () {
         8,
       );
 
-      const [selector, changes] = update.firstCall.args;
+      const [selector, changes] = update.mock.calls[0];
       expect(selector.mfaSecretEncrypted).toBe(encrypted);
       expect(selector.roles.$nin).toContain('suspended');
       expect(selector.authVersion).toBe(8);
@@ -240,16 +242,16 @@ describe('Service: authenticator MFA security branches', function () {
 
     it('uses a zero expected auth version for legacy accounts without one stored', async function () {
       const encrypted = mfaService.encryptSecret(RFC_TOTP_SECRET);
-      sinon.stub(User, 'findById').returns(
+      stubMethod(User, 'findById').mockReturnValue(
         queryReturning({
           mfaEnabled: true,
           mfaSecretEncrypted: encrypted,
         }),
       );
       const updated = { _id: 'fictional-user-id' };
-      const update = sinon
-        .stub(User, 'findOneAndUpdate')
-        .returns(queryReturning(updated));
+      const update = stubMethod(User, 'findOneAndUpdate').mockReturnValue(
+        queryReturning(updated),
+      );
 
       const result = await mfaService.verifyAndConsume(
         'fictional-user-id',
@@ -258,7 +260,7 @@ describe('Service: authenticator MFA security branches', function () {
         0,
       );
 
-      expect(update.firstCall.args[0].authVersion).toBe(0);
+      expect(update.mock.calls[0][0].authVersion).toBe(0);
       assert.deepEqual(result, {
         user: updated,
         recovery: false,
@@ -268,16 +270,16 @@ describe('Service: authenticator MFA security branches', function () {
 
     it('rejects suspended users and replayed counters when the atomic consume fails', async function () {
       const encrypted = mfaService.encryptSecret(RFC_TOTP_SECRET);
-      sinon.stub(User, 'findById').returns(
+      stubMethod(User, 'findById').mockReturnValue(
         queryReturning({
           mfaEnabled: true,
           mfaSecretEncrypted: encrypted,
           authVersion: 2,
         }),
       );
-      const update = sinon
-        .stub(User, 'findOneAndUpdate')
-        .returns(queryReturning(null));
+      const update = stubMethod(User, 'findOneAndUpdate').mockReturnValue(
+        queryReturning(null),
+      );
 
       expect(
         await mfaService.verifyAndConsume(
@@ -287,19 +289,19 @@ describe('Service: authenticator MFA security branches', function () {
           2,
         ),
       ).toBe(null);
-      expect(update.firstCall.args[0].roles.$nin).toContain('suspended');
-      expect(update.firstCall.args[0].mfaLastTotpCounter.$lt).toBe(1);
+      expect(update.mock.calls[0][0].roles.$nin).toContain('suspended');
+      expect(update.mock.calls[0][0].mfaLastTotpCounter.$lt).toBe(1);
     });
 
     it('rejects malformed recovery codes without querying for consumption', async function () {
-      sinon.stub(User, 'findById').returns(
+      stubMethod(User, 'findById').mockReturnValue(
         queryReturning({
           mfaEnabled: true,
           mfaSecretEncrypted: mfaService.encryptSecret(RFC_TOTP_SECRET),
           authVersion: 2,
         }),
       );
-      const update = sinon.stub(User, 'findOneAndUpdate');
+      const update = stubMethod(User, 'findOneAndUpdate');
 
       expect(
         await mfaService.verifyAndConsume(
@@ -309,13 +311,13 @@ describe('Service: authenticator MFA security branches', function () {
           2,
         ),
       ).toBe(null);
-      expect(update.called).toBe(false);
+      expect(update).not.toHaveBeenCalled();
     });
 
     it('consumes a recovery code once using its normalised hash and CAS predicates', async function () {
       const encrypted = mfaService.encryptSecret(RFC_TOTP_SECRET);
       const recoveryCode = '1234abcd5678ef90';
-      sinon.stub(User, 'findById').returns(
+      stubMethod(User, 'findById').mockReturnValue(
         queryReturning({
           mfaEnabled: true,
           mfaSecretEncrypted: encrypted,
@@ -323,9 +325,9 @@ describe('Service: authenticator MFA security branches', function () {
         }),
       );
       const updated = { _id: 'fictional-user-id' };
-      const update = sinon
-        .stub(User, 'findOneAndUpdate')
-        .returns(queryReturning(updated));
+      const update = stubMethod(User, 'findOneAndUpdate').mockReturnValue(
+        queryReturning(updated),
+      );
 
       const result = await mfaService.verifyAndConsume(
         'fictional-user-id',
@@ -334,7 +336,7 @@ describe('Service: authenticator MFA security branches', function () {
         6,
       );
 
-      const [selector, changes] = update.firstCall.args;
+      const [selector, changes] = update.mock.calls[0];
       expect(selector.mfaSecretEncrypted).toBe(encrypted);
       expect(selector.mfaRecoveryCodeHashes).toBe(
         mfaService.hashRecoveryCode(recoveryCode),
@@ -352,14 +354,16 @@ describe('Service: authenticator MFA security branches', function () {
     });
 
     it('rejects a recovery code if its hash was already consumed', async function () {
-      sinon.stub(User, 'findById').returns(
+      stubMethod(User, 'findById').mockReturnValue(
         queryReturning({
           mfaEnabled: true,
           mfaSecretEncrypted: mfaService.encryptSecret(RFC_TOTP_SECRET),
           authVersion: 6,
         }),
       );
-      sinon.stub(User, 'findOneAndUpdate').returns(queryReturning(null));
+      stubMethod(User, 'findOneAndUpdate').mockReturnValue(
+        queryReturning(null),
+      );
 
       expect(
         await mfaService.verifyAndConsume(
@@ -372,7 +376,7 @@ describe('Service: authenticator MFA security branches', function () {
     });
 
     it('rejects malformed encrypted secrets instead of authenticating', async function () {
-      sinon.stub(User, 'findById').returns(
+      stubMethod(User, 'findById').mockReturnValue(
         queryReturning({
           mfaEnabled: true,
           mfaSecretEncrypted: 'not-an-encrypted-secret',
@@ -393,26 +397,26 @@ describe('Service: authenticator MFA security branches', function () {
 
   describe('removeMfa', function () {
     it('requires the captured secret and disables MFA with an exact-secret CAS', async function () {
-      const update = sinon
-        .stub(User, 'findOneAndUpdate')
-        .returns(
-          queryReturning({ _id: 'fictional-user-id', mfaEnabled: false }),
-        );
-      const deletePasskeys = sinon
-        .stub(MemberPasskey, 'deleteMany')
-        .resolves({ deletedCount: 1 });
-      const deleteCeremonies = sinon
-        .stub(PasskeyCeremony, 'deleteMany')
-        .resolves({ deletedCount: 0 });
+      const update = stubMethod(User, 'findOneAndUpdate').mockReturnValue(
+        queryReturning({ _id: 'fictional-user-id', mfaEnabled: false }),
+      );
+      const deletePasskeys = stubMethod(
+        MemberPasskey,
+        'deleteMany',
+      ).mockResolvedValue({ deletedCount: 1 });
+      const deleteCeremonies = stubMethod(
+        PasskeyCeremony,
+        'deleteMany',
+      ).mockResolvedValue({ deletedCount: 0 });
 
       expect(await mfaService.removeMfa('fictional-user-id', undefined)).toBe(
         null,
       );
-      expect(update.called).toBe(false);
+      expect(update).not.toHaveBeenCalled();
 
       const encrypted = mfaService.encryptSecret(RFC_TOTP_SECRET);
       const result = await mfaService.removeMfa('fictional-user-id', encrypted);
-      const [selector, changes] = update.firstCall.args;
+      const [selector, changes] = update.mock.calls[0];
       expect(selector).toEqual({
         _id: 'fictional-user-id',
         mfaEnabled: true,
@@ -423,21 +427,19 @@ describe('Service: authenticator MFA security branches', function () {
       expect(changes.$unset.mfaSecretEncrypted).toBe(1);
       expect(changes.$inc.authVersion).toBe(1);
       assert.equal(result?.mfaEnabled, false);
-      expect(
-        deletePasskeys.calledOnceWithExactly({
-          user: 'fictional-user-id',
-        }),
-      ).toBe(true);
-      expect(
-        deleteCeremonies.calledOnceWithExactly({
-          user: 'fictional-user-id',
-        }),
-      ).toBe(true);
+      expect(deletePasskeys).toHaveBeenCalledExactlyOnceWith({
+        user: 'fictional-user-id',
+      });
+      expect(deleteCeremonies).toHaveBeenCalledExactlyOnceWith({
+        user: 'fictional-user-id',
+      });
     });
 
     it('returns null when the secret changed before the atomic disable', async function () {
-      sinon.stub(User, 'findOneAndUpdate').returns(queryReturning(null));
-      const deletePasskeys = sinon.stub(MemberPasskey, 'deleteMany');
+      stubMethod(User, 'findOneAndUpdate').mockReturnValue(
+        queryReturning(null),
+      );
+      const deletePasskeys = stubMethod(MemberPasskey, 'deleteMany');
 
       expect(
         await mfaService.removeMfa(
@@ -445,7 +447,7 @@ describe('Service: authenticator MFA security branches', function () {
           mfaService.encryptSecret(RFC_TOTP_SECRET),
         ),
       ).toBe(null);
-      expect(deletePasskeys.called).toBe(false);
+      expect(deletePasskeys).not.toHaveBeenCalled();
     });
   });
 

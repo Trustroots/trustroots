@@ -1,4 +1,8 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import {
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import type {
   ExperienceDocument,
   ExperienceModel,
@@ -6,7 +10,6 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 import { milliseconds, type Duration } from 'date-fns';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import util from 'util';
 import config from './../../../../config/config.mts';
 import jobPublishExperience from './../../server/jobs/experiences-publish.server.job.mts';
@@ -19,15 +22,15 @@ describe('Job: Set experience to public after a given period of time', () => {
   // fake Date
   // stub config.limits.timeToReplyExperience with custom test value
   beforeEach(() => {
-    sinon.useFakeTimers({
+    vi.useFakeTimers({
       now: new Date('2018-10-12 11:33:21.312'),
       toFake: ['Date'],
     });
-    sinon.stub(config.limits, 'timeToReplyExperience').value({ days: 7 });
+    overrideProperty(config.limits, 'timeToReplyExperience', { days: 7 });
   });
 
   afterEach(() => {
-    sinon.restore();
+    restoreMocks();
   });
 
   // delete experiences after each test
@@ -65,7 +68,7 @@ describe('Job: Set experience to public after a given period of time', () => {
   }
 
   function wait(duration: Duration): void {
-    sinon.clock.tick(milliseconds(duration));
+    vi.advanceTimersByTime(milliseconds(duration));
   }
 
   async function runJobAndExpectPublicExperiences(

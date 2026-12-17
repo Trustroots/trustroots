@@ -1,6 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import adminMessages from './../../server/controllers/admin.messages.server.controller.mts';
 import messagesSanitizer from '../../../messages/server/controllers/messages.server.controller.mts';
 import crypto from 'node:crypto';
@@ -107,7 +107,7 @@ function responseBody(response: MockResponse): ResponseBody {
 
 describe('Admin messages controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   it('rejects invalid user ids', async () => {
@@ -130,10 +130,12 @@ describe('Admin messages controller unit tests', () => {
   });
 
   it('accepts a complete pair of member IDs', async () => {
-    sinon.stub(Message, 'find').returns(messageFindQuery(async () => []));
-    sinon
-      .stub(ReferenceThread, 'find')
-      .returns(referenceThreadFindQuery(async () => []));
+    stubMethod(Message, 'find').mockReturnValue(
+      messageFindQuery(async () => []),
+    );
+    stubMethod(ReferenceThread, 'find').mockReturnValue(
+      referenceThreadFindQuery(async () => []),
+    );
     const res = mockResponse();
     adminMessages.getMessages(
       {
@@ -148,7 +150,7 @@ describe('Admin messages controller unit tests', () => {
   });
 
   it('returns 400 when message lookup fails', async () => {
-    sinon.stub(Message, 'find').returns(
+    stubMethod(Message, 'find').mockReturnValue(
       messageFindQuery(async () => {
         throw new Error('lookup failed');
       }),
@@ -169,8 +171,10 @@ describe('Admin messages controller unit tests', () => {
   });
 
   it('returns 400 when reference thread lookup fails', async () => {
-    sinon.stub(Message, 'find').returns(messageFindQuery(async () => []));
-    sinon.stub(ReferenceThread, 'find').returns(
+    stubMethod(Message, 'find').mockReturnValue(
+      messageFindQuery(async () => []),
+    );
+    stubMethod(ReferenceThread, 'find').mockReturnValue(
       referenceThreadFindQuery(async () => {
         throw new Error('reference lookup failed');
       }),
@@ -191,10 +195,12 @@ describe('Admin messages controller unit tests', () => {
   });
 
   it('uses an empty reference thread list when the lookup returns null', async () => {
-    sinon.stub(Message, 'find').returns(messageFindQuery(async () => []));
-    sinon
-      .stub(ReferenceThread, 'find')
-      .returns(referenceThreadFindQuery(async () => null));
+    stubMethod(Message, 'find').mockReturnValue(
+      messageFindQuery(async () => []),
+    );
+    stubMethod(ReferenceThread, 'find').mockReturnValue(
+      referenceThreadFindQuery(async () => null),
+    );
 
     const res = mockResponse();
     adminMessages.getMessages(
@@ -211,13 +217,16 @@ describe('Admin messages controller unit tests', () => {
   });
 
   it('passes a null message lookup result to the legacy sanitizer', async () => {
-    const sanitizer = sinon
-      .stub(messagesSanitizer, 'sanitizeMessages')
-      .returns([]);
-    sinon.stub(Message, 'find').returns(messageFindQuery(async () => null));
-    sinon
-      .stub(ReferenceThread, 'find')
-      .returns(referenceThreadFindQuery(async () => []));
+    const sanitizer = stubMethod(
+      messagesSanitizer,
+      'sanitizeMessages',
+    ).mockReturnValue([]);
+    stubMethod(Message, 'find').mockReturnValue(
+      messageFindQuery(async () => null),
+    );
+    stubMethod(ReferenceThread, 'find').mockReturnValue(
+      referenceThreadFindQuery(async () => []),
+    );
 
     const res = mockResponse();
     await adminMessages.getMessages(
@@ -231,27 +240,23 @@ describe('Admin messages controller unit tests', () => {
     );
 
     await res.waitForResponse();
-    expect(sanitizer.calledOnce).toBe(true);
-    expect(sanitizer.firstCall.args[0]).toBe(null);
+    expect(sanitizer).toHaveBeenCalledTimes(1);
+    expect(sanitizer.mock.calls[0][0]).toBe(null);
   });
 
   it('looks up recipients when no current administrator id is available', async () => {
     const scammerId = new mongoose.Types.ObjectId();
     const recipientId = new mongoose.Types.ObjectId();
-    sinon
-      .stub(User, 'findOne')
-      .returns(
-        promiseQuery(() =>
-          Promise.resolve({ _id: scammerId, username: 'scammer' }),
-        ) as unknown as ReturnType<typeof User.findOne>,
-      );
-    sinon
-      .stub(Message, 'distinct')
-      .returns(
-        promiseQuery(() =>
-          Promise.resolve([recipientId]),
-        ) as unknown as ReturnType<typeof Message.distinct>,
-      );
+    stubMethod(User, 'findOne').mockReturnValue(
+      promiseQuery(() =>
+        Promise.resolve({ _id: scammerId, username: 'scammer' }),
+      ) as unknown as ReturnType<typeof User.findOne>,
+    );
+    stubMethod(Message, 'distinct').mockReturnValue(
+      promiseQuery(() =>
+        Promise.resolve([recipientId]),
+      ) as unknown as ReturnType<typeof Message.distinct>,
+    );
     const recipientQuery: RecipientQuery = {
       select: () => ({
         sort: () => ({
@@ -260,13 +265,12 @@ describe('Admin messages controller unit tests', () => {
         }),
       }),
     };
-    const findUsers = sinon
-      .stub(User, 'find')
-      .returns(
-        recipientQuery as unknown as ReturnType<typeof User.find>,
-      ) as import('sinon').SinonStub<
-      [filter?: import('mongoose').QueryFilter<UserRecord>],
-      ReturnType<typeof User.find>
+    const findUsers = stubMethod(User, 'find').mockReturnValue(
+      recipientQuery as unknown as ReturnType<typeof User.find>,
+    ) as Mock<
+      (
+        ...args: [filter?: import('mongoose').QueryFilter<UserRecord>]
+      ) => ReturnType<typeof User.find>
     >;
 
     const res = mockResponse();
@@ -280,7 +284,7 @@ describe('Admin messages controller unit tests', () => {
     if (!Array.isArray(recipients))
       throw new Error('Expected recipient results');
     expect(recipients.length).toBe(1);
-    expect(findUsers.firstCall.args[0]).toEqual({
+    expect(findUsers.mock.calls[0][0]).toEqual({
       _id: { $in: [recipientId] },
     });
   });
@@ -295,13 +299,11 @@ describe('Admin messages controller unit tests', () => {
   });
 
   it('returns a generic lookup error when recipient discovery fails', async () => {
-    sinon
-      .stub(User, 'findOne')
-      .returns(
-        promiseQuery(() =>
-          Promise.reject(new Error('lookup failed')),
-        ) as unknown as ReturnType<typeof User.findOne>,
-      );
+    stubMethod(User, 'findOne').mockReturnValue(
+      promiseQuery(() =>
+        Promise.reject(new Error('lookup failed')),
+      ) as unknown as ReturnType<typeof User.findOne>,
+    );
 
     const res = mockResponse();
     await adminMessages.getScammerRecipients(
@@ -314,13 +316,11 @@ describe('Admin messages controller unit tests', () => {
   });
 
   it('preserves a coded lookup error that has no message', async () => {
-    sinon
-      .stub(User, 'findOne')
-      .returns(
-        promiseQuery(() =>
-          Promise.reject({ statusCode: 422 }),
-        ) as unknown as ReturnType<typeof User.findOne>,
-      );
+    stubMethod(User, 'findOne').mockReturnValue(
+      promiseQuery(() =>
+        Promise.reject({ statusCode: 422 }),
+      ) as unknown as ReturnType<typeof User.findOne>,
+    );
     const res = mockResponse();
     await adminMessages.getScammerRecipients(
       { body: { username: 'scammer' }, user: { _id: 'admin-id' } },
@@ -333,13 +333,11 @@ describe('Admin messages controller unit tests', () => {
 
   it('preserves non-string messages from coded lookup errors', async () => {
     const message = { legacy: 'payload' };
-    sinon
-      .stub(User, 'findOne')
-      .returns(
-        promiseQuery(() =>
-          Promise.reject({ statusCode: 422, message }),
-        ) as unknown as ReturnType<typeof User.findOne>,
-      );
+    stubMethod(User, 'findOne').mockReturnValue(
+      promiseQuery(() =>
+        Promise.reject({ statusCode: 422, message }),
+      ) as unknown as ReturnType<typeof User.findOne>,
+    );
     const res = mockResponse();
     await adminMessages.getScammerRecipients(
       { body: { username: 'scammer' }, user: { _id: 'admin-id' } },
@@ -378,13 +376,11 @@ describe('Admin messages controller unit tests', () => {
   });
 
   it('returns a generic warning error when recipient discovery fails', async () => {
-    sinon
-      .stub(User, 'findOne')
-      .returns(
-        promiseQuery(() =>
-          Promise.reject(new Error('lookup failed')),
-        ) as unknown as ReturnType<typeof User.findOne>,
-      );
+    stubMethod(User, 'findOne').mockReturnValue(
+      promiseQuery(() =>
+        Promise.reject(new Error('lookup failed')),
+      ) as unknown as ReturnType<typeof User.findOne>,
+    );
 
     const res = mockResponse();
     await adminMessages.sendScammerWarning(
@@ -434,7 +430,7 @@ describe('Admin scammer warnings with stored members', () => {
     );
   });
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
 
@@ -545,14 +541,14 @@ describe('Admin scammer warnings with stored members', () => {
       updated: new Date(),
     });
     const bulkWrite = Thread.bulkWrite.bind(Thread);
-    const write = sinon.stub(Thread, 'bulkWrite');
+    const write = stubMethod(Thread, 'bulkWrite');
     // Another request wins the first attempt, so the batch is retried.
-    write
-      .onFirstCall()
-      .rejects(Object.assign(new Error('Concurrent insert'), { code: 11000 }));
-    write.onSecondCall().callsFake(bulkWrite as never);
+    write.mockRejectedValueOnce(
+      Object.assign(new Error('Concurrent insert'), { code: 11000 }),
+    );
+    write.mockImplementationOnce(bulkWrite as never);
     assert.equal((await warn()).statusCode, 400);
-    sinon.restore();
+    vi.restoreAllMocks();
     const secondWarning = (await Message.findOne({
       userFrom: admin._id,
       userTo: second._id,
@@ -573,12 +569,12 @@ describe('Admin scammer warnings with stored members', () => {
       callable,
     ]) {
       const bulkWrite = Thread.bulkWrite.bind(Thread);
-      const write = sinon.stub(Thread, 'bulkWrite');
-      write.onFirstCall().callsFake(() => Promise.reject(failure) as never);
-      write.onSecondCall().callsFake(bulkWrite as never);
+      const write = stubMethod(Thread, 'bulkWrite');
+      write.mockImplementationOnce(() => Promise.reject(failure) as never);
+      write.mockImplementationOnce(bulkWrite as never);
       assert.equal((await warn()).statusCode, 400);
-      assert.equal(write.callCount, 1);
-      sinon.restore();
+      assert.equal(write.mock.calls.length, 1);
+      vi.restoreAllMocks();
     }
   });
 });

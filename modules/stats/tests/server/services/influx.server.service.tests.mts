@@ -1,5 +1,9 @@
-import { expect } from 'vitest';
-import sinon from 'sinon';
+import { expect, vi, type Mock } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import influx from 'influx';
 import winston from 'winston';
 import influxService from './../../../server/services/influx.server.service.mts';
@@ -20,9 +24,8 @@ type WriteMeasurementArgs = [
   import('influx').IPoint[],
   import('influx').IWriteOptions?,
 ];
-type WriteMeasurementStub = import('sinon').SinonStub<
-  WriteMeasurementArgs,
-  Promise<void>
+type WriteMeasurementStub = Mock<
+  (...args: WriteMeasurementArgs) => Promise<void>
 >;
 
 function writeMeasurementStub(): WriteMeasurementStub {
@@ -34,7 +37,7 @@ function writeMeasurementStub(): WriteMeasurementStub {
 }
 
 function stubWriteMeasurement(): WriteMeasurementStub {
-  return sinon.stub(
+  return stubMethod(
     influx.InfluxDB.prototype,
     'writeMeasurement',
   ) as unknown as WriteMeasurementStub;
@@ -45,20 +48,20 @@ function loadInfluxServiceWithLogger(
     ...args: Parameters<typeof winston.Logger.prototype.log>
   ) => ReturnType<typeof winston.Logger.prototype.log>,
 ): TestInfluxService {
-  sinon.stub(winston.Logger.prototype, 'log').callsFake(logger);
+  stubMethod(winston.Logger.prototype, 'log').mockImplementation(logger);
   return influxService;
 }
 
 describe('Service: influx', function () {
   // restore the stubbed services
   afterEach(function () {
-    sinon.restore();
+    restoreMocks();
   });
 
   context('InfluxDB disabled', function () {
     beforeEach(function () {
       // disable influx
-      sinon.stub(config.influxdb, 'enabled').value(false);
+      overrideProperty(config.influxdb, 'enabled', false);
     });
 
     it('Getting client returns error if no InfluxDB configured', function (done) {
@@ -90,7 +93,7 @@ describe('Service: influx', function () {
   context('InfluxDB enabled', function () {
     beforeEach(function () {
       // stub the config to enable influx
-      sinon.stub(config, 'influxdb').value({
+      overrideProperty(config, 'influxdb', {
         enabled: true,
         options: {
           // options are here to pass validation. InfluxDB is stubbed.
@@ -105,7 +108,7 @@ describe('Service: influx', function () {
       stubWriteMeasurement();
 
       // and it returns a Promise
-      writeMeasurementStub().returns(
+      writeMeasurementStub().mockReturnValue(
         new Promise<void>(function (resolve) {
           process.nextTick(resolve);
         }),
@@ -123,10 +126,12 @@ describe('Service: influx', function () {
 
     it('enforces bounded network requests even when configuration asks for retries', function (done) {
       config.influxdb.options.pool = { requestTimeout: 60000, maxRetries: 10 };
-      const constructor = sinon.stub(influx, 'InfluxDB').returns({});
+      const constructor = stubMethod(influx, 'InfluxDB').mockImplementation(
+        function () {},
+      );
       influxService._getClient(function (err) {
         expect(err).not.to.exist;
-        expect(constructor.firstCall.args[0].pool).toEqual({
+        expect(constructor.mock.calls[0][0].pool).toEqual({
           requestTimeout: 2000,
           maxRetries: 0,
         });
@@ -217,7 +222,7 @@ describe('Service: influx', function () {
               expect(err!.message).toBe(
                 'InfluxDB Service: no `measurementName` defined. #ghi3kH',
               );
-              sinon.assert.notCalled(writeMeasurementStub());
+              expect(writeMeasurementStub()).not.toHaveBeenCalled();
               return done();
             } catch (e) {
               return done(e);
@@ -229,7 +234,7 @@ describe('Service: influx', function () {
       it('logs each validation failure as an error with its message', function (done) {
         const originalEnv = process.env.NODE_ENV;
         process.env.NODE_ENV = 'development';
-        const logger = sinon.stub();
+        const logger = vi.fn();
         const service = loadInfluxServiceWithLogger(logger);
 
         service._writeMeasurement('m', null, {}, function () {
@@ -238,7 +243,7 @@ describe('Service: influx', function () {
               service._writeMeasurement(null, {}, {}, function () {
                 process.env.NODE_ENV = originalEnv;
                 try {
-                  expect(logger.args.map(a => [a[0], a[1]])).toEqual([
+                  expect(logger.mock.calls.map(a => [a[0], a[1]])).toEqual([
                     ['error', 'InfluxDB Service: no `fields` defined. #ghugGJ'],
                     ['error', 'InfluxDB Service: no `tags` defined. #ghj3ig'],
                     [
@@ -263,7 +268,7 @@ describe('Service: influx', function () {
       it('logs validation failures outside test mode', function (done) {
         const originalEnv = process.env.NODE_ENV;
         process.env.NODE_ENV = 'development';
-        const logger = sinon.stub();
+        const logger = vi.fn();
         const service = loadInfluxServiceWithLogger(logger);
 
         service._writeMeasurement(
@@ -297,7 +302,7 @@ describe('Service: influx', function () {
                           expect(timeErr!.message).toContain(
                             'expected `fields.time`',
                           );
-                          sinon.assert.callCount(logger, 4);
+                          expect(logger).toHaveBeenCalledTimes(4);
                           return done();
                         } catch (e) {
                           return done(e);
@@ -315,7 +320,7 @@ describe('Service: influx', function () {
       it('logs field and tag validation context outside test mode', function (done) {
         const originalEnv = process.env.NODE_ENV;
         process.env.NODE_ENV = 'development';
-        const logger = sinon.stub();
+        const logger = vi.fn();
         const service = loadInfluxServiceWithLogger(logger);
 
         service._writeMeasurement(
@@ -333,11 +338,11 @@ describe('Service: influx', function () {
                 try {
                   expect(fieldsErr!.message).toContain('no `fields`');
                   expect(tagsErr!.message).toContain('no `tags`');
-                  sinon.assert.calledTwice(logger);
-                  expect(logger.firstCall.args[2].measurement).toBe(
+                  expect(logger).toHaveBeenCalledTimes(2);
+                  expect(logger.mock.calls[0][2].measurement).toBe(
                     'testMeasurement',
                   );
-                  expect(logger.secondCall.args[2].measurement).toBe(
+                  expect(logger.mock.calls[1][2].measurement).toBe(
                     'testMeasurement',
                   );
                   return done();
@@ -353,7 +358,7 @@ describe('Service: influx', function () {
       it('logs invalid time validation context outside test mode', function (done) {
         const originalEnv = process.env.NODE_ENV;
         process.env.NODE_ENV = 'development';
-        const logger = sinon.stub();
+        const logger = vi.fn();
         const service = loadInfluxServiceWithLogger(logger);
 
         service._writeMeasurement(
@@ -365,11 +370,11 @@ describe('Service: influx', function () {
 
             try {
               expect(err!.message).toContain('expected `fields.time`');
-              sinon.assert.calledOnce(logger);
-              expect(logger.firstCall.args[2].measurement).toBe(
+              expect(logger).toHaveBeenCalledTimes(1);
+              expect(logger.mock.calls[0][2].measurement).toBe(
                 'testMeasurement',
               );
-              expect(logger.firstCall.args[2].time).toBe('bad-time');
+              expect(logger.mock.calls[0][2].time).toBe('bad-time');
               return done();
             } catch (e) {
               return done(e);
@@ -379,7 +384,7 @@ describe('Service: influx', function () {
       });
 
       it('does not log validation failures while running in test mode', function (done) {
-        const logger = sinon.stub();
+        const logger = vi.fn();
         const service = loadInfluxServiceWithLogger(logger);
 
         service._writeMeasurement(
@@ -389,7 +394,7 @@ describe('Service: influx', function () {
           function (err) {
             try {
               expect(err!.message).toContain('no `measurementName`');
-              sinon.assert.notCalled(logger);
+              expect(logger).not.toHaveBeenCalled();
               return done();
             } catch (e) {
               return done(e);
@@ -399,7 +404,7 @@ describe('Service: influx', function () {
       });
 
       it('does not log invalid field validation while running in test mode', function (done) {
-        const logger = sinon.stub();
+        const logger = vi.fn();
         const service = loadInfluxServiceWithLogger(logger);
 
         service._writeMeasurement(
@@ -409,7 +414,7 @@ describe('Service: influx', function () {
           function (err) {
             try {
               expect(err!.message).toContain('no `fields`');
-              sinon.assert.notCalled(logger);
+              expect(logger).not.toHaveBeenCalled();
               return done();
             } catch (e) {
               return done(e);
@@ -419,7 +424,7 @@ describe('Service: influx', function () {
       });
 
       it('does not log invalid tag validation while running in test mode', function (done) {
-        const logger = sinon.stub();
+        const logger = vi.fn();
         const service = loadInfluxServiceWithLogger(logger);
 
         service._writeMeasurement(
@@ -429,7 +434,7 @@ describe('Service: influx', function () {
           function (err) {
             try {
               expect(err!.message).toContain('no `tags`');
-              sinon.assert.notCalled(logger);
+              expect(logger).not.toHaveBeenCalled();
               return done();
             } catch (e) {
               return done(e);
@@ -439,7 +444,7 @@ describe('Service: influx', function () {
       });
 
       it('does not log invalid time validation while running in test mode', function (done) {
-        const logger = sinon.stub();
+        const logger = vi.fn();
         const service = loadInfluxServiceWithLogger(logger);
 
         service._writeMeasurement(
@@ -449,7 +454,7 @@ describe('Service: influx', function () {
           function (err) {
             try {
               expect(err!.message).toContain('expected `fields.time`');
-              sinon.assert.notCalled(logger);
+              expect(logger).not.toHaveBeenCalled();
               return done();
             } catch (e) {
               return done(e);
@@ -464,7 +469,7 @@ describe('Service: influx', function () {
         // A hand-rolled thenable lets us see synchronously whether the success
         // handler throws, instead of relying on an unhandled rejection.
         let thrown: unknown;
-        writeMeasurementStub().returns({
+        writeMeasurementStub().mockReturnValue({
           then(onFulfilled: () => void) {
             try {
               onFulfilled();
@@ -482,12 +487,12 @@ describe('Service: influx', function () {
           undefined as never,
         );
 
-        sinon.assert.calledOnce(writeMeasurementStub());
+        expect(writeMeasurementStub()).toHaveBeenCalledTimes(1);
         expect(thrown).not.to.exist;
       });
 
       it('calls back once without an error after a successful write', function (done) {
-        const callback = sinon.spy();
+        const callback = vi.fn();
 
         influxService._writeMeasurement(
           'test',
@@ -498,8 +503,8 @@ describe('Service: influx', function () {
 
         setImmediate(function () {
           try {
-            sinon.assert.calledOnce(callback);
-            expect(callback.firstCall.args).toEqual([]);
+            expect(callback).toHaveBeenCalledTimes(1);
+            expect(callback.mock.calls[0]).toEqual([]);
             done();
           } catch (err) {
             done(err);
@@ -515,10 +520,9 @@ describe('Service: influx', function () {
               { namespace: 'other', counts: { sent: 1 } },
               function () {
                 try {
-                  expect(writeMeasurementStub().args.map(a => a[0])).toEqual([
-                    'messageSent',
-                    'other',
-                  ]);
+                  expect(
+                    writeMeasurementStub().mock.calls.map(a => a[0]),
+                  ).toEqual(['messageSent', 'other']);
                   done();
                 } catch (err) {
                   done(err);
@@ -530,7 +534,7 @@ describe('Service: influx', function () {
       });
 
       it('propagates writeMeasurement client errors', function (done) {
-        sinon.stub(influxService, '_getClient').callsFake(cb => {
+        stubMethod(influxService, '_getClient').mockImplementation(cb => {
           cb(new Error('client fail'));
         });
 
@@ -546,7 +550,7 @@ describe('Service: influx', function () {
       });
 
       it('propagates writeMeasurement promise rejections', function (done) {
-        writeMeasurementStub().returns(
+        writeMeasurementStub().mockReturnValue(
           Promise.reject(new Error('write failed')),
         );
 
@@ -562,7 +566,7 @@ describe('Service: influx', function () {
       });
 
       it('calls back without throwing when no client and no error are returned', function (done) {
-        sinon.stub(influxService, '_getClient').callsFake(cb => {
+        stubMethod(influxService, '_getClient').mockImplementation(cb => {
           cb(null);
         });
 
@@ -573,7 +577,7 @@ describe('Service: influx', function () {
           function (err) {
             try {
               expect(err).not.to.exist;
-              sinon.assert.notCalled(writeMeasurementStub());
+              expect(writeMeasurementStub()).not.toHaveBeenCalled();
               return done();
             } catch (e) {
               return done(e);
@@ -583,9 +587,9 @@ describe('Service: influx', function () {
       });
 
       it('does not log writeMeasurement promise rejections in test mode', function (done) {
-        const logger = sinon.stub();
+        const logger = vi.fn();
         const service = loadInfluxServiceWithLogger(logger);
-        writeMeasurementStub().returns(
+        writeMeasurementStub().mockReturnValue(
           Promise.reject(new Error('write failed')),
         );
 
@@ -596,7 +600,7 @@ describe('Service: influx', function () {
           function (err) {
             try {
               expect(err!.message).toBe('write failed');
-              sinon.assert.notCalled(logger);
+              expect(logger).not.toHaveBeenCalled();
               return done();
             } catch (e) {
               return done(e);
@@ -608,9 +612,9 @@ describe('Service: influx', function () {
       it('logs writeMeasurement promise rejections outside test mode', function (done) {
         const originalEnv = process.env.NODE_ENV;
         process.env.NODE_ENV = 'development';
-        const logger = sinon.stub();
+        const logger = vi.fn();
         const service = loadInfluxServiceWithLogger(logger);
-        writeMeasurementStub().returns(
+        writeMeasurementStub().mockReturnValue(
           Promise.reject(new Error('write failed')),
         );
 
@@ -623,12 +627,12 @@ describe('Service: influx', function () {
 
             try {
               expect(err!.message).toBe('write failed');
-              sinon.assert.calledOnce(logger);
-              expect(logger.firstCall.args[0]).toBe('error');
-              expect(logger.firstCall.args[1]).toBe(
+              expect(logger).toHaveBeenCalledTimes(1);
+              expect(logger.mock.calls[0][0]).toBe('error');
+              expect(logger.mock.calls[0][1]).toBe(
                 'InfluxDB Service: Error while writing to InfluxDB #fj38hh',
               );
-              expect(logger.firstCall.args[2]).toMatchObject({
+              expect(logger.mock.calls[0][2]).toMatchObject({
                 measurement: 'test',
                 fields: { value: 1 },
                 tags: { tag: 'tag' },
