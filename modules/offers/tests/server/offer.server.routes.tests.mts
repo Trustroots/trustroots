@@ -315,6 +315,26 @@ describe('Offer CRUD tests', function () {
       await offer2.save();
     });
 
+    it('loads only circle IDs and only for restricted offers of another member', async function () {
+      await signIn(credentials2);
+      const { vi } = await import('vitest');
+      const lookup = vi.spyOn(User, 'findById');
+      try {
+        await agent.get('/api/offers-by/' + user2Id).expect(200);
+        await agent.get('/api/offers-by/' + user3Id).expect(200);
+        expect(lookup).not.toHaveBeenCalled();
+        offer3.showOnlyInMyCircles = true;
+        await offer3.save();
+        await agent.get('/api/offers-by/' + user3Id).expect(404);
+        expect(lookup).toHaveBeenCalledTimes(1);
+        expect(lookup.mock.results[0].value.projection()).toEqual({
+          'member.tribe': 1,
+        });
+      } finally {
+        lookup.mockRestore();
+      }
+    });
+
     it('returns 404 on both routes when circles do not overlap', async function () {
       user1.member = [{ tribe: tribe1Id, since: new Date() }];
       await user1.save();
