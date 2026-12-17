@@ -2,7 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@/config/client/i18n';
 
-import ProfileOverview from '@/modules/users/client/components/ProfileOverview.component';
+import ProfileOverviewPanel from '@/modules/users/client/components/ProfileOverview.component';
 import type Avatar from '@/modules/users/client/components/Avatar.component';
 import type ProfileViewBasics from '@/modules/users/client/components/ProfileViewBasics';
 import type { UserProfile } from '@/modules/users/client/types';
@@ -34,6 +34,13 @@ vi.mock('@/modules/users/client/components/ProfileViewBasics', () => {
 
   return { default: MockProfileViewBasics };
 });
+
+function ProfileOverview(
+  props: Omit<React.ComponentProps<typeof ProfileOverviewPanel>, 'avatarModal'>,
+) {
+  const avatarModal = React.useState(false);
+  return <ProfileOverviewPanel {...props} avatarModal={avatarModal} />;
+}
 
 describe('<ProfileOverview />', () => {
   const profile: UserProfile = {

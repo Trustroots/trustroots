@@ -3,7 +3,9 @@ import { screen, waitFor } from '@testing-library/react';
 import { renderWithQueries as render } from '@/testutils/client/query.testutil';
 
 import '@/config/client/i18n';
-import ProfileTabs from '@/modules/users/client/components/ProfileTabs.component';
+import ProfileTabs, {
+  ProfileExperiencesLink,
+} from '@/modules/users/client/components/ProfileTabs.component';
 import { getCount } from '@/modules/experiences/client/api/experiences.api';
 
 vi.mock('@/modules/experiences/client/api/experiences.api');
@@ -47,6 +49,20 @@ describe('<ProfileTabs getExperiencesCount={getCount} />', () => {
     ).toHaveAttribute('href', '/profile/alice/experiences');
     expect(getCount).toHaveBeenCalledWith('user-1');
     expect(screen.getByText('2')).toHaveAttribute('data-slot', 'badge');
+  });
+
+  it('shows the count and pending indicator on the standalone mobile link', async () => {
+    render(
+      <ProfileExperiencesLink
+        getExperiencesCount={getCount}
+        isSelf
+        userId="user-1"
+        username="alice"
+      />,
+    );
+    const link = await screen.findByRole('link', { name: '2 experiences' });
+    expect(link).toHaveAttribute('href', '/profile/alice/experiences');
+    expect(link.querySelector('[data-slot="badge-indicator"]')).toBeVisible();
   });
 
   it('updates the active tab when the route prop changes', () => {

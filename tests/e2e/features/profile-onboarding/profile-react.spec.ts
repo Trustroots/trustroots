@@ -243,6 +243,11 @@ test('mobile profile navigation stays compact and readable', async ({
   await signInViaApi(page, request, member);
   await page.goto(`/profile/${member.username}/overview`);
 
+  await expect(
+    page.locator(
+      `#profile-section-overview a[href="/profile/${member.username}/experiences"]`,
+    ),
+  ).toBeVisible();
   const bottomNavigation = page.locator('.profile-view-navbar-mobile');
   await expect(bottomNavigation).toBeVisible();
   const tabs = bottomNavigation.getByRole('tab');
@@ -304,6 +309,14 @@ test('mobile profile navigation stays compact and readable', async ({
   );
   const actionsBar = await profileActions.boundingBox();
   expect(actionsBar!.height).toBeLessThanOrEqual(60);
+  await expect(
+    page.locator(
+      `#profile-section-overview a[href="/profile/${otherMember.username}/experiences"]`,
+    ),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page).toHaveURL(`/profile/${otherMember.username}`);
+  await expect(page.locator('.profile-tabs')).toBeVisible();
 });
 
 test('profile descriptions link matching circle hashtags', async ({

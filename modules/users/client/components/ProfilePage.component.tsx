@@ -22,7 +22,7 @@ import BottomNavigationSmall from './BottomNavigationSmall.component';
 import ConfirmEmailNotification from './ConfirmEmailNotification.component';
 import MembershipsList from './MembershipsList.component';
 import ProfileOverview from './ProfileOverview.component';
-import ProfileTabs from './ProfileTabs.component';
+import ProfileTabs, { ProfileExperiencesLink } from './ProfileTabs.component';
 import ProfileTribesTab from './ProfileTribesTab.component';
 import TopNavigationSmall from './TopNavigationSmall.component';
 import TribesInCommon from './TribesInCommon.component';
@@ -312,6 +312,13 @@ export default function ProfilePage<AuthoredExperience>({
 
   const [showRemoveModal, setShowRemoveModal] = useState(false);
 
+  // The overview moves between the sidebar and the scrolling mobile profile.
+  // Keep the open photo across that remount, scoped to the current member.
+  const [photoUsername, setPhotoUsername] = useState<string | null>(null);
+  const avatarModal: [boolean, (open: boolean) => void] = [
+    photoUsername === username,
+    open => setPhotoUsername(open ? username : null),
+  ];
   const tab = getProfileViewTab(currentPath, username);
   const mobile = useMediaQuery('(max-width: 767px)');
   const continuous =
@@ -477,7 +484,7 @@ export default function ProfilePage<AuthoredExperience>({
         hash: true,
       });
     }
-  }, [currentPath, embedded, navigate, username]);
+  }, [currentPath, embedded, mobile, navigate, username]);
 
   useEffect(() => {
     // Count each profile once while this page stays mounted.
@@ -508,10 +515,19 @@ export default function ProfilePage<AuthoredExperience>({
           <>
             <AvatarNameMobile profile={profile} isSelf={isSelf} />
             <ProfileOverview
+              avatarModal={avatarModal}
               profile={profile}
               isSelf={isSelf}
               canOpenCouchsurfing={Boolean(authUser.extSitesCS?.trim())}
             />
+            {continuous && referencesEnabled && (
+              <ProfileExperiencesLink
+                getExperiencesCount={experiences.getCount}
+                isSelf={isSelf}
+                userId={profile._id}
+                username={profile.username}
+              />
+            )}
             {!isSelf && (
               <div className="tw:flex tw:flex-wrap tw:gap-2">
                 <ReportMember
@@ -738,6 +754,7 @@ export default function ProfilePage<AuthoredExperience>({
                   <>
                     <div className="tw:sm:grid-col-3 tw:max-sm:hidden">
                       <ProfileOverview
+                        avatarModal={avatarModal}
                         profile={profile}
                         isSelf={isSelf}
                         canOpenCouchsurfing={Boolean(

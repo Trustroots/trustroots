@@ -113,6 +113,10 @@ test('place borders and account checkbox spacing survive Bootstrap 5', async ({
   await page.getByRole('button', { name: /search places/i }).click();
   const mobilePlace = page.locator('.search-map-place .search-place');
   await expect(mobilePlace).toBeVisible();
+  await expect(
+    mobilePlace.getByRole('button', { name: 'Close place search' }),
+  ).toBeVisible();
+  await mobilePlace.locator('input[type="text"]').fill('Lo');
   await expectPlaceBordersAligned(mobilePlace);
 
   await page.goto('/profile/edit/account');
