@@ -3021,6 +3021,11 @@ describe('Messages controller unit tests', () => {
         findLatest.firstCall.returnValue
           .projection()!
           .should.deepEqual({ userFrom: 1 });
+        const requestQuery = findLatest.secondCall.returnValue;
+        requestQuery
+          .getOptions()
+          .sort!.should.deepEqual({ created: -1, _id: -1 });
+        requestQuery.projection()!.should.deepEqual({ hostingDetails: 1 });
 
         await Message.create([
           { ...incoming, created: new Date('2026-10-01') },

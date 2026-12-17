@@ -191,7 +191,17 @@ export function stripContactDetails(value: unknown): string {
     replaceFn: () => '',
   });
 }
+/** Reapply the current HTML policy when displaying stored descriptions. */
+export function displayDescription(
+  value: string,
+  hideContactDetails: boolean,
+): string {
+  const safe = sanitizeHtml(value, sanitizeOptions);
+  return hideContactDetails ? stripContactDetails(safe) : safe;
+}
+
 const service = {
+  displayDescription,
   sanitizeOptions,
   html,
   isEmpty,

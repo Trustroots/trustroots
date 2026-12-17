@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import textService from '../../../server/services/text.server.service.mts';
 
 import 'should';
@@ -139,5 +140,21 @@ describe('Text processor tests', function () {
         .stripContactDetails('<a>Link label</a>')
         .should.equal('Link label');
     });
+  });
+});
+
+describe('displayDescription', () => {
+  const description = '<b>Hello</b><script>hidden</script> member@example.org';
+
+  it('sanitises stored HTML even when contact details are visible', () => {
+    expect(textService.displayDescription(description, false)).toBe(
+      '<b>Hello</b> member@example.org',
+    );
+  });
+
+  it('sanitises before removing contact details', () => {
+    expect(textService.displayDescription(description, true).trim()).toBe(
+      'Hello',
+    );
   });
 });
