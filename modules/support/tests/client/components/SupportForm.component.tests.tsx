@@ -234,7 +234,18 @@ describe('<SupportForm />', () => {
     expect(
       screen.getByRole('heading', { name: 'Report member to support' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/^Consider writing an experience/)).toBeVisible();
+    expect(
+      screen.getByText(
+        'Consider writing an experience on the member’s profile. It’s the most useful way to share what happened with other members.',
+        { selector: 'strong' },
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        'Trustroots support can only take action if the member has broken Trustroots rules.',
+        { selector: 'p' },
+      ),
+    ).toBeVisible();
 
     fireEvent.change(screen.getByLabelText('Message'), {
       target: { value: 'I need to report Bob' },
