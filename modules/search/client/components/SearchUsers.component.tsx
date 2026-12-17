@@ -1,3 +1,4 @@
+import { MemberNavigation } from './SearchNavigation';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearch } from '@tanstack/react-router';
@@ -93,9 +94,10 @@ export default function SearchUsers() {
   }
 
   return (
-    <section className="tw:page-container container-spacer">
+    <section className="tw:page-container tw:pt-[var(--tr-header-height,44px)]">
+      <MemberNavigation mapQuery={params.mapQuery} />
       <form
-        className="form-group search-form-group"
+        className="form-group search-form-group tw:mt-4 tw:[&_.input-group-btn]:flex tw:[&_.input-group-btn_button]:px-3!"
         id="search-users-form"
         onSubmit={event => {
           event.preventDefault();
@@ -127,7 +129,7 @@ export default function SearchUsers() {
               <Button
                 aria-label={t('Clear members search')}
                 size="lg"
-                disabled={!canSubmit}
+                disabled={!draft.value && !submittedQuery}
                 onClick={() => {
                   setDraft({ submitted: submittedQuery, value: '' });
                   writeSearchParams({ search: undefined });

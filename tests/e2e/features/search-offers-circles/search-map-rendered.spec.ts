@@ -673,6 +673,15 @@ test.describe('rendered search map feature coverage', () => {
     await page.goto('/search');
     await waitForSearchMap(page);
 
+    await captureSection(
+      page.getByRole('group', { name: 'Search settings' }),
+      'mobile-search-toolbar',
+    );
+    await page.getByRole('button', { name: 'Search places' }).click();
+    await page.getByRole('button', { name: 'Close place search' }).click();
+    await expect(
+      page.getByRole('textbox', { name: 'Search places' }),
+    ).toBeHidden();
     await page.getByRole('button', { name: 'Search places' }).click();
     const searchInput = page.getByRole('textbox', { name: 'Search places' });
     await searchInput.fill('Berlin');

@@ -1,3 +1,4 @@
+import { memberSearchHref } from './SearchNavigation';
 import React from 'react';
 import { Button } from '@trustroots/ui/Button';
 import { Tab, Tabs, TabsList, TabsPanel } from '@trustroots/ui/Tabs';
@@ -63,10 +64,10 @@ export default function SearchSidebar({
 
   return (
     <>
-      <div className="search-sidebar-section">
+      <div className="search-sidebar-section tw:max-sm:hidden">
         <Button
-          className="tw:block tw:w-full"
-          render={<a href="/search/members" />}
+          className="tw:flex tw:w-full tw:items-center tw:justify-center tw:gap-1.5"
+          render={<a href={memberSearchHref()} />}
         >
           <i className="icon-users" aria-hidden="true" /> Find members by name
           or location

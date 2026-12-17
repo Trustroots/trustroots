@@ -1,3 +1,4 @@
+import { MapNavigation } from './SearchNavigation';
 import React, { useId } from 'react';
 import { Button } from '@trustroots/ui/Button';
 import { ToggleGroup, ToggleGroupItem } from '@trustroots/ui/ToggleGroup';
@@ -45,7 +46,10 @@ export default function SearchSidebarFilters({
   }
 
   return (
-    <section className="search-sidebar-section search-sidebar-filters">
+    <section className="search-sidebar-section search-sidebar-filters tw:max-sm:mt-0!">
+      <div className="tw:-mx-2.5 tw:mb-4 tw:sticky tw:top-0 tw:z-10 tw:sm:hidden">
+        <MapNavigation onBack={onCloseSidebar} />
+      </div>
       <div aria-label="Map content" role="group">
         <h4>Map content</h4>
         <SearchTypesToggle
@@ -172,16 +176,6 @@ export default function SearchSidebarFilters({
         }
         preSelectedLanguages={filters.languages}
       />
-
-      <Button
-        intent="primary"
-        size="xl"
-        className="tw:block tw:sm:hidden search-sidebar-close"
-        onClick={onCloseSidebar}
-        type="button"
-      >
-        Back to map
-      </Button>
     </section>
   );
 }

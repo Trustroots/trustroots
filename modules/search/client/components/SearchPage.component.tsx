@@ -1,3 +1,4 @@
+import { MapNavigation, memberSearchHref } from './SearchNavigation';
 import React, {
   useCallback,
   useEffect,
@@ -8,7 +9,6 @@ import React, {
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@trustroots/ui/Button';
-import { ButtonGroup } from '@trustroots/ui/ButtonGroup';
 
 import { useAnalytics } from '@trustroots/analytics/client';
 import { matchesMediaQuery } from '@/modules/core/client/hooks/use-media-query';
@@ -572,67 +572,73 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
   const toggleRecentActivity = () =>
     updateFilters({ seen: { months: onlineInPast6Months ? 24 : 6 } });
 
+  const toolbarAction =
+    'tw:inline-flex! tw:min-w-0 tw:items-center tw:justify-center tw:gap-1.5 tw:rounded-none! tw:border-0! tw:px-1! tw:py-0! tw:font-medium tw:text-[#087562]! tw:hover:bg-[#effaf6]! tw:focus-visible:ring-inset tw:max-[380px]:text-[13px]! tw:[&_i::before]:m-0';
+  const closePlaceSearch = () => setIsPlaceSearchVisible(false);
+
   return (
     <section className={`search${isSidebarOpen ? ' is-sidebar-open' : ''}`}>
       <div className="tw:block tw:sm:hidden panel panel-default search-map-meta">
-        <ButtonGroup aria-label="Search settings" justified role="group">
-          <ButtonGroup size="lg" role="group">
+        <div
+          aria-label="Search settings"
+          role="group"
+          className="tw:grid tw:h-full tw:grid-cols-3 tw:items-stretch tw:bg-white tw:divide-x tw:divide-[#e2ece9]"
+        >
+          <Button
+            className={toolbarAction}
+            onClick={() => {
+              setIsPlaceSearchVisible(true);
+              closeSidebar();
+              window.setTimeout(() => {
+                document.getElementById('search-query')?.focus();
+              }, 0);
+            }}
+            type="button"
+          >
+            <i className="icon-search" aria-hidden="true" />
+            Search places
+          </Button>
+          <Button
+            className={toolbarAction}
+            onClick={() => openSidebar('filters')}
+            type="button"
+          >
+            <i className="icon-sliders" aria-hidden="true" />
+            Filters
+          </Button>
+          {city ? (
             <Button
+              className={toolbarAction}
               onClick={() => {
-                setIsPlaceSearchVisible(true);
-                closeSidebar();
-                window.setTimeout(() => {
-                  document.getElementById('search-query')?.focus();
-                }, 0);
+                setShowCityResults(true);
+                openSidebar('results');
               }}
               type="button"
             >
-              <i className="icon-search"></i>
-              Search places
+              <i className="icon-home" aria-hidden="true" /> Hosts
             </Button>
-          </ButtonGroup>
-          <ButtonGroup size="lg" role="group">
-            <Button onClick={() => openSidebar('filters')} type="button">
-              <i className="icon-sliders"></i>
-              Filters
+          ) : (
+            <Button
+              className={toolbarAction}
+              render={<a href={memberSearchHref()} />}
+            >
+              <i className="icon-users" aria-hidden="true" /> Members
             </Button>
-          </ButtonGroup>
-          <ButtonGroup size="lg" role="group">
-            {city ? (
-              <Button
-                onClick={() => {
-                  setShowCityResults(true);
-                  openSidebar('results');
-                }}
-                type="button"
-              >
-                Hosts
-              </Button>
-            ) : (
-              <Button render={<a href="/search/members" />}>Members</Button>
-            )}
-          </ButtonGroup>
-        </ButtonGroup>
+          )}
+        </div>
       </div>
 
       {isPlaceSearchVisible && (
         <div className="tw:block tw:sm:hidden panel panel-default search-map-place">
+          <MapNavigation onBack={closePlaceSearch} />
           <SearchPlaceInput
+            onClose={closePlaceSearch}
             onPlaceQueryChange={updatePlaceQuery}
             onPlaceSearch={onPlaceSearch}
             selectedQueryRef={selectedQueryRef}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
           />
-          <Button
-            intent="primary"
-            size="xl"
-            className="tw:block tw:sm:hidden search-sidebar-close"
-            onClick={() => setIsPlaceSearchVisible(false)}
-            type="button"
-          >
-            Back to map
-          </Button>
         </div>
       )}
 
@@ -658,7 +664,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
 
       {isUserPublic && isSidebarOpen && (
         <aside
-          className={`search-sidebar-container${
+          className={`tw:max-sm:pt-0! search-sidebar-container${
             offer || isLoadingOffer ? ' is-offer-open' : ''
           }`}
         >

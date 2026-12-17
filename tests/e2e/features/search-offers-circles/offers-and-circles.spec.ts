@@ -1684,6 +1684,8 @@ test('member search is reachable by keyboard and explains location matches', asy
     await page.getByRole('link', { name: 'Skip to main content' }).focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Back to map' })).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(input).toBeFocused();
     await input.fill('Exampleville');
     await page
@@ -1714,7 +1716,12 @@ test('member search is reachable by keyboard and explains location matches', asy
     await page.getByRole('link', { name: 'Skip to main content' }).focus();
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
+    const back = page.getByRole('link', { name: 'Back to map' });
+    await expect(back).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(input).toBeFocused();
+    await back.click();
+    await expect(page).toHaveURL(/\/search$/);
   } finally {
     await updateUserByUsername(
       berlin.username,

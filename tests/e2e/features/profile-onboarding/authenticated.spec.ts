@@ -1141,6 +1141,7 @@ test.describe('authenticated member flows', () => {
     await expect(page).toHaveURL(/\/navigation/);
     await expect(page).toHaveTitle(/Navigation - Trustroots/);
     const shortcutLinks = page.locator('.list-group.container-spacer');
+    await captureSection(shortcutLinks, 'member-navigation-shortcuts');
 
     await expect(
       shortcutLinks.locator('.page-navigation-profile', {

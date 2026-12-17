@@ -1,3 +1,4 @@
+import { MapNavigation } from './SearchNavigation';
 import RichText from '@/modules/core/client/components/RichText';
 import { plainText } from '@/modules/core/client/utils/filters';
 import { distanceInMetres } from '@/modules/core/client/utils/map';
@@ -264,6 +265,7 @@ export default function SearchSidebarResults({
       )}
       className="search-sidebar-results"
     >
+      <MapNavigation onBack={onCloseSidebar} />
       {showList && cityResults && <CityHostControls {...cityResults} />}
       {showList && cityResults?.offerError && (
         <p role="alert">
@@ -584,16 +586,6 @@ export default function SearchSidebarResults({
           Back to results
         </Button>
       )}
-
-      <Button
-        intent="primary"
-        size="xl"
-        className="tw:block tw:sm:hidden search-sidebar-close"
-        onClick={onCloseSidebar}
-        type="button"
-      >
-        Back to map
-      </Button>
     </section>
   );
 }

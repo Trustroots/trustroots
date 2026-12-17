@@ -545,6 +545,19 @@ describe('<SearchPage />', () => {
     expect(document.querySelector('.search.is-sidebar-open')).toBeTruthy();
   });
 
+  it('clears a typed place and closes an empty mobile search', () => {
+    renderSearchPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Search places' }));
+    const input = screen.getByLabelText('Search places');
+    fireEvent.change(input, { target: { value: 'Br' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Clear location search' }),
+    );
+    expect(input).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'Close place search' }));
+    expect(input).not.toBeInTheDocument();
+  });
+
   it('shows mobile place search and returns to the map', () => {
     renderSearchPage();
 
@@ -1460,14 +1473,35 @@ describe('<SearchPage />', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
   });
 
+  it('keeps the selected offer and map filters on the way to Members', () => {
+    const offer = '1234567890abcdef12345678';
+    window.history.pushState(
+      {},
+      '',
+      '/search?offer=' + offer + '&filters=%7B%7D',
+    );
+    renderSearchPage();
+    const toolbar = within(
+      screen.getByRole('group', { name: 'Search settings' }),
+    );
+    const link = toolbar.getByRole('link', { name: 'Members' });
+    const map = new URL((link as HTMLAnchorElement).href).searchParams.get(
+      'mapQuery',
+    );
+    expect(new URLSearchParams(map ?? '').get('offer')).toBe(offer);
+    expect(new URLSearchParams(map ?? '').get('filters')).toBe('{}');
+  });
+
   it('ignores malformed offer identifiers in the route', () => {
     window.history.pushState({}, '', '/search?offer=invalid');
     renderSearchPage();
     expect(offersApi.getOffer).not.toHaveBeenCalled();
-    expect(screen.getByRole('link', { name: 'Members' })).toHaveAttribute(
-      'href',
-      '/search/members',
-    );
+    expect(
+      within(screen.getByRole('group', { name: 'Search settings' })).getByRole(
+        'link',
+        { name: 'Members' },
+      ),
+    ).toHaveAttribute('href', '/search/members');
   });
 
   it('passes public visibility through to the map', () => {

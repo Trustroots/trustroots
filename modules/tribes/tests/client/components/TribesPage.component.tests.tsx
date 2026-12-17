@@ -166,6 +166,7 @@ describe('CirclesPage', () => {
 
     it('filters circle names and slugs and restores the catalogue on clearing', () => {
       const filter = page.getByRole('searchbox', { name: 'Filter circles' });
+      expect(filter).toHaveAttribute('placeholder', 'Filter circles');
       const newCircles = page.getByRole('heading', { name: 'New circles' });
       const moreCircles = page.getByRole('heading', { name: 'More circles' });
 
