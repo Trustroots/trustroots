@@ -348,6 +348,7 @@ describe('API route registrations', () => {
     );
 
     const findConnections = async () => [];
+    const findAwaitingReplyIds = async () => [];
     const createListHandler = sinon.stub().returns(offers.list);
     const { params, routes } = await register(
       './../../../offers/server/routes/offers.server.routes.mts',
@@ -362,9 +363,14 @@ describe('API route registrations', () => {
         },
       },
       findConnections,
+      findAwaitingReplyIds,
     );
 
-    sinon.assert.calledOnceWithExactly(createListHandler, findConnections);
+    sinon.assert.calledOnceWithExactly(
+      createListHandler,
+      findConnections,
+      findAwaitingReplyIds,
+    );
     assertHandlers(routeByPath(routes, '/api/offers-by/:offerUserId').get, [
       offers.listOffersByUser,
     ]);

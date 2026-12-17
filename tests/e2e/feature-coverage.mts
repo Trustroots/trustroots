@@ -2115,6 +2115,7 @@ const features = [
       'Offer deep-link query resolves the selected offer.',
       'Circle filter query resolves the selected circle.',
       'Search map renders with deterministic offline style.',
+      'Offers awaiting a reply are grey and remain selectable.',
       'Route fixture offers populate the rendered map source.',
       'Mouse-wheel input zooms the rendered map in and out.',
       'Mouse-wheel input works after returning to Search.',
@@ -2138,6 +2139,10 @@ const features = [
         'place borders and account checkbox spacing survive Bootstrap 5',
       ),
       spec('member.spec.js', 'map offers API returns seeded hosts in Europe'),
+      spec(
+        'search-map-rendered.spec.js',
+        'grey pins awaiting a reply still open the offer',
+      ),
       spec(
         'search-map-rendered.spec.js',
         'search map renders with offline style and fixture offers',

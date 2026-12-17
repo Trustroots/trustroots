@@ -409,19 +409,23 @@ function deleteOffer(req: OfferRequest, res: OfferResponse) {
 /**
  * List of Offers
  */
-type FindOfferConnections = (
+type FindOfferMemberIds = (
   viewerId: Types.ObjectId,
 ) => Promise<Types.ObjectId[]>;
 
-function createListHandler(findConnections: FindOfferConnections) {
+function createListHandler(
+  findConnections: FindOfferMemberIds,
+  findAwaitingReplyIds?: FindOfferMemberIds,
+) {
   return (req: OfferRequest, res: OfferResponse) =>
-    list(req, res, findConnections);
+    list(req, res, findConnections, findAwaitingReplyIds);
 }
 
 async function list(
   req: OfferRequest,
   res: OfferResponse,
-  findConnections: FindOfferConnections,
+  findConnections: FindOfferMemberIds,
+  findAwaitingReplyIds?: FindOfferMemberIds,
 ) {
   if (!req.user) {
     return errorService.sendForbidden(res);
@@ -828,6 +832,11 @@ async function list(
           status: '$status',
           type: '$type',
           ...(isWebMap && {
+            ...(findAwaitingReplyIds && {
+              awaitingReply: {
+                $in: ['$user._id', await findAwaitingReplyIds(req.user._id)],
+              },
+            }),
             meeting: hasMeeting,
             volunteering: {
               $and: [
@@ -1053,5 +1062,5 @@ export {
   removeAllByUserId,
   update,
 };
-export type { FindOfferConnections };
+export type { FindOfferMemberIds };
 export default service;
