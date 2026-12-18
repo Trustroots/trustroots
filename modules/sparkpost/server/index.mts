@@ -1,4 +1,7 @@
+import type { ServerModule } from '../../core/server/server-module.mts';
+
 export default {
   directory: import.meta.dirname,
-  routes: true,
-};
+  registerRoutes: async app =>
+    (await import('./routes/sparkpost.server.routes.mts')).default(app),
+} satisfies ServerModule;

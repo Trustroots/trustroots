@@ -1,11 +1,22 @@
 import contacts, {
   removePendingBetweenUsers,
 } from '../../modules/contacts/server/controllers/contacts.server.controller.mts';
+import type { CoreRouteDependencies } from '../../modules/core/server/routes/core.server.routes.mts';
 import { readWrittenExperiences } from '../../modules/experiences/server/services/member-experiences.server.service.mts';
 import { findSearchConnectionIds } from '../../modules/experiences/server/services/search-connections.server.service.mts';
+import { effectiveMetInRealLifeForPairs } from '../../modules/messages/server/services/met-in-real-life.server.service.mts';
 import offers from '../../modules/offers/server/controllers/offers.server.controller.mts';
+import { findDiscoveryOfferLocations } from '../../modules/offers/server/services/discovery-offers.server.service.mts';
 import { readOwnedOffers } from '../../modules/offers/server/services/member-offers.server.service.mts';
 import tribes from '../../modules/tribes/server/controllers/tribes.server.controller.mts';
+import userProfile from '../../modules/users/server/controllers/users.profile.server.controller.mts';
+import type { UserServerDocument } from '../../modules/users/server/models/user.server.types.mts';
+import authenticationService from '../../modules/users/server/services/authentication.server.service.mts';
+import {
+  findNostrUsersByNpubs,
+  findPublicNip05User,
+  findPublicNip05Usernames,
+} from '../../modules/users/server/services/nostr-identity.server.service.mts';
 import type { UserAccountServices } from '../../modules/users/server/services/user-account.server.contract.mts';
 import type { RemovePendingContacts } from '../../modules/users/server/services/user-contacts.server.contract.mts';
 import { userMessaging } from './user-messaging.mts';
@@ -23,7 +34,19 @@ export const userAccountServices = {
     offers.removeAllByUserId(userId, callback),
   findSearchConnectionIds,
   readWrittenExperiences,
-} satisfies UserAccountServices;
+  removePendingContacts: removePendingBetweenUsers,
+  effectiveMetInRealLifeForPairs,
+  readDiscoveryOfferLocations: findDiscoveryOfferLocations,
+  sanitizeOwnProfile: user =>
+    userProfile.sanitizeOwnProfile(user as UserServerDocument),
+  isLegacyUsernameLookupValid:
+    authenticationService.isLegacyUsernameLookupValid,
+  findNostrUsers: findNostrUsersByNpubs,
+  findNip05User: findPublicNip05User,
+  findPublicNip05Usernames,
+} satisfies UserAccountServices &
+  CoreRouteDependencies &
+  Record<string, unknown>;
 
 export const removePendingContacts =
   removePendingBetweenUsers satisfies RemovePendingContacts;
