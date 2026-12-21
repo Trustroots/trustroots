@@ -1,4 +1,10 @@
 import type { Express } from 'express';
+import type { ReadDiscoveryOfferLocations } from '../../../tribes/server/controllers/tribes.server.controller.mts';
+import type {
+  FindSearchConnectionIds,
+  ReadReplyStats,
+} from '../../../users/server/controllers/users.profile.server.contracts.mts';
+import type { RemovePendingContacts } from '../../../users/server/controllers/users.block.server.controller.mts';
 const mobileAuthentication = require('../controllers/mobile-authentication.server.controller.cts');
 const browserHandoff = require('../controllers/mobile-browser-handoff.server.controller.cts');
 const mobileMfa: import('../controllers/mobile-mfa.server.controller.cts').MobileMfaController = require('../controllers/mobile-mfa.server.controller.cts');
@@ -15,6 +21,9 @@ const {
 } = require('../../../offers/server/middleware/offer-search-limit.server.middleware.mts');
 const tribes =
   require('../../../tribes/server/controllers/tribes.server.controller.mts').default;
+const {
+  updateCount,
+} = require('../../../tribes/server/services/member-circles.server.service.mts');
 const userProfile =
   require('../../../users/server/controllers/users.profile.server.controller.mts').default;
 const {
@@ -50,18 +59,20 @@ const userAvatar =
 const unifiedPush =
   require('../../../users/server/controllers/users.unified-push.server.controller.mts').default;
 
-interface MobileRouteDependencies {
-  findOfferConnections: (...args: unknown[]) => unknown;
-  readReplyStats: (...args: unknown[]) => unknown;
-  readDiscoveryOfferLocations: (...args: unknown[]) => unknown;
-  findSearchConnectionIds: (...args: unknown[]) => unknown;
-  removePendingContacts: (...args: unknown[]) => unknown;
+export interface MobileRouteDependencies {
+  readReplyStats: ReadReplyStats;
+  findSearchConnectionIds: FindSearchConnectionIds;
+  readDiscoveryOfferLocations: ReadDiscoveryOfferLocations;
+  removePendingContacts: RemovePendingContacts;
 }
+export type RegisterMobileRoutes = (
+  app: Express,
+  dependencies: MobileRouteDependencies,
+) => void;
 
 module.exports = function (
   app: Express,
   {
-    findOfferConnections,
     readReplyStats,
     readDiscoveryOfferLocations,
     findSearchConnectionIds,
@@ -265,7 +276,7 @@ module.exports = function (
       mobileAuthentication.prepareResource,
       resourcePolicy(offersPolicy.isAllowed, '/api/offers'),
       getOfferSearchLimit(app),
-      offers.createListHandler(findOfferConnections),
+      offers.createListHandler(findSearchConnectionIds),
     )
     .post(
       mobileAuthentication.authenticate,
@@ -358,13 +369,13 @@ module.exports = function (
       mobileAuthentication.authenticate,
       mobileAuthentication.prepareResource,
       resourcePolicy(usersPolicy.isAllowed, '/api/users/memberships/:tribeId'),
-      (req, res) => userProfile.joinTribe(tribes.updateCount, req, res),
+      (req, res) => userProfile.joinTribe(updateCount, req, res),
     )
     .delete(
       mobileAuthentication.authenticate,
       mobileAuthentication.prepareResource,
       resourcePolicy(usersPolicy.isAllowed, '/api/users/memberships/:tribeId'),
-      (req, res) => userProfile.leaveTribe(tribes.updateCount, req, res),
+      (req, res) => userProfile.leaveTribe(updateCount, req, res),
     );
 
   app.route('/api/mobile/v0/contacts/:memberId').get(

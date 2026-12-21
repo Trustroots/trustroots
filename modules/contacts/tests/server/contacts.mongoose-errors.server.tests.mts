@@ -80,30 +80,4 @@ describe('Contacts controller mongoose error handling', () => {
       expect(res.statusCode).toBe(400);
     });
   });
-
-  describe('removeAllByUserId', () => {
-    it('passes the error to the callback when deleteMany rejects', done => {
-      const failure = new Error('delete failed');
-      stubMethod(Contact, 'deleteMany').mockRejectedValue(failure);
-
-      contactsController.removeAllByUserId(
-        new mongoose.Types.ObjectId(),
-        (err: unknown) => {
-          expect(err).toBe(failure);
-          done();
-        },
-      );
-    });
-
-    it('does not throw without a callback when deleteMany rejects', async () => {
-      const stub = stubMethod(Contact, 'deleteMany').mockRejectedValue(
-        new Error('fail'),
-      );
-
-      contactsController.removeAllByUserId(new mongoose.Types.ObjectId());
-      await new Promise(resolve => setImmediate(resolve));
-
-      expect(stub).toHaveBeenCalledTimes(1);
-    });
-  });
 });

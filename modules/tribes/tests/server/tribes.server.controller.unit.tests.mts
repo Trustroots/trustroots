@@ -18,6 +18,10 @@ import express from 'express';
 import mongoose, { type Types } from 'mongoose';
 
 import tribesController from './../../server/controllers/tribes.server.controller.mts';
+import {
+  memberCircles,
+  updateCount,
+} from '../../server/services/member-circles.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 
 const Tribe = mongoose.model<TribeRecord, TribeModel>('Tribe');
@@ -454,31 +458,59 @@ describe('Tribes controller unit tests', () => {
     expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 
-  describe('updateCount', () => {
-    it('updates the cached member count and returns the updated tribe', async () => {
+  describe('member circles', () => {
+    it('updates the cached member count and returns the updated circle', async () => {
       const tribe = await new Tribe({
         label: 'Counted circle',
         count: 1,
       }).save();
-      await new Promise<void>((resolve, reject) => {
-        tribesController.updateCount(
-          tribe._id.toString(),
-          2,
-          true,
-          (error, updatedTribe) => {
-            if (error) {
-              reject(error);
-              return;
-            }
-            if (!updatedTribe) {
-              reject(new Error('Expected the updated tribe document'));
-              return;
-            }
-            expect(updatedTribe.count!).toBe(3);
-            resolve();
-          },
-        );
+
+      const updated = await updateCount(tribe._id.toString(), 2, true);
+      expect(updated?.count).toBe(3);
+      expect((await updateCount(tribe._id, -1))?.count).toBe(3);
+      expect((await Tribe.findById(tribe._id))?.count).toBe(2);
+    });
+
+    it('waits for pending decrements before reporting a failure', async () => {
+      const error = new Error('Circle update failed');
+      let completed = false;
+      const update = stubMethod(Tribe, 'findByIdAndUpdate');
+      update.mockReturnValueOnce({
+        exec: () => Promise.reject(error),
       });
+      update.mockReturnValueOnce({
+        exec: async () => {
+          await new Promise<void>(resolve => setImmediate(resolve));
+          completed = true;
+        },
+      });
+
+      await assert.rejects(
+        memberCircles.removal.remove({
+          _id: new mongoose.Types.ObjectId(),
+          member: [
+            { tribe: new mongoose.Types.ObjectId() },
+            { tribe: new mongoose.Types.ObjectId() },
+          ],
+        }),
+        error,
+      );
+      assert.equal(completed, true);
+    });
+
+    it('leaves every circle of a removed member', async () => {
+      const circles = await Tribe.create([
+        { label: 'First circle', count: 2 },
+        { label: 'Second circle', count: 1 },
+      ]);
+
+      await memberCircles.removal.remove({
+        _id: new mongoose.Types.ObjectId(),
+        member: circles.map(({ _id }) => ({ tribe: _id })),
+      });
+
+      const remaining = await Tribe.find().sort('label');
+      expect(remaining.map(({ count }) => count)).toEqual([1, 0]);
     });
   });
 

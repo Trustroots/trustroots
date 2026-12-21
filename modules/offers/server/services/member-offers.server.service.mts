@@ -1,5 +1,6 @@
 import { sharedOfferFields } from './offer-payload.server.service.mts';
 import mongoose, { type Types } from 'mongoose';
+import type { MemberDataProvider } from '../../../core/server/server-module.mts';
 
 type ExportRecord = Record<string, unknown>;
 
@@ -29,7 +30,7 @@ function selectOwnedOffer(offer: ExportOfferRecord): ExportRecord {
   };
 }
 
-export async function readOwnedOffers(
+async function readOwnedOffers(
   userId: string | Types.ObjectId,
 ): Promise<ExportRecord[]> {
   const Offer = mongoose.model<ExportOfferRecord>('Offer');
@@ -38,3 +39,13 @@ export async function readOwnedOffers(
     .lean<ExportOfferRecord[]>();
   return offers.map(selectOwnedOffer);
 }
+
+export const memberOffers = {
+  export: { section: 'hostingOffers', read: readOwnedOffers },
+  removal: {
+    bestEffort: true,
+    remove: async ({ _id }) => {
+      await mongoose.model('Offer').deleteMany({ user: _id });
+    },
+  },
+} satisfies MemberDataProvider;

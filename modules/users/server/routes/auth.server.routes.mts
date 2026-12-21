@@ -1,4 +1,4 @@
-import type { Request, Response } from 'express';
+import type { Express, Request, Response } from 'express';
 import userAuthentication from './../controllers/users.authentication.server.controller.mts';
 import userPassword from './../controllers/users.password.server.controller.mts';
 import targetedRequestLimit from '../../../core/server/middleware/targeted-request-limit.server.middleware.mts';
@@ -18,7 +18,8 @@ interface RouteApplication {
   route(path: string): RouteChain;
 }
 
-export default function (app: RouteApplication) {
+export default function (expressApp: Express) {
+  const app = expressApp as unknown as RouteApplication;
   // Confirm users email
   app
     .route('/api/auth/cancel-email-change')
