@@ -1,12 +1,7 @@
-import type { Express, RequestHandler } from 'express';
+import type { Express } from 'express';
 
+import { routeHandler } from '../../../core/server/middleware/handlers.mts';
 import statistics from './../controllers/statistics.server.controller.mts';
-type MiddlewareCallback = (...args: never[]) => unknown;
-
-// Route policies establish the request shape each narrower controller needs.
-const routeHandler = <T extends MiddlewareCallback>(
-  callback: T,
-): RequestHandler => callback as unknown as RequestHandler;
 
 export default function (app: Express) {
   // Setting up the statistics api

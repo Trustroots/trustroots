@@ -1,20 +1,14 @@
-import type { Express, RequestHandler, RequestParamHandler } from 'express';
+import type { Express } from 'express';
 
+import {
+  parameterHandler,
+  routeHandler,
+} from '../../../core/server/middleware/handlers.mts';
 import targetedRequestLimit from '../../../core/server/middleware/targeted-request-limit.server.middleware.mts';
 import contactsPolicy from './../policies/contacts.server.policy.mts';
 import contacts, {
   type EffectiveMetInRealLifeForPairs,
 } from './../controllers/contacts.server.controller.mts';
-
-type MiddlewareCallback = (...args: never[]) => unknown;
-
-// Route policies establish the request shape each narrower controller needs.
-const routeHandler = <T extends MiddlewareCallback>(
-  callback: T,
-): RequestHandler => callback as unknown as RequestHandler;
-const parameterHandler = <T extends MiddlewareCallback>(
-  callback: T,
-): RequestParamHandler => callback as unknown as RequestParamHandler;
 
 /**
  * Module dependencies.
