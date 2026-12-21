@@ -322,8 +322,8 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
                 <br />
                 <Trans t={rawT} values={{ memberCount }}>
                   Trustroots is over{' '}
-                  <a href="/statistics">{'{{memberCount}} members'}</a>{' '}
-                  strong and growing!
+                  <a href="/statistics">{'{{memberCount}} members'}</a> strong
+                  and growing!
                 </Trans>
               </p>
             </div>
