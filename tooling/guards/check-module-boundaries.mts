@@ -2,6 +2,7 @@
 /** Prevent production feature modules and layers from importing upward. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { API } from 'typescript/sync';
 import {
   inside,
   listPackages,
@@ -63,6 +64,7 @@ function isUpwardTarget(
 export function analyze(
   root = path.resolve(import.meta.dirname, '../..'),
 ): Violation[] {
+  using api = new API();
   root = fs.realpathSync(path.resolve(root));
   const packages = listPackages(root);
   const violations: Violation[] = [];
@@ -102,7 +104,7 @@ export function analyze(
           continue;
         }
 
-        for (const specifier of sourceSpecifiers(file)) {
+        for (const specifier of sourceSpecifiers(api, file)) {
           const result = resolveSpecifier(specifier, file, root, packages);
           if (isUpwardTarget(result, root)) {
             violations.push({
@@ -146,7 +148,7 @@ export function analyze(
       }
       const file = entry.file;
       const relativeFile = path.relative(root, file).split(path.sep).join('/');
-      for (const specifier of sourceSpecifiers(file)) {
+      for (const specifier of sourceSpecifiers(api, file)) {
         const result = resolveSpecifier(specifier, file, root, packages);
         if (
           result &&

@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -25,6 +26,7 @@ interface SourceRecord {
   declarations: Map<string, ts.Declaration>;
 }
 
+using api = new API();
 const records = new Map<string, SourceRecord>();
 
 function resolveSource(from: string, specifier: string): string | null {
@@ -57,12 +59,7 @@ function literal(node: ts.Node | undefined): string | null {
 
 function readSource(file: string): SourceRecord {
   if (records.has(file)) return records.get(file)!;
-  const source = ts.createSourceFile(
-    file,
-    fs.readFileSync(file, 'utf8'),
-    ts.ScriptTarget.Latest,
-    true,
-  );
+  const { sourceFile: source } = api.createSourceFileFromFile(file);
   const record = {
     source,
     ids: new Set<string>(),
@@ -90,7 +87,7 @@ function readSource(file: string): SourceRecord {
     }
     if (
       ts.isImportDeclaration(node) &&
-      !node.importClause?.isTypeOnly &&
+      node.importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword &&
       ts.isStringLiteral(node.moduleSpecifier)
     ) {
       const imported = resolveSource(file, node.moduleSpecifier.text);
@@ -113,7 +110,7 @@ function readSource(file: string): SourceRecord {
     ) {
       record.declarations.set(node.name.text, node);
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   }
   visit(source);
   return record;
@@ -134,7 +131,7 @@ function importedFiles(
         visit(record.declarations.get(name)!);
       }
     }
-    ts.forEachChild(child, visit);
+    child.forEachChild(visit);
   }
   visit(node);
   return files;
@@ -188,7 +185,7 @@ for (const file of clientFiles(path.join(root, 'apps/web/src/routes'))) {
     ) {
       files = [...importedFiles(routeFile, node.initializer)];
     }
-    ts.forEachChild(node, findRoute);
+    node.forEachChild(findRoute);
   };
   findRoute(routeFile.source);
   if (routePath) routeIds.set(routePath, collectIds(files));

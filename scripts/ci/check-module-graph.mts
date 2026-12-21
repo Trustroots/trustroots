@@ -15,7 +15,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 type Graph = Record<string, string[]>;
 type ModuleGraph = { imports: Graph; models: Graph };
@@ -61,14 +62,10 @@ function scriptKind(file: string): ts.ScriptKind {
   return ts.ScriptKind.JS;
 }
 
-function sourceLinks(file: string, text: string): SourceLinks {
-  const source = ts.createSourceFile(
-    file,
-    text,
-    ts.ScriptTarget.Latest,
-    true,
-    scriptKind(file),
-  );
+function sourceLinks(api: API, file: string): SourceLinks {
+  using parsed = api.createSourceFileFromFile(file, {
+    scriptKind: scriptKind(file),
+  });
   const imports: string[] = [];
   const definitions: string[] = [];
   const lookups: string[] = [];
@@ -113,9 +110,9 @@ function sourceLinks(file: string, text: string): SourceLinks {
         }
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
-  visit(source);
+  visit(parsed.sourceFile);
   return { imports, definitions, lookups };
 }
 
@@ -140,13 +137,14 @@ function targetModule(
 }
 
 export function analyze(root = ROOT): ModuleGraph {
+  using api = new API();
   const modules = listModules(root);
   const files = modules.flatMap(name =>
     SOURCE_DIRS.flatMap(dir =>
       listSourceFiles(path.join(root, 'modules', name, dir)).map(file => ({
         module: name,
         file,
-        links: sourceLinks(file, fs.readFileSync(file, 'utf8')),
+        links: sourceLinks(api, file),
       })),
     ),
   );
