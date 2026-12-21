@@ -7,11 +7,19 @@ import { isAxiosError } from 'axios';
 import { getCircles, saveCircle, type AdminCircle } from '../api/circles.api';
 import { getUserByUsername } from '../api/users.api';
 import AdminHeader from './AdminHeader.component';
+import SortableHead, { type TableSort } from './SortableHead.component';
 import RichText from '@/modules/core/client/components/RichText';
 import MemberSearchCard from '@/modules/users/client/components/MemberSearchCard.component';
 import { Button } from '@trustroots/ui/Button';
 
 const autosaveDelay = 500;
+
+const columns = [
+  { key: 'label', label: 'Name' },
+  { key: 'description', label: 'Description' },
+  { key: 'count', label: 'Members' },
+] as const;
+type SortColumn = (typeof columns)[number]['key'];
 
 const emptyCircle: AdminCircle = {
   label: '',
@@ -59,10 +67,10 @@ function saveErrorMessage(error: unknown) {
 export default function AdminCircles() {
   const { circle: circleSlug } = useParams({ strict: false });
   const navigate = useNavigate();
-  const [sort, setSort] = useState<{
-    key: 'label' | 'description' | 'count';
-    descending: boolean;
-  }>({ key: 'label', descending: false });
+  const [sort, setSort] = useState<TableSort<SortColumn>>({
+    key: 'label',
+    direction: 'ascending',
+  });
   const [circles, setCircles] = useState<AdminCircle[]>([]);
   const [circle, setCircle] = useState<AdminCircle>(emptyCircle);
   const [image, setImage] = useState<File | null>(null);
@@ -309,15 +317,10 @@ export default function AdminCircles() {
             numeric: true,
           });
     return (
-      (sort.descending ? -comparison : comparison) ||
+      (sort.direction === 'descending' ? -comparison : comparison) ||
       left.label.localeCompare(right.label)
     );
   });
-  const columns = [
-    { key: 'label', label: 'Name' },
-    { key: 'description', label: 'Description' },
-    { key: 'count', label: 'Members' },
-  ] as const;
 
   return (
     <>
@@ -342,45 +345,7 @@ export default function AdminCircles() {
           <div className="tw:md:grid-col-7">
             <div className="table-responsive">
               <table className="table admin-circles-table" aria-label="Circles">
-                <thead>
-                  <tr>
-                    {columns.map(column => (
-                      <th
-                        key={column.key}
-                        scope="col"
-                        aria-sort={
-                          sort.key === column.key
-                            ? sort.descending
-                              ? 'descending'
-                              : 'ascending'
-                            : 'none'
-                        }
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSort(current => ({
-                              key: column.key,
-                              descending:
-                                current.key === column.key
-                                  ? !current.descending
-                                  : false,
-                            }))
-                          }
-                        >
-                          {column.label}
-                          <span aria-hidden="true">
-                            {sort.key === column.key
-                              ? sort.descending
-                                ? ' ↓'
-                                : ' ↑'
-                              : ' ↕'}
-                          </span>
-                        </button>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
+                <SortableHead columns={columns} sort={sort} onSort={setSort} />
                 <tbody>
                   {sortedCircles.map(item => (
                     <tr

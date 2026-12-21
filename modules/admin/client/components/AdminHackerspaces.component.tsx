@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 
 import AdminHeader from './AdminHeader.component';
+import SortableHead, { type TableSort } from './SortableHead.component';
 import {
   displayNostrKey,
   fetchSigningIdentity,
@@ -96,9 +97,9 @@ type SortColumn = (typeof columns)[number]['key'];
 export default function AdminHackerspaces() {
   const [spaces, setSpaces] = useState<Space[]>([]);
   const [deletions, setDeletions] = useState<NostrEvent[]>([]);
-  const [sort, setSort] = useState<{ key: SortColumn; ascending: boolean }>({
+  const [sort, setSort] = useState<TableSort<SortColumn>>({
     key: 'name',
-    ascending: true,
+    direction: 'ascending',
   });
   const sortColumn = columns.find(column => column.key === sort.key)!;
   const sortedSpaces = [...spaces].sort(
@@ -110,7 +111,7 @@ export default function AdminHackerspaces() {
           sensitivity: 'base',
           numeric: true,
         },
-      ) * (sort.ascending ? 1 : -1),
+      ) * (sort.direction === 'ascending' ? 1 : -1),
   );
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -486,44 +487,12 @@ export default function AdminHackerspaces() {
         {spaces.length > 0 && (
           <div className="table-responsive">
             <table className="table table-striped">
-              <thead>
-                <tr>
-                  {columns.map(column => (
-                    <th
-                      key={column.key}
-                      scope="col"
-                      aria-sort={
-                        sort.key === column.key
-                          ? sort.ascending
-                            ? 'ascending'
-                            : 'descending'
-                          : 'none'
-                      }
-                    >
-                      <button
-                        type="button"
-                        className="admin-hackerspaces-sort"
-                        onClick={() =>
-                          setSort({
-                            key: column.key,
-                            ascending:
-                              sort.key === column.key ? !sort.ascending : true,
-                          })
-                        }
-                      >
-                        {column.label}
-                        <span aria-hidden="true">
-                          {sort.key === column.key
-                            ? sort.ascending
-                              ? ' ↑'
-                              : ' ↓'
-                            : ' ↕'}
-                        </span>
-                      </button>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
+              <SortableHead
+                columns={columns}
+                sort={sort}
+                onSort={setSort}
+                buttonClassName="admin-hackerspaces-sort"
+              />
               <tbody>
                 {sortedSpaces.map(space => (
                   <tr key={space.endpoint}>
