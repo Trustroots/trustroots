@@ -18,6 +18,7 @@
     "extends @wordpress/browserslist-config"
   ],
   "scripts": {
+    "check:pages-artifact": "pnpm --dir tooling/pages-artifact install --frozen-lockfile --ignore-scripts && pnpm exec tsc --noEmit -p tooling/pages-artifact",
     "check:links": "node scripts/ci/check-internal-links.mts",
     "test:links": "node --test scripts/ci/check-internal-links.test.mts",
     "agenda-maintenance": "node ./bin/db-maintenance/archive-done-agenda-jobs.mts",
@@ -198,7 +199,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@actions/artifact": "6.3.1",
     "@faker-js/faker": "10.6.0",
     "@playwright/test": "1.66.0",
     "@stryker-mutator/api": "10.1.1",

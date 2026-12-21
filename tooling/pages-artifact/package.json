@@ -1,0 +1,8 @@
+{
+  "name": "@trustroots/pages-artifact",
+  "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "dependencies": {
+    "@actions/artifact": "6.3.1"
+  }
+}

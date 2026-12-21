@@ -1,0 +1,9 @@
+# Keep the Pages runner client out of application and development installs.
+packages:
+  - '.'
+
+overrides:
+  archiver-utils@5>glob: 14.0.6
+  minimatch@>=9: 11.0.10
+  brace-expansion@2: 2.1.7
+  brace-expansion@5: 5.0.12
