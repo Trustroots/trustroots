@@ -404,7 +404,10 @@ function ExperienceForm({
       <fieldset disabled={isSubmitting}>
         {/* Every step tab is disabled: StepNavigation moves between them. */}
         <Tabs value={step} onValueChange={setStep}>
-          <TabsList variant="pills" className="create-experience-tabs">
+          <TabsList
+            variant="pills"
+            className="tw:mt-control-x tw:min-[480px]:mt-0"
+          >
             {tabs.map(({ id, title }, i) => (
               <Tab disabled value={i} key={id}>
                 {title}

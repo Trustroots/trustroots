@@ -1,5 +1,6 @@
 import {
   annotateFeature,
+  captureSection,
   expectPresent,
   expect,
   test,
@@ -40,6 +41,46 @@ async function createPublicUser(
   });
   return user;
 }
+
+test('experience steps have extra space only below 480px', async ({
+  baseURL,
+  context,
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'experiences.create', [
+    'Step spacing adapts to narrow screens in both text directions.',
+  ]);
+  const recipient = await createPublicUser(request);
+  await signInViaApi(page, request, SEEDED_MEMBERS[0]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/profile/${recipient.username}/experiences/new`);
+
+  const form = page.locator('fieldset:has([role="tablist"])');
+  const tabs = form.getByRole('tablist');
+  await expect(tabs).toHaveCSS('margin-top', '0px');
+  await captureSection(form, 'experience-steps-desktop');
+
+  await page.setViewportSize({ width: 480, height: 800 });
+  await expect(tabs).toHaveCSS('margin-top', '0px');
+  await page.setViewportSize({ width: 479, height: 800 });
+  await expect(tabs).toHaveCSS('margin-top', '12px');
+  await captureSection(form, 'experience-steps-mobile');
+
+  expectPresent(baseURL);
+  await context.addCookies([{ name: 'i18n', value: 'ar', url: baseURL }]);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect
+    .poll(() =>
+      page
+        .locator('#rtl-style')
+        .evaluate(link => Boolean((link as HTMLLinkElement).sheet)),
+    )
+    .toBe(true);
+  await expect(tabs).toHaveCSS('margin-top', '12px');
+  await captureSection(form, 'experience-steps-mobile-rtl');
+});
 
 test.describe.serial('experience and reference feature coverage', () => {
   test('a blocked member can share an Experience and revisit it with the support link', async ({
