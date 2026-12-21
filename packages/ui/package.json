@@ -37,19 +37,19 @@
     "react": "19.3.1"
   },
   "dependencies": {
-    "@base-ui/react": "1.9.0",
+    "@base-ui/react": "1.10.0",
     "@internationalized/date": "3.12.4",
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
     "react-aria-components": "1.23.0"
   },
   "devDependencies": {
-    "@storybook/addon-a11y": "11.0.5",
-    "@storybook/addon-vitest": "11.0.5",
-    "@storybook/react-vite": "11.0.5",
+    "@storybook/addon-a11y": "11.0.7",
+    "@storybook/addon-vitest": "11.0.7",
+    "@storybook/react-vite": "11.0.7",
     "@vitest/browser-playwright": "5.1.2",
-    "playwright": "1.66.0",
-    "storybook": "11.0.5",
+    "playwright": "1.66.1",
+    "storybook": "11.0.7",
     "vitest": "5.1.2"
   }
 }
