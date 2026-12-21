@@ -1,168 +1,130 @@
 import React from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { act, screen, waitFor } from '@testing-library/react';
 
+import { deferred } from '@/testutils/client/deferred.testutil';
+import { renderWithQueries as render } from '@/testutils/client/query.testutil';
 import Offers from '@/modules/offers/client/components/Offers.component';
 import { getOffers } from '@/modules/offers/client/api/offers.api';
 import type { OfferPayload } from '@/modules/offers/shared/offer';
 
-const getOffersMock = vi.mocked(getOffers);
-
-type MockOffersPresentationalProps = {
-  isOwnOffer: boolean;
-  isUserPublic?: boolean;
-  offer: OfferPayload;
-  username?: string;
-};
-
-vi.mock('@/modules/offers/client/api/offers.api', () => ({
-  getOffers: vi.fn(),
+vi.mock('@/modules/offers/client/api/offers.api');
+vi.mock('@/modules/offers/client/components/ProfileOfferMap', () => ({
+  default: () => null,
 }));
 
-vi.mock('@/modules/offers/client/components/OffersPresentational', () => {
-  function MockOffersPresentational({
-    isOwnOffer,
-    isUserPublic,
-    offer,
-    username,
-  }: MockOffersPresentationalProps) {
-    return (
-      <div>
-        <div>{`own:${isOwnOffer}`}</div>
-        <div>{`public:${isUserPublic}`}</div>
-        <div>{`status:${offer.status || 'loading'}`}</div>
-        <div>{`username:${username || 'none'}`}</div>
-      </div>
-    );
-  }
-  return { default: MockOffersPresentational };
-});
+const getOffersMock = vi.mocked(getOffers);
+const owner = { _id: 'member-1', username: 'forest-host', public: true };
+const visitor = { _id: 'visitor', public: true };
+const offer: OfferPayload = {
+  _id: 'offer-1',
+  type: 'host',
+  user: owner._id,
+  location: [51, 4],
+  status: 'yes',
+};
 
 describe('<Offers />', () => {
-  const makeOffer = (status: OfferPayload['status']): OfferPayload => ({
-    _id: 'offer-1',
-    type: 'host',
-    user: 'user-1',
-    location: [0, 0],
-    status,
-  });
-
   beforeEach(() => {
     getOffersMock.mockReset();
-    window.isNativeMobileApp = false;
   });
 
-  afterEach(() => {
-    window.isNativeMobileApp = false;
-    vi.restoreAllMocks();
+  it('lets the owner edit their offer even with a private profile', async () => {
+    getOffersMock.mockResolvedValue([offer]);
+
+    const privateOwner = { ...owner, public: false };
+    render(<Offers authUser={privateOwner} profile={privateOwner} />);
+
+    const link = await screen.findByRole('link', { name: 'Can host' });
+    expect(link).toHaveAttribute('href', '/offer/host');
+    expect(getOffers).toHaveBeenCalledWith(owner._id, 'host', {
+      signal: expect.any(AbortSignal),
+    });
+    expect(
+      screen.getByRole('link', { name: 'Modify hosting offer' }),
+    ).toBeVisible();
   });
 
-  it('loads host offers and marks the authenticated owner', async () => {
-    getOffersMock.mockResolvedValue([makeOffer('yes')]);
+  it('shows no status while loading, then lets visitors message the host', async () => {
+    const load = deferred<OfferPayload[]>();
+    getOffersMock.mockReturnValue(load.promise);
 
-    render(
-      <Offers
-        authUser={{ _id: 'user-1', public: true }}
-        profile={{ _id: 'user-1', username: 'alice' }}
-      />,
-    );
+    const { container } = render(<Offers authUser={visitor} profile={owner} />);
 
-    expect(await screen.findByText('status:yes')).toBeInTheDocument();
-    expect(getOffers).toHaveBeenCalledWith('user-1', 'host');
-
-    expect(screen.getByText('own:true')).toBeInTheDocument();
-    expect(screen.getByText('public:true')).toBeInTheDocument();
-    expect(screen.getByText('username:alice')).toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
+    await act(async () => load.resolve([offer]));
+    const link = await screen.findByRole('link', { name: 'Can host' });
+    expect(link).toHaveAttribute('href', '/messages/forest-host');
+    expect(
+      screen.queryByRole('link', { name: 'Modify hosting offer' }),
+    ).not.toBeInTheDocument();
   });
 
-  it('does not present a not-hosting status while an offer is loading', async () => {
-    let resolveOffers!: (offers: OfferPayload[]) => void;
-    getOffersMock.mockReturnValue(
-      new Promise<OfferPayload[]>(resolve => {
-        resolveOffers = resolve;
-      }),
-    );
-    render(
-      <Offers
-        authUser={{ _id: 'viewer', public: true }}
-        profile={{ _id: 'host-member', username: 'forest-host' }}
-      />,
-    );
-    expect(screen.queryByText(/status:/)).not.toBeInTheDocument();
-    await act(async () => resolveOffers([makeOffer('yes')]));
-    expect(await screen.findByText('status:yes')).toBeInTheDocument();
-  });
-
-  it('falls back to not-hosting when the profile has no host offers', async () => {
+  it('shows not hosting when the profile has no host offers', async () => {
     getOffersMock.mockResolvedValue([]);
 
-    render(
-      <Offers
-        authUser={{ _id: 'visitor', public: false }}
-        profile={{ _id: 'user-1', username: 'alice' }}
-      />,
-    );
+    render(<Offers authUser={visitor} profile={owner} />);
 
-    await waitFor(() =>
-      expect(screen.getByText('status:no')).toBeInTheDocument(),
-    );
-    expect(screen.getByText('own:false')).toBeInTheDocument();
-    expect(screen.getByText('public:false')).toBeInTheDocument();
+    expect(await screen.findByText('Cannot host currently')).toBeVisible();
+    expect(
+      screen.getByText('Sorry, user is not hosting currently.'),
+    ).toBeVisible();
   });
 
-  it('does not fetch offers when profile has no id', () => {
-    render(
-      <Offers
-        authUser={{ _id: 'visitor', public: true }}
-        profile={{ username: 'alice' }}
-      />,
+  it('does not present a failed request as an empty offer', async () => {
+    getOffersMock.mockRejectedValue(new Error('offline'));
+    const client = new QueryClient();
+
+    const { container } = render(
+      <Offers authUser={visitor} profile={owner} />,
+      { client },
     );
+
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(getOffers).toHaveBeenCalledTimes(1);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('waits for a profile id before loading offers', async () => {
+    getOffersMock.mockResolvedValue([offer]);
+    const { container, rerender } = render(<Offers authUser={visitor} />);
+    rerender(<Offers authUser={visitor} profile={{ username: 'member' }} />);
 
     expect(getOffers).not.toHaveBeenCalled();
-    expect(screen.queryByText('status:loading')).not.toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
+
+    rerender(<Offers authUser={visitor} profile={owner} />);
+    expect(await screen.findByText('Can host')).toBeVisible();
   });
 
-  it('handles a missing profile without fetching offers', async () => {
-    render(<Offers authUser={{ _id: 'visitor', public: true }} />);
+  it.each([undefined, { ...visitor, public: false }])(
+    'hides the offer from a visitor without a public profile (%j)',
+    async authUser => {
+      getOffersMock.mockResolvedValue([offer]);
+      const client = new QueryClient();
 
-    await waitFor(() => expect(getOffers).not.toHaveBeenCalled());
+      const { container } = render(
+        <Offers authUser={authUser} profile={owner} />,
+        { client },
+      );
 
-    expect(screen.queryByText('status:loading')).not.toBeInTheDocument();
-    expect(screen.queryByText('username:none')).not.toBeInTheDocument();
-  });
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      expect(getOffers).toHaveBeenCalledTimes(1);
+      expect(container).toBeEmptyDOMElement();
+    },
+  );
 
-  it('treats missing authenticated user data as a public false visitor', async () => {
-    getOffersMock.mockResolvedValue([makeOffer('maybe')]);
+  it('does not reuse owner data when the viewer changes', async () => {
+    getOffersMock
+      .mockResolvedValueOnce([offer])
+      .mockResolvedValueOnce([{ ...offer, status: 'maybe' }]);
 
-    render(<Offers profile={{ _id: 'user-1', username: 'alice' }} />);
+    const { rerender } = render(<Offers authUser={owner} profile={owner} />);
+    expect(await screen.findByText('Can host')).toBeVisible();
 
-    expect(await screen.findByText('status:maybe')).toBeInTheDocument();
-    expect(getOffers).toHaveBeenCalledWith('user-1', 'host');
-
-    expect(screen.getByText('own:false')).toBeInTheDocument();
-    expect(screen.getByText('public:false')).toBeInTheDocument();
-  });
-
-  it('detects native mobile app environments during construction', () => {
-    window.isNativeMobileApp = true;
-
-    const offers = new Offers({
-      authUser: {},
-      profile: { username: 'alice' },
-    });
-
-    expect(offers.state.isMobile).toBe(true);
-  });
-
-  it('detects mobile user agents during construction', () => {
-    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
-      'Mozilla/5.0 Mobile Safari',
-    );
-
-    const offers = new Offers({
-      authUser: {},
-      profile: { username: 'alice' },
-    });
-
-    expect(offers.state.isMobile).toBe(true);
+    rerender(<Offers authUser={visitor} profile={owner} />);
+    expect(screen.queryByText('Can host')).not.toBeInTheDocument();
+    expect(await screen.findByText('Might be able to host')).toBeVisible();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
   });
 });

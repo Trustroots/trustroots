@@ -1,12 +1,7 @@
 import React from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { deferred } from '@/testutils/client/deferred.testutil';
+import { renderWithQueries as render } from '@/testutils/client/query.testutil';
 import Offers from '@/modules/offers/client/components/Offers.component';
 import { getOffers, updateOffer } from '@/modules/offers/client/api/offers.api';
 import type { OfferPayload } from '@/modules/offers/shared/offer';
@@ -49,9 +44,11 @@ it('leaves Not set unselected and saves the three explicit states without changi
     ['No', 'no'],
   ] as const) {
     fireEvent.click(screen.getByRole('radio', { name: label }));
-    await waitFor(() =>
-      expect(screen.getByRole('radio', { name: label })).toBeChecked(),
-    );
+    await waitFor(() => {
+      const radio = screen.getByRole('radio', { name: label });
+      expect(radio).toBeChecked();
+      expect(radio).toBeEnabled();
+    });
     expect(updateOfferMock).toHaveBeenLastCalledWith('offer-1', {
       meetingStatus,
       location: [51, 4],
@@ -74,6 +71,7 @@ it('leaves all choices unchecked for a stored not-set status', async () => {
 });
 
 it('keeps the old value on failure and permits retry', async () => {
+  getOffersMock.mockResolvedValue([{ ...offer, meetingStatus: 'maybe' }]);
   updateOfferMock.mockRejectedValueOnce(new Error('offline'));
   render(<Offers authUser={owner} profile={owner} />);
   fireEvent.click(await screen.findByRole('radio', { name: 'Yes' }));
@@ -81,7 +79,7 @@ it('keeps the old value on failure and permits retry', async () => {
     'Could not save meeting availability',
   );
   expect(screen.getByRole('radio', { name: 'Yes' })).not.toBeChecked();
-  expect(screen.getByRole('radio', { name: 'Maybe' })).not.toBeChecked();
+  expect(screen.getByRole('radio', { name: 'Maybe' })).toBeChecked();
   expect(screen.getByRole('radio', { name: 'No' })).not.toBeChecked();
   fireEvent.click(screen.getByRole('radio', { name: 'Yes' }));
   await waitFor(() =>
@@ -91,67 +89,53 @@ it('keeps the old value on failure and permits retry', async () => {
 });
 
 it('disables controls and prevents duplicate writes while saving', async () => {
-  let resolve!: (result: { message: 'Offer saved.' }) => void;
-  updateOfferMock.mockReturnValue(
-    new Promise(done => {
-      resolve = done;
-    }),
-  );
-  const ref = React.createRef<Offers>();
-  render(<Offers ref={ref} authUser={owner} profile={owner} />);
+  const save = deferred<{ message: 'Offer saved.' }>();
+  updateOfferMock.mockReturnValue(save.promise);
+  render(<Offers authUser={owner} profile={owner} />);
   fireEvent.click(await screen.findByRole('radio', { name: 'Maybe' }));
-  expect(screen.getByRole('status')).toHaveTextContent('Saving');
+  fireEvent.click(screen.getByRole('radio', { name: 'Yes' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Saving');
   expect(screen.getByRole('radio', { name: 'Yes' })).toBeDisabled();
-  await act(async () => {
-    await ref.current!.saveMeetingStatus('yes');
-  });
   expect(updateOfferMock).toHaveBeenCalledTimes(1);
-  await act(async () => {
-    resolve({ message: 'Offer saved.' });
+
+  save.resolve({ message: 'Offer saved.' });
+  await waitFor(() => {
+    expect(screen.getByRole('radio', { name: 'Maybe' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Yes' })).toBeEnabled();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
-  expect(screen.getByRole('radio', { name: 'Maybe' })).toBeChecked();
 });
 
 it('shows visitors only the saved status, without editing controls', async () => {
   getOffersMock.mockResolvedValue([{ ...offer, meetingStatus: 'maybe' }]);
-  const ref = React.createRef<Offers>();
-  render(
-    <Offers
-      ref={ref}
-      authUser={{ _id: 'visitor', public: true }}
-      profile={owner}
-    />,
-  );
+  const visitor = { _id: 'visitor', public: true };
+  render(<Offers authUser={visitor} profile={owner} />);
+
   expect(await screen.findByText('ada is maybe up for meeting')).toBeVisible();
   expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-  await act(async () => {
-    await ref.current!.saveMeetingStatus('yes');
-  });
   expect(updateOfferMock).not.toHaveBeenCalled();
 });
 
-it('directs owners without an offer to set a location', async () => {
-  getOffersMock.mockResolvedValue([]);
-  const ref = React.createRef<Offers>();
-  render(<Offers ref={ref} authUser={owner} profile={owner} />);
+const legacyOffer: OfferPayload = {
+  ...offer,
+  // @ts-expect-error Legacy offers may have no location.
+  location: undefined,
+};
+
+it.each<[string, OfferPayload[]]>([
+  ['no offer', []],
+  ['no offer id', [{ ...offer, _id: '' }]],
+  ['no location', [legacyOffer]],
+  ['invalid coordinates', [{ ...offer, location: [91, 4] }]],
+])('directs owners with %s to set a location', async (_, offers) => {
+  getOffersMock.mockResolvedValue(offers);
+  render(<Offers authUser={owner} profile={owner} />);
+
   expect(
     await screen.findByRole('link', {
       name: /Set your location and availability/,
     }),
   ).toHaveAttribute('href', '/offer/host?from=meet#location');
-  await act(async () => {
-    await ref.current!.saveMeetingStatus('yes');
-  });
-  expect(updateOfferMock).not.toHaveBeenCalled();
-});
-
-it('does not save an offer without a location', async () => {
-  const ref = React.createRef<Offers>();
-  render(<Offers ref={ref} authUser={owner} profile={owner} />);
-  await screen.findByRole('radio', { name: 'No' });
-  act(() => ref.current!.setState({ offer: { _id: 'offer-1', status: 'no' } }));
-  await act(async () => {
-    await ref.current!.saveMeetingStatus('yes');
-  });
+  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   expect(updateOfferMock).not.toHaveBeenCalled();
 });
