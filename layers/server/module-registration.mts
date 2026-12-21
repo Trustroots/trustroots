@@ -147,7 +147,9 @@ export async function initModulesServerRoutes(app: Express) {
           removePendingContacts,
         });
       } else {
-        register(app, findSearchConnectionIds);
+        const { findAwaitingReplyIds } =
+          await import('../../modules/messages/server/services/member-messages.server.service.mts');
+        register(app, findSearchConnectionIds, findAwaitingReplyIds);
       }
     } else if (file === usersRouteFile || file === userBlockRouteFile) {
       const { userAccountServices, removePendingContacts } = await import(

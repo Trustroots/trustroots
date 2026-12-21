@@ -110,6 +110,7 @@ export function prepareOfferSearchResults<Id extends { toString(): string }>(
         ...(feature.properties.offer === undefined
           ? {}
           : { offer: feature.properties.offer }),
+        ...(feature.properties.awaitingReply ? { awaitingReply: true } : {}),
         ...(feature.properties.meeting ? { meeting: true } : {}),
         ...(feature.properties.volunteering ? { volunteering: true } : {}),
 

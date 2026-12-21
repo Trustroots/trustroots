@@ -84,6 +84,12 @@ const OFFER_COLOURS: Record<string, string> = {
   'host-maybe': '#f2ae43',
 };
 
+function offerColour(properties: OfferSearchFeatureProperties) {
+  if (properties.awaitingReply) return '#858585';
+  if (properties.volunteering) return VOLUNTEERING_COLOUR;
+  return OFFER_COLOURS[String(properties.offer)] ?? '#ccc';
+}
+
 type MapCorner = { lat: number; lng: number };
 
 function isLongitudeVisible(longitude: number, west: number, east: number) {
@@ -443,9 +449,7 @@ export default function SearchMap({
           id: featureId(properties.id),
           longitude: geometry.coordinates[0],
           latitude: geometry.coordinates[1],
-          colour: properties.volunteering
-            ? VOLUNTEERING_COLOUR
-            : (OFFER_COLOURS[String(properties.offer)] ?? '#ccc'),
+          colour: offerColour(properties),
           properties: { ...properties },
         })),
       },

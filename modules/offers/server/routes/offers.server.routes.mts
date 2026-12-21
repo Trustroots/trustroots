@@ -2,7 +2,7 @@ import type { Express, RequestHandler, RequestParamHandler } from 'express';
 
 import offersPolicy from './../policies/offers.server.policy.mts';
 import offers, {
-  type FindOfferConnections,
+  type FindOfferMemberIds,
 } from '../controllers/offers.server.controller.mts';
 import { getOfferSearchLimit } from '../middleware/offer-search-limit.server.middleware.mts';
 
@@ -19,7 +19,11 @@ const parameterHandler = <T extends MiddlewareCallback>(
 /**
  * Module dependencies.
  */
-function register(app: Express, findConnections: FindOfferConnections) {
+function register(
+  app: Express,
+  findConnections: FindOfferMemberIds,
+  findAwaitingReplyIds: FindOfferMemberIds,
+) {
   app
     .route('/api/offers-by/:offerUserId')
     .all(routeHandler(offersPolicy.isAllowed))
@@ -29,7 +33,9 @@ function register(app: Express, findConnections: FindOfferConnections) {
     .all(routeHandler(offersPolicy.isAllowed))
     .get(
       getOfferSearchLimit(app),
-      routeHandler(offers.createListHandler(findConnections)),
+      routeHandler(
+        offers.createListHandler(findConnections, findAwaitingReplyIds),
+      ),
     )
     .post(routeHandler(offers.create));
   app

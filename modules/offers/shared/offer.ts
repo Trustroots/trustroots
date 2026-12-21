@@ -92,6 +92,7 @@ export interface OfferSearchFeatureProperties {
   offer?: OfferSearchOfferKey | null;
   meeting?: boolean;
   volunteering?: boolean;
+  awaitingReply?: boolean;
 
   contactsInCommon?: Array<{
     _id: string;
