@@ -1,6 +1,10 @@
-import type { Express, RequestHandler, RequestParamHandler } from 'express';
+import type { Express, RequestHandler } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 
+import {
+  parameterHandler,
+  routeHandler,
+} from '../../../core/server/middleware/handlers.mts';
 import { getClientIpAddress } from '../../../core/server/services/client-ip.server.service.mts';
 import tribesPolicy from './../policies/tribes.server.policy.mts';
 import tribes, {
@@ -8,15 +12,6 @@ import tribes, {
 } from './../controllers/tribes.server.controller.mts';
 import { registerCircleChat } from '../controllers/circle-chat.server.controller.mts';
 
-type MiddlewareCallback = (...args: never[]) => unknown;
-
-// Route policies establish the request shape each narrower controller needs.
-const routeHandler = <T extends MiddlewareCallback>(
-  callback: T,
-): RequestHandler => callback as unknown as RequestHandler;
-const parameterHandler = <T extends MiddlewareCallback>(
-  callback: T,
-): RequestParamHandler => callback as unknown as RequestParamHandler;
 const disableDiscoveryCaching: RequestHandler = (_req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   next();

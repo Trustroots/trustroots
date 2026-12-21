@@ -1,18 +1,12 @@
-import type { Express, RequestHandler } from 'express';
+import type { Express } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 
 import config from '../../../../config/config.mts';
+import { routeHandler } from '../../../core/server/middleware/handlers.mts';
 import { getClientIpAddress } from '../../../core/server/services/client-ip.server.service.mts';
 import experiencesPolicy from '../policies/experiences.server.policy.mts';
 import experiences from '../controllers/experiences.server.controller.mts';
 import changes from '../controllers/experience-changes.server.controller.mts';
-
-type MiddlewareCallback = (...args: never[]) => unknown;
-
-// Route policies establish the request shape each narrower controller needs.
-const routeHandler = <T extends MiddlewareCallback>(
-  callback: T,
-): RequestHandler => callback as unknown as RequestHandler;
 
 function register(app: Express) {
   if (config.featureFlags.reference) {

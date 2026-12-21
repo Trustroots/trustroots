@@ -1,17 +1,11 @@
-import type { Express, RequestHandler, RequestParamHandler } from 'express';
+import type { Express } from 'express';
 
+import {
+  parameterHandler,
+  routeHandler,
+} from '../../../core/server/middleware/handlers.mts';
 import referenceThreadPolicy from './../policies/reference-thread.server.policy.mts';
 import referenceThread from './../controllers/reference-thread.server.controller.mts';
-
-type MiddlewareCallback = (...args: never[]) => unknown;
-
-// Route policies establish the request shape each narrower controller needs.
-const routeHandler = <T extends MiddlewareCallback>(
-  callback: T,
-): RequestHandler => callback as unknown as RequestHandler;
-const parameterHandler = <T extends MiddlewareCallback>(
-  callback: T,
-): RequestParamHandler => callback as unknown as RequestParamHandler;
 
 /**
  * Module dependencies.
