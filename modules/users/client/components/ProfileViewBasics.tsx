@@ -102,23 +102,21 @@ export default function ProfileViewBasics({
     </div>
   );
 
-  const renderLocationLiving = (locationLiving: string) => (
+  const renderLocationLiving = (place: string) => (
     <div className="profile-sidebar-section">
       <i className="icon-fw icon-building text-muted" />
-      {/* @TODO remove ns (issue #1368) */}
-      <Trans ns="users" values={{ locationLiving }}>
+      <Trans ns="users" values={{ locationLiving: place }}>
         Lives in{' '}
-        <a href={`/search?location=${locationLiving}`}>{locationLiving}</a>
+        <a href={`/search?location=${place}`}>{'{{locationLiving}}'}</a>
       </Trans>
     </div>
   );
 
-  const renderLocationFrom = (locationFrom: string) => (
+  const renderLocationFrom = (place: string) => (
     <div className="profile-sidebar-section">
       <i className="icon-fw icon-home text-muted"></i>
-      {/* @TODO remove ns (issue #1368) */}
-      <Trans ns="users" values={{ locationFrom }}>
-        From <a href={`/search?location=${locationFrom}`}>{locationFrom}</a>
+      <Trans ns="users" values={{ locationFrom: place }}>
+        From <a href={`/search?location=${place}`}>{'{{locationFrom}}'}</a>
       </Trans>
     </div>
   );

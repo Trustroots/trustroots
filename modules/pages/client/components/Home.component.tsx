@@ -192,12 +192,6 @@ function HomeMemberFeed({ user }: { user: PageUser }) {
 export default function Home({ user, photoCredits, build }: HomeProps) {
   const { t: rawT } = useTranslation('pages');
   const t = rawT as unknown as PageTranslator;
-  const TypedTrans = Trans as unknown as React.ComponentType<{
-    children: React.ReactNode;
-    ns: string;
-    t: typeof rawT;
-    values: { memberCount: string };
-  }>;
   // `tribe` route supported for legacy reasons, deprecated Feb 2021
   const { circle: circleRouteParam, tribe: tribeRouteParam } = useSearch({
     strict: false,
@@ -207,9 +201,6 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
 
   // @TODO change this to be based on UI language rather than browser locale
   const memberCount = new Intl.NumberFormat().format(140000);
-  const memberCountInterpolation = {
-    memberCount,
-  } as unknown as React.ReactNode;
 
   // TODO get header height instead of magic number 56
   const headerHeight = 56;
@@ -329,12 +320,11 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
                 )}
                 <br />
                 <br />
-                {/* @TODO remove ns (issue #1368) */}
-                <TypedTrans t={rawT} ns="pages" values={{ memberCount }}>
+                <Trans t={rawT} values={{ memberCount }}>
                   Trustroots is over{' '}
-                  <a href="/statistics">{memberCountInterpolation} members</a>{' '}
-                  strong and growing!
-                </TypedTrans>
+                  <a href="/statistics">{'{{memberCount}} members'}</a> strong
+                  and growing!
+                </Trans>
               </p>
             </div>
             <div aria-hidden className="tw:md:grid-col-7">
@@ -470,8 +460,7 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
             <div className="tw:sm:grid-col-6 tw:md:grid-col-3">
               <h3 className="font-brand-light">{t('Team')}</h3>
               <p>
-                {/* @TODO remove ns (issue #1368) */}
-                <Trans t={rawT} ns="pages">
+                <Trans t={rawT}>
                   Trustroots is being built by a small team of activists who
                   felt that the world of sharing is being taken over by
                   corporations trying to monetize people&apos;s willingness to

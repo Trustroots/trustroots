@@ -462,8 +462,7 @@ export default function Faq({ category, children }: FaqProps) {
             <br />
             <hr />
             <p className="lead text-center" id="more-questions">
-              {/* @TODO remove ns (issue #1368) */}
-              <Trans t={rawT} ns="pages">
+              <Trans t={rawT}>
                 More questions? <a href="/support">Ask us!</a> <br />
                 <br />
                 See also our <a href="https://ideas.trustroots.org/">

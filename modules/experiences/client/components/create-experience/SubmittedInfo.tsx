@@ -53,7 +53,6 @@ export default function SubmittedInfo({
 
       {isReported && (
         <p>
-          {/* @TODO remove ns (issue #1368) */}
           <Trans ns="experiences">
             You also reported them to us. Please do{' '}
             <a href="/support">get in touch with us</a> if you have any further

@@ -51,11 +51,10 @@ export default function ContactPresentational({
               <div>
                 <i className="icon-fw icon-building text-muted"></i>
                 <small>
-                  {/* @TODO remove ns (issue #1368) */}
                   <Trans ns="contacts" values={{ locationLiving }}>
                     Lives in{' '}
                     <a href={`/search?location=${locationLiving}`}>
-                      {locationLiving}
+                      {'{{locationLiving}}'}
                     </a>
                   </Trans>
                 </small>
@@ -65,11 +64,10 @@ export default function ContactPresentational({
               <div>
                 <i className="icon-fw icon-home text-muted"></i>
                 <small>
-                  {/* @TODO remove ns (issue #1368) */}
                   <Trans ns="contacts" values={{ locationFrom }}>
                     From{' '}
                     <a href={`/search?location=${locationFrom}`}>
-                      {locationFrom}
+                      {'{{locationFrom}}'}
                     </a>
                   </Trans>
                 </small>
