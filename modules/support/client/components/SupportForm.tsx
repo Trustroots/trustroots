@@ -154,9 +154,14 @@ export default function SupportForm({ user }: SupportFormProps) {
       </div>
       <div className="panel-body">
         {category === 'reportMember' && (
-          <p>
+          <p className="tw:text-[16px]">
+            <strong>
+              {t(
+                'Consider writing an experience on the member’s profile. It’s the most useful way to share what happened with other members.',
+              )}
+            </strong>{' '}
             {t(
-              'Consider writing an experience on the member’s profile. It’s the most useful way to share what happened with other members. Trustroots support can only take action if the member has broken Trustroots rules.',
+              'Trustroots support can only take action if the member has broken Trustroots rules.',
             )}
           </p>
         )}

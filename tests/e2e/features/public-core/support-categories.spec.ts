@@ -1,5 +1,6 @@
 import {
   annotateFeature,
+  captureSection,
   expectPresent,
   test,
   expect,
@@ -396,6 +397,7 @@ test('report links select reporting and retain the reported username', async ({
     'reportMember',
   );
   await expect(page.getByText('example-member', { exact: true })).toBeVisible();
+  await captureSection(page.locator('.panel'), 'report-member-guidance');
   const stored = await submitEnquiry(
     page,
     `Member report ${Date.now()}`,
