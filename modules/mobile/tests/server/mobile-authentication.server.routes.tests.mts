@@ -1,10 +1,11 @@
-import { expect, vi } from 'vitest';
+import { expect, onTestFinished, vi } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import { finalizeEvent, getPublicKey, nip19 } from 'nostr-tools';
 import express from '../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import { consume } from '../../../core/server/services/targeted-request-limits.server.service.mts';
+import passwordHashing from '../../../users/server/services/password-hashing.server.service.mts';
 
 const User = mongoose.model('User');
 const MobileSession = mongoose.model('MobileSession');
@@ -149,7 +150,17 @@ describe('Mobile authentication API', function () {
     expect(response.body.code).toBe('authentication_required');
   });
 
+  // Ten serial scrypt checks can exhaust the mutation runner's test timeout.
+  function rejectPasswords() {
+    const verifyPassword = vi
+      .spyOn(passwordHashing, 'verifyPassword')
+      .mockResolvedValue({ valid: false, needsRehash: false });
+    onTestFinished(() => verifyPassword.mockRestore());
+    return verifyPassword;
+  }
+
   it('rate limits repeated rejected sign-in attempts', async function () {
+    const verifyPassword = rejectPasswords();
     for (let attempt = 0; attempt < 10; attempt += 1) {
       await request(app)
         .post('/api/mobile/v0/auth/signin')
@@ -162,6 +173,7 @@ describe('Mobile authentication API', function () {
       .send({ username: credentials.username, password: 'not-the-password' })
       .expect(429);
 
+    expect(verifyPassword).toHaveBeenCalledTimes(10);
     expect(response.body.code).toBe('rate_limited');
     expect(response.headers['retry-after']).toBe('900');
     const storedAttempt = await MobileAuthenticationAttempt.findOne({}).lean<{
@@ -171,6 +183,7 @@ describe('Mobile authentication API', function () {
   });
 
   it('atomically rate limits parallel rejected sign-in attempts', async function () {
+    const verifyPassword = rejectPasswords();
     const responses = await Promise.all(
       Array.from({ length: 20 }, function () {
         return request(app).post('/api/mobile/v0/auth/signin').send({
@@ -180,6 +193,7 @@ describe('Mobile authentication API', function () {
       }),
     );
 
+    expect(verifyPassword).toHaveBeenCalledTimes(10);
     expect(
       responses.filter(function (response) {
         return response.status === 401;
