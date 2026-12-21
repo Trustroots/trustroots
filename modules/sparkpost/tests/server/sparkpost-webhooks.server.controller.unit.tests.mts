@@ -65,9 +65,12 @@ function receiveBatch(
   webhookController: WebhookController,
   body: unknown,
   res: MockResponse,
+  batchId?: string,
 ) {
   webhookController.receiveBatch(
-    { body } as unknown as Parameters<typeof webhookController.receiveBatch>[0],
+    { body, get: () => batchId } as unknown as Parameters<
+      typeof webhookController.receiveBatch
+    >[0],
     res as unknown as Parameters<typeof webhookController.receiveBatch>[1],
   );
 }
@@ -127,6 +130,18 @@ describe('SparkPost webhook controller unit tests', () => {
     } as unknown as ReturnType<typeof mongoose.model>);
     return { updateOne, exec };
   }
+
+  it('treats a whitespace-only batch ID as missing', async () => {
+    const { controller, stat } = loadController();
+    const model = stubMethod(mongoose, 'model');
+    const res = mockResponse();
+    const batch = [{ msys: { message_event: { type: 'delivery' } } }];
+    receiveBatch(controller, batch, res, '  ');
+    await res.waitForResponse();
+    expect(res.statusCode).toBe(200);
+    expect(model).not.toHaveBeenCalled();
+    expect(stat).toHaveBeenCalledTimes(1);
+  });
 
   for (const type of ['list_unsubscribe', 'link_unsubscribe']) {
     it(`persists ${type} opt-outs before acknowledging a batch`, async () => {

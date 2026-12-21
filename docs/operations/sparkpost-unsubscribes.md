@@ -15,6 +15,14 @@ newsletter consent; other email and notification preferences remain unchanged.
    subscription that uses this endpoint.
 3. Send a test unsubscribe for a controlled member address and verify that its
    newsletter checkbox is cleared and it is excluded from newsletter exports.
+4. Where automatic index creation is disabled, run
+   `pnpm run ensure-indexes SparkPostBatch` to create the expiry index.
+
+The webhook stores the `X-MessageSystems-Batch-ID` and completion time in
+MongoDB after all preference updates succeed. Records expire after 24 hours,
+covering [SparkPost's eight-hour retry window](https://developers.sparkpost.com/api/webhooks/).
+Only the first completion sends metrics. Deliveries without a batch ID are
+processed independently.
 
 The endpoint responds with 200 after preference updates complete. Persistence
 failures return 503 so SparkPost can retry; repeated opt-outs are harmless.

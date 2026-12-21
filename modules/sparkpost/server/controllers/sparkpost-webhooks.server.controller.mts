@@ -9,9 +9,10 @@ import config from './../../../../config/config.mts';
 import statService, {
   type StatObject,
 } from './../../../stats/server/services/stats.server.service.mts';
-
-type EventCallback = (error?: Error | null) => void;
-type SparkpostEvent = { msys?: Record<string, Record<string, unknown>> };
+import {
+  type BatchProcessor,
+  processBatch,
+} from '../services/sparkpost-batches.server.service.mts';
 
 // Stryker disable next-line StringLiteral: any non-credential string, like the empty one, parses to undefined and is denied identically
 function parseBasicAuth(header = '') {
@@ -29,13 +30,8 @@ function parseBasicAuth(header = '') {
   return { name: decoded.slice(0, colon), pass: decoded.slice(colon + 1) };
 }
 
-const service = {} as {
+const service = {} as BatchProcessor & {
   receiveBatch: (req: Request, res: Response) => unknown;
-  processUnsubscribe: (event: SparkpostEvent, callback: EventCallback) => void;
-  processAndSendMetrics: (
-    event: SparkpostEvent,
-    callback: EventCallback,
-  ) => void;
   basicAuthenticate: (
     req: Request,
     res: Response,
@@ -56,36 +52,22 @@ const service = {} as {
  *
  * From SparkPost's view:
  * - Any webhook batch that does not receive an HTTP 200 response will
- *   be retried for a total of 4 hours before the data is discarded.
+ *   be retried for a total of 8 hours before the data is discarded.
  * - Webhooks posting to this endpoint will timeout after 10 seconds.
  * - Each webhook batch contains the header X-MessageSystems-Batch-ID, which
  *   is useful for auditing and prevention of processing duplicate batches.
  *
  * @link https://www.sparkpost.com/blog/webhooks-beyond-the-basics/
- * @link https://developers.sparkpost.com/api/webhooks.html
+ * @link https://developers.sparkpost.com/api/webhooks/
  * @link https://support.sparkpostelite.com/customer/en/portal/articles/2232381-sparkpost-event-and-metrics-definitions
- *
- * @todo Prevent processing duplicate batches.
  */
 service.receiveBatch = function (req, res) {
   if (!Array.isArray(req.body) || !req.body.length) {
     return errorService.sendBadRequest(res);
   }
 
-  Promise.all(
-    req.body.map(async (event: SparkpostEvent) => {
-      await new Promise<void>((resolve, reject) => {
-        service.processUnsubscribe(event, error => {
-          if (error) reject(error);
-          else resolve();
-        });
-      });
-      // Metrics are best effort; newsletter consent must be persisted first.
-      await new Promise<void>(resolve => {
-        service.processAndSendMetrics(event, () => resolve());
-      });
-    }),
-  ).then(
+  const batchId = req.get('X-MessageSystems-Batch-ID')?.trim();
+  return processBatch(batchId, req.body, service).then(
     () => res.status(200).end(),
     () =>
       res.status(503).send({
