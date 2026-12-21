@@ -196,7 +196,7 @@ export interface UserProfileController {
   removePushRegistration(req: ProfileRequest, res: ProfileResponse): unknown;
   addPushRegistration(req: ProfileRequest, res: ProfileResponse): unknown;
   searchConnections(
-    findSearchConnectionIds: UserAccountServices['findSearchConnectionIds'],
+    findSearchConnectionIds: FindSearchConnectionIds,
     req: AuthenticatedProfileRequest,
     res: ProfileResponse,
   ): unknown;
