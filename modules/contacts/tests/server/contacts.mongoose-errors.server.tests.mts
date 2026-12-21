@@ -4,7 +4,7 @@ import contactsController from './../../server/controllers/contacts.server.contr
 import emailService from './../../../core/server/services/email.server.service.mts';
 import errorService from './../../../core/server/services/error.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
+import 'should';
 import { deferredResponse } from '../../../../testutils/server/response.server.testutil.mts';
 /**
  * Contacts controller behaviour when the underlying Mongoose calls reject.
@@ -69,30 +69,6 @@ describe('Contacts controller mongoose error handling', () => {
       await res.waitForResponse();
 
       res.statusCode.should.equal(400);
-    });
-  });
-
-  describe('removeAllByUserId', () => {
-    it('passes the error to the callback when deleteMany rejects', done => {
-      const failure = new Error('delete failed');
-      sinon.stub(Contact, 'deleteMany').rejects(failure);
-
-      contactsController.removeAllByUserId(
-        new mongoose.Types.ObjectId(),
-        (err: unknown) => {
-          should(err).equal(failure);
-          done();
-        },
-      );
-    });
-
-    it('does not throw without a callback when deleteMany rejects', async () => {
-      const stub = sinon.stub(Contact, 'deleteMany').rejects(new Error('fail'));
-
-      contactsController.removeAllByUserId(new mongoose.Types.ObjectId());
-      await new Promise(resolve => setImmediate(resolve));
-
-      stub.calledOnce.should.be.true();
     });
   });
 });

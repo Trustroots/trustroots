@@ -1,7 +1,10 @@
-import type { ServerModule } from '../../core/server/server-module.mts';
+import { defineServerModule } from '../../core/server/server-module.mts';
+import { memberExperiences } from './services/member-experiences.server.service.mts';
 
-export default {
+export default defineServerModule({
   directory: import.meta.dirname,
-  registerRoutes: async app =>
-    (await import('./routes/experiences.server.routes.mts')).default(app),
-} satisfies ServerModule;
+  memberData: memberExperiences,
+  registerRoutes: async app => {
+    (await import('./routes/experiences.server.routes.mts')).default(app);
+  },
+});

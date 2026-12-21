@@ -1,15 +1,17 @@
-import type { ServerModule } from '../../core/server/server-module.mts';
-import type { UserAccountServices } from './services/user-account.server.contract.mts';
-import type { RemovePendingContacts } from './services/user-contacts.server.contract.mts';
+import { defineServerModule } from '../../core/server/server-module.mts';
+import type { RemovePendingContacts } from './controllers/users.block.server.controller.mts';
+import type { UsersRouteServices } from './routes/users.server.routes.mts';
 
-export default {
+export default defineServerModule<
+  UsersRouteServices & { removePendingContacts: RemovePendingContacts }
+>({
   directory: import.meta.dirname,
-  configure: async app =>
-    (await import('./config/users.config.server.mts')).default(app as never),
-  registerRoutes: async (expressApp, services) => {
-    const app = expressApp as never;
+  configure: async app => {
+    await (await import('./config/users.config.server.mts')).default(app);
+  },
+  registerRoutes: async (app, services) => {
     (await import('./routes/auth.server.routes.mts')).default(app);
-    (await import('./routes/passkeys.server.routes.mts')).default(expressApp);
+    (await import('./routes/passkeys.server.routes.mts')).default(app);
     (await import('./routes/sessions.server.routes.mts')).default(app);
     (await import('./routes/users-block.server.routes.mts')).default(
       app,
@@ -17,6 +19,4 @@ export default {
     );
     (await import('./routes/users.server.routes.mts')).default(app, services);
   },
-} satisfies ServerModule<
-  UserAccountServices & { removePendingContacts: RemovePendingContacts }
->;
+});

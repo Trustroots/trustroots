@@ -1022,23 +1022,6 @@ function offerById(
     );
 }
 
-/**
- * Clear all offers by user id
- */
-function removeAllByUserId(
-  userId: Types.ObjectId | string,
-  callback?: (error: Error | null) => void,
-) {
-  // A Mongoose query is thenable, so resolving it runs the deletion.
-  void Promise.resolve(
-    Offer.deleteMany({
-      user: userId,
-    }),
-  ).then(
-    () => callback?.(null),
-    (err: Error) => callback?.(err),
-  );
-}
 const service = {
   create,
   delete: deleteOffer,
@@ -1047,7 +1030,6 @@ const service = {
   listOffersByUser,
   offerById,
   offersByUserId,
-  removeAllByUserId,
   update,
 };
 /** @esmNamed */
@@ -1059,7 +1041,6 @@ export {
   listOffersByUser,
   offerById,
   offersByUserId,
-  removeAllByUserId,
   update,
 };
 export type { FindOfferMemberIds };

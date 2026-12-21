@@ -1,5 +1,5 @@
 import mongoose, { type Types } from 'mongoose';
-import type { UserAccountCleanup } from '../../../users/server/services/user-account.server.contract.mts';
+import type { MemberDataProvider } from '../../../core/server/server-module.mts';
 import { deleteUserAccount } from '../../../users/server/controllers/users.profile.server.controller.mts';
 import type {
   UserServerModel,
@@ -21,7 +21,7 @@ interface Response {
 }
 
 export async function deleteMember(
-  accountCleanup: UserAccountCleanup,
+  memberData: readonly MemberDataProvider[],
   req: Request,
   res: Response,
 ) {
@@ -80,7 +80,7 @@ export async function deleteMember(
     }).save();
     const { cleanupIncomplete } = await deleteUserAccount(
       member,
-      accountCleanup,
+      memberData,
       true,
     );
     return res.send({ message: 'Member account deleted.', cleanupIncomplete });

@@ -1,13 +1,16 @@
-import type { ServerModule } from '../../core/server/server-module.mts';
+import { defineServerModule } from '../../core/server/server-module.mts';
 import type { EffectiveMetInRealLifeForPairs } from './controllers/contacts.server.controller.mts';
+import { memberContacts } from './services/member-contacts.server.service.mts';
 
-export default {
+export default defineServerModule<{
+  effectiveMetInRealLifeForPairs: EffectiveMetInRealLifeForPairs;
+}>({
   directory: import.meta.dirname,
-  registerRoutes: async (app, services) =>
+  memberData: memberContacts,
+  registerRoutes: async (app, services) => {
     (await import('./routes/contacts.server.routes.mts')).default(
       app,
       services.effectiveMetInRealLifeForPairs,
-    ),
-} satisfies ServerModule<{
-  effectiveMetInRealLifeForPairs: EffectiveMetInRealLifeForPairs;
-}>;
+    );
+  },
+});
