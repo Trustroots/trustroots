@@ -19,10 +19,12 @@ export default function SearchFilterLanguage({
 }) {
   const { t } = useTranslation('search');
 
-  const myLanguages = useAuth().user?.languages ?? [];
+  const { user } = useAuth();
+  const myLanguages = [...new Set(user?.languages)];
+  const selected = new Set(preSelectedLanguages);
   const matchesProfile =
-    myLanguages.length === preSelectedLanguages.length &&
-    myLanguages.every(code => preSelectedLanguages.includes(code));
+    myLanguages.length === selected.size &&
+    myLanguages.every(code => selected.has(code));
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -42,7 +44,7 @@ export default function SearchFilterLanguage({
           aria-labelledby="filter-languages"
           onChangeLanguages={onChangeLanguages}
           placeholder={String(t('Select languages…'))}
-          selectedLanguages={preSelectedLanguages}
+          selectedLanguages={[...selected]}
         />
       </div>
     </QueryClientProvider>

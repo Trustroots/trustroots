@@ -33,6 +33,26 @@ vi.mock('@/modules/core/client/components/LanguageSelect', () => {
   return { default: MockLanguageSelect };
 });
 
+function renderPicker(languages: string[], selected: string[]) {
+  const onChangeLanguages = vi.fn();
+  const picker = (codes: string[]) => (
+    <AuthProvider initialUser={{ languages }}>
+      <SearchFilterLanguage
+        onChangeLanguages={onChangeLanguages}
+        preSelectedLanguages={codes}
+      />
+    </AuthProvider>
+  );
+  const { rerender } = render(picker(selected));
+  return {
+    onChangeLanguages,
+    setSelection: (codes: string[]) => rerender(picker(codes)),
+    toggle: screen.getByRole('checkbox', {
+      name: 'Show only members who speak one of my languages',
+    }),
+  };
+}
+
 describe('<SearchFilterLanguage />', () => {
   it('connects the language picker to the search filter heading and callback', () => {
     const onChangeLanguages =
@@ -67,29 +87,37 @@ describe('<SearchFilterLanguage />', () => {
   });
 
   it('selects and clears profile languages and follows manual edits', () => {
-    const onChangeLanguages = vi.fn();
-    const picker = (selected: string[]) => (
-      <AuthProvider initialUser={{ languages: ['ita', 'srp'] }}>
-        <SearchFilterLanguage
-          onChangeLanguages={onChangeLanguages}
-          preSelectedLanguages={selected}
-        />
-      </AuthProvider>
+    const { toggle, setSelection, onChangeLanguages } = renderPicker(
+      ['ita', 'srp'],
+      ['eng', 'ita'],
     );
-    const { rerender } = render(picker(['eng', 'ita']));
-    const toggle = screen.getByRole('checkbox', {
-      name: 'Show only members who speak one of my languages',
-    });
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
     expect(onChangeLanguages).toHaveBeenLastCalledWith(['ita', 'srp']);
 
-    rerender(picker(['srp', 'ita']));
+    setSelection(['srp', 'ita']);
     expect(toggle).toBeChecked();
     fireEvent.click(toggle);
     expect(onChangeLanguages).toHaveBeenLastCalledWith([]);
 
-    rerender(picker(['ita', 'srp', 'eng']));
+    setSelection(['ita', 'srp', 'eng']);
     expect(toggle).not.toBeChecked();
+  });
+
+  it('ignores duplicate codes in the profile and the selection', () => {
+    const { toggle, setSelection, onChangeLanguages } = renderPicker(
+      ['eng', 'eng'],
+      ['eng', 'ita'],
+    );
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(onChangeLanguages).toHaveBeenCalledWith(['eng']);
+
+    setSelection(['eng']);
+    expect(toggle).toBeChecked();
+    setSelection(['eng', 'eng']);
+    expect(toggle).toBeChecked();
+    const filter = screen.getByRole('button', { name: 'Spoken languages' });
+    expect(filter).toHaveAttribute('data-selected', 'eng');
   });
 });

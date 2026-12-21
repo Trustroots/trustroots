@@ -2218,11 +2218,16 @@ const features = [
       'Search matches public home locations and shows their context.',
       'Search returns seeded hosts.',
       'Member search can find eligible connections without offers.',
+      'Member search returns anyone who shares a profile language.',
       'Search handles empty or no-result states.',
     ],
     relatedSpecs: [
       spec('authenticated.spec.js', 'search members page loads'),
       spec('authenticated.spec.js', 'search members page finds seeded hosts'),
+      spec(
+        'offers-and-circles.spec.js',
+        'member search matches any of my profile languages',
+      ),
     ],
   },
   {
