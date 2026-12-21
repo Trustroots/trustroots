@@ -1,9 +1,13 @@
-// External dependencies
-import React, { Component } from 'react';
+import React from 'react';
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
-// Internal dependencies
-import { getOffers, updateOffer, type Offer } from '../api/offers.api';
-import type { MeetingStatus } from '../../shared/offer';
+import { getOffers, updateOffer } from '../api/offers.api';
+import type { OfferPayload } from '../../shared/offer';
 import { hasHostingLocation } from './offerEdit.helpers';
 import OffersPresentational from './OffersPresentational';
 
@@ -18,100 +22,51 @@ interface OffersProps {
   profile?: ProfileSummary | null;
 }
 
-interface OffersState {
-  offer: Offer;
-  isLoading: boolean;
-  isOwnOffer: boolean;
-  isUserPublic: boolean;
-  isMobile: boolean;
-  isSavingMeeting: boolean;
-  meetingError: boolean;
+export default function Offers({ profile, authUser }: OffersProps) {
+  const profileId = profile?._id;
+  const queryClient = useQueryClient();
+  // Only the owner receives precise coordinates.
+  const queryKey = ['profile-host-offer', profileId, authUser?._id];
+  const { data: offer } = useQuery({
+    queryKey,
+    queryFn: profileId
+      ? async ({ signal }) =>
+          (await getOffers(profileId, 'host', { signal }))?.[0] ?? null
+      : skipToken,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const save = useMutation({
+    mutationKey: queryKey,
+    mutationFn: ({ _id, location, meetingStatus }: OfferPayload) =>
+      updateOffer(_id, { location, meetingStatus }),
+    onSuccess: (_, savedOffer) => {
+      queryClient.setQueryData(queryKey, savedOffer);
+    },
+  });
+
+  // Only a successful empty response means the member is not hosting.
+  if (offer === undefined) return null;
+
+  const isOwnOffer = authUser?._id === profileId;
+  return (
+    <OffersPresentational
+      isOwnOffer={isOwnOffer}
+      isUserPublic={Boolean(authUser?.public)}
+      offer={offer ?? { status: 'no' }}
+      onMeetingStatusChange={
+        isOwnOffer && offer?._id && hasHostingLocation(offer.location)
+          ? meetingStatus => {
+              if (!queryClient.isMutating({ mutationKey: queryKey })) {
+                save.mutate({ ...offer, meetingStatus });
+              }
+            }
+          : undefined
+      }
+      isSavingMeeting={save.isPending}
+      meetingError={save.isError}
+      username={profile?.username}
+    />
+  );
 }
-
-class Offers extends Component<OffersProps, OffersState> {
-  constructor(props: OffersProps) {
-    super(props);
-    this.state = {
-      offer: {},
-      isSavingMeeting: false,
-      meetingError: false,
-      isLoading: true,
-      isOwnOffer: false,
-      isUserPublic: false,
-      isMobile:
-        window.navigator.userAgent.toLowerCase().indexOf('mobile') >= 0 ||
-        ((window as Window & { isNativeMobileApp?: boolean })
-          .isNativeMobileApp ??
-          false),
-    };
-  }
-
-  async componentDidMount() {
-    const { profile, authUser } = this.props;
-    if (!profile) {
-      this.setState(() => ({ isLoading: false }));
-      return;
-    }
-    if (profile._id) {
-      this.setState(() => ({
-        isOwnOffer: authUser?._id === profile._id,
-        isUserPublic: Boolean(authUser?.public),
-      }));
-
-      const offers = await getOffers(profile._id, 'host');
-      this.setState(() => ({
-        isLoading: false,
-        offer: offers?.[0] ?? { status: 'no' },
-      }));
-    }
-  }
-
-  saveMeetingStatus = async (meetingStatus: MeetingStatus) => {
-    const { offer, isOwnOffer, isSavingMeeting } = this.state;
-    if (
-      !isOwnOffer ||
-      isSavingMeeting ||
-      !offer._id ||
-      !hasHostingLocation(offer.location)
-    )
-      return;
-    this.setState({ isSavingMeeting: true, meetingError: false });
-    try {
-      await updateOffer(offer._id, { meetingStatus, location: offer.location });
-      this.setState({ offer: { ...offer, meetingStatus } });
-    } catch {
-      this.setState({ meetingError: true });
-    } finally {
-      this.setState({ isSavingMeeting: false });
-    }
-  };
-
-  render() {
-    const { isOwnOffer, isUserPublic, offer } = this.state;
-
-    // An empty offer is only meaningful after the profile's offers have
-    // loaded. In particular, don't briefly present the default "no" status
-    // while switching back to this tab remounts the component and refetches.
-    if (this.state.isLoading || !this.props.profile?._id) {
-      return null;
-    }
-
-    return (
-      <OffersPresentational
-        isOwnOffer={isOwnOffer}
-        isUserPublic={isUserPublic}
-        offer={offer}
-        onMeetingStatusChange={
-          isOwnOffer && offer._id && hasHostingLocation(offer.location)
-            ? this.saveMeetingStatus
-            : undefined
-        }
-        isSavingMeeting={this.state.isSavingMeeting}
-        meetingError={this.state.meetingError}
-        username={this.props.profile?.username}
-      />
-    );
-  }
-}
-
-export default Offers;
