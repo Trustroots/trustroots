@@ -58,7 +58,9 @@ test('experience steps have extra space only below 480px', async ({
 
   const form = page.locator('fieldset:has([role="tablist"])');
   const tabs = form.getByRole('tablist');
+  const panel = form.getByRole('tabpanel');
   await expect(tabs).toHaveCSS('margin-top', '0px');
+  await expect(panel).toHaveCSS('opacity', '1');
   await captureSection(form, 'experience-steps-desktop');
 
   await page.setViewportSize({ width: 480, height: 800 });
@@ -79,6 +81,7 @@ test('experience steps have extra space only below 480px', async ({
     )
     .toBe(true);
   await expect(tabs).toHaveCSS('margin-top', '12px');
+  await expect(panel).toHaveCSS('opacity', '1');
   await captureSection(form, 'experience-steps-mobile-rtl');
 });
 
