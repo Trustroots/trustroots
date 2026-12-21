@@ -1,0 +1,28 @@
+name: Verify Knip entry points
+
+on:
+  push:
+    branches: [codex/4131-knip-entry-points]
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: pnpm
+      - name: Install dependencies
+        run: |
+          git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+          pnpm install --frozen-lockfile --ignore-scripts --prefer-offline
+      - name: Report unused code and dependencies
+        run: pnpm run knip --no-exit-code
