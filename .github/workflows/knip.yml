@@ -1,0 +1,35 @@
+name: Knip report
+
+on:
+  workflow_dispatch:
+  # One trial on this draft branch before removing the push trigger.
+  push:
+    branches: [codex/4131-knip-report]
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: pnpm
+      - name: Install dependencies
+        run: |
+          git config --global url."https://github.com/".insteadOf ssh://git@github.com/
+          pnpm install --frozen-lockfile --ignore-scripts --prefer-offline
+      - name: Report unused code and dependencies
+        run: pnpm run knip --no-exit-code
+      - name: Verify the translation catalogues from PR 4136 on this checkout
+        run: |
+          pnpm run i18n:extract
+          git status --short -- public/locales/en
+          git diff -- public/locales/en/contacts.json public/locales/en/experiences.json public/locales/en/pages.json public/locales/en/users.json
