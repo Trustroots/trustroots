@@ -52,6 +52,33 @@ function cleanBody(value: unknown): string {
   return body;
 }
 
+function cleanIdempotencyKey(value: unknown) {
+  const key = typeof value === 'string' ? value.trim() : '';
+  if (!key) {
+    throw new SupportEmailError('invalid', 'An idempotency key is required');
+  }
+  if (key.length > 200) {
+    throw new SupportEmailError('invalid', 'Idempotency key is too long');
+  }
+  return key;
+}
+
+function findByKey(request: string | Types.ObjectId, idempotencyKey: string) {
+  return SupportMessage.findOne({
+    request,
+    $or: [{ idempotencyKey }, { idempotencyKeys: idempotencyKey }],
+  }).lean();
+}
+
+function isDuplicateKeyError(error: unknown) {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 11000
+  );
+}
+
 function messageId() {
   const domain = config.supportInbox.fromAddress.split('@').at(-1);
   if (!validator.isEmail(config.supportInbox.fromAddress)) {
@@ -97,16 +124,7 @@ async function queueForRequest(
 ) {
   ensureEnabled();
   const body = cleanBody(rawBody);
-  const idempotencyKey =
-    typeof rawIdempotencyKey === 'string'
-      ? rawIdempotencyKey.trim()
-      : undefined;
-  if (!idempotencyKey) {
-    throw new SupportEmailError('invalid', 'An idempotency key is required');
-  }
-  if (idempotencyKey.length > 200) {
-    throw new SupportEmailError('invalid', 'Idempotency key is too long');
-  }
+  const idempotencyKey = cleanIdempotencyKey(rawIdempotencyKey);
   const request = await SupportRequest.findById(requestId).lean();
   if (!request)
     throw new SupportEmailError('not-found', 'Support request not found');
@@ -117,19 +135,18 @@ async function queueForRequest(
     );
   }
 
-  const existing = await SupportMessage.findOne({
-    request: request._id,
-    $or: [{ idempotencyKey }, { idempotencyKeys: idempotencyKey }],
-  }).lean();
-  if (existing) {
-    if (existing.kind !== kind || existing.body !== body) {
+  const findMatchingMessage = async () => {
+    const existing = await findByKey(request._id, idempotencyKey);
+    if (existing && (existing.kind !== kind || existing.body !== body)) {
       throw new SupportEmailError(
         'conflict',
         'Idempotency key was already used',
       );
     }
     return existing;
-  }
+  };
+  const existing = await findMatchingMessage();
+  if (existing) return existing;
 
   const references = [request.initialMessageId].filter(
     (reference): reference is string => Boolean(reference),
@@ -168,25 +185,9 @@ async function queueForRequest(
   try {
     return await enqueue(emailMessage);
   } catch (error) {
-    if (
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      error.code === 11000
-    ) {
-      const existing = await SupportMessage.findOne({
-        request: request._id,
-        $or: [{ idempotencyKey }, { idempotencyKeys: idempotencyKey }],
-      }).lean();
-      if (existing) {
-        if (existing.kind !== kind || existing.body !== body) {
-          throw new SupportEmailError(
-            'conflict',
-            'Idempotency key was already used',
-          );
-        }
-        return existing;
-      }
+    if (isDuplicateKeyError(error)) {
+      const winner = await findMatchingMessage();
+      if (winner) return winner;
     }
     throw error;
   }
@@ -209,17 +210,8 @@ export async function retryReply(
   confirmUncertain: unknown,
 ) {
   ensureEnabled();
-  if (typeof idempotencyKey !== 'string' || !idempotencyKey.trim()) {
-    throw new SupportEmailError('invalid', 'An idempotency key is required');
-  }
-  const retryKey = idempotencyKey.trim();
-  if (retryKey.length > 200) {
-    throw new SupportEmailError('invalid', 'Idempotency key is too long');
-  }
-  const priorRetry = await SupportMessage.findOne({
-    request: requestId,
-    $or: [{ idempotencyKey: retryKey }, { idempotencyKeys: retryKey }],
-  }).lean();
+  const retryKey = cleanIdempotencyKey(idempotencyKey);
+  const priorRetry = await findByKey(requestId, retryKey);
   if (priorRetry) {
     if (String(priorRetry._id) !== messageIdValue) {
       throw new SupportEmailError(
@@ -282,12 +274,7 @@ export async function retryReply(
       { returnDocument: 'after' },
     );
   } catch (error) {
-    if (
-      error &&
-      typeof error === 'object' &&
-      'code' in error &&
-      error.code === 11000
-    ) {
+    if (isDuplicateKeyError(error)) {
       throw new SupportEmailError(
         'conflict',
         'Idempotency key was already used',
