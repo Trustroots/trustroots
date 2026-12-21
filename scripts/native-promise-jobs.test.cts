@@ -8,7 +8,8 @@ const { runInNewContext } = require('node:vm') as typeof import('node:vm');
 const { test } = require('node:test') as typeof import('node:test');
 
 test('experience seeding keeps at most 100 saves active and drains failures before disconnecting', async () => {
-  const ts = require('typescript') as typeof import('typescript');
+  const { API, ModuleKind, ScriptTarget } = await import('typescript/sync');
+  using api = new API();
   const pending: Array<() => void> = [];
   let active = 0;
   let peak = 0;
@@ -39,12 +40,12 @@ test('experience seeding keeps at most 100 saves active and drains failures befo
       disconnected = true;
     },
   };
-  const code = ts.transpileModule(
+  const code = api.transpileModule(
     readFileSync('bin/fillTestData/Experiences.mts', 'utf8'),
     {
       compilerOptions: {
-        module: ts.ModuleKind.CommonJS,
-        target: ts.ScriptTarget.ES2022,
+        module: ModuleKind.CommonJS,
+        target: ScriptTarget.ES2022,
         esModuleInterop: true,
       },
       fileName: 'seed.ts',

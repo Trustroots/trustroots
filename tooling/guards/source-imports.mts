@@ -2,7 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import type { API } from 'typescript/sync';
 
 export type SourcePackage = {
   name: string;
@@ -125,23 +126,12 @@ export function listSourceFiles(dir: string): SourceEntry[] {
   return files;
 }
 
-function literalText(node: ts.Node | undefined): string | undefined {
-  if (
-    node &&
-    (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node))
-  ) {
-    return node.text;
-  }
-  return undefined;
-}
-
-export function sourceSpecifiers(file: string): string[] {
-  const text = fs.readFileSync(file, 'utf8');
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+export function sourceSpecifiers(api: API, file: string): string[] {
+  using parsed = api.createSourceFileFromFile(file);
+  const source = parsed.sourceFile;
   const specifiers: string[] = [];
   const add = (node: ts.Node | undefined) => {
-    const value = literalText(node);
-    if (value !== undefined) specifiers.push(value);
+    if (node && ts.isStringLiteralLikeNode(node)) specifiers.push(node.text);
   };
 
   const visit = (node: ts.Node): void => {
@@ -165,7 +155,7 @@ export function sourceSpecifiers(file: string): string[] {
         add(node.arguments[0]);
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   return specifiers;

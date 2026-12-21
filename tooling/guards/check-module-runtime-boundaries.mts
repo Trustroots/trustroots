@@ -5,6 +5,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { API } from 'typescript/sync';
 import {
   inside,
   listPackages,
@@ -83,6 +84,7 @@ function forbidden(source: RuntimeTier, target: RuntimeTier): boolean {
 export function analyze(
   root = path.resolve(import.meta.dirname, '../..'),
 ): Violation[] {
+  using api = new API();
   root = fs.realpathSync(path.resolve(root));
   const packages = listPackages(root);
   const violations: Violation[] = [];
@@ -104,7 +106,7 @@ export function analyze(
             .relative(root, source.file)
             .split(path.sep)
             .join('/');
-          for (const specifier of sourceSpecifiers(source.file)) {
+          for (const specifier of sourceSpecifiers(api, source.file)) {
             const result = resolveSpecifier(
               specifier,
               source.file,
