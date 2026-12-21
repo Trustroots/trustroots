@@ -1,4 +1,12 @@
-import { expect, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import type { UserServerRecord } from '../../../users/server/models/user.server.types.mts';
 
@@ -28,7 +36,7 @@ describe('SparkPost newsletter unsubscribe HTTP integration', () => {
       .send(events);
   }
 
-  before(async () => {
+  beforeAll(async () => {
     agent = request.agent(await express.init(mongoose.connection));
   });
 

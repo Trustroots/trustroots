@@ -1,20 +1,17 @@
-import { expect, type Mock } from 'vitest';
+import { promisify } from 'node:util';
+import { afterEach, beforeEach, describe, expect, it, type Mock } from 'vitest';
 import {
   stubMethod,
   restoreMocks,
   overrideProperty,
 } from '../../../../testutils/server/mocks.mts';
-// test whether the daily statistics job reaches influxdb via Stats api
-
 import type { NextFunction, Request, Response } from 'express';
 
 import influx from 'influx';
 import config from './../../../../config/config.mts';
 import sparkpostWebhooks from './../../server/controllers/sparkpost-webhooks.server.controller.mts';
 
-interface SparkpostEvent {
-  msys?: Record<string, Record<string, unknown>>;
-}
+const sendMetrics = promisify(sparkpostWebhooks.processAndSendMetrics);
 
 interface MockResponse {
   statusCode: number;
@@ -55,29 +52,16 @@ function basicAuthenticate(
   );
 }
 
-describe('Sparkpost Webhooks - Integration Test', function () {
+describe('Sparkpost Webhooks - Integration Test', () => {
   let writeMeasurementStub: Mock;
 
-  // restoring the stubs
-  afterEach(function () {
-    // restore the stubbed services
-    restoreMocks();
-  });
+  afterEach(restoreMocks);
 
-  // stub the influx endpoint
-  beforeEach(function () {
-    // stub the influx endpoint(s)
+  beforeEach(() => {
     writeMeasurementStub = stubMethod(
       influx.InfluxDB.prototype,
       'writeMeasurement',
-    );
-
-    // and writeMeasurement returns a Promise
-    writeMeasurementStub.mockReturnValue(
-      new Promise<void>((resolve: () => void) =>
-        process.nextTick(resolve() as unknown as () => void),
-      ),
-    );
+    ).mockResolvedValue(undefined);
 
     // provide config options for influxdb
     overrideProperty(config.influxdb, 'options', {
@@ -88,7 +72,7 @@ describe('Sparkpost Webhooks - Integration Test', function () {
     });
   });
 
-  const testEvent: SparkpostEvent = {
+  const testEvent = {
     msys: {
       message_event: {
         type: 'click',
@@ -130,20 +114,20 @@ describe('Sparkpost Webhooks - Integration Test', function () {
     return `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}`;
   }
 
-  context('influxdb configured', function () {
-    beforeEach(function () {
+  describe('influxdb configured', () => {
+    beforeEach(() => {
       // stub enable influx in config
       overrideProperty(config.influxdb, 'enabled', true);
     });
 
-    it('receiveBatch rejects non-array payloads', function () {
+    it('receiveBatch rejects non-array payloads', () => {
       const res = createResponse();
 
       receiveBatch({}, res);
       expect(res.statusCode).toBe(400);
     });
 
-    it('receiveBatch rejects empty batches', function () {
+    it('receiveBatch rejects empty batches', () => {
       const res = createResponse();
 
       receiveBatch([], res);
@@ -151,55 +135,37 @@ describe('Sparkpost Webhooks - Integration Test', function () {
       expect(res.body).toHaveProperty('message');
     });
 
-    it('processAndSendMetrics skips invalid event categories', function (done) {
-      sparkpostWebhooks.processAndSendMetrics(
-        { msys: { unknown: { type: 'click' } } },
-        function (err: Error | null | undefined) {
-          expect(err).not.to.exist;
-          expect(writeMeasurementStub).not.toHaveBeenCalled();
-          done();
-        },
-      );
+    it('processAndSendMetrics skips invalid event categories', async () => {
+      await expect(
+        sendMetrics({ msys: { unknown: { type: 'click' } } }),
+      ).resolves.toBeUndefined();
+      expect(writeMeasurementStub).not.toHaveBeenCalled();
     });
 
-    it('processAndSendMetrics omits invalid optional metadata', function (done) {
-      sparkpostWebhooks.processAndSendMetrics(
-        {
-          msys: {
-            track_event: {
-              type: 'open',
-              campaign_id: 42,
-              geo_ip: {
-                country: 'earth',
-              },
+    it('processAndSendMetrics omits invalid optional metadata', async () => {
+      await sendMetrics({
+        msys: {
+          track_event: {
+            type: 'open',
+            campaign_id: 42,
+            geo_ip: {
+              country: 'earth',
             },
           },
         },
-        function (e: Error | null | undefined) {
-          if (e) return done(e);
+      });
 
-          try {
-            expect(writeMeasurementStub).toHaveBeenCalledTimes(1);
-
-            const point = writeMeasurementStub.mock.calls[0][1][0];
-
-            expect(point).toHaveProperty(['fields', 'country'], '');
-            expect(point).toHaveProperty(['fields', 'campaignId'], '');
-            expect(point).not.toHaveProperty('timestamp');
-            expect(point).toHaveProperty(['tags', 'category'], 'track_event');
-            expect(point).toHaveProperty(['tags', 'type'], 'open');
-
-            return done();
-          } catch (err) {
-            return done(err);
-          }
-        },
-      );
+      expect(writeMeasurementStub).toHaveBeenCalledTimes(1);
+      const point = writeMeasurementStub.mock.calls[0][1][0];
+      expect(point).toHaveProperty(['fields', 'country'], '');
+      expect(point).toHaveProperty(['fields', 'campaignId'], '');
+      expect(point).not.toHaveProperty('timestamp');
+      expect(point).toHaveProperty(['tags', 'category'], 'track_event');
+      expect(point).toHaveProperty(['tags', 'type'], 'open');
     });
 
-    it('basicAuthenticate rejects valid credentials when webhook auth is disabled', function () {
-      const originalEnabled = config.sparkpostWebhook.enabled;
-      config.sparkpostWebhook.enabled = false;
+    it('basicAuthenticate rejects valid credentials when webhook auth is disabled', () => {
+      overrideProperty(config.sparkpostWebhook, 'enabled', false);
       const res = createResponse();
       let nextCalled = false;
       const req = {
@@ -221,12 +187,10 @@ describe('Sparkpost Webhooks - Integration Test', function () {
         'WWW-Authenticate',
         'Basic realm="Knock Knock"',
       );
-      config.sparkpostWebhook.enabled = originalEnabled;
     });
 
-    it('basicAuthenticate rejects incorrect passwords', function () {
-      const originalEnabled = config.sparkpostWebhook.enabled;
-      config.sparkpostWebhook.enabled = true;
+    it('basicAuthenticate rejects incorrect passwords', () => {
+      overrideProperty(config.sparkpostWebhook, 'enabled', true);
       const res = createResponse();
       let nextCalled = false;
       const req = {
@@ -244,10 +208,9 @@ describe('Sparkpost Webhooks - Integration Test', function () {
 
       expect(nextCalled).toBe(false);
       expect(res.statusCode).toBe(401);
-      config.sparkpostWebhook.enabled = originalEnabled;
     });
 
-    context('basicAuthenticate header parsing', function () {
+    describe('basicAuthenticate header parsing', () => {
       // sparkpost:pa:ss and sparkpost:pa:sss
       const token = 'c3Bhcmtwb3N0OnBhOnNz';
       const paddedToken = 'c3Bhcmtwb3N0OnBhOnNzcw==';
@@ -263,21 +226,21 @@ describe('Sparkpost Webhooks - Integration Test', function () {
         return nextCalled;
       }
 
-      it('accepts a password containing a colon', function () {
+      it('accepts a password containing a colon', () => {
         expect(authenticates(`Basic ${token}`)).toBe(true);
       });
 
-      it('accepts a padded token', function () {
+      it('accepts a padded token', () => {
         expect(authenticates(`Basic ${paddedToken}`, 'pa:sss')).toBe(true);
       });
 
-      it('accepts an unpadded unaligned token', function () {
+      it('accepts an unpadded unaligned token', () => {
         expect(
           authenticates(`Basic ${paddedToken.slice(0, -2)}`, 'pa:sss'),
         ).toBe(true);
       });
 
-      it('accepts a case-insensitive scheme and surrounding spaces', function () {
+      it('accepts a case-insensitive scheme and surrounding spaces', () => {
         expect(authenticates(`  bAsIc   ${token}  `)).toBe(true);
       });
 
@@ -301,45 +264,30 @@ describe('Sparkpost Webhooks - Integration Test', function () {
           ],
         ] as [string, string, string?][]
       ).forEach(([description, authorization, password]) => {
-        it(`rejects a header with ${description}`, function () {
+        it(`rejects a header with ${description}`, () => {
           expect(authenticates(authorization, password)).toBe(false);
         });
       });
     });
 
-    it('should reach the influxdb with data in correct format', function (done) {
-      sparkpostWebhooks.processAndSendMetrics(
-        testEvent,
-        function (e: Error | null | undefined) {
-          if (e) return done(e);
+    it('should reach the influxdb with data in correct format', async () => {
+      await sendMetrics(testEvent);
 
-          try {
-            // test influx endpoint
-            expect(writeMeasurementStub).toHaveBeenCalledTimes(1);
+      expect(writeMeasurementStub).toHaveBeenCalledTimes(1);
+      const [measurement, points] = writeMeasurementStub.mock.calls[0];
+      expect(points.length).toEqual(1);
+      const point = points[0];
 
-            const measurement = writeMeasurementStub.mock.calls[0][0];
-            const points = writeMeasurementStub.mock.calls[0][1];
-            expect(points.length).toEqual(1);
-            const point = points[0];
-
-            expect(measurement).toEqual('transactionalEmailEvent');
-            expect(point).toHaveProperty(['fields', 'count'], 1);
-            expect(point).toHaveProperty(['fields', 'country'], 'ABC');
-            expect(point).toHaveProperty(
-              ['fields', 'campaignId'],
-              'this-is-a-campaign-id',
-            );
-            expect(point).toHaveProperty(['tags', 'category'], 'message_event');
-            expect(point).toHaveProperty(['tags', 'type'], 'click');
-
-            expect(point).toHaveProperty('timestamp', new Date(1234567890000));
-
-            return done();
-          } catch (e) {
-            return done(e);
-          }
-        },
+      expect(measurement).toEqual('transactionalEmailEvent');
+      expect(point).toHaveProperty(['fields', 'count'], 1);
+      expect(point).toHaveProperty(['fields', 'country'], 'ABC');
+      expect(point).toHaveProperty(
+        ['fields', 'campaignId'],
+        'this-is-a-campaign-id',
       );
+      expect(point).toHaveProperty(['tags', 'category'], 'message_event');
+      expect(point).toHaveProperty(['tags', 'type'], 'click');
+      expect(point).toHaveProperty('timestamp', new Date(1234567890000));
     });
   });
 });
