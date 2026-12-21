@@ -5,7 +5,10 @@ import { pathToFileURL } from 'node:url';
 import admin from '../../modules/admin/server/index.mts';
 import contacts from '../../modules/contacts/server/index.mts';
 import core from '../../modules/core/server/index.mts';
-import type { ServerModule } from '../../modules/core/server/server-module.mts';
+import type {
+  MemberDataProvider,
+  ServerModule,
+} from '../../modules/core/server/server-module.mts';
 import experiences from '../../modules/experiences/server/index.mts';
 import messages from '../../modules/messages/server/index.mts';
 import mobile from '../../modules/mobile/server/index.mts';
@@ -17,9 +20,11 @@ import statistics from '../../modules/statistics/server/index.mts';
 import support from '../../modules/support/server/index.mts';
 import tribes from '../../modules/tribes/server/index.mts';
 import users from '../../modules/users/server/index.mts';
-import type { userAccountServices } from './user-account.mts';
+import type { services } from './member-services.mts';
 
-const modules: readonly ServerModule<typeof userAccountServices>[] = [
+export const modules: readonly ServerModule<
+  typeof services & { memberData: readonly MemberDataProvider[] }
+>[] = [
   admin,
   contacts,
   core,
@@ -36,10 +41,13 @@ const modules: readonly ServerModule<typeof userAccountServices>[] = [
   users,
 ];
 
-// Core installs the catch-all, so its routes must be registered last.
+export const memberData = modules.flatMap(({ memberData }) =>
+  memberData ? [memberData] : [],
+);
+
 export const routeModules = [
-  ...modules.filter(module => module !== core),
-  core,
+  ...modules.filter(module => !module.catchAll),
+  ...modules.filter(module => module.catchAll),
 ];
 
 export function getModelFiles(): string[] {
@@ -62,9 +70,10 @@ export async function initModulesConfiguration(app: Express) {
   }
 }
 
+// Routes load after models: their controllers look models up at import time.
 export async function initModulesServerRoutes(app: Express) {
-  const { userAccountServices } = await import('./user-account.mts');
+  const { services } = await import('./member-services.mts');
   for (const module of routeModules) {
-    await module.registerRoutes(app, userAccountServices);
+    await module.registerRoutes(app, { ...services, memberData });
   }
 }

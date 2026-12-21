@@ -28,7 +28,7 @@
 ## Separation of concerns
 
 - Route files only wire: path, title, guard, component. The component lives in its module. Example: [admin.audit-log.tsx](apps/web/src/routes/admin.audit-log.tsx).
-- A module that needs another module's code declares a contract and receives the implementation from the server layer. Example: [user-account.mts](layers/server/user-account.mts) fulfils [user-account.server.contract.mts](modules/users/server/services/user-account.server.contract.mts).
+- A module that needs another module's code declares a contract and receives the implementation from the server layer. Example: [member-services.mts](layers/server/member-services.mts) supplies the lookups declared by the [offers module](modules/offers/server/index.mts).
 - Code two modules both need belongs in a package, or in `core` if it is app infrastructure, not in either module.
 - Controllers handle HTTP; queries and rules go in the module's `services/`, access rules in `policies/`.
 - Keep the module structure. Don't add a link between modules without a reason you can state in the PR.

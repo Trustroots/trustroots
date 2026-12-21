@@ -4,15 +4,21 @@ import {
   stubMethod,
   restoreMocks,
 } from '../../../../../testutils/server/mocks.mts';
-import { userAccountServices } from '../../../../../layers/server/user-account.mts';
+import { services as memberServices } from '../../../../../layers/server/member-services.mts';
 import assert from 'node:assert/strict';
 import winston from 'winston';
 import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
 import * as nip19 from 'nostr-tools/nip19';
-import { loadModuleModels } from '../../../../../layers/server/module-registration.mts';
+import {
+  loadModuleModels,
+  memberData,
+} from '../../../../../layers/server/module-registration.mts';
 import mongoose from 'mongoose';
+import { clearDatabase } from '../../../../../testutils/server/data.server.testutil.mts';
 import mockModule from './../../../../../testutils/server/mock-module.mts';
-import contactsService from './../../../../contacts/server/controllers/contacts.server.controller.mts';
+import { memberExperiences } from './../../../../experiences/server/services/member-experiences.server.service.mts';
+import { memberMessages } from './../../../../messages/server/services/member-messages.server.service.mts';
+import { memberOffers } from './../../../../offers/server/services/member-offers.server.service.mts';
 import profilesService from './../../../server/controllers/users.profile.server.controller.mts';
 import controller from './../../../server/controllers/users.export.server.controller.mts';
 import * as verification from '../../../server/services/data-export-verification.server.service.mts';
@@ -75,36 +81,44 @@ type Middleware = (
   value?: string,
 ) => void;
 
+type ExportServices = Parameters<typeof controller.download>[0];
+
 function loadController({
   profile,
-  contacts,
+  contacts = [],
   messages = [],
   experiences = [],
   offers = [],
   offersError,
 }: {
   profile: Middleware;
-  contacts: Middleware;
+  contacts?: ExportRecord[];
   messages?: ExportRecord[];
   experiences?: ExportRecord[];
   offers?: ExportRecord[];
   offersError?: Error;
-}): typeof controller {
+}): ExportServices {
   stubMethod(profilesService, 'userByUsername').mockImplementation(
     (_readReplyStats, req, res, next, username) =>
       profile(req as unknown as ExportRequest, res, next, username),
   );
-  stubMethod(contactsService, 'contactListByUser').mockImplementation(
-    contacts as never,
-  );
-  stubMethod(controller, 'writtenMessages').mockResolvedValue(messages);
-  stubMethod(controller, 'writtenExperiences').mockResolvedValue(experiences);
-  const offersStub = stubMethod(
-    userAccountServices,
-    'readOwnedOffers',
-  ).mockResolvedValue(offers);
-  if (offersError) offersStub.mockRejectedValue(offersError);
-  return controller;
+  const section = (
+    name: 'contacts' | 'hostingOffers' | 'messages' | 'experiences',
+    read: () => Promise<unknown[]>,
+  ) => ({ export: { section: name, read } });
+  return {
+    readReplyStats: memberServices.readReplyStats,
+    memberData: [
+      section('contacts', async () => contacts),
+      section('hostingOffers', async () => {
+        if (offersError) throw offersError;
+        return offers;
+      }),
+      section('messages', async () => messages),
+      section('experiences', async () => experiences),
+      { removal: { remove: async () => {} } },
+    ],
+  };
 }
 
 interface TestQuery {
@@ -178,19 +192,6 @@ describe('Member data export controller', () => {
       displayName: 'Contact Example',
     },
   };
-  const contactWithPrivateFields = {
-    ...exportedContact,
-    privateNote: 'Fictional note',
-    user: {
-      ...exportedContact.user,
-      locationFrom: 'Fictional hometown',
-      locationLiving: 'Fictional city',
-      emailHash: 'fictional-hash',
-      facebookId: 'fictional-facebook-id',
-      avatarSource: 'facebook',
-    },
-  };
-
   afterEach(() => {
     restoreMocks();
     vi.unstubAllEnvs();
@@ -204,18 +205,15 @@ describe('Member data export controller', () => {
     it(`serves an unsigned export and warns when the signing key is ${reason}`, async () => {
       vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nsec);
       const log = stubMethod(winston, 'log');
-      const loaded = loadController({
+      const services = loadController({
         profile: (_req, _res, next) => next(),
-        contacts: (req, _res, next) => {
-          req.contacts = [contactWithPrivateFields];
-          next();
-        },
+        contacts: [exportedContact],
       });
       const response = mockResponse();
       const next = vi.fn();
 
-      await loaded.download(
-        userAccountServices,
+      await controller.download(
+        services,
         { user } as never,
         response as never,
         next,
@@ -234,7 +232,7 @@ describe('Member data export controller', () => {
   it('signs all six delivered sections and detects changes in each of them', async () => {
     vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', nip19.nsecEncode(secretKey));
     const log = stubMethod(winston, 'log');
-    const loaded = loadController({
+    const services = loadController({
       profile: (req, _res, next) => {
         req.profile = {
           username: user.username,
@@ -242,17 +240,14 @@ describe('Member data export controller', () => {
         };
         next();
       },
-      contacts: (req, _res, next) => {
-        req.contacts = [contactWithPrivateFields];
-        next();
-      },
+      contacts: [exportedContact],
       offers: [{ _id: 'offer-1', description: 'Guest bed' }],
       messages: [{ _id: 'message-1', content: 'Hello' }],
       experiences: [{ _id: 'experience-1', recommend: 'yes' }],
     });
     const response = mockResponse();
-    await loaded.download(
-      userAccountServices,
+    await controller.download(
+      services,
       { user } as never,
       response as never,
       vi.fn() as never,
@@ -309,22 +304,19 @@ describe('Member data export controller', () => {
       { ...exportedContact, _id: 'contact-a' },
     ];
     const memberships = [{ tribe: 'circle-b' }, { tribe: 'circle-a' }];
-    const loaded = loadController({
+    const services = loadController({
       profile: (req, _res, next) => {
         req.profile = { username: user.username, member: memberships };
         next();
       },
-      contacts: (req, _res, next) => {
-        req.contacts = contacts;
-        next();
-      },
+      contacts,
       offers,
       messages,
       experiences,
     });
     const first = mockResponse();
-    await loaded.download(
-      userAccountServices,
+    await controller.download(
+      services,
       { user } as never,
       first as never,
       vi.fn() as never,
@@ -333,8 +325,8 @@ describe('Member data export controller', () => {
     for (const list of [offers, messages, experiences, contacts])
       list.reverse();
     const second = mockResponse();
-    await loaded.download(
-      userAccountServices,
+    await controller.download(
+      services,
       { user } as never,
       second as never,
       vi.fn() as never,
@@ -362,19 +354,18 @@ describe('Member data export controller', () => {
   });
 
   it('forwards canonicalisation errors without sending an incomplete export', async () => {
-    const loaded = loadController({
+    const services = loadController({
       profile: (req, _res, next) => {
         const profile: ExportProfile = { username: user.username };
         profile.cyclic = profile;
         req.profile = profile;
         next();
       },
-      contacts: (_req, _res, next) => next(),
     });
     const response = mockResponse();
     const next = vi.fn();
-    await loaded.download(
-      userAccountServices,
+    await controller.download(
+      services,
       { user } as never,
       response as never,
       next,
@@ -400,14 +391,9 @@ describe('Member data export controller', () => {
       };
       next();
     };
-    const contacts: Middleware = (req, _res, next, userId) => {
-      assert.equal(userId, user._id);
-      req.contacts = [contactWithPrivateFields];
-      next();
-    };
-    const controller = loadController({
+    const services = loadController({
       profile,
-      contacts,
+      contacts: [exportedContact],
       messages: [{ _id: 'message-1', content: 'Hello' }],
       experiences: [{ _id: 'experience-1', recommend: 'yes' }],
       offers: [
@@ -421,7 +407,7 @@ describe('Member data export controller', () => {
     const response = mockResponse();
 
     await controller.download(
-      userAccountServices,
+      services,
       { user: { ...user } } as never,
       response as never,
       vi.fn() as never,
@@ -498,14 +484,13 @@ describe('Member data export controller', () => {
   });
 
   it('returns empty lists when the member has no extra records', async () => {
-    const controller = loadController({
+    const services = loadController({
       profile: (req, res, next) => next(),
-      contacts: (req, res, next) => next(),
     });
     const response = mockResponse();
 
     await controller.download(
-      userAccountServices,
+      services,
       { user: { ...user } } as never,
       response as never,
       vi.fn() as never,
@@ -625,14 +610,8 @@ describe('Member data export controller', () => {
       experienceQuery.query,
     );
 
-    const messages = await controller.writtenMessages(
-      userAccountServices.readWrittenMessages,
-      user._id,
-    );
-    const experiences = await controller.writtenExperiences(
-      userAccountServices.readWrittenExperiences,
-      user._id,
-    );
+    const messages = await memberMessages.export.read(user._id as never);
+    const experiences = await memberExperiences.export.read(user._id as never);
 
     assert.deepEqual(findMessages.mock.calls[0].at(0), {
       userFrom: user._id,
@@ -744,7 +723,7 @@ describe('Member data export controller', () => {
       offerQuery.query,
     );
 
-    const offers = await userAccountServices.readOwnedOffers(user._id);
+    const offers = await memberOffers.export.read(user._id);
 
     expect(find).toHaveBeenCalledTimes(1);
     expect(find.mock.calls[0]).toEqual([{ user: user._id }]);
@@ -778,13 +757,12 @@ describe('Member data export controller', () => {
   it('passes unexpected export errors to the error handler', async () => {
     const error = new Error('database unavailable');
     const next = vi.fn();
-    const controller = loadController({
+    const services = loadController({
       profile: (req, res, callback) => callback(error),
-      contacts: vi.fn(),
     });
 
     await controller.download(
-      userAccountServices,
+      services,
       { user: { ...user } } as never,
       mockResponse() as never,
       next,
@@ -796,14 +774,13 @@ describe('Member data export controller', () => {
   it('passes unexpected hosting-offer errors to the error handler', async () => {
     const error = new Error('offers unavailable');
     const next = vi.fn();
-    const controller = loadController({
+    const services = loadController({
       profile: (req, res, callback) => callback(),
-      contacts: (req, res, callback) => callback(),
       offersError: error,
     });
 
     await controller.download(
-      userAccountServices,
+      services,
       { user: { ...user } } as never,
       mockResponse() as never,
       next,
@@ -814,15 +791,14 @@ describe('Member data export controller', () => {
 
   it('passes profile middleware response errors to the error handler', async () => {
     const next = vi.fn();
-    const controller = loadController({
+    const services = loadController({
       profile: (_req, response) => {
         response.status(404).send({ message: 'Profile unavailable' });
       },
-      contacts: vi.fn(),
     });
 
     await controller.download(
-      userAccountServices,
+      services,
       { user: { ...user } } as never,
       mockResponse() as never,
       next,
@@ -833,19 +809,18 @@ describe('Member data export controller', () => {
     assert.equal(error.statusCode, 404);
   });
 
-  it('passes contact middleware response errors without a message to the error handler', async () => {
+  it('passes profile middleware response errors without a message to the error handler', async () => {
     for (const body of [{}, null, 'Forbidden']) {
       restoreMocks();
       const next = vi.fn();
-      const controller = loadController({
-        profile: (_req, _response, callback) => callback(),
-        contacts: (_req, response) => {
+      const services = loadController({
+        profile: (_req, response) => {
           response.status(403).send(body);
         },
       });
 
       await controller.download(
-        userAccountServices,
+        services,
         { user: { ...user } } as never,
         mockResponse() as never,
         next,
@@ -854,5 +829,115 @@ describe('Member data export controller', () => {
       const error = next.mock.calls[0][0] as Error & { statusCode: number };
       assert.deepEqual([error.message, error.statusCode], ['', 403]);
     }
+  });
+});
+
+describe('Member data export file', () => {
+  afterEach(async () => {
+    restoreMocks();
+    vi.unstubAllEnvs();
+    await clearDatabase();
+  });
+
+  // Pins the delivered bytes for stored records, so refactors of how the
+  // sections are read cannot change the export.
+  it('exports stored records unchanged', async () => {
+    vi.stubEnv('TRUSTROOTS_NOSTR_SERVICE_NSEC', '');
+    stubMethod(winston, 'log');
+    const id = (n: number) =>
+      new mongoose.Types.ObjectId(`64b0000000000000000000${10 + n}`);
+    const [member, contact, pending, circle] = [1, 2, 3, 4].map(id);
+    const at = (day: number) => new Date(Date.UTC(2025, 0, day));
+    const db = mongoose.connection.db!;
+    await db.collection('users').insertMany(
+      (
+        [
+          [member, 'member', 'Member Example'],
+          [contact, 'contact', 'Contact Example'],
+          [pending, 'pending', 'Pending Example'],
+        ] as const
+      ).map(([_id, username, displayName]) => ({
+        _id,
+        username,
+        displayName,
+        email: `${username}@example.test`,
+        public: true,
+        roles: ['user'],
+        created: at(1),
+        ...(_id === member
+          ? { member: [{ tribe: circle, since: at(2) }] }
+          : {}),
+      })),
+    );
+    await db.collection('tribes').insertOne({
+      _id: circle,
+      slug: 'hikers',
+      label: 'Hikers',
+      public: true,
+      count: 1,
+      created: at(1),
+      color: '86198f',
+    });
+    await db.collection('contacts').insertMany([
+      {
+        _id: id(5),
+        userFrom: member,
+        userTo: contact,
+        confirmed: true,
+        created: at(3),
+      },
+      {
+        _id: id(6),
+        userFrom: pending,
+        userTo: member,
+        confirmed: false,
+        created: at(4),
+      },
+    ]);
+    await db.collection('offers').insertOne({
+      _id: id(7),
+      type: 'host',
+      status: 'yes',
+      user: member,
+      location: [52.1, 4.3],
+      locationFuzzy: [52.2, 4.4],
+      description: 'Guest bed',
+      maxGuests: 2,
+      createdAt: at(5),
+    });
+    await db.collection('messages').insertOne({
+      _id: id(8),
+      userFrom: member,
+      userTo: contact,
+      content: 'Hello',
+      read: true,
+      notificationCount: 1,
+      created: at(6),
+    });
+    await db.collection('experiences').insertOne({
+      _id: id(9),
+      userFrom: member,
+      userTo: contact,
+      public: true,
+      interactions: { met: true, guest: false, host: true },
+      recommend: 'yes',
+      feedbackPublic: 'A good stay',
+      created: at(7),
+    });
+    vi.useFakeTimers({ now: at(8), toFake: ['Date'] });
+    const response = mockResponse();
+    const next = vi.fn();
+
+    await controller.download(
+      { readReplyStats: memberServices.readReplyStats, memberData },
+      { user: await mongoose.model('User').findById(member) } as never,
+      response as never,
+      next,
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    await expect(
+      JSON.stringify(responseBody(response), null, 2),
+    ).toMatchFileSnapshot('./__snapshots__/member-data-export.json');
   });
 });

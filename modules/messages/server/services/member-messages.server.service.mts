@@ -1,4 +1,6 @@
 import mongoose, { type Types } from 'mongoose';
+import type { MemberDataProvider } from '../../../core/server/server-module.mts';
+import { selectMember } from '../../../users/server/services/data-export-canonical.server.service.mts';
 import type { MessageRecord } from '../models/message.server.model.mts';
 import type { ThreadRecord } from '../models/thread.server.model.mts';
 
@@ -10,10 +12,30 @@ export function findAwaitingReplyIds(viewerId: Types.ObjectId) {
     .exec();
 }
 
-export async function readWrittenMessages(userId: Types.ObjectId | string) {
-  const Message = mongoose.model<MessageRecord>('Message');
-  return Message.find({ userFrom: userId })
-    .sort({ created: 1 })
-    .populate('userTo', 'username displayName')
-    .lean();
-}
+export const memberMessages = {
+  export: {
+    section: 'messages',
+    read: async userId => {
+      const messages = await mongoose
+        .model<MessageRecord>('Message')
+        .find({ userFrom: userId })
+        .sort({ created: 1 })
+        .populate('userTo', 'username displayName')
+        .lean();
+      return messages.map(({ _id, created, content, read, userTo }) => ({
+        _id,
+        created,
+        content,
+        read,
+        userTo: selectMember(userTo),
+      }));
+    },
+  },
+  removal: {
+    remove: async ({ _id }) => {
+      await mongoose
+        .model<MessageRecord>('Message')
+        .updateMany({ userTo: _id }, { $set: { notificationCount: 2 } });
+    },
+  },
+} satisfies MemberDataProvider;

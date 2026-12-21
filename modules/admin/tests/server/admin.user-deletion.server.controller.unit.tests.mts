@@ -1,6 +1,6 @@
 import { expect, vi } from 'vitest';
 import { stubMethod } from '../../../../testutils/server/mocks.mts';
-import { userAccountServices } from '../../../../layers/server/user-account.mts';
+import { memberData } from '../../../../layers/server/module-registration.mts';
 import * as controller from '../../server/controllers/admin.user-deletion.server.controller.mts';
 import mongoose from 'mongoose';
 import { strict as assert } from 'node:assert';
@@ -32,14 +32,14 @@ function response(): TestResponse {
 describe('Admin user deletion controller unit tests', () => {
   it('rejects unauthorised direct controller requests', async () => {
     const res = response();
-    await controller.deleteMember(userAccountServices, {}, res);
+    await controller.deleteMember(memberData, {}, res);
     expect(res.statusCode).toBe(403);
   });
 
   it('rejects an administrator request without a body', async () => {
     const res = response();
     await controller.deleteMember(
-      userAccountServices,
+      memberData,
       { user: { _id: 'admin-id', roles: ['admin'] } },
       res,
     );
@@ -80,11 +80,7 @@ describe('Admin user deletion controller with stored members', () => {
     user: { _id: string; roles: string[] } | null = admin,
   ) {
     const res = response();
-    await controller.deleteMember(
-      userAccountServices,
-      { user, body } as never,
-      res,
-    );
+    await controller.deleteMember(memberData, { user, body } as never, res);
     return { statusCode: res.statusCode, body: res.body };
   }
   function payload(overrides: Record<string, unknown> = {}) {

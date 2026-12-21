@@ -5,10 +5,10 @@ import request from 'supertest';
 import express from './../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import files from '../../../core/server/services/file-removal.server.service.mts';
-import offers from '../../../offers/server/controllers/offers.server.controller.mts';
-import contacts from '../../../contacts/server/controllers/contacts.server.controller.mts';
-import messages from '../../../messages/server/controllers/messages.server.controller.mts';
-import tribes from '../../../tribes/server/controllers/tribes.server.controller.mts';
+import { memberOffers } from '../../../offers/server/services/member-offers.server.service.mts';
+import { memberContacts } from '../../../contacts/server/services/member-contacts.server.service.mts';
+import { memberMessages } from '../../../messages/server/services/member-messages.server.service.mts';
+import { memberCircles } from '../../../tribes/server/services/member-circles.server.service.mts';
 import email from '../../../core/server/services/email.server.service.mts';
 type UserRecord =
   import('../../../../testutils/server/model-contracts.mts').UserRecord;
@@ -594,34 +594,26 @@ describe('Admin User CRUD tests', () => {
           new Error('push cleanup failed'),
         );
         const offerCleanup = stubMethod(
-          offers,
-          'removeAllByUserId',
-        ).mockImplementation((_id, callback) =>
-          callback?.(new Error('offer cleanup failed')),
-        );
+          memberOffers.removal,
+          'remove',
+        ).mockRejectedValue(new Error('offer cleanup failed'));
         const contactCleanup = stubMethod(
-          contacts,
-          'removeAllByUserId',
-        ).mockImplementation((_id, callback) =>
-          callback?.(new Error('contact cleanup failed')),
-        );
+          memberContacts.removal,
+          'remove',
+        ).mockRejectedValue(new Error('contact cleanup failed'));
         const messageCleanup = stubMethod(
-          messages,
-          'markAllMessagesToUserNotified',
-        ).mockImplementation((_id, callback) =>
-          callback(new Error('message cleanup failed')),
-        );
+          memberMessages.removal,
+          'remove',
+        ).mockRejectedValue(new Error('message cleanup failed'));
         const tribe = await mongoose
           .model('Tribe')
           .create({ label: 'Cleanup test circle' });
         userRegular.member = [{ tribe: tribe._id, since: new Date() }];
         await userRegular.save();
         const circleCleanup = stubMethod(
-          tribes,
-          'updateCount',
-        ).mockImplementation((_tribe, _count, _create, callback) =>
-          callback(new Error('circle cleanup failed')),
-        );
+          memberCircles.removal,
+          'remove',
+        ).mockRejectedValue(new Error('circle cleanup failed'));
         const confirmationEmail = vi.spyOn(email, 'sendRemoveProfileConfirmed');
         try {
           const { body } = await agent

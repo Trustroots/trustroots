@@ -1,0 +1,122 @@
+{
+  "format": "trustroots-data-export",
+  "version": 2,
+  "profile": {
+    "_id": "64b000000000000000000011",
+    "displayName": "Member Example",
+    "username": "member",
+    "gender": "",
+    "tagline": "",
+    "description": "",
+    "languages": [],
+    "created": "2025-01-01T00:00:00.000Z",
+    "avatarSource": "none",
+    "avatarUploaded": false,
+    "member": [
+      {
+        "tribe": {
+          "image": false,
+          "_id": "64b000000000000000000014",
+          "slug": "hikers",
+          "label": "Hikers",
+          "count": 1,
+          "created": "2025-01-01T00:00:00.000Z",
+          "color": "86198f"
+        },
+        "since": "2025-01-02T00:00:00.000Z"
+      }
+    ],
+    "memberIds": [
+      "64b000000000000000000014"
+    ],
+    "replyRate": "",
+    "replyTime": "",
+    "public": true,
+    "isGreeter": false,
+    "blocked": [],
+    "usernameUpdateAllowed": false
+  },
+  "contacts": [
+    {
+      "_id": "64b000000000000000000015",
+      "confirmed": true,
+      "created": "2025-01-03T00:00:00.000Z",
+      "userFrom": "64b000000000000000000011",
+      "userTo": "64b000000000000000000012",
+      "user": {
+        "_id": "64b000000000000000000012",
+        "username": "contact",
+        "displayName": "Contact Example"
+      }
+    },
+    {
+      "_id": "64b000000000000000000016",
+      "confirmed": false,
+      "created": "2025-01-04T00:00:00.000Z",
+      "userFrom": "64b000000000000000000013",
+      "userTo": "64b000000000000000000011",
+      "user": {
+        "_id": "64b000000000000000000013",
+        "username": "pending",
+        "displayName": "Pending Example"
+      }
+    }
+  ],
+  "hostingOffers": [
+    {
+      "_id": "64b000000000000000000017",
+      "type": "host",
+      "user": "64b000000000000000000011",
+      "location": [
+        52.1,
+        4.3
+      ],
+      "status": "yes",
+      "description": "Guest bed",
+      "maxGuests": 2,
+      "createdAt": "2025-01-05T00:00:00.000Z"
+    }
+  ],
+  "circles": [
+    {
+      "_id": "64b000000000000000000014",
+      "slug": "hikers",
+      "label": "Hikers",
+      "since": "2025-01-02T00:00:00.000Z"
+    }
+  ],
+  "messages": [
+    {
+      "_id": "64b000000000000000000018",
+      "created": "2025-01-06T00:00:00.000Z",
+      "content": "Hello",
+      "read": true,
+      "userTo": {
+        "_id": "64b000000000000000000012",
+        "username": "contact",
+        "displayName": "Contact Example"
+      }
+    }
+  ],
+  "experiences": [
+    {
+      "_id": "64b000000000000000000019",
+      "created": "2025-01-07T00:00:00.000Z",
+      "public": true,
+      "interactions": {
+        "met": true,
+        "guest": false,
+        "host": true
+      },
+      "recommend": "yes",
+      "feedbackPublic": "A good stay",
+      "userTo": {
+        "_id": "64b000000000000000000012",
+        "username": "contact",
+        "displayName": "Contact Example"
+      }
+    }
+  ],
+  "exportedAt": "2025-01-08T00:00:00.000Z",
+  "signature": null
+}
