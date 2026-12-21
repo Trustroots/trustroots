@@ -1,4 +1,4 @@
-import { expect, vi, type Mock } from 'vitest';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import {
   matchesCalls,
   stubMethod,
@@ -118,7 +118,7 @@ function processEvent(controller: WebhookController, event: WebhookEvent) {
 }
 
 describe('SparkPost webhook controller unit tests', () => {
-  afterEach(() => restoreMocks());
+  afterEach(restoreMocks);
 
   function stubPreferenceUpdate(error?: Error) {
     const exec = vi.fn();
