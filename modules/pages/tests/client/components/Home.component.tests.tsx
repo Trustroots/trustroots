@@ -1,5 +1,7 @@
 import type { MockedFunction } from 'vitest';
 import React, { type PropsWithChildren } from 'react';
+import { createInstance } from 'i18next';
+import { I18nextProvider } from 'react-i18next';
 import { act, screen, waitFor } from '@testing-library/react';
 import { renderWithQueries } from '@/testutils/client/query.testutil';
 import http from '@trustroots/core/http-client';
@@ -171,6 +173,36 @@ describe('<Home />', () => {
       pending.resolve({ data: { hasRegistration: false } }),
     );
     get.mockRestore();
+  });
+
+  it('translates the member count in the pages namespace', async () => {
+    mockReadCircles.mockResolvedValueOnce([]);
+    window.history.pushState({}, '', '/');
+    const i18n = createInstance();
+    await i18n.init({
+      lng: 'en',
+      keySeparator: false,
+      nsSeparator: false,
+      resources: {
+        en: {
+          pages: {
+            'Trustroots is over <2>{{memberCount}} members</2> strong and growing!':
+              'Meet <2>{{memberCount}} travellers</2>.',
+          },
+        },
+      },
+    });
+
+    render(
+      <I18nextProvider i18n={i18n}>
+        <Home user={null} />
+      </I18nextProvider>,
+    );
+
+    const count = new Intl.NumberFormat().format(140000);
+    expect(
+      await screen.findByRole('link', { name: `${count} travellers` }),
+    ).toHaveAttribute('href', '/statistics');
   });
 
   it('renders the intro and join button for logged-out visitors', async () => {
