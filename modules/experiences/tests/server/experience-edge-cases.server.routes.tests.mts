@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   ContactModel,
   ContactRecord,
@@ -8,7 +9,6 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import should from 'should';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import express from '../../../../config/lib/express.mts';
 import '../../../contacts/server/models/contacts.server.model.mts';
@@ -61,7 +61,7 @@ describe('Experience route edge cases', () => {
       const { body } = await agent
         .get(`/api/experiences/reply-recipient/${mixed}`)
         .expect(200);
-      body.should.deepEqual({
+      expect(body).toEqual({
         _id: users[1]._id.toString(),
         username: users[1].username,
         displayName: users[1].displayName,
@@ -72,7 +72,7 @@ describe('Experience route edge cases', () => {
       const { body } = await agent
         .get(`/api/experiences/reply-recipient/${users[2].username}`)
         .expect(404);
-      body.should.deepEqual({ message: 'Not found.' });
+      expect(body).toEqual({ message: 'Not found.' });
     });
   });
 
@@ -90,7 +90,7 @@ describe('Experience route edge cases', () => {
       const { body } = await agent
         .get('/api/experiences/suggestion')
         .expect(200);
-      body.should.deepEqual({
+      expect(body).toEqual({
         _id: users[1]._id.toString(),
         displayName: users[1].displayName,
         username: users[1].username,
@@ -104,7 +104,7 @@ describe('Experience route edge cases', () => {
       const { body } = await agent
         .get('/api/experiences/suggestion')
         .expect(200);
-      body._id.should.equal(users[1]._id.toString());
+      expect(body._id).toBe(users[1]._id.toString());
     });
 
     it('ignores contacts between other members and unconfirmed ones', async () => {
@@ -113,7 +113,7 @@ describe('Experience route edge cases', () => {
       const { body } = await agent
         .get('/api/experiences/suggestion')
         .expect(200);
-      should(body).equal(null);
+      expect(body).toBe(null);
     });
 
     it('skips members who blocked me even if I did not block them', async () => {
@@ -123,7 +123,7 @@ describe('Experience route edge cases', () => {
       const { body } = await agent
         .get('/api/experiences/suggestion')
         .expect(200);
-      should(body).equal(null);
+      expect(body).toBe(null);
     });
 
     it('skips suspended and shadowbanned contacts', async () => {
@@ -136,7 +136,7 @@ describe('Experience route edge cases', () => {
       const { body } = await agent
         .get('/api/experiences/suggestion')
         .expect(200);
-      should(body).equal(null);
+      expect(body).toBe(null);
     });
   });
 
@@ -152,23 +152,23 @@ describe('Experience route edge cases', () => {
     it('accepts the recommendation unknown', async () => {
       await create({ recommend: 'unknown' }).expect(201);
       const stored = await Experience.findOne();
-      should(stored!.recommend).equal('unknown');
+      expect(stored!.recommend).toBe('unknown');
     });
 
     it('stores no text when none is given and keeps the body free of messages', async () => {
       const { body } = await create().expect(201);
-      body.should.not.have.property('message');
-      body.should.not.have.property('feedbackPublic');
+      expect(body).not.toHaveProperty('message');
+      expect(body).not.toHaveProperty('feedbackPublic');
       const stored = await Experience.collection.findOne({});
-      should(stored).not.have.property('feedbackPublic');
+      expect(stored).not.toHaveProperty('feedbackPublic');
     });
 
     it('keeps inner whitespace and line breaks of the text', async () => {
       const feedbackPublic = 'first  line\n\nsecond   line';
       const { body } = await create({ feedbackPublic }).expect(201);
-      body.feedbackPublic.should.equal(feedbackPublic);
+      expect(body.feedbackPublic).toBe(feedbackPublic);
       const stored = await Experience.findOne();
-      should(stored!.feedbackPublic).equal(feedbackPublic);
+      expect(stored!.feedbackPublic).toBe(feedbackPublic);
     });
 
     it('limits the text to 2000 characters', async () => {
@@ -177,42 +177,42 @@ describe('Experience route edge cases', () => {
       const { body } = await create({
         feedbackPublic: 'x'.repeat(2001),
       }).expect(400);
-      body.should.deepEqual({
+      expect(body).toEqual({
         message: 'Bad request.',
         details: { feedbackPublic: 'toolong' },
       });
-      (await Experience.countDocuments()).should.equal(0);
+      expect(await Experience.countDocuments()).toBe(0);
     });
 
     it('reports exactly which part of the body is unexpected', async () => {
       const topLevel = await create({ extra: true }).expect(400);
-      topLevel.body.should.deepEqual({
+      expect(topLevel.body).toEqual({
         message: 'Bad request.',
         details: { fields: 'unexpected' },
       });
       const nested = await create({
         interactions: { ...interactions, extra: true },
       }).expect(400);
-      nested.body.should.deepEqual({
+      expect(nested.body).toEqual({
         message: 'Bad request.',
         details: { fields: 'unexpected' },
       });
-      (await Experience.countDocuments()).should.equal(0);
+      expect(await Experience.countDocuments()).toBe(0);
     });
 
     it('answers a duplicate with the conflict message', async () => {
       await create().expect(201);
       const { body } = await create().expect(409);
-      body.should.deepEqual({ message: 'Conflict.' });
+      expect(body).toEqual({ message: 'Conflict.' });
     });
 
     it('does not treat unrelated Experiences as a reply', async () => {
       const unrelated = await shared(users[2], users[3], { public: false });
       const { body } = await create().expect(201);
-      body.public.should.equal(false);
-      should(body.response).equal(null);
+      expect(body.public).toBe(false);
+      expect(body.response).toBe(null);
       const untouched = await Experience.findById(unrelated._id);
-      should(untouched!.public).equal(false);
+      expect(untouched!.public).toBe(false);
     });
   });
 
@@ -229,12 +229,12 @@ describe('Experience route edge cases', () => {
       const { body } = await agent
         .get(`/api/experiences?userTo=${users[0]._id}`)
         .expect(200);
-      body
-        .map((experience: { _id: string }) => experience._id)
-        .should.deepEqual([String(newer._id), String(older._id)]);
+      expect(body.map((experience: { _id: string }) => experience._id)).toEqual(
+        [String(newer._id), String(older._id)],
+      );
       const author = body[1].userFrom;
-      author.gender.should.equal('female');
-      author.created.should.equal(users[1].created!.toISOString());
+      expect(author.gender).toBe('female');
+      expect(author.created).toBe(users[1].created!.toISOString());
     });
   });
 });

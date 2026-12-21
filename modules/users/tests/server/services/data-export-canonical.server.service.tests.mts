@@ -1,4 +1,4 @@
-import 'should';
+import { expect } from 'vitest';
 import mockModule from '../../../../../testutils/server/mock-module.mts';
 
 import * as canonical from '../../../server/services/data-export-canonical.server.service.mts';
@@ -13,61 +13,61 @@ describe('Member data export canonicalisation', () => {
       {},
     );
 
-    wire.EXPORT_FORMAT.should.equal('trustroots-data-export');
-    wire.EXPORT_VERSION.should.equal(2);
-    wire.SIGNATURE_ALGORITHM.should.equal('nostr-schnorr-secp256k1/jcs-sha256');
+    expect(wire.EXPORT_FORMAT).toBe('trustroots-data-export');
+    expect(wire.EXPORT_VERSION).toBe(2);
+    expect(wire.SIGNATURE_ALGORITHM).toBe('nostr-schnorr-secp256k1/jcs-sha256');
   });
 
   describe('canonicalise', () => {
     it('sorts object keys by UTF-16 code unit', () => {
-      canonical
-        .canonicalise({ b: 1, a: 2, A: 3, ä: 4, '': 5 })
-        .should.equal('{"":5,"A":3,"a":2,"b":1,"ä":4}');
+      expect(canonical.canonicalise({ b: 1, a: 2, A: 3, ä: 4, '': 5 })).toBe(
+        '{"":5,"A":3,"a":2,"b":1,"ä":4}',
+      );
     });
 
     it('preserves array order', () => {
-      canonical.canonicalise([3, 1, 2]).should.equal('[3,1,2]');
+      expect(canonical.canonicalise([3, 1, 2])).toBe('[3,1,2]');
     });
 
     it('emits no insignificant whitespace', () => {
-      canonical
-        .canonicalise({ a: [1, { b: 'c' }] })
-        .should.equal('{"a":[1,{"b":"c"}]}');
+      expect(canonical.canonicalise({ a: [1, { b: 'c' }] })).toBe(
+        '{"a":[1,{"b":"c"}]}',
+      );
     });
 
     it('serialises literals the way JSON does', () => {
-      canonical
-        .canonicalise({ n: null, t: true, f: false, s: 'a"b\n' })
-        .should.equal('{"f":false,"n":null,"s":"a\\"b\\n","t":true}');
+      expect(
+        canonical.canonicalise({ n: null, t: true, f: false, s: 'a"b\n' }),
+      ).toBe('{"f":false,"n":null,"s":"a\\"b\\n","t":true}');
     });
 
     it('serialises numbers with ECMAScript number-to-string', () => {
-      canonical
-        .canonicalise({ a: 1e21, b: -0, c: 1.5 })
-        .should.equal('{"a":1e+21,"b":0,"c":1.5}');
+      expect(canonical.canonicalise({ a: 1e21, b: -0, c: 1.5 })).toBe(
+        '{"a":1e+21,"b":0,"c":1.5}',
+      );
     });
 
     it('drops object members whose value is not representable', () => {
-      canonical
-        .canonicalise({ a: 1, b: undefined, c: () => {} })
-        .should.equal('{"a":1}');
+      expect(canonical.canonicalise({ a: 1, b: undefined, c: () => {} })).toBe(
+        '{"a":1}',
+      );
     });
 
     it('represents unrepresentable array items as null', () => {
-      canonical.canonicalise([1, undefined, 2]).should.equal('[1,null,2]');
+      expect(canonical.canonicalise([1, undefined, 2])).toBe('[1,null,2]');
     });
 
     it('refuses non-finite numbers rather than silently emitting null', () => {
-      (() => canonical.canonicalise({ a: NaN })).should.throw(
+      expect(() => canonical.canonicalise({ a: NaN })).toThrow(
         /non-finite number/,
       );
-      (() => canonical.canonicalise({ a: Infinity })).should.throw(
+      expect(() => canonical.canonicalise({ a: Infinity })).toThrow(
         /non-finite number/,
       );
     });
 
     it('refuses a top-level value that is not representable', () => {
-      (() => canonical.canonicalise(undefined)).should.throw(
+      expect(() => canonical.canonicalise(undefined)).toThrow(
         /not representable/,
       );
     });
@@ -80,15 +80,17 @@ describe('Member data export canonicalisation', () => {
           return { username: 'member' };
         },
       };
-      canonical
-        .toPlainJson<object>(document)
-        .should.deepEqual({ username: 'member' });
+      expect(canonical.toPlainJson<object>(document)).toEqual({
+        username: 'member',
+      });
     });
 
     it('renders dates as ISO 8601 strings', () => {
-      canonical
-        .toPlainJson<object>({ created: new Date('2020-01-02T03:04:05.000Z') })
-        .should.deepEqual({ created: '2020-01-02T03:04:05.000Z' });
+      expect(
+        canonical.toPlainJson<object>({
+          created: new Date('2020-01-02T03:04:05.000Z'),
+        }),
+      ).toEqual({ created: '2020-01-02T03:04:05.000Z' });
     });
   });
 
@@ -113,10 +115,10 @@ describe('Member data export canonicalisation', () => {
         experiences: [{ _id: 'g' }, { _id: 'h' }],
       });
 
-      canonical
-        .canonicalise(forwards)
-        .should.equal(canonical.canonicalise(backwards));
-      forwards.contacts.should.deepEqual([{ _id: 'a' }, { _id: 'b' }]);
+      expect(canonical.canonicalise(forwards)).toBe(
+        canonical.canonicalise(backwards),
+      );
+      expect(forwards.contacts).toEqual([{ _id: 'a' }, { _id: 'b' }]);
     });
 
     it('orders items without an identifier by their canonical form', () => {
@@ -126,7 +128,7 @@ describe('Member data export canonicalisation', () => {
         hostingOffers: [],
       });
 
-      payload.contacts.should.deepEqual([{ a: 1 }, { z: 1 }]);
+      expect(payload.contacts).toEqual([{ a: 1 }, { z: 1 }]);
     });
 
     it('orders mixed sections by identifier then by canonical form', () => {
@@ -145,12 +147,13 @@ describe('Member data export canonicalisation', () => {
         records[0],
       ];
 
-      canonical
-        .buildSignedPayload({ contacts: records })
-        .contacts.should.deepEqual(expected);
-      canonical
-        .buildSignedPayload({ contacts: [...records].reverse() })
-        .contacts.should.deepEqual(expected);
+      expect(
+        canonical.buildSignedPayload({ contacts: records }).contacts,
+      ).toEqual(expected);
+      expect(
+        canonical.buildSignedPayload({ contacts: [...records].reverse() })
+          .contacts,
+      ).toEqual(expected);
     });
 
     it('keeps duplicate items in a stable, canonical order', () => {
@@ -164,12 +167,12 @@ describe('Member data export canonicalisation', () => {
         hostingOffers: [null, null],
       });
 
-      payload.contacts.should.deepEqual([
+      expect(payload.contacts).toEqual([
         { _id: 'a', n: 1 },
         { _id: 'a', n: 2 },
         { _id: 'a', n: 2 },
       ]);
-      payload.hostingOffers.should.deepEqual([null, null]);
+      expect(payload.hostingOffers).toEqual([null, null]);
     });
 
     it('carries the format and version but never request-time metadata', () => {
@@ -180,20 +183,21 @@ describe('Member data export canonicalisation', () => {
         exportedAt: '2026-09-05T00:00:00.000Z',
       } as Parameters<typeof canonical.buildSignedPayload>[0]);
 
-      payload.should.have.properties(['format', 'version']);
-      payload.should.not.have.property('exportedAt');
-      payload.should.not.have.property('signature');
+      for (const key of ['format', 'version'])
+        expect(payload).toHaveProperty(key);
+      expect(payload).not.toHaveProperty('exportedAt');
+      expect(payload).not.toHaveProperty('signature');
     });
 
     it('defaults missing sections to empty values', () => {
       const payload = canonical.buildSignedPayload();
 
-      (payload.profile as object).should.deepEqual({});
-      payload.contacts.should.deepEqual([]);
-      payload.hostingOffers.should.deepEqual([]);
-      payload.circles.should.deepEqual([]);
-      payload.messages.should.deepEqual([]);
-      payload.experiences.should.deepEqual([]);
+      expect(payload.profile as object).toEqual({});
+      expect(payload.contacts).toEqual([]);
+      expect(payload.hostingOffers).toEqual([]);
+      expect(payload.circles).toEqual([]);
+      expect(payload.messages).toEqual([]);
+      expect(payload.experiences).toEqual([]);
     });
   });
 
@@ -207,24 +211,25 @@ describe('Member data export canonicalisation', () => {
     it('produces a hex SHA-256 digest per section plus a root', () => {
       const digests = canonical.digestPayload(payload);
 
-      digests.sections.should.have.properties([
+      for (const key of [
         'profile',
         'contacts',
         'hostingOffers',
         'circles',
         'messages',
         'experiences',
-      ]);
+      ])
+        expect(digests.sections).toHaveProperty(key);
       Object.values(digests.sections).forEach(digest =>
-        digest.should.match(/^[0-9a-f]{64}$/),
+        expect(digest).toMatch(/^[0-9a-f]{64}$/),
       );
-      digests.root.should.match(/^[0-9a-f]{64}$/);
+      expect(digests.root).toMatch(/^[0-9a-f]{64}$/);
     });
 
     it('is stable across repeated exports of unchanged data', () => {
-      canonical
-        .digestPayload(payload)
-        .should.deepEqual(canonical.digestPayload(payload));
+      expect(canonical.digestPayload(payload)).toEqual(
+        canonical.digestPayload(payload),
+      );
     });
 
     it('changes the affected section digest and the root when data changes', () => {
@@ -237,17 +242,17 @@ describe('Member data export canonicalisation', () => {
         }),
       );
 
-      after.sections.contacts.should.not.equal(before.sections.contacts);
-      after.sections.profile.should.equal(before.sections.profile);
-      after.root.should.not.equal(before.root);
+      expect(after.sections.contacts).not.toBe(before.sections.contacts);
+      expect(after.sections.profile).toBe(before.sections.profile);
+      expect(after.root).not.toBe(before.root);
     });
 
     it('binds the format and version into the root', () => {
       const tampered = { ...payload, version: 99 } as unknown as typeof payload;
 
-      canonical
-        .digestPayload(tampered)
-        .root.should.not.equal(canonical.digestPayload(payload).root);
+      expect(canonical.digestPayload(tampered).root).not.toBe(
+        canonical.digestPayload(payload).root,
+      );
     });
   });
 });

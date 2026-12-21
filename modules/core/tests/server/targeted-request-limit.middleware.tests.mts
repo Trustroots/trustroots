@@ -1,4 +1,4 @@
-import 'should';
+import { expect } from 'vitest';
 import assert from 'assert/strict';
 
 import mongoose from 'mongoose';
@@ -194,15 +194,15 @@ describe('Targeted request limit middleware', function () {
         () => {},
       );
     }
-    calls[0].operation.should.equal('signup');
+    expect(calls[0].operation).toBe('signup');
     for (const call of calls) {
-      call.dimensions[2].should.deepEqual({
+      expect(call.dimensions[2]).toEqual({
         name: 'recipient',
         value: 'fictional@example.org',
         limit: 2,
       });
     }
-    calls[0].dimensions[0].value.should.not.equal(calls[1].dimensions[0].value);
+    expect(calls[0].dimensions[0].value).not.toBe(calls[1].dimensions[0].value);
   });
 
   it('limits anonymous support by client address and signed-in support by member', async function () {
@@ -217,13 +217,15 @@ describe('Targeted request limit middleware', function () {
       response(),
       () => {},
     );
-    calls[0].operation.should.equal('support');
-    calls[0].dimensions
-      .map(dimension => dimension.name)
-      .should.deepEqual(['ip']);
-    calls[1].dimensions
-      .map(dimension => dimension.name)
-      .should.deepEqual(['ip', 'ip-and-identity', 'member']);
+    expect(calls[0].operation).toBe('support');
+    expect(calls[0].dimensions.map(dimension => dimension.name)).toEqual([
+      'ip',
+    ]);
+    expect(calls[1].dimensions.map(dimension => dimension.name)).toEqual([
+      'ip',
+      'ip-and-identity',
+      'member',
+    ]);
   });
 
   it('ignores missing and non-string signup recipients', function () {
@@ -253,14 +255,12 @@ describe('Targeted request limit middleware', function () {
       },
     );
 
-    proceeded.should.be.true();
-    options!.operation.should.equal('signin');
-    options!.dimensions
-      .map(value => value.value)
-      .should.deepEqual([
-        '198.51.100.20',
-        JSON.stringify(['198.51.100.20', 'sample.member']),
-      ]);
+    expect(proceeded).toBe(true);
+    expect(options!.operation).toBe('signin');
+    expect(options!.dimensions.map(value => value.value)).toEqual([
+      '198.51.100.20',
+      JSON.stringify(['198.51.100.20', 'sample.member']),
+    ]);
   });
 
   it('uses a dedicated member-scoped operation for session management', async function () {
@@ -278,15 +278,13 @@ describe('Targeted request limit middleware', function () {
       },
     );
 
-    proceeded.should.be.true();
-    options!.operation.should.equal('manageSessions');
-    options!.dimensions
-      .map(value => value.value)
-      .should.deepEqual([
-        '198.51.100.20',
-        JSON.stringify(['198.51.100.20', 'member-id']),
-        'member-id',
-      ]);
+    expect(proceeded).toBe(true);
+    expect(options!.operation).toBe('manageSessions');
+    expect(options!.dimensions.map(value => value.value)).toEqual([
+      '198.51.100.20',
+      JSON.stringify(['198.51.100.20', 'member-id']),
+      'member-id',
+    ]);
   });
 
   it('rejects limited requests with Retry-After', async function () {
@@ -302,8 +300,8 @@ describe('Targeted request limit middleware', function () {
         throw new Error('should not proceed');
       },
     );
-    res.statusCode.should.equal(429);
-    res.headers['Retry-After'].should.equal('17');
+    expect(res.statusCode).toBe(429);
+    expect(res.headers['Retry-After']).toBe('17');
   });
 
   it('fails closed when the client address is unavailable', async function () {
@@ -319,7 +317,7 @@ describe('Targeted request limit middleware', function () {
         throw new Error('should not proceed');
       },
     );
-    res.statusCode.should.equal(503);
+    expect(res.statusCode).toBe(503);
   });
 
   it('fails closed when counter storage throws', async function () {
@@ -338,7 +336,7 @@ describe('Targeted request limit middleware', function () {
         throw new Error('should not proceed');
       },
     );
-    res.statusCode.should.equal(503);
+    expect(res.statusCode).toBe(503);
   });
 
   it('skips limiting when a policy is disabled', async function () {
@@ -357,7 +355,7 @@ describe('Targeted request limit middleware', function () {
         proceeded = true;
       },
     );
-    proceeded.should.be.true();
+    expect(proceeded).toBe(true);
   });
 
   it('ignores missing and malformed request identities', function () {
@@ -404,7 +402,7 @@ describe('Targeted request limit middleware', function () {
     await middleware.signin({ body: { username: 'member' } }, res, () => {
       throw new Error('should not proceed');
     });
-    res.statusCode.should.equal(503);
+    expect(res.statusCode).toBe(503);
   });
 
   it('limits avatar uploads per member when IP limiting is disabled', async function () {
@@ -470,7 +468,7 @@ describe('Targeted request limit middleware', function () {
     );
 
     if (!options) throw new Error('Expected request limit options');
-    options.dimensions.should.deepEqual([
+    expect(options.dimensions).toEqual([
       {
         name: 'ip',
         value: '198.51.100.30',
@@ -529,7 +527,7 @@ describe('Targeted request limit middleware', function () {
     await middleware.signin({}, response(), () => {
       proceeded = true;
     });
-    proceeded.should.be.true();
+    expect(proceeded).toBe(true);
   });
 
   const unavailable = {

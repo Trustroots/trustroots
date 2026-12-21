@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   TestExpressApp,
   TestAgent,
@@ -7,7 +8,6 @@ import request from 'supertest';
 import assert from 'node:assert/strict';
 import express from '../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import 'should';
 
 describe('Admin network connections routes', () => {
   let app: TestExpressApp;
@@ -124,15 +124,15 @@ describe('Admin network connections routes', () => {
       page: number;
       hasNextPage: boolean;
     };
-    firstPage.page.should.equal(1);
-    firstPage.history.length.should.equal(50);
-    firstPage.history[0]!.newIdentifier.should.equal('profile-50');
-    firstPage.history[49]!.newIdentifier.should.equal('profile-1');
-    firstPage.current.should.containEql({
+    expect(firstPage.page).toBe(1);
+    expect(firstPage.history.length).toBe(50);
+    expect(firstPage.history[0]!.newIdentifier).toBe('profile-50');
+    expect(firstPage.history[49]!.newIdentifier).toBe('profile-1');
+    expect(firstPage.current).toContainEqual({
       network: 'couchers',
       identifier: 'current-couchers-profile',
     });
-    firstPage.hasNextPage.should.equal(true);
+    expect(firstPage.hasNextPage).toBe(true);
 
     const secondResponse = await supportAgent
       .get(`/api/admin/network-connections/${memberId}?page=2`)
@@ -142,10 +142,10 @@ describe('Admin network connections routes', () => {
       page: number;
       hasNextPage: boolean;
     };
-    secondPage.page.should.equal(2);
-    secondPage.history.length.should.equal(1);
-    secondPage.history[0]!.newIdentifier.should.equal('profile-0');
-    secondPage.hasNextPage.should.equal(false);
+    expect(secondPage.page).toBe(2);
+    expect(secondPage.history.length).toBe(1);
+    expect(secondPage.history[0]!.newIdentifier).toBe('profile-0');
+    expect(secondPage.hasNextPage).toBe(false);
 
     await mongoose.connection
       .collection('users')
@@ -228,17 +228,18 @@ describe('Admin network connections routes', () => {
       page: number;
       hasNextPage: boolean;
     };
-    body.members
-      .map(member => member._id)
-      .should.eql([currentId.toString(), historicalId.toString()]);
-    body.members.length.should.equal(2);
-    body.members[0]!.username.should.equal('current-match');
-    body.members[0]!.identifier.should.equal('riverguide');
-    body.members[0]!.current.should.equal(true);
-    body.members[1]!.username.should.equal('historical-match');
-    body.members[1]!.current.should.equal(false);
-    body.page.should.equal(1);
-    body.hasNextPage.should.equal(false);
+    expect(body.members.map(member => member._id)).toEqual([
+      currentId.toString(),
+      historicalId.toString(),
+    ]);
+    expect(body.members.length).toBe(2);
+    expect(body.members[0]!.username).toBe('current-match');
+    expect(body.members[0]!.identifier).toBe('riverguide');
+    expect(body.members[0]!.current).toBe(true);
+    expect(body.members[1]!.username).toBe('historical-match');
+    expect(body.members[1]!.current).toBe(false);
+    expect(body.page).toBe(1);
+    expect(body.hasNextPage).toBe(false);
 
     const auditEntries = await mongoose
       .model('AuditLog')
@@ -261,7 +262,7 @@ describe('Admin network connections routes', () => {
         identifier: 'https://github.com/no-such-member',
       })
       .expect(200);
-    (unmatched.body as { members: unknown[] }).members.length.should.equal(0);
+    expect((unmatched.body as { members: unknown[] }).members.length).toBe(0);
   });
 
   it('paginates 51 matching members returned by MongoDB', async () => {
@@ -288,11 +289,11 @@ describe('Admin network connections routes', () => {
       page: number;
       hasNextPage: boolean;
     };
-    firstPage.page.should.equal(1);
-    firstPage.members.length.should.equal(50);
-    firstPage.members[0]!._id.should.equal(members[0]!._id.toString());
-    firstPage.members.every(member => member.current).should.equal(true);
-    firstPage.hasNextPage.should.equal(true);
+    expect(firstPage.page).toBe(1);
+    expect(firstPage.members.length).toBe(50);
+    expect(firstPage.members[0]!._id).toBe(members[0]!._id.toString());
+    expect(firstPage.members.every(member => member.current)).toBe(true);
+    expect(firstPage.hasNextPage).toBe(true);
 
     const secondResponse = await adminAgent
       .post('/api/admin/network-connections')
@@ -303,11 +304,11 @@ describe('Admin network connections routes', () => {
       page: number;
       hasNextPage: boolean;
     };
-    secondPage.page.should.equal(2);
-    secondPage.members.length.should.equal(1);
-    secondPage.members[0]!._id.should.equal(members[50]!._id.toString());
-    secondPage.members[0]!.current.should.equal(true);
-    secondPage.hasNextPage.should.equal(false);
+    expect(secondPage.page).toBe(2);
+    expect(secondPage.members.length).toBe(1);
+    expect(secondPage.members[0]!._id).toBe(members[50]!._id.toString());
+    expect(secondPage.members[0]!.current).toBe(true);
+    expect(secondPage.hasNextPage).toBe(false);
 
     await mongoose.connection
       .collection('users')
@@ -325,18 +326,18 @@ describe('Admin network connections routes', () => {
       .post('/api/admin/network-connections')
       .send({ network: 'unknown', identifier: 'member' })
       .expect(400);
-    invalidSearch.body.message.should.equal('Invalid connection search.');
+    expect(invalidSearch.body.message).toBe('Invalid connection search.');
 
     const missingHistory = await adminAgent
       .get(`/api/admin/network-connections/${new mongoose.Types.ObjectId()}`)
       .expect(404);
-    missingHistory.body.message.should.equal('Member not found.');
+    expect(missingHistory.body.message).toBe('Member not found.');
 
     // A non-member path cannot be interpreted as an ObjectId by the controller.
     const invalidHistory = await adminAgent
       .get('/api/admin/network-connections/not-an-id')
       .expect(400);
-    invalidHistory.body.message.should.equal(
+    expect(invalidHistory.body.message).toBe(
       'Invalid connection history request.',
     );
   });

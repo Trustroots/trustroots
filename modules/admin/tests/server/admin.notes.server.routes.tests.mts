@@ -1,9 +1,9 @@
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 
-import 'should';
 type TestAgent =
   import('../../../../testutils/server/model-contracts.mts').TestAgent;
 type FixtureUserId = import('mongoose').Types.ObjectId | string;
@@ -62,7 +62,7 @@ describe('Admin Notes Log CRUD tests', () => {
           note: 'test',
         })
         .expect(403);
-      body.message.should.equal('Forbidden.');
+      expect(body.message).toBe('Forbidden.');
     });
     describe('As authenticated user...', () => {
       afterEach(async () => {
@@ -73,7 +73,7 @@ describe('Admin Notes Log CRUD tests', () => {
         const { body } = await agent
           .get(`/api/admin/notes?userId=${notesUserId}`)
           .expect(403);
-        body.message.should.equal('Forbidden.');
+        expect(body.message).toBe('Forbidden.');
       });
       it('non-admin users should not be allowed to write notes', async () => {
         await utils.signIn(credentialsRegular, agent);
@@ -84,14 +84,14 @@ describe('Admin Notes Log CRUD tests', () => {
             note: 'test',
           })
           .expect(403);
-        body.message.should.equal('Forbidden.');
+        expect(body.message).toBe('Forbidden.');
       });
       it('admin users should be allowed to read notes', async () => {
         await utils.signIn(credentialsAdmin, agent);
         const { body } = await agent
           .get(`/api/admin/notes?userId=${notesUserId}`)
           .expect(200);
-        body.length.should.equal(1);
+        expect(body.length).toBe(1);
       });
       it('admin users should be allowed to write notes', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -102,7 +102,7 @@ describe('Admin Notes Log CRUD tests', () => {
             note: 'test',
           })
           .expect(200);
-        body.message.should.equal('Note saved.');
+        expect(body.message).toBe('Note saved.');
       });
       it('notes cannot be empty', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -113,7 +113,7 @@ describe('Admin Notes Log CRUD tests', () => {
             note: '',
           })
           .expect(400);
-        body.message.should.equal('Empty note.');
+        expect(body.message).toBe('Empty note.');
       });
       it('notes are formatted before returning', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -123,7 +123,7 @@ describe('Admin Notes Log CRUD tests', () => {
 
         // Script tag gets stripped out
         // URL is turned into a link
-        body[0].note.should.equal(noteOutputHtml);
+        expect(body[0].note).toBe(noteOutputHtml);
       });
     });
   });

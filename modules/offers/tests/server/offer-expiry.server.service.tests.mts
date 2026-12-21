@@ -1,5 +1,5 @@
+import { expect } from 'vitest';
 import { add, addDays } from 'date-fns';
-import 'should';
 
 import normaliseOfferExpiry from './../../server/services/offer-expiry.server.service.mts';
 
@@ -16,12 +16,9 @@ describe('Offer expiry service', () => {
       '2026-04-01T08:15:00.000Z',
       '2026-06-01T08:15:00.000Z',
     ].forEach(validUntil => {
-      normaliseOfferExpiry(
-        'meet',
-        validUntil,
-        maxValidFromNow,
-        now,
-      )!.should.deepEqual(fallback);
+      expect(
+        normaliseOfferExpiry('meet', validUntil, maxValidFromNow, now)!,
+      ).toEqual(fallback);
     });
   });
 
@@ -29,24 +26,21 @@ describe('Offer expiry service', () => {
     const validUntil = addDays(now, 30);
     const expiry = normaliseOfferExpiry('meet', validUntil, undefined, now);
 
-    expiry!.should.deepEqual(validUntil);
+    expect(expiry!).toEqual(validUntil);
   });
 
   it('accepts an expiry on the first day of the allowed range', () => {
     const firstDay = new Date('2026-04-10T00:00:00.000Z');
 
-    normaliseOfferExpiry(
-      'meet',
-      firstDay,
-      maxValidFromNow,
-      now,
-    )!.should.deepEqual(firstDay);
+    expect(
+      normaliseOfferExpiry('meet', firstDay, maxValidFromNow, now)!,
+    ).toEqual(firstDay);
   });
 
   it('treats a zero timestamp as absent', () => {
     const epoch = new Date(0);
 
-    normaliseOfferExpiry('meet', 0, maxValidFromNow, epoch)!.should.deepEqual(
+    expect(normaliseOfferExpiry('meet', 0, maxValidFromNow, epoch)!).toEqual(
       add(epoch, maxValidFromNow),
     );
   });
@@ -55,23 +49,17 @@ describe('Offer expiry service', () => {
     const start = new Date('2026-03-07T23:30:00.000Z');
     const last = new Date('2026-03-09T23:59:59.999Z');
     const limit = { days: 2 };
-    normaliseOfferExpiry('meet', last, limit, start)!.should.deepEqual(last);
-    normaliseOfferExpiry(
-      'meet',
-      '2026-03-10T00:00:00.000Z',
-      limit,
-      start,
-    )!.should.deepEqual(new Date('2026-03-09T23:30:00.000Z'));
+    expect(normaliseOfferExpiry('meet', last, limit, start)!).toEqual(last);
+    expect(
+      normaliseOfferExpiry('meet', '2026-03-10T00:00:00.000Z', limit, start)!,
+    ).toEqual(new Date('2026-03-09T23:30:00.000Z'));
   });
 
   it('accepts an expiry on the last day of the allowed range', () => {
     const lastDay = new Date('2026-05-10T23:59:59.999Z');
 
-    normaliseOfferExpiry(
-      'meet',
-      lastDay,
-      maxValidFromNow,
-      now,
-    )!.should.deepEqual(lastDay);
+    expect(
+      normaliseOfferExpiry('meet', lastDay, maxValidFromNow, now)!,
+    ).toEqual(lastDay);
   });
 });

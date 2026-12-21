@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose, { type HydratedDocument } from 'mongoose';
 import express from './../../../../config/lib/express.mts';
@@ -121,10 +121,10 @@ describe('User tribe memberships CRUD tests', function () {
       .patch(url)
       .send({ joinReason: '  To meet other walkers.  ' })
       .expect(200);
-    should(membershipResponse(updated).message).equal(
+    expect(membershipResponse(updated).message).toBe(
       'Circle join reason saved.',
     );
-    should(membershipResponse(updated).user.member[0]).containEql({
+    expect(membershipResponse(updated).user.member[0]).toMatchObject({
       joinReason: 'To meet other walkers.',
       since: since.toISOString(),
     });
@@ -139,15 +139,15 @@ describe('User tribe memberships CRUD tests', function () {
         message: 'Please use a single line of up to 160 characters.',
       });
     const reloaded = await User.findById(user._id).orFail();
-    should(reloaded.member?.[0].joinReason).equal('To meet other walkers.');
+    expect(reloaded.member?.[0].joinReason).toBe('To meet other walkers.');
 
     await agent.patch(url).send({ joinReason: '  ' }).expect(200);
     const cleared = await User.findById(user._id).orFail();
-    should(cleared.member).have.length(2);
-    should(cleared.member?.[0].since).deepEqual(since);
-    should(cleared.member?.[0].joinReason).be.undefined();
-    should(cleared.member?.[1].joinReason).equal('To share maps.');
-    should((await Tribe.findById(circle._id).orFail()).count).equal(1);
+    expect(cleared.member).toHaveLength(2);
+    expect(cleared.member?.[0].since).toEqual(since);
+    expect(cleared.member?.[0].joinReason).toBeUndefined();
+    expect(cleared.member?.[1].joinReason).toBe('To share maps.');
+    expect((await Tribe.findById(circle._id).orFail()).count).toBe(1);
 
     const nonMemberId = new mongoose.Types.ObjectId();
     await agent
@@ -178,7 +178,7 @@ describe('User tribe memberships CRUD tests', function () {
 
         // Add tribe to test DB
         saveTribe(tribe, function (err, tribe) {
-          should.not.exist(err);
+          expect(err).not.to.exist;
           agent
             .post('/api/users/memberships/' + tribe._id)
             .set('X-Trustroots-Request', '1')
@@ -191,36 +191,35 @@ describe('User tribe memberships CRUD tests', function () {
               }
 
               // Confirmation message
-              membershipResponse(userTribeRes).message.should.be.equal(
+              expect(membershipResponse(userTribeRes).message).toBe(
                 'Joined tribe.',
               );
 
               // It should return correct tribe with new count
-              membershipResponse(userTribeRes).tribe._id.should.be.equal(
+              expect(membershipResponse(userTribeRes).tribe._id).toBe(
                 tribe._id.toString(),
               );
-              membershipResponse(userTribeRes).tribe.count.should.be.equal(1);
-              membershipResponse(userTribeRes).tribe.label.should.be.equal(
+              expect(membershipResponse(userTribeRes).tribe.count).toBe(1);
+              expect(membershipResponse(userTribeRes).tribe.label).toBe(
                 'Awesome Tribe',
               );
-              membershipResponse(userTribeRes).tribe.slug.should.be.equal(
+              expect(membershipResponse(userTribeRes).tribe.slug).toBe(
                 'awesome-tribe',
               );
-              should.exist(membershipResponse(userTribeRes).tribe.color);
+              expect(membershipResponse(userTribeRes).tribe.color).to.exist;
 
               // It should return updated user
-              membershipResponse(userTribeRes).user.username.should.be.equal(
+              expect(membershipResponse(userTribeRes).user.username).toBe(
                 credentials.username.toLowerCase(),
               );
-              membershipResponse(
-                userTribeRes,
-              ).user.memberIds[0].should.be.equal(tribe._id.toString());
-              membershipResponse(
-                userTribeRes,
-              ).user.member[0].tribe.should.be.equal(tribe._id.toString());
-              should.exist(
-                membershipResponse(userTribeRes).user.member[0].since,
+              expect(membershipResponse(userTribeRes).user.memberIds[0]).toBe(
+                tribe._id.toString(),
               );
+              expect(
+                membershipResponse(userTribeRes).user.member[0].tribe,
+              ).toBe(tribe._id.toString());
+              expect(membershipResponse(userTribeRes).user.member[0].since).to
+                .exist;
               return done();
             });
         });
@@ -244,7 +243,7 @@ describe('User tribe memberships CRUD tests', function () {
 
         // Add tribe to test DB
         saveTribe(tribe, function (err, tribe) {
-          should.not.exist(err);
+          expect(err).not.to.exist;
 
           // Join tribe
           agent
@@ -259,17 +258,15 @@ describe('User tribe memberships CRUD tests', function () {
               }
 
               // Count +1
-              membershipResponse(userTribeJoinRes).tribe.count.should.be.equal(
-                1,
-              );
+              expect(membershipResponse(userTribeJoinRes).tribe.count).toBe(1);
 
               // User is now member of tribe
-              membershipResponse(
-                userTribeJoinRes,
-              ).user.memberIds.length.should.be.equal(1);
-              membershipResponse(
-                userTribeJoinRes,
-              ).user.member.length.should.be.equal(1);
+              expect(
+                membershipResponse(userTribeJoinRes).user.memberIds.length,
+              ).toBe(1);
+              expect(
+                membershipResponse(userTribeJoinRes).user.member.length,
+              ).toBe(1);
 
               // Leave tribe
               agent
@@ -284,17 +281,17 @@ describe('User tribe memberships CRUD tests', function () {
                   }
 
                   // Count -1
-                  membershipResponse(
-                    userTagLeaveRes,
-                  ).tribe.count.should.be.equal(0);
+                  expect(membershipResponse(userTagLeaveRes).tribe.count).toBe(
+                    0,
+                  );
 
                   // No more tribes left on user's array
-                  membershipResponse(
-                    userTagLeaveRes,
-                  ).user.memberIds.length.should.be.equal(0);
-                  membershipResponse(
-                    userTagLeaveRes,
-                  ).user.member.length.should.be.equal(0);
+                  expect(
+                    membershipResponse(userTagLeaveRes).user.memberIds.length,
+                  ).toBe(0);
+                  expect(
+                    membershipResponse(userTagLeaveRes).user.member.length,
+                  ).toBe(0);
                   return done();
                 });
             });
@@ -319,7 +316,7 @@ describe('User tribe memberships CRUD tests', function () {
 
         // Add tribe to test DB
         saveTribe(tribe, function (err, tribe) {
-          should.not.exist(err);
+          expect(err).not.to.exist;
 
           // Join tribe
           agent
@@ -334,17 +331,15 @@ describe('User tribe memberships CRUD tests', function () {
               }
 
               // Count +1
-              membershipResponse(userTribeJoinRes).tribe.count.should.be.equal(
-                1,
-              );
+              expect(membershipResponse(userTribeJoinRes).tribe.count).toBe(1);
 
               // User is now member of tribe
-              membershipResponse(
-                userTribeJoinRes,
-              ).user.memberIds.length.should.be.equal(1);
-              membershipResponse(
-                userTribeJoinRes,
-              ).user.member.length.should.be.equal(1);
+              expect(
+                membershipResponse(userTribeJoinRes).user.memberIds.length,
+              ).toBe(1);
+              expect(
+                membershipResponse(userTribeJoinRes).user.member.length,
+              ).toBe(1);
 
               // Join tribe again
               agent
@@ -357,7 +352,7 @@ describe('User tribe memberships CRUD tests', function () {
                   if (userTagJoin2Err) {
                     return done(userTagJoin2Err);
                   }
-                  errorResponse(userTagJoin2Res).message.should.be.equal(
+                  expect(errorResponse(userTagJoin2Res).message).toBe(
                     'You are already a member of this tribe.',
                   );
                   return done();
@@ -384,7 +379,7 @@ describe('User tribe memberships CRUD tests', function () {
 
         // Add tribe to test DB
         saveTribe(tribe, function (err, tribe) {
-          should.not.exist(err);
+          expect(err).not.to.exist;
 
           // Leave tribe
           agent
@@ -397,7 +392,7 @@ describe('User tribe memberships CRUD tests', function () {
               if (userTribeJoinErr) {
                 return done(userTribeJoinErr);
               }
-              errorResponse(userTribeJoinRes).message.should.be.equal(
+              expect(errorResponse(userTribeJoinRes).message).toBe(
                 'You are not a member of this tribe.',
               );
               return done();
@@ -427,7 +422,7 @@ describe('User tribe memberships CRUD tests', function () {
             if (userTribeJoinErr) {
               return done(userTribeJoinErr);
             }
-            errorResponse(userTribeJoinRes).message.should.be.equal(
+            expect(errorResponse(userTribeJoinRes).message).toBe(
               'Bad request.',
             );
             return done();
@@ -456,7 +451,7 @@ describe('User tribe memberships CRUD tests', function () {
             if (userTribeJoinErr) {
               return done(userTribeJoinErr);
             }
-            errorResponse(userTribeJoinRes).message.should.be.equal(
+            expect(errorResponse(userTribeJoinRes).message).toBe(
               'Cannot interpret id.',
             );
             return done();

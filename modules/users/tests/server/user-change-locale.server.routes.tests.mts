@@ -1,6 +1,6 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import should from 'should';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import express from '../../../../config/lib/express.mts';
 import type {
@@ -42,18 +42,18 @@ describe('User account: change locale', () => {
         const userBefore = await User.findOne({
           username,
         }).lean();
-        should(userBefore).have.property('locale', '');
+        expect(userBefore).toHaveProperty('locale', '');
         const { body } = await agent
           .put('/api/users')
           .send({
             locale: 'cs',
           })
           .expect(200);
-        should(body).have.property('locale', 'cs');
+        expect(body).toHaveProperty('locale', 'cs');
         const userAfter = await User.findOne({
           username,
         }).lean();
-        should(userAfter).have.property('locale', 'cs');
+        expect(userAfter).toHaveProperty('locale', 'cs');
       });
     });
     context('invalid value', () => {
@@ -87,7 +87,7 @@ describe('User account: change locale', () => {
       const userBefore = await User.findOne({
         username,
       }).lean();
-      should(userBefore).have.property('locale', '');
+      expect(userBefore).toHaveProperty('locale', '');
       await agent
         .put('/api/users')
         .send({
@@ -97,7 +97,7 @@ describe('User account: change locale', () => {
       const userAfter = await User.findOne({
         username,
       }).lean();
-      should(userAfter).have.property('locale', 'en');
+      expect(userAfter).toHaveProperty('locale', 'en');
     });
   });
 });
@@ -124,7 +124,7 @@ describe('User account: read locale', () => {
       const { body } = await agent
         .get(`/api/users/${otherUser.username}`)
         .expect(200);
-      should(body).not.have.property('locale');
+      expect(body).not.toHaveProperty('locale');
     });
   });
 });

@@ -1,5 +1,6 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose, { type Types } from 'mongoose';
-import sinon from 'sinon';
 import './../../server/models/user.server.model.mts';
 import './../../../contacts/server/models/contacts.server.model.mts';
 import './../../../messages/server/models/message.server.model.mts';
@@ -9,7 +10,6 @@ import './../../../offers/server/models/offer.server.model.mts';
 import './../../../tribes/server/models/tribe.server.model.mts';
 import controllerModule from './../../server/controllers/users.profile.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import 'should';
 /**
  * Unit tests for the push-registration and tribe-membership handlers of the
  * profile controller. These are exercised directly with mock req/res objects
@@ -103,7 +103,7 @@ function failedQuery(error: unknown): {
 
 describe('Profile controller push/membership unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return mongoose.connection.readyState ? utils.clearDatabase() : undefined;
   });
 
@@ -112,7 +112,7 @@ describe('Profile controller push/membership unit tests', () => {
       const res = deferredResponse();
       profileController.getUserMemberships({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('returns the list of memberships', async () => {
@@ -120,10 +120,10 @@ describe('Profile controller push/membership unit tests', () => {
       const res = deferredResponse();
       profileController.getUserMemberships({ user: { _id: saved._id } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const memberships = responseArray(res);
-      memberships.should.be.an.Array();
-      memberships.length.should.equal(0);
+      expect(memberships).toBeInstanceOf(Array);
+      expect(memberships.length).toBe(0);
     });
 
     it('returns 400 when loading memberships fails', async () => {
@@ -136,17 +136,15 @@ describe('Profile controller push/membership unit tests', () => {
           return Promise.reject(new Error('db error'));
         },
       };
-      sinon
-        .stub(User, 'findById')
-        .returns(
-          failedMembershipQuery as unknown as ReturnType<typeof User.findById>,
-        );
+      stubMethod(User, 'findById').mockReturnValue(
+        failedMembershipQuery as unknown as ReturnType<typeof User.findById>,
+      );
 
       const res = deferredResponse();
       profileController.getUserMemberships({ user: { _id: saved._id } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      responseMessage(res).should.equal('Failed to get list of tribes.');
+      expect(res.statusCode).toBe(400);
+      expect(responseMessage(res)).toBe('Failed to get list of tribes.');
     });
   });
 
@@ -155,18 +153,16 @@ describe('Profile controller push/membership unit tests', () => {
       const res = deferredResponse();
       profileController.removePushRegistration({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('returns 400 when removing a registration fails', async () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
-      sinon
-        .stub(User, 'findByIdAndUpdate')
-        .returns(
-          failedQuery(new Error('remove failed')) as unknown as ReturnType<
-            typeof User.findByIdAndUpdate
-          >,
-        );
+      stubMethod(User, 'findByIdAndUpdate').mockReturnValue(
+        failedQuery(new Error('remove failed')) as unknown as ReturnType<
+          typeof User.findByIdAndUpdate
+        >,
+      );
 
       const res = deferredResponse();
       profileController.removePushRegistration(
@@ -174,18 +170,14 @@ describe('Profile controller push/membership unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('uses the default message when removing a registration fails without details', async () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
-      sinon
-        .stub(User, 'findByIdAndUpdate')
-        .returns(
-          failedQuery({}) as unknown as ReturnType<
-            typeof User.findByIdAndUpdate
-          >,
-        );
+      stubMethod(User, 'findByIdAndUpdate').mockReturnValue(
+        failedQuery({}) as unknown as ReturnType<typeof User.findByIdAndUpdate>,
+      );
 
       const res = deferredResponse();
       profileController.removePushRegistration(
@@ -193,8 +185,8 @@ describe('Profile controller push/membership unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      responseMessage(res).should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseMessage(res)).toBe(
         'Snap! Something went wrong. If this keeps happening, please contact us.',
       );
     });
@@ -213,12 +205,12 @@ describe('Profile controller push/membership unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      responseMessage(res).should.equal('Removed registration.');
+      expect(res.statusCode).toBe(200);
+      expect(responseMessage(res)).toBe('Removed registration.');
 
       const reloaded = await User.findById(saved._id);
       if (!reloaded) throw new Error('expected reloaded user');
-      reloaded.pushRegistration!.length.should.equal(0);
+      expect(reloaded.pushRegistration!.length).toBe(0);
     });
   });
 
@@ -227,7 +219,7 @@ describe('Profile controller push/membership unit tests', () => {
       const res = deferredResponse();
       profileController.addPushRegistration({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
+      expect(res.statusCode).toBe(403);
     });
 
     it('rejects new registrations because push is retired', async () => {
@@ -241,14 +233,14 @@ describe('Profile controller push/membership unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      responseMessage(res).should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseMessage(res)).toBe(
         'Push notifications are no longer available.',
       );
 
       const reloaded = await User.findById(saved._id);
       if (!reloaded) throw new Error('expected reloaded user');
-      reloaded.pushRegistration!.length.should.equal(0);
+      expect(reloaded.pushRegistration!.length).toBe(0);
     });
   });
 });

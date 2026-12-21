@@ -1,66 +1,66 @@
-import sinon from 'sinon';
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
-import 'should';
 import statsService from './../../server/services/stats.server.service.mts';
 import influxService from './../../server/services/influx.server.service.mts';
 
 function loadStatsService() {
-  const stat = sinon.stub(influxService, 'stat').callsArg(1);
+  const stat = stubMethod(influxService, 'stat').mockImplementation((...args) =>
+    args[1](),
+  );
   return { influxService: { stat }, statsService };
 }
 
 describe('Stats service unit tests', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   it('acknowledges telemetry when the backend never calls back', () => {
-    const backend = sinon.stub(influxService, 'stat');
-    const accepted = sinon.spy();
+    const backend = stubMethod(influxService, 'stat');
+    const accepted = vi.fn();
     statsService.stat({ namespace: 'outage', counts: { count: 1 } }, accepted);
-    accepted.calledOnce.should.be.true();
-    backend.firstCall.args[1](new Error('unavailable'));
-    accepted.calledOnce.should.be.true();
+    expect(accepted).toHaveBeenCalledTimes(1);
+    backend.mock.calls[0][1](new Error('unavailable'));
+    expect(accepted).toHaveBeenCalledTimes(1);
   });
 
   it('caps outstanding writes and resumes after completion', () => {
-    const backend = sinon.stub(influxService, 'stat');
-    const accepted = sinon.spy();
+    const backend = stubMethod(influxService, 'stat');
+    const accepted = vi.fn();
     const point = { namespace: 'outage', counts: { count: 1 } };
     const fill = () => {
       for (let i = 0; i < 33; i += 1) statsService.stat(point, accepted);
     };
     fill();
-    backend.callCount.should.equal(32);
-    accepted.callCount.should.equal(33);
-    backend
-      .getCalls()
-      .forEach((call: import('sinon').SinonSpyCall) => call.args[1]());
+    expect(backend.mock.calls.length).toBe(32);
+    expect(accepted.mock.calls.length).toBe(33);
+    backend.mock.calls.map(args => ({ args })).forEach(call => call.args[1]());
     // A backend that calls back twice frees its slot only once
-    backend.firstCall.args[1]();
+    backend.mock.calls[0][1]();
     fill();
-    backend.callCount.should.equal(64);
-    backend
-      .getCalls()
+    expect(backend.mock.calls.length).toBe(64);
+    backend.mock.calls
+      .map(args => ({ args }))
       .slice(32)
-      .forEach((call: import('sinon').SinonSpyCall) => call.args[1]());
+      .forEach(call => call.args[1]());
   });
 
   it('acknowledges telemetry when the backend throws synchronously', () => {
-    sinon.stub(influxService, 'stat').throws(new Error('unavailable'));
-    const accepted = sinon.spy();
+    stubMethod(influxService, 'stat').mockThrow(new Error('unavailable'));
+    const accepted = vi.fn();
     statsService.stat({ namespace: 'outage', counts: { count: 1 } }, accepted);
-    accepted.calledOnce.should.be.true();
+    expect(accepted).toHaveBeenCalledTimes(1);
   });
 
   it('preserves backend acknowledgement and errors for delivery-aware jobs', () => {
-    const backend = sinon.stub(influxService, 'stat');
-    const callback = sinon.spy();
+    const backend = stubMethod(influxService, 'stat');
+    const callback = vi.fn();
     statsService.deliver({ namespace: 'job', counts: { count: 1 } }, callback);
-    callback.called.should.be.false();
+    expect(callback).not.toHaveBeenCalled();
     const error = new Error('unavailable');
-    backend.firstCall.args[1](error);
-    callback.calledOnceWithExactly(error).should.be.true();
+    backend.mock.calls[0][1](error);
+    expect(callback).toHaveBeenCalledExactlyOnceWith(error);
     statsService.deliver({} as never, callback);
-    callback.callCount.should.equal(2);
+    expect(callback.mock.calls.length).toBe(2);
   });
 
   it('records a count stat', done => {
@@ -68,7 +68,7 @@ describe('Stats service unit tests', () => {
 
     statsService.count('unitCount', done);
 
-    influxService.stat.firstCall.args[0].should.deepEqual({
+    expect(influxService.stat.mock.calls[0][0]).toEqual({
       namespace: 'unitCount',
       counts: {
         count: 1,
@@ -82,7 +82,7 @@ describe('Stats service unit tests', () => {
 
     statsService.count('unitCount', 3, time, done);
 
-    influxService.stat.firstCall.args[0].should.deepEqual({
+    expect(influxService.stat.mock.calls[0][0]).toEqual({
       namespace: 'unitCount',
       counts: {
         count: 3,
@@ -96,7 +96,7 @@ describe('Stats service unit tests', () => {
 
     statsService.count('unitCount', 4, done);
 
-    influxService.stat.firstCall.args[0].should.deepEqual({
+    expect(influxService.stat.mock.calls[0][0]).toEqual({
       namespace: 'unitCount',
       counts: {
         count: 4,
@@ -109,7 +109,7 @@ describe('Stats service unit tests', () => {
 
     statsService.count('unitCount');
 
-    influxService.stat.firstCall.args[0].should.deepEqual({
+    expect(influxService.stat.mock.calls[0][0]).toEqual({
       namespace: 'unitCount',
       counts: {
         count: 1,
@@ -122,7 +122,7 @@ describe('Stats service unit tests', () => {
 
     statsService.count('unitCount', 5);
 
-    influxService.stat.firstCall.args[0].should.deepEqual({
+    expect(influxService.stat.mock.calls[0][0]).toEqual({
       namespace: 'unitCount',
       counts: { count: 5 },
     });
@@ -134,7 +134,7 @@ describe('Stats service unit tests', () => {
 
     statsService.count('unitCount', 2, time);
 
-    influxService.stat.firstCall.args[0].should.deepEqual({
+    expect(influxService.stat.mock.calls[0][0]).toEqual({
       namespace: 'unitCount',
       counts: { count: 2 },
       time,
@@ -147,7 +147,7 @@ describe('Stats service unit tests', () => {
 
     statsService.value('unitValue', 12, time);
 
-    influxService.stat.firstCall.args[0].should.deepEqual({
+    expect(influxService.stat.mock.calls[0][0]).toEqual({
       namespace: 'unitValue',
       values: { value: 12 },
       time,
@@ -155,29 +155,31 @@ describe('Stats service unit tests', () => {
   });
 
   it('keeps accepting telemetry after the backend throws repeatedly', () => {
-    const backend = sinon.stub(influxService, 'stat').throws(new Error('down'));
+    const backend = stubMethod(influxService, 'stat').mockThrow(
+      new Error('down'),
+    );
     for (let i = 0; i < 40; i += 1) {
       statsService.stat({ namespace: 'outage', counts: { count: 1 } });
     }
-    backend.callCount.should.equal(40);
+    expect(backend.mock.calls.length).toBe(40);
   });
 
   it('rejects counts and values when only some are numbers', () => {
     const { statsService } = loadStatsService();
 
-    (() => {
+    expect(() => {
       statsService._validateStat({
         namespace: 'mixed',
         counts: { a: 1 },
         values: { b: '2' } as never,
       });
-    }).should.throw('Each of counts and values should be a number');
+    }).toThrow('Each of counts and values should be a number');
   });
 
   it('does not treat a function as the shorthand callback unless it is the last of two or three arguments', () => {
     const { influxService, statsService } = loadStatsService();
-    const fn = sinon.spy();
-    const cb = sinon.spy();
+    const fn = vi.fn();
+    const cb = vi.fn();
 
     // function in the count slot with an explicit (undefined) time
     statsService.count('unitCount', fn, undefined);
@@ -185,12 +187,12 @@ describe('Stats service unit tests', () => {
     statsService.count('unitCount', 2, fn, cb);
     statsService.value('unitValue', 2, fn, cb);
 
-    influxService.stat.called.should.be.false();
-    cb.callCount.should.equal(2);
-    cb.args.forEach((args: unknown[]) => {
+    expect(influxService.stat).not.toHaveBeenCalled();
+    expect(cb.mock.calls.length).toBe(2);
+    cb.mock.calls.forEach((args: unknown[]) => {
       assert.ok(args[0] instanceof Error);
     });
-    fn.called.should.be.false();
+    expect(fn).not.toHaveBeenCalled();
   });
 
   it('records a value stat', done => {
@@ -198,7 +200,7 @@ describe('Stats service unit tests', () => {
 
     statsService.value('unitValue', 12, done);
 
-    influxService.stat.firstCall.args[0].should.deepEqual({
+    expect(influxService.stat.mock.calls[0][0]).toEqual({
       namespace: 'unitValue',
       values: {
         value: 12,
@@ -212,7 +214,7 @@ describe('Stats service unit tests', () => {
 
     statsService.value('unitValue', 12, time, done);
 
-    influxService.stat.firstCall.args[0].should.deepEqual({
+    expect(influxService.stat.mock.calls[0][0]).toEqual({
       namespace: 'unitValue',
       values: {
         value: 12,
@@ -226,7 +228,7 @@ describe('Stats service unit tests', () => {
 
     statsService.value('unitValue', 12);
 
-    influxService.stat.firstCall.args[0].should.deepEqual({
+    expect(influxService.stat.mock.calls[0][0]).toEqual({
       namespace: 'unitValue',
       values: {
         value: 12,
@@ -247,7 +249,7 @@ describe('Stats service unit tests', () => {
 
     statsService.stat(stat, done);
 
-    influxService.stat.firstCall.args[0].should.deepEqual(stat);
+    expect(influxService.stat.mock.calls[0][0]).toEqual(stat);
   });
 
   it('rejects an invalid stat object', done => {
@@ -257,7 +259,7 @@ describe('Stats service unit tests', () => {
       { values: { count: 1 } } as never,
       (err?: Error | null) => {
         assert.ok(err instanceof Error);
-        influxService.stat.called.should.be.false();
+        expect(influxService.stat).not.toHaveBeenCalled();
         done();
       },
     );
@@ -266,25 +268,25 @@ describe('Stats service unit tests', () => {
   it('rejects stat objects with empty counts and values', function () {
     const { statsService } = loadStatsService();
 
-    (() => {
+    expect(() => {
       statsService._validateStat({
         namespace: 'empty',
         counts: {},
         values: {},
       });
-    }).should.throw('The stat should contain counts or values');
+    }).toThrow('The stat should contain counts or values');
   });
 
   it('rejects duplicate keys across counts, values, meta and tags', function () {
     const { statsService } = loadStatsService();
 
-    (() => {
+    expect(() => {
       statsService._validateStat({
         namespace: 'duplicate',
         counts: { same: 1 },
         values: { same: 2 },
       });
-    }).should.throw(
+    }).toThrow(
       'Every key of stat counts, values, meta and tags must be unique',
     );
   });
@@ -292,30 +294,30 @@ describe('Stats service unit tests', () => {
   it('rejects non-number count and value fields', function () {
     const { statsService } = loadStatsService();
 
-    (() => {
+    expect(() => {
       statsService._validateStat({
         namespace: 'invalidValue',
         counts: { count: '1' } as never,
       });
-    }).should.throw('Each of counts and values should be a number');
+    }).toThrow('Each of counts and values should be a number');
 
-    (() => {
+    expect(() => {
       statsService._validateStat({
         namespace: 'invalidValue',
         values: { value: '1' } as never,
       });
-    }).should.throw('Each of counts and values should be a number');
+    }).toThrow('Each of counts and values should be a number');
   });
 
   it('rejects non-Date time fields', function () {
     const { statsService } = loadStatsService();
 
-    (() => {
+    expect(() => {
       statsService._validateStat({
         namespace: 'invalidTime',
         counts: { count: 1 },
         time: '2026-06-06' as never,
       });
-    }).should.throw('Time must be a Date object or not provided');
+    }).toThrow('Time must be a Date object or not provided');
   });
 });

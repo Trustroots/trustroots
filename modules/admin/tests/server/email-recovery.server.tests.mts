@@ -1,5 +1,6 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import assert from 'node:assert/strict';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import * as recovery from '../../server/services/email-recovery.server.service.mts';
@@ -23,7 +24,7 @@ describe('Daily selected email recovery', () => {
     original = { domain: config.domain, options: config.mailer.options };
   });
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     config.domain = original.domain;
     config.mailer.options = original.options;
     for (const [name, value] of Object.entries({
@@ -53,16 +54,17 @@ describe('Daily selected email recovery', () => {
     const day = await recovery.recoveryDay('2026-10-30');
     assert.equal(day.candidates.length, 1);
     const key = day.candidates[0].key;
-    const send = sinon
-      .stub(mail, 'sendSignupEmailConfirmation')
-      .callsFake((_user, done) => done());
+    const send = stubMethod(
+      mail,
+      'sendSignupEmailConfirmation',
+    ).mockImplementation((_user, done) => done());
     live();
     const actor = new mongoose.Types.ObjectId();
     const result = await recovery.queueRecovery('2026-10-30', [key], actor);
     assert.equal(result[0].status, 'Queued for delivery');
     const repeat = await recovery.queueRecovery('2026-10-30', [key], actor);
     assert.match(repeat[0].status, /Already handled/);
-    assert.equal(send.callCount, 1);
+    assert.equal(send.mock.calls.length, 1);
     assert.equal(
       (
         await recovery.recoveryAccounts(
@@ -126,22 +128,20 @@ describe('Daily selected email recovery', () => {
     const key = 'message:' + inserted.insertedId;
     const candidates = await recovery.recoveryDay(day);
     assert.ok(candidates.candidates.some(row => row.key === key));
-    const send = sinon
-      .stub(mail, 'sendMessagesUnread')
-      .callsFake(
-        (
-          _from: unknown,
-          _to: unknown,
-          _notification: unknown,
-          done: (error?: Error) => void,
-        ) => done(),
-      );
+    const send = stubMethod(mail, 'sendMessagesUnread').mockImplementation(
+      (
+        _from: unknown,
+        _to: unknown,
+        _notification: unknown,
+        done: (error?: Error) => void,
+      ) => done(),
+    );
     live();
     assert.equal(
       (await recovery.queueRecovery(day, [key], from!._id))[0].status,
       'Queued for delivery',
     );
-    assert.equal(send.callCount, 1);
+    assert.equal(send.mock.calls.length, 1);
     await messages.updateOne(
       { _id: inserted.insertedId },
       { $set: { read: true } },
@@ -174,9 +174,9 @@ describe('Daily selected email recovery', () => {
     );
     assert.equal(accounts.candidates[0].username, users[0].username);
     const key = accounts.candidates[0].key;
-    sinon
-      .stub(mail, 'sendSignupEmailConfirmation')
-      .callsFake((_user, done) => done(new Error('Fictional queue failure')));
+    stubMethod(mail, 'sendSignupEmailConfirmation').mockImplementation(
+      (_user, done) => done(new Error('Fictional queue failure')),
+    );
     live();
     const actor = new mongoose.Types.ObjectId();
     assert.match(
@@ -260,16 +260,14 @@ describe('Daily selected email recovery', () => {
       'No longer eligible',
     );
     await collection.updateOne({ _id: sender._id }, { $set: { blocked: [] } });
-    sinon
-      .stub(mail, 'sendMessagesUnread')
-      .callsFake(
-        (
-          _from: unknown,
-          _to: unknown,
-          _notification: unknown,
-          done: (error?: Error) => void,
-        ) => done(new Error('Fictional failure')),
-      );
+    stubMethod(mail, 'sendMessagesUnread').mockImplementation(
+      (
+        _from: unknown,
+        _to: unknown,
+        _notification: unknown,
+        done: (error?: Error) => void,
+      ) => done(new Error('Fictional failure')),
+    );
     assert.match(
       (await recovery.queueRecovery(day, [key], sender._id))[0].status,
       /Not confirmed queued/,
@@ -287,14 +285,14 @@ describe('Daily selected email recovery', () => {
     const key = 'signup:' + user._id;
     live();
     const claims = mongoose.connection.collection('emailRecovery');
-    const insert = sinon
-      .stub(claims, 'insertOne')
-      .rejects(new Error('Fictional storage outage'));
+    const insert = stubMethod(claims, 'insertOne').mockRejectedValue(
+      new Error('Fictional storage outage'),
+    );
     await assert.rejects(
       recovery.queueRecovery('2026-10-30', [key], user._id),
       /storage outage/,
     );
-    insert.restore();
+    insert.mockRestore();
     await mongoose.connection
       .collection('users')
       .updateOne({ _id: user._id }, { $unset: { emailTemporary: 1 } });
@@ -338,9 +336,9 @@ describe('Daily selected email recovery', () => {
     );
     assert.equal(status, 400);
     live();
-    sinon
-      .stub(mongoose.model('User'), 'findOne')
-      .rejects(new Error('Fictional private failure'));
+    stubMethod(mongoose.model('User'), 'findOne').mockRejectedValue(
+      new Error('Fictional private failure'),
+    );
     const result = await controller.recover(
       {
         user: { _id: actor, roles: ['admin'] },

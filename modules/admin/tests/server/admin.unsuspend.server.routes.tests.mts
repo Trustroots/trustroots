@@ -1,7 +1,8 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { strict as assert } from 'node:assert';
-import sinon from 'sinon';
 import express from '../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import controller from '../../server/controllers/admin.unsuspend.server.controller.mts';
@@ -46,7 +47,7 @@ describe('Administrator unsuspension', () => {
     await utils.signIn(raw[0], agent);
   });
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
   function payload() {
@@ -189,9 +190,11 @@ describe('Administrator unsuspension', () => {
       {},
       { user: { _id: saved[2]._id, roles: ['support-team'] } },
     ]) {
-      const res = { status: sinon.stub().returnsThis(), send: sinon.stub() };
+      const res = { status: vi.fn().mockReturnThis(), send: vi.fn() };
       await controller.unsuspendMember(req, res);
-      sinon.assert.calledWith(res.status, 403);
+      expect(
+        res.status.mock.calls.map(args => args.slice(0, 1)),
+      ).toContainEqual([403]);
     }
   });
 
@@ -207,16 +210,18 @@ describe('Administrator unsuspension', () => {
   });
 
   it('fails closed if audit intent cannot be stored', async () => {
-    sinon
-      .stub(AuditLog.prototype, 'save')
-      .rejects(new Error('audit unavailable'));
+    stubMethod(AuditLog.prototype, 'save').mockRejectedValue(
+      new Error('audit unavailable'),
+    );
     await agent.post(endpoint).send(payload()).expect(500);
     const member = (await User.findById(saved[1]._id).lean())!;
     assert.ok(member.roles.includes('suspended'));
   });
 
   it('keeps durable intent if the member update fails', async () => {
-    sinon.stub(User, 'updateOne').rejects(new Error('update unavailable'));
+    stubMethod(User, 'updateOne').mockRejectedValue(
+      new Error('update unavailable'),
+    );
     await agent.post(endpoint).send(payload()).expect(500);
     const audit = (await AuditLog.findOne({ route: endpoint }).lean())!;
     assert.equal(audit.body.outcome, 'requested');
@@ -225,8 +230,11 @@ describe('Administrator unsuspension', () => {
   });
 
   it('keeps durable intent and gives a refresh error if outcome storage fails', async () => {
-    const save = sinon.stub(AuditLog.prototype, 'save').callThrough();
-    save.onSecondCall().rejects(new Error('outcome unavailable'));
+    const originalSave = AuditLog.prototype.save;
+    const save = vi
+      .spyOn(AuditLog.prototype, 'save')
+      .mockImplementationOnce(originalSave);
+    save.mockRejectedValueOnce(new Error('outcome unavailable'));
     const response = await agent.post(endpoint).send(payload()).expect(500);
     assert.match(response.body.message, /Refresh the member report/);
     const member = (await User.findById(saved[1]._id).lean())!;
@@ -237,7 +245,7 @@ describe('Administrator unsuspension', () => {
   });
 
   it('rejects a stale snapshot, records the conflict and preserves the member', async () => {
-    const update = sinon.stub(User, 'updateOne').resolves({
+    const update = stubMethod(User, 'updateOne').mockResolvedValue({
       acknowledged: true,
       matchedCount: 0,
       modifiedCount: 0,
@@ -245,7 +253,7 @@ describe('Administrator unsuspension', () => {
       upsertedId: null,
     });
     await agent.post(endpoint).send(payload()).expect(409);
-    const query = update.firstCall.args[0] as unknown as {
+    const query = update.mock.calls[0][0] as unknown as {
       roles: string[];
       authVersion: number;
     };

@@ -1,5 +1,6 @@
+import { vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import request from 'supertest';
-import sinon from 'sinon';
 import assert from 'node:assert/strict';
 import express from 'express';
 import config from '../../../../config/config.mts';
@@ -14,19 +15,19 @@ const settings = {
 const route = '/api/admin/email-replies';
 
 describe('admin email reply preview', () => {
-  let fetchStub: import('sinon').SinonStub;
+  let fetchStub: Mock;
   const keys = Object.keys(settings);
   const previous = keys.map(key => process.env[key]);
   const originalHttps = config.https;
 
   beforeEach(() => {
     Object.assign(process.env, settings);
-    fetchStub = sinon.stub(globalThis, 'fetch');
+    fetchStub = stubMethod(globalThis, 'fetch');
   });
 
   afterEach(() => {
     config.https = originalHttps;
-    sinon.restore();
+    vi.restoreAllMocks();
     keys.forEach((key, index) => {
       if (previous[index] === undefined) delete process.env[key];
       else process.env[key] = previous[index];
@@ -46,7 +47,7 @@ describe('admin email reply preview', () => {
   it('checks administrator access before reading the mailbox', async () => {
     await readAs().expect(403);
     await readAs('support-team').expect(403);
-    assert.equal(fetchStub.callCount, 0);
+    assert.equal(fetchStub.mock.calls.length, 0);
   });
 
   it('reports incomplete configuration and hides provider errors', async () => {
@@ -57,8 +58,8 @@ describe('admin email reply preview', () => {
       });
       Object.assign(process.env, settings);
     }
-    assert.equal(fetchStub.callCount, 0);
-    fetchStub.rejects(
+    assert.equal(fetchStub.mock.calls.length, 0);
+    fetchStub.mockRejectedValue(
       new Error(settings.TRUSTROOTS_EMAIL_REPLIES_JMAP_ACCESS_TOKEN),
     );
     await readAs('admin').expect('Cache-Control', 'no-store').expect(503, {
@@ -93,7 +94,7 @@ describe('admin email reply preview', () => {
         'é'.repeat(10_000),
       ];
       const ids = replies.map((_, index) => String(index));
-      fetchStub.onFirstCall().resolves(
+      fetchStub.mockResolvedValueOnce(
         Response.json({
           apiUrl: 'https://mail.example.test/jmap/',
           capabilities: {
@@ -102,12 +103,12 @@ describe('admin email reply preview', () => {
           },
         }),
       );
-      fetchStub.onSecondCall().resolves(
+      fetchStub.mockResolvedValueOnce(
         Response.json({
           methodResponses: [['Email/query', { ids }, 'query']],
         }),
       );
-      fetchStub.onThirdCall().resolves(
+      fetchStub.mockResolvedValueOnce(
         Response.json({
           methodResponses: [
             [
@@ -204,10 +205,10 @@ describe('admin email reply preview', () => {
           'Extracted',
         ],
       );
-      assert.equal(fetchStub.callCount, 3);
+      assert.equal(fetchStub.mock.calls.length, 3);
       assert.deepEqual(
-        fetchStub
-          .getCalls()
+        fetchStub.mock.calls
+          .map(args => ({ args }))
           .slice(1)
           .map(call => JSON.parse(call.args[1].body).methodCalls[0][0]),
         ['Email/query', 'Email/get'],

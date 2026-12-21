@@ -1,8 +1,12 @@
+import { expect, it, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import type { Agenda, Job } from 'agenda';
 import mongoose from 'mongoose';
 import nodemailer from 'nodemailer';
-import sinon from 'sinon';
-import { expect, it, vi } from 'vitest';
 
 import config from '../../../../config/config.mts';
 import createSendEmailJob from '../../../core/server/jobs/send-email.server.job.mts';
@@ -94,14 +98,14 @@ function makeQueue() {
 
 describe('day-11 Experience reply reminders', () => {
   beforeEach(() => {
-    sinon.useFakeTimers({ now, toFake: ['Date'] });
+    vi.useFakeTimers({ now, toFake: ['Date'] });
     sendMail.mockClear();
-    sinon.stub(nodemailer, 'createTransport').returns({
+    stubMethod(nodemailer, 'createTransport').mockReturnValue({
       sendMail,
       close: vi.fn(),
     } as unknown as ReturnType<typeof nodemailer.createTransport>);
   });
-  afterEach(() => sinon.restore());
+  afterEach(() => restoreMocks());
   afterEach(utils.clearDatabase);
 
   it('queues each due record once, excluding earlier, expired, removed and public records', async () => {
@@ -165,7 +169,7 @@ describe('day-11 Experience reply reminders', () => {
   it.each([true, false])(
     'sends the sharing link to the current recipient without feedback (HTTPS %s)',
     async https => {
-      sinon.stub(config, 'https').value(https);
+      overrideProperty(config, 'https', https);
       const { id, authorUsername, recipientEmail } = await experienceAt(11);
       await deliver(String(id));
       expect(sendMail).toHaveBeenCalledTimes(1);
@@ -213,9 +217,9 @@ describe('day-11 Experience reply reminders', () => {
 
   it('fails the job when the renderer does not provide an email', async () => {
     const { id } = await experienceAt(12);
-    sinon
-      .stub(emailService, 'renderEmail')
-      .callsFake((_template, _params, callback) => callback(null));
+    stubMethod(emailService, 'renderEmail').mockImplementation(
+      (_template, _params, callback) => callback(null),
+    );
     await expect(deliver(String(id))).rejects.toThrow(
       'Experience reminder email did not render.',
     );
@@ -255,7 +259,7 @@ describe('day-11 Experience reply reminders', () => {
 
   it('leaves the queue and mail untouched while Experiences are disabled', async () => {
     const { id } = await experienceAt(12);
-    sinon.stub(config.featureFlags, 'reference').value(false);
+    overrideProperty(config.featureFlags, 'reference', false);
     const { agenda, create } = makeQueue();
     await queueExperienceReplyReminders(agenda);
     await deliver(String(id));

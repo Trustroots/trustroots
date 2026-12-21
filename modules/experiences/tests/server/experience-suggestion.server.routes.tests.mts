@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   ContactModel,
   ContactRecord,
@@ -9,7 +10,6 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import should from 'should';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import express from './../../../../config/lib/express.mts';
 import './../../../contacts/server/models/contacts.server.model.mts';
@@ -108,7 +108,7 @@ describe('Experience suggestion', () => {
   it('returns only minimal public identity for an eligible confirmed contact', async () => {
     await utils.signIn(userData[0], agent);
     const { body } = await agent.get('/api/experiences/suggestion').expect(200);
-    body.should.deepEqual({
+    expect(body).toEqual({
       _id: users[2]._id.toString(),
       displayName: users[2].displayName,
       username: users[2].username,
@@ -126,6 +126,6 @@ describe('Experience suggestion', () => {
     }).save();
     await utils.signIn(userData[0], agent);
     const { body } = await agent.get('/api/experiences/suggestion').expect(200);
-    should(body).equal(null);
+    expect(body).toBe(null);
   });
 });

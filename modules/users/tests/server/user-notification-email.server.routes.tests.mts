@@ -1,8 +1,12 @@
+import { vi } from 'vitest';
+import {
+  stubMethod,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import { notificationEmail } from '../../../core/server/services/notification-email-envelope.server.service.mts';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import config from '../../../../config/config.mts';
 import express from '../../../../config/lib/express.mts';
 import { canDeliverNotificationEmail } from '../../server/services/notification-email.server.service.mts';
@@ -55,7 +59,7 @@ describe('Optional email unsubscribe route', function () {
   });
 
   it('uses HTTPS links when the site uses HTTPS', function () {
-    const https = sinon.stub(config, 'https').value(true);
+    const https = overrideProperty(config, 'https', true);
     try {
       const email = notificationEmail(
         { _id: new mongoose.Types.ObjectId(), email: 'member@example.test' },
@@ -63,7 +67,7 @@ describe('Optional email unsubscribe route', function () {
       );
       assert.equal(new URL(email.unsubscribeUrl!).protocol, 'https:');
     } finally {
-      https.restore();
+      https.mockRestore();
     }
   });
 
@@ -269,10 +273,10 @@ describe('Optional email unsubscribe route', function () {
     const app = await express.init(mongoose.connection);
     const user = await createMember('racemember');
     const mail = notificationEmail(user, 'messages', 'immediate');
-    const findById = sinon.spy(User, 'findById');
-    const updateOne = sinon
-      .stub(User, 'updateOne')
-      .resolves({ matchedCount: 0 } as never);
+    const findById = vi.spyOn(User, 'findById');
+    const updateOne = stubMethod(User, 'updateOne').mockResolvedValue({
+      matchedCount: 0,
+    } as never);
     try {
       await canDeliverNotificationEmail(mail.notificationEmail!, user.email);
       const invalid = await request(app)
@@ -280,16 +284,16 @@ describe('Optional email unsubscribe route', function () {
         .expect(400);
       assert.equal(invalid.text, invalidLinkPage);
       assert.deepEqual(
-        findById.getCalls().map(call => call.args[1]),
+        findById.mock.calls.map(args => ({ args })).map(call => call.args[1]),
         ['email messageEmailFrequency hostingReminderEmails', 'email'],
       );
-      assert.deepEqual(updateOne.firstCall.args, [
+      assert.deepEqual(updateOne.mock.calls[0], [
         { _id: String(user._id), email: user.email },
         { $set: { messageEmailFrequency: 'off' } },
       ]);
     } finally {
-      findById.restore();
-      updateOne.restore();
+      findById.mockRestore();
+      updateOne.mockRestore();
       await User.deleteOne({ _id: user._id });
     }
   });

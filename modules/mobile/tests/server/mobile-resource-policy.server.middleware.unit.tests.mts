@@ -1,5 +1,5 @@
+import { expect } from 'vitest';
 import { createRequire } from 'node:module';
-import should from 'should';
 
 const require = createRequire(import.meta.url);
 const resourcePolicy = require('../../server/middleware/mobile-resource-policy.server.middleware.cts');
@@ -14,15 +14,15 @@ describe('Mobile resource policy adapter', function () {
       policyResponse: typeof res,
       next: () => void,
     ) {
-      policyRequest.route.path.should.equal('/api/messages');
-      policyRequest.method.should.equal('GET');
-      policyRequest.user.should.equal(req.user);
-      policyResponse.should.equal(res);
+      expect(policyRequest.route.path).toBe('/api/messages');
+      expect(policyRequest.method).toBe('GET');
+      expect(policyRequest.user).toBe(req.user);
+      expect(policyResponse).toBe(res);
       setImmediate(next);
     }, '/api/messages')(req, res, function (err?: Error) {
-      should.not.exist(err);
-      req.route.should.equal(route);
-      route.path.should.equal('/api/mobile/v0/messages');
+      expect(err).not.to.exist;
+      expect(req.route).toBe(route);
+      expect(route.path).toBe('/api/mobile/v0/messages');
       done();
     });
   });

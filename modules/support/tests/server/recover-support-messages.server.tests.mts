@@ -1,8 +1,9 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import config from '../../../../config/config.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import { MongoClient } from 'mongodb';
-import sinon from 'sinon';
 import * as recoveryJob from '../../server/jobs/recover-support-messages.server.job.mts';
 import agenda from '../../../../config/lib/agenda.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -31,7 +32,7 @@ function recover() {
 
 function stubJobs() {
   const jobs: Array<{ data: Record<string, unknown> }> = [];
-  sinon.stub(agenda, 'create').callsFake(((
+  stubMethod(agenda, 'create').mockImplementation(((
     _name: string,
     data: Record<string, unknown>,
   ) => ({
@@ -81,7 +82,7 @@ describe('Support message recovery job', () => {
   });
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     config.supportInbox.enabled = false;
     await utils.clearDatabase();
   });

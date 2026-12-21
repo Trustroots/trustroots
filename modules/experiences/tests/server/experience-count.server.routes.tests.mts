@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type { ExperienceDataEntry } from '../../../../testutils/common/data.common.testutil.mts';
 import type {
   TestAgent,
@@ -5,7 +6,6 @@ import type {
   UserDocument,
 } from '../../../../testutils/server/model-contracts.mts';
 import mongoose from 'mongoose';
-import should from 'should';
 import request from 'supertest';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import express from './../../../../config/lib/express.mts';
@@ -123,15 +123,15 @@ describe('Read count of experiences received by user', () => {
         .expect(200);
 
       // user2 has received 2 public and 1 non-public experience
-      body.count.should.equal(2);
-      should.not.exist(body.hasPending);
+      expect(body.count).toBe(2);
+      expect(body.hasPending).not.to.exist;
     });
     it('private experiences are included when own profile', async () => {
       const { body } = await agent
         .get(`/api/experiences/count?userTo=${users[0]._id}`)
         .expect(200);
-      body.count.should.equal(5);
-      body.hasPending.should.be.true();
+      expect(body.count).toBe(5);
+      expect(body.hasPending).toBe(true);
     });
     it('does not count removed experiences', async () => {
       await mongoose
@@ -145,17 +145,17 @@ describe('Read count of experiences received by user', () => {
         .get(`/api/experiences/count?userTo=${users[2]._id}`)
         .expect(200);
 
-      body.count.should.equal(1);
+      expect(body.count).toBe(1);
     });
     it('[no params] 400 and error', async () => {
       const { body } = await agent.get('/api/experiences/count').expect(400);
-      body.message.should.equal('Missing or invalid `userTo` request param');
+      expect(body.message).toBe('Missing or invalid `userTo` request param');
     });
     it('[invalid params] 400 and error', async () => {
       const { body } = await agent
         .get('/api/experiences/count?userTo=1')
         .expect(400);
-      body.message.should.equal('Missing or invalid `userTo` request param');
+      expect(body.message).toBe('Missing or invalid `userTo` request param');
     });
   });
 });

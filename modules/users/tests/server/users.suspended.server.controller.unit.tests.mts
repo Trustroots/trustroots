@@ -1,24 +1,21 @@
-import sinon from 'sinon';
-import 'should';
+import { expect, vi } from 'vitest';
 import errorService from './../../../core/server/services/error.server.service.mts';
 import suspendedController from './../../server/controllers/users.suspended.server.controller.mts';
 
 describe('Suspended user controller', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   function respond(path: string, type: string) {
-    const destroy = sinon.spy((callback: () => void) => callback());
+    const destroy = vi.fn((callback: () => void) => callback());
     const res = {
-      status: sinon.stub().returnsThis(),
-      format: sinon.spy((formats: Record<string, () => void>) =>
-        formats[type](),
-      ),
-      redirect: sinon.spy(),
-      json: sinon.spy(),
+      status: vi.fn().mockReturnThis(),
+      format: vi.fn((formats: Record<string, () => void>) => formats[type]()),
+      redirect: vi.fn(),
+      json: vi.fn(),
     };
-    const next = sinon.spy();
+    const next = vi.fn();
     suspendedController.invalidateSuspendedSessions(
       {
         path,
@@ -29,15 +26,15 @@ describe('Suspended user controller', () => {
       res,
       next,
     );
-    destroy.calledOnce.should.be.true();
-    next.called.should.be.false();
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(next).not.toHaveBeenCalled();
     return res;
   }
 
   it('forwards Passport logout errors without destroying the session', () => {
     const error = new Error('logout failed');
-    const destroy = sinon.spy();
-    const next = sinon.spy();
+    const destroy = vi.fn();
+    const next = vi.fn();
     const req = {
       path: '/',
       user: { roles: ['user', 'suspended'] },
@@ -47,57 +44,53 @@ describe('Suspended user controller', () => {
 
     suspendedController.invalidateSuspendedSessions(req, {}, next);
 
-    next.calledOnceWithExactly(error).should.be.true();
-    destroy.called.should.be.false();
+    expect(next).toHaveBeenCalledExactlyOnceWith(error);
+    expect(destroy).not.toHaveBeenCalled();
   });
 
   it('sends a suspended member opening a page to the suspended route', () => {
     const res = respond('/profile/api', 'text/html');
 
-    res.redirect.calledOnceWithExactly('/suspended').should.be.true();
-    res.status.called.should.be.false();
-    res.json.called.should.be.false();
+    expect(res.redirect).toHaveBeenCalledExactlyOnceWith('/suspended');
+    expect(res.status).not.toHaveBeenCalled();
+    expect(res.json).not.toHaveBeenCalled();
   });
 
   for (const path of ['/api', '/api/users/member', '/API/users/member']) {
     it(`answers a suspended member calling ${path} with JSON even if HTML was preferred`, () => {
       const res = respond(path, 'text/html');
 
-      res.status.calledOnceWithExactly(403).should.be.true();
-      res.json
-        .calledOnceWithExactly({
-          message: errorService.getErrorMessageByKey('suspended'),
-        })
-        .should.be.true();
-      res.format.called.should.be.false();
-      res.redirect.called.should.be.false();
+      expect(res.status).toHaveBeenCalledExactlyOnceWith(403);
+      expect(res.json).toHaveBeenCalledExactlyOnceWith({
+        message: errorService.getErrorMessageByKey('suspended'),
+      });
+      expect(res.format).not.toHaveBeenCalled();
+      expect(res.redirect).not.toHaveBeenCalled();
     });
   }
 
   it('keeps JSON available when a non-API request asks for it', () => {
     const res = respond('/apiary', 'application/json');
 
-    res.format.calledOnce.should.be.true();
-    res.status.calledOnceWithExactly(403).should.be.true();
-    res.json
-      .calledOnceWithExactly({
-        message: errorService.getErrorMessageByKey('suspended'),
-      })
-      .should.be.true();
-    res.redirect.called.should.be.false();
+    expect(res.format).toHaveBeenCalledTimes(1);
+    expect(res.status).toHaveBeenCalledExactlyOnceWith(403);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({
+      message: errorService.getErrorMessageByKey('suspended'),
+    });
+    expect(res.redirect).not.toHaveBeenCalled();
   });
 
   it('lets anonymous requests continue', () => {
-    const next = sinon.spy();
+    const next = vi.fn();
 
     suspendedController.invalidateSuspendedSessions({ path: '/' }, {}, next);
 
-    next.calledOnceWithExactly().should.be.true();
+    expect(next).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('lets members who are not suspended continue', () => {
-    const next = sinon.spy();
-    const logout = sinon.spy();
+    const next = vi.fn();
+    const logout = vi.fn();
 
     suspendedController.invalidateSuspendedSessions(
       { path: '/', user: { roles: ['user'] }, logout },
@@ -105,7 +98,7 @@ describe('Suspended user controller', () => {
       next,
     );
 
-    next.calledOnceWithExactly().should.be.true();
-    logout.called.should.be.false();
+    expect(next).toHaveBeenCalledExactlyOnceWith();
+    expect(logout).not.toHaveBeenCalled();
   });
 });

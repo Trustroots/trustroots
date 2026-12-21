@@ -1,7 +1,10 @@
-import should from 'should';
+import { expect, vi } from 'vitest';
+import {
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import config from '../../../../config/config.mts';
 import express from './../../../../config/lib/express.mts';
 import agenda from './../../../../config/lib/agenda.mts';
@@ -154,7 +157,7 @@ describe('Contact CRUD tests', function () {
       .get('/api/contacts/' + user2Id)
       .expect(403)
       .end(function (contactsReadErr, contactsReadRes) {
-        contactsReadRes.body.message.should.equal('Forbidden.');
+        expect(contactsReadRes.body.message).toBe('Forbidden.');
 
         // Call the assertion callback
         return done(contactsReadErr);
@@ -165,7 +168,7 @@ describe('Contact CRUD tests', function () {
       .get('/api/contacts/' + user2Id + '/common')
       .expect(403)
       .end(function (contactSaveErr, contactSaveRes) {
-        contactSaveRes.body.message.should.equal('Forbidden.');
+        expect(contactSaveRes.body.message).toBe('Forbidden.');
 
         // Call the assertion callback
         return done(contactSaveErr);
@@ -194,25 +197,25 @@ describe('Contact CRUD tests', function () {
           (row: { user: { _id: string } }) => row.user._id === String(peer._id),
         )?.metInRealLife;
       }
-      should(await badge(user2, user3)).equal(false);
+      expect(await badge(user2, user3)).toBe(false);
       await relationship.updateOne(pair, { $set: { secondMet: true } });
-      should(await badge(user2, user3)).equal(true);
-      should(await badge(user3, user2)).equal(true);
+      expect(await badge(user2, user3)).toBe(true);
+      expect(await badge(user3, user2)).toBe(true);
       for (const [blocker, blocked] of [
         [user1, user2],
         [user2, user1],
       ]) {
         await blocker.updateOne({ $addToSet: { blocked: blocked._id } });
-        should(await badge(user2, user3)).equal(false);
-        should(await badge(user3, user2)).equal(false);
+        expect(await badge(user2, user3)).toBe(false);
+        expect(await badge(user3, user2)).toBe(false);
         await blocker.updateOne({ $pull: { blocked: blocked._id } });
       }
       await user2.updateOne({ $addToSet: { roles: 'shadowban' } });
-      should(await badge(user2, user3)).equal(false);
-      should(await badge(user3, user2)).equal(undefined);
+      expect(await badge(user2, user3)).toBe(false);
+      expect(await badge(user3, user2)).toBe(undefined);
       await user2.updateOne({ $pull: { roles: 'shadowban' } });
       await user1.updateOne({ $addToSet: { roles: 'shadowban' } });
-      should(await badge(user2, user3)).equal(false);
+      expect(await badge(user2, user3)).toBe(false);
     });
     it('should be able to get a contact by user id', function (done) {
       // Get the contact for User1 -> User2 : Contact1
@@ -223,13 +226,13 @@ describe('Contact CRUD tests', function () {
           // Handle contact by error
           if (contactByErr) return done(contactByErr);
           const contact = contactByRes.body;
-          contact._id.should.equal(contact1Id.toString());
+          expect(contact._id).toBe(contact1Id.toString());
 
           // Connection A: Users 1+2, un-confirmed
-          contact!.confirmed!.should.equal(false);
-          contact.created.should.not.be.empty();
-          contact.userFrom.username.should.equal(user2.username);
-          contact.userTo.username.should.equal(user1.username);
+          expect(contact!.confirmed!).toBe(false);
+          expect(contact.created).not.to.be.empty;
+          expect(contact.userFrom.username).toBe(user2.username);
+          expect(contact.userTo.username).toBe(user1.username);
 
           // Call the assertion callback
           return done();
@@ -250,28 +253,28 @@ describe('Contact CRUD tests', function () {
             contactsGetRes.body[0].user.username === user1.username ? 0 : 1;
 
           // Set assertions
-          contactsGetRes.body[user1Order].user._id.should.equal(
+          expect(contactsGetRes.body[user1Order].user._id).toBe(
             user1._id.toString(),
           );
-          contactsGetRes.body[user1Order].user.username.should.equal(
+          expect(contactsGetRes.body[user1Order].user.username).toBe(
             user1.username,
           );
-          contactsGetRes.body[user1Order].user.avatarSource.should.equal(
+          expect(contactsGetRes.body[user1Order].user.avatarSource).toBe(
             user1.avatarSource,
           );
-          contactsGetRes.body[user1Order].user.emailHash.should.equal(
+          expect(contactsGetRes.body[user1Order].user.emailHash).toBe(
             user1.emailHash,
           );
-          contactsGetRes.body[user1Order].user.displayName.should.equal(
+          expect(contactsGetRes.body[user1Order].user.displayName).toBe(
             user1.displayName,
           );
-          contactsGetRes.body[user1Order].user.avatarUploaded.should.equal(
+          expect(contactsGetRes.body[user1Order].user.avatarUploaded).toBe(
             user1.avatarUploaded,
           );
-          contactsGetRes.body[user1Order].user.emailHash.should.equal(
+          expect(contactsGetRes.body[user1Order].user.emailHash).toBe(
             user1.emailHash,
           );
-          contactsGetRes.body[user1Order].user.should.not.have.property(
+          expect(contactsGetRes.body[user1Order].user).not.toHaveProperty(
             'additionalProvidersData',
           );
 
@@ -289,7 +292,7 @@ describe('Contact CRUD tests', function () {
           if (contactsGetErr) return done(contactsGetErr);
 
           // Set assertions
-          contactsGetRes.body.length.should.equal(2);
+          expect(contactsGetRes.body.length).toBe(2);
 
           // MongoDb returns these in random order as the query isn't sorted
           // figure out order here
@@ -301,28 +304,28 @@ describe('Contact CRUD tests', function () {
           }
 
           // Connection B: Users 2+3, confirmed
-          contactsGetRes.body[connectionA].confirmed.should.equal(true);
-          contactsGetRes.body[connectionA].created.should.not.be.empty();
-          contactsGetRes.body[connectionA].user.username.should.equal(
+          expect(contactsGetRes.body[connectionA].confirmed).toBe(true);
+          expect(contactsGetRes.body[connectionA].created).not.to.be.empty;
+          expect(contactsGetRes.body[connectionA].user.username).toBe(
             user2.username,
           );
-          contactsGetRes.body[connectionA].userFrom.should.equal(
+          expect(contactsGetRes.body[connectionA].userFrom).toBe(
             user2Id.toString(),
           );
-          contactsGetRes.body[connectionA].userTo.should.equal(
+          expect(contactsGetRes.body[connectionA].userTo).toBe(
             user3Id.toString(),
           );
 
           // Connection C: Users 1+3, confirmed
-          contactsGetRes.body[connectionB].confirmed.should.equal(true);
-          contactsGetRes.body[connectionB].created.should.not.be.empty();
-          contactsGetRes.body[connectionB].user.username.should.equal(
+          expect(contactsGetRes.body[connectionB].confirmed).toBe(true);
+          expect(contactsGetRes.body[connectionB].created).not.to.be.empty;
+          expect(contactsGetRes.body[connectionB].user.username).toBe(
             user1.username,
           );
-          contactsGetRes.body[connectionB].userFrom.should.equal(
+          expect(contactsGetRes.body[connectionB].userFrom).toBe(
             user1Id.toString(),
           );
-          contactsGetRes.body[connectionB].userTo.should.equal(
+          expect(contactsGetRes.body[connectionB].userTo).toBe(
             user3Id.toString(),
           );
 
@@ -356,7 +359,7 @@ describe('Contact CRUD tests', function () {
             if (contactsGetErr) return done(contactsGetErr);
 
             // Set assertions
-            contactsGetRes.body.length.should.equal(2);
+            expect(contactsGetRes.body.length).toBe(2);
 
             // MongoDb returns these in random order as the query isn't sorted
             // figure out order here
@@ -368,32 +371,32 @@ describe('Contact CRUD tests', function () {
             }
 
             // Connection A: Users 1+2, un-confirmed
-            contactsGetRes.body[connectionA].confirmed.should.equal(false);
-            contactsGetRes.body[connectionA].created.should.not.be.empty();
-            contactsGetRes.body[connectionA].user.username.should.equal(
+            expect(contactsGetRes.body[connectionA].confirmed).toBe(false);
+            expect(contactsGetRes.body[connectionA].created).not.to.be.empty;
+            expect(contactsGetRes.body[connectionA].user.username).toBe(
               user2.username,
             );
-            contactsGetRes.body[connectionA].userFrom.should.equal(
+            expect(contactsGetRes.body[connectionA].userFrom).toBe(
               user2Id.toString(),
             );
-            contactsGetRes.body[connectionA].userTo.should.equal(
+            expect(contactsGetRes.body[connectionA].userTo).toBe(
               user1Id.toString(),
             );
 
             // Connection C: Users 1+3, confirmed
-            contactsGetRes.body[connectionB].confirmed.should.equal(true);
-            contactsGetRes.body[connectionB].created.should.not.be.empty();
-            contactsGetRes.body[connectionB].user.username.should.equal(
+            expect(contactsGetRes.body[connectionB].confirmed).toBe(true);
+            expect(contactsGetRes.body[connectionB].created).not.to.be.empty;
+            expect(contactsGetRes.body[connectionB].user.username).toBe(
               user3.username,
             );
-            contactsGetRes.body[connectionB].userFrom.should.equal(
+            expect(contactsGetRes.body[connectionB].userFrom).toBe(
               user1Id.toString(),
             );
-            contactsGetRes.body[connectionB].userTo.should.equal(
+            expect(contactsGetRes.body[connectionB].userTo).toBe(
               user3Id.toString(),
             );
-            contactsGetRes.body[connectionB].metInRealLife.should.equal(true);
-            contactsGetRes.body[connectionA].metInRealLife.should.equal(false);
+            expect(contactsGetRes.body[connectionB].metInRealLife).toBe(true);
+            expect(contactsGetRes.body[connectionA].metInRealLife).toBe(false);
 
             // Call the assertion callback
             return done();
@@ -410,10 +413,10 @@ describe('Contact CRUD tests', function () {
           if (contactsGetErr) return done(contactsGetErr);
 
           // Set assertions
-          contactsGetRes.body.length.should.equal(1);
-          contactsGetRes.body[0].userFrom.should.equal(user1Id.toString());
-          contactsGetRes.body[0].userTo.should.equal(user3Id.toString());
-          contactsGetRes.body[0].user._id.should.equal(user3Id.toString());
+          expect(contactsGetRes.body.length).toBe(1);
+          expect(contactsGetRes.body[0].userFrom).toBe(user1Id.toString());
+          expect(contactsGetRes.body[0].userTo).toBe(user3Id.toString());
+          expect(contactsGetRes.body[0].user._id).toBe(user3Id.toString());
 
           // Call the assertion callback
           return done();
@@ -429,10 +432,10 @@ describe('Contact CRUD tests', function () {
           if (contactsGetErr) return done(contactsGetErr);
 
           // Set assertions
-          contactsGetRes.body.length.should.equal(1);
-          contactsGetRes.body[0].userFrom.should.equal(user2Id.toString());
-          contactsGetRes.body[0].userTo.should.equal(user3Id.toString());
-          contactsGetRes.body[0].user._id.should.equal(user3Id.toString());
+          expect(contactsGetRes.body.length).toBe(1);
+          expect(contactsGetRes.body[0].userFrom).toBe(user2Id.toString());
+          expect(contactsGetRes.body[0].userTo).toBe(user3Id.toString());
+          expect(contactsGetRes.body[0].user._id).toBe(user3Id.toString());
 
           // Call the assertion callback
           return done();
@@ -449,14 +452,14 @@ describe('Contact CRUD tests', function () {
         .end(function (contactAddErr, contactAddRes) {
           // Handle contact add error
           if (contactAddErr) return done(contactAddErr);
-          contactAddRes.body.message.should.equal(
+          expect(contactAddRes.body.message).toBe(
             'An email was sent to your contact.',
           );
 
           // Jobs contains sent "confirm contact" email
-          jobs.length.should.equal(1);
-          jobs[0].data.subject.should.equal('Confirm contact');
-          jobs[0].data.to.address.should.equal(user4.email);
+          expect(jobs.length).toBe(1);
+          expect(jobs[0].data.subject).toBe('Confirm contact');
+          expect(jobs[0].data.to.address).toBe(user4.email);
 
           // Get the contact for User4 that we just created
           agent
@@ -468,11 +471,11 @@ describe('Contact CRUD tests', function () {
               const contact = contactByRes.body;
 
               // User4 should be an unconfirmed contact now
-              should.exist(contact);
-              contact!.confirmed!.should.equal(false);
-              contact.created.should.not.be.empty();
-              contact.userFrom.username.should.equal(user1.username);
-              contact.userTo.username.should.equal(user4.username);
+              expect(contact).to.exist;
+              expect(contact!.confirmed!).toBe(false);
+              expect(contact.created).not.to.be.empty;
+              expect(contact.userFrom.username).toBe(user1.username);
+              expect(contact.userTo.username).toBe(user4.username);
 
               // Call the assertion callback
               return done();
@@ -503,11 +506,11 @@ describe('Contact CRUD tests', function () {
           // Handle contact confirm error
           if (contactConfirmErr) return done(contactConfirmErr);
           const confirmedContact = contactConfirmRes.body;
-          should.exist(confirmedContact);
-          confirmedContact.confirmed.should.equal(true);
-          confirmedContact.created.should.not.be.empty();
-          confirmedContact.userFrom.username.should.equal(user2.username);
-          confirmedContact.userTo.username.should.equal(user1.username);
+          expect(confirmedContact).to.exist;
+          expect(confirmedContact.confirmed).toBe(true);
+          expect(confirmedContact.created).not.to.be.empty;
+          expect(confirmedContact.userFrom.username).toBe(user2.username);
+          expect(confirmedContact.userTo.username).toBe(user1.username);
 
           // Call the assertion callback
           return done();
@@ -529,7 +532,7 @@ describe('Contact CRUD tests', function () {
             .end(function (contactByErr, contactByRes) {
               // Handle contact by error
               if (contactByErr) return done(contactByErr);
-              contactByRes.body.message.should.equal('Not found.');
+              expect(contactByRes.body.message).toBe('Not found.');
 
               // Call the assertion callback
               return done();
@@ -561,7 +564,7 @@ describe('Contact CRUD tests', function () {
           .end(function (contactAddErr, contactAddRes) {
             // Handle contact add error
             if (contactAddErr) return done(contactAddErr);
-            contactAddRes.body.message.should.equal(
+            expect(contactAddRes.body.message).toBe(
               errorService.getErrorMessageByKey('default'),
             );
 
@@ -580,10 +583,10 @@ describe('Contact CRUD tests', function () {
       .post('/api/auth/signin')
       .send({ username: user4.username, password: credentials.password })
       .expect(200);
-    const sandbox = sinon.createSandbox();
+
     try {
-      sandbox.useFakeTimers({ now: Date.now() + 60_000, toFake: ['Date'] });
-      sandbox.stub(config.targetedRequestLimits, 'contactRequest').value({
+      vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ['Date'] });
+      overrideProperty(config.targetedRequestLimits, 'contactRequest', {
         windowMs: 3_600_000,
         ipLimit: 0,
         identityLimit: 1,
@@ -599,12 +602,11 @@ describe('Contact CRUD tests', function () {
         .send({ friendUserId: user2Id })
         .expect('Retry-After', /^[1-9]\d*$/)
         .expect(429);
-      should.not.exist(
-        await Contact.exists({ userFrom: user4Id, userTo: user2Id }),
-      );
-      jobs.length.should.equal(sent);
+      expect(await Contact.exists({ userFrom: user4Id, userTo: user2Id })).not
+        .to.exist;
+      expect(jobs.length).toBe(sent);
     } finally {
-      sandbox.restore();
+      restoreMocks();
     }
   });
 
@@ -627,9 +629,9 @@ describe('Contact CRUD tests', function () {
       .expect(404);
 
     const contact = await Contact.findById(contact1Id).exec();
-    should.exist(contact);
-    contact!.confirmed!.should.equal(false);
-    contact!.userFrom.toString().should.equal(user2Id.toString());
-    contact!.userTo.toString().should.equal(user1Id.toString());
+    expect(contact).to.exist;
+    expect(contact!.confirmed!).toBe(false);
+    expect(contact!.userFrom.toString()).toBe(user2Id.toString());
+    expect(contact!.userTo.toString()).toBe(user1Id.toString());
   });
 });

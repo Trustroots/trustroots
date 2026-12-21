@@ -1,10 +1,10 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import { hashIpAddress } from '../../../core/server/services/ip-hash.server.service.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import winston from 'winston';
 import adminAuditLog from './../../server/controllers/admin.audit-log.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 import mockModule from '../../../../testutils/server/mock-module.mts';
 /**
  * Unit tests for the admin audit log controller.
@@ -111,20 +111,20 @@ function stubFind(execute: () => Promise<AuditLogRecord[] | null>): void {
     },
     exec: execute,
   };
-  sinon
-    .stub(AuditLog, 'find')
-    .returns(query as unknown as ReturnType<typeof AuditLog.find>);
+  stubMethod(AuditLog, 'find').mockReturnValue(
+    query as unknown as ReturnType<typeof AuditLog.find>,
+  );
 }
 
 describe('Admin audit log controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
   it('records only allowlisted thread ids for Support and everything for admins', async () => {
     const saved: Array<{ route: string; body: Record<string, unknown> }> = [];
-    sinon.stub(AuditLog.prototype, 'save').callsFake(function (
+    stubMethod(AuditLog.prototype, 'save').mockImplementation(function (
       this: InstanceType<AuditLogModel>,
     ) {
       saved.push({ route: this.route, body: this.body });
@@ -180,7 +180,7 @@ describe('Admin audit log controller unit tests', () => {
       },
     );
 
-    saved.should.deepEqual([
+    expect(saved).toEqual([
       { route: '/api/admin/threads', body: { userId: a, note: 'kept' } },
       { route: '/api/admin/threads', body: { userId: a } },
       { route: '/api/admin/messages', body: { user1: a, user2: b } },
@@ -191,10 +191,12 @@ describe('Admin audit log controller unit tests', () => {
   });
 
   it('blocks Support thread reads when the audit write fails', async () => {
-    sinon.stub(AuditLog.prototype, 'save').rejects(new Error('save failed'));
-    const logged = sinon.stub(winston, 'log');
+    stubMethod(AuditLog.prototype, 'save').mockRejectedValue(
+      new Error('save failed'),
+    );
+    const logged = stubMethod(winston, 'log');
     const res = mockResponse();
-    const next = sinon.spy();
+    const next = vi.fn();
     adminAuditLog.recordThreadInspection(
       {
         body: { user1: new mongoose.Types.ObjectId().toString() },
@@ -209,13 +211,13 @@ describe('Admin audit log controller unit tests', () => {
       next,
     );
     const response = await res.waitForResponse();
-    response.statusCode.should.equal(500);
-    should(response.body).deepEqual({
+    expect(response.statusCode).toBe(500);
+    expect(response.body).toEqual({
       message: 'Unable to record thread access.',
     });
-    next.called.should.be.false();
-    const [level, message, meta] = logged.lastCall.args as unknown[];
-    should([level, message, Object.keys(meta as object)]).deepEqual([
+    expect(next).not.toHaveBeenCalled();
+    const [level, message, meta] = logged.mock.calls.at(-1)! as unknown[];
+    expect([level, message, Object.keys(meta as object)]).toEqual([
       'error',
       'Failed storing thread inspection audit entry.',
       ['error'],
@@ -256,14 +258,14 @@ describe('Admin audit log controller unit tests', () => {
         });
       });
 
-      nextCalled.should.equal(true);
+      expect(nextCalled).toBe(true);
 
       const items = await AuditLog.find({ user: user._id }).exec();
-      items.length.should.equal(1);
-      should(items[0].body).deepEqual({ action: 'search' });
-      should(items[0].query).deepEqual({ q: 'foo' });
-      should(items[0].toObject()).not.have.property('ip');
-      items[0].ipHash.should.equal(hashIpAddress('127.0.0.1'));
+      expect(items.length).toBe(1);
+      expect(items[0].body).toEqual({ action: 'search' });
+      expect(items[0].query).toEqual({ q: 'foo' });
+      expect(items[0].toObject()).not.toHaveProperty('ip');
+      expect(items[0].ipHash).toBe(hashIpAddress('127.0.0.1'));
     });
 
     it('prefers the Passenger client address over X-Forwarded-For', async () => {
@@ -298,14 +300,16 @@ describe('Admin audit log controller unit tests', () => {
         });
       });
 
-      nextCalled.should.equal(true);
+      expect(nextCalled).toBe(true);
       const items = await AuditLog.find({ user: user._id }).exec();
-      items[0].ipHash.should.equal(hashIpAddress('10.0.0.1'));
+      expect(items[0].ipHash).toBe(hashIpAddress('10.0.0.1'));
     });
 
     it('still calls next when saving the audit log fails', async () => {
       const [user] = await utils.saveUsers(utils.generateUsers(1));
-      sinon.stub(AuditLog.prototype, 'save').rejects(new Error('save failed'));
+      stubMethod(AuditLog.prototype, 'save').mockRejectedValue(
+        new Error('save failed'),
+      );
       let nextCalled = false;
 
       await new Promise<void>(resolve => {
@@ -327,7 +331,7 @@ describe('Admin audit log controller unit tests', () => {
         );
       });
 
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
   });
 
@@ -344,9 +348,9 @@ describe('Admin audit log controller unit tests', () => {
       const res = mockResponse();
       await adminAuditLog.list({}, res);
       const result = JSON.stringify(res.body);
-      result.should.containEql('search');
-      result.should.not.containEql('203.0.113.');
-      result.should.not.containEql('ipAddress');
+      expect(result).toContain('search');
+      expect(result).not.toContain('203.0.113.');
+      expect(result).not.toContain('ipAddress');
     });
 
     it('returns stored audit log entries', async () => {
@@ -364,8 +368,8 @@ describe('Admin audit log controller unit tests', () => {
       await res.waitForResponse();
 
       const entries = auditLogItems(res.body);
-      entries.length.should.equal(1);
-      entries[0].user.username.should.equal(user.username);
+      expect(entries.length).toBe(1);
+      expect(entries[0].user.username).toBe(user.username);
     });
 
     it('returns an empty array when audit log lookup returns null', async () => {
@@ -375,7 +379,7 @@ describe('Admin audit log controller unit tests', () => {
       adminAuditLog.list({}, res);
       await res.waitForResponse();
 
-      should(res.body).eql([]);
+      expect(res.body).toEqual([]);
     });
 
     it('returns 400 when audit log lookup fails', async () => {
@@ -386,7 +390,7 @@ describe('Admin audit log controller unit tests', () => {
       const res = mockResponse();
       adminAuditLog.list({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -412,7 +416,7 @@ describe('Admin audit log controller unit tests', () => {
         },
       );
       const error = new Error('save failed');
-      sinon.stub(AuditLog.prototype, 'save').rejects(error);
+      stubMethod(AuditLog.prototype, 'save').mockRejectedValue(error);
 
       await new Promise<void>(resolve => {
         controller.record(
@@ -430,7 +434,7 @@ describe('Admin audit log controller unit tests', () => {
         );
       });
 
-      should(logged).deepEqual([
+      expect(logged).toEqual([
         {
           level: 'error',
           message: 'Failed storing audit log item to the DB. #fi2fb2',
@@ -443,8 +447,8 @@ describe('Admin audit log controller unit tests', () => {
       for (const query of [{ team: null }, { team: 'unknown' }]) {
         const res = mockResponse();
         await adminAuditLog.list({ query: query as { team?: unknown } }, res);
-        res.statusCode.should.equal(400);
-        should(res.body).deepEqual({ message: 'Invalid audit log filters.' });
+        expect(res.statusCode).toBe(400);
+        expect(res.body).toEqual({ message: 'Invalid audit log filters.' });
       }
     });
 
@@ -461,10 +465,10 @@ describe('Admin audit log controller unit tests', () => {
       const res = mockResponse();
       await adminAuditLog.list({ query: { team: 'support-team' } }, res);
 
-      res.statusCode.should.equal(200);
-      (res.body as Array<{ route: string }>)
-        .map(item => item.route)
-        .should.deepEqual(['/a']);
+      expect(res.statusCode).toBe(200);
+      expect(
+        (res.body as Array<{ route: string }>).map(item => item.route),
+      ).toEqual(['/a']);
     });
 
     it('lists entries of deleted actors without filters, newest id first on equal dates', async () => {
@@ -486,11 +490,13 @@ describe('Admin audit log controller unit tests', () => {
         route: string;
         user: unknown;
       }>;
-      items
-        .map(item => item.route)
-        .should.deepEqual(['/third', '/second', '/first']);
-      should(items[1].user).be.null();
-      should(items[0].user).deepEqual({
+      expect(items.map(item => item.route)).toEqual([
+        '/third',
+        '/second',
+        '/first',
+      ]);
+      expect(items[1].user).toBeNull();
+      expect(items[0].user).toEqual({
         _id: user._id.toString(),
         displayName: user.displayName,
         roles: ['user'],
@@ -504,16 +510,18 @@ describe('Admin audit log controller unit tests', () => {
       });
       const listRes = mockResponse();
       await adminAuditLog.list({}, listRes);
-      should(listRes.body).deepEqual({
+      expect(listRes.body).toEqual({
         message:
           'Snap! Something went wrong. If this keeps happening, please contact us.',
       });
 
-      sinon.stub(AuditLog, 'distinct').rejects(new Error('distinct failed'));
+      stubMethod(AuditLog, 'distinct').mockRejectedValue(
+        new Error('distinct failed'),
+      );
       const actorsRes = mockResponse();
       await adminAuditLog.actors({}, actorsRes);
-      actorsRes.statusCode.should.equal(400);
-      should(actorsRes.body).deepEqual({
+      expect(actorsRes.statusCode).toBe(400);
+      expect(actorsRes.body).toEqual({
         message:
           'Snap! Something went wrong. If this keeps happening, please contact us.',
       });

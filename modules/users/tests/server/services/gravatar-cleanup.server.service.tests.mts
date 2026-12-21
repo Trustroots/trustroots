@@ -1,5 +1,9 @@
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+} from '../../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import mockModule from '../../../../../testutils/server/mock-module.mts';
 import { setImmediate as drain } from 'node:timers/promises';
 import assert from 'node:assert/strict';
@@ -21,32 +25,34 @@ function member() {
 }
 
 describe('Background Gravatar cleanup', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => restoreMocks());
 
   it('checks only well-formed hashes and spaces requests apart', async () => {
-    sinon.useFakeTimers({ now: 1_000_000, toFake: ['Date'] });
-    const wait = sinon.stub().resolves();
+    vi.useFakeTimers({ now: 1_000_000, toFake: ['Date'] });
+    const wait = vi.fn().mockResolvedValue(undefined);
     const { checkGravatarPhoto } = await mockModule<Cleanup>(servicePath, {
       'node:timers/promises': { setTimeout: wait },
     });
-    const upstream = sinon
-      .stub(globalThis, 'fetch')
-      .resolves(new Response(null, { status: 404 }));
+    const upstream = stubMethod(globalThis, 'fetch').mockResolvedValue(
+      new Response(null, { status: 404 }),
+    );
     for (const hash of ['x' + 'a'.repeat(32), 'a'.repeat(32) + 'x']) {
       assert.equal(await checkGravatarPhoto(hash), 'inconclusive');
     }
-    sinon.assert.notCalled(upstream);
+    expect(upstream).not.toHaveBeenCalled();
     assert.equal(await checkGravatarPhoto('a'.repeat(64)), 'unavailable');
-    sinon.assert.notCalled(wait);
+    expect(wait).not.toHaveBeenCalled();
     assert.equal(await checkGravatarPhoto('b'.repeat(32)), 'unavailable');
-    sinon.assert.calledOnceWithExactly(wait, 250);
+    expect(wait).toHaveBeenCalledExactlyOnceWith(250);
   });
 
   it('trusts only a 404 or an image from Gravatar', async () => {
     const { checkGravatarPhoto } = await mockModule<Cleanup>(servicePath, {
-      'node:timers/promises': { setTimeout: sinon.stub().resolves() },
+      'node:timers/promises': {
+        setTimeout: vi.fn().mockResolvedValue(undefined),
+      },
     });
-    const upstream = sinon.stub(globalThis, 'fetch');
+    const upstream = stubMethod(globalThis, 'fetch');
     const image = { 'content-type': 'image/png' };
     const cases: [() => Promise<Response>, string][] = [
       [async () => new Response(null, { status: 404 }), 'unavailable'],
@@ -64,10 +70,10 @@ describe('Background Gravatar cleanup', () => {
       [() => Promise.reject(new Error('offline')), 'inconclusive'],
     ];
     for (const [respond, expected] of cases) {
-      upstream.callsFake(respond);
+      upstream.mockImplementation(respond);
       assert.equal(await checkGravatarPhoto('a'.repeat(32)), expected);
     }
-    const [url, options] = upstream.firstCall.args;
+    const [url, options] = upstream.mock.calls[0];
     assert.equal(
       url,
       `https://gravatar.com/avatar/${'a'.repeat(32)}?s=32&d=404`,
@@ -76,7 +82,7 @@ describe('Background Gravatar cleanup', () => {
     assert.equal(options?.redirect, 'error');
     assert.ok(options?.signal instanceof AbortSignal);
     assert.equal(await checkGravatarPhoto(['a'.repeat(32)]), 'inconclusive');
-    assert.equal(upstream.callCount, cases.length);
+    assert.equal(upstream.mock.calls.length, cases.length);
   });
 
   it('retires only the unchanged Gravatar it checked', async () => {
@@ -114,49 +120,53 @@ describe('Background Gravatar cleanup', () => {
       servicePath,
       {},
     );
-    const upstream = sinon.stub(globalThis, 'fetch');
+    const upstream = stubMethod(globalThis, 'fetch');
     queueProfileGravatarCheck({ ...member(), avatarSource: 'local' });
     await drain();
-    sinon.assert.notCalled(upstream);
+    expect(upstream).not.toHaveBeenCalled();
   });
 
   it('rechecks a profile once its hour-long cooldown ends', async () => {
-    const clock = sinon.useFakeTimers({ now: 1_000_000, toFake: ['Date'] });
+    const clock = vi.useFakeTimers({ now: 1_000_000, toFake: ['Date'] });
     const { queueProfileGravatarCheck } = await mockModule<Cleanup>(
       servicePath,
       {
-        'node:timers/promises': { setTimeout: sinon.stub().resolves() },
+        'node:timers/promises': {
+          setTimeout: vi.fn().mockResolvedValue(undefined),
+        },
       },
     );
-    const upstream = sinon
-      .stub(globalThis, 'fetch')
-      .resolves(new Response(null, { status: 503 }));
+    const upstream = stubMethod(globalThis, 'fetch').mockResolvedValue(
+      new Response(null, { status: 503 }),
+    );
     const profile = member();
     queueProfileGravatarCheck(profile);
     await drain();
-    clock.tick(60 * 60 * 1000 - 1);
+    clock.advanceTimersByTime(60 * 60 * 1000 - 1);
     queueProfileGravatarCheck(profile);
     await drain();
-    sinon.assert.calledOnce(upstream);
-    clock.tick(1);
+    expect(upstream).toHaveBeenCalledTimes(1);
+    clock.advanceTimersByTime(1);
     queueProfileGravatarCheck(profile);
     await drain();
-    sinon.assert.calledTwice(upstream);
+    expect(upstream).toHaveBeenCalledTimes(2);
   });
 
   it('bounds pending work and skips repeat checks during the cooldown', async () => {
     const { queueProfileGravatarCheck } = await mockModule<Cleanup>(
       servicePath,
       {
-        'node:timers/promises': { setTimeout: sinon.stub().resolves() },
+        'node:timers/promises': {
+          setTimeout: vi.fn().mockResolvedValue(undefined),
+        },
       },
     );
-    const update = sinon.spy(User, 'updateOne');
-    const upstream = sinon
-      .stub(globalThis, 'fetch')
-      .resolves(new Response(null, { status: 503 }));
+    const update = vi.spyOn(User, 'updateOne');
+    const upstream = stubMethod(globalThis, 'fetch').mockResolvedValue(
+      new Response(null, { status: 503 }),
+    );
     let finishFirst!: (response: Response) => void;
-    upstream.onFirstCall().returns(
+    upstream.mockReturnValueOnce(
       new Promise<Response>(resolve => {
         finishFirst = resolve;
       }),
@@ -169,29 +179,29 @@ describe('Background Gravatar cleanup', () => {
     queueProfileGravatarCheck(first);
     for (let i = 0; i < 50; i++) queueProfileGravatarCheck(member());
     await drain();
-    sinon.assert.calledOnce(upstream);
+    expect(upstream).toHaveBeenCalledTimes(1);
     finishFirst(new Response(null, { status: 503 }));
     await drain();
-    assert.equal(upstream.callCount, 50);
+    assert.equal(upstream.mock.calls.length, 50);
     queueProfileGravatarCheck(first);
     await drain();
-    assert.equal(upstream.callCount, 50);
-    sinon.assert.notCalled(update);
+    assert.equal(upstream.mock.calls.length, 50);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('evicts the least recently checked cooldown entry as the cache fills', async () => {
-    const clock = sinon.useFakeTimers({ now: 1_000_000, toFake: ['Date'] });
+    const clock = vi.useFakeTimers({ now: 1_000_000, toFake: ['Date'] });
     const { queueProfileGravatarCheck } = await mockModule<Cleanup>(
       servicePath,
       {
-        'node:timers/promises': { setTimeout: sinon.stub().resolves() },
+        'node:timers/promises': {
+          setTimeout: vi.fn().mockResolvedValue(undefined),
+        },
       },
     );
-    const upstream = sinon
-      .stub(globalThis, 'fetch')
-      .resolves(
-        new Response(null, { headers: { 'content-type': 'image/png' } }),
-      );
+    const upstream = stubMethod(globalThis, 'fetch').mockResolvedValue(
+      new Response(null, { headers: { 'content-type': 'image/png' } }),
+    );
     const members = Array.from({ length: 2049 }, member);
     const queue = async (batch: typeof members) => {
       for (let i = 0; i < batch.length; i += 50) {
@@ -200,37 +210,39 @@ describe('Background Gravatar cleanup', () => {
       }
     };
     await queue(members.slice(0, 1));
-    clock.tick(60 * 60 * 1000);
+    clock.advanceTimersByTime(60 * 60 * 1000);
     await queue([...members.slice(1, 2048), members[0], members[2048]]);
-    assert.equal(upstream.callCount, 2050);
+    assert.equal(upstream.mock.calls.length, 2050);
     await queue([members[0], members[2], members[2048]]);
-    assert.equal(upstream.callCount, 2050);
+    assert.equal(upstream.mock.calls.length, 2050);
     await queue([members[1]]);
-    assert.equal(upstream.callCount, 2051);
+    assert.equal(upstream.mock.calls.length, 2051);
   });
 
   it('continues after a failed update without logging account details', async () => {
-    const log = sinon.stub();
+    const log = vi.fn();
     const { queueProfileGravatarCheck } = await mockModule<Cleanup>(
       servicePath,
       {
         '@trustroots/logger': log,
-        'node:timers/promises': { setTimeout: sinon.stub().resolves() },
+        'node:timers/promises': {
+          setTimeout: vi.fn().mockResolvedValue(undefined),
+        },
       },
     );
-    const upstream = sinon
-      .stub(globalThis, 'fetch')
-      .resolves(new Response(null, { status: 404 }));
-    const update = sinon
-      .stub(User, 'updateOne')
-      .throws(new Error('write failed'));
+    const upstream = stubMethod(globalThis, 'fetch').mockResolvedValue(
+      new Response(null, { status: 404 }),
+    );
+    const update = stubMethod(User, 'updateOne').mockThrow(
+      new Error('write failed'),
+    );
     queueProfileGravatarCheck(member());
     queueProfileGravatarCheck(member());
     await drain();
-    sinon.assert.calledTwice(upstream);
-    sinon.assert.calledTwice(update);
+    expect(upstream).toHaveBeenCalledTimes(2);
+    expect(update).toHaveBeenCalledTimes(2);
     assert.deepEqual(
-      log.args,
+      log.mock.calls,
       Array.from({ length: 2 }, () => [
         'error',
         'Could not update a profile with a missing Gravatar image.',

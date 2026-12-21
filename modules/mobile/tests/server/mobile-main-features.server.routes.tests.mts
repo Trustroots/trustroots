@@ -1,6 +1,6 @@
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import should from 'should';
 import express from '../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 
@@ -51,8 +51,8 @@ describe('Mobile aliases for existing member features', function () {
       `/api/mobile/v0/members/${users[1]._id}`,
     ).expect(200);
 
-    response.body._id.should.equal(users[1]._id.toString());
-    should.not.exist(response.headers['set-cookie']);
+    expect(response.body._id).toBe(users[1]._id.toString());
+    expect(response.headers['set-cookie']).not.to.exist;
   });
 
   it('loads and removes a contact through bearer aliases', async function () {
@@ -66,13 +66,13 @@ describe('Mobile aliases for existing member features', function () {
       'get',
       `/api/mobile/v0/contact-by/${users[1]._id}`,
     ).expect(200);
-    loaded.body._id.should.equal(contact._id.toString());
+    expect(loaded.body._id).toBe(contact._id.toString());
 
     await mobileRequest(
       'delete',
       `/api/mobile/v0/contact/${contact._id}`,
     ).expect(200);
-    should.not.exist(await Contact.findById(contact._id));
+    expect(await Contact.findById(contact._id)).not.to.exist;
   });
 
   it('returns unified push configuration without a browser session', async function () {
@@ -81,8 +81,8 @@ describe('Mobile aliases for existing member features', function () {
       '/api/mobile/v0/users/unified-push',
     ).expect(200);
 
-    response.body.should.have.property('enabled');
-    should.not.exist(response.headers['set-cookie']);
+    expect(response.body).toHaveProperty('enabled');
+    expect(response.headers['set-cookie']).not.to.exist;
   });
 
   it('accepts a test alert request through bearer authentication', async function () {
@@ -133,11 +133,11 @@ describe('Mobile aliases for existing member features', function () {
     const response = await mobileRequest('get', path)
       .expect('Cache-Control', 'private, no-store')
       .expect(200);
-    should.not.exist(response.headers['set-cookie']);
-    response.body.recent[0].username.should.equal(host.username);
-    response.body.recent[0].activity.should.equal('today');
-    should.not.exist(response.body.recent[0].seen);
-    response.body.hosts.should.deepEqual([
+    expect(response.headers['set-cookie']).not.to.exist;
+    expect(response.body.recent[0].username).toBe(host.username);
+    expect(response.body.recent[0].activity).toBe('today');
+    expect(response.body.recent[0].seen).not.to.exist;
+    expect(response.body.hosts).toEqual([
       {
         _id: host._id.toString(),
         username: host.username,
@@ -145,7 +145,7 @@ describe('Mobile aliases for existing member features', function () {
         location: hostPin,
       },
     ]);
-    response.body.meetings.should.deepEqual([
+    expect(response.body.meetings).toEqual([
       {
         _id: meeting._id.toString(),
         username: meeting.username,
@@ -168,13 +168,14 @@ describe('Mobile aliases for existing member features', function () {
       'get',
       `/api/mobile/v0/circles/${tribe.slug}`,
     ).expect(200);
-    circle.body.slug.should.equal(tribe.slug);
+    expect(circle.body.slug).toBe(tribe.slug);
 
     const members = await mobileRequest(
       'get',
       `/api/mobile/v0/circles/${tribe.slug}/members`,
     ).expect(200);
-    members.body.should.have.properties('contacts', 'recommenders', 'active');
+    for (const key of ['contacts', 'recommenders', 'active'])
+      expect(members.body).toHaveProperty(key);
   });
 
   it('creates and updates an offer through bearer aliases', async function () {
@@ -188,12 +189,12 @@ describe('Mobile aliases for existing member features', function () {
       .expect(200);
 
     const offer = await Offer.findOne({ user: users[0]._id });
-    should.exist(offer);
+    expect(offer).to.exist;
 
     await mobileRequest('put', `/api/mobile/v0/offers/${offer._id}`)
       .send({ description: 'An updated fictional offer', location: [1, 1] })
       .expect(200);
     const updated = await Offer.findById(offer._id);
-    updated.description.should.equal('An updated fictional offer');
+    expect(updated.description).toBe('An updated fictional offer');
   });
 });

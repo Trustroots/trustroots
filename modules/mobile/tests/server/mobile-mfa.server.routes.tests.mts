@@ -1,8 +1,9 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { createRequire } from 'node:module';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import request from 'supertest';
 import config from '../../../../config/config.mts';
 import express from '../../../../config/lib/express.mts';
@@ -43,7 +44,7 @@ describe('Native mobile MFA', () => {
       mfaRecoveryCodeHashes: [mfa.hashRecoveryCode(recoveryCode)],
     });
   });
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
   afterEach(clearDatabase);
 
   async function start(platform = 'ios') {
@@ -169,35 +170,39 @@ describe('Native mobile MFA', () => {
 
   it('rejects a challenge lost before session issuance and propagates save errors', async () => {
     const first = await start();
-    const consumeChallenge = sinon
-      .stub(Challenge, 'findOneAndDelete')
-      .resolves(null);
+    const consumeChallenge = stubMethod(
+      Challenge,
+      'findOneAndDelete',
+    ).mockResolvedValue(null);
     await verifyCode(first.challenge, recoveryCode).expect(401);
-    consumeChallenge.restore();
+    consumeChallenge.mockRestore();
     await User.updateOne(
       { _id: user._id },
       { $push: { mfaRecoveryCodeHashes: mfa.hashRecoveryCode(recoveryCode) } },
     );
     const second = await start();
-    sinon
-      .stub(mobileSession, 'createVerified')
-      .callsFake((_user, _verified, callback) => {
+    stubMethod(mobileSession, 'createVerified').mockImplementation(
+      (_user, _verified, callback) => {
         callback(new Error('Fixture session storage error'), null);
-      });
+      },
+    );
     await verifyCode(second.challenge, recoveryCode).expect(500);
   });
 
   it('surfaces passkey storage errors without converting them into invalid factors', async () => {
     const { challenge } = await start();
-    sinon
-      .stub(mongoose.model('MemberPasskey'), 'find')
-      .rejects(new Error('Fixture key lookup error'));
+    stubMethod(mongoose.model('MemberPasskey'), 'find').mockRejectedValue(
+      new Error('Fixture key lookup error'),
+    );
     await request(app)
       .post(endpoint + 'options')
       .send({ challenge })
       .expect(500);
 
-    sinon.stub(mongoose.model('PasskeyCeremony'), 'findOneAndDelete').rejects(
+    stubMethod(
+      mongoose.model('PasskeyCeremony'),
+      'findOneAndDelete',
+    ).mockRejectedValue(
       Object.assign(new Error('Fixture ceremony lookup error'), {
         status: 503,
       }),

@@ -1,7 +1,10 @@
+import { expect, vi, type Mock } from 'vitest';
+import {
+  stubMethod,
+  whenCalledWith,
+} from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import sinon, { type SinonStub } from 'sinon';
-import 'should';
 import '../../../users/server/models/user.server.model.mts';
 import type { UserRecord } from '../../../../testutils/server/model-contracts.mts';
 
@@ -14,10 +17,10 @@ type Greeter = {
 type QueryCallback = (error: Error | null, users?: Greeter[]) => void;
 type ExecHandler = (callback: QueryCallback) => void;
 type FakeQuery = {
-  select: SinonStub<[field: string], FakeQuery>;
-  sort: SinonStub<[field: string], FakeQuery>;
-  limit: SinonStub<[count: number], FakeQuery>;
-  exec: SinonStub<[callback: QueryCallback], void>;
+  select: Mock<(...args: [field: string]) => FakeQuery>;
+  sort: Mock<(...args: [field: string]) => FakeQuery>;
+  limit: Mock<(...args: [count: number]) => FakeQuery>;
+  exec: Mock<(...args: [callback: QueryCallback]) => void>;
   then: Promise<Greeter[] | undefined>['then'];
 };
 type MockResponse = {
@@ -51,13 +54,13 @@ function mockResponse(): MockResponse {
 }
 
 async function loadController(execHandler: ExecHandler) {
-  const exec: FakeQuery['exec'] = sinon
-    .stub<[callback: QueryCallback], void>()
-    .callsFake(execHandler);
+  const exec: FakeQuery['exec'] = vi
+    .fn<(...args: [callback: QueryCallback]) => void>()
+    .mockImplementation(execHandler);
   const User = mongoose.model<UserRecord>('User');
-  const select = sinon.stub<[field: string], FakeQuery>();
-  const sort = sinon.stub<[field: string], FakeQuery>();
-  const limit = sinon.stub<[count: number], FakeQuery>();
+  const select = vi.fn<(...args: [field: string]) => FakeQuery>();
+  const sort = vi.fn<(...args: [field: string]) => FakeQuery>();
+  const limit = vi.fn<(...args: [count: number]) => FakeQuery>();
   const query: FakeQuery = {
     select,
     sort,
@@ -69,21 +72,20 @@ async function loadController(execHandler: ExecHandler) {
       }).then(onFulfilled, onRejected);
     },
   };
-  select.withArgs('username displayName').returns(query);
-  sort.withArgs('displayName username').returns(query);
-  limit.withArgs(500).returns(query);
-  const find = sinon.stub(User, 'find') as unknown as SinonStub<
-    [filter: Record<string, unknown>],
-    FakeQuery
+  whenCalledWith(select, 'username displayName').mockReturnValue(query);
+  whenCalledWith(sort, 'displayName username').mockReturnValue(query);
+  whenCalledWith(limit, 500).mockReturnValue(query);
+  const find = stubMethod(User, 'find') as unknown as Mock<
+    (...args: [filter: Record<string, unknown>]) => FakeQuery
   >;
-  find.returns(query);
+  find.mockReturnValue(query);
   const controller =
     await import('../../server/controllers/pages.greeters.server.controller.mts');
   return { controller, exec, find, limit, select, sort };
 }
 
 describe('Greeters controller unit tests', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   it('selects current public greeters and returns only roster fields', async () => {
     const users = [
@@ -103,18 +105,18 @@ describe('Greeters controller unit tests', () => {
     );
     const response = await res.waitForResponse();
 
-    harness.find
-      .calledOnceWithExactly({
-        public: true,
-        roles: { $all: ['welcome-team'], $nin: ['suspended', 'shadowban'] },
-      })
-      .should.be.true();
-    harness.select
-      .calledOnceWithExactly('username displayName')
-      .should.be.true();
-    harness.sort.calledOnceWithExactly('displayName username').should.be.true();
-    harness.limit.calledOnceWithExactly(500).should.be.true();
-    response.body!.should.deepEqual({
+    expect(harness.find).toHaveBeenCalledExactlyOnceWith({
+      public: true,
+      roles: { $all: ['welcome-team'], $nin: ['suspended', 'shadowban'] },
+    });
+    expect(harness.select).toHaveBeenCalledExactlyOnceWith(
+      'username displayName',
+    );
+    expect(harness.sort).toHaveBeenCalledExactlyOnceWith(
+      'displayName username',
+    );
+    expect(harness.limit).toHaveBeenCalledExactlyOnceWith(500);
+    expect(response.body!).toEqual({
       greeters: [
         {
           _id: 'greeter-id',
@@ -137,8 +139,8 @@ describe('Greeters controller unit tests', () => {
     );
     const response = await res.waitForResponse();
 
-    response.statusCode.should.equal(500);
+    expect(response.statusCode).toBe(500);
     assert.ok(response.body && typeof response.body.message === 'string');
-    response.body.message.should.startWith('Snap! Something went wrong.');
+    expect(response.body.message).toMatch(/^Snap! Something went wrong\./);
   });
 });

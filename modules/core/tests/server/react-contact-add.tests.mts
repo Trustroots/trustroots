@@ -1,8 +1,8 @@
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
 import * as utils from './../../../../testutils/server/data.server.testutil.mts';
-import 'should';
 
 describe('React contact creation route responses', function () {
   let agent: import('../../../../testutils/server/model-contracts.mts').TestAgent;
@@ -29,8 +29,8 @@ describe('React contact creation route responses', function () {
       '/profile/sample-member/experiences/new',
     ]) {
       const response = await agent.get(path).expect(200);
-      response.text.should.match(/<script nonce="[^"]+">\s*var title =/);
-      response.text.should.not.containEql('data-ui-view');
+      expect(response.text).toMatch(/<script nonce="[^"]+">\s*var title =/);
+      expect(response.text).not.toContain('data-ui-view');
     }
   });
 });

@@ -1,10 +1,13 @@
+import { expect, vi, type Mock } from 'vitest';
+import {
+  stubMethod,
+  whenCalledWith,
+} from '../../../../testutils/server/mocks.mts';
 /**
  * Unit tests for the volunteers controller.
  */
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import sinon, { type SinonStub } from 'sinon';
-import 'should';
 import '../../../users/server/models/user.server.model.mts';
 import type { UserRecord } from '../../../../testutils/server/model-contracts.mts';
 
@@ -16,10 +19,10 @@ type Volunteer = Pick<UserRecord, 'firstName' | 'username' | 'roles'> & {
 type QueryCallback = (error: Error | null, users?: Volunteer[]) => void;
 type ExecHandler = (callback: QueryCallback) => void;
 type FakeQuery = {
-  select: SinonStub<[field: string], FakeQuery>;
-  sort: SinonStub<[field: string], FakeQuery>;
-  limit: SinonStub<[count: number], FakeQuery>;
-  exec: SinonStub<[callback: QueryCallback], void>;
+  select: Mock<(...args: [field: string]) => FakeQuery>;
+  sort: Mock<(...args: [field: string]) => FakeQuery>;
+  limit: Mock<(...args: [count: number]) => FakeQuery>;
+  exec: Mock<(...args: [callback: QueryCallback]) => void>;
   then: Promise<Volunteer[] | undefined>['then'];
 };
 type MockResponse = {
@@ -53,15 +56,15 @@ function mockResponse(): MockResponse {
 }
 
 async function loadController(execHandler: ExecHandler) {
-  const exec: FakeQuery['exec'] = sinon
-    .stub<[callback: QueryCallback], void>()
-    .callsFake(execHandler);
+  const exec: FakeQuery['exec'] = vi
+    .fn<(...args: [callback: QueryCallback]) => void>()
+    .mockImplementation(execHandler);
   const User = mongoose.model<
     Pick<UserRecord, 'firstName' | 'username' | 'roles'> & { _id: string }
   >('User');
-  const select = sinon.stub<[field: string], FakeQuery>();
-  const sort = sinon.stub<[field: string], FakeQuery>();
-  const limit = sinon.stub<[count: number], FakeQuery>();
+  const select = vi.fn<(...args: [field: string]) => FakeQuery>();
+  const sort = vi.fn<(...args: [field: string]) => FakeQuery>();
+  const limit = vi.fn<(...args: [count: number]) => FakeQuery>();
   const query: FakeQuery = {
     select,
     sort,
@@ -73,16 +76,15 @@ async function loadController(execHandler: ExecHandler) {
       }).then(onFulfilled, onRejected);
     },
   };
-  select.withArgs('username firstName roles').returns(query);
-  sort.withArgs('firstName username').returns(query);
-  limit.withArgs(500).returns(query);
-  const find = sinon.stub(User, 'find') as unknown as SinonStub<
-    [filter: Record<string, unknown>],
-    FakeQuery
+  whenCalledWith(select, 'username firstName roles').mockReturnValue(query);
+  whenCalledWith(sort, 'firstName username').mockReturnValue(query);
+  whenCalledWith(limit, 500).mockReturnValue(query);
+  const find = stubMethod(User, 'find') as unknown as Mock<
+    (...args: [filter: Record<string, unknown>]) => FakeQuery
   >;
-  find.returns(query);
+  find.mockReturnValue(query);
   // Every shuffle comparison is negative, which reverses a two-member list
-  sinon.stub(Math, 'random').returns(0);
+  stubMethod(Math, 'random').mockReturnValue(0);
   const controller =
     await import('../../server/controllers/pages.volunteers.server.controller.mts');
 
@@ -90,7 +92,7 @@ async function loadController(execHandler: ExecHandler) {
 }
 
 describe('Volunteers controller unit tests', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
   it('queries volunteer and alumni roles with bounded selected results', async () => {
     const harness = await loadController(callback => callback(null, []));
     const res = mockResponse();
@@ -101,16 +103,14 @@ describe('Volunteers controller unit tests', () => {
     );
     await res.waitForResponse();
 
-    harness.find
-      .calledOnceWithExactly({
-        roles: { $in: ['volunteer', 'volunteer-alumni'] },
-      })
-      .should.be.true();
-    harness.select
-      .calledOnceWithExactly('username firstName roles')
-      .should.be.true();
-    harness.sort.calledOnceWithExactly('firstName username').should.be.true();
-    harness.limit.calledOnceWithExactly(500).should.be.true();
+    expect(harness.find).toHaveBeenCalledExactlyOnceWith({
+      roles: { $in: ['volunteer', 'volunteer-alumni'] },
+    });
+    expect(harness.select).toHaveBeenCalledExactlyOnceWith(
+      'username firstName roles',
+    );
+    expect(harness.sort).toHaveBeenCalledExactlyOnceWith('firstName username');
+    expect(harness.limit).toHaveBeenCalledExactlyOnceWith(500);
   });
 
   it('returns 400 when the database lookup fails', async () => {
@@ -125,11 +125,13 @@ describe('Volunteers controller unit tests', () => {
     );
     const response = await res.waitForResponse();
 
-    response.statusCode.should.equal(400);
+    expect(response.statusCode).toBe(400);
     assert.ok(response.body && typeof response.body.message === 'string');
-    (response.body!.message as string).should.startWith(
-      'Snap! Something went wrong.',
-    );
+    expect(
+      (response.body!.message as string).startsWith(
+        'Snap! Something went wrong.',
+      ),
+    ).toBe(true);
   });
 
   it('returns volunteers and alumni grouped by role with only public fields', async () => {
@@ -164,16 +166,16 @@ describe('Volunteers controller unit tests', () => {
     );
     const response = await res.waitForResponse();
 
-    response.statusCode.should.equal(200);
+    expect(response.statusCode).toBe(200);
     const body = response.body as unknown as {
       volunteers: Array<{ _id: string; firstName: string; username: string }>;
       alumni: Array<{ _id: string; firstName: string; username: string }>;
     };
-    body.volunteers.should.deepEqual([
+    expect(body.volunteers).toEqual([
       { _id: 'both-id', firstName: 'Both', username: 'bothvol' },
       { _id: 'volunteer-id', firstName: 'Active', username: 'activevol' },
     ]);
-    body.alumni.should.deepEqual([
+    expect(body.alumni).toEqual([
       { _id: 'both-id', firstName: 'Both', username: 'bothvol' },
       { _id: 'alumni-id', firstName: 'Former', username: 'formervol' },
     ]);

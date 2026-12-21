@@ -1,4 +1,4 @@
-import sinon from 'sinon';
+import { vi } from 'vitest';
 import assert from 'node:assert/strict';
 import mockModule from './../../../../../testutils/server/mock-module.mts';
 
@@ -90,7 +90,7 @@ describe('job: send email (delivery and logging)', function () {
         mailMode,
         accepted,
       );
-      const clock = sinon.useFakeTimers({ now: 1000, toFake: ['Date'] });
+      const clock = vi.useFakeTimers({ now: 1000, toFake: ['Date'] });
       try {
         const error = await new Promise<Error | null | undefined>(resolve =>
           job(
@@ -117,7 +117,7 @@ describe('job: send email (delivery and logging)', function () {
           ],
         ]);
       } finally {
-        clock.restore();
+        clock.useRealTimers();
       }
     });
   }
@@ -168,7 +168,7 @@ describe('job: send email (delivery and logging)', function () {
 
   it('uses the exact deadline and records elapsed processing time', async function () {
     const { job, events, transport } = await loadJob(null);
-    const clock = sinon.useFakeTimers({ now: 1000, toFake: ['Date'] });
+    const clock = vi.useFakeTimers({ now: 1000, toFake: ['Date'] });
     try {
       for (const deadline of [1000, 1001]) {
         const error = await new Promise<Error | null | undefined>(resolve =>
@@ -188,7 +188,7 @@ describe('job: send email (delivery and logging)', function () {
       assert.equal(events[1][1], 'Queued email accepted by SMTP');
       assert.equal((events[1][2] as { processingMs: number }).processingMs, 0);
     } finally {
-      clock.restore();
+      clock.useRealTimers();
     }
   });
 
@@ -217,7 +217,7 @@ describe('job: send email (delivery and logging)', function () {
   });
 
   it('expires mail at the deadline and delivers it before the deadline', async function () {
-    const clock = sinon.useFakeTimers({ now: 1000, toFake: ['Date'] });
+    const clock = vi.useFakeTimers({ now: 1000, toFake: ['Date'] });
     try {
       for (const deadline of [1000, 1001]) {
         const { job, transport } = await loadJob(null);
@@ -235,7 +235,7 @@ describe('job: send email (delivery and logging)', function () {
         assert.equal(transport.sent.length, deadline === 1000 ? 0 : 1);
       }
     } finally {
-      clock.restore();
+      clock.useRealTimers();
     }
   });
 

@@ -1,8 +1,8 @@
+import { expect } from 'vitest';
 import createExpress from 'express';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import * as utils from './../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 import express from './../../../../config/lib/express.mts';
 /**
  * Module dependencies.
@@ -33,7 +33,7 @@ describe('Configuration Tests:', function () {
       .expect(200)
       .expect('Content-Type', /application\/json/);
 
-    should(response.body).deepEqual([
+    expect(response.body).toEqual([
       {
         relation: [
           'delegate_permission/common.handle_all_urls',
@@ -57,7 +57,7 @@ describe('Configuration Tests:', function () {
       .get('/.well-known/apple-app-site-association')
       .expect(200)
       .expect('Content-Type', /application\/json/);
-    should(response.body).deepEqual({
+    expect(response.body).toEqual({
       webcredentials: { apps: ['SUJ594N47C.org.trustroots.trustrootsApp'] },
     });
   });
@@ -69,7 +69,7 @@ describe('Configuration Tests:', function () {
         use: (...args: unknown[]) => middleware.push(args),
         get: () => {},
       } as never);
-      should(middleware[0]?.[0]).equal(express.denyAvatarStagingRequests);
+      expect(middleware[0]?.[0]).toBe(express.denyAvatarStagingRequests);
       const res: {
         statusCode?: number;
         sendStatus(status: number): {
@@ -92,8 +92,8 @@ describe('Configuration Tests:', function () {
           nextCalled = true;
         },
       );
-      should(res.statusCode).equal(404);
-      nextCalled.should.be.false();
+      expect(res.statusCode).toBe(404);
+      expect(nextCalled).toBe(false);
     });
     it('allows ordinary static paths through the staging guard', function () {
       let nextCalled = false;
@@ -108,7 +108,7 @@ describe('Configuration Tests:', function () {
           nextCalled = true;
         },
       );
-      nextCalled.should.be.true();
+      expect(nextCalled).toBe(true);
     });
   });
   describe('Exposing authenticated user to pages', function () {
@@ -153,7 +153,7 @@ describe('Configuration Tests:', function () {
           if (err) {
             return done(err);
           }
-          res.text.should.containEql('user = null');
+          expect(res.text).toContain('user = null');
           return done();
         });
     });
@@ -179,7 +179,7 @@ describe('Configuration Tests:', function () {
                 return done(err);
               }
               // The user we just created should be exposed
-              res.text.should.match(
+              expect(res.text).toMatch(
                 new RegExp('user = \\{.*"_id":"' + userId + '"'),
               );
               return done();
@@ -219,7 +219,7 @@ describe('Configuration Tests:', function () {
                     return done(err);
                   }
                   // The user we just created should be exposed
-                  res.text.should.match(
+                  expect(res.text).toMatch(
                     new RegExp('user = \\{.*"_id":"' + userId + '"'),
                   );
                   Tribe.deleteMany()
@@ -251,7 +251,7 @@ describe('Configuration Tests:', function () {
               if (err) {
                 return done(err);
               }
-              res.text.should.containEql('env = "' + env + '"');
+              expect(res.text).toContain('env = "' + env + '"');
               return done();
             });
         })().catch(done);

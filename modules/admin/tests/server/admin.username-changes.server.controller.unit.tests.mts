@@ -1,5 +1,6 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import { strict as assert } from 'node:assert';
 import controller from '../../server/controllers/admin.username-changes.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -29,7 +30,7 @@ function mockResponse(): MockResponse {
 }
 
 describe('Admin username changes controller', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   const invalid = { message: 'Invalid username change filters.' };
   const largest = Math.floor(Number.MAX_SAFE_INTEGER / 50);
@@ -65,8 +66,8 @@ describe('Admin username changes controller', () => {
   });
 
   it('returns an error response when the aggregation fails', async () => {
-    sinon.stub(User, 'aggregate').returns({
-      exec: sinon.stub().rejects(new Error('aggregate failed')),
+    stubMethod(User, 'aggregate').mockReturnValue({
+      exec: vi.fn().mockRejectedValue(new Error('aggregate failed')),
     } as unknown as ReturnType<typeof User.aggregate>);
     const res = mockResponse();
     await controller.list({ query: {} }, res);

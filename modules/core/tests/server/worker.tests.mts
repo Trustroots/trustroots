@@ -1,7 +1,11 @@
+import { expect, vi, type Mock } from 'vitest';
+import {
+  matchesCalls,
+  stubMethod,
+  restoreMocks,
+} from '../../../../testutils/server/mocks.mts';
 import type { Agenda } from 'agenda';
 import { MongoClient } from 'mongodb';
-import sinon from 'sinon';
-import 'should';
 import agendaModule from './../../../../config/lib/agenda.mts';
 import workerModule from './../../../../config/lib/worker.mts';
 import experiences from '../../../experiences/server/worker-entry.mts';
@@ -54,10 +58,10 @@ describe('Worker tests', function () {
   };
 
   let failHandler: JobFailureHandler;
-  let startStub: import('sinon').SinonStub;
-  let stopStub: import('sinon').SinonStub;
-  let drainStub: import('sinon').SinonStub;
-  let everyStub: import('sinon').SinonStub;
+  let startStub: Mock;
+  let stopStub: Mock;
+  let drainStub: Mock;
+  let everyStub: Mock;
   const definedJobs: DefinedJob[] = [];
   const scheduledJobs: ScheduledJob[] = [];
 
@@ -69,13 +73,15 @@ describe('Worker tests', function () {
 
     // Stub out all of agendas functionality as we are not testing agenda
 
-    startStub = sinon.stub(agenda, 'start').resolves();
-    stopStub = sinon.stub(agenda, 'stop').resolves();
-    drainStub = sinon.stub(agenda, 'drain').resolves({ timedOut: false });
+    startStub = stubMethod(agenda, 'start').mockResolvedValue(undefined);
+    stopStub = stubMethod(agenda, 'stop').mockResolvedValue(undefined);
+    drainStub = stubMethod(agenda, 'drain').mockResolvedValue({
+      timedOut: false,
+    });
 
     // Save handler for agenda.on('fail')
 
-    sinon.stub(agenda, 'on').callsFake(function (name, fn) {
+    stubMethod(agenda, 'on').mockImplementation(function (name, fn) {
       if (name === 'fail') {
         failHandler = fn as JobFailureHandler;
       }
@@ -83,21 +89,25 @@ describe('Worker tests', function () {
 
     // Collect calls to agenda.define() and agenda.every()
 
-    sinon.stub(agenda, 'define').callsFake(function (name, fn, options) {
-      definedJobs.push({ name, options, fn });
-    });
+    stubMethod(agenda, 'define').mockImplementation(
+      function (name, fn, options) {
+        definedJobs.push({ name, options, fn });
+      },
+    );
 
-    everyStub = sinon.stub(agenda, 'every').callsFake(function (repeat, name) {
-      scheduledJobs.push({ repeat, name });
-      return Promise.resolve();
-    });
+    everyStub = stubMethod(agenda, 'every').mockImplementation(
+      function (repeat, name) {
+        scheduledJobs.push({ repeat, name });
+        return Promise.resolve();
+      },
+    );
     // Allow for easily maths for nextRunAt calculations
 
-    sinon.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(function () {
-    sinon.restore();
+    restoreMocks();
     worker.removeExitListeners();
   });
 
@@ -107,9 +117,9 @@ describe('Worker tests', function () {
 
   it('registers and schedules Experience reply reminders', function () {
     const jobNames = definedJobs.map(job => job.name);
-    jobNames.should.containEql('queue experience reply reminders');
-    jobNames.should.containEql('send experience reply reminder');
-    scheduledJobs.should.containEql({
+    expect(jobNames).toContain('queue experience reply reminders');
+    expect(jobNames).toContain('send experience reply reminder');
+    expect(scheduledJobs).toContainEqual({
       name: 'queue experience reply reminders',
       repeat: '30 minutes',
     });
@@ -128,22 +138,22 @@ describe('Worker tests', function () {
       },
     };
     const err = new Error('some regular error');
-    const schedule = sinon.spy(job, 'schedule');
+    const schedule = vi.spyOn(job, 'schedule');
     failHandler(err, job);
-    schedule.notCalled.should.equal(true);
+    expect(schedule).toHaveBeenCalledTimes(0);
   });
 
   it('registers Agenda delivery retention every 15 minutes', function () {
     const name = 'prune agenda delivery jobs';
-    definedJobs.map(job => job.name).should.containEql(name);
-    scheduledJobs.should.containEql({
+    expect(definedJobs.map(job => job.name)).toContain(name);
+    expect(scheduledJobs).toContainEqual({
       name,
       repeat: '*/15 * * * *',
     });
   });
 
   it('schedules unread-message digests', function () {
-    scheduledJobs.should.containEql({
+    expect(scheduledJobs).toContainEqual({
       name: 'queue unread message digests',
       repeat: '5 minutes',
     });
@@ -161,47 +171,57 @@ describe('Worker tests', function () {
     'publish expired experiences',
   ])
     it(`defines [${name}] job`, function () {
-      definedJobs.map(job => job.name).should.containEql(name);
+      expect(definedJobs.map(job => job.name)).toContain(name);
     });
 
   it('defines right number of repeating jobs', function () {
-    scheduledJobs.length.should.equal(13);
-    scheduledJobs.should.containEql({
+    expect(scheduledJobs.length).toBe(13);
+    expect(scheduledJobs).toContainEqual({
       name: 'capture agenda storage',
       repeat: '0 3 * * *',
     });
   });
 
   it('starts Agenda before scheduling recurring jobs', function () {
-    startStub.calledBefore(everyStub).should.equal(true);
+    expect(
+      startStub.mock.invocationCallOrder[0] <
+        everyStub.mock.invocationCallOrder[0],
+    ).toBe(true);
   });
 
   it('drains running jobs before stopping on a worker signal', async function () {
-    const exit = sinon.stub(process, 'exit').returns(undefined as never);
+    const exit = stubMethod(process, 'exit').mockReturnValue(
+      undefined as never,
+    );
     await worker.gracefulExit();
 
-    drainStub.calledOnceWithExactly(30_000).should.equal(true);
-    stopStub.calledOnce.should.equal(true);
-    exit.calledOnceWithExactly(0).should.equal(true);
+    expect(drainStub).toHaveBeenCalledExactlyOnceWith(30_000);
+    expect(stopStub).toHaveBeenCalledTimes(1);
+    expect(exit).toHaveBeenCalledExactlyOnceWith(0);
   });
 
   it('exits unsuccessfully when graceful worker shutdown times out', async function () {
-    drainStub.resolves({ timedOut: true, running: 1 });
-    const error = sinon.stub(console, 'error');
-    const exit = sinon.stub(process, 'exit').returns(undefined as never);
+    drainStub.mockResolvedValue({ timedOut: true, running: 1 });
+    const error = stubMethod(console, 'error');
+    const exit = stubMethod(process, 'exit').mockReturnValue(
+      undefined as never,
+    );
     await worker.gracefulExit();
 
-    drainStub.calledOnceWithExactly(30_000).should.equal(true);
-    stopStub.calledOnce.should.equal(true);
-    error
-      .calledWith('[Worker] Agenda drain timed out with %d running job(s).', 1)
-      .should.equal(true);
-    exit.calledOnceWithExactly(1).should.equal(true);
+    expect(drainStub).toHaveBeenCalledExactlyOnceWith(30_000);
+    expect(stopStub).toHaveBeenCalledTimes(1);
+    expect(
+      matchesCalls(error, 'calledWith', [
+        '[Worker] Agenda drain timed out with %d running job(s).',
+        1,
+      ]),
+    ).toBe(true);
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
   });
 
   it('reports recurring scheduling failures during worker startup', async function () {
     const scheduleError = new Error('Recurring job could not be scheduled');
-    everyStub.rejects(scheduleError);
+    everyStub.mockRejectedValue(scheduleError);
 
     try {
       await new Promise<void>(function (resolve, reject) {
@@ -215,55 +235,53 @@ describe('Worker tests', function () {
           })
           .catch(function () {});
       });
-      startStub.calledTwice.should.equal(true);
+      expect(startStub).toHaveBeenCalledTimes(2);
     } finally {
       worker.removeExitListeners();
     }
   });
 
   it('keeps worker registrations in their original order', function () {
-    definedJobs
-      .map(job => job.name)
-      .should.deepEqual([
-        'prune agenda delivery jobs',
-        'capture agenda storage',
-        'send email',
-        'send deployment notification email',
-        'deliver signup reminder',
-        'recover interrupted email delivery',
-        'send Android message notification',
-        'send Android test notification',
-        'queue unread message digests',
-        'check unread messages',
-        'daily statistics',
-        'send signup reminders',
-        'reactivate hosts',
-        'welcome sequence first',
-        'welcome sequence second',
-        'welcome sequence third',
-        'publish expired experiences',
-        'queue experience reply reminders',
-        'send experience reply reminder',
-        'send support message',
-        'poll support mailbox',
-        'recover support messages',
-      ]);
+    expect(definedJobs.map(job => job.name)).toEqual([
+      'prune agenda delivery jobs',
+      'capture agenda storage',
+      'send email',
+      'send deployment notification email',
+      'deliver signup reminder',
+      'recover interrupted email delivery',
+      'send Android message notification',
+      'send Android test notification',
+      'queue unread message digests',
+      'check unread messages',
+      'daily statistics',
+      'send signup reminders',
+      'reactivate hosts',
+      'welcome sequence first',
+      'welcome sequence second',
+      'welcome sequence third',
+      'publish expired experiences',
+      'queue experience reply reminders',
+      'send experience reply reminder',
+      'send support message',
+      'poll support mailbox',
+      'recover support messages',
+    ]);
   });
 
   it('removes completed signup reminder deliveries', function () {
-    definedJobs
-      .find(job => job.name === 'deliver signup reminder')!
-      .options.should.deepEqual({
-        priority: 'high',
-        concurrency: 10,
-        removeOnComplete: true,
-      });
+    expect(
+      definedJobs.find(job => job.name === 'deliver signup reminder')!.options,
+    ).toEqual({
+      priority: 'high',
+      concurrency: 10,
+      removeOnComplete: true,
+    });
   });
 
   it('only schedules defined jobs', function () {
     const jobNames = definedJobs.map(job => job.name);
     scheduledJobs.forEach(function (job) {
-      job.name.should.be.oneOf(jobNames);
+      expect(job.name).toBeOneOf(jobNames);
     });
   });
 
@@ -276,39 +294,42 @@ describe('Worker tests', function () {
         publishExperiences: async () => ({}),
       },
     });
-    await registerWorkerJobs(
-      agenda as unknown as Agenda,
-    ).should.be.rejectedWith(
+    await expect(
+      registerWorkerJobs(agenda as unknown as Agenda),
+    ).rejects.toHaveProperty(
+      'message',
       'Agenda job "publish expired experiences" has no handler',
     );
   });
 
   it('unlocks unfinished Agenda jobs through the direct MongoDB connection', function (done) {
-    const updateMany = sinon.stub().callsFake(function (
+    const updateMany = vi.fn().mockImplementation(function (
       filter: { lockedAt: { $lte: Date }; lastFinishedAt: null },
       update: { $unset: Record<string, string>; $set: { nextRunAt: Date } },
     ) {
-      filter.lockedAt.$lte.should.be.instanceof(Date);
-      Math.abs(
-        filter.lockedAt.$lte.getTime() - (Date.now() - 10 * 60 * 1000),
-      ).should.be.below(1000);
-      filter.should.have.property('lastFinishedAt', null);
-      update.$unset.should.deepEqual({
+      expect(filter.lockedAt.$lte).toBeInstanceOf(Date);
+      expect(
+        Math.abs(
+          filter.lockedAt.$lte.getTime() - (Date.now() - 10 * 60 * 1000),
+        ),
+      ).toBeLessThan(1000);
+      expect(filter).toHaveProperty('lastFinishedAt', null);
+      expect(update.$unset).toEqual({
         lockedAt: '',
         lastModifiedBy: '',
         lastRunAt: '',
       });
-      update.$set.nextRunAt.should.be.instanceof(Date);
+      expect(update.$set.nextRunAt).toBeInstanceOf(Date);
       return Promise.resolve({ modifiedCount: 2 });
     });
-    const close = sinon.stub().resolves();
+    const close = vi.fn().mockResolvedValue(undefined);
 
-    sinon.stub(MongoClient, 'connect').resolves({
+    stubMethod(MongoClient, 'connect').mockResolvedValue({
       close,
       db() {
         return {
           collection(name: string) {
-            name.should.equal('agendaJobs');
+            expect(name).toBe('agendaJobs');
             return { updateMany };
           },
         };
@@ -317,29 +338,29 @@ describe('Worker tests', function () {
 
     worker.unlockAgendaJobs(function (err?: Error) {
       if (err) return done(err);
-      updateMany.calledOnce.should.equal(true);
-      close.calledOnce.should.equal(true);
+      expect(updateMany).toHaveBeenCalledTimes(1);
+      expect(close).toHaveBeenCalledTimes(1);
       done();
     });
   });
 
   it('reports MongoDB connection failures while unlocking jobs', function (done) {
     const connectionError = new Error('connection failed');
-    sinon.stub(console, 'error');
-    sinon.stub(MongoClient, 'connect').rejects(connectionError);
+    stubMethod(console, 'error');
+    stubMethod(MongoClient, 'connect').mockRejectedValue(connectionError);
 
     worker.unlockAgendaJobs(function (err?: Error) {
       if (!err) return done(new Error('Expected the connection error'));
-      err.should.equal(connectionError);
+      expect(err).toBe(connectionError);
       done();
     });
   });
 
   it('closes MongoDB and reports update failures while unlocking jobs', function (done) {
     const updateError = new Error('update failed');
-    const close = sinon.stub().resolves();
-    sinon.stub(console, 'error');
-    sinon.stub(MongoClient, 'connect').resolves({
+    const close = vi.fn().mockResolvedValue(undefined);
+    stubMethod(console, 'error');
+    stubMethod(MongoClient, 'connect').mockResolvedValue({
       close,
       db() {
         return {
@@ -356,8 +377,8 @@ describe('Worker tests', function () {
 
     worker.unlockAgendaJobs(function (err?: Error) {
       if (!err) return done(new Error('Expected the update error'));
-      err.should.equal(updateError);
-      close.calledOnce.should.equal(true);
+      expect(err).toBe(updateError);
+      expect(close).toHaveBeenCalledTimes(1);
       done();
     });
   });

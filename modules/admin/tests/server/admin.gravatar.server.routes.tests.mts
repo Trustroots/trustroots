@@ -1,7 +1,12 @@
+import { expect, vi } from 'vitest';
+import {
+  matchesCalls,
+  stubMethod,
+  whenCalledWith,
+} from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { strict as assert } from 'node:assert';
-import sinon from 'sinon';
 import express from '../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import controller from '../../server/controllers/admin.gravatar.server.controller.mts';
@@ -35,7 +40,7 @@ describe('Admin Gravatar usage', () => {
       .expect(200);
   });
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
   it('denies visitors and non-admin roles', async () => {
@@ -87,29 +92,25 @@ describe('Admin Gravatar usage', () => {
       emailHash: '1'.repeat(32),
     });
     await User.collection.insertMany(fixtures.map(fixture => ({ ...fixture })));
-    const find = sinon.spy(User.collection, 'find');
-    const update = sinon.spy(User, 'updateOne');
-    const upstream = sinon.stub(globalThis, 'fetch');
-    upstream
-      .onCall(0)
-      .resolves(
-        new Response(null, { headers: { 'content-type': 'image/png' } }),
-      );
-    upstream.onCall(1).resolves(new Response(null, { status: 404 }));
-    upstream.onCall(2).resolves(new Response(null, { status: 503 }));
-    upstream.onCall(3).rejects(new DOMException('Timed out', 'TimeoutError'));
-    upstream
-      .onCall(4)
-      .resolves(
-        new Response(null, { headers: { 'content-type': 'text/html' } }),
-      );
+    const find = vi.spyOn(User.collection, 'find');
+    const update = vi.spyOn(User, 'updateOne');
+    const upstream = stubMethod(globalThis, 'fetch');
+    upstream.mockResolvedValueOnce(
+      new Response(null, { headers: { 'content-type': 'image/png' } }),
+    );
+    upstream.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    upstream.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    upstream.mockRejectedValueOnce(
+      new DOMException('Timed out', 'TimeoutError'),
+    );
+    upstream.mockResolvedValueOnce(
+      new Response(null, { headers: { 'content-type': 'text/html' } }),
+    );
 
-    upstream
-      .onCall(5)
-      .resolves(
-        new Response(null, { headers: { 'content-type': 'image/jpeg' } }),
-      );
-    upstream.onCall(6).resolves(new Response(null));
+    upstream.mockResolvedValueOnce(
+      new Response(null, { headers: { 'content-type': 'image/jpeg' } }),
+    );
+    upstream.mockResolvedValueOnce(new Response(null));
 
     const started = await admin
       .post(url)
@@ -140,17 +141,22 @@ describe('Admin Gravatar usage', () => {
     });
     assert.ok(Number.isFinite(Date.parse(result.body.finishedAt)));
     assert.ok(
-      find.calledWith(
+      matchesCalls(find, 'calledWith', [
         { avatarSource: 'gravatar' },
-        sinon.match({ projection: { emailHash: 1, _id: 0 }, batchSize: 50 }),
-      ),
+        expect.objectContaining({
+          projection: { emailHash: 1, _id: 0 },
+          batchSize: 50,
+        }),
+      ]),
     );
-    sinon.assert.notCalled(update);
+    expect(update).not.toHaveBeenCalled();
     assert.deepEqual(
-      upstream.args.map(([target]) => new URL(String(target)).pathname).sort(),
+      upstream.mock.calls
+        .map(([target]) => new URL(String(target)).pathname)
+        .sort(),
       validHashes.map(hash => `/avatar/${hash}`).sort(),
     );
-    for (const [target, options] of upstream.args) {
+    for (const [target, options] of upstream.mock.calls) {
       const requestUrl = new URL(String(target));
       assert.equal(requestUrl.origin, 'https://gravatar.com');
       assert.equal(requestUrl.searchParams.get('d'), '404');
@@ -175,28 +181,32 @@ describe('Admin Gravatar usage', () => {
       emailHash: letter.repeat(32),
     }));
     await User.collection.insertMany(fixtures);
-    const find = sinon.spy(User.collection, 'find');
-    const upstream = sinon.stub(globalThis, 'fetch');
-    upstream
-      .withArgs(sinon.match(`/avatar/${'a'.repeat(32)}?`))
-      .resolves(new Response(null, { status: 404 }));
-    upstream
-      .withArgs(sinon.match(`/avatar/${'b'.repeat(32)}?`))
-      .resolves(
-        new Response(null, { headers: { 'content-type': 'image/png' } }),
+    const find = vi.spyOn(User.collection, 'find');
+    const upstream = stubMethod(globalThis, 'fetch');
+    whenCalledWith(
+      upstream,
+      expect.stringContaining(`/avatar/${'a'.repeat(32)}?`),
+    ).mockResolvedValue(new Response(null, { status: 404 }));
+    whenCalledWith(
+      upstream,
+      expect.stringContaining(`/avatar/${'b'.repeat(32)}?`),
+    ).mockResolvedValue(
+      new Response(null, { headers: { 'content-type': 'image/png' } }),
+    );
+    whenCalledWith(
+      upstream,
+      expect.stringContaining(`/avatar/${'c'.repeat(32)}?`),
+    ).mockResolvedValue(new Response(null, { status: 429 }));
+    whenCalledWith(
+      upstream,
+      expect.stringContaining(`/avatar/${'d'.repeat(32)}?`),
+    ).mockImplementation(async () => {
+      await User.updateOne(
+        { username: fixtures[3].username },
+        { $set: { avatarVersion: '1'.repeat(32) } },
       );
-    upstream
-      .withArgs(sinon.match(`/avatar/${'c'.repeat(32)}?`))
-      .resolves(new Response(null, { status: 429 }));
-    upstream
-      .withArgs(sinon.match(`/avatar/${'d'.repeat(32)}?`))
-      .callsFake(async () => {
-        await User.updateOne(
-          { username: fixtures[3].username },
-          { $set: { avatarVersion: '1'.repeat(32) } },
-        );
-        return new Response(null, { status: 404 });
-      });
+      return new Response(null, { status: 404 });
+    });
 
     await admin.post(url).set('X-Trustroots-Request', '1').expect(202);
     let result = await admin.get(url).expect(200);
@@ -216,10 +226,12 @@ describe('Admin Gravatar usage', () => {
       inconclusive: 1,
     });
     assert.ok(
-      find.calledWith(
+      matchesCalls(find, 'calledWith', [
         { avatarSource: 'gravatar' },
-        sinon.match({ projection: { emailHash: 1, avatarVersion: 1 } }),
-      ),
+        expect.objectContaining({
+          projection: { emailHash: 1, avatarVersion: 1 },
+        }),
+      ]),
     );
 
     const members = await User.collection
@@ -232,7 +244,7 @@ describe('Admin Gravatar usage', () => {
     );
   });
   it('reports an incomplete check when the account query fails', async () => {
-    sinon.stub(User, 'find').throws(new Error('Query failed'));
+    stubMethod(User, 'find').mockThrow(new Error('Query failed'));
     const url = '/api/admin/gravatar/photo-check';
     await admin.post(url).set('X-Trustroots-Request', '1').expect(202);
     const result = await admin.get(url).expect(200);
@@ -353,7 +365,9 @@ describe('Admin Gravatar usage', () => {
       .expect(400);
   });
   it('returns an error without leaking database details', async () => {
-    sinon.stub(User, 'aggregate').throws(new Error('private database details'));
+    stubMethod(User, 'aggregate').mockThrow(
+      new Error('private database details'),
+    );
     const response = await admin.get('/api/admin/gravatar').expect(500);
     assert.deepEqual(response.body, {
       message: 'Could not load Gravatar usage.',
@@ -361,17 +375,19 @@ describe('Admin Gravatar usage', () => {
   });
   it('rejects invalid page values in direct controller calls', async () => {
     for (const page of [0, -1, 1.5, '0', '-1', '1.5', 'foo', {}, ['1']]) {
-      const res = { status: sinon.stub().returnsThis(), send: sinon.stub() };
+      const res = { status: vi.fn().mockReturnThis(), send: vi.fn() };
       await controller.list({ query: { page } }, res);
-      sinon.assert.calledWith(res.status, 400);
+      expect(
+        res.status.mock.calls.map(args => args.slice(0, 1)),
+      ).toContainEqual([400]);
     }
   });
   it('accepts absent and string pages in direct controller calls', async () => {
     for (const req of [{}, { query: { page: '2' } }]) {
-      const res = { status: sinon.stub().returnsThis(), send: sinon.stub() };
+      const res = { status: vi.fn().mockReturnThis(), send: vi.fn() };
       await controller.list(req, res);
-      sinon.assert.notCalled(res.status);
-      sinon.assert.calledOnce(res.send);
+      expect(res.status).not.toHaveBeenCalled();
+      expect(res.send).toHaveBeenCalledTimes(1);
     }
   });
 });

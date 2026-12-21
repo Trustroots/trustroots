@@ -1,7 +1,8 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import type { Collection, Document } from 'mongodb';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import { pruneAgendaDeliveryJobs } from '../../../../config/lib/agenda-retention.mts';
 
 describe('Agenda delivery retention', function () {
@@ -16,7 +17,7 @@ describe('Agenda delivery retention', function () {
   });
 
   afterEach(async function () {
-    sinon.restore();
+    vi.restoreAllMocks();
     await jobs.deleteMany({});
   });
 
@@ -89,10 +90,12 @@ describe('Agenda delivery retention', function () {
   it('preserves a candidate rescheduled before deletion', async function () {
     const { insertedId } = await jobs.insertOne({ ...terminal });
     const deleteMany = jobs.deleteMany.bind(jobs);
-    sinon.stub(jobs, 'deleteMany').callsFake(async (filter, options) => {
-      await jobs.updateOne({ _id: insertedId }, { $set: { nextRunAt: now } });
-      return deleteMany(filter, options);
-    });
+    stubMethod(jobs, 'deleteMany').mockImplementation(
+      async (filter, options) => {
+        await jobs.updateOne({ _id: insertedId }, { $set: { nextRunAt: now } });
+        return deleteMany(filter, options);
+      },
+    );
 
     assert.equal(await pruneAgendaDeliveryJobs(jobs, now), 0);
     assert.ok(await jobs.findOne({ _id: insertedId, nextRunAt: now }));

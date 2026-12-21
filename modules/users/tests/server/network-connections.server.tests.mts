@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import {
   NETWORKS,
   connectionSearchKey,
@@ -10,9 +10,9 @@ import {
 
 describe('network connections shared helpers', function () {
   it('defines the supported network identifiers and labels', function () {
-    NETWORKS.map(
-      (network: (typeof NETWORKS)[number]) => network.id,
-    ).should.deepEqual([
+    expect(
+      NETWORKS.map((network: (typeof NETWORKS)[number]) => network.id),
+    ).toEqual([
       'couchers',
       'bewelcome',
       'couchsurfing',
@@ -27,19 +27,21 @@ describe('network connections shared helpers', function () {
   });
 
   it('extracts all current connection fields and omits empty values', function () {
-    currentConnections({
-      extSitesCouchers: '  Coucher  ',
-      extSitesBW: '',
-      extSitesCS: 'cs-name',
-      extSitesWS: null,
-      extSitesServas: 'household/Family',
-      nostrNpub: 'NPUB-KEY',
-      additionalProvidersData: {
-        facebook: { id: 'opaque/ID' },
-        twitter: { screen_name: 'member' },
-        github: { login: 'GitHub-Name' },
-      },
-    }).should.deepEqual([
+    expect(
+      currentConnections({
+        extSitesCouchers: '  Coucher  ',
+        extSitesBW: '',
+        extSitesCS: 'cs-name',
+        extSitesWS: null,
+        extSitesServas: 'household/Family',
+        nostrNpub: 'NPUB-KEY',
+        additionalProvidersData: {
+          facebook: { id: 'opaque/ID' },
+          twitter: { screen_name: 'member' },
+          github: { login: 'GitHub-Name' },
+        },
+      }),
+    ).toEqual([
       { network: 'couchers', identifier: 'Coucher' },
       { network: 'couchsurfing', identifier: 'cs-name' },
       { network: 'servas', identifier: 'household/Family' },
@@ -51,13 +53,13 @@ describe('network connections shared helpers', function () {
   });
 
   it('normalises case-insensitive networks and preserves Servas paths and Facebook IDs', function () {
-    normaliseIdentifier('couchers', '  MixedName ').should.equal('mixedname');
-    normaliseIdentifier('nostr', 'NPUB-KEY').should.equal('npub-key');
-    normaliseIdentifier('servas', ' /household/Family/ ').should.equal(
+    expect(normaliseIdentifier('couchers', '  MixedName ')).toBe('mixedname');
+    expect(normaliseIdentifier('nostr', 'NPUB-KEY')).toBe('npub-key');
+    expect(normaliseIdentifier('servas', ' /household/Family/ ')).toBe(
       'household/Family',
     );
-    normaliseIdentifier('facebook', ' Opaque/ID ').should.equal('Opaque/ID');
-    connectionSearchKey('servas', 'household/Family').should.equal(
+    expect(normaliseIdentifier('facebook', ' Opaque/ID ')).toBe('Opaque/ID');
+    expect(connectionSearchKey('servas', 'household/Family')).toBe(
       'servas:household/Family',
     );
   });
@@ -77,7 +79,7 @@ describe('network connections shared helpers', function () {
       ['github', 'Member', 'https://github.com/member'],
     ];
     examples.forEach(([network, identifier, expected]) => {
-      should(connectionUrl(network, identifier)).equal(expected);
+      expect(connectionUrl(network, identifier)).toBe(expected);
     });
   });
 
@@ -94,27 +96,27 @@ describe('network connections shared helpers', function () {
       ['github', 'https://github.com/Member', 'member'],
     ];
     examples.forEach(([network, input, expected]) => {
-      should(parseConnectionSearch(network, input)).equal(expected);
+      expect(parseConnectionSearch(network, input)).toBe(expected);
     });
   });
 
   it('returns null for empty, unsupported, malformed, or non-profile URLs', function () {
-    (parseConnectionSearch('github', '') === null).should.be.true();
-    (
-      parseConnectionSearch('nostr', 'https://njump.me/') === null
-    ).should.be.true();
-    (
-      parseConnectionSearch('github', 'https://example.test/member') === null
-    ).should.be.true();
-    (
-      parseConnectionSearch('github', 'https://github.com/') === null
-    ).should.be.true();
-    (parseConnectionSearch('github', 'https://%') === null).should.be.true();
-    (
-      parseConnectionSearch('github', 'https://github.com/%ZZ') === null
-    ).should.be.true();
-    should(parseConnectionSearch('servas', 'https://servas.org/')).equal(null);
-    should(parseConnectionSearch('servas', ' Household/Family ')).equal(
+    expect(parseConnectionSearch('github', '') === null).toBe(true);
+    expect(parseConnectionSearch('nostr', 'https://njump.me/') === null).toBe(
+      true,
+    );
+    expect(
+      parseConnectionSearch('github', 'https://example.test/member') === null,
+    ).toBe(true);
+    expect(
+      parseConnectionSearch('github', 'https://github.com/') === null,
+    ).toBe(true);
+    expect(parseConnectionSearch('github', 'https://%') === null).toBe(true);
+    expect(
+      parseConnectionSearch('github', 'https://github.com/%ZZ') === null,
+    ).toBe(true);
+    expect(parseConnectionSearch('servas', 'https://servas.org/')).toBe(null);
+    expect(parseConnectionSearch('servas', ' Household/Family ')).toBe(
       'Household/Family',
     );
   });

@@ -1,8 +1,8 @@
+import { expect } from 'vitest';
 import express from 'express';
 import session from 'express-session';
 import proxyquire from './../../../../testutils/server/mock-module.mts';
 import request from 'supertest';
-import should from 'should';
 import config from './../../../../config/config.mts';
 
 type ExpressConfig = {
@@ -102,12 +102,12 @@ describe('Session configuration', function () {
     await agent.get('/change').expect(200);
 
     const mobile = await agent.get('/api/mobile/v0/me').expect(200);
-    mobile.body.hasSession.should.equal(false);
-    should(mobile.headers['set-cookie']).be.undefined();
-    store.touchCalls.should.equal(0);
+    expect(mobile.body.hasSession).toBe(false);
+    expect(mobile.headers['set-cookie']).toBeUndefined();
+    expect(store.touchCalls).toBe(0);
 
     const browser = await agent.get('/api/mobile/v0-other').expect(200);
-    browser.body.hasSession.should.equal(true);
-    store.touchCalls.should.equal(1);
+    expect(browser.body.hasSession).toBe(true);
+    expect(store.touchCalls).toBe(1);
   });
 });
