@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { axiosMock } from '@/modules/core/tests/client/api/axios-fixture';
 import { response } from '@/modules/core/tests/client/api/axios-response';
 
 import {
@@ -15,17 +15,6 @@ import {
   type MembershipUpdate,
   type TribeSummary,
 } from '@/modules/tribes/client/api/tribes.api';
-
-const axiosMock = vi.mocked(axios);
-
-vi.mock(
-  'axios',
-  async () => await import('@/modules/core/tests/client/api/axios.mock'),
-);
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
 
 describe('tribes api', () => {
   it('gets the current member’s homepage connections', async () => {

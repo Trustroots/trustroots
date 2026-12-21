@@ -1,18 +1,7 @@
-import axios from 'axios';
+import { axiosMock } from '@/modules/core/tests/client/api/axios-fixture';
 import { response } from '@/modules/core/tests/client/api/axios-response';
 
 import { addNote, listNotes } from '@/modules/admin/client/api/admin-notes.api';
-
-vi.mock(
-  'axios',
-  async () => await import('@/modules/core/tests/client/api/axios.mock'),
-);
-
-const axiosMock = vi.mocked(axios);
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
 
 describe('admin notes api', () => {
   it('adds a note', async () => {

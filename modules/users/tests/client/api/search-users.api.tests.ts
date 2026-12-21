@@ -1,21 +1,10 @@
-import axios from 'axios';
+import { axiosMock } from '@/modules/core/tests/client/api/axios-fixture';
 import { response } from '@/modules/core/tests/client/api/axios-response';
 
 import {
   hasSearchConnections,
   searchUsers,
 } from '@/modules/users/client/api/search-users.api';
-
-vi.mock(
-  'axios',
-  async () => await import('@/modules/core/tests/client/api/axios.mock'),
-);
-
-const axiosMock = vi.mocked(axios);
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
 
 describe('search-users api', () => {
   it('checks whether relationship filters are available to the viewer', async () => {

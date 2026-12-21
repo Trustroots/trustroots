@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { axiosMock } from '@/modules/core/tests/client/api/axios-fixture';
 import { response } from '@/modules/core/tests/client/api/axios-response';
 
 import {
@@ -7,18 +7,7 @@ import {
   resendAcquisitionStoryConfirmation,
 } from '@/modules/admin/client/api/acquisition-stories.api';
 
-const axiosMock = vi.mocked(axios);
-
 type AcquisitionStory = { _id: string };
-
-vi.mock(
-  'axios',
-  async () => await import('@/modules/core/tests/client/api/axios.mock'),
-);
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
 
 describe('admin acquisition-stories api', () => {
   it('flags an acquisition story member for follow-up', async () => {
