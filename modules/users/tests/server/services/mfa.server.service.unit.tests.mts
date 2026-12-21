@@ -23,21 +23,21 @@ describe('Service: authenticator MFA', function () {
   it('requires a configured MFA encryption key', function () {
     overrideProperty(config, 'mfaEncryptionKey', '');
     expect(() => mfaService.encryptSecret('JBSWY3DPEHPK3PXP')).toThrow(
-      'MFA_ENCRYPTION_KEY is required.',
+      /^MFA_ENCRYPTION_KEY is required\.$/,
     );
   });
 
   it('rejects encryption keys that are not 32 bytes', function () {
     overrideProperty(config, 'mfaEncryptionKey', 'c2hvcnQ=');
     expect(() => mfaService.encryptSecret('JBSWY3DPEHPK3PXP')).toThrow(
-      'MFA_ENCRYPTION_KEY must be a base64-encoded 32-byte key.',
+      /^MFA_ENCRYPTION_KEY must be a base64-encoded 32-byte key\.$/,
     );
   });
 
   it('rejects non-canonical base64 encryption keys', function () {
     overrideProperty(config, 'mfaEncryptionKey', 'A'.repeat(43));
     expect(() => mfaService.encryptSecret('JBSWY3DPEHPK3PXP')).toThrow(
-      'MFA_ENCRYPTION_KEY must be a base64-encoded 32-byte key.',
+      /^MFA_ENCRYPTION_KEY must be a base64-encoded 32-byte key\.$/,
     );
   });
 
@@ -59,10 +59,10 @@ describe('Service: authenticator MFA', function () {
 
   it('rejects missing encrypted values and malformed base32 secrets', function () {
     expect(() => mfaService.decryptSecret(null)).toThrow(
-      'Invalid encrypted authenticator secret.',
+      /^Invalid encrypted authenticator secret\.$/,
     );
     expect(() => mfaService.matchingCounter('!', '123456', 59000)).toThrow(
-      'Invalid authenticator secret.',
+      /^Invalid authenticator secret\.$/,
     );
   });
 

@@ -8,6 +8,7 @@ import { consume } from '../../../core/server/services/targeted-request-limits.s
 
 const User = mongoose.model('User');
 const MobileSession = mongoose.model('MobileSession');
+const tokenPattern = /^[a-f0-9]{64}$/;
 type SessionHashes = { accessTokenHash: string; refreshTokenHash: string };
 const MobileAuthenticationAttempt = mongoose.model(
   'MobileAuthenticationAttempt',
@@ -72,8 +73,8 @@ describe('Mobile authentication API', function () {
       .send(credentials)
       .expect(200);
 
-    expect(response.body.accessToken).toMatch(/^[a-f0-9]{64}$/);
-    expect(response.body.refreshToken).toMatch(/^[a-f0-9]{64}$/);
+    expect(response.body.accessToken).toMatch(tokenPattern);
+    expect(response.body.refreshToken).toMatch(tokenPattern);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.headers.pragma).toBe('no-cache');
     expect(response.headers['set-cookie']).not.to.exist;
@@ -88,6 +89,8 @@ describe('Mobile authentication API', function () {
     expect(response.body.member.password).not.to.exist;
 
     const storedSession = await MobileSession.findOne({ user: member._id });
+    expect(storedSession.accessTokenHash).toMatch(tokenPattern);
+    expect(storedSession.refreshTokenHash).toMatch(tokenPattern);
     expect(storedSession.accessTokenHash).not.toBe(response.body.accessToken);
     expect(storedSession.refreshTokenHash).not.toBe(response.body.refreshToken);
   });
@@ -791,9 +794,15 @@ describe('Mobile authentication API', function () {
       .send({ refreshToken: signin.body.refreshToken })
       .expect(200);
 
+    expect(refreshed.body.accessToken).toMatch(tokenPattern);
+    expect(refreshed.body.refreshToken).toMatch(tokenPattern);
     expect(refreshed.body.accessToken).not.toBe(signin.body.accessToken);
     expect(refreshed.body.refreshToken).not.toBe(signin.body.refreshToken);
     expect(refreshed.headers['cache-control']).toBe('no-store');
+    await request(app)
+      .get('/api/mobile/v0/me')
+      .set('Authorization', `Bearer ${refreshed.body.accessToken}`)
+      .expect(200);
 
     const rejected = await request(app)
       .post('/api/mobile/v0/auth/refresh')

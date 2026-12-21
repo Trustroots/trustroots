@@ -189,7 +189,7 @@ describe('Nostr ownership proofs', () => {
 
   it('rejects invalid or secret keys and missing members', async () => {
     for (const value of [undefined, 123, nip19.nsecEncode(key)]) {
-      expect(() => decodeNpub(value)).toThrow('Invalid Nostr public key.');
+      expect(() => decodeNpub(value)).toThrow(/^Invalid Nostr public key\.$/);
     }
     expect(() => decodeNpub('invalid')).toThrow();
     await expect(

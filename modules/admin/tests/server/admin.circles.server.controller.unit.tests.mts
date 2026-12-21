@@ -421,9 +421,7 @@ describe('Admin circles controller', () => {
       expect(fs.rename.mock.calls.map(args => args.slice(0, 2))).toContainEqual(
         [expect.stringMatching(/\/variants$/), '/circle-images/walkers'],
       );
-      expect(
-        image.rotate.mock.calls.map(args => args.slice(0, 0)),
-      ).toContainEqual([]);
+      expect(image.rotate).toHaveBeenCalled();
       expect(sharp.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
         '/upload.png',
         {

@@ -284,7 +284,7 @@ describe('Optional email unsubscribe route', function () {
         .expect(400);
       assert.equal(invalid.text, invalidLinkPage);
       assert.deepEqual(
-        findById.mock.calls.map(args => ({ args })).map(call => call.args[1]),
+        findById.mock.calls.map(([, projection]) => projection),
         ['email messageEmailFrequency hostingReminderEmails', 'email'],
       );
       assert.deepEqual(updateOne.mock.calls[0], [

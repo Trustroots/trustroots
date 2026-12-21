@@ -427,7 +427,7 @@ describe('Admin users controller unit tests', () => {
       const res = mockResponse();
       adminUsers.searchUsers({ body: { search: 'abc' } }, res);
       await res.waitForResponse();
-      expect(responseField(res, 'users')).toEqual([undefined]);
+      expect(responseField(res, 'users')).toStrictEqual([undefined]);
     });
 
     it('throws when creating a search expression from a non-string value', () => {
@@ -436,7 +436,7 @@ describe('Admin users controller unit tests', () => {
           { body: { search: { length: 3 } } },
           mockResponse(),
         ),
-      ).toThrow('Expected a string');
+      ).toThrow(/^Expected a string$/);
     });
   });
 

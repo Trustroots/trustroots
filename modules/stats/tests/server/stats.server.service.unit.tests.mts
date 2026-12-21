@@ -33,15 +33,12 @@ describe('Stats service unit tests', () => {
     fill();
     expect(backend.mock.calls.length).toBe(32);
     expect(accepted.mock.calls.length).toBe(33);
-    backend.mock.calls.map(args => ({ args })).forEach(call => call.args[1]());
+    for (const [, complete] of backend.mock.calls) complete();
     // A backend that calls back twice frees its slot only once
     backend.mock.calls[0][1]();
     fill();
     expect(backend.mock.calls.length).toBe(64);
-    backend.mock.calls
-      .map(args => ({ args }))
-      .slice(32)
-      .forEach(call => call.args[1]());
+    for (const [, complete] of backend.mock.calls.slice(32)) complete();
   });
 
   it('acknowledges telemetry when the backend throws synchronously', () => {
@@ -173,7 +170,7 @@ describe('Stats service unit tests', () => {
         counts: { a: 1 },
         values: { b: '2' } as never,
       });
-    }).toThrow('Each of counts and values should be a number');
+    }).toThrow(/^Each of counts and values should be a number$/);
   });
 
   it('does not treat a function as the shorthand callback unless it is the last of two or three arguments', () => {
@@ -274,7 +271,7 @@ describe('Stats service unit tests', () => {
         counts: {},
         values: {},
       });
-    }).toThrow('The stat should contain counts or values');
+    }).toThrow(/^The stat should contain counts or values$/);
   });
 
   it('rejects duplicate keys across counts, values, meta and tags', function () {
@@ -287,7 +284,7 @@ describe('Stats service unit tests', () => {
         values: { same: 2 },
       });
     }).toThrow(
-      'Every key of stat counts, values, meta and tags must be unique',
+      /^Every key of stat counts, values, meta and tags must be unique$/,
     );
   });
 
@@ -299,14 +296,14 @@ describe('Stats service unit tests', () => {
         namespace: 'invalidValue',
         counts: { count: '1' } as never,
       });
-    }).toThrow('Each of counts and values should be a number');
+    }).toThrow(/^Each of counts and values should be a number$/);
 
     expect(() => {
       statsService._validateStat({
         namespace: 'invalidValue',
         values: { value: '1' } as never,
       });
-    }).toThrow('Each of counts and values should be a number');
+    }).toThrow(/^Each of counts and values should be a number$/);
   });
 
   it('rejects non-Date time fields', function () {
@@ -318,6 +315,6 @@ describe('Stats service unit tests', () => {
         counts: { count: 1 },
         time: '2026-06-06' as never,
       });
-    }).toThrow('Time must be a Date object or not provided');
+    }).toThrow(/^Time must be a Date object or not provided$/);
   });
 });

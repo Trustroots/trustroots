@@ -431,7 +431,9 @@ describe('Member data export controller', () => {
     expect(response.filename!).toBe(
       'trustroots-data-member-20260102-0304.json',
     );
-    expect(responseBody(response)).toMatchObject({
+    const { signature, ...payload } = responseBody(response);
+    expect(signature).toBeDefined();
+    expect(payload).toStrictEqual({
       format: 'trustroots-data-export',
       version: 2,
       exportedAt: '2026-01-02T03:04:00.000Z',
@@ -510,7 +512,7 @@ describe('Member data export controller', () => {
     );
 
     const body = responseBody(response);
-    expect(body.profile).toEqual({});
+    expect(body.profile).toStrictEqual({});
     expect(body.contacts).toEqual([]);
     expect(body.circles).toEqual([]);
     expect(body.hostingOffers).toEqual([]);
@@ -534,7 +536,7 @@ describe('Member data export controller', () => {
           { since: '2020-04-01T00:00:00.000Z' },
         ],
       }),
-    ).toEqual([
+    ).toStrictEqual([
       {
         _id: 'circle-1',
         slug: 'hikers',

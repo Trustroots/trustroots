@@ -75,7 +75,7 @@ describe('Service: profile-response', function () {
   });
 
   it('selects only persisted profile update fields and leaves email to its flow', function () {
-    const updateWithUnpersistedFields: UpdateProfileRequest & {
+    const mixedUpdate: UpdateProfileRequest & {
       emailTemporary: string;
       providerData: { accessToken: string };
     } = {
@@ -85,18 +85,17 @@ describe('Service: profile-response', function () {
       emailTemporary: 'pending@example.test',
       providerData: { accessToken: 'private' },
     };
-    expect(selectProfileUpdateFields(updateWithUnpersistedFields)).toEqual({
+    expect(selectProfileUpdateFields(mixedUpdate)).toStrictEqual({
       firstName: 'Fictional',
       newsletter: false,
     });
 
-    expect(
-      selectProfileUpdateFields({ description: undefined }),
-    ).toHaveProperty('description');
+    const update = selectProfileUpdateFields({ description: undefined });
+    expect(update).toStrictEqual({ description: undefined });
   });
 
   it('omits every editable field absent from the update request', function () {
-    expect(selectProfileUpdateFields({})).toEqual({});
+    expect(selectProfileUpdateFields({})).toStrictEqual({});
   });
 
   it('selects each accepted editable field', function () {
@@ -126,7 +125,7 @@ describe('Service: profile-response', function () {
       email: 'member@example.test',
     };
 
-    expect(selectProfileUpdateFields(request)).toEqual({
+    expect(selectProfileUpdateFields(request)).toStrictEqual({
       firstName: 'Fictional',
       lastName: 'Member',
       tagline: 'A fictional profile',

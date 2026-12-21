@@ -2149,9 +2149,18 @@ describe('Authentication controller OAuth unit tests', () => {
         expect(userField(unchanged, 'emailToken')).toBe(token);
       });
 
-    it('increments the existing auth version when confirming an email', async () => {
+    it('keeps auth version and history on case-only email changes', async () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       const token = 'versioned-confirm-token';
+      const history: AuthenticationUserRecord['connectionHistory'] = [
+        {
+          network: 'email',
+          oldIdentifier: null,
+          newIdentifier: saved.email,
+          changedAt: null,
+          initial: true,
+        },
+      ];
       await User.collection.updateOne(
         { _id: saved._id },
         {
@@ -2163,6 +2172,7 @@ describe('Authentication controller OAuth unit tests', () => {
             emailTokenIssuedAt: new Date(),
             emailTokenExpires: new Date(Date.now() + 86400000),
             authVersion: 2,
+            connectionHistory: history,
             connectionHistoryRevision: 7,
           },
         },
@@ -2186,12 +2196,7 @@ describe('Authentication controller OAuth unit tests', () => {
       expect(userField(reloaded, 'authVersion')).toBe(2);
       expect(reloaded.email).toBe(saved.email);
       expect(reloaded.connectionHistoryRevision).toBe(7);
-      expect(reloaded.connectionHistory).not.toMatchObject([
-        {
-          oldIdentifier: saved.email.toUpperCase(),
-          newIdentifier: saved.email,
-        },
-      ]);
+      expect(reloaded.toObject().connectionHistory).toStrictEqual(history);
       expect(reloaded.emailToken).not.to.exist;
     });
 
