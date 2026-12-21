@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 /**
  * Module dependencies.
  */
@@ -37,7 +37,7 @@ let support: InstanceType<typeof SupportRequest>;
  * Unit tests
  */
 describe('Support request Model Unit Tests:', function () {
-  beforeEach(function (done) {
+  beforeEach(() => {
     user = new User({
       firstName: 'Joe',
       lastName: 'Doe',
@@ -57,9 +57,8 @@ describe('Support request Model Unit Tests:', function () {
     };
     support = new SupportRequest(_support);
     support.user = user._id;
-    done();
   });
-  after(utils.clearDatabase);
+  afterAll(utils.clearDatabase);
   describe('Method Save', function () {
     for (const category of [
       'account',
@@ -80,64 +79,39 @@ describe('Support request Model Unit Tests:', function () {
       const invalid = new SupportRequest({ ..._support, category: 'unknown' });
       expect(invalid.validateSync()?.errors?.category).to.exist;
     });
-    it('should be able to save without problems', function (done) {
-      support
-        .save()
-        .then(supportRes => {
-          expect(supportRes.email!).toBe(_support.email);
-          expect(supportRes.username!).toBe(_support.username);
-          expect(supportRes.message).toBe(_support.message);
-          expect(supportRes.userAgent!).toBe(_support.userAgent);
-          expect(supportRes.reportMember!).toBe(_support.reportMember);
-          expect(supportRes.category!).toBe('other');
-          expect(supportRes.sent).to.exist;
-          return done();
-        })
-        .catch(done);
+    it('should be able to save without problems', async () => {
+      const saved = await support.save();
+      expect(saved.email!).toBe(_support.email);
+      expect(saved.username!).toBe(_support.username);
+      expect(saved.message).toBe(_support.message);
+      expect(saved.userAgent!).toBe(_support.userAgent);
+      expect(saved.reportMember!).toBe(_support.reportMember);
+      expect(saved.category!).toBe('other');
+      expect(saved.sent).to.exist;
     });
-    it('should be able to save without problems without user id', function (done) {
-      const supportWithoutUser = new SupportRequest(_support);
-      supportWithoutUser
-        .save()
-        .then(supportRes => {
-          expect(supportRes.user).not.to.exist;
-          return done();
-        })
-        .catch(done);
+    it('should be able to save without problems without user id', async () => {
+      const saved = await new SupportRequest(_support).save();
+      expect(saved.user).not.to.exist;
     });
-    it('should not be able to save without message', function (done) {
+    it('should not be able to save without message', async () => {
       delete _support.message;
       const supportWithoutMessage = new SupportRequest(_support);
-      supportWithoutMessage
-        .save()
-        .then(
-          () => {
-            throw new Error('Expected the operation to reject');
-          },
-          err => {
-            expect(err).to.exist;
-            return done();
-          },
-        )
-        .catch(done);
+      await expect(supportWithoutMessage.save()).rejects.toHaveProperty(
+        'errors.message.kind',
+        'required',
+      );
     });
-    it('should be able to save without problems without any other fields than message', function (done) {
-      const supportOnlyMessage = new SupportRequest({
+    it('should be able to save without problems without any other fields than message', async () => {
+      const saved = await new SupportRequest({
         message: _support.message,
-      });
-      supportOnlyMessage
-        .save()
-        .then(supportRes => {
-          expect(supportRes.sent).to.exist;
-          expect(supportRes.message).toBe(_support.message);
-          expect(supportRes.user).not.to.exist;
-          expect(supportRes.username).not.to.exist;
-          expect(supportRes.email).not.to.exist;
-          expect(supportRes.reportUser).not.to.exist;
-          expect(supportRes.userAgent).not.to.exist;
-          return done();
-        })
-        .catch(done);
+      }).save();
+      expect(saved.sent).to.exist;
+      expect(saved.message).toBe(_support.message);
+      expect(saved.user).not.to.exist;
+      expect(saved.username).not.to.exist;
+      expect(saved.email).not.to.exist;
+      expect(saved.reportUser).not.to.exist;
+      expect(saved.userAgent).not.to.exist;
     });
   });
 });

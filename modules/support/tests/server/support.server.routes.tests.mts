@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Application } from 'express';
 import type { UserDocument } from '../../../../testutils/server/model-contracts.mts';
 import type { CapturedJob } from '../../../../testutils/server/server.testutil.mts';
@@ -38,7 +38,7 @@ describe('Support CRUD tests', () => {
   let app: Application;
   let agent: ReturnType<typeof request.agent>;
 
-  before(async function () {
+  beforeAll(async () => {
     app = await express.init(mongoose.connection);
     agent = request.agent(app);
   });
@@ -78,7 +78,7 @@ describe('Support CRUD tests', () => {
     users = await utils.saveUsers(_users);
   });
   afterEach(utils.clearDatabase);
-  context('not logged in', () => {
+  describe('not logged in', () => {
     it('stores and emails a volunteer enquiry', async () => {
       const job = await assertSendingSupportMessage({
         category: 'volunteering',
@@ -119,14 +119,9 @@ describe('Support CRUD tests', () => {
       expect(job.data.text).toContain('Signup confirmed: no');
     });
   });
-  context('logged in as public user', () => {
-    // Sign in and sign out
-    beforeEach(function () {
-      return utils.signIn.call(this, _usersPublic[0], agent);
-    });
-    afterEach(function () {
-      return utils.signOut.call(this, agent);
-    });
+  describe('logged in as public user', () => {
+    beforeEach(() => utils.signIn(_usersPublic[0], agent));
+    afterEach(() => utils.signOut(agent));
     it('stores and emails a signed-in volunteer enquiry using member details', async () => {
       const job = await assertSendingSupportMessage({
         category: 'volunteering',
@@ -158,14 +153,9 @@ describe('Support CRUD tests', () => {
       expect(stored.reportedUser.toString()).toBe(users[1]._id.toString());
     });
   });
-  context('logged in as non-public user', () => {
-    // Sign in and sign out
-    beforeEach(function () {
-      return utils.signIn.call(this, _usersNonPublic[0], agent);
-    });
-    afterEach(function () {
-      return utils.signOut.call(this, agent);
-    });
+  describe('logged in as non-public user', () => {
+    beforeEach(() => utils.signIn(_usersNonPublic[0], agent));
+    afterEach(() => utils.signOut(agent));
     it('should be able to send support message', async () => {
       const job = await assertSendingSupportMessage();
       expect(job.data.subject).toBe(

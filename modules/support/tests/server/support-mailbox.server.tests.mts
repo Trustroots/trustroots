@@ -1,4 +1,13 @@
-import { expect, vi, type Mock } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type Mock,
+} from 'vitest';
 import {
   matchesCalls,
   stubMethod,
@@ -247,7 +256,7 @@ async function poll(touch: () => Promise<void> = async () => undefined) {
 }
 
 describe('support mailbox polling', () => {
-  before(async () => {
+  beforeAll(async () => {
     ImapFlowClass = (await import('imapflow')).ImapFlow;
   });
 
@@ -2140,7 +2149,7 @@ describe('support mailbox job mutation hardening', () => {
   const cursorDoc = (id = 'support-inbox') => Cursor.findById(id).lean();
   const iso = (date: unknown) => (date as Date).toISOString();
 
-  before(async () => {
+  beforeAll(async () => {
     ImapFlowClass = (await import('imapflow')).ImapFlow;
   });
 
