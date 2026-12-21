@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { axiosMock } from '@/modules/core/tests/client/api/axios-fixture';
 import { response } from '@/modules/core/tests/client/api/axios-response';
 
 import {
@@ -6,17 +6,6 @@ import {
   getCharts,
   type StatisticsResponse,
 } from '@/modules/statistics/client/api/statistics.api';
-
-const axiosMock = vi.mocked(axios);
-
-vi.mock(
-  'axios',
-  async () => await import('@/modules/core/tests/client/api/axios.mock'),
-);
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
 
 describe('statistics api', () => {
   it('fetches statistics', async () => {

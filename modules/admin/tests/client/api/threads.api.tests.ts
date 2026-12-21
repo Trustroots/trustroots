@@ -1,21 +1,10 @@
-import axios from 'axios';
+import { axiosMock } from '@/modules/core/tests/client/api/axios-fixture';
 import { response } from '@/modules/core/tests/client/api/axios-response';
 
 import {
   getThreads,
   type AdminThread,
 } from '@/modules/admin/client/api/threads.api';
-
-vi.mock(
-  'axios',
-  async () => await import('@/modules/core/tests/client/api/axios.mock'),
-);
-
-const axiosMock = vi.mocked(axios);
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
 
 describe('admin threads api', () => {
   it('fetches threads by user id and username', async () => {

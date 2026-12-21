@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { axiosMock } from '@/modules/core/tests/client/api/axios-fixture';
 import { response } from '@/modules/core/tests/client/api/axios-response';
 
 import {
@@ -8,17 +8,6 @@ import {
   type AuditActor,
   type AuditLogFilters,
 } from '@/modules/admin/client/api/audit-log.api';
-
-const axiosMock = vi.mocked(axios);
-
-vi.mock(
-  'axios',
-  async () => await import('@/modules/core/tests/client/api/axios.mock'),
-);
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
 
 describe('admin audit-log api', () => {
   it('sends actor and team filters as query parameters', async () => {

@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { axiosMock } from '@/modules/core/tests/client/api/axios-fixture';
 import { response } from '@/modules/core/tests/client/api/axios-response';
 
 import {
@@ -16,17 +16,6 @@ import {
   update,
   uploadAvatar,
 } from '@/modules/users/client/api/users.api';
-
-vi.mock(
-  'axios',
-  async () => await import('@/modules/core/tests/client/api/axios.mock'),
-);
-
-const axiosMock = vi.mocked(axios);
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
 
 describe('users api', () => {
   it('requests a signing challenge for the draft npub', async () => {

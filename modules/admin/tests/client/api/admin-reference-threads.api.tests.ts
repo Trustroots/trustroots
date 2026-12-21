@@ -1,21 +1,10 @@
-import axios from 'axios';
+import { axiosMock } from '@/modules/core/tests/client/api/axios-fixture';
 import { response } from '@/modules/core/tests/client/api/axios-response';
 
 import {
   getReferenceThreads,
   type ReferenceThread,
 } from '@/modules/admin/client/api/admin-reference-threads.api';
-
-vi.mock(
-  'axios',
-  async () => await import('@/modules/core/tests/client/api/axios.mock'),
-);
-
-const axiosMock = vi.mocked(axios);
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
 
 describe('admin reference-threads api', () => {
   it('fetches reference threads', async () => {

@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { axiosMock } from '@/modules/core/tests/client/api/axios-fixture';
 import { response } from '@/modules/core/tests/client/api/axios-response';
 
 import {
@@ -17,22 +17,11 @@ import type {
 } from '@/modules/contacts/client/types';
 import type { UserProfile } from '@/modules/users/client/types';
 
-vi.mock(
-  'axios',
-  async () => await import('@/modules/core/tests/client/api/axios.mock'),
-);
-
-const axiosMock = vi.mocked(axios);
-
 const user: UserProfile = {
   _id: 'user-1',
   username: 'member-one',
   displayName: 'Member One',
 };
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
 
 describe('contacts api', () => {
   it('removes a contact', async () => {

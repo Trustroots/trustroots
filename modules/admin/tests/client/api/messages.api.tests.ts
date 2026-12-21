@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { axiosMock } from '@/modules/core/tests/client/api/axios-fixture';
 import { response } from '@/modules/core/tests/client/api/axios-response';
 
 import {
@@ -7,20 +7,9 @@ import {
   sendScammerWarning,
 } from '@/modules/admin/client/api/messages.api';
 
-const axiosMock = vi.mocked(axios);
-
 type AdminMessage = { _id: string };
 type ScammerRecipients = { recipients: string[] };
 type ScammerWarningResult = { sent: number };
-
-vi.mock(
-  'axios',
-  async () => await import('@/modules/core/tests/client/api/axios.mock'),
-);
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
 
 describe('admin messages api', () => {
   it('fetches messages between two users', async () => {

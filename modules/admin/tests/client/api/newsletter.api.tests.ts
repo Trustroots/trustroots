@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { axiosMock } from '@/modules/core/tests/client/api/axios-fixture';
 import { response } from '@/modules/core/tests/client/api/axios-response';
 
 import {
@@ -9,17 +9,6 @@ import {
   splitNewsletterSubscribers,
   type NewsletterAudienceCriteria,
 } from '@/modules/admin/client/api/newsletter.api';
-
-vi.mock(
-  'axios',
-  async () => await import('@/modules/core/tests/client/api/axios.mock'),
-);
-
-const axiosMock = vi.mocked(axios);
-
-afterEach(() => {
-  vi.clearAllMocks();
-});
 
 describe('admin newsletter api', () => {
   it('fetches all subscribers CSV export', async () => {
