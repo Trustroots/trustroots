@@ -1,3 +1,5 @@
+import { expect, vi } from 'vitest';
+import { restoreMocks } from '../../../../testutils/server/mocks.mts';
 import type {
   ExperienceModel,
   ExperienceRecord,
@@ -5,9 +7,7 @@ import type {
   TestExpressApp,
   UserDocument,
 } from '../../../../testutils/server/model-contracts.mts';
-import should from 'should';
 import request from 'supertest';
-import sinon from 'sinon';
 import mongoose from 'mongoose';
 import { faker } from '@faker-js/faker';
 import * as testutils from '../../../../testutils/server/server.testutil.mts';
@@ -58,14 +58,14 @@ describe('Create an experience', () => {
   const _users = [..._usersPublic, ..._usersNonpublic];
   beforeEach(() => {
     realNow = Date.now();
-    sinon.useFakeTimers({
+    vi.useFakeTimers({
       // MongoDB uses real time to expire authentication sessions.
       now: realNow,
       toFake: ['Date'],
     });
   });
   afterEach(() => {
-    sinon.restore();
+    restoreMocks();
   });
   beforeEach(async () => {
     [user1, user2] = await utils.saveUsersWithCachedPasswords(_users);
@@ -96,7 +96,7 @@ describe('Create an experience', () => {
               feedbackPublic,
             })
             .expect(201);
-          should(body).match({
+          expect(body).toMatchObject({
             public: false,
             userFrom: user1._id.toString(),
             userTo: user2._id.toString(),
@@ -118,7 +118,7 @@ describe('Create an experience', () => {
             userFrom: user1._id,
             userTo: user2._id,
           }).exec();
-          should(beforeExperiences).have.length(0);
+          expect(beforeExperiences).toHaveLength(0);
 
           // send request
           await agent
@@ -139,8 +139,8 @@ describe('Create an experience', () => {
             userFrom: user1._id,
             userTo: user2._id,
           }).exec();
-          should(afterExperiences).have.length(1);
-          should(afterExperiences[0]).match({
+          expect(afterExperiences).toHaveLength(1);
+          expect(afterExperiences[0]).toMatchObject({
             userFrom: user1._id,
             userTo: user2._id,
             interactions: {
@@ -193,7 +193,7 @@ describe('Create an experience', () => {
               recommend: 'no',
             })
             .expect(400);
-          should(body).match({
+          expect(body).toMatchObject({
             message: 'Bad request.',
             details: {
               userTo: 'self',
@@ -214,7 +214,7 @@ describe('Create an experience', () => {
               recommend: 'no',
             })
             .expect(404);
-          should(body).match({
+          expect(body).toMatchObject({
             message: 'Not found.',
             details: {
               userTo: 'not found',
@@ -237,17 +237,17 @@ describe('Create an experience', () => {
               recommend: 'yes',
             })
             .expect(201);
-          should(body).have.property('public', false);
+          expect(body).toHaveProperty('public', false);
 
           // after, experience should be found in the database
           const experience = await Experience.findOne({
             userFrom: user1._id,
             userTo: user2._id,
           }).exec();
-          should(experience).have.property('public', false);
+          expect(experience).toHaveProperty('public', false);
         });
         it('send email notification to target user', async () => {
-          should(jobs.length).equal(0);
+          expect(jobs.length).toBe(0);
           await agent
             .post('/api/experiences')
             .send({
@@ -261,22 +261,22 @@ describe('Create an experience', () => {
             })
             .expect(201);
           const emailJobs = jobs.filter(job => job.type === 'send email');
-          should(emailJobs.length).equal(1);
+          expect(emailJobs.length).toBe(1);
           const [job] = emailJobs;
-          should(job.data.subject).equal(
+          expect(job.data.subject).toBe(
             `${user1.displayName} shared their experience with you`,
           );
-          should(job.data.to.address).equal(user2.email);
-          should(job.data.text).containEql(
+          expect(job.data.to.address).toBe(user2.email);
+          expect(job.data.text).toContain(
             `/profile/${user1.username}/experiences/new`,
           );
-          should(job.data.html).containEql(
+          expect(job.data.html).toContain(
             `/profile/${user1.username}/experiences/new`,
           );
-          should(job.data.text).containEql(
+          expect(job.data.text).toContain(
             `${config.limits.timeToReplyExperience.days} days`,
           );
-          should(job.data.html).containEql(
+          expect(job.data.html).toContain(
             `${config.limits.timeToReplyExperience.days} days`,
           );
         });
@@ -296,7 +296,7 @@ describe('Create an experience', () => {
 
           // Future push: assert delivery job again when experience pushes return
           const pushJobs = jobs.filter(job => job.type === 'send push message');
-          should(pushJobs.length).equal(0);
+          expect(pushJobs.length).toBe(0);
         });
       });
       context('reply experience', () => {
@@ -324,19 +324,19 @@ describe('Create an experience', () => {
               recommend: 'yes',
             })
             .expect(201);
-          should(body).have.property('public', true);
+          expect(body).toHaveProperty('public', true);
 
           // after, both experiences should be found in the database and public
           const experience2To1 = await Experience.findOne({
             userFrom: user2._id,
             userTo: user1._id,
           }).exec();
-          should(experience2To1).have.property('public', true);
+          expect(experience2To1).toHaveProperty('public', true);
           const experience1To2 = await Experience.findOne({
             userFrom: user1._id,
             userTo: user2._id,
           }).exec();
-          should(experience1To2).have.property('public', true);
+          expect(experience1To2).toHaveProperty('public', true);
         });
         it('only positive recommendation is allowed when opposite-direction public experience exists', async () => {
           // first create a public experience in the opposite direction
@@ -363,7 +363,7 @@ describe('Create an experience', () => {
               recommend: 'no',
             })
             .expect(400);
-          should(body).match({
+          expect(body).toMatchObject({
             message: 'Bad request.',
             details: {
               recommend: "'yes' expected - response to public",
@@ -386,7 +386,7 @@ describe('Create an experience', () => {
             .expect(201);
         });
         it('send email notification about the received experience', async () => {
-          should(jobs.length).equal(0);
+          expect(jobs.length).toBe(0);
 
           // First, create an experience in the opposite direction
           const experience = new Experience({
@@ -411,21 +411,21 @@ describe('Create an experience', () => {
             })
             .expect(201);
           const emailJobs = jobs.filter(job => job.type === 'send email');
-          should(emailJobs.length).equal(1);
+          expect(emailJobs.length).toBe(1);
           const [job] = emailJobs;
-          should(job.data.subject).equal(
+          expect(job.data.subject).toBe(
             `${user1.displayName} shared also their experience with you`,
           );
-          should(job.data.to.address).equal(user2.email);
-          should(job.data.text).containEql(
+          expect(job.data.to.address).toBe(user2.email);
+          expect(job.data.text).toContain(
             `/profile/${user2.username}/experiences#${experienceResponse._id}`,
           );
-          should(job.data.html).containEql(
+          expect(job.data.html).toContain(
             `/profile/${user2.username}/experiences?utm_source=transactional-email&amp;utm_medium=email&amp;utm_campaign=experience-notification-second&amp;utm_content=see-experiences#${experienceResponse._id}`,
           );
         });
         it('does not enqueue a push notification', async () => {
-          should(jobs.length).equal(0);
+          expect(jobs.length).toBe(0);
 
           // First, create an experience in the opposite direction
           const experience = new Experience({
@@ -454,7 +454,7 @@ describe('Create an experience', () => {
 
           // Future push: assert delivery job again when experience pushes return
           const pushJobs = jobs.filter(job => job.type === 'send push message');
-          should(pushJobs.length).equal(0);
+          expect(pushJobs.length).toBe(0);
         });
       });
     });
@@ -471,7 +471,7 @@ describe('Create an experience', () => {
             recommend: 'unknown',
           })
           .expect(400);
-        should(body).match({
+        expect(body).toMatchObject({
           message: 'Bad request.',
           details: {
             interactions: {
@@ -492,7 +492,7 @@ describe('Create an experience', () => {
             recommend: 'invalid',
           })
           .expect(400);
-        should(body).match({
+        expect(body).toMatchObject({
           message: 'Bad request.',
           details: {
             recommend: "one of 'yes', 'no', 'unknown' expected",
@@ -525,7 +525,7 @@ describe('Create an experience', () => {
             recommend: 'yes',
           })
           .expect(400);
-        should(body).match({
+        expect(body).toMatchObject({
           message: 'Bad request.',
           details: {
             userTo: 'userId expected',
@@ -542,7 +542,7 @@ describe('Create an experience', () => {
             recommend: 'yes',
           })
           .expect(400);
-        should(body).match({
+        expect(body).toMatchObject({
           message: 'Bad request.',
           details: {
             userTo: 'missing',
@@ -561,7 +561,7 @@ describe('Create an experience', () => {
             foo: 'bar',
           })
           .expect(400);
-        should(body).match({
+        expect(body).toMatchObject({
           message: 'Bad request.',
           details: {
             fields: 'unexpected',
@@ -581,7 +581,7 @@ describe('Create an experience', () => {
             feedbackPublic: faker.lorem.words(2000), // probably longer than the limit
           })
           .expect(400);
-        should(body).match({
+        expect(body).toMatchObject({
           message: 'Bad request.',
           details: {
             feedbackPublic: 'toolong',
@@ -600,7 +600,7 @@ describe('Create an experience', () => {
             recommend: 'yes',
           })
           .expect(400);
-        should(body).match({
+        expect(body).toMatchObject({
           message: 'Bad request.',
           details: {
             interactions: {

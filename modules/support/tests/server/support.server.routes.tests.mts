@@ -1,10 +1,10 @@
+import { expect } from 'vitest';
 import type { Application } from 'express';
 import type { UserDocument } from '../../../../testutils/server/model-contracts.mts';
 import type { CapturedJob } from '../../../../testutils/server/server.testutil.mts';
 
 import mongoose from 'mongoose';
 import request from 'supertest';
-import should from 'should';
 import config from './../../../../config/config.mts';
 import express from './../../../../config/lib/express.mts';
 import * as testutils from '../../../../testutils/server/server.testutil.mts';
@@ -65,13 +65,13 @@ describe('Support CRUD tests', () => {
         ...supportRequest, // Overrides
       })
       .expect(200);
-    body.message.should.equal('Support request sent.');
+    expect(body.message).toBe('Support request sent.');
     const emailJobs = jobs.filter(isEmailJob);
     const [job] = emailJobs;
     if (!job) throw new Error('Expected a captured support message email job');
-    should(emailJobs.length).equal(1);
-    should(job.data.to.address).equal(config.supportEmail);
-    should(job.data.text).containEql('Trustroots rocks!');
+    expect(emailJobs.length).toBe(1);
+    expect(job.data.to.address).toBe(config.supportEmail);
+    expect(job.data.text).toContain('Trustroots rocks!');
     return job;
   };
   beforeEach(async () => {
@@ -83,12 +83,12 @@ describe('Support CRUD tests', () => {
       const job = await assertSendingSupportMessage({
         category: 'volunteering',
       });
-      should(job.data.subject).containEql('[Volunteering]');
-      should(job.data.text).containEql('Category: Volunteering');
+      expect(job.data.subject).toContain('[Volunteering]');
+      expect(job.data.text).toContain('Category: Volunteering');
       const stored = await mongoose.model('SupportRequest').findOne({
         username: 'demousername',
       });
-      stored.category.should.equal('volunteering');
+      expect(stored.category).toBe('volunteering');
     });
     it('rejects an invalid category without storing or emailing it', async () => {
       await agent
@@ -98,25 +98,25 @@ describe('Support CRUD tests', () => {
           message: 'Please help.',
         })
         .expect(400);
-      (await mongoose.model('SupportRequest').countDocuments()).should.equal(0);
-      jobs.filter(isEmailJob).length.should.equal(0);
+      expect(await mongoose.model('SupportRequest').countDocuments()).toBe(0);
+      expect(jobs.filter(isEmailJob).length).toBe(0);
     });
     it('should be able to send support message', async () => {
       const job = await assertSendingSupportMessage();
-      should(job.data.subject).equal(
+      expect(job.data.subject).toBe(
         `Support request [Other] from demousername (-)`,
       );
-      should(job.data.text).containEql('Authenticated: no');
-      should(job.data.text).containEql('Signup confirmed: no');
+      expect(job.data.text).toContain('Authenticated: no');
+      expect(job.data.text).toContain('Signup confirmed: no');
     });
     it('should be able to send support message without email and username', async () => {
       const job = await assertSendingSupportMessage({
         username: '',
         email: '',
       });
-      should(job.data.subject).equal(`Support request [Other] (-)`);
-      should(job.data.text).containEql('Authenticated: no');
-      should(job.data.text).containEql('Signup confirmed: no');
+      expect(job.data.subject).toBe(`Support request [Other] (-)`);
+      expect(job.data.text).toContain('Authenticated: no');
+      expect(job.data.text).toContain('Signup confirmed: no');
     });
   });
   context('logged in as public user', () => {
@@ -131,31 +131,31 @@ describe('Support CRUD tests', () => {
       const job = await assertSendingSupportMessage({
         category: 'volunteering',
       });
-      should(job.data.subject).containEql('[Volunteering]');
-      should(job.data.text).containEql('Category: Volunteering');
+      expect(job.data.subject).toContain('[Volunteering]');
+      expect(job.data.text).toContain('Category: Volunteering');
       const stored = await mongoose.model('SupportRequest').findOne({
         user: users[0]._id,
       });
-      stored.category.should.equal('volunteering');
-      stored.email.should.equal(users[0].email);
+      expect(stored.category).toBe('volunteering');
+      expect(stored.email).toBe(users[0].email);
     });
     it('should be able to send support message', async () => {
       const job = await assertSendingSupportMessage();
-      should(job.data.subject).equal(
+      expect(job.data.subject).toBe(
         `Support request [Other] from ${users[0].username} (${users[0].displayName})`,
       );
-      should(job.data.text).containEql('Authenticated: yes');
-      should(job.data.text).containEql('Signup confirmed: yes');
+      expect(job.data.text).toContain('Authenticated: yes');
+      expect(job.data.text).toContain('Signup confirmed: yes');
     });
     it('should be able to report user in support message', async () => {
       const job = await assertSendingSupportMessage({
         reportMember: users[1].username,
       });
-      should(job.data.text).containEql(users[1].username);
+      expect(job.data.text).toContain(users[1].username);
       const stored = await mongoose
         .model('SupportRequest')
         .findOne({ user: users[0]._id });
-      stored.reportedUser.toString().should.equal(users[1]._id.toString());
+      expect(stored.reportedUser.toString()).toBe(users[1]._id.toString());
     });
   });
   context('logged in as non-public user', () => {
@@ -168,11 +168,11 @@ describe('Support CRUD tests', () => {
     });
     it('should be able to send support message', async () => {
       const job = await assertSendingSupportMessage();
-      should(job.data.subject).equal(
+      expect(job.data.subject).toBe(
         `Support request [Other] from ${users[1].username} (${users[1].displayName})`,
       );
-      should(job.data.text).containEql('Authenticated: yes');
-      should(job.data.text).containEql('Signup confirmed: no');
+      expect(job.data.text).toContain('Authenticated: yes');
+      expect(job.data.text).toContain('Signup confirmed: no');
     });
   });
 });

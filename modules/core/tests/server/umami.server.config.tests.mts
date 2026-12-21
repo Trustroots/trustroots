@@ -1,9 +1,7 @@
+import { expect } from 'vitest';
 import developmentConfig from './../../../../config/env/development.mts';
 import productionConfig from './../../../../config/env/production.mts';
 import testConfig from './../../../../config/env/test.mts';
-import should from 'should';
-
-void should;
 
 describe('Umami configuration', function () {
   const scriptSrc = 'https://1p.trustroots.org/script.js';
@@ -11,16 +9,16 @@ describe('Umami configuration', function () {
   const productionWebsiteId = '23ec0c85-2ebc-4d85-9063-c23d90b8ded1';
 
   it('uses the development and test website for non-production environments', function () {
-    developmentConfig.umami.scriptSrc.should.equal(scriptSrc);
-    developmentConfig.umami.websiteId.should.equal(developmentAndTestWebsiteId);
-    testConfig.umami.scriptSrc.should.equal(scriptSrc);
-    testConfig.umami.websiteId.should.equal(developmentAndTestWebsiteId);
+    expect(developmentConfig.umami.scriptSrc).toBe(scriptSrc);
+    expect(developmentConfig.umami.websiteId).toBe(developmentAndTestWebsiteId);
+    expect(testConfig.umami.scriptSrc).toBe(scriptSrc);
+    expect(testConfig.umami.websiteId).toBe(developmentAndTestWebsiteId);
   });
 
   it('keeps production analytics separate', function () {
-    productionConfig.umami.scriptSrc.should.equal(scriptSrc);
-    productionConfig.umami.websiteId.should.equal(productionWebsiteId);
-    productionConfig.umami.websiteId.should.not.equal(
+    expect(productionConfig.umami.scriptSrc).toBe(scriptSrc);
+    expect(productionConfig.umami.websiteId).toBe(productionWebsiteId);
+    expect(productionConfig.umami.websiteId).not.toBe(
       developmentAndTestWebsiteId,
     );
   });

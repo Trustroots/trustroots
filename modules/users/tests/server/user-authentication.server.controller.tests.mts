@@ -1,8 +1,12 @@
+import { expect, vi, type Mock } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import crypto from 'crypto';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import winston from 'winston';
-import should from 'should';
 import * as testutils from '../../../../testutils/server/server.testutil.mts';
 import './../../server/models/user.server.model.mts';
 import './../../server/models/member-passkey.server.model.mts';
@@ -46,21 +50,17 @@ type LegacyRandomBytes = (
   size: number,
   callback?: (error: Error | null, bytes?: Buffer) => void,
 ) => Buffer | void;
-function stubLegacyRandomBytes(): import('sinon').SinonStub<
-  Parameters<LegacyRandomBytes>,
-  ReturnType<LegacyRandomBytes>
+function stubLegacyRandomBytes(): Mock<
+  (...args: Parameters<LegacyRandomBytes>) => ReturnType<LegacyRandomBytes>
 > {
   const legacyCrypto = crypto as unknown as { randomBytes: LegacyRandomBytes };
-  return sinon.stub(legacyCrypto, 'randomBytes');
+  return stubMethod(legacyCrypto, 'randomBytes');
 }
 function stubLegacySave(
   user: AuthenticationUserDocument,
-): import('sinon').SinonStub<
-  Parameters<LegacyUserSave>,
-  ReturnType<LegacyUserSave>
-> {
+): Mock<(...args: Parameters<LegacyUserSave>) => ReturnType<LegacyUserSave>> {
   const legacyUser = user as unknown as { save: LegacyUserSave };
-  return sinon.stub(legacyUser, 'save');
+  return stubMethod(legacyUser, 'save');
 }
 async function findUser(id: unknown): Promise<AuthenticationUserDocument> {
   const user = await User.findById(id);
@@ -90,11 +90,9 @@ async function stubControllerDependencies(
         string,
         (...args: unknown[]) => unknown
       >;
-      sinon
-        .stub(stubbableDependency, method)
-        .callsFake((...args: unknown[]) =>
-          Reflect.apply(implementation, dependency, args),
-        );
+      stubMethod(stubbableDependency, method).mockImplementation(
+        (...args: unknown[]) => Reflect.apply(implementation, dependency, args),
+      );
     }
   }
 
@@ -194,7 +192,7 @@ const SNAP =
 /** Record what the controller logs and sends to the stats servers. */
 function captureTelemetry() {
   const logs: unknown[][] = [];
-  sinon.stub(winston.Logger.prototype, 'log').callsFake(function (
+  stubMethod(winston.Logger.prototype, 'log').mockImplementation(function (
     this: import('winston').Logger,
     ...args: unknown[]
   ) {
@@ -202,7 +200,7 @@ function captureTelemetry() {
     return this;
   });
   const stats: unknown[] = [];
-  sinon.stub(statService, 'stat').callsFake((stat, callback) => {
+  stubMethod(statService, 'stat').mockImplementation((stat, callback) => {
     stats.push(stat);
     callback?.(null);
   });
@@ -216,7 +214,7 @@ describe('Authentication controller OAuth unit tests', () => {
   const jobs = testutils.catchJobs();
 
   afterEach(async () => {
-    sinon.restore();
+    restoreMocks();
     jobs.length = 0;
     await utils.clearDatabase();
   });
@@ -226,8 +224,8 @@ describe('Authentication controller OAuth unit tests', () => {
       const res = deferredResponse();
       authController.removeOAuthProvider({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
-      res.body!.should.deepEqual({ message: 'Forbidden.' });
+      expect(res.statusCode).toBe(403);
+      expect(res.body!).toEqual({ message: 'Forbidden.' });
     });
 
     it('responds with 400 for an unknown provider', async () => {
@@ -237,8 +235,8 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal('No provider defined.');
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe('No provider defined.');
     });
 
     it('returns 400 when saving after removing a provider fails', async () => {
@@ -249,7 +247,7 @@ describe('Authentication controller OAuth unit tests', () => {
       };
       userDoc.markModified('additionalProvidersData');
       await userDoc.save();
-      stubLegacySave(userDoc).callsFake(() =>
+      stubLegacySave(userDoc).mockImplementation(() =>
         Promise.reject(new Error('save failed')),
       );
 
@@ -262,8 +260,8 @@ describe('Authentication controller OAuth unit tests', () => {
 
       authController.removeOAuthProvider(req, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.body!.should.deepEqual({ message: SNAP });
+      expect(res.statusCode).toBe(400);
+      expect(res.body!).toEqual({ message: SNAP });
     });
 
     it('returns a generic conflict when provider history CAS loses a race', async () => {
@@ -274,7 +272,7 @@ describe('Authentication controller OAuth unit tests', () => {
       };
       userDoc.markModified('additionalProvidersData');
       await userDoc.save();
-      stubLegacySave(userDoc).callsFake(() =>
+      stubLegacySave(userDoc).mockImplementation(() =>
         Promise.reject(
           new mongoose.Error.DocumentNotFoundError('private query'),
         ),
@@ -290,8 +288,8 @@ describe('Authentication controller OAuth unit tests', () => {
       authController.removeOAuthProvider(req, res);
       await res.waitForResponse();
 
-      res.statusCode.should.equal(409);
-      responseField(res, 'message').should.equal(
+      expect(res.statusCode).toBe(409);
+      expect(responseField(res, 'message')).toBe(
         'An external connection changed in another request. Please try again.',
       );
     });
@@ -315,7 +313,7 @@ describe('Authentication controller OAuth unit tests', () => {
 
       authController.removeOAuthProvider(req, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('removes the provider data and returns the sanitized user', async () => {
@@ -337,19 +335,21 @@ describe('Authentication controller OAuth unit tests', () => {
       authController.removeOAuthProvider(req, res);
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      (responseBody(res).password === undefined).should.be.true();
+      expect(res.statusCode).toBe(200);
+      expect(responseBody(res).password === undefined).toBe(true);
 
       const reloaded = await findUser(saved._id);
-      Boolean(
-        reloaded.additionalProvidersData &&
-        reloaded.additionalProvidersData.github,
-      ).should.be.false();
+      expect(
+        Boolean(
+          reloaded.additionalProvidersData &&
+          reloaded.additionalProvidersData.github,
+        ),
+      ).toBe(false);
       const history = await User.findById(saved._id)
         .select('+connectionHistory')
         .lean()
         .exec();
-      should.exist(history);
+      expect(history).to.exist;
       const historyRecord = history as unknown as {
         connectionHistory: Array<{
           network: string;
@@ -360,13 +360,13 @@ describe('Authentication controller OAuth unit tests', () => {
         }>;
       };
       const removed = historyRecord.connectionHistory.slice(-1)[0];
-      should(removed).have.properties({
+      expect(removed).toMatchObject({
         network: 'github',
         oldIdentifier: 'gh-member',
         newIdentifier: null,
         initial: false,
       });
-      should(removed?.changedAt).be.Date();
+      expect(removed?.changedAt).toBeInstanceOf(Date);
     });
 
     it('keeps no photo when removing a legacy Facebook connection', async () => {
@@ -394,10 +394,10 @@ describe('Authentication controller OAuth unit tests', () => {
       authController.removeOAuthProvider(req, res);
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      responseField(res, 'avatarSource').should.equal('none');
+      expect(res.statusCode).toBe(200);
+      expect(responseField(res, 'avatarSource')).toBe('none');
       const reloaded = await findUser(saved._id);
-      userField(reloaded, 'avatarSource').should.equal('none');
+      expect(userField(reloaded, 'avatarSource')).toBe('none');
     });
 
     it('allows removing a provider that is not connected without rewriting the others', async () => {
@@ -422,10 +422,10 @@ describe('Authentication controller OAuth unit tests', () => {
       authController.removeOAuthProvider(req, res);
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      responseField(res, '_id').toString().should.equal(userDoc._id.toString());
+      expect(res.statusCode).toBe(200);
+      expect(responseField(res, '_id').toString()).toBe(userDoc._id.toString());
       const stored = await User.collection.findOne({ _id: saved._id });
-      stored!.additionalProvidersData.should.deepEqual({
+      expect(stored!.additionalProvidersData).toEqual({
         github: { id: 'gh-2' },
       });
     });
@@ -442,15 +442,15 @@ describe('Authentication controller OAuth unit tests', () => {
       );
       await res.waitForResponse();
 
-      responseRedirect(res).should.equal('/');
-      (
-        await AccountActivity.countDocuments({ eventType: 'session_revoked' })
-      ).should.equal(0);
+      expect(responseRedirect(res)).toBe('/');
+      expect(
+        await AccountActivity.countDocuments({ eventType: 'session_revoked' }),
+      ).toBe(0);
     });
 
     it('forwards Passport logout errors', () => {
       const error = new Error('logout failed');
-      const next = sinon.spy();
+      const next = vi.fn();
 
       authController.signout(
         { logout: (callback: AuthCallback) => callback(error) },
@@ -458,7 +458,7 @@ describe('Authentication controller OAuth unit tests', () => {
         next,
       );
 
-      next.calledOnceWithExactly(error).should.be.true();
+      expect(next).toHaveBeenCalledExactlyOnceWith(error);
     });
 
     it('records a revoked session only after an authenticated logout', async () => {
@@ -476,13 +476,13 @@ describe('Authentication controller OAuth unit tests', () => {
       );
       await res.waitForResponse();
 
-      responseRedirect(res).should.equal('/');
-      (
+      expect(responseRedirect(res)).toBe('/');
+      expect(
         await AccountActivity.countDocuments({
           user: user._id,
           eventType: 'session_revoked',
-        })
-      ).should.equal(1);
+        }),
+      ).toBe(1);
     });
   });
 
@@ -491,8 +491,8 @@ describe('Authentication controller OAuth unit tests', () => {
       const res = deferredResponse();
       authController.resendConfirmation({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
-      res.body!.should.deepEqual({ message: 'Forbidden.' });
+      expect(res.statusCode).toBe(403);
+      expect(res.body!).toEqual({ message: 'Forbidden.' });
     });
 
     it('responds with 400 when the user is already confirmed', async () => {
@@ -502,8 +502,8 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal('Already confirmed.');
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe('Already confirmed.');
     });
 
     it('does not resend to a pending address that is already confirmed', async () => {
@@ -519,8 +519,8 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal('Already confirmed.');
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe('Already confirmed.');
     });
 
     it('resends the email-change confirmation email', async () => {
@@ -535,7 +535,7 @@ describe('Authentication controller OAuth unit tests', () => {
       const res = deferredResponse();
       authController.resendConfirmation({ user: userDoc }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
     });
 
     it('returns 400 when resending the confirmation email fails', async () => {
@@ -555,26 +555,28 @@ describe('Authentication controller OAuth unit tests', () => {
       const res = deferredResponse();
       controller.resendConfirmation({ user: userDoc }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.body!.should.deepEqual({ message: SNAP });
+      expect(res.statusCode).toBe(400);
+      expect(res.body!).toEqual({ message: SNAP });
     });
 
     it('returns 400 when generating a new confirmation token fails', async () => {
-      const randomBytesStub = stubLegacyRandomBytes().callsFake((size, cb) => {
-        if (typeof cb === 'function') {
-          cb(new Error('entropy unavailable'));
-          return;
-        }
+      const randomBytesStub = stubLegacyRandomBytes().mockImplementation(
+        (size, cb) => {
+          if (typeof cb === 'function') {
+            cb(new Error('entropy unavailable'));
+            return;
+          }
 
-        return Buffer.alloc(size);
-      });
+          return Buffer.alloc(size);
+        },
+      );
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       const userDoc = await findUser(saved._id);
       userDoc.public = false;
       userDoc.emailTemporary = userDoc.email;
       await userDoc.save();
-      randomBytesStub.restore();
-      stubLegacyRandomBytes().callsFake((size, cb) => {
+      randomBytesStub.mockRestore();
+      stubLegacyRandomBytes().mockImplementation((size, cb) => {
         if (!cb) throw new Error('Expected callback-based randomBytes');
         cb(new Error('entropy unavailable'));
       });
@@ -582,7 +584,7 @@ describe('Authentication controller OAuth unit tests', () => {
       const res = deferredResponse();
       authController.resendConfirmation({ user: userDoc }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when saving the new confirmation token fails', async () => {
@@ -591,14 +593,14 @@ describe('Authentication controller OAuth unit tests', () => {
       userDoc.public = false;
       userDoc.emailTemporary = userDoc.email;
       await userDoc.save();
-      stubLegacySave(userDoc).callsFake(() =>
+      stubLegacySave(userDoc).mockImplementation(() =>
         Promise.reject(new Error('save failed')),
       );
 
       const res = deferredResponse();
       authController.resendConfirmation({ user: userDoc }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('resends the signup confirmation email', async () => {
@@ -613,11 +615,11 @@ describe('Authentication controller OAuth unit tests', () => {
       const res = deferredResponse();
       authController.resendConfirmation({ user: userDoc }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      responseField(res, 'message').should.equal('Sent confirmation email.');
-      userField(await findUser(saved._id), 'updated')
-        .getTime()
-        .should.be.aboveOrEqual(before);
+      expect(res.statusCode).toBe(200);
+      expect(responseField(res, 'message')).toBe('Sent confirmation email.');
+      expect(
+        userField(await findUser(saved._id), 'updated').getTime(),
+      ).toBeGreaterThanOrEqual(before);
     });
   });
 
@@ -636,7 +638,7 @@ describe('Authentication controller OAuth unit tests', () => {
       const res = deferredResponse();
       controller.signup({ body: { firstName: 'Ada' } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     function signupBody(fields: Record<string, string>) {
@@ -665,8 +667,8 @@ describe('Authentication controller OAuth unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.statusCode.should.equal(400);
-        res.body!.should.deepEqual({ message });
+        expect(res.statusCode).toBe(400);
+        expect(res.body!).toEqual({ message });
       });
     }
 
@@ -693,27 +695,27 @@ describe('Authentication controller OAuth unit tests', () => {
         );
         await res.waitForResponse();
         if (!spam) {
-          res.statusCode.should.equal(200);
-          stats.should.deepEqual([statOf('signup', { status: 'success' })]);
+          expect(res.statusCode).toBe(200);
+          expect(stats).toEqual([statOf('signup', { status: 'success' })]);
           return;
         }
-        res.statusCode.should.equal(400);
-        res.body!.should.deepEqual({ message: SNAP });
-        should.not.exist(await User.findOne({ username: 'samplemember' }));
-        logs.should.deepEqual([
+        expect(res.statusCode).toBe(400);
+        expect(res.body!).toEqual({ message: SNAP });
+        expect(await User.findOne({ username: 'samplemember' })).not.to.exist;
+        expect(logs).toEqual([
           [
             'error',
             'User signup failed. #fywghg',
             { error: { name: 'Error' } },
           ],
         ]);
-        stats.should.deepEqual([statOf('signup', { status: 'failed' })]);
+        expect(stats).toEqual([statOf('signup', { status: 'failed' })]);
       });
     }
 
     it('keeps internal signup errors private', async () => {
       const controller = await loadSignupController();
-      stubLegacyRandomBytes().callsFake((size, callback) => {
+      stubLegacyRandomBytes().mockImplementation((size, callback) => {
         if (!callback) throw new Error('Expected callback-based randomBytes');
         callback(new Error('Internal secret detail'));
       });
@@ -732,8 +734,8 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe(
         'Snap! Something went wrong. If this keeps happening, please contact us.',
       );
     });
@@ -743,7 +745,7 @@ describe('Authentication controller OAuth unit tests', () => {
         new Error('Password service is temporarily busy. Please try again.'),
         { code: 'KDF_OVERLOADED', userFacing: true },
       );
-      sinon.stub(User.prototype, 'save').rejects(overload);
+      stubMethod(User.prototype, 'save').mockRejectedValue(overload);
       const controller = await loadSignupController();
       const res = deferredResponse();
 
@@ -761,8 +763,8 @@ describe('Authentication controller OAuth unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(503);
-      responseField(res, 'message').should.equal(overload.message);
+      expect(res.statusCode).toBe(503);
+      expect(responseField(res, 'message')).toBe(overload.message);
     });
 
     it('reports login failures after creating the signup account', async () => {
@@ -783,7 +785,7 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('creates a user and logs them in', async () => {
@@ -802,17 +804,17 @@ describe('Authentication controller OAuth unit tests', () => {
       };
       controller.signup(req, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      responseField(res, 'username').should.equal('adalovelace');
+      expect(res.statusCode).toBe(200);
+      expect(responseField(res, 'username')).toBe('adalovelace');
       const stored = await User.findOne({ username: 'adalovelace' });
-      stored!.lastName!.should.equal('Lovelace');
+      expect(stored!.lastName!).toBe('Lovelace');
     });
 
     it('sends one alert after a matching user is saved', async () => {
       const { logs } = captureTelemetry();
-      const sendFlaggedSignupAlert = sinon
-        .stub()
-        .callsFake(
+      const sendFlaggedSignupAlert = vi
+        .fn()
+        .mockImplementation(
           (user: unknown, matchedKeywords: string[], callback: AuthCallback) =>
             callback(),
         );
@@ -841,14 +843,14 @@ describe('Authentication controller OAuth unit tests', () => {
       controller.signup(req, res);
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      sendFlaggedSignupAlert.calledOnce.should.be.true();
-      sendFlaggedSignupAlert.firstCall.args[1].should.deepEqual([
+      expect(res.statusCode).toBe(200);
+      expect(sendFlaggedSignupAlert).toHaveBeenCalledTimes(1);
+      expect(sendFlaggedSignupAlert.mock.calls[0][1]).toEqual([
         'keyword: trustroots',
       ]);
       const saved = await User.findOne({ username: 'flaggedmember' });
-      should.exist(saved);
-      logs.should.deepEqual([]);
+      expect(saved).to.exist;
+      expect(logs).toEqual([]);
     });
 
     it('continues signup when flagged-alert delivery fails', async () => {
@@ -882,9 +884,9 @@ describe('Authentication controller OAuth unit tests', () => {
       controller.signup(req, res);
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      responseField(res, 'username').should.equal('alertfailure');
-      logs.should.deepEqual([
+      expect(res.statusCode).toBe(200);
+      expect(responseField(res, 'username')).toBe('alertfailure');
+      expect(logs).toEqual([
         [
           'error',
           'Flagged signup alert delivery failed.',
@@ -915,7 +917,7 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -926,9 +928,9 @@ describe('Authentication controller OAuth unit tests', () => {
         const res = deferredResponse();
         authController.signupValidation({ body }, res);
         await res.waitForResponse();
-        responseField(res, 'valid').should.be.false();
-        responseField(res, 'error').should.equal('username-missing');
-        stats.should.deepEqual([
+        expect(responseField(res, 'valid')).toBe(false);
+        expect(responseField(res, 'error')).toBe('username-missing');
+        expect(stats).toEqual([
           statOf('signup-validation', {
             status: 'failed',
             reason: 'username-missing',
@@ -941,8 +943,8 @@ describe('Authentication controller OAuth unit tests', () => {
       const res = deferredResponse();
       authController.signupValidation({ body: { username: 42 } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.body!.should.deepEqual({
+      expect(res.statusCode).toBe(400);
+      expect(res.body!).toEqual({
         valid: false,
         error: 'username-invalid',
         message: 'Use 3–34 letters and numbers, including at least one letter.',
@@ -956,22 +958,24 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      responseField(res, 'valid').should.be.false();
-      responseField(res, 'error').should.equal(
+      expect(responseField(res, 'valid')).toBe(false);
+      expect(responseField(res, 'error')).toBe(
         'username-not-available-reserved',
       );
     });
 
     it('continues username validation when the availability lookup fails', async () => {
-      sinon.stub(User, 'findOne').rejects(new Error('Lookup unavailable'));
+      stubMethod(User, 'findOne').mockRejectedValue(
+        new Error('Lookup unavailable'),
+      );
       const res = deferredResponse();
       authController.signupValidation(
         { body: { username: 'samplemember' } },
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      responseField(res, 'valid').should.be.true();
+      expect(res.statusCode).toBe(200);
+      expect(responseField(res, 'valid')).toBe(true);
     });
 
     it('accepts an available username while other members exist', async () => {
@@ -983,8 +987,8 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      responseField(res, 'valid').should.be.true();
-      stats.should.deepEqual([
+      expect(responseField(res, 'valid')).toBe(true);
+      expect(stats).toEqual([
         statOf('signup-validation', { status: 'success' }),
       ]);
     });
@@ -1025,16 +1029,16 @@ describe('Authentication controller OAuth unit tests', () => {
         const res = deferredResponse();
         controller.signin({}, res, () => {});
         await res.waitForResponse();
-        res.statusCode.should.equal(400);
-        res.body!.should.equal(info);
-        logs.should.deepEqual([
+        expect(res.statusCode).toBe(400);
+        expect(res.body!).toBe(info);
+        expect(logs).toEqual([
           [
             'error',
             'User signin failed. #3tfgbg-1',
             { reason: 'Wrong credentials', error },
           ],
         ]);
-        stats.should.deepEqual([
+        expect(stats).toEqual([
           statOf('signin', { status: 'failed:wrong-credentials' }),
         ]);
       });
@@ -1053,8 +1057,8 @@ describe('Authentication controller OAuth unit tests', () => {
 
       controller.signin({}, res, () => {});
       await res.waitForResponse();
-      res.statusCode.should.equal(503);
-      responseField(res, 'message').should.equal(
+      expect(res.statusCode).toBe(503);
+      expect(responseField(res, 'message')).toBe(
         'Password service is temporarily busy. Please try again.',
       );
     });
@@ -1069,20 +1073,18 @@ describe('Authentication controller OAuth unit tests', () => {
       const res = deferredResponse();
       controller.signin({}, res, () => {});
       await res.waitForResponse();
-      res.statusCode.should.equal(403);
-      res.body!.should.deepEqual({
+      expect(res.statusCode).toBe(403);
+      expect(res.body!).toEqual({
         message: 'Your account has been suspended.',
       });
-      logs.should.deepEqual([
+      expect(logs).toEqual([
         [
           'error',
           'User signin failed. #3tfgbg-2',
           { reason: 'Suspended user' },
         ],
       ]);
-      stats.should.deepEqual([
-        statOf('signin', { status: 'failed:suspended' }),
-      ]);
+      expect(stats).toEqual([statOf('signin', { status: 'failed:suspended' })]);
     });
 
     it('logs in a valid user', async () => {
@@ -1100,10 +1102,10 @@ describe('Authentication controller OAuth unit tests', () => {
       const req = { login: (user: unknown, cb: AuthCallback) => cb() };
       controller.signin(req, res, () => {});
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      stats.should.deepEqual([statOf('signin', { status: 'success' })]);
-      responseField(res, '_id').toString().should.equal(userDoc._id.toString());
-      responseField(res, 'usernameUpdateAllowed').should.be.true();
+      expect(res.statusCode).toBe(200);
+      expect(stats).toEqual([statOf('signin', { status: 'success' })]);
+      expect(responseField(res, '_id').toString()).toBe(userDoc._id.toString());
+      expect(responseField(res, 'usernameUpdateAllowed')).toBe(true);
     });
 
     it('returns 400 when login fails after authentication', async () => {
@@ -1120,16 +1122,16 @@ describe('Authentication controller OAuth unit tests', () => {
       const req = { login: (user: unknown, cb: AuthCallback) => cb(error) };
       controller.signin(req, res, () => {});
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.body!.should.equal(error);
-      logs.should.deepEqual([
+      expect(res.statusCode).toBe(400);
+      expect(res.body!).toBe(error);
+      expect(logs).toEqual([
         [
           'error',
           'User signin failed. #3tfgbg-3',
           { reason: 'Login error', error: { name: 'Error' } },
         ],
       ]);
-      stats.should.deepEqual([statOf('signin', { status: 'failed:other' })]);
+      expect(stats).toEqual([statOf('signin', { status: 'failed:other' })]);
     });
 
     it('returns unavailable when a new MFA challenge cannot regenerate the session', async () => {
@@ -1147,8 +1149,8 @@ describe('Authentication controller OAuth unit tests', () => {
       controller.signin({ session }, res, () => {});
       await res.waitForResponse();
 
-      res.statusCode.should.equal(503);
-      responseField(res, 'message').should.equal(
+      expect(res.statusCode).toBe(503);
+      expect(responseField(res, 'message')).toBe(
         'Could not start MFA verification.',
       );
     });
@@ -1168,16 +1170,16 @@ describe('Authentication controller OAuth unit tests', () => {
       controller.signin({ session }, res, () => {});
       await res.waitForResponse();
 
-      res.statusCode.should.equal(503);
-      responseField(res, 'message').should.equal(
+      expect(res.statusCode).toBe(503);
+      expect(responseField(res, 'message')).toBe(
         'Could not start MFA verification.',
       );
     });
 
     it('continues with an authenticator challenge when passkey lookup fails', async () => {
-      sinon
-        .stub(MemberPasskey, 'exists')
-        .rejects(new Error('lookup unavailable'));
+      stubMethod(MemberPasskey, 'exists').mockRejectedValue(
+        new Error('lookup unavailable'),
+      );
       const controller = await loadSigninController(() => [
         null,
         {
@@ -1197,15 +1199,15 @@ describe('Authentication controller OAuth unit tests', () => {
       controller.signin({ session }, res, () => {});
       await res.waitForResponse();
 
-      res.statusCode.should.equal(202);
-      responseField(res, 'mfaRequired').should.be.true();
-      responseField(res, 'passkeyAvailable').should.be.false();
-      session.mfaChallenge?.authVersion.should.equal(2);
+      expect(res.statusCode).toBe(202);
+      expect(responseField(res, 'mfaRequired')).toBe(true);
+      expect(responseField(res, 'passkeyAvailable')).toBe(false);
+      expect(session.mfaChallenge?.authVersion).toBe(2);
     });
 
     it('starts a short-lived challenge instead of creating an MFA session', async () => {
       const { stats } = captureTelemetry();
-      sinon.stub(MemberPasskey, 'exists').resolves(null);
+      stubMethod(MemberPasskey, 'exists').mockResolvedValue(null);
       const controller = await loadSigninController(() => [
         null,
         {
@@ -1225,18 +1227,18 @@ describe('Authentication controller OAuth unit tests', () => {
       controller.signin({ session }, res, () => {});
       await res.waitForResponse();
 
-      res.statusCode.should.equal(202);
-      responseField(res, 'mfaRequired').should.be.true();
-      responseField(res, 'passkeyAvailable').should.be.false();
-      session.mfaChallenge?.userId.should.equal('fictional-user');
-      session.mfaChallenge?.authVersion.should.equal(2);
-      stats.should.deepEqual([statOf('signin', { status: 'mfa-required' })]);
+      expect(res.statusCode).toBe(202);
+      expect(responseField(res, 'mfaRequired')).toBe(true);
+      expect(responseField(res, 'passkeyAvailable')).toBe(false);
+      expect(session.mfaChallenge?.userId).toBe('fictional-user');
+      expect(session.mfaChallenge?.authVersion).toBe(2);
+      expect(stats).toEqual([statOf('signin', { status: 'mfa-required' })]);
     });
 
     it('advertises passkeys only when the account already has one', async () => {
-      sinon
-        .stub(MemberPasskey, 'exists')
-        .resolves({ _id: new mongoose.Types.ObjectId() });
+      stubMethod(MemberPasskey, 'exists').mockResolvedValue({
+        _id: new mongoose.Types.ObjectId(),
+      });
       const controller = await loadSigninController(() => [
         null,
         {
@@ -1256,13 +1258,13 @@ describe('Authentication controller OAuth unit tests', () => {
       controller.signin({ session }, res, () => {});
       await res.waitForResponse();
 
-      res.statusCode.should.equal(202);
-      responseField(res, 'passkeyAvailable').should.be.true();
-      (MemberPasskey.exists as unknown as import('sinon').SinonStub)
-        .calledOnceWithExactly({
-          user: 'fictional-user',
-        })
-        .should.be.true();
+      expect(res.statusCode).toBe(202);
+      expect(responseField(res, 'passkeyAvailable')).toBe(true);
+      expect(
+        MemberPasskey.exists as unknown as Mock,
+      ).toHaveBeenCalledExactlyOnceWith({
+        user: 'fictional-user',
+      });
     });
   });
 
@@ -1286,7 +1288,7 @@ describe('Authentication controller OAuth unit tests', () => {
         },
       );
       const user = await findUser(saved._id);
-      sinon.stub(Date, 'now').returns(59000);
+      stubMethod(Date, 'now').mockReturnValue(59000);
       return {
         challenge: mfaService.createChallenge(user),
         user,
@@ -1297,8 +1299,8 @@ describe('Authentication controller OAuth unit tests', () => {
     it('rejects a missing or expired challenge', async () => {
       const res = deferredResponse();
       await authController.verifyMfa({}, res);
-      res.statusCode.should.equal(401);
-      responseField(res, 'message').should.equal(
+      expect(res.statusCode).toBe(401);
+      expect(responseField(res, 'message')).toBe(
         'Sign-in challenge has expired. Please sign in again.',
       );
 
@@ -1307,8 +1309,8 @@ describe('Authentication controller OAuth unit tests', () => {
         { session: { mfaChallenge: { ...createChallenge(), expiresAt: 0 } } },
         expiredResponse,
       );
-      expiredResponse.statusCode.should.equal(401);
-      responseField(expiredResponse, 'message').should.equal(
+      expect(expiredResponse.statusCode).toBe(401);
+      expect(responseField(expiredResponse, 'message')).toBe(
         'Sign-in challenge has expired. Please sign in again.',
       );
     });
@@ -1324,11 +1326,11 @@ describe('Authentication controller OAuth unit tests', () => {
         { session: missingSession, body: {} },
         missingResponse,
       );
-      missingResponse.statusCode.should.equal(401);
-      responseField(missingResponse, 'message').should.equal(
+      expect(missingResponse.statusCode).toBe(401);
+      expect(responseField(missingResponse, 'message')).toBe(
         'Sign-in challenge is no longer valid.',
       );
-      should.not.exist(missingSession.mfaChallenge);
+      expect(missingSession.mfaChallenge).not.to.exist;
 
       const [saved] = await utils.saveUsers([
         { ...utils.generateUsers(1)[0], roles: ['user', 'suspended'] },
@@ -1347,8 +1349,8 @@ describe('Authentication controller OAuth unit tests', () => {
         { session: suspendedSession, body: {} },
         suspendedResponse,
       );
-      suspendedResponse.statusCode.should.equal(401);
-      should.not.exist(suspendedSession.mfaChallenge);
+      expect(suspendedResponse.statusCode).toBe(401);
+      expect(suspendedSession.mfaChallenge).not.to.exist;
     });
 
     it('clears a challenge after the account credentials change', async () => {
@@ -1361,11 +1363,11 @@ describe('Authentication controller OAuth unit tests', () => {
       };
       const res = deferredResponse();
       await authController.verifyMfa({ session, body: { code } }, res);
-      res.statusCode.should.equal(401);
-      responseField(res, 'message').should.equal(
+      expect(res.statusCode).toBe(401);
+      expect(responseField(res, 'message')).toBe(
         'Sign-in challenge is no longer valid.',
       );
-      should.not.exist(session.mfaChallenge);
+      expect(session.mfaChallenge).not.to.exist;
     });
 
     it('rejects an invalid authenticator code', async () => {
@@ -1376,8 +1378,8 @@ describe('Authentication controller OAuth unit tests', () => {
           { session: { mfaChallenge: challenge }, body },
           res,
         );
-        res.statusCode.should.equal(400);
-        responseField(res, 'message').should.equal(
+        expect(res.statusCode).toBe(400);
+        expect(responseField(res, 'message')).toBe(
           'Authenticator or recovery code is invalid.',
         );
       }
@@ -1397,8 +1399,8 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(503);
-      responseField(res, 'message').should.equal('Could not complete sign-in.');
+      expect(res.statusCode).toBe(503);
+      expect(responseField(res, 'message')).toBe('Could not complete sign-in.');
     });
 
     it('completes sign-in after a valid second factor', async () => {
@@ -1415,25 +1417,26 @@ describe('Authentication controller OAuth unit tests', () => {
           session,
           body: { code },
           login: (authenticatedUser: unknown, callback: AuthCallback) => {
-            should(authenticatedUser)
-              .have.property('$locals')
-              .which.has.property('mfaVerified', true);
+            expect(authenticatedUser).toHaveProperty(
+              ['$locals', 'mfaVerified'],
+              true,
+            );
             callback();
           },
         },
         res,
       );
 
-      res.statusCode.should.equal(200);
-      responseField(res, '_id').toString().should.equal(user._id.toString());
-      should.not.exist(session.mfaChallenge);
-      should(session).have.property('browserSigninAt', 59000);
-      (
+      expect(res.statusCode).toBe(200);
+      expect(responseField(res, '_id').toString()).toBe(user._id.toString());
+      expect(session.mfaChallenge).not.to.exist;
+      expect(session).toHaveProperty('browserSigninAt', 59000);
+      expect(
         await AccountActivity.countDocuments({
           user: user._id,
           eventType: 'recovery_code_used',
-        })
-      ).should.equal(0);
+        }),
+      ).toBe(0);
     });
 
     it('records use of a recovery code after successful verification', async () => {
@@ -1443,7 +1446,7 @@ describe('Authentication controller OAuth unit tests', () => {
         { $set: { mfaEnabled: true, authVersion: 2 } },
       );
       const user = await findUser(saved._id);
-      sinon.stub(mfaService, 'verifyAndConsume').resolves({
+      stubMethod(mfaService, 'verifyAndConsume').mockResolvedValue({
         user,
         recovery: true,
         secret: 'fictional-secret',
@@ -1465,18 +1468,18 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(200);
-      (
+      expect(res.statusCode).toBe(200);
+      expect(
         await AccountActivity.countDocuments({
           user: user._id,
           eventType: 'recovery_code_used',
-        })
-      ).should.equal(1);
+        }),
+      ).toBe(1);
     });
 
     it('explains when the site cannot verify authenticator codes', async () => {
       const { challenge, code } = await createMfaChallenge();
-      sinon.stub(config, 'mfaEncryptionKey').value('');
+      overrideProperty(config, 'mfaEncryptionKey', '');
       const res = deferredResponse();
 
       await authController.verifyMfa(
@@ -1484,14 +1487,14 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(503);
-      responseField(res, 'message').should.containEql(
+      expect(res.statusCode).toBe(503);
+      expect(responseField(res, 'message')).toContain(
         'no valid MFA encryption key',
       );
     });
 
     it('returns unavailable when the account lookup fails', async () => {
-      sinon.stub(User, 'findOne').callsFake(() => {
+      stubMethod(User, 'findOne').mockImplementation(() => {
         throw new Error('database unavailable');
       });
       const res = deferredResponse();
@@ -1501,8 +1504,8 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(503);
-      responseField(res, 'message').should.equal(
+      expect(res.statusCode).toBe(503);
+      expect(responseField(res, 'message')).toBe(
         'Authenticator verification is temporarily unavailable.',
       );
     });
@@ -1539,20 +1542,20 @@ describe('Authentication controller OAuth unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      (
+      expect(res.statusCode).toBe(200);
+      expect(
         await AccountActivity.countDocuments({
           user: member._id,
           eventType: 'email_changed',
-        })
-      ).should.equal(0);
+        }),
+      ).toBe(0);
     });
 
     for (const useToken of [true, false]) {
       it(`cancels the matching pending change atomically (token: ${useToken})`, async () => {
         const member = await pendingChange();
         const res = Object.assign(deferredResponse(), {
-          set: sinon.stub().returnsThis(),
+          set: vi.fn().mockReturnThis(),
         });
         authController.cancelEmailChange(
           useToken
@@ -1561,9 +1564,9 @@ describe('Authentication controller OAuth unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.body!.should.deepEqual({ currentEmail: 'current@example.org' });
+        expect(res.body!).toEqual({ currentEmail: 'current@example.org' });
         const reloaded = await findUser(member._id);
-        reloaded.email.should.equal('current@example.org');
+        expect(reloaded.email).toBe('current@example.org');
         const stored = await User.collection.findOne({ _id: member._id });
         for (const field of [
           'emailTemporary',
@@ -1571,40 +1574,43 @@ describe('Authentication controller OAuth unit tests', () => {
           'emailTokenIssuedAt',
           'emailTokenExpires',
         ])
-          should.not.exist(stored![field]);
+          expect(stored![field]).not.to.exist;
         const confirm = deferredResponse();
         authController.confirmEmail(
           { params: { token: 'cancel-token' } },
           confirm,
         );
         await confirm.waitForResponse();
-        confirm.statusCode.should.equal(400);
+        expect(confirm.statusCode).toBe(400);
       });
     }
 
     it('rejects unauthenticated settings cancellation', async () => {
       const res = Object.assign(deferredResponse(), {
-        set: sinon.stub().returnsThis(),
+        set: vi.fn().mockReturnThis(),
       });
       authController.cancelEmailChange({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(401);
-      res.body!.should.deepEqual({
+      expect(res.statusCode).toBe(401);
+      expect(res.body!).toEqual({
         message: 'Please sign in to cancel your email change.',
       });
-      sinon.assert.calledWith(res.set, 'Cache-Control', 'no-store');
+      expect(res.set.mock.calls.map(args => args.slice(0, 2))).toContainEqual([
+        'Cache-Control',
+        'no-store',
+      ]);
     });
 
     for (const body of [undefined, {}, { newEmail: '' }, { newEmail: 42 }]) {
       it(`rejects missing or malformed pending addresses (${JSON.stringify(body)})`, async () => {
         const member = await pendingChange();
         const res = Object.assign(deferredResponse(), {
-          set: sinon.stub().returnsThis(),
+          set: vi.fn().mockReturnThis(),
         });
         authController.cancelEmailChange({ user: member, body }, res);
         await res.waitForResponse();
-        res.statusCode.should.equal(400);
-        res.body!.should.deepEqual({
+        expect(res.statusCode).toBe(400);
+        expect(res.body!).toEqual({
           message: 'A pending email address is required.',
         });
       });
@@ -1616,12 +1622,12 @@ describe('Authentication controller OAuth unit tests', () => {
         req: Parameters<typeof authController.cancelEmailChange>[0],
       ) {
         const res = Object.assign(deferredResponse(), {
-          set: sinon.stub().returnsThis(),
+          set: vi.fn().mockReturnThis(),
         });
         authController.cancelEmailChange(req, res);
         await res.waitForResponse();
-        res.statusCode.should.equal(409);
-        res.body!.should.deepEqual({
+        expect(res.statusCode).toBe(409);
+        expect(res.body!).toEqual({
           message:
             'This email change is no longer pending. Refresh the page to check your account.',
         });
@@ -1641,25 +1647,25 @@ describe('Authentication controller OAuth unit tests', () => {
         user: await findUser(other._id),
         body: { newEmail: member.emailTemporary },
       });
-      (await findUser(member._id)).emailTemporary!.should.equal(
+      expect((await findUser(member._id)).emailTemporary!).toBe(
         'pending@example.org',
       );
     });
 
     it('handles cancellation database errors', async () => {
-      sinon
-        .stub(User, 'findOneAndUpdate')
-        .rejects(new Error('database unavailable'));
+      stubMethod(User, 'findOneAndUpdate').mockRejectedValue(
+        new Error('database unavailable'),
+      );
       const res = Object.assign(deferredResponse(), {
-        set: sinon.stub().returnsThis(),
+        set: vi.fn().mockReturnThis(),
       });
       authController.cancelEmailChange(
         { params: { token: 'cancel-token' } },
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(500);
-      res.body!.should.deepEqual({
+      expect(res.statusCode).toBe(500);
+      expect(res.body!).toEqual({
         message: 'Unable to cancel the email change. Please try again.',
       });
     });
@@ -1676,22 +1682,24 @@ describe('Authentication controller OAuth unit tests', () => {
         userDoc.emailTokenExpires = new Date(Date.now() + 3600000);
         await userDoc.save();
         const res = Object.assign(deferredResponse(), {
-          set: sinon.stub().returnsThis(),
+          set: vi.fn().mockReturnThis(),
         });
         authController.emailConfirmationDetails(
           { params: { token: 'preview-token' } },
           res,
         );
         await res.waitForResponse();
-        res.body!.should.deepEqual({
+        expect(res.body!).toEqual({
           currentEmail: 'previous@example.org',
           newEmail: 'new@example.org',
           signup,
         });
-        sinon.assert.calledWith(res.set, 'Cache-Control', 'no-store');
+        expect(res.set.mock.calls.map(args => args.slice(0, 2))).toContainEqual(
+          ['Cache-Control', 'no-store'],
+        );
         const reloaded = await findUser(saved._id);
-        reloaded.email.should.equal('previous@example.org');
-        reloaded.emailToken!.should.equal('preview-token');
+        expect(reloaded.email).toBe('previous@example.org');
+        expect(reloaded.emailToken!).toBe('preview-token');
       });
     }
 
@@ -1710,12 +1718,12 @@ describe('Authentication controller OAuth unit tests', () => {
       );
       for (const token of ['missing-preview', 'expired-preview']) {
         const res = Object.assign(deferredResponse(), {
-          set: sinon.stub().returnsThis(),
+          set: vi.fn().mockReturnThis(),
         });
         authController.emailConfirmationDetails({ params: { token } }, res);
         await res.waitForResponse();
-        res.statusCode.should.equal(400);
-        res.body!.should.deepEqual({
+        expect(res.statusCode).toBe(400);
+        expect(res.body!).toEqual({
           message: 'Email confirm token is invalid or has expired.',
         });
       }
@@ -1723,18 +1731,20 @@ describe('Authentication controller OAuth unit tests', () => {
 
     it('handles preview database errors without returning addresses', async () => {
       const query = User.findOne({});
-      sinon.stub(query, 'exec').rejects(new Error('database unavailable'));
-      sinon.stub(User, 'findOne').returns(query);
+      stubMethod(query, 'exec').mockRejectedValue(
+        new Error('database unavailable'),
+      );
+      stubMethod(User, 'findOne').mockReturnValue(query);
       const res = Object.assign(deferredResponse(), {
-        set: sinon.stub().returnsThis(),
+        set: vi.fn().mockReturnThis(),
       });
       authController.emailConfirmationDetails(
         { params: { token: 'preview-token' } },
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(500);
-      res.body!.should.deepEqual({
+      expect(res.statusCode).toBe(500);
+      expect(res.body!).toEqual({
         message: 'Unable to load confirmation details.',
       });
     });
@@ -1757,9 +1767,11 @@ describe('Authentication controller OAuth unit tests', () => {
       const before = await User.findById(saved._id)
         .select('+connectionHistory')
         .lean();
-      before!
-        .connectionHistory!.some(entry => entry.newIdentifier === pendingEmail)
-        .should.be.false();
+      expect(
+        before!.connectionHistory!.some(
+          entry => entry.newIdentifier === pendingEmail,
+        ),
+      ).toBe(false);
       const res = deferredResponse();
       authController.confirmEmail(
         {
@@ -1769,15 +1781,15 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const after = await User.findById(saved._id)
         .select(
           '+connectionHistory +connectionSearchKeys +connectionHistoryRevision',
         )
         .lean()
         .orFail();
-      should(after.connectionHistoryRevision).equal(8);
-      after.connectionHistory!.should.containDeep([
+      expect(after.connectionHistoryRevision).toBe(8);
+      expect(after.connectionHistory!).toMatchObject([
         {
           network: 'email',
           oldIdentifier: saved.email,
@@ -1785,8 +1797,8 @@ describe('Authentication controller OAuth unit tests', () => {
           initial: false,
         },
       ]);
-      after.connectionSearchKeys!.should.containEql(`email:${saved.email}`);
-      after.connectionSearchKeys!.should.containEql(`email:${pendingEmail}`);
+      expect(after.connectionSearchKeys!).toContain(`email:${saved.email}`);
+      expect(after.connectionSearchKeys!).toContain(`email:${pendingEmail}`);
     });
 
     it('redirects invalid email tokens to the invalid confirmation page', async () => {
@@ -1794,7 +1806,7 @@ describe('Authentication controller OAuth unit tests', () => {
       authController.validateEmailToken({ params: { token: 'missing' } }, res);
       await res.waitForResponse();
 
-      responseRedirect(res).should.equal('/confirm-email-invalid');
+      expect(responseRedirect(res)).toBe('/confirm-email-invalid');
     });
 
     it('redirects valid email tokens to the confirmation page', async () => {
@@ -1813,7 +1825,7 @@ describe('Authentication controller OAuth unit tests', () => {
       );
       await res.waitForResponse();
 
-      responseRedirect(res).should.equal('/confirm-email/valid-token');
+      expect(responseRedirect(res)).toBe('/confirm-email/valid-token');
     });
 
     it('confirms a signup email token for a legacy account without an auth version', async () => {
@@ -1839,21 +1851,21 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      responseField(res, 'profileMadePublic').should.be.true();
+      expect(res.statusCode).toBe(200);
+      expect(responseField(res, 'profileMadePublic')).toBe(true);
 
       const reloaded = await findUser(saved._id);
-      userField(reloaded, 'public').should.be.true();
-      should.not.exist(reloaded.emailToken);
-      userField(reloaded, 'emailHash').should.equal(
+      expect(userField(reloaded, 'public')).toBe(true);
+      expect(reloaded.emailToken).not.to.exist;
+      expect(userField(reloaded, 'emailHash')).toBe(
         crypto.createHash('md5').update('pending@example.org').digest('hex'),
       );
-      (
+      expect(
         await AccountActivity.countDocuments({
           user: saved._id,
           eventType: 'email_changed',
-        })
-      ).should.equal(0);
+        }),
+      ).toBe(0);
     });
 
     it('reports login failures after confirming the email token', async () => {
@@ -1874,8 +1886,8 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.body!.should.deepEqual({ message: SNAP });
+      expect(res.statusCode).toBe(400);
+      expect(res.body!).toEqual({ message: SNAP });
     });
 
     for (const session of [
@@ -1898,7 +1910,7 @@ describe('Authentication controller OAuth unit tests', () => {
             },
           },
         );
-        const login = sinon.spy((_user: unknown, callback: AuthCallback) =>
+        const login = vi.fn((_user: unknown, callback: AuthCallback) =>
           callback(),
         );
         const res = deferredResponse();
@@ -1921,9 +1933,9 @@ describe('Authentication controller OAuth unit tests', () => {
         );
         await res.waitForResponse();
 
-        res.statusCode.should.equal(200);
-        responseField(res, 'mfaRequired').should.be.true();
-        login.called.should.be.false();
+        expect(res.statusCode).toBe(200);
+        expect(responseField(res, 'mfaRequired')).toBe(true);
+        expect(login).not.toHaveBeenCalled();
       });
     }
 
@@ -1942,7 +1954,7 @@ describe('Authentication controller OAuth unit tests', () => {
           },
         },
       );
-      const login = sinon.spy((_user: unknown, callback: AuthCallback) =>
+      const login = vi.fn((_user: unknown, callback: AuthCallback) =>
         callback(),
       );
       const res = deferredResponse();
@@ -1960,12 +1972,13 @@ describe('Authentication controller OAuth unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      should(responseBody(res).mfaRequired).equal(undefined);
-      login.calledOnce.should.be.true();
-      should(login.firstCall.args[0])
-        .have.property('$locals')
-        .which.has.property('mfaVerified', true);
+      expect(res.statusCode).toBe(200);
+      expect(responseBody(res).mfaRequired).toBe(undefined);
+      expect(login).toHaveBeenCalledTimes(1);
+      expect(login.mock.calls[0][0]).toHaveProperty(
+        ['$locals', 'mfaVerified'],
+        true,
+      );
     });
 
     it('rejects an expired confirmation on both validation and consumption', async () => {
@@ -1990,7 +2003,7 @@ describe('Authentication controller OAuth unit tests', () => {
         validation,
       );
       await validation.waitForResponse();
-      responseRedirect(validation).should.equal('/confirm-email-invalid');
+      expect(responseRedirect(validation)).toBe('/confirm-email-invalid');
 
       const confirmation = deferredResponse();
       authController.confirmEmail(
@@ -1998,11 +2011,11 @@ describe('Authentication controller OAuth unit tests', () => {
         confirmation,
       );
       await confirmation.waitForResponse();
-      confirmation.statusCode.should.equal(400);
+      expect(confirmation.statusCode).toBe(400);
 
       const unchanged = await findUser(saved._id);
-      userField(unchanged, 'public').should.be.false();
-      userField(unchanged, 'emailTemporary').should.equal(saved.email);
+      expect(userField(unchanged, 'public')).toBe(false);
+      expect(userField(unchanged, 'emailTemporary')).toBe(saved.email);
     });
 
     it('rejects legacy tokens on 1 November 2026', async () => {
@@ -2021,7 +2034,7 @@ describe('Authentication controller OAuth unit tests', () => {
           },
         },
       );
-      const clock = sinon.useFakeTimers({
+      const clock = vi.useFakeTimers({
         now: new Date('2026-11-01T00:00:00.000Z').getTime(),
         toFake: ['Date'],
       });
@@ -2033,11 +2046,11 @@ describe('Authentication controller OAuth unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.statusCode.should.equal(400);
+        expect(res.statusCode).toBe(400);
         const unchanged = await findUser(saved._id);
-        userField(unchanged, 'public').should.be.false();
+        expect(userField(unchanged, 'public')).toBe(false);
       } finally {
-        clock.restore();
+        clock.useRealTimers();
       }
     });
 
@@ -2070,15 +2083,12 @@ describe('Authentication controller OAuth unit tests', () => {
         return res;
       };
       const responses = await Promise.all([submit(), submit()]);
-      responses
-        .map(res => res.statusCode)
-        .sort()
-        .should.deepEqual([200, 400]);
+      expect(responses.map(res => res.statusCode).sort()).toEqual([200, 400]);
 
       const confirmed = await findUser(saved._id);
-      userField(confirmed, 'public').should.be.true();
-      should.not.exist(confirmed.emailToken);
-      should.not.exist(confirmed.emailTokenExpires);
+      expect(userField(confirmed, 'public')).toBe(true);
+      expect(confirmed.emailToken).not.to.exist;
+      expect(confirmed.emailTokenExpires).not.to.exist;
     });
 
     for (const authVersion of [0, 2])
@@ -2110,39 +2120,47 @@ describe('Authentication controller OAuth unit tests', () => {
         const legacyUserModel = User as unknown as {
           findOneAndUpdate: LegacyFindOneAndUpdate;
         };
-        sinon
-          .stub(legacyUserModel, 'findOneAndUpdate')
-          .callsFake((filter, update, options) =>
+        stubMethod(legacyUserModel, 'findOneAndUpdate').mockImplementation(
+          (filter, update, options) =>
             User.updateOne(
               { _id: saved._id },
               { $inc: { authVersion: 1 } },
             ).then(() =>
               originalFindOneAndUpdate.call(User, filter, update, options),
             ),
-          );
+        );
 
-        const login = sinon.spy((_user: unknown, callback: AuthCallback) =>
+        const login = vi.fn((_user: unknown, callback: AuthCallback) =>
           callback(),
         );
         const res = deferredResponse();
         authController.confirmEmail({ params: { token }, login }, res);
         await res.waitForResponse();
 
-        res.statusCode.should.equal(400);
-        res.body!.should.deepEqual({
+        expect(res.statusCode).toBe(400);
+        expect(res.body!).toEqual({
           message: 'Email confirm token is invalid or has expired.',
         });
-        login.called.should.be.false();
+        expect(login).not.toHaveBeenCalled();
         const unchanged = await findUser(saved._id);
-        userField(unchanged, 'authVersion').should.equal(authVersion + 1);
-        userField(unchanged, 'public').should.be.false();
-        userField(unchanged, 'emailTemporary').should.equal(pendingEmail);
-        userField(unchanged, 'emailToken').should.equal(token);
+        expect(userField(unchanged, 'authVersion')).toBe(authVersion + 1);
+        expect(userField(unchanged, 'public')).toBe(false);
+        expect(userField(unchanged, 'emailTemporary')).toBe(pendingEmail);
+        expect(userField(unchanged, 'emailToken')).toBe(token);
       });
 
-    it('increments the existing auth version when confirming an email', async () => {
+    it('keeps auth version and history on case-only email changes', async () => {
       const [saved] = await utils.saveUsers(utils.generateUsers(1));
       const token = 'versioned-confirm-token';
+      const history: AuthenticationUserRecord['connectionHistory'] = [
+        {
+          network: 'email',
+          oldIdentifier: null,
+          newIdentifier: saved.email,
+          changedAt: null,
+          initial: true,
+        },
+      ];
       await User.collection.updateOne(
         { _id: saved._id },
         {
@@ -2154,6 +2172,7 @@ describe('Authentication controller OAuth unit tests', () => {
             emailTokenIssuedAt: new Date(),
             emailTokenExpires: new Date(Date.now() + 86400000),
             authVersion: 2,
+            connectionHistory: history,
             connectionHistoryRevision: 7,
           },
         },
@@ -2168,22 +2187,17 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
 
       const reloaded = await User.findById(saved._id)
         .select('+connectionHistory +connectionHistoryRevision')
         .orFail();
-      userField(reloaded, 'public').should.be.true();
-      userField(reloaded, 'authVersion').should.equal(2);
-      reloaded.email.should.equal(saved.email);
-      should(reloaded.connectionHistoryRevision).equal(7);
-      should(reloaded.connectionHistory).not.containDeep([
-        {
-          oldIdentifier: saved.email.toUpperCase(),
-          newIdentifier: saved.email,
-        },
-      ]);
-      should.not.exist(reloaded.emailToken);
+      expect(userField(reloaded, 'public')).toBe(true);
+      expect(userField(reloaded, 'authVersion')).toBe(2);
+      expect(reloaded.email).toBe(saved.email);
+      expect(reloaded.connectionHistoryRevision).toBe(7);
+      expect(reloaded.toObject().connectionHistory).toStrictEqual(history);
+      expect(reloaded.emailToken).not.to.exist;
     });
 
     it('does not create a session when confirming email for an MFA account', async () => {
@@ -2202,7 +2216,7 @@ describe('Authentication controller OAuth unit tests', () => {
           },
         },
       );
-      const login = sinon.spy((user, cb) => cb());
+      const login = vi.fn((user, cb) => cb());
       const res = deferredResponse();
 
       authController.confirmEmail(
@@ -2214,9 +2228,9 @@ describe('Authentication controller OAuth unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      responseField(res, 'mfaRequired').should.be.true();
-      login.called.should.be.false();
+      expect(res.statusCode).toBe(200);
+      expect(responseField(res, 'mfaRequired')).toBe(true);
+      expect(login).not.toHaveBeenCalled();
     });
 
     it('preserves an already MFA-verified session for a changed email', async () => {
@@ -2236,7 +2250,7 @@ describe('Authentication controller OAuth unit tests', () => {
           },
         },
       );
-      const login = sinon.spy((user, cb) => cb());
+      const login = vi.fn((user, cb) => cb());
       const res = deferredResponse();
 
       authController.confirmEmail(
@@ -2251,15 +2265,15 @@ describe('Authentication controller OAuth unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      should(responseBody(res).mfaRequired).equal(undefined);
-      login.calledOnce.should.be.true();
-      (
+      expect(res.statusCode).toBe(200);
+      expect(responseBody(res).mfaRequired).toBe(undefined);
+      expect(login).toHaveBeenCalledTimes(1);
+      expect(
         await AccountActivity.countDocuments({
           user: saved._id,
           eventType: 'email_changed',
-        })
-      ).should.equal(1);
+        }),
+      ).toBe(1);
     });
 
     it('preserves a legacy MFA session without an authVersion field', async () => {
@@ -2278,7 +2292,7 @@ describe('Authentication controller OAuth unit tests', () => {
           $unset: { authVersion: '' },
         },
       );
-      const login = sinon.spy((user, cb) => cb());
+      const login = vi.fn((user, cb) => cb());
       const res = deferredResponse();
 
       authController.confirmEmail(
@@ -2295,9 +2309,9 @@ describe('Authentication controller OAuth unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      should(responseBody(res).mfaRequired).equal(undefined);
-      login.calledOnce.should.be.true();
+      expect(res.statusCode).toBe(200);
+      expect(responseBody(res).mfaRequired).toBe(undefined);
+      expect(login).toHaveBeenCalledTimes(1);
     });
 
     it('does not preserve an MFA session with a stale authVersion', async () => {
@@ -2316,7 +2330,7 @@ describe('Authentication controller OAuth unit tests', () => {
           },
         },
       );
-      const login = sinon.spy((user, cb) => cb());
+      const login = vi.fn((user, cb) => cb());
       const res = deferredResponse();
 
       authController.confirmEmail(
@@ -2333,16 +2347,16 @@ describe('Authentication controller OAuth unit tests', () => {
       );
       await res.waitForResponse();
 
-      res.statusCode.should.equal(200);
-      responseField(res, 'mfaRequired').should.be.true();
-      login.called.should.be.false();
+      expect(res.statusCode).toBe(200);
+      expect(responseField(res, 'mfaRequired')).toBe(true);
+      expect(login).not.toHaveBeenCalled();
     });
 
     it('returns 400 when the token is invalid', async () => {
       const res = deferredResponse();
       authController.confirmEmail({ params: { token: 'missing' } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 if a matching member has no pending email address', async () => {
@@ -2350,18 +2364,18 @@ describe('Authentication controller OAuth unit tests', () => {
       const member = await User.findOne({ _id: saved._id }).orFail();
       member.emailTemporary = undefined;
       const query = User.findOne({});
-      sinon.stub(query, 'exec').resolves(member);
-      sinon.stub(User, 'findOne').returns(query);
-      const update = sinon.spy(User, 'findOneAndUpdate');
+      stubMethod(query, 'exec').mockResolvedValue(member);
+      stubMethod(User, 'findOne').mockReturnValue(query);
+      const update = vi.spyOn(User, 'findOneAndUpdate');
 
       const res = deferredResponse();
       authController.confirmEmail({ params: { token: 'pending' } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.body!.should.deepEqual({
+      expect(res.statusCode).toBe(400);
+      expect(res.body!).toEqual({
         message: 'Email confirm token is invalid or has expired.',
       });
-      update.called.should.be.false();
+      expect(update).not.toHaveBeenCalled();
     });
 
     it('confirms an address on a legacy account without a previous email', async () => {
@@ -2380,15 +2394,15 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const reloaded = await findUser(member._id);
-      reloaded.email.should.equal('pending@example.org');
-      (
+      expect(reloaded.email).toBe('pending@example.org');
+      expect(
         await AccountActivity.countDocuments({
           user: member._id,
           eventType: 'email_changed',
-        })
-      ).should.equal(0);
+        }),
+      ).toBe(0);
     });
 
     it('returns 400 when updating the confirmed user fails', async () => {
@@ -2401,7 +2415,9 @@ describe('Authentication controller OAuth unit tests', () => {
       userDoc.emailTokenExpires = new Date(Date.now() + 60 * 60 * 1000);
       await userDoc.save();
 
-      sinon.stub(User, 'findOneAndUpdate').rejects(new Error('update failed'));
+      stubMethod(User, 'findOneAndUpdate').mockRejectedValue(
+        new Error('update failed'),
+      );
 
       const res = deferredResponse();
       authController.confirmEmail(
@@ -2412,7 +2428,7 @@ describe('Authentication controller OAuth unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 });

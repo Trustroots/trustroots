@@ -1,6 +1,7 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import { applySupportOutboundActivity as applyActivity } from '../../server/services/support-outbound-activity.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 const Request =
@@ -46,7 +47,7 @@ async function accepted(
 
 describe('Accepted support email activity reconciliation', () => {
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
 
@@ -182,11 +183,11 @@ describe('Accepted support email activity reconciliation', () => {
   it('repairs a failed marker write without repeating the already applied request write', async () => {
     const report = await request();
     const message = await accepted(report._id);
-    const stub = sinon
-      .stub(Message, 'updateOne')
-      .rejects(new Error('Marker unavailable'));
+    const stub = stubMethod(Message, 'updateOne').mockRejectedValue(
+      new Error('Marker unavailable'),
+    );
     await assert.rejects(applyActivity(message._id), /Marker unavailable/);
-    stub.restore();
+    stub.mockRestore();
     await applyActivity(message._id);
     assert.equal(
       (await Request.findById(report._id).lean())?.statusRevision,
@@ -228,10 +229,10 @@ describe('Accepted support email activity reconciliation', () => {
     ]) {
       const { report, message } = await withReply();
       await Request.updateOne({ _id: report._id }, { $set });
-      const spy = sinon.spy(Request, 'updateOne');
+      const spy = vi.spyOn(Request, 'updateOne');
       await applyActivity(message._id);
-      assert.equal(spy.callCount, 0);
-      spy.restore();
+      assert.equal(spy.mock.calls.length, 0);
+      spy.mockRestore();
     }
   });
 
@@ -265,7 +266,7 @@ describe('Accepted support email activity reconciliation', () => {
 
   it('trusts an acknowledged request write without re-reading the request', async () => {
     const { message, stored } = await withReply('open');
-    sinon.stub(Request, 'updateOne').resolves({
+    stubMethod(Request, 'updateOne').mockResolvedValue({
       acknowledged: true,
       matchedCount: 1,
       modifiedCount: 1,
@@ -289,33 +290,36 @@ describe('Accepted support email activity reconciliation', () => {
       const report = await request();
       const message = await accepted(report._id);
       const update = Request.updateOne.bind(Request);
-      const stub = sinon.stub(Request, 'updateOne').callsFake((async () => {
-        if (variant === 'deleted') await Request.deleteOne({ _id: report._id });
-        else
-          await update(
-            { _id: report._id },
-            {
-              $set: {
-                statusRevision: 1,
-                status: variant === 'own-write' ? 'pending' : 'closed',
-                lastActivityAt:
-                  variant === 'own-write' ? acceptedAt : initialAt,
+      const stub = stubMethod(Request, 'updateOne').mockImplementation(
+        (async () => {
+          if (variant === 'deleted')
+            await Request.deleteOne({ _id: report._id });
+          else
+            await update(
+              { _id: report._id },
+              {
+                $set: {
+                  statusRevision: 1,
+                  status: variant === 'own-write' ? 'pending' : 'closed',
+                  lastActivityAt:
+                    variant === 'own-write' ? acceptedAt : initialAt,
+                },
               },
-            },
-          );
-        return {
-          acknowledged: true,
-          matchedCount: 0,
-          modifiedCount: 0,
-          upsertedCount: 0,
-          upsertedId: null,
-        };
-      }) as never);
+            );
+          return {
+            acknowledged: true,
+            matchedCount: 0,
+            modifiedCount: 0,
+            upsertedCount: 0,
+            upsertedId: null,
+          };
+        }) as never,
+      );
       await applyActivity(message._id);
       const saved = await Message.findById(message._id).lean();
       assert.ok(saved?.activityAppliedAt);
       assert.equal(saved?.requestRevision, variant === 'own-write' ? 1 : 0);
-      stub.restore();
+      stub.mockRestore();
     }
   });
 });

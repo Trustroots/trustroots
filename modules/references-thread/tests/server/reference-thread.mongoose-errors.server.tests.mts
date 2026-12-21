@@ -1,8 +1,8 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import referenceController from './../../server/controllers/reference-thread.server.controller.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 import {
   deferredResponse,
   type DeferredResponse,
@@ -32,7 +32,7 @@ describe('Reference thread controller mongoose error handling', () => {
   });
 
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
@@ -48,26 +48,26 @@ describe('Reference thread controller mongoose error handling', () => {
   }
 
   it('responds with 400 when the thread lookup rejects', async () => {
-    sinon.stub(Thread, 'findOne').rejects(new Error('db down'));
+    stubMethod(Thread, 'findOne').mockRejectedValue(new Error('db down'));
 
     const res = await create(deferredResponse());
 
-    res.statusCode.should.equal(400);
-    should(res.body).have.property('message', 'Thread does not exist.');
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toHaveProperty('message', 'Thread does not exist.');
   });
 
   it('responds with 403 when the message lookup rejects', async () => {
-    sinon.stub(Thread, 'findOne').resolves(
+    stubMethod(Thread, 'findOne').mockResolvedValue(
       new Thread({
         _id: new mongoose.Types.ObjectId(),
         userFrom: author._id,
         userTo: other._id,
       }),
     );
-    sinon.stub(Message, 'findOne').rejects(new Error('db down'));
+    stubMethod(Message, 'findOne').mockRejectedValue(new Error('db down'));
 
     const res = await create(deferredResponse());
 
-    res.statusCode.should.equal(403);
+    expect(res.statusCode).toBe(403);
   });
 });

@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import adminDashboard from './../../server/controllers/admin.dashboard.server.controller.mts';
-import 'should';
 
 type ObjectId = import('mongoose').Types.ObjectId;
 type PublicUser = { _id: string; username: string; displayName: string };
@@ -37,7 +37,7 @@ async function getDashboard(): Promise<DashboardBody> {
       },
     },
   );
-  statusCode.should.equal(200);
+  expect(statusCode).toBe(200);
   // Serialise like Express does, so populated documents become plain JSON.
   return JSON.parse(JSON.stringify(sent));
 }
@@ -84,7 +84,7 @@ describe('Admin dashboard with stored data', () => {
 
     const body = await getDashboard();
 
-    body.topMessengers.should.deepEqual(
+    expect(body.topMessengers).toEqual(
       [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(sender => ({
         messageCount: sender + 1,
         user: publicUser(sender),
@@ -137,26 +137,26 @@ describe('Admin dashboard with stored data', () => {
       ReferenceThread.createIndexes(),
     );
 
-    body.threadVotes
-      .map(vote => vote._id)
-      .should.deepEqual(voteIds.slice(0, 10).map(String));
+    expect(body.threadVotes.map(vote => vote._id)).toEqual(
+      voteIds.slice(0, 10).map(String),
+    );
     body.threadVotes.forEach((vote, position) => {
       const i = [0, 1, 2, 3, 4, 6, 7, 8, 9, 10][position];
-      vote.userFrom.should.deepEqual(publicUser(i % 3));
-      vote.userTo.should.deepEqual(publicUser(3 + (i % 3)));
+      expect(vote.userFrom).toEqual(publicUser(i % 3));
+      expect(vote.userTo).toEqual(publicUser(3 + (i % 3)));
     });
 
-    body.negativeExperiences
-      .map(experience => experience._id)
-      .should.deepEqual(listedExperiences.map(e => String(e._id)));
+    expect(body.negativeExperiences.map(experience => experience._id)).toEqual(
+      listedExperiences.map(e => String(e._id)),
+    );
     body.negativeExperiences.forEach((experience, position) => {
       const stored = listedExperiences[position];
-      experience.userFrom.should.deepEqual(
+      expect(experience.userFrom).toEqual(
         publicUser(
           users.findIndex(u => u._id.equals(stored.userFrom as ObjectId)),
         ),
       );
-      experience.userTo.should.deepEqual(
+      expect(experience.userTo).toEqual(
         publicUser(
           users.findIndex(u => u._id.equals(stored.userTo as ObjectId)),
         ),

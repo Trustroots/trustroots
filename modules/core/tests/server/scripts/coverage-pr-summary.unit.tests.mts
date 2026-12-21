@@ -1,9 +1,9 @@
+import { expect } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import 'should';
 import {
   // @ts-expect-error CommonJS script exports are invisible to TypeScript
   areaLabel,
@@ -80,15 +80,15 @@ describe('Coverage PR summary unit tests', () => {
 
   describe('formatting helpers', () => {
     it('formats UTC dates and durations for markdown', () => {
-      formatDate('2026-07-03T19:29:00.000Z').should.equal(
+      expect(formatDate('2026-07-03T19:29:00.000Z')).toBe(
         '2026-07-03 19:29 UTC',
       );
-      formatDuration(252000).should.equal('4m 12s');
+      expect(formatDuration(252000)).toBe('4m 12s');
     });
 
     it('labels Other as unmapped specs', () => {
-      areaLabel('Other').should.equal('Other (unmapped specs)');
-      areaLabel('Messages').should.equal('Messages');
+      expect(areaLabel('Other')).toBe('Other (unmapped specs)');
+      expect(areaLabel('Messages')).toBe('Messages');
     });
   });
 
@@ -107,9 +107,9 @@ describe('Coverage PR summary unit tests', () => {
           `${JSON.stringify(clientLane)}\n`,
         );
 
-        readLanes(dir)
-          .map((lane: { name: string }) => lane.name)
-          .should.deepEqual(['client', 'e2e']);
+        expect(
+          readLanes(dir).map((lane: { name: string }) => lane.name),
+        ).toEqual(['client', 'e2e']);
       } finally {
         fs.rmSync(dir, { recursive: true, force: true });
       }
@@ -120,25 +120,25 @@ describe('Coverage PR summary unit tests', () => {
     it('renders coverage and end-to-end lanes', () => {
       const table = renderOverviewTable([clientLane, e2eLane]);
 
-      table.should.containEql('<table>');
-      table.should.containEql('<th>Result</th>');
-      table.should.containEql('<td>Client</td>');
-      table.should.containEql('<td>✅ Passed</td>');
-      table.should.containEql('2026-07-03 19:29 UTC<br>Duration 1m 23s');
-      table.should.containEql(
+      expect(table).toContain('<table>');
+      expect(table).toContain('<th>Result</th>');
+      expect(table).toContain('<td>Client</td>');
+      expect(table).toContain('<td>✅ Passed</td>');
+      expect(table).toContain('2026-07-03 19:29 UTC<br>Duration 1m 23s');
+      expect(table).toContain(
         '<pre>Statements  🟢 100.00%\nBranches    🟡 99.95%',
       );
-      table.should.containEql(
+      expect(table).toContain(
         'Functions   🟢 100.00%\nLines       🟢 100.00%</pre>',
       );
-      table.should.containEql(
+      expect(table).toContain(
         '<pre>Tests              🟢 136/136\nPass rate          🟢 100.00%',
       );
-      table.should.containEql('Areas              🟡 7/8');
-      table.should.containEql('Features           🟢 97/97');
-      table.should.containEql('Scenario coverage  🟢 100.00%</pre>');
-      table.should.containEql('2026-07-03 19:23 UTC<br>Duration 4m 12s');
-      table.should.containEql('<code>coverage-client</code>');
+      expect(table).toContain('Areas              🟡 7/8');
+      expect(table).toContain('Features           🟢 97/97');
+      expect(table).toContain('Scenario coverage  🟢 100.00%</pre>');
+      expect(table).toContain('2026-07-03 19:23 UTC<br>Duration 4m 12s');
+      expect(table).toContain('<code>coverage-client</code>');
     });
   });
 
@@ -146,11 +146,11 @@ describe('Coverage PR summary unit tests', () => {
     it('renders mapped areas and unmapped specs', () => {
       const table = renderE2eAreaTable(e2eLane);
 
-      table.should.containEql('| Messages | ✅ Passed | 6 | 0 | 6 |');
-      table.should.containEql(
+      expect(table).toContain('| Messages | ✅ Passed | 6 | 0 | 6 |');
+      expect(table).toContain(
         '| Other (unmapped specs) | ✅ Passed | 1 | 0 | 1 |',
       );
-      table.should.containEql('| **Total** |  | **7** | **0** | **7** |');
+      expect(table).toContain('| **Total** |  | **7** | **0** | **7** |');
     });
 
     it('escapes backslashes and every pipe in area labels', () => {
@@ -169,7 +169,7 @@ describe('Coverage PR summary unit tests', () => {
         },
       };
 
-      renderE2eAreaTable(lane).should.containEql(
+      expect(renderE2eAreaTable(lane)).toContain(
         '| API\\\\\\|Billing\\|\\|Alerts | ✅ Passed | 2 | 0 | 2 |',
       );
     });
@@ -336,11 +336,11 @@ describe('Coverage PR summary unit tests', () => {
         runUrl: 'https://github.com/Trustroots/trustroots/actions/runs/1',
       });
 
-      markdown.should.startWith(marker);
-      markdown.should.containEql('## Pull request overview');
-      markdown.should.containEql('Coverage status: **✅ Passed**');
-      markdown.should.containEql('[this workflow run]');
-      markdown.should.containEql('coverage-report');
+      expect(markdown.startsWith(marker)).toBe(true);
+      expect(markdown).toContain('## Pull request overview');
+      expect(markdown).toContain('Coverage status: **✅ Passed**');
+      expect(markdown).toContain('[this workflow run]');
+      expect(markdown).toContain('coverage-report');
     });
 
     it('marks blocked lanes as needing attention', () => {
@@ -353,7 +353,7 @@ describe('Coverage PR summary unit tests', () => {
         },
       ]);
 
-      markdown.should.containEql('Coverage status: **Needs attention**');
+      expect(markdown).toContain('Coverage status: **Needs attention**');
     });
 
     it('marks failed feature coverage as needing attention', () => {
@@ -378,10 +378,10 @@ describe('Coverage PR summary unit tests', () => {
         },
       ]);
 
-      markdown.should.containEql('Coverage status: **Needs attention**');
-      markdown.should.containEql('<td>✗ Failed</td>');
-      markdown.should.containEql('Features           🟡 97/98');
-      markdown.should.containEql('Scenario coverage  🟡 99.60%');
+      expect(markdown).toContain('Coverage status: **Needs attention**');
+      expect(markdown).toContain('<td>✗ Failed</td>');
+      expect(markdown).toContain('Features           🟡 97/98');
+      expect(markdown).toContain('Scenario coverage  🟡 99.60%');
     });
   });
 });

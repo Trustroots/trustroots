@@ -1,8 +1,12 @@
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import sinon from 'sinon';
-import 'should';
 import config from '../../../../config/config.mts';
 import express from '../../../../config/lib/express.mts';
 import {
@@ -32,15 +36,15 @@ describe('Admin elevation route tests', () => {
     await utils.saveUsers(usersRaw);
   });
   afterEach(utils.clearDatabase);
-  afterEach(() => sinon.restore());
+  afterEach(() => restoreMocks());
 
   it('uses a half-hour default when no elevation lifetime is configured', () => {
-    sinon.stub(config, 'adminElevation').value(undefined);
-    elevationLifetimeMs().should.equal(30 * 60 * 1000);
+    overrideProperty(config, 'adminElevation', undefined);
+    expect(elevationLifetimeMs()).toBe(30 * 60 * 1000);
   });
 
   it('expires elevation at the configured deadline', () => {
-    sinon.stub(config, 'adminElevation').value({ lifetimeMs: 1200 });
+    overrideProperty(config, 'adminElevation', { lifetimeMs: 1200 });
     const now = 100000;
     assert.equal(isAdminElevated(undefined, now), false);
     assert.equal(isAdminElevated({ adminElevatedAt: Infinity }, now), false);
@@ -49,7 +53,7 @@ describe('Admin elevation route tests', () => {
   });
 
   it('counts elevation confirmed at this instant and ignores sign-in without MFA', () => {
-    sinon.stub(config, 'adminElevation').value({ lifetimeMs: 1200 });
+    overrideProperty(config, 'adminElevation', { lifetimeMs: 1200 });
     const now = 100000;
     assert.equal(isAdminElevated({ adminElevatedAt: now }, now), true);
     assert.equal(isAdminElevated({ browserSigninAt: now }, now), false);
@@ -77,9 +81,10 @@ describe('Admin elevation route tests', () => {
       return body?.passkeySupported;
     };
     const verified = { mfaEnabled: true, $locals: { mfaVerified: true } };
-    sinon
-      .stub(config, 'passkeys')
-      .value({ rpId: 'trustroots.test', origins: ['https://trustroots.test'] });
+    overrideProperty(config, 'passkeys', {
+      rpId: 'trustroots.test',
+      origins: ['https://trustroots.test'],
+    });
     assert.equal(answer(verified), true);
     assert.equal(answer(undefined), false);
     assert.equal(answer({ mfaEnabled: true }), false);
@@ -87,20 +92,22 @@ describe('Admin elevation route tests', () => {
       answer({ mfaEnabled: false, $locals: { mfaVerified: true } }),
       false,
     );
-    sinon.restore();
-    sinon
-      .stub(config, 'passkeys')
-      .value({ rpId: 'trustroots.test', origins: [] });
+    restoreMocks();
+    overrideProperty(config, 'passkeys', {
+      rpId: 'trustroots.test',
+      origins: [],
+    });
     assert.equal(answer(verified), false);
-    sinon.restore();
-    sinon
-      .stub(config, 'passkeys')
-      .value({ rpId: '', origins: ['https://trustroots.test'] });
+    restoreMocks();
+    overrideProperty(config, 'passkeys', {
+      rpId: '',
+      origins: ['https://trustroots.test'],
+    });
     assert.equal(answer(verified), false);
   });
 
   it('counts completed MFA sign-in only during the elevation window', () => {
-    sinon.stub(config, 'adminElevation').value({ lifetimeMs: 1200 });
+    overrideProperty(config, 'adminElevation', { lifetimeMs: 1200 });
     const now = 100000;
     const session = { browserSigninAt: now - 1199 };
     assert.equal(isAdminElevated(session, now, true), true);
@@ -172,7 +179,7 @@ describe('Admin elevation route tests', () => {
     assert.match(dashboard.headers.vary, /\bCookie\b/);
 
     const session = await agent.get('/api/auth/session').expect(200);
-    session.body.userId.should.be.ok();
+    expect(session.body.userId).toBeTruthy();
   });
 
   it('uses recent MFA sign-in and renews expired admin access with a passkey', async () => {
@@ -200,9 +207,9 @@ describe('Admin elevation route tests', () => {
       deviceType: 'singleDevice',
       backedUp: false,
     });
-    const verifier = sinon.stub(webauthn, 'verifyAuthenticationResponse');
-    verifier.onFirstCall().rejects(new Error('Invalid assertion'));
-    verifier.onSecondCall().resolves({
+    const verifier = stubMethod(webauthn, 'verifyAuthenticationResponse');
+    verifier.mockRejectedValueOnce(new Error('Invalid assertion'));
+    verifier.mockResolvedValueOnce({
       verified: true,
       authenticationInfo: { newCounter: 2, credentialBackedUp: false },
     } as never);
@@ -323,7 +330,7 @@ describe('Admin elevation route tests', () => {
         return this;
       },
     };
-    const next = sinon.spy();
+    const next = vi.fn();
     const member = { _id: user._id, authVersion: 1 };
 
     for (const body of [undefined, { password: 123 }]) {
@@ -340,10 +347,10 @@ describe('Admin elevation route tests', () => {
     );
     assert.equal(res.statusCode, 403);
     assert.equal(res.body?.message, 'Sign in again.');
-    sinon.assert.notCalled(next);
+    expect(next).not.toHaveBeenCalled();
 
     await confirmAdminPassword({ body, user: member }, res, next);
-    sinon.assert.calledOnceWithExactly(next);
+    expect(next).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('forwards account lookup errors while confirming the password', async () => {

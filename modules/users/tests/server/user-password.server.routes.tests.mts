@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
@@ -55,7 +55,7 @@ function findUserWithResetToken(
           job.data.text?.includes('/api/auth/reset/'),
       );
       if (foundUser?.resetPasswordToken && mail) {
-        foundUser.resetPasswordToken.should.startWith('sha256:');
+        expect(foundUser.resetPasswordToken.startsWith('sha256:')).toBe(true);
         const token = mail.data.text?.match(
           /\/api\/auth\/reset\/([a-f0-9]+)/,
         )?.[1];
@@ -121,14 +121,13 @@ describe('User password CRUD tests', function () {
       await agent.post('/api/auth/forgot').send({ username }).expect(400);
     }
     const stored = await User.findById(user._id);
-    should.not.exist(stored!.resetPasswordToken);
+    expect(stored!.resetPasswordToken).not.to.exist;
   });
   it('forgot password acknowledges non-existent usernames consistently', function (done) {
     user.roles = ['user'];
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/forgot')
           .send({
@@ -140,7 +139,7 @@ describe('User password CRUD tests', function () {
             if (err) {
               return done(err);
             }
-            res.body.message.should.equal(
+            expect(res.body.message).toBe(
               'If an account matches that username or email, we will send recovery instructions.',
             );
             return done();
@@ -155,7 +154,6 @@ describe('User password CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/forgot')
           .send({
@@ -167,7 +165,7 @@ describe('User password CRUD tests', function () {
             if (err) {
               return done(err);
             }
-            res.body.message.should.equal(
+            expect(res.body.message).toBe(
               'Please, we really need your username or email first...',
             );
             return done();
@@ -180,7 +178,6 @@ describe('User password CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/forgot')
           .send({
@@ -192,14 +189,14 @@ describe('User password CRUD tests', function () {
             if (err) {
               return done(err);
             }
-            res.body.message.should.be.equal(
+            expect(res.body.message).toBe(
               'If an account matches that username or email, we will send recovery instructions.',
             );
             findUserWithResetToken(
               { username: user.username.toLowerCase() },
               function (err, userRes) {
-                userRes!.resetPasswordToken!.should.not.be.empty();
-                should.exist(userRes!.resetPasswordExpires);
+                expect(userRes!.resetPasswordToken!).not.to.be.empty;
+                expect(userRes!.resetPasswordExpires).to.exist;
                 return done();
               },
             );
@@ -212,7 +209,6 @@ describe('User password CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/forgot')
           .send({
@@ -224,14 +220,14 @@ describe('User password CRUD tests', function () {
             if (err) {
               return done(err);
             }
-            res.body.message.should.be.equal(
+            expect(res.body.message).toBe(
               'If an account matches that username or email, we will send recovery instructions.',
             );
             findUserWithResetToken(
               { username: user.username.toLowerCase() },
               function (err, userRes) {
-                userRes!.resetPasswordToken!.should.not.be.empty();
-                should.exist(userRes!.resetPasswordExpires);
+                expect(userRes!.resetPasswordToken!).not.to.be.empty;
+                expect(userRes!.resetPasswordExpires).to.exist;
                 return done();
               },
             );
@@ -244,7 +240,6 @@ describe('User password CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/forgot')
           .send({
@@ -256,14 +251,14 @@ describe('User password CRUD tests', function () {
             if (err) {
               return done(err);
             }
-            res.body.message.should.be.equal(
+            expect(res.body.message).toBe(
               'If an account matches that username or email, we will send recovery instructions.',
             );
             findUserWithResetToken(
               { email: user.email.toLowerCase() },
               function (err, userRes) {
-                userRes!.resetPasswordToken!.should.not.be.empty();
-                should.exist(userRes!.resetPasswordExpires);
+                expect(userRes!.resetPasswordToken!).not.to.be.empty;
+                expect(userRes!.resetPasswordExpires).to.exist;
                 return done();
               },
             );
@@ -276,7 +271,6 @@ describe('User password CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/forgot')
           .send({
@@ -288,14 +282,14 @@ describe('User password CRUD tests', function () {
             if (err) {
               return done(err);
             }
-            res.body.message.should.be.equal(
+            expect(res.body.message).toBe(
               'If an account matches that username or email, we will send recovery instructions.',
             );
             findUserWithResetToken(
               { email: user.email.toLowerCase() },
               function (err, userRes) {
-                userRes!.resetPasswordToken!.should.not.be.empty();
-                should.exist(userRes!.resetPasswordExpires);
+                expect(userRes!.resetPasswordToken!).not.to.be.empty;
+                expect(userRes!.resetPasswordExpires).to.exist;
                 return done();
               },
             );
@@ -308,7 +302,6 @@ describe('User password CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/forgot')
           .send({
@@ -323,8 +316,8 @@ describe('User password CRUD tests', function () {
             findUserWithResetToken(
               { username: user.username.toLowerCase() },
               function (err, userRes) {
-                userRes!.resetPasswordToken!.should.not.be.empty();
-                should.exist(userRes!.resetPasswordExpires);
+                expect(userRes!.resetPasswordToken!).not.to.be.empty;
+                expect(userRes!.resetPasswordExpires).to.exist;
                 agent
                   .get('/api/auth/reset/' + userRes!.resetPasswordToken)
                   .expect(302)
@@ -333,7 +326,7 @@ describe('User password CRUD tests', function () {
                     if (err) {
                       return done(err);
                     }
-                    res.headers.location.should.be.equal(
+                    expect(res.headers.location).toBe(
                       '/password/reset/' + userRes!.resetPasswordToken,
                     );
                     return done();
@@ -349,7 +342,6 @@ describe('User password CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/forgot')
           .send({
@@ -370,7 +362,7 @@ describe('User password CRUD tests', function () {
                 if (err) {
                   return done(err);
                 }
-                res.headers.location.should.be.equal('/password/reset/invalid');
+                expect(res.headers.location).toBe('/password/reset/invalid');
                 return done();
               });
           });
@@ -382,7 +374,6 @@ describe('User password CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/forgot')
           .send({
@@ -396,7 +387,7 @@ describe('User password CRUD tests', function () {
             findUserWithResetToken(
               { username: user.username.toLowerCase() },
               function (findErr, userRes) {
-                should.not.exist(findErr);
+                expect(findErr).not.to.exist;
                 agent
                   .get(
                     '/api/auth/reset/' +
@@ -408,10 +399,10 @@ describe('User password CRUD tests', function () {
                     if (err) {
                       return done(err);
                     }
-                    res.headers.location.should.containEql(
+                    expect(res.headers.location).toContain(
                       '/password/reset/' + userRes!.resetPasswordToken,
                     );
-                    res.headers.location.should.containEql(
+                    expect(res.headers.location).toContain(
                       'utm_source=transactional_email',
                     );
                     return done();
@@ -427,7 +418,6 @@ describe('User password CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/forgot')
           .send({
@@ -441,7 +431,7 @@ describe('User password CRUD tests', function () {
             findUserWithResetToken(
               { username: user.username.toLowerCase() },
               function (findErr, userRes) {
-                should.not.exist(findErr);
+                expect(findErr).not.to.exist;
                 agent
                   .post('/api/auth/reset/' + userRes!.resetPasswordToken)
                   .send({
@@ -453,16 +443,16 @@ describe('User password CRUD tests', function () {
                     if (err) {
                       return done(err);
                     }
-                    res.body.username.should.equal(user.username.toLowerCase());
+                    expect(res.body.username).toBe(user.username.toLowerCase());
                     // The reset token should be cleared after a successful reset
                     findOneWithCallback(
                       {
                         username: user.username.toLowerCase(),
                       },
                       function (err2, updated) {
-                        should.not.exist(err2);
-                        should.not.exist(updated!.resetPasswordToken);
-                        should.not.exist(updated!.resetPasswordExpires);
+                        expect(err2).not.to.exist;
+                        expect(updated!.resetPasswordToken).not.to.exist;
+                        expect(updated!.resetPasswordExpires).not.to.exist;
                         return done();
                       },
                     );
@@ -478,7 +468,6 @@ describe('User password CRUD tests', function () {
     user
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/forgot')
           .send({
@@ -494,7 +483,7 @@ describe('User password CRUD tests', function () {
                 username: user.username.toLowerCase(),
               },
               function (findErr, userRes) {
-                should.not.exist(findErr);
+                expect(findErr).not.to.exist;
                 agent
                   .post('/api/auth/reset/' + userRes!.resetPasswordToken)
                   .send({
@@ -506,7 +495,7 @@ describe('User password CRUD tests', function () {
                     if (err) {
                       return done(err);
                     }
-                    res.body.message.should.equal('Passwords do not match.');
+                    expect(res.body.message).toBe('Passwords do not match.');
                     return done();
                   });
               },
@@ -527,7 +516,7 @@ describe('User password CRUD tests', function () {
         if (err) {
           return done(err);
         }
-        res.body.message.should.equal(
+        expect(res.body.message).toBe(
           'Password reset token is invalid or has expired.',
         );
         return done();
@@ -556,9 +545,9 @@ describe('User password CRUD tests', function () {
             if (err) {
               return done(err);
             }
-            res.body.message.should.equal('Password changed successfully!');
-            res.body.user.username.should.equal(user.username);
-            res.body.user.email.should.equal(user.email);
+            expect(res.body.message).toBe('Password changed successfully!');
+            expect(res.body.user.username).toBe(user.username);
+            expect(res.body.user.email).toBe(user.email);
             for (const field of [
               'password',
               'salt',
@@ -569,7 +558,7 @@ describe('User password CRUD tests', function () {
               'pushRegistration',
               'lastIpHash',
             ]) {
-              should.not.exist(res.body.user[field]);
+              expect(res.body.user[field]).not.to.exist;
             }
             return done();
           });
@@ -581,7 +570,7 @@ describe('User password CRUD tests', function () {
       .post('/api/users/password')
       .send({ newPassword: 'ExampleNew123!', verifyPassword: 'ExampleNew123!' })
       .expect(400);
-    response.body.message.should.equal('Current password is incorrect.');
+    expect(response.body.message).toBe('Current password is incorrect.');
     await agent.post('/api/auth/signin').send(credentials).expect(200);
   });
   it('should not be able to change password if wrong verifyPassword is given', function (done) {
@@ -607,7 +596,7 @@ describe('User password CRUD tests', function () {
             if (err) {
               return done(err);
             }
-            res.body.message.should.equal('Passwords do not match.');
+            expect(res.body.message).toBe('Passwords do not match.');
             return done();
           });
       });
@@ -635,7 +624,7 @@ describe('User password CRUD tests', function () {
             if (err) {
               return done(err);
             }
-            res.body.message.should.equal('Current password is incorrect.');
+            expect(res.body.message).toBe('Current password is incorrect.');
             return done();
           });
       });
@@ -663,7 +652,7 @@ describe('User password CRUD tests', function () {
             if (err) {
               return done(err);
             }
-            res.body.message.should.equal('Please provide a new password.');
+            expect(res.body.message).toBe('Please provide a new password.');
             return done();
           });
       });
@@ -682,7 +671,7 @@ describe('User password CRUD tests', function () {
         if (err) {
           return done(err);
         }
-        res.body.message.should.equal('Forbidden.');
+        expect(res.body.message).toBe('Forbidden.');
         return done();
       });
   });

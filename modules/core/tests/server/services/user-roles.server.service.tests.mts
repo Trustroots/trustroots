@@ -1,77 +1,79 @@
+import { expect } from 'vitest';
 import userRoles from '../../../server/services/user-roles.server.service.mts';
-import 'should';
 
 describe('Service: user-roles', function () {
   describe('hasRole', function () {
     it('returns true when the user has the role', function () {
-      userRoles.hasRole({ roles: ['user', 'admin'] }, 'admin').should.be.true();
+      expect(userRoles.hasRole({ roles: ['user', 'admin'] }, 'admin')).toBe(
+        true,
+      );
     });
 
     it('returns false when the user lacks the role', function () {
-      userRoles.hasRole({ roles: ['user'] }, 'admin').should.be.false();
+      expect(userRoles.hasRole({ roles: ['user'] }, 'admin')).toBe(false);
     });
 
     it('returns false when the user has no roles defined', function () {
-      userRoles.hasRole({}, 'admin').should.be.false();
+      expect(userRoles.hasRole({}, 'admin')).toBe(false);
     });
 
     it('returns false when the user is missing', function () {
-      userRoles.hasRole(null, 'admin').should.be.false();
+      expect(userRoles.hasRole(null, 'admin')).toBe(false);
     });
   });
 
   describe('hasAnyRole', function () {
     it('returns true when the user has at least one of the roles', function () {
-      userRoles
-        .hasAnyRole({ roles: ['user', 'suspended'] }, [
+      expect(
+        userRoles.hasAnyRole({ roles: ['user', 'suspended'] }, [
           'suspended',
           'shadowban',
-        ])
-        .should.be.true();
+        ]),
+      ).toBe(true);
     });
 
     it('returns false when the user has none of the roles', function () {
-      userRoles
-        .hasAnyRole({ roles: ['user'] }, ['suspended', 'shadowban'])
-        .should.be.false();
+      expect(
+        userRoles.hasAnyRole({ roles: ['user'] }, ['suspended', 'shadowban']),
+      ).toBe(false);
     });
 
     it('returns false for a missing user or a user without roles', function () {
-      userRoles.hasAnyRole(null, ['admin']).should.be.false();
-      userRoles.hasAnyRole({}, ['admin']).should.be.false();
+      expect(userRoles.hasAnyRole(null, ['admin'])).toBe(false);
+      expect(userRoles.hasAnyRole({}, ['admin'])).toBe(false);
     });
   });
 
   describe('hasRestrictedMessagingRole', function () {
     it('returns true for suspended users', function () {
-      userRoles
-        .hasRestrictedMessagingRole({ roles: ['user', 'suspended'] })
-        .should.be.true();
+      expect(
+        userRoles.hasRestrictedMessagingRole({ roles: ['user', 'suspended'] }),
+      ).toBe(true);
     });
 
     it('returns true for shadowbanned users', function () {
-      userRoles
-        .hasRestrictedMessagingRole({ roles: ['user', 'shadowban'] })
-        .should.be.true();
+      expect(
+        userRoles.hasRestrictedMessagingRole({ roles: ['user', 'shadowban'] }),
+      ).toBe(true);
     });
 
     it('does not restrict messaging or grant staff permissions for flagged users', () => {
       const user = { roles: ['user', 'flagged'] };
-      userRoles.hasRestrictedMessagingRole(user).should.be.false();
-      userRoles
-        .hasAnyRole(user, ['admin', 'support-team', 'welcome-team'])
-        .should.be.false();
+      expect(userRoles.hasRestrictedMessagingRole(user)).toBe(false);
+      expect(
+        userRoles.hasAnyRole(user, ['admin', 'support-team', 'welcome-team']),
+      ).toBe(false);
     });
 
     it('returns false for regular users', function () {
-      userRoles
-        .hasRestrictedMessagingRole({ roles: ['user'] })
-        .should.be.false();
+      expect(userRoles.hasRestrictedMessagingRole({ roles: ['user'] })).toBe(
+        false,
+      );
     });
   });
 
   it('exposes the list of restricted messaging roles', function () {
-    userRoles.restrictedMessagingRoles.should.deepEqual([
+    expect(userRoles.restrictedMessagingRoles).toEqual([
       'suspended',
       'shadowban',
     ]);

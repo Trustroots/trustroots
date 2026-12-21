@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
@@ -8,8 +9,6 @@ import type {
   ThreadRecord,
   UserDocument,
 } from '../../../../testutils/server/model-contracts.mts';
-
-import 'should';
 
 const Thread = mongoose.model<ThreadRecord, ThreadModel>('Thread');
 describe('Admin Thread CRUD tests', () => {
@@ -65,7 +64,7 @@ describe('Admin Thread CRUD tests', () => {
         })
         .expect(403)
         .end((err: Error | null, res: import('supertest').Response) => {
-          res.body.message.should.equal('Forbidden.');
+          expect(res.body.message).toBe('Forbidden.');
           return done(err);
         });
     });
@@ -81,7 +80,7 @@ describe('Admin Thread CRUD tests', () => {
             userId: userRegular1Id,
           })
           .expect(403);
-        body.message.should.equal('Forbidden.');
+        expect(body.message).toBe('Forbidden.');
       });
 
       it('lets Support read an unreported pair without disclosing email or changing read state', async () => {
@@ -117,21 +116,21 @@ describe('Admin Thread CRUD tests', () => {
         const retainedThread = threads.find(
           (item: { userTo: string }) => item.userTo === otherMember.toString(),
         );
-        retainedThread.userToProfile.should.deepEqual([]);
+        expect(retainedThread.userToProfile).toEqual([]);
         for (const thread of threads) {
           for (const recipient of thread.userToProfile) {
-            recipient.should.not.have.property('email');
+            expect(recipient).not.toHaveProperty('email');
           }
         }
         const { body } = await agent
           .post('/api/admin/messages')
           .send({ user1: otherMember, user2: userRegular2Id })
           .expect(200);
-        body.messages[0].content.should.equal('Fictional retained reply');
+        expect(body.messages[0].content).toBe('Fictional retained reply');
         const message = await mongoose.connection
           .collection('messages')
           .findOne({ _id: insertedId });
-        message?.read.should.equal(false);
+        expect(message?.read).toBe(false);
         const audit = await mongoose.connection
           .collection('auditlogs')
           .findOne({
@@ -142,7 +141,7 @@ describe('Admin Thread CRUD tests', () => {
               user2: userRegular2Id.toString(),
             },
           });
-        Boolean(audit).should.be.true();
+        expect(Boolean(audit)).toBe(true);
       });
 
       it('admin users should be allowed to read threads by user ID', async () => {
@@ -153,12 +152,12 @@ describe('Admin Thread CRUD tests', () => {
             userId: userRegular1Id,
           })
           .expect(200);
-        body.length.should.equal(2);
-        body[0].userToProfile[0]._id.should.equalOneOf([
+        expect(body.length).toBe(2);
+        expect(body[0].userToProfile[0]._id).toBeOneOf([
           users[1]._id.toString(),
           users[2]._id.toString(),
         ]);
-        body[0].userToProfile[0].email.should.equalOneOf([
+        expect(body[0].userToProfile[0].email).toBeOneOf([
           users[1].email,
           users[2].email,
         ]);
@@ -204,19 +203,21 @@ describe('Admin Thread CRUD tests', () => {
           .send({ username: _usersRaw[1].username })
           .expect(200);
         for (const item of body) {
-          item.firstMessage.should.equal(first.toISOString());
-          item.lastMessage.should.equal(last.toISOString());
+          expect(item.firstMessage).toBe(first.toISOString());
+          expect(item.lastMessage).toBe(last.toISOString());
         }
         const voted = body.find(
           (item: { _id: string }) => item._id === thread!._id.toString(),
         );
-        voted.votes.length.should.equal(1);
-        voted.votes[0].reference.should.equal('no');
-        voted.votes[0].created.should.equal(votedAt.toISOString());
-        voted.votes[0].userFrom.should.equal(userRegular2Id.toString());
-        body
-          .find((item: { _id: string }) => item._id !== thread!._id.toString())
-          .votes.length.should.equal(0);
+        expect(voted.votes.length).toBe(1);
+        expect(voted.votes[0].reference).toBe('no');
+        expect(voted.votes[0].created).toBe(votedAt.toISOString());
+        expect(voted.votes[0].userFrom).toBe(userRegular2Id.toString());
+        expect(
+          body.find(
+            (item: { _id: string }) => item._id !== thread!._id.toString(),
+          ).votes.length,
+        ).toBe(0);
       });
       it('admin users should get an error for an invalid user ID', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -226,7 +227,7 @@ describe('Admin Thread CRUD tests', () => {
             userId: 'not-a-valid-id',
           })
           .expect(400);
-        body.message.should.equal('Cannot interpret id.');
+        expect(body.message).toBe('Cannot interpret id.');
       });
       it('admin users should get an error when no user is provided', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -234,7 +235,7 @@ describe('Admin Thread CRUD tests', () => {
           .post('/api/admin/threads')
           .send({})
           .expect(400);
-        body.message.should.equal('Cannot interpret id.');
+        expect(body.message).toBe('Cannot interpret id.');
       });
       it('admin users should be allowed to read threads by username', async () => {
         await utils.signIn(credentialsAdmin, agent);
@@ -244,8 +245,8 @@ describe('Admin Thread CRUD tests', () => {
             username: _usersRaw[1].username,
           })
           .expect(200);
-        body.length.should.equal(2);
-        body[0].userToProfile[0].username.should.equalOneOf([
+        expect(body.length).toBe(2);
+        expect(body[0].userToProfile[0].username).toBeOneOf([
           users[1].username,
           users[2].username,
         ]);

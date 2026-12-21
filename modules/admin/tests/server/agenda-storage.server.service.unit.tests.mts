@@ -1,29 +1,30 @@
+import { vi } from 'vitest';
+import { whenCalledWith } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
-import sinon from 'sinon';
 import {
   captureAgendaStorage,
   captureAgendaStorageJob,
   readAgendaStorageHistory,
 } from '../../server/services/agenda-storage.server.service.mts';
 describe('Agenda storage service', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   it('uses its scheduled job name and bounds cleanup operations', async () => {
     assert.equal(captureAgendaStorageJob, 'capture agenda storage');
 
     const history = {
-      deleteMany: sinon.stub().resolves(),
-      updateOne: sinon.stub().resolves(),
+      deleteMany: vi.fn().mockResolvedValue(undefined),
+      updateOne: vi.fn().mockResolvedValue(undefined),
     };
     const collection = {
-      aggregate: sinon.stub().returns({
+      aggregate: vi.fn().mockReturnValue({
         toArray: async () => [
           { storageStats: { count: 2, storageSize: 20, totalIndexSize: 5 } },
         ],
       }),
     };
     const jobs = {
-      aggregate: sinon.stub().returns({
+      aggregate: vi.fn().mockReturnValue({
         toArray: async () => [
           { oldestCompletedAt: '2024-01-02T00:00:00.000Z' },
           { oldestCompletedAt: '2024-01-01T00:00:00.000Z' },
@@ -34,7 +35,7 @@ describe('Agenda storage service', () => {
     };
     const archived = {
       ...collection,
-      findOne: sinon.stub().resolves({
+      findOne: vi.fn().mockResolvedValue({
         lastFinishedAt: new Date('2023-01-01T00:00:00Z'),
       }),
     };
@@ -47,11 +48,11 @@ describe('Agenda storage service', () => {
             : jobs.aggregate(),
       },
       agendaJobsArchived: archived,
-      agendaInventory: { updateOne: sinon.stub().resolves() },
+      agendaInventory: { updateOne: vi.fn().mockResolvedValue(undefined) },
     };
     const db = {
       collection: (name: keyof typeof collections) => collections[name],
-      listCollections: sinon.stub().returns({
+      listCollections: vi.fn().mockReturnValue({
         toArray: async () => [
           { name: 'agendaJobs' },
           { name: 'agendaJobsArchived' },
@@ -62,12 +63,12 @@ describe('Agenda storage service', () => {
 
     await captureAgendaStorage(db as never, now);
 
-    assert.deepEqual(history.deleteMany.firstCall.args, [
+    assert.deepEqual(history.deleteMany.mock.calls[0], [
       { _id: { $lt: '2025-03-01' } },
       { timeoutMS: 5_000 },
     ]);
     assert.deepEqual(
-      history.updateOne.firstCall.args[1].$setOnInsert.collections.map(
+      history.updateOne.mock.calls[0][1].$setOnInsert.collections.map(
         (row: { name: string; oldestCompletedAt?: string }) => [
           row.name,
           row.oldestCompletedAt,
@@ -78,7 +79,7 @@ describe('Agenda storage service', () => {
         ['agendaJobsArchived', '2023-01-01T00:00:00.000Z'],
       ],
     );
-    assert.deepEqual(archived.findOne.firstCall.args, [
+    assert.deepEqual(archived.findOne.mock.calls[0], [
       {
         disabled: { $ne: true },
         lockedAt: null,
@@ -95,16 +96,16 @@ describe('Agenda storage service', () => {
   });
 
   it('queries only the retained UTC date range in newest first order', async () => {
-    const toArray = sinon.stub().resolves([]);
-    const find = sinon.stub().returns({ toArray });
+    const toArray = vi.fn().mockResolvedValue([]);
+    const find = vi.fn().mockReturnValue({ toArray });
     const db = {
-      collection: sinon.stub().returns({ find }),
+      collection: vi.fn().mockReturnValue({ find }),
     };
     const now = new Date('2025-03-30T12:00:00.000Z');
 
     await readAgendaStorageHistory(db as never, now);
 
-    assert.deepEqual(find.firstCall.args, [
+    assert.deepEqual(find.mock.calls[0], [
       { _id: { $gte: '2025-03-01', $lte: '2025-03-30' } },
       {
         projection: { _id: 0 },
@@ -123,9 +124,9 @@ describe('Agenda storage service', () => {
         { storageStats: { count: 2, storageSize: 20, totalIndexSize: 5 } },
       ],
     });
-    const updateOne = sinon.stub().resolves();
+    const updateOne = vi.fn().mockResolvedValue(undefined);
     const db = {
-      collection: sinon.stub(),
+      collection: vi.fn(),
       listCollections: () => ({
         toArray: async () => [
           { name: 'agendaJobs' },
@@ -133,24 +134,26 @@ describe('Agenda storage service', () => {
         ],
       }),
     };
-    const liveAggregate = sinon.stub();
-    liveAggregate.onFirstCall().callsFake(stats);
-    liveAggregate.onSecondCall().returns({ toArray: async () => [] });
-    db.collection.withArgs('agendaJobs').returns({ aggregate: liveAggregate });
-    db.collection.withArgs('agendaInventory').returns({
-      updateOne: sinon.stub().rejects(error),
+    const liveAggregate = vi.fn();
+    liveAggregate.mockImplementationOnce(stats);
+    liveAggregate.mockReturnValueOnce({ toArray: async () => [] });
+    whenCalledWith(db.collection, 'agendaJobs').mockReturnValue({
+      aggregate: liveAggregate,
     });
-    db.collection.withArgs('agendaJobsArchived').returns({
+    whenCalledWith(db.collection, 'agendaInventory').mockReturnValue({
+      updateOne: vi.fn().mockRejectedValue(error),
+    });
+    whenCalledWith(db.collection, 'agendaJobsArchived').mockReturnValue({
       aggregate: stats,
-      findOne: sinon.stub().resolves(null),
+      findOne: vi.fn().mockResolvedValue(null),
     });
-    db.collection.withArgs('agendaStorageSnapshots').returns({
-      deleteMany: sinon.stub().resolves(),
+    whenCalledWith(db.collection, 'agendaStorageSnapshots').mockReturnValue({
+      deleteMany: vi.fn().mockResolvedValue(undefined),
       updateOne,
     });
 
     await assert.rejects(captureAgendaStorage(db as never, now), error);
-    const rows = updateOne.firstCall.args[1].$setOnInsert.collections;
+    const rows = updateOne.mock.calls[0][1].$setOnInsert.collections;
     assert.equal(rows[0].status, 'available');
     assert.equal(rows[0].count, 2);
     assert.ok(!Object.hasOwn(rows[0], 'oldestCompletedAt'));
@@ -159,8 +162,8 @@ describe('Agenda storage service', () => {
 
   it('records missing archived jobs without looking up their completion date', async () => {
     const history = {
-      deleteMany: sinon.stub().resolves(),
-      updateOne: sinon.stub().resolves(),
+      deleteMany: vi.fn().mockResolvedValue(undefined),
+      updateOne: vi.fn().mockResolvedValue(undefined),
     };
     const stats = {
       toArray: async () => [
@@ -170,29 +173,31 @@ describe('Agenda storage service', () => {
     const jobs = {
       toArray: async () => [{ oldestCompletedAt: null }],
     };
-    const aggregate = sinon
-      .stub()
-      .callsFake((pipeline: Record<string, unknown>[]) =>
+    const aggregate = vi
+      .fn()
+      .mockImplementation((pipeline: Record<string, unknown>[]) =>
         '$collStats' in pipeline[0]! ? stats : jobs,
       );
     const db = {
-      collection: sinon.stub(),
+      collection: vi.fn(),
       listCollections: () => ({
         toArray: async () => [{ name: 'agendaJobs' }],
       }),
     };
-    db.collection.withArgs('agendaJobs').returns({ aggregate });
-    db.collection.withArgs('agendaInventory').returns({
-      updateOne: sinon.stub().resolves(),
+    whenCalledWith(db.collection, 'agendaJobs').mockReturnValue({ aggregate });
+    whenCalledWith(db.collection, 'agendaInventory').mockReturnValue({
+      updateOne: vi.fn().mockResolvedValue(undefined),
     });
-    db.collection.withArgs('agendaStorageSnapshots').returns(history);
+    whenCalledWith(db.collection, 'agendaStorageSnapshots').mockReturnValue(
+      history,
+    );
 
     await captureAgendaStorage(
       db as never,
       new Date('2025-03-30T12:00:00.000Z'),
     );
 
-    const rows = history.updateOne.firstCall.args[1].$setOnInsert.collections;
+    const rows = history.updateOne.mock.calls[0][1].$setOnInsert.collections;
     assert.equal(rows[1].status, 'missing');
     assert.ok(!Object.hasOwn(rows[1], 'oldestCompletedAt'));
   });
@@ -201,8 +206,8 @@ describe('Agenda storage service', () => {
     const now = new Date('2025-03-30T12:00:00.000Z');
     const error = new Error('archive completion lookup failed');
     const history = {
-      deleteMany: sinon.stub().resolves(),
-      updateOne: sinon.stub().resolves(),
+      deleteMany: vi.fn().mockResolvedValue(undefined),
+      updateOne: vi.fn().mockResolvedValue(undefined),
     };
     const stats = {
       toArray: async () => [
@@ -211,7 +216,7 @@ describe('Agenda storage service', () => {
     };
     const jobs = { toArray: async () => [] };
     const db = {
-      collection: sinon.stub(),
+      collection: vi.fn(),
       listCollections: () => ({
         toArray: async () => [
           { name: 'agendaJobs' },
@@ -219,25 +224,27 @@ describe('Agenda storage service', () => {
         ],
       }),
     };
-    db.collection.withArgs('agendaJobs').returns({
-      aggregate: sinon
-        .stub()
-        .callsFake((pipeline: Record<string, unknown>[]) =>
+    whenCalledWith(db.collection, 'agendaJobs').mockReturnValue({
+      aggregate: vi
+        .fn()
+        .mockImplementation((pipeline: Record<string, unknown>[]) =>
           '$collStats' in pipeline[0]! ? stats : jobs,
         ),
     });
-    db.collection.withArgs('agendaInventory').returns({
-      updateOne: sinon.stub().resolves(),
+    whenCalledWith(db.collection, 'agendaInventory').mockReturnValue({
+      updateOne: vi.fn().mockResolvedValue(undefined),
     });
-    db.collection.withArgs('agendaJobsArchived').returns({
-      aggregate: sinon.stub().returns(stats),
-      findOne: sinon.stub().rejects(error),
+    whenCalledWith(db.collection, 'agendaJobsArchived').mockReturnValue({
+      aggregate: vi.fn().mockReturnValue(stats),
+      findOne: vi.fn().mockRejectedValue(error),
     });
-    db.collection.withArgs('agendaStorageSnapshots').returns(history);
+    whenCalledWith(db.collection, 'agendaStorageSnapshots').mockReturnValue(
+      history,
+    );
 
     await assert.rejects(captureAgendaStorage(db as never, now), error);
-    assert.ok(history.updateOne.calledOnce);
-    const rows = history.updateOne.firstCall.args[1].$setOnInsert.collections;
+    assert.ok(history.updateOne.mock.calls.length === 1);
+    const rows = history.updateOne.mock.calls[0][1].$setOnInsert.collections;
     assert.ok(!Object.hasOwn(rows[1], 'oldestCompletedAt'));
     assert.equal(rows[0].oldestCompletedAt, null);
   });

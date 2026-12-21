@@ -1,6 +1,12 @@
+import { vi, type Mock } from 'vitest';
+import {
+  matchesCalls,
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import winston from 'winston';
 import config from '../../../../config/config.mts';
 import emailService from '../../../core/server/services/email.server.service.mts';
@@ -53,31 +59,31 @@ const member = () => ({
 
 describe('Support controller', () => {
   let saved: Array<Record<string, unknown>>;
-  let email: sinon.SinonStub;
-  let stat: sinon.SinonStub;
-  let log: sinon.SinonStub;
+  let email: Mock;
+  let stat: Mock;
+  let log: Mock;
 
   beforeEach(() => {
     saved = [];
-    sinon.stub(SupportRequest.prototype, 'save').callsFake(function (
+    stubMethod(SupportRequest.prototype, 'save').mockImplementation(function (
       this: Record<string, unknown>,
     ) {
       saved.push(this);
       return Promise.resolve(this) as never;
     });
-    email = sinon
-      .stub(emailService, 'sendSupportRequest')
-      .callsFake((_replyTo, _data, callback) => callback!(null));
-    stat = sinon
-      .stub(statsService, 'stat')
-      .callsFake((_point, callback) => callback!());
-    log = sinon.stub(winston.Logger.prototype, 'log');
+    email = stubMethod(emailService, 'sendSupportRequest').mockImplementation(
+      (_replyTo, _data, callback) => callback!(null),
+    );
+    stat = stubMethod(statsService, 'stat').mockImplementation(
+      (_point, callback) => callback!(),
+    );
+    log = stubMethod(winston.Logger.prototype, 'log');
     config.supportInbox.enabled = false;
-    sinon.stub(config, 'supportEmail').value('support@example.test');
+    overrideProperty(config, 'supportEmail', 'support@example.test');
   });
 
   afterEach(() => {
-    sinon.restore();
+    restoreMocks();
     Object.assign(config.supportInbox, originalInbox);
   });
 
@@ -129,13 +135,13 @@ describe('Support controller', () => {
         .filter(([, value]) => value !== undefined),
     );
   const saveWith = (outcome: () => Promise<never>) =>
-    (SupportRequest.prototype.save as sinon.SinonStub).callsFake(outcome);
+    (SupportRequest.prototype.save as Mock).mockImplementation(outcome);
 
   it('sends a guest support request and records normal guest stats', async () => {
     const res = await submit(HELP, undefined, AGENT);
     answered(res, 200, 'Support request sent.');
-    assert.equal(email.callCount, 1);
-    const [replyTo, data] = email.firstCall.args;
+    assert.equal(email.mock.calls.length, 1);
+    const [replyTo, data] = email.mock.calls[0];
     assert.deepEqual(replyTo, { address: 'guest@example.com' });
     assert.equal(data.categoryLabel, 'Other');
     assert.partialDeepStrictEqual(data, {
@@ -165,19 +171,19 @@ describe('Support controller', () => {
       ...AGENT,
       app: { locals: { appSettings: { build: BUILD } } },
     });
-    assert.deepEqual(email.firstCall.args[1].build, BUILD);
+    assert.deepEqual(email.mock.calls[0][1].build, BUILD);
   });
 
   it('falls back to support email for invalid guest reply-to addresses', async () => {
     await submit({ email: 'not an email', username: 'guest' });
-    const [replyTo, data] = email.firstCall.args;
+    const [replyTo, data] = email.mock.calls[0];
     assert.deepEqual(replyTo, { address: 'support@example.test' });
     assert.equal(data.message, '—');
     assert.equal(data.userAgent, '—');
   });
 
   it('uses signed-in user data for reply-to, storage, and stats', async () => {
-    sinon.stub(User, 'findOne').returns({
+    stubMethod(User, 'findOne').mockReturnValue({
       select: async () => ({ _id: new mongoose.Types.ObjectId() }),
     } as never);
     const user = {
@@ -199,7 +205,7 @@ describe('Support controller', () => {
       user,
       { headers: { 'user-agent': 'UserAgent' } },
     );
-    const [replyTo, data] = email.firstCall.args;
+    const [replyTo, data] = email.mock.calls[0];
     assert.deepEqual(replyTo, {
       address: 'user@example.com',
       name: 'User Name',
@@ -220,7 +226,7 @@ describe('Support controller', () => {
       reportMember: 'reported-user',
       user: user._id,
     });
-    assert.deepEqual(stat.firstCall.args[0].tags, {
+    assert.deepEqual(stat.mock.calls[0][0].tags, {
       authenticated: 'yes',
       category: 'reportMember',
       type: 'reportMember',
@@ -231,12 +237,12 @@ describe('Support controller', () => {
     saveWith(() => Promise.reject(new Error('db down')));
     const res = await submit(HELP, undefined, AGENT);
     answered(res, 200, 'Support request sent.');
-    assert.equal(email.callCount, 1);
+    assert.equal(email.mock.calls.length, 1);
     assert.ok(
-      log.calledWith(
+      matchesCalls(log, 'calledWith', [
         'error',
         'Failed storing support request to the DB. #39ghsa',
-      ),
+      ]),
     );
   });
 
@@ -245,10 +251,10 @@ describe('Support controller', () => {
     const res = await submit(GUEST);
     answered(res, 200, 'Support request sent.');
     assert.equal(
-      log.calledWith(
+      matchesCalls(log, 'calledWith', [
         'error',
         'Failed storing support request to the DB. #39ghsa',
-      ),
+      ]),
       false,
     );
   });
@@ -267,7 +273,7 @@ describe('Support controller', () => {
         email: 'visitor@example.test',
         reportMember: 'example-member',
       });
-      const data = email.firstCall.args[1];
+      const data = email.mock.calls[0][1];
       assert.equal(data.categoryLabel, SUPPORT_CATEGORIES[category]);
       const reportMember =
         category === 'reportMember' ? 'example-member' : undefined;
@@ -275,7 +281,7 @@ describe('Support controller', () => {
       assert.equal(data.category, category);
       assert.equal(data.reportMember, reportMember ?? false);
       assert.equal(saved[0].reportMember, reportMember);
-      assert.partialDeepStrictEqual(stat.firstCall.args[0].tags, {
+      assert.partialDeepStrictEqual(stat.mock.calls[0][0].tags, {
         category,
         type: reportMember ? 'reportMember' : 'normal',
       });
@@ -297,8 +303,8 @@ describe('Support controller', () => {
       const res = await submit({ category, message: 'Support enquiry.' });
       assert.equal(res.statusCode, 400);
       assert.equal(saved.length, 0);
-      assert.equal(email.called, false);
-      assert.equal(stat.called, false);
+      assert.equal(email.mock.calls.length > 0, false);
+      assert.equal(stat.mock.calls.length > 0, false);
     });
   }
 
@@ -313,7 +319,7 @@ describe('Support controller', () => {
       email: 'guest@example.org',
       username: 'a  b',
     });
-    const data = email.firstCall.args[1];
+    const data = email.mock.calls[0][1];
     assert.equal(data.message, 'one  two\n\nthree');
     assert.equal(data.username, 'a  b');
     assert.equal(saved[0].message, 'one  two\n\nthree');
@@ -321,31 +327,31 @@ describe('Support controller', () => {
 
   it('passes no build metadata when the app has none', async () => {
     await submit(GUEST);
-    assert.equal(email.firstCall.args[1].build, false);
+    assert.equal(email.mock.calls[0][1].build, false);
     await submit(GUEST, undefined, {
       app: { locals: { appSettings: {} } },
     });
-    assert.equal(email.secondCall.args[1].build, false);
+    assert.equal(email.mock.calls[1][1].build, false);
   });
 
   it('records the request in the stats with a count of one', async () => {
     await submit(GUEST);
-    assert.deepEqual(stat.firstCall.args[0], {
+    assert.deepEqual(stat.mock.calls[0][0], {
       namespace: 'supportRequest',
       counts: { count: 1 },
       tags: { authenticated: 'no', category: 'other', type: 'normal' },
     });
     assert.ok(
-      log.calledWith(
+      matchesCalls(log, 'calledWith', [
         'info',
         'Support request processed and recorded to stats. #2hfsgh',
-      ),
+      ]),
     );
   });
 
   describe('reporting a member', () => {
     function findMember(select: () => Promise<unknown>) {
-      return sinon.stub(User, 'findOne').returns({ select } as never);
+      return stubMethod(User, 'findOne').mockReturnValue({ select } as never);
     }
     const report = (reportMember: unknown, reporter = member()) =>
       submit(
@@ -360,7 +366,7 @@ describe('Support controller', () => {
         const res = await report(reportMember);
         answered(res, 400, 'Select a member to report.');
       }
-      assert.equal(find.callCount, 0);
+      assert.equal(find.mock.calls.length, 0);
       assert.equal(saved.length, 0);
     });
 
@@ -371,11 +377,11 @@ describe('Support controller', () => {
       };
       const find = findMember(async () => target);
       assert.equal((await report(' SomeOne ')).statusCode, 200);
-      assert.deepEqual(find.firstCall.args[0], { username: 'someone' });
+      assert.deepEqual(find.mock.calls[0][0], { username: 'someone' });
     });
 
     it('reports a failed member lookup as a server error', async () => {
-      findMember(sinon.stub().rejects(new Error('lookup failed')));
+      findMember(vi.fn().mockRejectedValue(new Error('lookup failed')));
       const res = await report('someone');
       answered(res, 500, 'Unable to verify the reported member.');
       assert.equal(saved.length, 0);
@@ -386,7 +392,7 @@ describe('Support controller', () => {
       findMember(async () => null);
       const unknown = await report('ghost', reporter);
       answered(unknown, 400, OTHER);
-      sinon.restore();
+      restoreMocks();
       findMember(async () => ({ _id: reporter._id }));
       const self = await report('reporter', reporter);
       answered(self, 400, OTHER);
@@ -399,12 +405,12 @@ describe('Support controller', () => {
     });
 
     it('answers 503 when the request cannot be stored', async () => {
-      sinon.restore();
-      sinon
-        .stub(SupportRequest.prototype, 'save')
-        .rejects(new Error('database down'));
-      const logged = sinon.stub(winston.Logger.prototype, 'log');
-      const sent = sinon.stub(emailService, 'sendSupportRequest');
+      restoreMocks();
+      stubMethod(SupportRequest.prototype, 'save').mockRejectedValue(
+        new Error('database down'),
+      );
+      const logged = stubMethod(winston.Logger.prototype, 'log');
+      const sent = stubMethod(emailService, 'sendSupportRequest');
       const res = await submit(GUEST);
       answered(
         res,
@@ -412,20 +418,20 @@ describe('Support controller', () => {
         'Unable to save your support request. Please try again.',
       );
       assert.ok(
-        logged.calledWith(
+        matchesCalls(logged, 'calledWith', [
           'error',
           'Failed storing support request to the DB. #39ghsa',
-        ),
+        ]),
       );
-      assert.equal(sent.called, false);
+      assert.equal(sent.mock.calls.length > 0, false);
     });
 
     describe('storing for real', () => {
       afterEach(utils.clearDatabase);
 
       beforeEach(() => {
-        (SupportRequest.prototype.save as sinon.SinonStub).restore();
-        sinon.stub(agenda, 'create').callsFake((() => ({
+        (SupportRequest.prototype.save as Mock).mockRestore();
+        stubMethod(agenda, 'create').mockImplementation((() => ({
           save: async () => {},
         })) as never);
       });
@@ -443,8 +449,8 @@ describe('Support controller', () => {
           .findOne({ request: stored?._id, kind: 'acknowledgement' })
           .lean();
         assert.ok(ack);
-        assert.equal(email.called, false);
-        assert.equal(stat.callCount, 1);
+        assert.equal(email.mock.calls.length > 0, false);
+        assert.equal(stat.mock.calls.length, 1);
       });
 
       it('confirms a request without a usable email address without acknowledging it', async () => {
@@ -454,7 +460,7 @@ describe('Support controller', () => {
           await mongoose.model('SupportMessage').countDocuments(),
           0,
         );
-        assert.equal(email.called, false);
+        assert.equal(email.mock.calls.length > 0, false);
       });
     });
 
@@ -467,15 +473,18 @@ describe('Support controller', () => {
         'Your request was saved but its acknowledgement could not be queued. Please contact support if necessary.',
       );
       assert.ok(
-        log.calledWith('error', 'Unable to queue support acknowledgement.'),
+        matchesCalls(log, 'calledWith', [
+          'error',
+          'Unable to queue support acknowledgement.',
+        ]),
       );
-      assert.equal(email.called, false);
-      assert.equal(stat.called, false);
+      assert.equal(email.mock.calls.length > 0, false);
+      assert.equal(stat.mock.calls.length > 0, false);
     });
   });
 
   it('logs a coded error when the support email cannot be sent', async () => {
-    email.callsFake((_replyTo, _data, callback) =>
+    email.mockImplementation((_replyTo, _data, callback) =>
       callback(new Error('SMTP down')),
     );
     const res = await submit(GUEST);
@@ -484,15 +493,15 @@ describe('Support controller', () => {
       400,
       'Failure while sending your support request. Please try again.',
     );
-    assert.equal(stat.called, false);
+    assert.equal(stat.mock.calls.length > 0, false);
     assert.ok(
-      log.calledWith(
+      matchesCalls(log, 'calledWith', [
         'error',
         'Failed sending support request via email. #49ghsd',
         {
           code: 'SUPPORT_EMAIL_FAILED',
         },
-      ),
+      ]),
     );
   });
 });

@@ -1,10 +1,10 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import { userAccountServices } from '../../../../layers/server/user-account.mts';
 import * as controller from '../../server/controllers/admin.user-deletion.server.controller.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import { strict as assert } from 'node:assert';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import 'should';
 
 interface TestResponse {
   statusCode: number;
@@ -33,7 +33,7 @@ describe('Admin user deletion controller unit tests', () => {
   it('rejects unauthorised direct controller requests', async () => {
     const res = response();
     await controller.deleteMember(userAccountServices, {}, res);
-    res.statusCode.should.equal(403);
+    expect(res.statusCode).toBe(403);
   });
 
   it('rejects an administrator request without a body', async () => {
@@ -43,7 +43,7 @@ describe('Admin user deletion controller unit tests', () => {
       { user: { _id: 'admin-id', roles: ['admin'] } },
       res,
     );
-    res.statusCode.should.equal(400);
+    expect(res.statusCode).toBe(400);
   });
 });
 
@@ -71,7 +71,7 @@ describe('Admin user deletion controller with stored members', () => {
     members = (await utils.saveUsersWithCachedPasswords(raw)) as never;
   });
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
 
@@ -192,7 +192,9 @@ describe('Admin user deletion controller with stored members', () => {
       statusCode: 400,
       body: { message: 'The username confirmation does not match.' },
     });
-    sinon.stub(User, 'findById').rejects(new Error('lookup unavailable'));
+    stubMethod(User, 'findById').mockRejectedValue(
+      new Error('lookup unavailable'),
+    );
     assert.deepEqual(await remove(payload()), {
       statusCode: 500,
       body: {

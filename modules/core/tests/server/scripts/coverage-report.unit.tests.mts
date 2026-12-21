@@ -1,7 +1,7 @@
+import { expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import 'should';
 // @ts-expect-error CommonJS script exports are invisible to TypeScript
 import { renderReportShell } from './../../../../../scripts/coverage/generate-report.cts';
 
@@ -42,23 +42,23 @@ describe('Coverage report HTML', () => {
   it('includes the team guide first-party Umami analytics script', () => {
     const html = renderReportShell(metadata, {});
 
-    html.should.containEql(`src="${analytics.scriptSrc}"`);
-    html.should.containEql(`data-website-id="${analytics.websiteId}"`);
+    expect(html).toContain(`src="${analytics.scriptSrc}"`);
+    expect(html).toContain(`data-website-id="${analytics.websiteId}"`);
   });
 
   it('renders team guide links from shared data', () => {
     const html = renderReportShell(metadata, {});
 
     teamLinks.header.forEach(link => {
-      html.should.containEql(`<a href="${link.href}">${link.label}</a>`);
+      expect(html).toContain(`<a href="${link.href}">${link.label}</a>`);
     });
-    html.should.containEql(`href="${teamLinks.repository.href}"`);
+    expect(html).toContain(`href="${teamLinks.repository.href}"`);
   });
 
   it('sets intrinsic dimensions on GitHub icons for reader modes', () => {
     const html = renderReportShell(metadata, {});
 
-    html.should.match(
+    expect(html).toMatch(
       /class="github-icon"[\s\S]*?viewBox="0 0 16 16"[\s\S]*?width="16"[\s\S]*?height="16"/,
     );
   });
@@ -70,7 +70,7 @@ describe('Coverage report HTML', () => {
       ([, source]) => source.trim(),
     ).filter(Boolean);
 
-    scripts.should.not.be.empty();
+    expect(scripts).not.to.be.empty;
     for (const script of scripts) {
       execFileSync(process.execPath, ['--check', '--input-type=commonjs'], {
         input: script,
@@ -94,7 +94,7 @@ describe('Coverage report HTML', () => {
         ],
       },
     );
-    html.should.containEql('<h3>CI timings</h3>');
-    html.should.containEql('Elapsed to snapshot: 1m 00s');
+    expect(html).toContain('<h3>CI timings</h3>');
+    expect(html).toContain('Elapsed to snapshot: 1m 00s');
   });
 });

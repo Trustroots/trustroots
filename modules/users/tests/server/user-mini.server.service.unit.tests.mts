@@ -1,20 +1,20 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 
 import userMiniService, {
   visibleMeetingMemberIds,
 } from '../../server/services/user-mini.server.service.mts';
 import userRolesService from '../../../core/server/services/user-roles.server.service.mts';
-import should from 'should';
 
 describe('Service: user mini', function () {
   afterEach(function () {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   describe('userMiniProfileFields', function () {
     it('lists exactly the mini profile fields', function () {
-      userMiniService.userMiniProfileFields.should.equal(
+      expect(userMiniService.userMiniProfileFields).toBe(
         [
           'id',
           'updated',
@@ -31,7 +31,7 @@ describe('Service: user mini', function () {
 
   describe('userMiniProjectionMap', function () {
     it('returns the inclusion map for mini profile fields', function () {
-      userMiniService.userMiniProjectionMap().should.eql({
+      expect(userMiniService.userMiniProjectionMap()).toEqual({
         _id: 1,
         updated: 1,
         displayName: 1,
@@ -45,15 +45,15 @@ describe('Service: user mini', function () {
 
     it('extends the map with extra fields', function () {
       const map = userMiniService.userMiniProjectionMap({ created: 1 });
-      map.should.have.property('created', 1);
-      map.should.have.property('username', 1);
+      expect(map).toHaveProperty('created', 1);
+      expect(map).toHaveProperty('username', 1);
     });
   });
 
   describe('userMiniProjection', function () {
     it('returns the nested projection for the default prefix', function () {
       const projection = userMiniService.userMiniProjection();
-      projection.should.eql({
+      expect(projection).toEqual({
         _id: '$user._id',
         updated: '$user.updated',
         displayName: '$user.displayName',
@@ -69,15 +69,15 @@ describe('Service: user mini', function () {
       const projection = userMiniService.userMiniProjection('$user', {
         locationFrom: '$user.locationFrom',
       });
-      projection.should.have.property('_id', '$user._id');
-      projection.should.have.property('locationFrom', '$user.locationFrom');
-      projection.should.not.have.property('additionalProvidersData');
+      expect(projection).toHaveProperty('_id', '$user._id');
+      expect(projection).toHaveProperty('locationFrom', '$user.locationFrom');
+      expect(projection).not.toHaveProperty('additionalProvidersData');
     });
   });
 
   describe('miniUserPopulate', function () {
     it('returns populate options for mini profile fields', function () {
-      userMiniService.miniUserPopulate('userFrom userTo').should.eql({
+      expect(userMiniService.miniUserPopulate('userFrom userTo')).toEqual({
         path: 'userFrom userTo',
         select: userMiniService.userMiniProfileFields,
         model: 'User',
@@ -90,7 +90,7 @@ describe('Service: user mini', function () {
       });
       if (!('match' in populate))
         throw new Error('Expected restricted-role populate filter');
-      should(populate.match).eql({
+      expect(populate.match).toEqual({
         roles: { $nin: userRolesService.restrictedMessagingRoles },
       });
     });
@@ -98,26 +98,29 @@ describe('Service: user mini', function () {
 
   describe('visibleUserLookupStages', function () {
     it('joins the user and drops restricted roles', function () {
-      userMiniService
-        .visibleUserLookupStages({ localField: 'user', as: 'user' })
-        .should.eql([
-          {
-            $lookup: {
-              from: 'users',
-              localField: 'user',
-              foreignField: '_id',
-              as: 'user',
+      expect(
+        userMiniService.visibleUserLookupStages({
+          localField: 'user',
+          as: 'user',
+        }),
+      ).toEqual([
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'user',
+            foreignField: '_id',
+            as: 'user',
+          },
+        },
+        { $unwind: '$user' },
+        {
+          $match: {
+            'user.roles': {
+              $nin: userRolesService.restrictedMessagingRoles,
             },
           },
-          { $unwind: '$user' },
-          {
-            $match: {
-              'user.roles': {
-                $nin: userRolesService.restrictedMessagingRoles,
-              },
-            },
-          },
-        ]);
+        },
+      ]);
     });
   });
 
@@ -125,16 +128,17 @@ describe('Service: user mini', function () {
     it('uses an empty exclusion list when the viewer has no blocked users', async function () {
       const viewerId = new mongoose.Types.ObjectId();
       const candidateId = new mongoose.Types.ObjectId();
-      const distinct = sinon
-        .stub(mongoose.model('User'), 'distinct')
-        .resolves([candidateId]);
+      const distinct = stubMethod(
+        mongoose.model('User'),
+        'distinct',
+      ).mockResolvedValue([candidateId]);
 
       const visibleIds = await visibleMeetingMemberIds({ _id: viewerId }, [
         candidateId,
       ]);
 
-      sinon.assert.calledOnce(distinct);
-      should(distinct.firstCall.args).eql([
+      expect(distinct).toHaveBeenCalledTimes(1);
+      expect(distinct.mock.calls[0]).toEqual([
         '_id',
         {
           _id: { $in: [candidateId], $nin: [] },
@@ -142,7 +146,7 @@ describe('Service: user mini', function () {
           blocked: { $ne: viewerId },
         },
       ]);
-      visibleIds.should.eql(new Set([String(candidateId)]));
+      expect(visibleIds).toEqual(new Set([String(candidateId)]));
     });
   });
 });

@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import express from './../../../../config/lib/express.mts';
@@ -69,7 +69,7 @@ function emailJobData(job: CapturedJob): EmailJobData {
   };
 }
 function assertPresent<T>(value: T | null | undefined): asserts value is T {
-  should.exist(value);
+  expect(value).to.exist;
   if (value === null || value === undefined) {
     throw new Error('Expected a value to be present');
   }
@@ -169,12 +169,12 @@ describe('User signup and authentication CRUD tests', function () {
             ageConfirmed,
           })
           .expect(400);
-        present(response.body.message).should.equal(
+        expect(present(response.body.message)).toBe(
           'You must confirm that you are 18 years old or older to sign up.',
         );
-        should.not.exist(await User.findOne({ username: 'adultmember' }));
-        emails.should.have.length(0);
-        jobs.length.should.equal(0);
+        expect(await User.findOne({ username: 'adultmember' })).not.to.exist;
+        expect(emails).toHaveLength(0);
+        expect(jobs.length).toBe(0);
       },
     );
   }
@@ -191,14 +191,14 @@ describe('User signup and authentication CRUD tests', function () {
         password: 'password123',
       })
       .expect(400);
-    present(response.body.message).should.equal(
+    expect(present(response.body.message)).toBe(
       'Use 3–34 letters and numbers, including at least one letter.',
     );
-    should.not.exist(
+    expect(
       await User.findOne({
         username: 'sample_member',
       }),
-    );
+    ).not.to.exist;
   });
   for (const username of ['SampleMember', 'samplemember1']) {
     it('preserves signup support for ' + username, async function () {
@@ -213,7 +213,7 @@ describe('User signup and authentication CRUD tests', function () {
           password: 'password123',
         })
         .expect(200);
-      present(response.body.username).should.equal(username.toLowerCase());
+      expect(present(response.body.username)).toBe(username.toLowerCase());
     });
   }
   it('allows signup without a surname and builds a clean display name', async function () {
@@ -229,8 +229,8 @@ describe('User signup and authentication CRUD tests', function () {
       .expect(200);
     const stored = await User.findOne({ username: 'singlemember' });
     assertPresent(stored);
-    should.not.exist(stored.lastName);
-    present(stored.displayName).should.equal('Amina');
+    expect(stored.lastName).not.to.exist;
+    expect(present(stored.displayName)).toBe('Amina');
   });
   it('allows an empty surname on signup', async function () {
     await agent
@@ -246,7 +246,7 @@ describe('User signup and authentication CRUD tests', function () {
       .expect(200);
     const stored = await User.findOne({ username: 'emptysurname' });
     assertPresent(stored);
-    present(stored.displayName).should.equal('Amina');
+    expect(present(stored.displayName)).toBe('Amina');
   });
   for (const [index, lastName] of [null, 42, {}, []].entries()) {
     it(
@@ -263,11 +263,10 @@ describe('User signup and authentication CRUD tests', function () {
             password: 'Password123!',
           })
           .expect(400);
-        should.not.exist(
-          await User.findOne({ username: `invalidsurname${index}` }),
-        );
-        emails.should.have.length(0);
-        jobs.length.should.equal(0);
+        expect(await User.findOne({ username: `invalidsurname${index}` })).not
+          .to.exist;
+        expect(emails).toHaveLength(0);
+        expect(jobs.length).toBe(0);
       },
     );
   }
@@ -289,9 +288,9 @@ describe('User signup and authentication CRUD tests', function () {
         };
         if (firstName !== undefined) payload.firstName = firstName;
         await agent.post('/api/auth/signup').send(payload).expect(400);
-        should.not.exist(await User.findOne({ username }));
-        emails.should.have.length(0);
-        jobs.length.should.equal(0);
+        expect(await User.findOne({ username })).not.to.exist;
+        expect(emails).toHaveLength(0);
+        expect(jobs.length).toBe(0);
       },
     );
   }
@@ -319,19 +318,19 @@ describe('User signup and authentication CRUD tests', function () {
       .expect(200);
     const stored = await User.findOne({ username: payload.username });
     assertPresent(stored);
-    present(stored.authVersion).should.equal(0);
-    present(stored.roles).should.deepEqual(['user']);
-    present(stored.newsletter).should.equal(true);
-    Object.hasOwn(stored.toObject(), 'ageConfirmed').should.be.false();
-    Object.hasOwn(response.body, 'ageConfirmed').should.be.false();
-    present(stored.locale).should.equal('en');
-    present(stored.acquisitionStory).should.equal(payload.acquisitionStory);
-    present(stored.avatarUploaded).should.equal(false);
-    present(stored.blocked).should.have.length(0);
-    should.not.exist(stored.avatarVersion);
-    should.not.exist(stored.resetPasswordToken);
-    should.not.exist(stored.additionalProvidersData?.github);
-    present(response.body.username).should.equal(payload.username);
+    expect(present(stored.authVersion)).toBe(0);
+    expect(present(stored.roles)).toEqual(['user']);
+    expect(present(stored.newsletter)).toBe(true);
+    expect(Object.hasOwn(stored.toObject(), 'ageConfirmed')).toBe(false);
+    expect(Object.hasOwn(response.body, 'ageConfirmed')).toBe(false);
+    expect(present(stored.locale)).toBe('en');
+    expect(present(stored.acquisitionStory)).toBe(payload.acquisitionStory);
+    expect(present(stored.avatarUploaded)).toBe(false);
+    expect(present(stored.blocked)).toHaveLength(0);
+    expect(stored.avatarVersion).not.to.exist;
+    expect(stored.resetPasswordToken).not.to.exist;
+    expect(stored.additionalProvidersData?.github).not.to.exist;
+    expect(present(response.body.username)).toBe(payload.username);
   });
   it('rejects structured required fields and malformed signup preferences', async function () {
     const payload = {
@@ -352,7 +351,7 @@ describe('User signup and authentication CRUD tests', function () {
         .post('/api/auth/signup')
         .send({ ...payload, ageConfirmed: true, [field]: { value: null } })
         .expect(400);
-      present(response.body.message).should.equal(
+      expect(present(response.body.message)).toBe(
         'Please provide required fields.',
       );
     }
@@ -361,11 +360,11 @@ describe('User signup and authentication CRUD tests', function () {
         .post('/api/auth/signup')
         .send({ ...payload, ageConfirmed: true, [field]: { value: null } })
         .expect(400);
-      present(response.body.message).should.equal(
+      expect(present(response.body.message)).toBe(
         'Please provide valid signup preferences.',
       );
     }
-    should.not.exist(await User.findOne({ username: payload.username }));
+    expect(await User.findOne({ username: payload.username })).not.to.exist;
   });
 
   for (const [hostingExperience, stayingExperience] of [
@@ -393,20 +392,18 @@ describe('User signup and authentication CRUD tests', function () {
         '+hostingExperience +stayingExperience',
       );
       assertPresent(stored);
-      should(stored.get('hostingExperience')).equal(hostingExperience);
-      should(stored.get('stayingExperience')).equal(stayingExperience);
+      expect(stored.get('hostingExperience')).toBe(hostingExperience);
+      expect(stored.get('stayingExperience')).toBe(stayingExperience);
       const projected = await User.findOne({ username });
       assertPresent(projected);
-      Object.hasOwn(
-        projected.toObject(),
-        'hostingExperience',
-      ).should.be.false();
-      Object.hasOwn(
-        projected.toObject(),
-        'stayingExperience',
-      ).should.be.false();
-      Object.hasOwn(response.body, 'hostingExperience').should.be.false();
-      Object.hasOwn(response.body, 'stayingExperience').should.be.false();
+      expect(Object.hasOwn(projected.toObject(), 'hostingExperience')).toBe(
+        false,
+      );
+      expect(Object.hasOwn(projected.toObject(), 'stayingExperience')).toBe(
+        false,
+      );
+      expect(Object.hasOwn(response.body, 'hostingExperience')).toBe(false);
+      expect(Object.hasOwn(response.body, 'stayingExperience')).toBe(false);
     });
   }
 
@@ -426,10 +423,10 @@ describe('User signup and authentication CRUD tests', function () {
           })
           .expect(400);
 
-        response.body.message.should.equal(
+        expect(response.body.message).toBe(
           'Please provide valid signup preferences.',
         );
-        should.not.exist(await User.findOne({ username }));
+        expect(await User.findOne({ username })).not.to.exist;
       });
     }
   }
@@ -448,34 +445,34 @@ describe('User signup and authentication CRUD tests', function () {
         if (signupErr) {
           return done(signupErr);
         }
-        present(signupRes.body.username).should.equal(
+        expect(present(signupRes.body.username)).toBe(
           _unConfirmedUser.username.toLowerCase(),
         );
-        present(signupRes.body.username).should.not.equal(
+        expect(present(signupRes.body.username)).not.toBe(
           _unConfirmedUser.username,
         );
-        present(signupRes.body.email).should.equal(_unConfirmedUser.email);
-        present(signupRes.body.emailTemporary).should.equal(
+        expect(present(signupRes.body.email)).toBe(_unConfirmedUser.email);
+        expect(present(signupRes.body.emailTemporary)).toBe(
           _unConfirmedUser.email,
         );
-        present(signupRes.body.provider).should.equal('local');
-        present(signupRes.body.public).should.equal(false);
-        present(signupRes.body.created).should.not.be.empty();
-        should.not.exist(signupRes.body.acquisitionStory);
-        should.not.exist(signupRes.body.updated);
+        expect(present(signupRes.body.provider)).toBe('local');
+        expect(present(signupRes.body.public)).toBe(false);
+        expect(present(signupRes.body.created)).not.to.be.empty;
+        expect(signupRes.body.acquisitionStory).not.to.exist;
+        expect(signupRes.body.updated).not.to.exist;
         // Sensitive information should be not sent to the client
-        should.not.exist(signupRes.body.emailToken);
-        should.not.exist(signupRes.body.password);
-        should.not.exist(signupRes.body.salt);
-        should.not.exist(signupRes.body.roles);
-        jobs.length.should.equal(1);
-        jobs[0].type.should.equal('send email');
-        emailJobData(jobs[0]).subject.should.equal('Confirm Email');
-        emailJobData(jobs[0]).to.address.should.equal(_unConfirmedUser.email);
+        expect(signupRes.body.emailToken).not.to.exist;
+        expect(signupRes.body.password).not.to.exist;
+        expect(signupRes.body.salt).not.to.exist;
+        expect(signupRes.body.roles).not.to.exist;
+        expect(jobs.length).toBe(1);
+        expect(jobs[0].type).toBe('send email');
+        expect(emailJobData(jobs[0]).subject).toBe('Confirm Email');
+        expect(emailJobData(jobs[0]).to.address).toBe(_unConfirmedUser.email);
         User.findById(present(signupRes.body._id))
           .then((savedUser: UserDocument | null) => {
             assertPresent(savedUser);
-            present(savedUser.acquisitionStory).should.equal(
+            expect(present(savedUser.acquisitionStory)).toBe(
               _unConfirmedUser.acquisitionStory,
             );
             done();
@@ -495,16 +492,14 @@ describe('User signup and authentication CRUD tests', function () {
       })
       .expect(200)
       .end(function (err, signupRes) {
-        should.not.exist(err);
-        should.not.exist(signupRes.body.roles);
+        expect(err).not.to.exist;
+        expect(signupRes.body.roles).not.to.exist;
         User.findById(present(signupRes.body._id))
           .then((userFindRes: UserDocument | null) => {
-            should.not.exist(null);
             assertPresent(userFindRes);
-            present(userFindRes.roles)
-              .should.be.instanceof(Array)
-              .and.have.lengthOf(1);
-            present(userFindRes.roles).indexOf('user').should.equal(0);
+            expect(present(userFindRes.roles)).toBeInstanceOf(Array);
+            expect(present(userFindRes.roles)).toHaveLength(1);
+            expect(present(userFindRes.roles).indexOf('user')).toBe(0);
             done();
           })
           .catch(done);
@@ -525,26 +520,28 @@ describe('User signup and authentication CRUD tests', function () {
         if (signupErr) {
           return done(signupErr);
         }
-        present(signupRes.body.public).should.equal(false);
-        should.not.exist(signupRes.body.emailToken);
-        should.not.exist(signupRes.body.password);
-        should.not.exist(signupRes.body.salt);
-        present(signupRes.body.emailTemporary).should.equal(
+        expect(present(signupRes.body.public)).toBe(false);
+        expect(signupRes.body.emailToken).not.to.exist;
+        expect(signupRes.body.password).not.to.exist;
+        expect(signupRes.body.salt).not.to.exist;
+        expect(present(signupRes.body.emailTemporary)).toBe(
           _unConfirmedUser.email,
         );
-        jobs.length.should.equal(1);
-        jobs[0].type.should.equal('send email');
-        emailJobData(jobs[0]).subject.should.equal('Confirm Email');
-        emailJobData(jobs[0]).to.address.should.equal(_unConfirmedUser.email);
+        expect(jobs.length).toBe(1);
+        expect(jobs[0].type).toBe('send email');
+        expect(emailJobData(jobs[0]).subject).toBe('Confirm Email');
+        expect(emailJobData(jobs[0]).to.address).toBe(_unConfirmedUser.email);
         User.findOne({
           username: _unConfirmedUser.username.toLowerCase(),
         })
           .then((userRes1: UserDocument | null) => {
             assertPresent(userRes1);
-            present(userRes1.public).should.equal(false);
-            userRes1.email.should.not.be.empty();
-            present(userRes1.emailToken).should.not.be.empty();
-            present(userRes1.emailToken).should.startWith('sha256:');
+            expect(present(userRes1.public)).toBe(false);
+            expect(userRes1.email).not.to.be.empty;
+            expect(present(userRes1.emailToken)).not.to.be.empty;
+            expect(present(userRes1.emailToken).startsWith('sha256:')).toBe(
+              true,
+            );
             const tokenMatch = emailJobData(jobs[0]).text.match(
               /\/confirm-email\/([a-f0-9]+)/,
             );
@@ -559,7 +556,7 @@ describe('User signup and authentication CRUD tests', function () {
                 if (confirmEmailPostErr) {
                   return done(confirmEmailPostErr);
                 }
-                confirmEmailGetRes.text.should.equal(
+                expect(confirmEmailGetRes.text).toBe(
                   'Found. Redirecting to /confirm-email/' + userRes1.emailToken,
                 );
                 // POST does the actual job
@@ -571,19 +568,19 @@ describe('User signup and authentication CRUD tests', function () {
                     if (confirmEmailPostErr) {
                       return done(confirmEmailPostErr);
                     }
-                    jobs.length.should.equal(1);
-                    jobs[0].type.should.equal('send email');
+                    expect(jobs.length).toBe(1);
+                    expect(jobs[0].type).toBe('send email');
                     // User should now be public
-                    present(
-                      confirmEmailPostRes.body.profileMadePublic,
-                    ).should.equal(true);
+                    expect(
+                      present(confirmEmailPostRes.body.profileMadePublic),
+                    ).toBe(true);
                     const responseUser = present(confirmEmailPostRes.body.user);
-                    present(responseUser.public).should.equal(true);
-                    present(responseUser.emailTemporary).should.be.empty();
+                    expect(present(responseUser.public)).toBe(true);
+                    expect(present(responseUser.emailTemporary)).to.be.empty;
                     // Sensitive information should be not sent to the client
-                    should.not.exist(responseUser.emailToken);
-                    should.not.exist(responseUser.password);
-                    should.not.exist(responseUser.salt);
+                    expect(responseUser.emailToken).not.to.exist;
+                    expect(responseUser.password).not.to.exist;
+                    expect(responseUser.salt).not.to.exist;
                     return done();
                   });
               });
@@ -606,11 +603,11 @@ describe('User signup and authentication CRUD tests', function () {
         if (signupErr) {
           return done(signupErr);
         }
-        present(signupRes.body.public).should.equal(false);
-        should.not.exist(signupRes.body.emailToken);
-        should.not.exist(signupRes.body.password);
-        should.not.exist(signupRes.body.salt);
-        present(signupRes.body.emailTemporary).should.equal(
+        expect(present(signupRes.body.public)).toBe(false);
+        expect(signupRes.body.emailToken).not.to.exist;
+        expect(signupRes.body.password).not.to.exist;
+        expect(signupRes.body.salt).not.to.exist;
+        expect(present(signupRes.body.emailTemporary)).toBe(
           _unConfirmedUser.email,
         );
         User.findOne({
@@ -618,9 +615,9 @@ describe('User signup and authentication CRUD tests', function () {
         })
           .then((userRes1: UserDocument | null) => {
             assertPresent(userRes1);
-            present(userRes1.public).should.equal(false);
-            userRes1.email.should.not.be.empty();
-            present(userRes1.emailToken).should.not.be.empty();
+            expect(present(userRes1.public)).toBe(false);
+            expect(userRes1.email).not.to.be.empty;
+            expect(present(userRes1.emailToken)).not.to.be.empty;
             // GET should give us redirect
             agent
               .get('/api/auth/confirm-email/WRONG_TOKEN')
@@ -629,7 +626,7 @@ describe('User signup and authentication CRUD tests', function () {
                 if (confirmEmailPostErr) {
                   return done(confirmEmailPostErr);
                 }
-                confirmEmailGetRes.text.should.equal(
+                expect(confirmEmailGetRes.text).toBe(
                   'Found. Redirecting to /confirm-email-invalid',
                 );
                 // POST does the actual job
@@ -641,7 +638,7 @@ describe('User signup and authentication CRUD tests', function () {
                     if (confirmEmailPostErr) {
                       return done(confirmEmailPostErr);
                     }
-                    present(confirmEmailPostRes.body.message).should.equal(
+                    expect(present(confirmEmailPostRes.body.message)).toBe(
                       'Email confirm token is invalid or has expired.',
                     );
                     return done();
@@ -663,7 +660,7 @@ describe('User signup and authentication CRUD tests', function () {
         if (signinErr) {
           return done(signinErr);
         }
-        present(signinRes.body.message).should.equal(
+        expect(present(signinRes.body.message)).toBe(
           'Unknown user or invalid password',
         );
         done();
@@ -681,7 +678,7 @@ describe('User signup and authentication CRUD tests', function () {
         if (signinErr) {
           return done(signinErr);
         }
-        present(signinRes.body.message).should.equal(
+        expect(present(signinRes.body.message)).toBe(
           'Unknown user or invalid password',
         );
         done();
@@ -692,7 +689,6 @@ describe('User signup and authentication CRUD tests', function () {
     confirmedUser
       .save()
       .then(() => {
-        should.not.exist(null);
         agent
           .post('/api/auth/signin')
           .send(confirmedCredentials)
@@ -702,7 +698,7 @@ describe('User signup and authentication CRUD tests', function () {
             if (signinErr) {
               return done(signinErr);
             }
-            present(signinRes.body.message).should.equal(
+            expect(present(signinRes.body.message)).toBe(
               'Your account has been suspended.',
             );
             return done();
@@ -736,7 +732,7 @@ describe('User signup and authentication CRUD tests', function () {
                 if (err) {
                   return done(err);
                 }
-                present(res.body.message).should.equal(
+                expect(present(res.body.message)).toBe(
                   'Your account has been suspended.',
                 );
                 // Load some json from API again,
@@ -749,7 +745,7 @@ describe('User signup and authentication CRUD tests', function () {
                     if (err) {
                       return done(err);
                     }
-                    present(res.body.message).should.equal('Forbidden.');
+                    expect(present(res.body.message)).toBe('Forbidden.');
                     return done();
                   });
               });
@@ -810,7 +806,7 @@ describe('User signup and authentication CRUD tests', function () {
         .end(function (err, signinRes) {
           if (err) return done(err);
           // Sanity check they are confirmed
-          present(signinRes.body.public).should.equal(true);
+          expect(present(signinRes.body.public)).toBe(true);
           done();
         });
     });
@@ -821,7 +817,7 @@ describe('User signup and authentication CRUD tests', function () {
         .expect(400)
         .end(function (err, resendRes) {
           if (err) return done(err);
-          present(resendRes.body.message).should.equal('Already confirmed.');
+          expect(present(resendRes.body.message)).toBe('Already confirmed.');
           done();
         });
     });
@@ -840,13 +836,13 @@ describe('User signup and authentication CRUD tests', function () {
           .expect(200)
           .end(function (err, resendRes) {
             if (err) return done(err);
-            present(resendRes.body.message).should.equal(
+            expect(present(resendRes.body.message)).toBe(
               'Sent confirmation email.',
             );
-            jobs.length.should.equal(1);
-            jobs[0].type.should.equal('send email');
-            emailJobData(jobs[0]).subject.should.equal('Confirm email change');
-            emailJobData(jobs[0]).to.address.should.equal(
+            expect(jobs.length).toBe(1);
+            expect(jobs[0].type).toBe('send email');
+            expect(emailJobData(jobs[0]).subject).toBe('Confirm email change');
+            expect(emailJobData(jobs[0]).to.address).toBe(
               'confirmed-test-changed@example.org',
             );
             done();
@@ -863,7 +859,7 @@ describe('User signup and authentication CRUD tests', function () {
         .end(function (err, signinRes) {
           if (err) return done(err);
           // Sanity check they are unconfirmed
-          present(signinRes.body.public).should.equal(false);
+          expect(present(signinRes.body.public)).toBe(false);
           done();
         });
     });
@@ -874,7 +870,7 @@ describe('User signup and authentication CRUD tests', function () {
         .expect(200)
         .end(function (err, resendRes) {
           if (err) return done(err);
-          present(resendRes.body.message).should.equal(
+          expect(present(resendRes.body.message)).toBe(
             'Sent confirmation email.',
           );
           User.findOne(
@@ -887,11 +883,11 @@ describe('User signup and authentication CRUD tests', function () {
               assertPresent(userRes);
               assertPresent(userRes.emailToken);
               // Make sure it has changed from the original value
-              userRes.emailToken.should.not.equal(_unConfirmedUser.emailToken);
-              jobs.length.should.equal(1);
-              jobs[0].type.should.equal('send email');
-              emailJobData(jobs[0]).subject.should.equal('Confirm Email');
-              emailJobData(jobs[0]).to.address.should.equal(
+              expect(userRes.emailToken).not.toBe(_unConfirmedUser.emailToken);
+              expect(jobs.length).toBe(1);
+              expect(jobs[0].type).toBe('send email');
+              expect(emailJobData(jobs[0]).subject).toBe('Confirm Email');
+              expect(emailJobData(jobs[0]).to.address).toBe(
                 _unConfirmedUser.emailTemporary,
               );
               done();

@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import type {
@@ -82,7 +82,7 @@ describe('Contact Model Unit Tests:', function () {
           done();
         },
         function (err) {
-          should.not.exist(err);
+          expect(err).not.to.exist;
           done(err);
         },
       );
@@ -96,7 +96,7 @@ describe('Contact Model Unit Tests:', function () {
           done(new Error('Expected save to fail'));
         },
         function (err) {
-          should.exist(err);
+          expect(err).to.exist;
           done();
         },
       );
@@ -110,7 +110,7 @@ describe('Contact Model Unit Tests:', function () {
           done(new Error('Expected save to fail'));
         },
         function (err) {
-          should.exist(err);
+          expect(err).to.exist;
           done();
         },
       );

@@ -1,9 +1,13 @@
-import should from 'should';
+import { expect } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
 import config from './../../../../config/config.mts';
 import winston from 'winston';
 import statService from './../../../stats/server/services/stats.server.service.mts';
-import sinon from 'sinon';
 import mockModule from '../../../../testutils/server/mock-module.mts';
 import messageToStatsService from './../../server/services/message-to-stats.server.service.mts';
 import messageStatService from './../../server/services/message-stat.server.service.mts';
@@ -66,7 +70,7 @@ type StatServiceOptions = {
 
 describe('Message server services unit tests', function () {
   afterEach(function () {
-    sinon.restore();
+    restoreMocks();
   });
 
   describe('message-to-stats service', function () {
@@ -74,15 +78,15 @@ describe('Message server services unit tests', function () {
       options: MessageStatServiceOptions = {},
     ) {
       const Message = mongoose.model<MessageRecord, MessageModel>('Message');
-      const findOne = sinon.stub(Message, 'findOne');
+      const findOne = stubMethod(Message, 'findOne');
       const serviceConfig = options.config || {
         influxdb: { enabled: true },
         limits: { longMessageMinimumLength: 10 },
       };
-      sinon.stub(config, 'influxdb').value(serviceConfig.influxdb);
-      sinon.stub(config, 'limits').value(serviceConfig.limits);
-      const stat = sinon.stub(statService, 'stat');
-      const log = sinon.stub(winston.Logger.prototype, 'log');
+      overrideProperty(config, 'influxdb', serviceConfig.influxdb);
+      overrideProperty(config, 'limits', serviceConfig.limits);
+      const stat = stubMethod(statService, 'stat');
+      const log = stubMethod(winston.Logger.prototype, 'log');
 
       return { Message, findOne, log, service: messageToStatsService, stat };
     }
@@ -98,7 +102,7 @@ describe('Message server services unit tests', function () {
         created,
       };
 
-      findOne.returns(
+      findOne.mockReturnValue(
         queryResult(message) as unknown as ReturnType<MessageModel['findOne']>,
       );
 
@@ -107,9 +111,9 @@ describe('Message server services unit tests', function () {
         function (err: unknown, point?: MessageStatsPoint) {
           try {
             const stat = required(point);
-            should.not.exist(err);
-            sinon.assert.calledOnce(findOne);
-            required(findOne.firstCall.args[0]).should.eql({
+            expect(err).not.to.exist;
+            expect(findOne).toHaveBeenCalledTimes(1);
+            expect(required(findOne.mock.calls[0][0])).toEqual({
               $or: [
                 {
                   userTo: 'to-id',
@@ -121,18 +125,18 @@ describe('Message server services unit tests', function () {
                 },
               ],
             });
-            stat.meta.should.containEql({
+            expect(stat.meta).toMatchObject({
               messageId: 'message-id',
               userFrom: 'from-id',
               userTo: 'to-id',
               messageLength: 5,
             });
-            stat.tags.should.containEql({
+            expect(stat.tags).toMatchObject({
               position: 'first',
               messageLengthType: 'short',
               spam: 'unknown',
             });
-            stat.time.should.equal(created);
+            expect(stat.time).toBe(created);
             done();
           } catch (error) {
             done(error);
@@ -152,7 +156,7 @@ describe('Message server services unit tests', function () {
         spam: true,
       };
 
-      findOne.returns(
+      findOne.mockReturnValue(
         queryResult(message) as unknown as ReturnType<MessageModel['findOne']>,
       );
 
@@ -161,20 +165,20 @@ describe('Message server services unit tests', function () {
         function (err: unknown, point?: MessageStatsPoint) {
           try {
             const stat = required(point);
-            should.not.exist(err);
-            const query = required(findOne.firstCall.args[0]);
+            expect(err).not.to.exist;
+            const query = required(findOne.mock.calls[0][0]);
             if (!('$or' in query) || !Array.isArray(query.$or))
               throw new Error('Expected a message pair filter');
-            required(query.$or?.[0]).should.eql({
+            expect(required(query.$or?.[0])).toEqual({
               userTo: 'to-id',
               userFrom: 'from-id',
             });
-            stat.tags.should.containEql({
+            expect(stat.tags).toMatchObject({
               position: 'first',
               messageLengthType: 'long',
               spam: 'yes',
             });
-            stat.values.should.not.have.property('timeToFirstReply');
+            expect(stat.values).not.toHaveProperty('timeToFirstReply');
             done();
           } catch (error) {
             done(error);
@@ -201,37 +205,33 @@ describe('Message server services unit tests', function () {
         spam: false,
       };
 
-      findOne
-        .onFirstCall()
-        .returns(
-          queryResult(firstMessage) as unknown as ReturnType<
-            MessageModel['findOne']
-          >,
-        );
-      findOne
-        .onSecondCall()
-        .returns(
-          queryResult(firstReply) as unknown as ReturnType<
-            MessageModel['findOne']
-          >,
-        );
+      findOne.mockReturnValueOnce(
+        queryResult(firstMessage) as unknown as ReturnType<
+          MessageModel['findOne']
+        >,
+      );
+      findOne.mockReturnValueOnce(
+        queryResult(firstReply) as unknown as ReturnType<
+          MessageModel['findOne']
+        >,
+      );
 
       service.process(
         firstReply as never,
         function (err: unknown, point?: MessageStatsPoint) {
           try {
             const stat = required(point);
-            should.not.exist(err);
-            sinon.assert.calledTwice(findOne);
-            required(findOne.secondCall.args[0]).should.eql({
+            expect(err).not.to.exist;
+            expect(findOne).toHaveBeenCalledTimes(2);
+            expect(required(findOne.mock.calls[1][0])).toEqual({
               userTo: 'from-id',
               userFrom: 'to-id',
             });
-            stat.tags.should.containEql({
+            expect(stat.tags).toMatchObject({
               position: 'firstReply',
               spam: 'no',
             });
-            required(stat.values.timeToFirstReply).should.equal(60 * 60 * 1000);
+            expect(required(stat.values.timeToFirstReply)).toBe(60 * 60 * 1000);
             done();
           } catch (error) {
             done(error);
@@ -264,29 +264,25 @@ describe('Message server services unit tests', function () {
         created: new Date('2026-01-01T02:00:00Z'),
       };
 
-      findOne
-        .onFirstCall()
-        .returns(
-          queryResult(firstMessage) as unknown as ReturnType<
-            MessageModel['findOne']
-          >,
-        );
-      findOne
-        .onSecondCall()
-        .returns(
-          queryResult(firstReply) as unknown as ReturnType<
-            MessageModel['findOne']
-          >,
-        );
+      findOne.mockReturnValueOnce(
+        queryResult(firstMessage) as unknown as ReturnType<
+          MessageModel['findOne']
+        >,
+      );
+      findOne.mockReturnValueOnce(
+        queryResult(firstReply) as unknown as ReturnType<
+          MessageModel['findOne']
+        >,
+      );
 
       service.process(
         laterReply as never,
         function (err: unknown, point?: MessageStatsPoint) {
           try {
             const stat = required(point);
-            should.not.exist(err);
-            stat.tags.position.should.equal('other');
-            stat.values.should.not.have.property('timeToFirstReply');
+            expect(err).not.to.exist;
+            expect(stat.tags.position).toBe('other');
+            expect(stat.values).not.toHaveProperty('timeToFirstReply');
             done();
           } catch (error) {
             done(error);
@@ -301,23 +297,25 @@ describe('Message server services unit tests', function () {
       const error = new Error('stats write failed');
 
       process.env.NODE_ENV = 'development';
-      sinon
-        .stub(service, 'process')
-        .callsArgWith(1, null, { namespace: 'messages' });
-      sinon.stub(service, 'send').callsArgWith(1, error);
+      stubMethod(service, 'process').mockImplementation((...args) =>
+        args[1](null, { namespace: 'messages' }),
+      );
+      stubMethod(service, 'send').mockImplementation((...args) =>
+        args[1](error),
+      );
 
       try {
         service.save({ _id: 'message-id' } as never);
-        sinon.assert.calledOnce(log);
-        log.firstCall.args
-          .slice(0, 2)
-          .should.deepEqual(['error', 'Saving message stats failed.']);
-        should.deepEqual(
+        expect(log).toHaveBeenCalledTimes(1);
+        expect(log.mock.calls[0].slice(0, 2)).toEqual([
+          'error',
+          'Saving message stats failed.',
+        ]);
+        expect(
           (
-            log.firstCall.args as unknown as [string, string, { name: string }]
+            log.mock.calls[0] as unknown as [string, string, { name: string }]
           )[2],
-          { name: 'Error' },
-        );
+        ).toEqual({ name: 'Error' });
       } finally {
         process.env.NODE_ENV = originalNodeEnv;
       }
@@ -329,15 +327,17 @@ describe('Message server services unit tests', function () {
       const error = new Error('stats write failed');
 
       process.env.NODE_ENV = 'test';
-      sinon
-        .stub(service, 'process')
-        .callsArgWith(1, null, { namespace: 'messages' });
-      sinon.stub(service, 'send').callsArgWith(1, error);
+      stubMethod(service, 'process').mockImplementation((...args) =>
+        args[1](null, { namespace: 'messages' }),
+      );
+      stubMethod(service, 'send').mockImplementation((...args) =>
+        args[1](error),
+      );
 
       service.save({ _id: 'message-id' } as never, function (err?: unknown) {
         try {
-          should(err).equal(error);
-          sinon.assert.notCalled(log);
+          expect(err).toBe(error);
+          expect(log).not.toHaveBeenCalled();
           done();
         } catch (assertionError) {
           done(assertionError);
@@ -363,7 +363,7 @@ describe('Message server services unit tests', function () {
         content: 'follow up',
         created: new Date('2026-01-01T02:00:00Z'),
       };
-      findOne.returns(
+      findOne.mockReturnValue(
         queryResult(firstMessage) as unknown as ReturnType<
           MessageModel['findOne']
         >,
@@ -374,9 +374,9 @@ describe('Message server services unit tests', function () {
         function (err: unknown, point?: MessageStatsPoint) {
           try {
             const stat = required(point);
-            should.not.exist(err);
-            sinon.assert.calledOnce(findOne);
-            stat.tags.position.should.equal('other');
+            expect(err).not.to.exist;
+            expect(findOne).toHaveBeenCalledTimes(1);
+            expect(stat.tags.position).toBe('other');
             done();
           } catch (error) {
             done(error);
@@ -392,8 +392,8 @@ describe('Message server services unit tests', function () {
         try {
           if (!(err instanceof Error))
             throw new Error('Expected disabled InfluxDB error');
-          err.should.be.an.Error();
-          err.message.should.match(/InfluxDB disabled/);
+          expect(err).toBeInstanceOf(Error);
+          expect(err.message).toMatch(/InfluxDB disabled/);
           done();
         } catch (error) {
           done(error);
@@ -404,12 +404,14 @@ describe('Message server services unit tests', function () {
     it('returns processing errors from save without sending stats', function (done) {
       const { service, stat } = loadMessageToStatsService();
       const error = new Error('message stats processing failed');
-      sinon.stub(service, 'process').callsArgWith(1, error);
+      stubMethod(service, 'process').mockImplementation((...args) =>
+        args[1](error),
+      );
 
       service.save({ _id: 'message-id' } as never, function (err?: unknown) {
         try {
-          should(err).equal(error);
-          sinon.assert.notCalled(stat);
+          expect(err).toBe(error);
+          expect(stat).not.toHaveBeenCalled();
           done();
         } catch (assertionError) {
           done(assertionError);
@@ -420,15 +422,14 @@ describe('Message server services unit tests', function () {
     it('delegates processed stats to the stats service', function (done) {
       const { service, stat } = loadMessageToStatsService();
       const statObject = { namespace: 'messages', counts: { sent: 1 } };
-      stat.callsArgWith(1, null);
+      stat.mockImplementation((...args) => args[1](null));
 
       service.send(statObject as never, function (err?: unknown) {
         try {
-          should.not.exist(err);
-          sinon.assert.calledOnceWithExactly(
-            stat,
+          expect(err).not.to.exist;
+          expect(stat).toHaveBeenCalledExactlyOnceWith(
             statObject,
-            sinon.match.func,
+            expect.any(Function),
           );
           done();
         } catch (error) {
@@ -444,21 +445,21 @@ describe('Message server services unit tests', function () {
       const MessageStat = mongoose.model<MessageStatRecord, MessageStatModel>(
         'MessageStat',
       );
-      const messageFindOne = sinon.stub(Message, 'findOne');
-      const save = sinon.stub(MessageStat.prototype, 'save');
-      const statFindOne = sinon.stub(MessageStat, 'findOne');
-      const statFindOneAndUpdate = sinon.stub(MessageStat, 'findOneAndUpdate');
-      const statFind = sinon.stub(MessageStat, 'find');
+      const messageFindOne = stubMethod(Message, 'findOne');
+      const save = stubMethod(MessageStat.prototype, 'save');
+      const statFindOne = stubMethod(MessageStat, 'findOne');
+      const statFindOneAndUpdate = stubMethod(MessageStat, 'findOneAndUpdate');
+      const statFind = stubMethod(MessageStat, 'find');
 
       if (options.messageStatFindOne) {
-        statFindOne.returns(
+        statFindOne.mockReturnValue(
           options.messageStatFindOne as unknown as ReturnType<
             typeof statFindOne
           >,
         );
       }
       if (options.messageFindOne) {
-        messageFindOne.returns(
+        messageFindOne.mockReturnValue(
           options.messageFindOne as unknown as ReturnType<
             typeof messageFindOne
           >,
@@ -489,14 +490,14 @@ describe('Message server services unit tests', function () {
         messageFindOne: queryResult(firstMessage),
       });
       const error = new Error('save failed');
-      save.rejects(error);
+      save.mockRejectedValue(error);
 
       service.updateMessageStat(
         firstMessage as never,
         function (err?: unknown) {
           try {
             if (!err) throw new Error('Expected save error');
-            err.should.equal(error);
+            expect(err).toBe(error);
             done();
           } catch (assertionError) {
             done(assertionError);
@@ -524,18 +525,18 @@ describe('Message server services unit tests', function () {
         messageFindOne: queryResult(firstReply),
       });
       const error = new Error('update failed');
-      statFindOneAndUpdate.returns({
+      statFindOneAndUpdate.mockReturnValue({
         exec: () => Promise.reject(error),
       } as unknown as ReturnType<typeof statFindOneAndUpdate>);
 
       service.updateMessageStat(firstReply as never, function (err?: unknown) {
         try {
           if (!err) throw new Error('Expected update error');
-          err.should.equal(error);
-          sinon.assert.calledOnce(statFindOneAndUpdate);
-          required(
-            required(statFindOneAndUpdate.firstCall.args[1]).$set,
-          ).should.containEql({
+          expect(err).toBe(error);
+          expect(statFindOneAndUpdate).toHaveBeenCalledTimes(1);
+          expect(
+            required(required(statFindOneAndUpdate.mock.calls[0][1]).$set),
+          ).toMatchObject({
             firstReplyCreated: firstReply.created,
             firstReplyLength: firstReply.content.length,
             timeToFirstReply:
@@ -551,7 +552,7 @@ describe('Message server services unit tests', function () {
     it('returns read errors before formatting message stats', function (done) {
       const error = new Error('find failed');
       const { service, statFind } = loadMessageStatService();
-      statFind.returns(
+      statFind.mockReturnValue(
         queryResult([], error) as unknown as ReturnType<typeof statFind>,
       );
 
@@ -561,7 +562,7 @@ describe('Message server services unit tests', function () {
         function (err?: unknown) {
           try {
             if (!err) throw new Error('Expected read error');
-            err.should.equal(error);
+            expect(err).toBe(error);
             done();
           } catch (assertionError) {
             done(assertionError);
@@ -573,7 +574,7 @@ describe('Message server services unit tests', function () {
     it('returns read errors from formatted message stats', async function () {
       const error = new Error('find failed');
       const { statFind } = loadMessageStatService();
-      statFind.returns(queryResult([], error) as never);
+      statFind.mockReturnValue(queryResult([], error) as never);
       // A fresh copy, loaded inside this test, so it covers the service object.
       const { default: service } = await mockModule<
         typeof import('../../server/services/message-stat.server.service.mts')
@@ -591,7 +592,7 @@ describe('Message server services unit tests', function () {
           new Date('2026-02-01T00:00:00Z').getTime(),
           function (err?: unknown) {
             try {
-              should(err).equal(error);
+              expect(err).toBe(error);
               resolve();
             } catch (assertionError) {
               reject(assertionError);

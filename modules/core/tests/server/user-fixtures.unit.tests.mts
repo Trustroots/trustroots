@@ -1,6 +1,7 @@
+import { vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import './../../../users/server/models/user.server.model.mts';
 import * as utils from './../../../../testutils/server/data.server.testutil.mts';
 
@@ -27,10 +28,10 @@ async function runSaveMiddleware(
 
 describe('Reusable user fixture passwords', () => {
   beforeEach(() => {
-    sinon.stub(User.prototype, 'save').callsFake(runSaveMiddleware);
+    stubMethod(User.prototype, 'save').mockImplementation(runSaveMiddleware);
   });
 
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   it('generates unique fixture identities with repeatable plaintext passwords', () => {
     const users = utils.generateUsersWithSharedPassword(3, { public: true });

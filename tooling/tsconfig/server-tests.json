@@ -1,7 +1,7 @@
 {
   "extends": "./server.json",
   "compilerOptions": {
-    "types": ["node", "should"]
+    "types": ["node"]
   },
   "include": [
     "../../config/untyped-modules.d.mts",

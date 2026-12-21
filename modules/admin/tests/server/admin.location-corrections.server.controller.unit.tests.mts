@@ -1,6 +1,7 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import messageToStats from '../../../messages/server/services/message-to-stats.server.service.mts';
 import mongoose, { type Types } from 'mongoose';
-import sinon from 'sinon';
 import { strict as assert } from 'node:assert';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 
@@ -80,7 +81,7 @@ describe('Location corrections controller', () => {
   });
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
 
@@ -218,7 +219,7 @@ describe('Location corrections controller', () => {
   });
 
   it('reports a loading failure', async () => {
-    sinon.stub(Offer, 'find').throws(new Error('database unavailable'));
+    stubMethod(Offer, 'find').mockThrow(new Error('database unavailable'));
     const result = await list();
     assert.equal(result.statusCode, 500);
     assert.deepEqual(result.body, {
@@ -282,7 +283,7 @@ describe('Location corrections controller', () => {
   });
 
   it('stores an unread visible message with defaults, its thread and its stats once', async () => {
-    const save = sinon.stub(messageToStats, 'save');
+    const save = stubMethod(messageToStats, 'save');
     await addOffer(member, exact);
     await addOffer(other, nearby);
     // An unrelated conversation must not be touched.
@@ -326,7 +327,7 @@ describe('Location corrections controller', () => {
     }>();
     assert.equal(String(untouched!.message), String(unrelated.message));
     assert.equal(untouched!.updated.getTime(), 0);
-    sinon.assert.calledOnce(save);
+    expect(save).toHaveBeenCalledTimes(1);
 
     // A retry reports the earlier message while other members stay queued.
     const retry = await sendTo(candidate);
@@ -335,7 +336,7 @@ describe('Location corrections controller', () => {
       sent: false,
       message: 'This member has already been contacted.',
     });
-    sinon.assert.calledOnce(save);
+    expect(save).toHaveBeenCalledTimes(1);
   });
 
   it('creates separate threads for corrections to different members', async () => {
@@ -367,11 +368,11 @@ describe('Location corrections controller', () => {
   // Stores the message, then fails as a concurrent or broken write would.
   function storeThenThrow(error: Error) {
     const original = Message.findOneAndUpdate;
-    const stub = sinon.stub(Message, 'findOneAndUpdate').callsFake(
+    const stub = stubMethod(Message, 'findOneAndUpdate').mockImplementation(
       (...args: unknown[]) =>
         ({
           exec: async () => {
-            stub.restore();
+            stub.mockRestore();
             await Reflect.apply(original, Message, args).exec();
             throw error;
           },
@@ -385,13 +386,11 @@ describe('Location corrections controller', () => {
       () => {
         const original = Thread.updateOne;
         const error = Object.assign(new Error('invalid'), { code: 121 });
-        sinon
-          .stub(Thread, 'updateOne')
-          .callsFake((...args: unknown[]) =>
+        stubMethod(Thread, 'updateOne')
+          .mockImplementation((...args: unknown[]) =>
             Reflect.apply(original, Thread, args),
           )
-          .onFirstCall()
-          .returns({ exec: () => Promise.reject(error) } as never);
+          .mockReturnValueOnce({ exec: () => Promise.reject(error) } as never);
       },
     ],
     [
@@ -412,7 +411,7 @@ describe('Location corrections controller', () => {
     });
 
   it('does not count stats again when a concurrent send stored the message', async () => {
-    const save = sinon.stub(messageToStats, 'save');
+    const save = stubMethod(messageToStats, 'save');
     await addOffer(member, exact);
     const [candidate] = (await list()).body;
     storeThenThrow(
@@ -421,6 +420,6 @@ describe('Location corrections controller', () => {
     const result = await sendTo(candidate);
     assert.equal(result.statusCode, 200);
     assert.equal(result.body.sent, false);
-    sinon.assert.notCalled(save);
+    expect(save).not.toHaveBeenCalled();
   });
 });

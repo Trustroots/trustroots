@@ -1,6 +1,7 @@
+import { vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import request from 'supertest';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import assert from 'node:assert/strict';
 import express from '../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -33,7 +34,7 @@ describe('SparkPost admin diagnostics', () => {
   let app: import('../../../../testutils/server/model-contracts.mts').TestExpressApp;
   const savedKey = process.env.SPARKPOST_API_KEY;
   const savedBase = process.env.SPARKPOST_API_BASE;
-  let get: import('sinon').SinonStub;
+  let get: Mock;
   before(async () => {
     axios = (await import('axios')).default;
     app = await express.init(mongoose.connection);
@@ -41,11 +42,11 @@ describe('SparkPost admin diagnostics', () => {
   beforeEach(() => {
     process.env.SPARKPOST_API_KEY = 'fictional-api-key';
     delete process.env.SPARKPOST_API_BASE;
-    get = sinon.stub(axios, 'get');
-    get.resolves({ data: { results: [metric] } });
+    get = stubMethod(axios, 'get');
+    get.mockResolvedValue({ data: { results: [metric] } });
   });
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     if (savedKey === undefined) delete process.env.SPARKPOST_API_KEY;
     else process.env.SPARKPOST_API_KEY = savedKey;
     if (savedBase === undefined) delete process.env.SPARKPOST_API_BASE;
@@ -81,7 +82,7 @@ describe('SparkPost admin diagnostics', () => {
         await agent.get('/api/admin/sparkpost/' + action).expect(403);
       await utils.clearDatabase();
     }
-    assert.equal(get.callCount, 0);
+    assert.equal(get.mock.calls.length, 0);
   });
 
   it('serves admin overview and input errors without caching or exposing provider errors', async () => {
@@ -112,10 +113,10 @@ describe('SparkPost admin diagnostics', () => {
       .query({ from, to })
       .expect(200);
     assert.equal(preview.body.jobsInspected, 0);
-    get.resolves({ data: { results: [] } });
+    get.mockResolvedValue({ data: { results: [] } });
     const date = new Date().toISOString().slice(0, 10);
     await agent.get('/api/admin/sparkpost/events').query({ date }).expect(200);
-    get.rejects(new Error('fictional-api-key must remain private'));
+    get.mockRejectedValue(new Error('fictional-api-key must remain private'));
     const failure = await agent
       .get('/api/admin/sparkpost/events')
       .query({ date })
@@ -173,15 +174,15 @@ describe('SparkPost admin diagnostics', () => {
     assert.equal(result.rows[2].messages, 0);
     assert.equal(result.rows[2].signups, 0);
     assert.equal(
-      get.firstCall.args[1].headers.Authorization,
+      get.mock.calls[0][1].headers.Authorization,
       'fictional-api-key',
     );
-    assert.equal(get.firstCall.args[1].maxRedirects, 0);
-    assert.equal(get.firstCall.args[1].params.precision, 'day');
-    assert.match(get.firstCall.args[0], /^https:\/\/api\.eu\.sparkpost\.com\//);
+    assert.equal(get.mock.calls[0][1].maxRedirects, 0);
+    assert.equal(get.mock.calls[0][1].params.precision, 'day');
+    assert.match(get.mock.calls[0][0], /^https:\/\/api\.eu\.sparkpost\.com\//);
     process.env.SPARKPOST_API_BASE = 'https://api.sparkpost.com/';
     await diagnostics.overview(7, now);
-    assert.match(get.lastCall.args[0], /^https:\/\/api\.sparkpost\.com\//);
+    assert.match(get.mock.calls.at(-1)![0], /^https:\/\/api\.sparkpost\.com\//);
     process.env.SPARKPOST_API_BASE = 'https://untrusted.example.test';
     assert.equal((await diagnostics.overview(7, now)).provider, 'unavailable');
     delete process.env.SPARKPOST_API_KEY;
@@ -189,9 +190,9 @@ describe('SparkPost admin diagnostics', () => {
   });
 
   it('keeps application data when provider responses fail validation or requests fail', async () => {
-    get.resolves({ data: { results: [{ ts: 'bad' }] } });
+    get.mockResolvedValue({ data: { results: [{ ts: 'bad' }] } });
     assert.equal((await diagnostics.overview(7, now)).provider, 'unavailable');
-    get.rejects(new Error('upstream failure'));
+    get.mockRejectedValue(new Error('upstream failure'));
     assert.equal((await diagnostics.overview(7, now)).provider, 'unavailable');
   });
 
@@ -202,7 +203,7 @@ describe('SparkPost admin diagnostics', () => {
       created: new Date(from),
       public: false,
     });
-    get.resolves({
+    get.mockResolvedValue({
       data: {
         results: [event],
         links: { next: 'https://untrusted.example.test/path?cursor=second' },
@@ -213,15 +214,19 @@ describe('SparkPost admin diagnostics', () => {
     assert.equal(result.events[0].recipient, 'fictional@example.test');
     assert.equal(result.events[0].subject, 'Private text');
     assert.equal(result.events[0].account?.username, 'matched-member');
-    assert.equal(get.firstCall.args[1].params.events, undefined);
-    get.resolves({ data: { results: [{ timestamp: '123', type: 'open' }] } });
+    assert.equal(get.mock.calls[0][1].params.events, undefined);
+    get.mockResolvedValue({
+      data: { results: [{ timestamp: '123', type: 'open' }] },
+    });
     const next = await diagnostics.events('2026-10-30', now, 'second');
     assert.equal(next.events[0].type, 'open');
-    assert.equal(get.lastCall.args[1].params.cursor, 'second');
+    assert.equal(get.mock.calls.at(-1)![1].params.cursor, 'second');
     assert.equal(next.nextCursor, undefined);
-    get.resolves({ data: { results: [event], links: { next: '/no-cursor' } } });
+    get.mockResolvedValue({
+      data: { results: [event], links: { next: '/no-cursor' } },
+    });
     assert.equal((await diagnostics.events('2026-10-30', now)).capped, true);
-    get.resolves({
+    get.mockResolvedValue({
       data: { results: [event], links: { next: '?cursor=same' } },
     });
     assert.equal(
@@ -312,7 +317,7 @@ describe('SparkPost admin diagnostics', () => {
       { campaign: 'confirm-email', count: 1 },
     ]);
     assert.deepEqual(await collection.find({}).toArray(), before);
-    assert.equal(get.callCount, 0);
+    assert.equal(get.mock.calls.length, 0);
   });
 
   it('caps the job preview and sorts equal campaign counts consistently', async () => {

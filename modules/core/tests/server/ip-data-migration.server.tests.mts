@@ -1,6 +1,10 @@
+import { vi } from 'vitest';
+import {
+  stubMethod,
+  whenCalledWith,
+} from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import { hashIpAddress } from './../../server/services/ip-hash.server.service.mts';
 import * as utils from './../../../../testutils/server/data.server.testutil.mts';
 
@@ -13,7 +17,7 @@ describe('IP data migration', () => {
       await import('../../../../bin/db-maintenance/pseudonymise-ip-addresses.mts'));
   });
   afterEach(utils.clearDatabase);
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   it('does not overwrite an identifier refreshed during migration', async () => {
     const db = mongoose.connection.db!;
@@ -23,15 +27,20 @@ describe('IP data migration', () => {
       lastIpAddress: '203.0.113.10',
     });
     const originalUpdate = users.updateOne.bind(users);
-    const collection = sinon.stub(db, 'collection').callThrough();
-    collection.withArgs('users').returns(users);
-    sinon.stub(users, 'updateOne').callsFake(async (filter, update) => {
-      await originalUpdate(
-        { _id: insertedId },
-        { $set: { lastIpHash: 'b'.repeat(64) } },
-      );
-      return originalUpdate(filter, update);
-    });
+    const originalCollection = db.collection.bind(db);
+    const collection = vi
+      .spyOn(db, 'collection')
+      .mockImplementation(originalCollection);
+    whenCalledWith(collection, 'users').mockReturnValue(users);
+    stubMethod(users, 'updateOne').mockImplementation(
+      async (filter, update) => {
+        await originalUpdate(
+          { _id: insertedId },
+          { $set: { lastIpHash: 'b'.repeat(64) } },
+        );
+        return originalUpdate(filter, update);
+      },
+    );
     assert.deepEqual(
       await pseudonymiseIpAddresses(db, { secret, apply: true }),
       { users: 1, converted: 0, changedConcurrently: 1, auditLogs: 0 },
@@ -40,7 +49,7 @@ describe('IP data migration', () => {
       (await users.findOne({ _id: insertedId }))!.lastIpHash,
       'b'.repeat(64),
     );
-    sinon.restore();
+    vi.restoreAllMocks();
     assert.equal(
       (await pseudonymiseIpAddresses(db, { secret, apply: true })).converted,
       1,

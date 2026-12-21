@@ -1,11 +1,12 @@
+import { expect, vi, type Mock } from 'vitest';
+import { restoreMocks } from '../../../../testutils/server/mocks.mts';
 import { strict as assert } from 'node:assert';
 import realFs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import realSharp from 'sharp';
-import sinon from 'sinon';
 import mockModule from '../../../../testutils/server/mock-module.mts';
-type Stub = import('sinon').SinonStub;
+type Stub = Mock;
 type Controller =
   typeof import('../../server/controllers/admin.circles.server.controller.mts').default;
 type FileSystem = Record<
@@ -80,48 +81,48 @@ describe('Admin circles controller image publication', () => {
       slug: 'walkers',
       image: false,
       public: false,
-      save: sinon.stub(),
-      validate: sinon.stub().resolves(),
+      save: vi.fn(),
+      validate: vi.fn().mockResolvedValue(undefined),
       toJSON: () => ({ ...circle }),
     };
-    circle.save.resolves(circle);
+    circle.save.mockResolvedValue(circle);
     const Tribe = Object.assign(
-      sinon.stub().callsFake((data: Partial<Circle>) => {
+      vi.fn(function (data: Partial<Circle>) {
         Object.assign(circle, data);
         return circle;
       }),
-      { find: sinon.stub(), findById: sinon.stub() },
+      { find: vi.fn(), findById: vi.fn() },
     );
     query = {
-      select: sinon.stub().returnsThis(),
-      sort: sinon.stub().returnsThis(),
-      exec: sinon.stub().resolves(circle),
+      select: vi.fn().mockReturnThis(),
+      sort: vi.fn().mockReturnThis(),
+      exec: vi.fn().mockResolvedValue(circle),
     };
-    Tribe.find.returns(query);
-    Tribe.findById.returns(query);
+    Tribe.find.mockReturnValue(query);
+    Tribe.findById.mockReturnValue(query);
     lockHandle = {
-      writeFile: sinon.stub().resolves(),
-      close: sinon.stub().resolves(),
+      writeFile: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn().mockResolvedValue(undefined),
     };
     fs = {
-      mkdir: sinon.stub().resolves(),
-      chmod: sinon.stub().resolves(),
-      open: sinon.stub().resolves(lockHandle),
-      rename: sinon.stub().resolves(),
-      rm: sinon.stub().resolves(),
-      stat: sinon.stub().resolves({ mtimeMs: 0 }),
+      mkdir: vi.fn().mockResolvedValue(undefined),
+      chmod: vi.fn().mockResolvedValue(undefined),
+      open: vi.fn().mockResolvedValue(lockHandle),
+      rename: vi.fn().mockResolvedValue(undefined),
+      rm: vi.fn().mockResolvedValue(undefined),
+      stat: vi.fn().mockResolvedValue({ mtimeMs: 0 }),
     };
     image = {
-      metadata: sinon.stub().resolves({ width: 8, height: 8 }),
-      rotate: sinon.stub().returnsThis(),
-      jpeg: sinon.stub().returnsThis(),
-      webp: sinon.stub().returnsThis(),
-      resize: sinon.stub().returnsThis(),
-      toFile: sinon.stub().resolves(),
+      metadata: vi.fn().mockResolvedValue({ width: 8, height: 8 }),
+      rotate: vi.fn().mockReturnThis(),
+      jpeg: vi.fn().mockReturnThis(),
+      webp: vi.fn().mockReturnThis(),
+      resize: vi.fn().mockReturnThis(),
+      toFile: vi.fn().mockResolvedValue(undefined),
     };
-    sharp = sinon.stub().returns(image);
+    sharp = vi.fn().mockReturnValue(image);
     config = { circleImagesDir: '/circle-images' };
-    log = sinon.stub();
+    log = vi.fn();
     controller = (
       await mockModule<{ default: Controller }>(
         new URL(
@@ -135,7 +136,7 @@ describe('Admin circles controller image publication', () => {
           '../../../../config/config': config,
           '@trustroots/logger': log,
           '../../../core/server/services/file-upload.service': {
-            uploadFile: sinon.stub(),
+            uploadFile: vi.fn(),
           },
         },
       )
@@ -144,12 +145,12 @@ describe('Admin circles controller image publication', () => {
   });
 
   afterEach(() => {
-    sinon.restore();
+    restoreMocks();
   });
 
   const renamed = (from: RegExp, to: string) =>
-    fs.rename
-      .getCalls()
+    fs.rename.mock.calls
+      .map(args => ({ args }))
       .some(call => from.test(call.args[0]) && call.args[1] === to);
 
   it('reports validation messages without logging them', async () => {
@@ -168,8 +169,8 @@ describe('Admin circles controller image publication', () => {
       assert.equal(res.statusCode, 400);
       assert.deepEqual(res.body, { message });
     }
-    sinon.assert.notCalled(log);
-    sinon.assert.notCalled(circle.save);
+    expect(log).not.toHaveBeenCalled();
+    expect(circle.save).not.toHaveBeenCalled();
   });
 
   it('accepts a description of exactly 4000 characters', async () => {
@@ -181,12 +182,11 @@ describe('Admin circles controller image publication', () => {
 
   for (const error of [failure, 'fictional failure'])
     it(`logs and reports the unexpected failure ${error}`, async () => {
-      query.exec.callsFake(() => Promise.reject(error));
+      query.exec.mockImplementation(() => Promise.reject(error));
       await controller.list({}, res);
       assert.equal(res.statusCode, 400);
       assert.equal(typeof res.body.message, 'string');
-      sinon.assert.calledOnceWithExactly(
-        log,
+      expect(log).toHaveBeenCalledExactlyOnceWith(
         'error',
         'Failed to process circle administration request.',
         { error },
@@ -203,9 +203,9 @@ describe('Admin circles controller image publication', () => {
         message: 'Circle slug is not safe for image storage.',
       });
     }
-    sinon.assert.notCalled(fs.open);
-    sinon.assert.notCalled(sharp);
-    sinon.assert.notCalled(log);
+    expect(fs.open).not.toHaveBeenCalled();
+    expect(sharp).not.toHaveBeenCalled();
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('publishes images for hyphenated slugs', async () => {
@@ -220,62 +220,61 @@ describe('Admin circles controller image publication', () => {
   it('writes the process id into the lock file and closes it', async () => {
     await controller.update(upload, res);
     assert.equal(res.statusCode, 200);
-    sinon.assert.calledOnceWithExactly(
-      lockHandle.writeFile,
+    expect(lockHandle.writeFile).toHaveBeenCalledExactlyOnceWith(
       String(process.pid),
     );
-    sinon.assert.calledOnce(lockHandle.close);
+    expect(lockHandle.close).toHaveBeenCalledTimes(1);
   });
 
   it('removes a stale lock before retrying, but keeps a live one', async () => {
-    fs.open.onCall(0).rejects(busy);
-    fs.stat.resolves({ mtimeMs: Date.now() - 130_000 });
+    fs.open.mockRejectedValueOnce(busy);
+    fs.stat.mockResolvedValue({ mtimeMs: Date.now() - 130_000 });
     await controller.update(upload, res);
     assert.equal(res.statusCode, 200);
     // Once for the stale lock and once when this update releases its own.
-    assert.equal(fs.rm.withArgs(lock).callCount, 2);
+    assert.equal(fs.rm.mock.calls.filter(([arg]) => arg === lock).length, 2);
 
-    fs.rm.resetHistory();
-    fs.open.reset();
-    fs.open.onCall(0).rejects(busy);
-    fs.open.resolves(lockHandle);
-    fs.stat.resolves({ mtimeMs: Date.now() });
+    fs.rm.mockClear();
+    fs.open.mockReset();
+    fs.open.mockRejectedValueOnce(busy);
+    fs.open.mockResolvedValue(lockHandle);
+    fs.stat.mockResolvedValue({ mtimeMs: Date.now() });
     res = response();
     await controller.update(upload, res);
     assert.equal(res.statusCode, 200);
-    assert.equal(fs.rm.withArgs(lock).callCount, 1);
+    assert.equal(fs.rm.mock.calls.filter(([arg]) => arg === lock).length, 1);
   });
 
   it('treats a lock exactly at the staleness limit as live', async () => {
-    const clock = sinon.useFakeTimers({
+    const clock = vi.useFakeTimers({
       now: 1_000_000,
       toFake: ['Date', 'setTimeout'],
     });
-    fs.open.onCall(0).rejects(busy);
-    fs.stat.resolves({ mtimeMs: 1_000_000 - 120_000 });
+    fs.open.mockRejectedValueOnce(busy);
+    fs.stat.mockResolvedValue({ mtimeMs: 1_000_000 - 120_000 });
     const pending = controller.update(upload, res);
-    await clock.tickAsync(25);
+    await clock.advanceTimersByTimeAsync(25);
     await pending;
     assert.equal(res.statusCode, 200);
-    assert.equal(fs.rm.withArgs(lock).callCount, 1);
+    assert.equal(fs.rm.mock.calls.filter(([arg]) => arg === lock).length, 1);
   });
 
   it('gives up exactly when the lock wait deadline is reached', async () => {
-    const clock = sinon.useFakeTimers({
+    const clock = vi.useFakeTimers({
       now: 1_000_000,
       toFake: ['Date', 'setTimeout'],
     });
-    fs.open.rejects(busy);
-    fs.stat.resolves({ mtimeMs: 1_000_000 });
+    fs.open.mockRejectedValue(busy);
+    fs.stat.mockResolvedValue({ mtimeMs: 1_000_000 });
     const pending = controller.update(upload, res);
-    await clock.tickAsync(30_000);
+    await clock.advanceTimersByTimeAsync(30_000);
     assert.equal(res.statusCode, 400);
     assert.deepEqual(res.body, {
       message: 'Another update of this circle image is in progress.',
     });
-    await clock.tickAsync(1_000);
+    await clock.advanceTimersByTimeAsync(1_000);
     await pending;
-    sinon.assert.notCalled(log);
+    expect(log).not.toHaveBeenCalled();
   });
 
   it('accepts images at exactly the pixel limit and reports larger ones', async () => {
@@ -283,7 +282,7 @@ describe('Admin circles controller image publication', () => {
       [5_000, 201],
       [5_001, 400],
     ]) {
-      image.metadata.resolves({ width: 10_000, height });
+      image.metadata.mockResolvedValue({ width: 10_000, height });
       res = response();
       await controller.create(
         { body: { label: 'Walkers' }, file: upload.file },
@@ -298,16 +297,20 @@ describe('Admin circles controller image publication', () => {
   });
 
   it('keeps the published image when generation fails before the swap', async () => {
-    image.toFile.rejects(failure);
+    image.toFile.mockRejectedValue(failure);
     await controller.update(upload, res);
     assert.equal(res.statusCode, 400);
-    sinon.assert.neverCalledWith(fs.rm, '/circle-images/walkers.jpg');
-    sinon.assert.neverCalledWith(fs.rm, '/circle-images/walkers');
-    sinon.assert.notCalled(fs.rename);
+    expect(fs.rm.mock.calls.map(args => args.slice(0, 1))).not.toContainEqual([
+      '/circle-images/walkers.jpg',
+    ]);
+    expect(fs.rm.mock.calls.map(args => args.slice(0, 1))).not.toContainEqual([
+      '/circle-images/walkers',
+    ]);
+    expect(fs.rename).not.toHaveBeenCalled();
   });
 
   it('restores both previous canonical and variants when publication fails after the swap', async () => {
-    fs.rename.callsFake(async (from: string, to: string) => {
+    fs.rename.mockImplementation(async (from: string, to: string) => {
       if (String(from).endsWith('/variants') && to === '/circle-images/walkers')
         throw failure;
     });
@@ -318,7 +321,7 @@ describe('Admin circles controller image publication', () => {
   });
 
   it('does not restore backups that were never made', async () => {
-    fs.rename.callsFake(async (from: string, to: string) => {
+    fs.rename.mockImplementation(async (from: string, to: string) => {
       if (String(to).includes('previous-')) throw missing;
       if (String(from).endsWith('/variants') && to === '/circle-images/walkers')
         throw failure;
@@ -330,12 +333,12 @@ describe('Admin circles controller image publication', () => {
   });
 
   it('keeps the new images when cleanup fails after the circle is saved', async () => {
-    fs.rm.callsFake(async (target: string) => {
+    fs.rm.mockImplementation(async (target: string) => {
       if (/\/\.staging-walkers-/.test(target)) throw failure;
     });
     await controller.update(upload, res);
     assert.equal(res.statusCode, 400);
-    sinon.assert.calledOnce(circle.save);
+    expect(circle.save).toHaveBeenCalledTimes(1);
     assert(!renamed(/previous-canonical\.jpg$/, '/circle-images/walkers.jpg'));
     assert(!renamed(/previous-variants$/, '/circle-images/walkers'));
   });
@@ -346,11 +349,11 @@ describe('Admin circles controller image publication', () => {
     );
     config.circleImagesDir = directory;
     for (const name of Object.keys(fs) as Array<keyof FileSystem>) {
-      fs[name].callsFake((...args: unknown[]) =>
+      fs[name].mockImplementation((...args: unknown[]) =>
         Reflect.apply(realFs.promises[name], realFs.promises, args),
       );
     }
-    sharp.callsFake(realSharp);
+    sharp.mockImplementation(realSharp);
     const source = path.join(directory, 'upload.png');
     try {
       await realSharp({

@@ -1,5 +1,9 @@
-import should from 'should';
-import sinon from 'sinon';
+import { expect } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../testutils/server/mocks.mts';
 import config from './../../../../config/config.mts';
 import EventEmitter from 'events';
 import influx from 'influx';
@@ -16,18 +20,19 @@ describe('Message to Stats API server service Integration Test', function () {
   });
   beforeEach(function () {
     // it will emit an event 'reachedInfluxdb' which should be caught in the tests
-    sinon
-      .stub(influx.InfluxDB.prototype, 'writeMeasurement')
-      .callsFake(function (measurement, fields, tags) {
-        return new Promise(function (resolve) {
-          reachEventEmitter.emit('reachedInfluxdb', measurement, fields, tags);
-          resolve();
-        });
+    stubMethod(
+      influx.InfluxDB.prototype,
+      'writeMeasurement',
+    ).mockImplementation(function (measurement, fields, tags) {
+      return new Promise<void>(function (resolve) {
+        reachEventEmitter.emit('reachedInfluxdb', measurement, fields, tags);
+        resolve();
       });
+    });
   });
   // back to the original
   afterEach(function () {
-    sinon.restore();
+    restoreMocks();
   });
   let user1: UserDocument;
   let user2: UserDocument;
@@ -95,8 +100,8 @@ describe('Message to Stats API server service Integration Test', function () {
     context('when influxdb is enabled', function () {
       // stubbing the influxdb config
       beforeEach(function () {
-        sinon.stub(config.influxdb, 'enabled').value(true);
-        sinon.stub(config.influxdb, 'options').value({
+        overrideProperty(config.influxdb, 'enabled', true);
+        overrideProperty(config.influxdb, 'options', {
           host: 'localhost',
           port: 4242,
           protocol: 'http',
@@ -123,13 +128,13 @@ describe('Message to Stats API server service Integration Test', function () {
             }>,
           ) {
             try {
-              measurement.should.equal('messageSent');
-              points.length.should.equal(1);
-              should.exist(points[0].fields);
-              should.exist(points[0].tags);
-              points[0].fields.should.have.property('messageLength');
-              points[0].tags.should.have.property('messageLengthType');
-              points[0].tags.should.have.property('position', 'first');
+              expect(measurement).toBe('messageSent');
+              expect(points.length).toBe(1);
+              expect(points[0].fields).to.exist;
+              expect(points[0].tags).to.exist;
+              expect(points[0].fields).toHaveProperty('messageLength');
+              expect(points[0].tags).toHaveProperty('messageLengthType');
+              expect(points[0].tags).toHaveProperty('position', 'first');
               return done();
             } catch (e) {
               return done(e);
@@ -138,7 +143,7 @@ describe('Message to Stats API server service Integration Test', function () {
         );
       });
     });
-    // @TODO test "when influxdb is disabled" with sinon: saving data to
+    // @TODO test "when influxdb is disabled" with a mock: saving data to
     // statistics should be silently ignored. We don't see any way to test this.
   });
 });

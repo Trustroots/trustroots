@@ -1,3 +1,5 @@
+import { expect, vi, type Mock } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import type {
   ExperienceModel,
   MessageStatModel,
@@ -10,7 +12,6 @@ import type {
  * Unit tests for statistics controller helpers and write endpoints.
  */
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 
 import './../../../offers/server/models/offer.server.model.mts';
 import './../../../users/server/models/user.server.model.mts';
@@ -22,7 +23,6 @@ import statisticsController from './../../server/controllers/statistics.server.c
 import parseStatisticsCount from '../../server/controllers/parse-statistics-count.mts';
 import statServiceModule from './../../../stats/server/services/stats.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 
 type Callback<T> = (error: Error | null, result?: T) => void;
 type CountResult = {
@@ -115,11 +115,10 @@ function required<T>(value: T | null | undefined): NonNullable<T> {
 function typedStub<TArgs extends readonly unknown[]>(
   target: object,
   method: string,
-): import('sinon').SinonStub<TArgs, unknown> {
+): Mock<(...args: TArgs) => unknown> {
   const methods = target as Record<string, (...args: TArgs) => unknown>;
-  return sinon.stub(methods, method) as unknown as import('sinon').SinonStub<
-    TArgs,
-    unknown
+  return stubMethod(methods, method) as unknown as Mock<
+    (...args: TArgs) => unknown
   >;
 }
 
@@ -209,7 +208,7 @@ function deferredResponse(): DeferredResponse {
 
 describe('Statistics controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     statistics.clearPublicStatisticsCache();
     if (mongoose.connection.readyState !== 1) {
       return undefined;
@@ -219,11 +218,11 @@ describe('Statistics controller unit tests', () => {
 
   describe('parseStatisticsCount', () => {
     it('preserves decimal-prefix parsing, truncation, negatives, and zero fallback', () => {
-      parseStatisticsCount('12.8tail').should.equal(12);
-      parseStatisticsCount(-4.8).should.equal(-4);
-      parseStatisticsCount('invalid').should.equal(0);
-      parseStatisticsCount(null).should.equal(0);
-      parseStatisticsCount(undefined).should.equal(0);
+      expect(parseStatisticsCount('12.8tail')).toBe(12);
+      expect(parseStatisticsCount(-4.8)).toBe(-4);
+      expect(parseStatisticsCount('invalid')).toBe(0);
+      expect(parseStatisticsCount(null)).toBe(0);
+      expect(parseStatisticsCount(undefined)).toBe(0);
     });
   });
 
@@ -234,9 +233,9 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, count: number) => void]>(
         User,
         'countDocuments',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getUsersCount(err => {
-        err!.should.be.Error();
+        expect(err!).toBeInstanceOf(Error);
         done();
       });
     });
@@ -245,9 +244,9 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, count: number) => void]>(
         User,
         'countDocuments',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getNewsletterSubscriptionsCount(err => {
-        err!.should.be.Error();
+        expect(err!).toBeInstanceOf(Error);
         done();
       });
     });
@@ -256,9 +255,9 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, count: number) => void]>(
         User,
         'countDocuments',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getLastSeenStatistic({ days: 7 }, err => {
-        err!.should.be.Error();
+        expect(err!).toBeInstanceOf(Error);
         done();
       });
     });
@@ -267,9 +266,9 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, count: number) => void]>(
         User,
         'countDocuments',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getExternalSiteCount('github', err => {
-        err!.should.be.Error();
+        expect(err!).toBeInstanceOf(Error);
         done();
       });
     });
@@ -278,9 +277,9 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, count: number) => void]>(
         Offer,
         'countDocuments',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getMeetOffersCount(err => {
-        err!.should.be.Error();
+        expect(err!).toBeInstanceOf(Error);
         done();
       });
     });
@@ -289,9 +288,9 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, rows: unknown[]) => void]>(
         Offer,
         'aggregate',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getHostOffersCount(err => {
-        err!.should.be.Error();
+        expect(err!).toBeInstanceOf(Error);
         done();
       });
     });
@@ -300,9 +299,9 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, rows: unknown[]) => void]>(
         User,
         'aggregate',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getUserLanguagesCount(5, err => {
-        err!.should.be.Error();
+        expect(err!).toBeInstanceOf(Error);
         done();
       });
     });
@@ -311,9 +310,9 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, rows: unknown[]) => void]>(
         Experience,
         'aggregate',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getExperienceStatistics(new Date(), err => {
-        err!.should.be.Error();
+        expect(err!).toBeInstanceOf(Error);
         done();
       });
     });
@@ -322,9 +321,9 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, rows: unknown[]) => void]>(
         MessageStat,
         'aggregate',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getMessageInteractionStatistics(new Date(), err => {
-        err!.should.be.Error();
+        expect(err!).toBeInstanceOf(Error);
         done();
       });
     });
@@ -333,9 +332,9 @@ describe('Statistics controller unit tests', () => {
       typedStub<[unknown, (error: Error | null, rows: unknown[]) => void]>(
         Message,
         'aggregate',
-      ).rejects(dbError);
+      ).mockRejectedValue(dbError);
       statistics.getRecentActivityStatistics(new Date(), err => {
-        err!.should.be.Error();
+        expect(err!).toBeInstanceOf(Error);
         done();
       });
     });
@@ -349,9 +348,9 @@ describe('Statistics controller unit tests', () => {
         typedStub<[unknown, (error: Error | null, rows: unknown[]) => void]>(
           model,
           'aggregate',
-        ).rejects(dbError);
+        ).mockRejectedValue(dbError);
         statistics.getRecentActivityStatistics(new Date(), err => {
-          err!.should.be.Error();
+          expect(err!).toBeInstanceOf(Error);
           done();
         });
       });
@@ -411,7 +410,7 @@ describe('Statistics controller unit tests', () => {
       await new Promise<void>((resolve, reject) => {
         statistics.getRecentActivityStatistics(now, (err, result) => {
           if (err) return reject(err);
-          result!.should.deepEqual({
+          expect(result!).toEqual({
             signups: { past24Hours: 2, past7Days: 3 },
             threads: { past24Hours: 2, past7Days: 3 },
             messages: { past24Hours: 2, past7Days: 3 },
@@ -424,7 +423,7 @@ describe('Statistics controller unit tests', () => {
     it('returns zeroes when all collections are empty', done => {
       statistics.getRecentActivityStatistics(new Date(), (err, result) => {
         if (err) return done(err);
-        result!.should.deepEqual({
+        expect(result!).toEqual({
           signups: { past24Hours: 0, past7Days: 0 },
           threads: { past24Hours: 0, past7Days: 0 },
           messages: { past24Hours: 0, past7Days: 0 },
@@ -509,7 +508,7 @@ describe('Statistics controller unit tests', () => {
         });
       });
 
-      result.should.deepEqual({
+      expect(result).toEqual({
         total: 2,
         positive: 2,
         negative: 1,
@@ -520,7 +519,7 @@ describe('Statistics controller unit tests', () => {
     it('returns zeroed counts when there are no message interactions', done => {
       statistics.getMessageInteractionStatistics(new Date(), (err, counts) => {
         if (err) return done(err);
-        counts!.should.deepEqual({
+        expect(counts!).toEqual({
           total: 0,
           positive: 0,
           negative: 0,
@@ -534,8 +533,8 @@ describe('Statistics controller unit tests', () => {
   describe('getExternalSiteCount', () => {
     it('errors for an invalid site id', done => {
       statistics.getExternalSiteCount('invalid', err => {
-        err!.should.be.Error();
-        err!.message.should.equal('Missing external site id.');
+        expect(err!).toBeInstanceOf(Error);
+        expect(err!.message).toBe('Missing external site id.');
         done();
       });
     });
@@ -556,7 +555,7 @@ describe('Statistics controller unit tests', () => {
       await new Promise<void>((resolve, reject) => {
         statistics.getExternalSiteCount('github', (err, count) => {
           if (err) return reject(err);
-          count!.should.equal(1);
+          expect(count!).toBe(1);
           resolve();
         });
       });
@@ -614,7 +613,7 @@ describe('Statistics controller unit tests', () => {
         await new Promise<void>((resolve, reject) => {
           statistics.getExternalSiteCount(site, (err, count) => {
             if (err) return reject(err);
-            count!.should.equal(1);
+            expect(count!).toBe(1);
             resolve();
           });
         });
@@ -628,7 +627,7 @@ describe('Statistics controller unit tests', () => {
       await new Promise<void>((resolve, reject) => {
         statistics.getUsersCount((err, count) => {
           if (err) return reject(err);
-          count!.should.be.aboveOrEqual(2);
+          expect(count!).toBeGreaterThanOrEqual(2);
           resolve();
         });
       });
@@ -647,7 +646,7 @@ describe('Statistics controller unit tests', () => {
       await new Promise<void>((resolve, reject) => {
         statistics.getMeetOffersCount((err, count) => {
           if (err) return reject(err);
-          count!.should.equal(1);
+          expect(count!).toBe(1);
           resolve();
         });
       });
@@ -668,7 +667,7 @@ describe('Statistics controller unit tests', () => {
       await new Promise<void>((resolve, reject) => {
         statistics.getLastSeenStatistic({ days: 7 }, (err, count) => {
           if (err) return reject(err);
-          count!.should.be.aboveOrEqual(1);
+          expect(count!).toBeGreaterThanOrEqual(1);
           resolve();
         });
       });
@@ -682,7 +681,7 @@ describe('Statistics controller unit tests', () => {
       await new Promise<void>((resolve, reject) => {
         statistics.getNewsletterSubscriptionsCount((err, count) => {
           if (err) return reject(err);
-          count!.should.be.aboveOrEqual(2);
+          expect(count!).toBeGreaterThanOrEqual(2);
           resolve();
         });
       });
@@ -703,7 +702,7 @@ describe('Statistics controller unit tests', () => {
       await new Promise<void>((resolve, reject) => {
         statistics.getUserLanguagesCount(5, (err, counts) => {
           if (err) return reject(err);
-          counts!.length.should.be.aboveOrEqual(1);
+          expect(counts!.length).toBeGreaterThanOrEqual(1);
           resolve();
         });
       });
@@ -764,7 +763,7 @@ describe('Statistics controller unit tests', () => {
         },
       );
 
-      experienceStatistics.should.deepEqual({
+      expect(experienceStatistics).toEqual({
         total: 5,
         recommended: 2,
         notRecommended: 2,
@@ -778,7 +777,7 @@ describe('Statistics controller unit tests', () => {
     it('returns zeroed counters when there are no host offers', done => {
       statistics.getHostOffersCount((err, counters) => {
         if (err) return done(err);
-        counters!.should.deepEqual({ yes: 0, maybe: 0, no: 0 });
+        expect(counters!).toEqual({ yes: 0, maybe: 0, no: 0 });
         done();
       });
     });
@@ -803,8 +802,8 @@ describe('Statistics controller unit tests', () => {
       await new Promise<void>((resolve, reject) => {
         statistics.getHostOffersCount((err, counters) => {
           if (err) return reject(err);
-          counters!.yes.should.equal(1);
-          counters!.maybe.should.equal(1);
+          expect(counters!.yes).toBe(1);
+          expect(counters!.maybe).toBe(1);
           resolve();
         });
       });
@@ -819,7 +818,7 @@ describe('Statistics controller unit tests', () => {
             rows: Array<{ _id: string; count: string }>,
           ) => void,
         ]
-      >(Offer, 'aggregate').resolves([
+      >(Offer, 'aggregate').mockResolvedValue([
         { _id: 'yes', count: '2' },
         { _id: 'maybe', count: 'not-a-number' },
         { _id: 'other', count: '9' },
@@ -827,7 +826,7 @@ describe('Statistics controller unit tests', () => {
 
       statistics.getHostOffersCount((err, counters) => {
         if (err) return done(err);
-        counters!.should.deepEqual({ yes: 2, maybe: 0, no: 0 });
+        expect(counters!).toEqual({ yes: 2, maybe: 0, no: 0 });
         done();
       });
     });
@@ -924,7 +923,7 @@ describe('Statistics controller unit tests', () => {
           statistics.getExternalSiteCount(site, callback),
         );
 
-        count.should.equal(1);
+        expect(count).toBe(1);
       });
     });
 
@@ -947,14 +946,14 @@ describe('Statistics controller unit tests', () => {
         { $set: { public: false, newsletter: false } },
       );
 
-      (
-        await result<number>(callback => statistics.getUsersCount(callback))
-      ).should.equal(2);
-      (
+      expect(
+        await result<number>(callback => statistics.getUsersCount(callback)),
+      ).toBe(2);
+      expect(
         await result<number>(callback =>
           statistics.getNewsletterSubscriptionsCount(callback),
-        )
-      ).should.equal(1);
+        ),
+      ).toBe(1);
     });
 
     it('counts unexpired meet offers and ignores host offers', async () => {
@@ -970,11 +969,11 @@ describe('Statistics controller unit tests', () => {
       await offer({ type: 'meet', validUntil: new Date(Date.now() - DAY) });
       await offer({ type: 'host', status: 'yes' });
 
-      (
+      expect(
         await result<number>(callback =>
           statistics.getMeetOffersCount(callback),
-        )
-      ).should.equal(2);
+        ),
+      ).toBe(2);
     });
 
     it('counts host offers per status and ignores meet offers', async () => {
@@ -993,21 +992,21 @@ describe('Statistics controller unit tests', () => {
       await offer({ type: 'host', status: 'no' });
       await offer({ type: 'meet' });
 
-      (
+      expect(
         await result<HostingResult>(callback =>
           statistics.getHostOffersCount(callback),
-        )
-      ).should.deepEqual({ yes: 2, maybe: 1, no: 3 });
+        ),
+      ).toEqual({ yes: 2, maybe: 1, no: 3 });
     });
 
     it('returns zeroed host counters when the aggregation yields nothing', async () => {
-      typedStub<[unknown]>(Offer, 'aggregate').resolves(undefined);
+      typedStub<[unknown]>(Offer, 'aggregate').mockResolvedValue(undefined);
 
-      (
+      expect(
         await result<HostingResult>(callback =>
           statistics.getHostOffersCount(callback),
-        )
-      ).should.deepEqual({ yes: 0, maybe: 0, no: 0 });
+        ),
+      ).toEqual({ yes: 0, maybe: 0, no: 0 });
     });
 
     it('counts only users seen within the period', async () => {
@@ -1026,16 +1025,16 @@ describe('Statistics controller unit tests', () => {
       );
       await User.updateOne({ _id: users[3]._id }, { $unset: { seen: 1 } });
 
-      (
+      expect(
         await result<number>(callback =>
           statistics.getLastSeenStatistic({ days: 7 }, callback),
-        )
-      ).should.equal(2);
-      (
+        ),
+      ).toBe(2);
+      expect(
         await result<number>(callback =>
           statistics.getLastSeenStatistic({ days: 30 }, callback),
-        )
-      ).should.equal(3);
+        ),
+      ).toBe(3);
     });
 
     it('returns the most spoken languages first, up to the limit', async () => {
@@ -1053,19 +1052,19 @@ describe('Statistics controller unit tests', () => {
         { $set: { languages: ['eng'] } },
       );
 
-      (
+      expect(
         await result<LanguageResult>(callback =>
           statistics.getUserLanguagesCount(2, callback),
-        )
-      ).should.deepEqual([
+        ),
+      ).toEqual([
         { _id: 'eng', count: 3 },
         { _id: 'fin', count: 2 },
       ]);
-      (
+      expect(
         await result<LanguageResult>(callback =>
           statistics.getUserLanguagesCount(10, callback),
-        )
-      ).should.deepEqual([
+        ),
+      ).toEqual([
         { _id: 'eng', count: 3 },
         { _id: 'fin', count: 2 },
         { _id: 'deu', count: 1 },
@@ -1118,11 +1117,11 @@ describe('Statistics controller unit tests', () => {
         },
       ]);
 
-      (
+      expect(
         await result<CountResult>(callback =>
           statistics.getExperienceStatistics(since, callback),
-        )
-      ).should.deepEqual({
+        ),
+      ).toEqual({
         total: 4,
         recommended: 2,
         notRecommended: 2,
@@ -1153,11 +1152,13 @@ describe('Statistics controller unit tests', () => {
       }
       await Experience.create(experiences);
 
-      (
-        await result<CountResult>(callback =>
-          statistics.getExperienceStatistics(since, callback),
-        )
-      ).realLifeConnections.should.deepEqual({ total: 6, recent: 5 });
+      expect(
+        (
+          await result<CountResult>(callback =>
+            statistics.getExperienceStatistics(since, callback),
+          )
+        ).realLifeConnections,
+      ).toEqual({ total: 6, recent: 5 });
     });
 
     it('uses the latest feedback per pair, breaking ties by insertion order', async () => {
@@ -1186,7 +1187,7 @@ describe('Statistics controller unit tests', () => {
         ),
       );
 
-      counts.should.deepEqual({
+      expect(counts).toEqual({
         total: 1,
         positive: 0,
         negative: 1,
@@ -1234,7 +1235,7 @@ describe('Statistics controller unit tests', () => {
         statistics.getMessageInteractionStatistics(since, callback),
       );
 
-      counts.should.deepEqual({
+      expect(counts).toEqual({
         total: 2,
         positive: 2,
         negative: 2,
@@ -1248,33 +1249,33 @@ describe('Statistics controller unit tests', () => {
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.should.have.property('total');
-      res.body.should.have.property('connections');
-      res.body.should.have.property('hosting');
-      res.body.connections.length.should.equal(7);
-      res.body.connections
-        .map(connection => connection.network)
-        .should.containEql('couchers');
-      res.body.connections
-        .map(connection => connection.network)
-        .should.containEql('nostr');
-      res.body.should.have.property('newsletter');
-      res.body.should.have.property('experiences');
-      res.body.should.have.property('messageInteractions');
-      res.body.should.have.property('recentActivity');
-      res.headers['cache-control'].should.equal('public, max-age=3600');
+      expect(res.statusCode).toBe(200);
+      expect(res.body).toHaveProperty('total');
+      expect(res.body).toHaveProperty('connections');
+      expect(res.body).toHaveProperty('hosting');
+      expect(res.body.connections.length).toBe(7);
+      expect(
+        res.body.connections.map(connection => connection.network),
+      ).toContain('couchers');
+      expect(
+        res.body.connections.map(connection => connection.network),
+      ).toContain('nostr');
+      expect(res.body).toHaveProperty('newsletter');
+      expect(res.body).toHaveProperty('experiences');
+      expect(res.body).toHaveProperty('messageInteractions');
+      expect(res.body).toHaveProperty('recentActivity');
+      expect(res.headers['cache-control']).toBe('public, max-age=3600');
     });
 
     it('returns 400 when collecting public statistics fails', async () => {
-      sinon.stub(statistics, 'getUsersCount').callsFake(cb => {
+      stubMethod(statistics, 'getUsersCount').mockImplementation(cb => {
         cb(new Error('statistics unavailable'));
       });
 
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when an external site count fails', async () => {
@@ -1290,7 +1291,7 @@ describe('Statistics controller unit tests', () => {
       statistics.getPublicStatistics({}, res);
       await res.waitForResponse();
       statistics.getExternalSiteCount = original;
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     [
@@ -1314,73 +1315,75 @@ describe('Statistics controller unit tests', () => {
         statistics.getPublicStatistics({}, res);
         await res.waitForResponse();
         statistics.getExternalSiteCount = original;
-        res.statusCode.should.equal(400);
+        expect(res.statusCode).toBe(400);
       });
     });
 
     it('returns 400 when newsletter count fails', async () => {
-      sinon
-        .stub(statistics, 'getNewsletterSubscriptionsCount')
-        .callsFake(cb => {
-          cb(new Error('newsletter count failed'));
-        });
+      stubMethod(
+        statistics,
+        'getNewsletterSubscriptionsCount',
+      ).mockImplementation(cb => {
+        cb(new Error('newsletter count failed'));
+      });
 
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when hosting count fails', async () => {
-      sinon.stub(statistics, 'getHostOffersCount').callsFake(cb => {
+      stubMethod(statistics, 'getHostOffersCount').mockImplementation(cb => {
         cb(new Error('hosting count failed'));
       });
 
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when experience statistics fail', async () => {
-      sinon
-        .stub(statistics, 'getExperienceStatistics')
-        .callsFake((since, cb) => {
+      stubMethod(statistics, 'getExperienceStatistics').mockImplementation(
+        (since, cb) => {
           cb(new Error('experience statistics failed'));
-        });
+        },
+      );
 
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns 400 when message interaction statistics fail', async () => {
-      sinon
-        .stub(statistics, 'getMessageInteractionStatistics')
-        .callsFake((since, cb) => {
-          cb(new Error('message interaction statistics failed'));
-        });
+      stubMethod(
+        statistics,
+        'getMessageInteractionStatistics',
+      ).mockImplementation((since, cb) => {
+        cb(new Error('message interaction statistics failed'));
+      });
 
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.headers['cache-control'].should.equal('no-store');
+      expect(res.statusCode).toBe(400);
+      expect(res.headers['cache-control']).toBe('no-store');
     });
 
     it('returns 400 when recent activity statistics fail', async () => {
-      sinon
-        .stub(statistics, 'getRecentActivityStatistics')
-        .callsFake((now, cb) => {
+      stubMethod(statistics, 'getRecentActivityStatistics').mockImplementation(
+        (now, cb) => {
           cb(new Error('recent activity statistics failed'));
-        });
+        },
+      );
 
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.headers['cache-control'].should.equal('no-store');
+      expect(res.statusCode).toBe(400);
+      expect(res.headers['cache-control']).toBe('no-store');
     });
 
     it('reuses a successful response for one hour', async () => {
@@ -1388,14 +1391,14 @@ describe('Statistics controller unit tests', () => {
       statistics.getPublicStatistics({}, firstResponse);
       await firstResponse.waitForResponse();
 
-      const getUsersCount = sinon.spy(statistics, 'getUsersCount');
+      const getUsersCount = vi.spyOn(statistics, 'getUsersCount');
       const cachedResponse = deferredResponse();
       statistics.getPublicStatistics({}, cachedResponse);
       await cachedResponse.waitForResponse();
 
-      getUsersCount.called.should.be.false();
-      cachedResponse.body.should.deepEqual(firstResponse.body);
-      cachedResponse.headers['cache-control'].should.equal(
+      expect(getUsersCount).not.toHaveBeenCalled();
+      expect(cachedResponse.body).toEqual(firstResponse.body);
+      expect(cachedResponse.headers['cache-control']).toBe(
         'public, max-age=3600',
       );
     });
@@ -1406,61 +1409,64 @@ describe('Statistics controller unit tests', () => {
       await firstResponse.waitForResponse();
 
       const afterCacheExpiry = Date.now() + 60 * 60 * 1000 + 1;
-      sinon.stub(Date, 'now').returns(afterCacheExpiry);
-      const getUsersCount = sinon.spy(statistics, 'getUsersCount');
+      stubMethod(Date, 'now').mockReturnValue(afterCacheExpiry);
+      const getUsersCount = vi.spyOn(statistics, 'getUsersCount');
       const refreshedResponse = deferredResponse();
       statistics.getPublicStatistics({}, refreshedResponse);
       await refreshedResponse.waitForResponse();
 
-      getUsersCount.calledOnce.should.be.true();
-      refreshedResponse.statusCode.should.equal(200);
+      expect(getUsersCount).toHaveBeenCalledTimes(1);
+      expect(refreshedResponse.statusCode).toBe(200);
     });
 
     it('serves the cache until exactly one hour after it was filled', async () => {
       const start = Date.now();
-      const now = sinon.stub(Date, 'now').returns(start);
+      const now = stubMethod(Date, 'now').mockReturnValue(start);
       const first = deferredResponse();
       statistics.getPublicStatistics({}, first);
       await first.waitForResponse();
 
-      const getUsersCount = sinon.spy(statistics, 'getUsersCount');
-      now.returns(start + 60 * 60 * 1000 - 1);
+      const getUsersCount = vi.spyOn(statistics, 'getUsersCount');
+      now.mockReturnValue(start + 60 * 60 * 1000 - 1);
       const cached = deferredResponse();
       statistics.getPublicStatistics({}, cached);
       await cached.waitForResponse();
-      getUsersCount.called.should.be.false();
+      expect(getUsersCount).not.toHaveBeenCalled();
 
-      now.returns(start + 60 * 60 * 1000);
+      now.mockReturnValue(start + 60 * 60 * 1000);
       const refreshed = deferredResponse();
       statistics.getPublicStatistics({}, refreshed);
       await refreshed.waitForResponse();
-      getUsersCount.calledOnce.should.be.true();
-      refreshed.headers['cache-control'].should.equal('public, max-age=3600');
+      expect(getUsersCount).toHaveBeenCalledTimes(1);
+      expect(refreshed.headers['cache-control']).toBe('public, max-age=3600');
     });
 
     it('computes percentages from the member total', async () => {
-      sinon.stub(statistics, 'getUsersCount').callsFake(cb => cb(null, 8));
-      sinon
-        .stub(statistics, 'getNewsletterSubscriptionsCount')
-        .callsFake(cb => cb(null, 2));
-      sinon
-        .stub(statistics, 'getExternalSiteCount')
-        .callsFake((site, cb) => cb(null, 1));
-      sinon
-        .stub(statistics, 'getHostOffersCount')
-        .callsFake(cb => cb(null, { yes: 1, maybe: 2, no: 4 }));
+      stubMethod(statistics, 'getUsersCount').mockImplementation(cb =>
+        cb(null, 8),
+      );
+      stubMethod(
+        statistics,
+        'getNewsletterSubscriptionsCount',
+      ).mockImplementation(cb => cb(null, 2));
+      stubMethod(statistics, 'getExternalSiteCount').mockImplementation(
+        (site, cb) => cb(null, 1),
+      );
+      stubMethod(statistics, 'getHostOffersCount').mockImplementation(cb =>
+        cb(null, { yes: 1, maybe: 2, no: 4 }),
+      );
 
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
       await res.waitForResponse();
 
-      res.body.newsletter.should.deepEqual({ count: 2, percentage: 25 });
-      res.body.connections[0].should.deepEqual({
+      expect(res.body.newsletter).toEqual({ count: 2, percentage: 25 });
+      expect(res.body.connections[0]).toEqual({
         network: 'bewelcome',
         count: 1,
         percentage: 12.5,
       });
-      res.body.hosting.should.deepEqual({
+      expect(res.body.hosting).toEqual({
         total: 3,
         percentage: 38,
         yes: 1,
@@ -1471,31 +1477,32 @@ describe('Statistics controller unit tests', () => {
     });
 
     it('responds with the validation message when collecting fails', async () => {
-      sinon
-        .stub(statistics, 'getNewsletterSubscriptionsCount')
-        .callsFake(cb => {
-          cb(
-            Object.assign(new Error('boom'), {
-              errors: { field: { message: 'Field is invalid.' } },
-            }),
-          );
-        });
+      stubMethod(
+        statistics,
+        'getNewsletterSubscriptionsCount',
+      ).mockImplementation(cb => {
+        cb(
+          Object.assign(new Error('boom'), {
+            errors: { field: { message: 'Field is invalid.' } },
+          }),
+        );
+      });
       const failing = deferredResponse();
       statistics.getPublicStatistics({}, failing);
       await failing.waitForResponse();
-      failing.statusCode.should.equal(400);
-      failing.body.message.should.equal('Field is invalid.');
-      failing.headers['cache-control'].should.equal('no-store');
+      expect(failing.statusCode).toBe(400);
+      expect(failing.body.message).toBe('Field is invalid.');
+      expect(failing.headers['cache-control']).toBe('no-store');
     });
 
     it('responds with the default message for errors without details', async () => {
-      sinon.stub(statistics, 'getUsersCount').callsFake(cb => {
+      stubMethod(statistics, 'getUsersCount').mockImplementation(cb => {
         cb(new Error('statistics unavailable'));
       });
       const failing = deferredResponse();
       statistics.getPublicStatistics({}, failing);
       await failing.waitForResponse();
-      failing.body.message.should.equal(
+      expect(failing.body.message).toBe(
         'Snap! Something went wrong. If this keeps happening, please contact us.',
       );
     });
@@ -1504,61 +1511,63 @@ describe('Statistics controller unit tests', () => {
       const res = deferredResponse();
       statistics.getPublicStatistics({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.hosting.total.should.equal(0);
-      res.body.hosting.yes.should.equal(0);
-      res.body.hosting.maybe.should.equal(0);
+      expect(res.statusCode).toBe(200);
+      expect(res.body.hosting.total).toBe(0);
+      expect(res.body.hosting.yes).toBe(0);
+      expect(res.body.hosting.maybe).toBe(0);
     });
   });
 
   describe('collectStatistics', () => {
     it('rejects missing stats payload', async () => {
-      const stat = sinon.stub(statService, 'stat');
+      const stat = stubMethod(statService, 'stat');
       const res = deferredResponse();
       statistics.collectStatistics(
         { body: { collection: 'mobileAppInit' } },
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.sendCount.should.equal(1);
-      res.headers['x-tr-update-needed'].should.containEql('update');
-      stat.called.should.be.false();
+      expect(res.statusCode).toBe(400);
+      expect(res.sendCount).toBe(1);
+      expect(res.headers['x-tr-update-needed']).toContain('update');
+      expect(stat).not.toHaveBeenCalled();
     });
 
     it('rejects an invalid collection', async () => {
-      const stat = sinon.stub(statService, 'stat');
+      const stat = stubMethod(statService, 'stat');
       const res = deferredResponse();
       statistics.collectStatistics(
         { body: { stats: { version: '1.0.0' }, collection: 'invalid' } },
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.sendCount.should.equal(1);
-      res.headers['x-tr-update-needed'].should.containEql('update');
-      stat.called.should.be.false();
+      expect(res.statusCode).toBe(400);
+      expect(res.sendCount).toBe(1);
+      expect(res.headers['x-tr-update-needed']).toContain('update');
+      expect(stat).not.toHaveBeenCalled();
     });
 
     it('rejects a missing collection', async () => {
-      const stat = sinon.stub(statService, 'stat');
+      const stat = stubMethod(statService, 'stat');
       const res = deferredResponse();
       statistics.collectStatistics(
         { body: { stats: { version: '1.0.0' } } },
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      res.body.message.should.equal('Missing or invalid `collection`.');
-      res.sendCount.should.equal(1);
-      res.headers['x-tr-update-needed'].should.containEql('update');
-      stat.called.should.be.false();
+      expect(res.statusCode).toBe(400);
+      expect(res.body.message).toBe('Missing or invalid `collection`.');
+      expect(res.sendCount).toBe(1);
+      expect(res.headers['x-tr-update-needed']).toContain('update');
+      expect(stat).not.toHaveBeenCalled();
     });
 
     it('accepts a current mobile app version', async () => {
-      const stat = sinon.stub(statService, 'stat').callsFake((stats, cb) => {
-        cb();
-      });
+      const stat = stubMethod(statService, 'stat').mockImplementation(
+        (stats, cb) => {
+          cb();
+        },
+      );
       const res = deferredResponse();
       statistics.collectStatistics(
         {
@@ -1570,20 +1579,20 @@ describe('Statistics controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.message.should.equal('OK');
-      res.sendCount.should.equal(1);
-      stat.calledOnce.should.be.true();
-      stat.firstCall.args[0].namespace.should.equal('mobileAppInit');
-      stat.firstCall.args[0].counts.count.should.equal(1);
-      stat.firstCall.args[0].tags.version.should.equal('1.0.0');
-      stat.firstCall.args[0].tags.deviceYearClass.should.equal('unknown');
-      stat.firstCall.args[0].meta.os.should.equal('android');
-      stat.firstCall.args[0].meta.expoVersion.should.equal('unknown');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message).toBe('OK');
+      expect(res.sendCount).toBe(1);
+      expect(stat).toHaveBeenCalledTimes(1);
+      expect(stat.mock.calls[0][0].namespace).toBe('mobileAppInit');
+      expect(stat.mock.calls[0][0].counts.count).toBe(1);
+      expect(stat.mock.calls[0][0].tags.version).toBe('1.0.0');
+      expect(stat.mock.calls[0][0].tags.deviceYearClass).toBe('unknown');
+      expect(stat.mock.calls[0][0].meta.os).toBe('android');
+      expect(stat.mock.calls[0][0].meta.expoVersion).toBe('unknown');
     });
 
     it('rejects a missing or non-object stats payload with an explanation', async () => {
-      const stat = sinon.stub(statService, 'stat');
+      const stat = stubMethod(statService, 'stat');
       const inherited = Object.assign(
         Object.create({ stats: { version: '1.0.0' } }),
         { collection: 'mobileAppInit' },
@@ -1600,17 +1609,17 @@ describe('Statistics controller unit tests', () => {
         const res = deferredResponse();
         statistics.collectStatistics({ body }, res);
         await res.waitForResponse();
-        res.statusCode.should.equal(400);
-        res.body.message.should.equal('Missing or invalid `stats`.');
-        res.headers['x-tr-update-needed'].should.equal(
+        expect(res.statusCode).toBe(400);
+        expect(res.body.message).toBe('Missing or invalid `stats`.');
+        expect(res.headers['x-tr-update-needed']).toBe(
           'You should update Trustroots app or otherwise it will not continue functioning.',
         );
       }
-      stat.called.should.be.false();
+      expect(stat).not.toHaveBeenCalled();
     });
 
     it('rejects an invalid collection with an explanation', async () => {
-      sinon.stub(statService, 'stat');
+      stubMethod(statService, 'stat');
       for (const collection of ['invalid', '', undefined, null]) {
         const res = deferredResponse();
         statistics.collectStatistics(
@@ -1618,15 +1627,17 @@ describe('Statistics controller unit tests', () => {
           res,
         );
         await res.waitForResponse();
-        res.statusCode.should.equal(400);
-        res.body.message.should.equal('Missing or invalid `collection`.');
+        expect(res.statusCode).toBe(400);
+        expect(res.body.message).toBe('Missing or invalid `collection`.');
       }
     });
 
     it('records every submitted stat and defaults the missing ones to unknown', async () => {
-      const stat = sinon.stub(statService, 'stat').callsFake((stats, cb) => {
-        cb();
-      });
+      const stat = stubMethod(statService, 'stat').mockImplementation(
+        (stats, cb) => {
+          cb();
+        },
+      );
       const full = deferredResponse();
       statistics.collectStatistics(
         {
@@ -1650,25 +1661,25 @@ describe('Statistics controller unit tests', () => {
       );
       await empty.waitForResponse();
 
-      stat.firstCall.args[0].should.deepEqual({
+      expect(stat.mock.calls[0][0]).toEqual({
         namespace: 'mobileAppInit',
         counts: { count: 1 },
         tags: { version: '2.3.4', deviceYearClass: '2012' },
         meta: { os: 'android', expoVersion: '49.0.0' },
       });
-      stat.secondCall.args[0].should.deepEqual({
+      expect(stat.mock.calls[1][0]).toEqual({
         namespace: 'mobileAppInit',
         counts: { count: 1 },
         tags: { version: 'unknown', deviceYearClass: 'unknown' },
         meta: { os: 'unknown', expoVersion: 'unknown' },
       });
-      empty.statusCode.should.equal(200);
-      empty.body.message.should.equal('OK');
-      should(empty.headers['x-tr-update-needed']).be.undefined();
+      expect(empty.statusCode).toBe(200);
+      expect(empty.body.message).toBe('OK');
+      expect(empty.headers['x-tr-update-needed']).toBeUndefined();
     });
 
     it('asks outdated mobile apps to update', async () => {
-      sinon.stub(statService, 'stat').callsFake((stats, cb) => {
+      stubMethod(statService, 'stat').mockImplementation((stats, cb) => {
         cb();
       });
       const res = deferredResponse();
@@ -1682,10 +1693,10 @@ describe('Statistics controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      res.body.message.should.containEql('update');
-      res.sendCount.should.equal(1);
-      res.headers['x-tr-update-needed'].should.containEql('update');
+      expect(res.statusCode).toBe(200);
+      expect(res.body.message).toContain('update');
+      expect(res.sendCount).toBe(1);
+      expect(res.headers['x-tr-update-needed']).toContain('update');
     });
   });
 });

@@ -1,9 +1,9 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import adminUsers from './../../server/controllers/admin.users.server.controller.mts';
 import errorService from './../../../core/server/services/error.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
 import mockModule from '../../../../testutils/server/mock-module.mts';
 
 /**
@@ -218,9 +218,9 @@ function stubMemberListQuery({
     exec: () =>
       countError ? Promise.reject(countError) : Promise.resolve(count),
   };
-  sinon
-    .stub(User, 'countDocuments')
-    .returns(countQuery as unknown as ReturnType<typeof User.countDocuments>);
+  stubMethod(User, 'countDocuments').mockReturnValue(
+    countQuery as unknown as ReturnType<typeof User.countDocuments>,
+  );
   const findQuery = {
     select() {
       return this;
@@ -241,15 +241,15 @@ function stubMemberListQuery({
       return findError ? Promise.reject(findError) : Promise.resolve(users);
     },
   };
-  sinon
-    .stub(User, 'find')
-    .returns(findQuery as unknown as ReturnType<typeof User.find>);
+  stubMethod(User, 'find').mockReturnValue(
+    findQuery as unknown as ReturnType<typeof User.find>,
+  );
   return calls;
 }
 
 describe('Admin users controller unit tests', () => {
   afterEach(() => {
-    sinon.restore();
+    vi.restoreAllMocks();
     return utils.clearDatabase();
   });
 
@@ -258,8 +258,8 @@ describe('Admin users controller unit tests', () => {
       const res = mockResponse();
       adminUsers.searchUsers({}, res);
 
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe(
         'Query string at least 3 characters long required.',
       );
     });
@@ -268,8 +268,8 @@ describe('Admin users controller unit tests', () => {
       const res = mockResponse();
       adminUsers.searchUsers({ body: { search: 'ab' } }, res);
 
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe(
         'Query string at least 3 characters long required.',
       );
     });
@@ -283,8 +283,8 @@ describe('Admin users controller unit tests', () => {
       ].forEach(options => {
         const res = mockResponse();
         adminUsers.searchUsers({ body: { search: 'alice', ...options } }, res);
-        res.statusCode.should.equal(400);
-        responseField(res, 'message').should.equal(
+        expect(res.statusCode).toBe(400);
+        expect(responseField(res, 'message')).toBe(
           'Invalid member-list options.',
         );
       });
@@ -306,19 +306,19 @@ describe('Admin users controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      present(calls.sort, 'requested sort').should.deepEqual({
+      expect(present(calls.sort, 'requested sort')).toEqual({
         created: -1,
         _id: 1,
       });
-      present(calls.skip, 'requested skip').should.equal(150);
-      present(calls.limit, 'requested limit').should.equal(150);
-      responseField(res, 'pagination').should.deepEqual({
+      expect(present(calls.skip, 'requested skip')).toBe(150);
+      expect(present(calls.limit, 'requested limit')).toBe(150);
+      expect(responseField(res, 'pagination')).toEqual({
         page: 2,
         pageSize: 150,
         total: 151,
         totalPages: 2,
       });
-      responseField(res, 'sort').should.deepEqual({
+      expect(responseField(res, 'sort')).toEqual({
         column: 'created',
         direction: 'descending',
       });
@@ -333,8 +333,8 @@ describe('Admin users controller unit tests', () => {
       adminUsers.searchUsers({ body: { search: 'alice' } }, res);
       await res.waitForResponse();
 
-      res.statusCode.should.equal(400);
-      should(res.body).deepEqual({
+      expect(res.statusCode).toBe(400);
+      expect(res.body).toEqual({
         message: errorService.getErrorMessageByKey('default'),
       });
     });
@@ -347,7 +347,7 @@ describe('Admin users controller unit tests', () => {
       const res = mockResponse();
       adminUsers.searchUsers({ body: { search: 'abc' } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('obfuscates sensitive tokens in search results', async () => {
@@ -362,20 +362,20 @@ describe('Admin users controller unit tests', () => {
       adminUsers.searchUsers({ body: { search: userDoc.username } }, res);
       await res.waitForResponse();
 
-      responseField(res, 'users').length.should.equal(1);
-      adminUserToken(res, 0, 'removeProfileToken').should.equal(
+      expect(responseField(res, 'users').length).toBe(1);
+      expect(adminUserToken(res, 0, 'removeProfileToken')).toBe(
         '(Hidden from admins.)',
       );
-      adminUserToken(res, 0, 'resetPasswordToken').should.equal(
+      expect(adminUserToken(res, 0, 'resetPasswordToken')).toBe(
         '(Hidden from admins.)',
       );
-      responseField(res, 'pagination').should.deepEqual({
+      expect(responseField(res, 'pagination')).toEqual({
         page: 1,
         pageSize: 150,
         total: 1,
         totalPages: 1,
       });
-      responseField(res, 'sort').should.deepEqual({
+      expect(responseField(res, 'sort')).toEqual({
         column: 'username',
         direction: 'ascending',
       });
@@ -398,14 +398,14 @@ describe('Admin users controller unit tests', () => {
       adminUsers.searchUsers({ body: { search: userDoc.username } }, res);
       await res.waitForResponse();
 
-      responseField(res, 'users').length.should.equal(1);
-      adminProviderCredential(res, 0, 'facebook').should.equal(
+      expect(responseField(res, 'users').length).toBe(1);
+      expect(adminProviderCredential(res, 0, 'facebook')).toBe(
         '(Hidden from admins.)',
       );
-      adminProviderCredential(res, 0, 'github').should.equal(
+      expect(adminProviderCredential(res, 0, 'github')).toBe(
         '(Hidden from admins.)',
       );
-      adminProviderCredential(res, 0, 'twitter').should.equal(
+      expect(adminProviderCredential(res, 0, 'twitter')).toBe(
         '(Hidden from admins.)',
       );
     });
@@ -416,9 +416,9 @@ describe('Admin users controller unit tests', () => {
       const res = mockResponse();
       adminUsers.searchUsers({ body: { search: 'abc' } }, res);
       await res.waitForResponse();
-      responseField(res, 'users').should.deepEqual([]);
-      responseField(res, 'pagination').total!.should.equal(0);
-      responseField(res, 'pagination').totalPages!.should.equal(0);
+      expect(responseField(res, 'users')).toEqual([]);
+      expect(responseField(res, 'pagination').total!).toBe(0);
+      expect(responseField(res, 'pagination').totalPages!).toBe(0);
     });
 
     it('keeps null database rows unchanged while obfuscating results', async () => {
@@ -427,15 +427,16 @@ describe('Admin users controller unit tests', () => {
       const res = mockResponse();
       adminUsers.searchUsers({ body: { search: 'abc' } }, res);
       await res.waitForResponse();
-      responseField(res, 'users').should.deepEqual([undefined]);
+      expect(responseField(res, 'users')).toStrictEqual([undefined]);
     });
 
     it('throws when creating a search expression from a non-string value', () => {
-      (() =>
+      expect(() =>
         adminUsers.searchUsers(
           { body: { search: { length: 3 } } },
           mockResponse(),
-        )).should.throw('Expected a string');
+        ),
+      ).toThrow(/^Expected a string$/);
     });
   });
 
@@ -444,24 +445,24 @@ describe('Admin users controller unit tests', () => {
       const res = mockResponse();
       adminUsers.listUsersByRole({}, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal('Invalid role.');
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe('Invalid role.');
     });
 
     it('rejects an invalid role', async () => {
       const res = mockResponse();
       adminUsers.listUsersByRole({ body: { role: 'not-a-role' } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal('Invalid role.');
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe('Invalid role.');
     });
 
     it('rejects the legacy moderator role', async () => {
       const res = mockResponse();
       adminUsers.listUsersByRole({ body: { role: 'moderator' } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal('Invalid role.');
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe('Invalid role.');
     });
 
     it('returns users with the requested role', async () => {
@@ -474,8 +475,8 @@ describe('Admin users controller unit tests', () => {
       const res = mockResponse();
       adminUsers.listUsersByRole({ body: { role: 'volunteer' } }, res);
       await res.waitForResponse();
-      responseField(res, 'users').length.should.equal(1);
-      adminUserId(res, 0).toString().should.equal(userDoc._id.toString());
+      expect(responseField(res, 'users').length).toBe(1);
+      expect(adminUserId(res, 0).toString()).toBe(userDoc._id.toString());
     });
 
     it('returns an empty array when the role lookup returns no users', async () => {
@@ -484,7 +485,7 @@ describe('Admin users controller unit tests', () => {
       const res = mockResponse();
       adminUsers.listUsersByRole({ body: { role: 'volunteer' } }, res);
       await res.waitForResponse();
-      responseField(res, 'users').should.deepEqual([]);
+      expect(responseField(res, 'users')).toEqual([]);
     });
 
     it('returns 400 when the database lookup fails', async () => {
@@ -495,7 +496,7 @@ describe('Admin users controller unit tests', () => {
       const res = mockResponse();
       adminUsers.listUsersByRole({ body: { role: 'volunteer' } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
 
     it('returns users when the role query returns an empty array', async () => {
@@ -504,8 +505,8 @@ describe('Admin users controller unit tests', () => {
       const res = mockResponse();
       adminUsers.listUsersByRole({ body: { role: 'volunteer' } }, res);
       await res.waitForResponse();
-      res.statusCode.should.equal(200);
-      responseField(res, 'users').should.deepEqual([]);
+      expect(res.statusCode).toBe(200);
+      expect(responseField(res, 'users')).toEqual([]);
     });
   });
 
@@ -513,8 +514,8 @@ describe('Admin users controller unit tests', () => {
     it('rejects missing and invalid IP addresses', () => {
       const missingResponse = mockResponse();
       adminUsers.listUsersByLastIpHash({}, missingResponse);
-      missingResponse.statusCode.should.equal(400);
-      responseField(missingResponse, 'message').should.equal(
+      expect(missingResponse.statusCode).toBe(400);
+      expect(responseField(missingResponse, 'message')).toBe(
         'Invalid IP identifier.',
       );
 
@@ -523,8 +524,8 @@ describe('Admin users controller unit tests', () => {
         { body: { ipHash: 'not-an-ip-address' } },
         invalidResponse,
       );
-      invalidResponse.statusCode.should.equal(400);
-      responseField(invalidResponse, 'message').should.equal(
+      expect(invalidResponse.statusCode).toBe(400);
+      expect(responseField(invalidResponse, 'message')).toBe(
         'Invalid IP identifier.',
       );
     });
@@ -549,8 +550,8 @@ describe('Admin users controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      responseField(res, 'users').should.have.length(1);
-      adminUserId(res, 0).toString().should.equal(users[0]._id.toString());
+      expect(responseField(res, 'users')).toHaveLength(1);
+      expect(adminUserId(res, 0).toString()).toBe(users[0]._id.toString());
     });
 
     it('returns an empty array when no member has the requested address', async () => {
@@ -568,7 +569,7 @@ describe('Admin users controller unit tests', () => {
       );
       await res.waitForResponse();
 
-      responseField(res, 'users').should.deepEqual([]);
+      expect(responseField(res, 'users')).toEqual([]);
     });
 
     it('returns 400 when the IP-address lookup fails', async () => {
@@ -587,7 +588,7 @@ describe('Admin users controller unit tests', () => {
         res,
       );
       await res.waitForResponse();
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -597,8 +598,8 @@ describe('Admin users controller unit tests', () => {
         const res = mockResponse();
         await adminUsers.getUser(req, res);
 
-        res.statusCode.should.equal(400);
-        responseField(res, 'message').should.equal(
+        expect(res.statusCode).toBe(400);
+        expect(responseField(res, 'message')).toBe(
           errorService.getErrorMessageByKey('invalid-id'),
         );
       }
@@ -611,8 +612,8 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(404);
-      responseField(res, 'message').should.equal(
+      expect(res.statusCode).toBe(404);
+      expect(responseField(res, 'message')).toBe(
         errorService.getErrorMessageByKey('not-found'),
       );
     });
@@ -623,16 +624,16 @@ describe('Admin users controller unit tests', () => {
 
       await adminUsers.getUser({ body: { id: users[0]._id.toString() } }, res);
 
-      responseField(res, 'profile').username!.should.equal(users[0].username);
-      responseField(res, 'messageFromCount').should.equal(0);
-      responseField(res, 'experiencesReceived').should.deepEqual({
+      expect(responseField(res, 'profile').username!).toBe(users[0].username);
+      expect(responseField(res, 'messageFromCount')).toBe(0);
+      expect(responseField(res, 'experiencesReceived')).toEqual({
         total: 0,
         positive: 0,
         negative: 0,
         neutral: 0,
         unpublished: 0,
       });
-      responseField(res, 'experiencesWritten').should.deepEqual({
+      expect(responseField(res, 'experiencesWritten')).toEqual({
         total: 0,
         positive: 0,
         negative: 0,
@@ -671,7 +672,7 @@ describe('Admin users controller unit tests', () => {
       ]);
       const res = mockResponse();
       await adminUsers.getUser({ body: { id: member.toString() } }, res);
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const expected = {
         total: 4,
         positive: 1,
@@ -679,8 +680,8 @@ describe('Admin users controller unit tests', () => {
         neutral: 1,
         unpublished: 1,
       };
-      responseField(res, 'experiencesReceived').should.deepEqual(expected);
-      responseField(res, 'experiencesWritten').should.deepEqual({
+      expect(responseField(res, 'experiencesReceived')).toEqual(expected);
+      expect(responseField(res, 'experiencesWritten')).toEqual({
         total: 2,
         positive: 0,
         negative: 0,
@@ -699,28 +700,24 @@ describe('Admin users controller unit tests', () => {
           return resolve(null);
         },
       };
-      sinon
-        .stub(Contact, 'find')
-        .returns(
-          nullContactQuery as unknown as ReturnType<typeof Contact.find>,
-        );
-      sinon
-        .stub(Offer, 'find')
-        .returns(
-          Promise.resolve(null) as unknown as ReturnType<typeof Offer.find>,
-        );
+      stubMethod(Contact, 'find').mockReturnValue(
+        nullContactQuery as unknown as ReturnType<typeof Contact.find>,
+      );
+      stubMethod(Offer, 'find').mockReturnValue(
+        Promise.resolve(null) as unknown as ReturnType<typeof Offer.find>,
+      );
       const res = mockResponse();
 
       await adminUsers.getUser({ body: { id: users[0]._id.toString() } }, res);
 
-      res.statusCode.should.equal(200);
-      responseField(res, 'contacts').should.deepEqual([]);
-      responseField(res, 'offers').should.deepEqual([]);
+      expect(res.statusCode).toBe(200);
+      expect(responseField(res, 'contacts')).toEqual([]);
+      expect(responseField(res, 'offers')).toEqual([]);
     });
 
     it('defaults nullable thread references to an empty array', async () => {
       const users = await saveMembers(1);
-      sinon.stub(ReferenceThread, 'find').returns({
+      stubMethod(ReferenceThread, 'find').mockReturnValue({
         sort: () => ({
           limit: () => ({
             populate: () => ({
@@ -733,12 +730,12 @@ describe('Admin users controller unit tests', () => {
 
       await adminUsers.getUser({ body: { id: users[0]._id.toString() } }, res);
 
-      res.statusCode.should.equal(200);
-      responseField(res, 'threadReferences').should.deepEqual([]);
+      expect(res.statusCode).toBe(200);
+      expect(responseField(res, 'threadReferences')).toEqual([]);
     });
 
     it('returns 400 when loading a user fails', async () => {
-      sinon.stub(User, 'findById').returns({
+      stubMethod(User, 'findById').mockReturnValue({
         select: () => ({
           populate: () => Promise.reject(new Error('lookup failed')),
         }),
@@ -750,7 +747,7 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -773,20 +770,24 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      responseArray(res).length.should.equal(3);
-      present(
-        staffResponse(res, staff => staff._id.equals(saved[0]._id)).blockedBy[0]
-          ._id,
-        'blocking user id',
-      ).should.deepEqual(saved[3]._id);
-      present(
-        staffResponse(res, staff => staff._id.equals(saved[1]._id)).blockedBy[0]
-          ._id,
-        'blocking user id',
-      ).should.deepEqual(saved[3]._id);
-      staffResponse(res, staff =>
-        staff._id.equals(saved[2]._id),
-      ).blockedBy.should.deepEqual([]);
+      expect(responseArray(res).length).toBe(3);
+      expect(
+        present(
+          staffResponse(res, staff => staff._id.equals(saved[0]._id))
+            .blockedBy[0]._id,
+          'blocking user id',
+        ),
+      ).toEqual(saved[3]._id);
+      expect(
+        present(
+          staffResponse(res, staff => staff._id.equals(saved[1]._id))
+            .blockedBy[0]._id,
+          'blocking user id',
+        ),
+      ).toEqual(saved[3]._id);
+      expect(
+        staffResponse(res, staff => staff._id.equals(saved[2]._id)).blockedBy,
+      ).toEqual([]);
     });
 
     it('limits Welcome team members to blockers of their own account', async () => {
@@ -809,11 +810,11 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      responseArray(res).length.should.equal(1);
-      responseArray(res)[0].blockedBy[0].username!.should.equal(
+      expect(responseArray(res).length).toBe(1);
+      expect(responseArray(res)[0].blockedBy[0].username!).toBe(
         saved[2].username,
       );
-      Object.keys(responseArray(res)[0].blockedBy[0]).should.deepEqual([
+      expect(Object.keys(responseArray(res)[0].blockedBy[0])).toEqual([
         '_id',
         'username',
         'displayName',
@@ -821,7 +822,7 @@ describe('Admin users controller unit tests', () => {
     });
 
     it('returns an empty list when there are no staff records', async () => {
-      sinon.stub(User, 'find').returns({
+      stubMethod(User, 'find').mockReturnValue({
         select() {
           return this;
         },
@@ -837,11 +838,11 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      should(responseArray(res)).deepEqual([]);
+      expect(responseArray(res)).toEqual([]);
     });
 
     it('returns 400 when staff blockers cannot be loaded', async () => {
-      sinon.stub(User, 'find').returns({
+      stubMethod(User, 'find').mockReturnValue({
         select() {
           return this;
         },
@@ -857,7 +858,7 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -866,24 +867,28 @@ describe('Admin users controller unit tests', () => {
       const { getAdminIdentityIdentifiers, getUniqueAdminIdentityIdentifiers } =
         await import('../../server/services/admin-identity.server.service.mts');
 
-      getAdminIdentityIdentifiers({
-        email: 'Case.Name+tag@example.test',
-        emailTemporary: 'Other-Name@example.test',
-        username: 'Case.Name',
-      }).should.deepEqual([
+      expect(
+        getAdminIdentityIdentifiers({
+          email: 'Case.Name+tag@example.test',
+          emailTemporary: 'Other-Name@example.test',
+          username: 'Case.Name',
+        }),
+      ).toEqual([
         { label: 'Username identifier', value: 'casename' },
         { label: 'Email identifier', value: 'casenametag' },
         { label: 'Temporary email identifier', value: 'othername' },
       ]);
 
-      getUniqueAdminIdentityIdentifiers(
-        {
-          email: 'case-name@example.test',
-          emailTemporary: 'Other@example.test',
-          username: 'Case.Name',
-        },
-        8,
-      ).should.deepEqual([{ label: 'Username identifier', value: 'casename' }]);
+      expect(
+        getUniqueAdminIdentityIdentifiers(
+          {
+            email: 'case-name@example.test',
+            emailTemporary: 'Other@example.test',
+            username: 'Case.Name',
+          },
+          8,
+        ),
+      ).toEqual([{ label: 'Username identifier', value: 'casename' }]);
     });
 
     it('returns no leads when every available identifier is too short', async () => {
@@ -895,7 +900,7 @@ describe('Admin users controller unit tests', () => {
         username: 'abc',
       });
 
-      matches.should.deepEqual([]);
+      expect(matches).toEqual([]);
     });
   });
 
@@ -903,8 +908,8 @@ describe('Admin users controller unit tests', () => {
     it('rejects a role change without a request body', async () => {
       const res = mockResponse();
       await adminUsers.changeRole({}, res);
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal('Invalid role.');
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe('Invalid role.');
     });
 
     it('adds and removes welcome-team idempotently while preserving other roles and notes', async () => {
@@ -925,25 +930,25 @@ describe('Admin users controller unit tests', () => {
           },
           res,
         );
-        responseField(res, 'message').should.equal('Role changed.');
+        expect(responseField(res, 'message')).toBe('Role changed.');
         const updated = await User.findById(target._id);
         assertPresent(updated, 'updated user');
-        Array.from(present(updated.roles, 'user roles')).should.deepEqual(
+        expect(Array.from(present(updated.roles, 'user roles'))).toEqual(
           action === 'add'
             ? ['user', 'volunteer', 'welcome-team']
             : ['user', 'volunteer'],
         );
-        present(updated.authVersion, 'user auth version').should.equal(
+        expect(present(updated.authVersion, 'user auth version')).toBe(
           [1, 1, 2, 2][index],
         );
       }
       const notes = await mongoose
         .model('AdminNote')
         .find({ user: target._id });
-      notes.length.should.equal(4);
-      notes
-        .filter(note => note.note.includes('removed'))
-        .length.should.equal(2);
+      expect(notes.length).toBe(4);
+      expect(notes.filter(note => note.note.includes('removed')).length).toBe(
+        2,
+      );
     });
 
     for (const body of [
@@ -959,8 +964,8 @@ describe('Admin users controller unit tests', () => {
           { body: { ...body, id: String(new mongoose.Types.ObjectId()) } },
           res,
         );
-        res.statusCode.should.equal(400);
-        responseField(res, 'message').should.equal('Invalid role.');
+        expect(res.statusCode).toBe(400);
+        expect(responseField(res, 'message')).toBe('Invalid role.');
       });
     }
 
@@ -974,8 +979,8 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal('Invalid role.');
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe('Invalid role.');
     });
 
     it('promotes a volunteer and removes volunteer-alumni', async () => {
@@ -994,12 +999,12 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      responseField(res, 'message').should.equal('Role changed.');
+      expect(responseField(res, 'message')).toBe('Role changed.');
 
       const updated = await User.findById(target._id).exec();
       assertPresent(updated, 'updated user');
-      present(updated.roles, 'user roles').should.containEql('volunteer');
-      present(updated.roles, 'user roles').should.not.containEql(
+      expect(present(updated.roles, 'user roles')).toContain('volunteer');
+      expect(present(updated.roles, 'user roles')).not.toContain(
         'volunteer-alumni',
       );
     });
@@ -1020,14 +1025,14 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      responseField(res, 'message').should.equal('Role changed.');
+      expect(responseField(res, 'message')).toBe('Role changed.');
 
       const updated = await User.findById(target._id).exec();
       assertPresent(updated, 'updated user');
-      present(updated.roles, 'user roles').should.containEql(
+      expect(present(updated.roles, 'user roles')).toContain(
         'volunteer-alumni',
       );
-      present(updated.roles, 'user roles').should.not.containEql('volunteer');
+      expect(present(updated.roles, 'user roles')).not.toContain('volunteer');
     });
 
     it('increments a missing legacy authVersion for concurrent role changes', async () => {
@@ -1050,19 +1055,19 @@ describe('Admin users controller unit tests', () => {
       );
 
       responses.forEach(res =>
-        responseField(res, 'message').should.equal('Role changed.'),
+        expect(responseField(res, 'message')).toBe('Role changed.'),
       );
       const updated = await User.findById(target._id).exec();
       assertPresent(updated, 'updated user');
-      present(updated.authVersion, 'user auth version').should.equal(2);
-      present(updated.roles, 'user roles').should.containEql('volunteer');
-      present(updated.roles, 'user roles').should.containEql('welcome-team');
+      expect(present(updated.authVersion, 'user auth version')).toBe(2);
+      expect(present(updated.roles, 'user roles')).toContain('volunteer');
+      expect(present(updated.roles, 'user roles')).toContain('welcome-team');
     });
 
     it('retries a stale role update without applying the change twice', async () => {
       const [admin, target] = await saveMembers(2);
-      const updateOne = sinon.stub(User, 'updateOne').callThrough();
-      updateOne.onFirstCall().resolves({
+      const updateOne = vi.spyOn(User, 'updateOne');
+      updateOne.mockResolvedValueOnce({
         acknowledged: true,
         matchedCount: 0,
         modifiedCount: 0,
@@ -1079,15 +1084,15 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(200);
-      sinon.assert.calledTwice(updateOne);
+      expect(res.statusCode).toBe(200);
+      expect(updateOne).toHaveBeenCalledTimes(2);
       const updated = await User.findById(target._id).exec();
       assertPresent(updated, 'updated user');
-      present(updated.roles, 'user roles').should.deepEqual([
+      expect(present(updated.roles, 'user roles')).toEqual([
         'user',
         'welcome-team',
       ]);
-      present(updated.authVersion, 'user auth version').should.equal(1);
+      expect(present(updated.authVersion, 'user auth version')).toBe(1);
     });
 
     it('updates a legacy account whose roles field is absent', async () => {
@@ -1106,10 +1111,10 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      responseField(res, 'message').should.equal('Role changed.');
+      expect(responseField(res, 'message')).toBe('Role changed.');
       const updated = await User.findById(target._id).exec();
       assertPresent(updated, 'updated user');
-      present(updated.roles, 'user roles').should.deepEqual(['welcome-team']);
+      expect(present(updated.roles, 'user roles')).toEqual(['welcome-team']);
     });
 
     it('returns 404 when the target user does not exist', async () => {
@@ -1127,8 +1132,8 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(404);
-      responseField(res, 'message').should.equal(
+      expect(res.statusCode).toBe(404);
+      expect(responseField(res, 'message')).toBe(
         errorService.getErrorMessageByKey('not-found'),
       );
     });
@@ -1145,8 +1150,8 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal('Invalid role.');
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe('Invalid role.');
     });
 
     it('rejects the legacy moderator role', async () => {
@@ -1161,8 +1166,8 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal('Invalid role.');
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe('Invalid role.');
     });
 
     it('rejects missing user ids', async () => {
@@ -1177,8 +1182,8 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal(
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe(
         errorService.getErrorMessageByKey('invalid-id'),
       );
     });
@@ -1200,8 +1205,8 @@ describe('Admin users controller unit tests', () => {
 
       const updated = await User.findById(target._id).exec();
       assertPresent(updated, 'updated user');
-      present(updated.roles, 'user roles').should.containEql('shadowban');
-      present(updated.roles, 'user roles').should.not.containEql('suspended');
+      expect(present(updated.roles, 'user roles')).toContain('shadowban');
+      expect(present(updated.roles, 'user roles')).not.toContain('suspended');
     });
 
     it('removes a shadowban without changing other roles or profile settings', async () => {
@@ -1232,25 +1237,25 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const updated = await User.findById(target._id).exec();
       assertPresent(updated, 'updated user');
-      present(updated.roles, 'user roles').should.deepEqual([
+      expect(present(updated.roles, 'user roles')).toEqual([
         'user',
         'suspended',
         'volunteer',
       ]);
-      present(updated.public, 'user public setting').should.be.true();
-      present(updated.newsletter, 'user newsletter setting').should.be.true();
+      expect(present(updated.public, 'user public setting')).toBe(true);
+      expect(present(updated.newsletter, 'user newsletter setting')).toBe(true);
       const oldMessage = await Message.findById(hiddenMessage._id).exec();
-      oldMessage.shadowHidden.should.be.true();
+      expect(oldMessage.shadowHidden).toBe(true);
       const recipientThread = await Thread.findOne({
         userFrom: target._id,
         userTo: users[0]._id,
       }).exec();
-      should.not.exist(recipientThread);
+      expect(recipientThread).not.to.exist;
       const note = await AdminNote.findOne({ user: target._id }).exec();
-      note.note.should.equal(
+      expect(note.note).toBe(
         '<p><b>Performed action:</b></p><p><i>User unshadowbanned.</i></p>',
       );
     });
@@ -1271,8 +1276,8 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
-      responseField(res, 'message').should.equal('Invalid role.');
+      expect(res.statusCode).toBe(400);
+      expect(responseField(res, 'message')).toBe('Invalid role.');
     });
 
     it('suspends a user and removes shadowban role', async () => {
@@ -1292,14 +1297,16 @@ describe('Admin users controller unit tests', () => {
 
       const updated = await User.findById(target._id).exec();
       assertPresent(updated, 'updated user');
-      present(updated.roles, 'user roles').should.containEql('suspended');
-      present(updated.roles, 'user roles').should.not.containEql('shadowban');
-      present(updated.public, 'user public setting').should.be.false();
+      expect(present(updated.roles, 'user roles')).toContain('suspended');
+      expect(present(updated.roles, 'user roles')).not.toContain('shadowban');
+      expect(present(updated.public, 'user public setting')).toBe(false);
     });
 
     it('returns 400 when updating a role fails', async () => {
       const users = await saveMembers(2);
-      sinon.stub(User, 'updateOne').rejects(new Error('update failed'));
+      stubMethod(User, 'updateOne').mockRejectedValue(
+        new Error('update failed'),
+      );
 
       const res = mockResponse();
       await adminUsers.changeRole(
@@ -1310,7 +1317,7 @@ describe('Admin users controller unit tests', () => {
         res,
       );
 
-      res.statusCode.should.equal(400);
+      expect(res.statusCode).toBe(400);
     });
   });
 
@@ -1319,18 +1326,18 @@ describe('Admin users controller unit tests', () => {
       it(`rejects a non-string username ${JSON.stringify(
         username,
       )}`, async () => {
-        const find = sinon.spy(User, 'findOne');
+        const find = vi.spyOn(User, 'findOne');
         const res = mockResponse();
-        const next = sinon.spy();
+        const next = vi.fn();
         await adminUsers.usernameToUserId({ body: { username } }, res, next);
         await res.waitForResponse();
-        res.statusCode.should.equal(400);
-        find.called.should.be.false();
-        next.called.should.be.false();
+        expect(res.statusCode).toBe(400);
+        expect(find).not.toHaveBeenCalled();
+        expect(next).not.toHaveBeenCalled();
       });
     }
     it('rejects structured and oversized usernames before looking up an account', async () => {
-      const find = sinon.spy(User, 'findOne');
+      const find = vi.spyOn(User, 'findOne');
       for (const username of [
         { $ne: null },
         ['sample-member'],
@@ -1339,12 +1346,12 @@ describe('Admin users controller unit tests', () => {
         'a'.repeat(321),
       ]) {
         const res = mockResponse();
-        const next = sinon.spy();
+        const next = vi.fn();
         await adminUsers.usernameToUserId({ body: { username } }, res, next);
-        res.statusCode.should.equal(400);
-        next.called.should.be.false();
+        expect(res.statusCode).toBe(400);
+        expect(next).not.toHaveBeenCalled();
       }
-      find.called.should.be.false();
+      expect(find).not.toHaveBeenCalled();
     });
     it('attaches a user id when the username exists', async () => {
       const users = await saveMembers(1);
@@ -1358,10 +1365,10 @@ describe('Admin users controller unit tests', () => {
         nextCalled = true;
       });
 
-      nextCalled.should.equal(true);
-      present(req.userIdFromUsername, 'resolved user id')
-        .toString()
-        .should.equal(users[0]._id.toString());
+      expect(nextCalled).toBe(true);
+      expect(
+        present(req.userIdFromUsername, 'resolved user id').toString(),
+      ).toBe(users[0]._id.toString());
     });
 
     it('continues when the body or username is missing', async () => {
@@ -1371,12 +1378,12 @@ describe('Admin users controller unit tests', () => {
           body?: Record<string, never>;
           userIdFromUsername?: import('mongoose').Types.ObjectId;
         } = { body };
-        const next = sinon.spy();
+        const next = vi.fn();
 
         await adminUsers.usernameToUserId(req, {}, next);
 
-        next.calledOnce.should.equal(true);
-        should.not.exist(req.userIdFromUsername);
+        expect(next).toHaveBeenCalledTimes(1);
+        expect(req.userIdFromUsername).not.to.exist;
       }
     });
 
@@ -1391,8 +1398,8 @@ describe('Admin users controller unit tests', () => {
         nextCalled = true;
       });
 
-      nextCalled.should.equal(true);
-      should.not.exist(req.userIdFromUsername);
+      expect(nextCalled).toBe(true);
+      expect(req.userIdFromUsername).not.to.exist;
     });
   });
 });
@@ -1446,8 +1453,8 @@ describe('Admin users controller with stored members', () => {
   }
 
   function expectMessage(res: MockResponse, status: number, message: string) {
-    res.statusCode.should.equal(status);
-    should(res.body).deepEqual({ message });
+    expect(res.statusCode).toBe(status);
+    expect(res.body).toEqual({ message });
   }
 
   let sequence = 0;
@@ -1498,7 +1505,7 @@ describe('Admin users controller with stored members', () => {
   }
 
   afterEach(async () => {
-    sinon.restore();
+    vi.restoreAllMocks();
     await utils.clearDatabase();
   });
 
@@ -1527,8 +1534,8 @@ describe('Admin users controller with stored members', () => {
         { id: Buffer.from(member._id.id), toHexString },
       ]) {
         const res = await getUser(value);
-        res.statusCode.should.equal(200);
-        plain<{ profile: ListedUser }>(res).profile.username.should.equal(
+        expect(res.statusCode).toBe(200);
+        expect(plain<{ profile: ListedUser }>(res).profile.username).toBe(
           member.username,
         );
       }
@@ -1606,7 +1613,7 @@ describe('Admin users controller with stored members', () => {
       ]);
 
       const res = await getUser(String(t));
-      res.statusCode.should.equal(200);
+      expect(res.statusCode).toBe(200);
       const body = plain<{
         messageFromCount: number;
         messageToCount: number;
@@ -1627,38 +1634,36 @@ describe('Admin users controller with stored members', () => {
           member: Array<{ tribe: Record<string, unknown> }>;
         };
       }>(res);
-      body.messageFromCount.should.equal(2);
-      body.messageToCount.should.equal(1);
-      body.threadCount.should.equal(2);
-      body.threadReferencesSentNo.should.equal(1);
-      body.threadReferencesReceivedNo.should.equal(2);
-      body.threadReferencesReceivedYes.should.equal(1);
-      body.threadReferencesSentYes.should.equal(1);
-      body.threadReferences
-        .map(item => item.created)
-        .should.deepEqual(
-          [5, 4, 3, 2, 1].map(day =>
-            new Date(Date.UTC(2026, 0, day)).toISOString(),
-          ),
-        );
+      expect(body.messageFromCount).toBe(2);
+      expect(body.messageToCount).toBe(1);
+      expect(body.threadCount).toBe(2);
+      expect(body.threadReferencesSentNo).toBe(1);
+      expect(body.threadReferencesReceivedNo).toBe(2);
+      expect(body.threadReferencesReceivedYes).toBe(1);
+      expect(body.threadReferencesSentYes).toBe(1);
+      expect(body.threadReferences.map(item => item.created)).toEqual(
+        [5, 4, 3, 2, 1].map(day =>
+          new Date(Date.UTC(2026, 0, day)).toISOString(),
+        ),
+      );
       const profileOf = (member: { _id: ObjectId; username: string }) => ({
         _id: String(member._id),
         username: member.username,
         displayName: (member as { displayName?: string }).displayName,
       });
-      should(body.threadReferences[0].userFrom).deepEqual(profileOf(other));
-      should(body.threadReferences[0].userTo).deepEqual(profileOf(target));
-      body.contacts.length.should.equal(1);
-      should(body.contacts[0].userFrom).deepEqual(profileOf(target));
-      should(body.contacts[0].userTo).deepEqual(profileOf(other));
-      body.offers.length.should.equal(1);
-      should(body.profile.member[0].tribe).deepEqual({
+      expect(body.threadReferences[0].userFrom).toEqual(profileOf(other));
+      expect(body.threadReferences[0].userTo).toEqual(profileOf(target));
+      expect(body.contacts.length).toBe(1);
+      expect(body.contacts[0].userFrom).toEqual(profileOf(target));
+      expect(body.contacts[0].userTo).toEqual(profileOf(other));
+      expect(body.offers.length).toBe(1);
+      expect(body.profile.member[0].tribe).toEqual({
         _id: String(tribe.insertedId),
         label: 'Fictional Circle',
         slug: 'fictional-circle',
       });
       const hidden = '(Hidden from admins.)';
-      should(body.profile.additionalProvidersData).deepEqual({
+      expect(body.profile.additionalProvidersData).toEqual({
         facebook: { accessToken: hidden, refreshToken: hidden },
         github: { accessToken: hidden, refreshToken: hidden },
         twitter: { token: hidden, tokenSecret: hidden },
@@ -1667,11 +1672,12 @@ describe('Admin users controller with stored members', () => {
       const plainProfile = plain<{ profile: ListedUser }>(
         await getUser(String(o)),
       ).profile;
-      should(plainProfile).not.have.properties([
+      for (const key of [
         'additionalProvidersData',
         'removeProfileToken',
         'resetPasswordToken',
-      ]);
+      ])
+        expect(plainProfile).not.toHaveProperty(key);
     });
 
     it('looks for potential duplicates of suspended members', async () => {
@@ -1685,9 +1691,11 @@ describe('Admin users controller with stored members', () => {
         email: 'other@example.test',
       });
       const res = await getUser(String(suspended._id));
-      plain<{ potentialMatches: Match[] }>(res)
-        .potentialMatches.map(match => [match.username, match.matchReasons])
-        .should.deepEqual([['river-stone2', ['Username identifier']]]);
+      expect(
+        plain<{ potentialMatches: Match[] }>(res).potentialMatches.map(
+          match => [match.username, match.matchReasons],
+        ),
+      ).toEqual([['river-stone2', ['Username identifier']]]);
     });
   });
 
@@ -1735,15 +1743,13 @@ describe('Admin users controller with stored members', () => {
       const matches = await adminUsers.findPotentialMatches(
         restricted({ username: 'quartzfox' }),
       );
-      matches
-        .map(match => match.username)
-        .should.deepEqual([
-          'quartzfox-new-a',
-          'quartzfox-new-b',
-          'quartzfox-old',
-          'legacy-case',
-          'legacy-temporary',
-        ]);
+      expect(matches.map(match => match.username)).toEqual([
+        'quartzfox-new-a',
+        'quartzfox-new-b',
+        'quartzfox-old',
+        'legacy-case',
+        'legacy-temporary',
+      ]);
     });
 
     it('matches acquisition stories after normalising whitespace and case', async () => {
@@ -1763,18 +1769,16 @@ describe('Admin users controller with stored members', () => {
       const friend = await adminUsers.findPotentialMatches(
         restricted({ acquisitionStory: '  Found  via a FRIEND ' }),
       );
-      friend
-        .map(match => [match.username, match.matchReasons])
-        .should.deepEqual([['story-match', ['Acquisition story']]]);
+      expect(friend.map(match => [match.username, match.matchReasons])).toEqual(
+        [['story-match', ['Acquisition story']]],
+      );
 
       const sharpS = await adminUsers.findPotentialMatches(
         restricted({ acquisitionStory: 'weiß' }),
       );
-      sharpS.map(match => match.username).should.deepEqual(['story-sharp-s']);
+      expect(sharpS.map(match => match.username)).toEqual(['story-sharp-s']);
 
-      (await adminUsers.findPotentialMatches(restricted({}))).should.deepEqual(
-        [],
-      );
+      expect(await adminUsers.findPotentialMatches(restricted({}))).toEqual([]);
     });
   });
 
@@ -1815,8 +1819,8 @@ describe('Admin users controller with stored members', () => {
         plain<{ users: ListedUser[] }>(await search(term)).users.map(
           user => user.username,
         );
-      (await names('fictional-dash')).should.deepEqual(['dash-exact']);
-      (await names('ADA lovelace')).should.deepEqual(['ada']);
+      expect(await names('fictional-dash')).toEqual(['dash-exact']);
+      expect(await names('ADA lovelace')).toEqual(['ada']);
     });
 
     it('rejects IP identifiers that are not exactly 64 hex characters', async () => {
@@ -1860,16 +1864,16 @@ describe('Admin users controller with stored members', () => {
         plain<
           Array<{ username: string; blockedBy: Array<{ username: string }> }>
         >(res);
-      staff
-        .map(member => [
+      expect(
+        staff.map(member => [
           member.username,
           member.blockedBy.map(blocker => blocker.username),
-        ])
-        .should.deepEqual([
-          ['staff-a', ['blocker-y', 'blocker-z']],
-          ['staff-b', []],
-          ['staff-c', []],
-        ]);
+        ]),
+      ).toEqual([
+        ['staff-a', ['blocker-y', 'blocker-z']],
+        ['staff-b', []],
+        ['staff-c', []],
+      ]);
     });
   });
 
@@ -1933,12 +1937,12 @@ describe('Admin users controller with stored members', () => {
           role,
           verb === '-' ? undefined : verb,
         );
-        should(res.body).deepEqual({ message: 'Role changed.' });
-        saved.roles.should.deepEqual(roles(after));
-        saved.authVersion!.should.equal(1);
-        saved.public!.should.equal(true);
-        saved.newsletter!.should.equal(true);
-        should(note).equal(action(message));
+        expect(res.body).toEqual({ message: 'Role changed.' });
+        expect(saved.roles).toEqual(roles(after));
+        expect(saved.authVersion!).toBe(1);
+        expect(saved.public!).toBe(true);
+        expect(saved.newsletter!).toBe(true);
+        expect(note).toBe(action(message));
       }
     });
 
@@ -1947,10 +1951,10 @@ describe('Admin users controller with stored members', () => {
         ['user', 'shadowban', 'welcome-team'],
         'suspended',
       );
-      saved.roles.should.deepEqual(['user', 'welcome-team', 'suspended']);
-      saved.public!.should.equal(false);
-      saved.newsletter!.should.equal(false);
-      should(note).equal(action('User suspended.'));
+      expect(saved.roles).toEqual(['user', 'welcome-team', 'suspended']);
+      expect(saved.public!).toBe(false);
+      expect(saved.newsletter!).toBe(false);
+      expect(note).toBe(action('User suspended.'));
     });
 
     it('gives up after five conflicting concurrent updates', async () => {
@@ -1961,18 +1965,20 @@ describe('Admin users controller with stored members', () => {
         const member = await insertUser();
         const updateOne = User.updateOne;
         let calls = 0;
-        const stub = sinon.stub(User, 'updateOne').callsFake(async function (
-          this: typeof User,
-          ...args: Parameters<typeof User.updateOne>
-        ) {
-          calls += 1;
-          if (calls <= conflicts) {
-            await User.collection.updateOne({ _id: member._id }, {
-              $push: { roles: `concurrent-${calls}` },
-            } as never);
-          }
-          return updateOne.apply(this, args);
-        } as never);
+        const stub = stubMethod(User, 'updateOne').mockImplementation(
+          async function (
+            this: typeof User,
+            ...args: Parameters<typeof User.updateOne>
+          ) {
+            calls += 1;
+            if (calls <= conflicts) {
+              await User.collection.updateOne({ _id: member._id }, {
+                $push: { roles: `concurrent-${calls}` },
+              } as never);
+            }
+            return updateOne.apply(this, args);
+          } as never,
+        );
         const res = mockResponse();
         await adminUsers.changeRole(
           {
@@ -1981,9 +1987,9 @@ describe('Admin users controller with stored members', () => {
           },
           res,
         );
-        res.statusCode.should.equal(status);
-        if (status === 404) should(res.body).deepEqual({ message: NOT_FOUND });
-        stub.restore();
+        expect(res.statusCode).toBe(status);
+        if (status === 404) expect(res.body).toEqual({ message: NOT_FOUND });
+        stub.mockRestore();
       }
     });
   });
@@ -2004,13 +2010,13 @@ describe('Admin users controller with stored members', () => {
       await insertUser();
       // An account without a username must not match a missing one.
       await User.collection.insertOne({ email: 'nameless@example.test' });
-      should((await resolve(undefined)).req.userIdFromUsername).be.undefined();
+      expect((await resolve(undefined)).req.userIdFromUsername).toBeUndefined();
       const longest = await resolve('x'.repeat(320));
-      longest.nextCalled.should.equal(true);
-      should(longest.req.userIdFromUsername).be.undefined();
+      expect(longest.nextCalled).toBe(true);
+      expect(longest.req.userIdFromUsername).toBeUndefined();
 
       const tooLong = await resolve('x'.repeat(321));
-      tooLong.nextCalled.should.equal(false);
+      expect(tooLong.nextCalled).toBe(false);
       expectMessage(tooLong.res, 400, 'Invalid username.');
     });
   });
@@ -2040,15 +2046,16 @@ describe('Admin users controller with stored members', () => {
       const res = mockResponse();
       await controller.searchUsers({ body: { search: 'fieldfox' } }, res);
       const list = plain<{ users: ListedUser[]; sort: unknown }>(res);
-      should(list.sort).deepEqual({
+      expect(list.sort).toEqual({
         column: 'username',
         direction: 'ascending',
       });
-      list.users
-        .map(user => user.username)
-        .should.deepEqual(['fieldfox', 'fieldfox-2']);
+      expect(list.users.map(user => user.username)).toEqual([
+        'fieldfox',
+        'fieldfox-2',
+      ]);
       for (const user of list.users)
-        Object.keys(user).sort().should.deepEqual(listed.sort());
+        expect(Object.keys(user).sort()).toEqual(listed.sort());
 
       const profile = mockResponse();
       await controller.getUser(
@@ -2065,13 +2072,11 @@ describe('Admin users controller with stored members', () => {
         neutral: 0,
         unpublished: 0,
       };
-      should(body.experiencesReceived).deepEqual(none);
-      should(body.experiencesWritten).deepEqual(none);
-      Object.keys(body.potentialMatches[0])
-        .sort()
-        .should.deepEqual(
-          [...listed, 'acquisitionStory', 'matchReasons'].sort(),
-        );
+      expect(body.experiencesReceived).toEqual(none);
+      expect(body.experiencesWritten).toEqual(none);
+      expect(Object.keys(body.potentialMatches[0]).sort()).toEqual(
+        [...listed, 'acquisitionStory', 'matchReasons'].sort(),
+      );
     });
 
     const adminUser = { _id: new mongoose.Types.ObjectId(), roles: ['admin'] };
@@ -2079,19 +2084,19 @@ describe('Admin users controller with stored members', () => {
       [
         'getUser',
         'Failed to load member in admin tool. #ggi323',
-        () => sinon.stub(User, 'findById').throws(error),
+        () => stubMethod(User, 'findById').mockThrow(error),
         async () => ({ body: { id: String(new mongoose.Types.ObjectId()) } }),
       ],
       [
         'listStaffBlockers',
         'Failed to load members who blocked staff.',
-        () => sinon.stub(User, 'find').throws(error),
+        () => stubMethod(User, 'find').mockThrow(error),
         async () => ({ user: adminUser }),
       ],
       [
         'changeRole',
         'Failed to update member in admin tool. #ggi323',
-        () => sinon.stub(AdminNote.prototype, 'save').rejects(error),
+        () => stubMethod(AdminNote.prototype, 'save').mockRejectedValue(error),
         async () => ({
           body: { id: String((await insertUser())._id), role: 'welcome-team' },
           user: adminUser,
@@ -2108,7 +2113,7 @@ describe('Admin users controller with stored members', () => {
           controller[name] as (req: unknown, res: unknown) => Promise<unknown>
         )(req, res);
         expectMessage(res, 400, DEFAULT_ERROR);
-        should(logged).deepEqual([
+        expect(logged).toEqual([
           { level: 'error', message, detail: { error } },
         ]);
       });

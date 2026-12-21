@@ -1,9 +1,14 @@
+import { expect, vi, type Mock } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import unreadJob from '../../../server/jobs/message-unread.server.job.mts';
 import { queueMessageDigests } from '../../../server/jobs/message-digest.server.job.mts';
 import config from '../../../../../config/config.mts';
 import { milliseconds, sub } from 'date-fns';
 import emailService from './../../../../core/server/services/email.server.service.mts';
-import sinon from 'sinon';
 import winston from 'winston';
 import * as testutils from '../../../../../testutils/server/server.testutil.mts';
 import mongoose from 'mongoose';
@@ -20,7 +25,6 @@ import type {
 /**
  * Module dependencies.
  */
-import 'should';
 
 const User = mongoose.model<UserRecord, UserModel>('User');
 const Message = mongoose.model<MessageRecord, MessageModel>('Message');
@@ -121,7 +125,7 @@ describe('Job: message unread', function () {
         err ? reject(err) : resolve(),
       );
     });
-    jobs.length.should.equal(0);
+    expect(jobs.length).toBe(0);
   });
 
   it('Remind user about unread messages which are sent more than 10 minutes ago', function (done) {
@@ -132,16 +136,16 @@ describe('Job: message unread', function () {
         messageUnreadJobHandler({}, function (err?: Error | null) {
           if (err) return done(err);
 
-          jobs.length.should.equal(1);
-          jobs[0].type.should.equal('send email');
-          jobs[0].data.subject.should.equal(
+          expect(jobs.length).toBe(1);
+          expect(jobs[0].type).toBe('send email');
+          expect(jobs[0].data.subject).toBe(
             _userFrom.displayName + ' wrote you from Trustroots',
           );
-          jobs[0].data.to.address.should.equal(_userTo.email);
+          expect(jobs[0].data.to.address).toBe(_userTo.email);
           Message.find({})
             .exec()
             .then(function (messages) {
-              required(required(messages[0]).notificationCount).should.equal(1);
+              expect(required(required(messages[0]).notificationCount)).toBe(1);
               done();
             })
             .catch(function (err) {
@@ -175,18 +179,18 @@ describe('Job: message unread', function () {
     ]);
 
     await Promise.all([queueMessageDigests(now), queueMessageDigests(now)]);
-    jobs.length.should.equal(1);
-    jobs[0].data.to.address.should.equal(_userTo.email);
-    jobs[0].data.text.should.match(/FullFrom NameFrom \S+ \(1 unread\)/);
-    jobs[0].data.text.should.match(/Other Sender \S+ \(1 unread\)/);
-    jobs[0].data.text.should.containEql('/email/unsubscribe/');
+    expect(jobs.length).toBe(1);
+    expect(jobs[0].data.to.address).toBe(_userTo.email);
+    expect(jobs[0].data.text).toMatch(/FullFrom NameFrom \S+ \(1 unread\)/);
+    expect(jobs[0].data.text).toMatch(/Other Sender \S+ \(1 unread\)/);
+    expect(jobs[0].data.text).toContain('/email/unsubscribe/');
 
     await Message.create({ ..._message, created });
     await queueMessageDigests(now);
-    jobs.length.should.equal(1);
+    expect(jobs.length).toBe(1);
     await queueMessageDigests(new Date('2026-01-06T12:00:00.000Z'));
-    jobs.length.should.equal(2);
-    jobs[1].data.text.should.not.containEql('Other Sender');
+    expect(jobs.length).toBe(2);
+    expect(jobs[1].data.text).not.toContain('Other Sender');
 
     await User.updateOne(
       { _id: userToId },
@@ -194,19 +198,19 @@ describe('Job: message unread', function () {
     );
     await Message.create({ ..._message, created });
     await queueMessageDigests(new Date('2026-01-07T12:00:00.000Z'));
-    jobs.length.should.equal(3);
+    expect(jobs.length).toBe(3);
     const weekly = required(await User.findById(userToId).lean().exec());
-    required(weekly.weeklyMessageDigestPeriod)
-      .toISOString()
-      .should.equal('2026-01-05T00:00:00.000Z');
-    required(weekly.dailyMessageDigestPeriod)
-      .toISOString()
-      .should.equal('2026-01-06T00:00:00.000Z');
+    expect(required(weekly.weeklyMessageDigestPeriod).toISOString()).toBe(
+      '2026-01-05T00:00:00.000Z',
+    );
+    expect(required(weekly.dailyMessageDigestPeriod).toISOString()).toBe(
+      '2026-01-06T00:00:00.000Z',
+    );
     await Message.create({ ..._message, created });
     await queueMessageDigests(new Date('2026-01-11T12:00:00.000Z'));
-    jobs.length.should.equal(3);
+    expect(jobs.length).toBe(3);
     await queueMessageDigests(new Date('2026-01-12T12:00:00.000Z'));
-    jobs.length.should.equal(4);
+    expect(jobs.length).toBe(4);
   });
 
   it('skips digest recipients without an email address or with a restricted role', async function () {
@@ -218,7 +222,7 @@ describe('Job: message unread', function () {
       { $set: { messageEmailFrequency: 'daily' }, $unset: { email: 1 } },
     );
     await queueMessageDigests(now);
-    jobs.length.should.equal(0);
+    expect(jobs.length).toBe(0);
 
     await User.updateOne(
       { _id: userToId },
@@ -231,7 +235,7 @@ describe('Job: message unread', function () {
       },
     );
     await queueMessageDigests(now);
-    jobs.length.should.equal(0);
+    expect(jobs.length).toBe(0);
   });
 
   it('skips recipients with an unsupported digest frequency', async function () {
@@ -243,22 +247,22 @@ describe('Job: message unread', function () {
       $set: { created: new Date('2026-01-05T11:30:00.000Z') },
     });
     const recipient = required(await User.findById(userToId).lean().exec());
-    const findRecipient = sinon.stub(User, 'find').callThrough();
-    findRecipient.onFirstCall().returns({
+    const findRecipient = vi.spyOn(User, 'find');
+    findRecipient.mockReturnValueOnce({
       lean: () => ({
         async *cursor() {
           yield recipient;
         },
       }),
     } as never);
-    const aggregate = sinon.spy(Message, 'aggregate');
+    const aggregate = vi.spyOn(Message, 'aggregate');
     try {
       await queueMessageDigests(new Date('2026-01-05T12:00:00.000Z'));
-      jobs.length.should.equal(0);
-      sinon.assert.notCalled(aggregate);
+      expect(jobs.length).toBe(0);
+      expect(aggregate).not.toHaveBeenCalled();
     } finally {
-      aggregate.restore();
-      findRecipient.restore();
+      aggregate.mockRestore();
+      findRecipient.mockRestore();
     }
   });
 
@@ -292,25 +296,25 @@ describe('Job: message unread', function () {
       { ..._message, userTo: dailyDone._id, created },
       { ..._message, userTo: weeklyDone._id, created },
     ]);
-    const aggregate = sinon.spy(Message, 'aggregate');
+    const aggregate = vi.spyOn(Message, 'aggregate');
     try {
       await queueMessageDigests(new Date('2026-01-07T12:00:00.000Z'));
-      aggregate.callCount.should.equal(1);
+      expect(aggregate.mock.calls.length).toBe(1);
     } finally {
-      aggregate.restore();
+      aggregate.mockRestore();
     }
 
-    jobs.length.should.equal(1);
-    jobs[0].data.to.address.should.equal(_userTo.email);
-    jobs[0].data.text.should.containEql(
+    expect(jobs.length).toBe(1);
+    expect(jobs[0].data.to.address).toBe(_userTo.email);
+    expect(jobs[0].data.text).toContain(
       `FullFrom NameFrom ${senderConversationUrl} (1 unread)`,
     );
-    (await Message.countDocuments({ notificationCount: 0 })).should.equal(4);
+    expect(await Message.countDocuments({ notificationCount: 0 })).toBe(4);
     const recipient = required(await User.findById(userToId).lean().exec());
-    required(recipient.dailyMessageDigestPeriod)
-      .toISOString()
-      .should.equal(today.toISOString());
-    Object.hasOwn(recipient, 'weeklyMessageDigestPeriod').should.equal(false);
+    expect(required(recipient.dailyMessageDigestPeriod).toISOString()).toBe(
+      today.toISOString(),
+    );
+    expect(Object.hasOwn(recipient, 'weeklyMessageDigestPeriod')).toBe(false);
   });
 
   it('uses the sender username when their display name is empty', async function () {
@@ -323,8 +327,8 @@ describe('Job: message unread', function () {
       $set: { created: new Date('2026-01-05T11:30:00.000Z') },
     });
     await queueMessageDigests(new Date('2026-01-05T12:00:00.000Z'));
-    jobs.length.should.equal(1);
-    jobs[0].data.text.should.containEql(
+    expect(jobs.length).toBe(1);
+    expect(jobs[0].data.text).toContain(
       `userfrom ${senderConversationUrl} (1 unread)`,
     );
   });
@@ -337,14 +341,14 @@ describe('Job: message unread', function () {
       { $set: { messageEmailFrequency: 'daily', blocked: [userFromId] } },
     );
     await message.updateOne({ $set: { created } });
-    const lookups = sinon.spy(User, 'find');
+    const lookups = vi.spyOn(User, 'find');
     try {
       await queueMessageDigests(now);
-      jobs.length.should.equal(0);
+      expect(jobs.length).toBe(0);
       // An empty aggregate must not issue a second query to load senders.
-      sinon.assert.calledOnce(lookups);
+      expect(lookups).toHaveBeenCalledTimes(1);
     } finally {
-      lookups.restore();
+      lookups.mockRestore();
     }
 
     await User.updateOne({ _id: userToId }, { $set: { blocked: [] } });
@@ -353,24 +357,24 @@ describe('Job: message unread', function () {
       { $set: { roles: ['shadowban'] } },
     );
     await queueMessageDigests(now);
-    jobs.length.should.equal(0);
+    expect(jobs.length).toBe(0);
 
     await User.updateOne({ _id: userFromId }, { $set: { roles: [] } });
     await User.updateOne({ _id: userToId }, { $unset: { blocked: 1 } });
     await queueMessageDigests(now);
-    jobs.length.should.equal(1);
+    expect(jobs.length).toBe(1);
     const jobsAfterMissingBlockList = jobs.length;
     await User.deleteOne({ _id: userFromId });
     await message.updateOne({
       $set: { read: false, notificationCount: 0 },
     });
     await queueMessageDigests(new Date('2026-01-06T12:00:00.000Z'));
-    jobs.length.should.equal(jobsAfterMissingBlockList);
+    expect(jobs.length).toBe(jobsAfterMissingBlockList);
 
     await User.updateOne({ _id: userToId }, { $set: { blocked: [] } });
     await message.updateOne({ $set: { read: true } });
     await queueMessageDigests(new Date('2026-01-07T12:00:00.000Z'));
-    jobs.length.should.equal(jobsAfterMissingBlockList);
+    expect(jobs.length).toBe(jobsAfterMissingBlockList);
   });
 
   it('does not send a digest when another worker has reserved the period', async function () {
@@ -382,14 +386,14 @@ describe('Job: message unread', function () {
     await message.updateOne({
       $set: { created: new Date('2026-01-05T11:30:00.000Z') },
     });
-    const reserve = sinon
-      .stub(User, 'updateOne')
-      .resolves({ modifiedCount: 0 } as never);
+    const reserve = stubMethod(User, 'updateOne').mockResolvedValue({
+      modifiedCount: 0,
+    } as never);
     try {
       await queueMessageDigests(now);
-      jobs.length.should.equal(0);
+      expect(jobs.length).toBe(0);
     } finally {
-      reserve.restore();
+      reserve.mockRestore();
     }
   });
 
@@ -406,15 +410,15 @@ describe('Job: message unread', function () {
     await message.updateOne({
       $set: { created: new Date('2026-01-07T11:30:00.000Z') },
     });
-    const sandbox = sinon.createSandbox();
-    const find = sandbox.spy(User, 'find');
-    const aggregate = sandbox.spy(Message, 'aggregate');
-    const reserve = sandbox.spy(User, 'updateOne');
-    const notify = sandbox.spy(Message, 'updateMany');
+
+    const find = vi.spyOn(User, 'find');
+    const aggregate = vi.spyOn(Message, 'aggregate');
+    const reserve = vi.spyOn(User, 'updateOne');
+    const notify = vi.spyOn(Message, 'updateMany');
     try {
       await queueMessageDigests(now);
 
-      find.firstCall.args.slice(0, 2).should.deepEqual([
+      expect(find.mock.calls[0].slice(0, 2)).toEqual([
         {
           $or: [
             {
@@ -429,27 +433,23 @@ describe('Job: message unread', function () {
         },
         'displayName username roles email messageEmailFrequency blocked',
       ]);
-      find.secondCall.args
-        .slice(0, 2)
-        .should.deepEqual([
-          { _id: { $in: [userFromId] } },
-          'displayName username roles',
-        ]);
-      const matching = aggregate.firstCall.args[0]?.[0] as {
+      expect(find.mock.calls[1].slice(0, 2)).toEqual([
+        { _id: { $in: [userFromId] } },
+        'displayName username roles',
+      ]);
+      const matching = aggregate.mock.calls[0][0]?.[0] as {
         $match: { created: { $lt: Date }; userFrom: { $nin: unknown[] } };
       };
-      matching.$match.userFrom.$nin.should.deepEqual([]);
-      matching.$match.created.$lt
-        .getTime()
-        .should.equal(
-          now.getTime() -
-            Math.min(
-              ...config.limits.unreadMessageReminders.map(interval =>
-                milliseconds(interval),
-              ),
+      expect(matching.$match.userFrom.$nin).toEqual([]);
+      expect(matching.$match.created.$lt.getTime()).toBe(
+        now.getTime() -
+          Math.min(
+            ...config.limits.unreadMessageReminders.map(interval =>
+              milliseconds(interval),
             ),
-        );
-      reserve.firstCall.args.slice(0, 2).should.deepEqual([
+          ),
+      );
+      expect(reserve.mock.calls[0].slice(0, 2)).toEqual([
         {
           _id: userToId,
           messageEmailFrequency: 'daily',
@@ -461,7 +461,7 @@ describe('Job: message unread', function () {
         },
         { $set: { dailyMessageDigestPeriod: today } },
       ]);
-      notify.firstCall.args.slice(0, 2).should.deepEqual([
+      expect(notify.mock.calls[0].slice(0, 2)).toEqual([
         { _id: { $in: [message._id] }, notificationCount: 0 },
         {
           $set: {
@@ -470,7 +470,7 @@ describe('Job: message unread', function () {
         },
       ]);
     } finally {
-      sandbox.restore();
+      restoreMocks();
     }
   });
 
@@ -491,11 +491,11 @@ describe('Job: message unread', function () {
     await queueMessageDigests(new Date('2026-01-05T23:59:00.000Z'));
     await queueMessageDigests(new Date('2026-01-06T00:01:00.000Z'));
 
-    jobs.length.should.equal(0);
+    expect(jobs.length).toBe(0);
     const recipient = required(await User.findById(userToId).lean().exec());
-    required(recipient.dailyMessageDigestPeriod)
-      .toISOString()
-      .should.equal(today.toISOString());
+    expect(required(recipient.dailyMessageDigestPeriod).toISOString()).toBe(
+      today.toISOString(),
+    );
   });
 
   it('releases the digest reservation when email queueing fails', async function () {
@@ -508,18 +508,18 @@ describe('Job: message unread', function () {
       $set: { created: new Date('2026-01-05T11:30:00.000Z') },
     });
     const failure = new Error('queue failure');
-    const queueEmail = sinon
-      .stub(emailService, 'renderEmailAndSend')
-      .callsFake((_template, _params, callback) => callback(failure));
+    const queueEmail = stubMethod(
+      emailService,
+      'renderEmailAndSend',
+    ).mockImplementation((_template, _params, callback) => callback(failure));
     try {
-      await queueMessageDigests(now).should.be.rejectedWith(failure);
+      await expect(queueMessageDigests(now)).rejects.toThrow(failure);
       const recipient = await User.findById(userToId).lean().exec();
-      Object.hasOwn(
-        required(recipient),
-        'dailyMessageDigestPeriod',
-      ).should.equal(false);
+      expect(
+        Object.hasOwn(required(recipient), 'dailyMessageDigestPeriod'),
+      ).toBe(false);
     } finally {
-      queueEmail.restore();
+      queueEmail.mockRestore();
     }
   });
 
@@ -538,8 +538,8 @@ describe('Job: message unread', function () {
         );
       });
     }
-    jobs.length.should.equal(0);
-    (await Message.findById(message._id))!.notificationCount!.should.equal(0);
+    expect(jobs.length).toBe(0);
+    expect((await Message.findById(message._id))!.notificationCount!).toBe(0);
 
     await User.updateOne(
       { _id: userToId },
@@ -548,7 +548,7 @@ describe('Job: message unread', function () {
     await new Promise<void>((resolve, reject) => {
       messageUnreadJobHandler({}, error => (error ? reject(error) : resolve()));
     });
-    jobs.length.should.equal(1);
+    expect(jobs.length).toBe(1);
   });
 
   it('skips push for messages already read, hidden or stale', async function () {
@@ -561,17 +561,19 @@ describe('Job: message unread', function () {
         'BNPRQG83KHuc4ZkSKlmSKQWC3PQm2YD-yOiPdjFbQyB8VM6ZZSLD2caRpXad6G_2qXqb_WUz7V2T7w1KqAXbslQ',
       auth: 'abcdefghijklmnopqrstuv',
     });
-    const sent = sinon.stub(webPush, 'sendNotification').resolves();
+    const sent = stubMethod(webPush, 'sendNotification').mockResolvedValue(
+      undefined,
+    );
     try {
       const data = { messageId: String(message._id) };
       const { default: config } =
         await import('../../../../../config/config.mts');
-      const key = sinon.stub(config.webPush, 'privateKey').value('');
-      const lookup = sinon.spy(Message, 'findOne');
+      const key = overrideProperty(config.webPush, 'privateKey', '');
+      const lookup = vi.spyOn(Message, 'findOne');
       await deliverMessagePush(data);
-      lookup.called.should.equal(false);
-      lookup.restore();
-      key.restore();
+      expect(lookup).not.toHaveBeenCalled();
+      lookup.mockRestore();
+      key.mockRestore();
 
       for (const state of [
         { read: true, shadowHidden: false, created: new Date() },
@@ -596,10 +598,10 @@ describe('Job: message unread', function () {
         { $set: { userFrom: userFromId }, $unset: { userTo: 1 } },
       );
       await deliverMessagePush(data);
-      sent.called.should.equal(false);
-      jobs.length.should.equal(0);
+      expect(sent).not.toHaveBeenCalled();
+      expect(jobs.length).toBe(0);
     } finally {
-      sinon.restore();
+      restoreMocks();
     }
   });
 
@@ -616,18 +618,18 @@ describe('Job: message unread', function () {
             messageUnreadJobHandler({}, function (err?: Error | null) {
               if (err) return done(err);
 
-              jobs.length.should.equal(1);
-              jobs[0].type.should.equal('send email');
-              jobs[0].data.subject.should.equal(
+              expect(jobs.length).toBe(1);
+              expect(jobs[0].type).toBe('send email');
+              expect(jobs[0].data.subject).toBe(
                 _userFrom.displayName + ' wrote you from Trustroots',
               );
-              jobs[0].data.to.address.should.equal(_userTo.email);
+              expect(jobs[0].data.to.address).toBe(_userTo.email);
               Message.find({})
                 .exec()
                 .then(function (messages) {
-                  required(
-                    required(messages[0]).notificationCount,
-                  ).should.equal(1);
+                  expect(
+                    required(required(messages[0]).notificationCount),
+                  ).toBe(1);
                   done();
                 })
                 .catch(function (err) {
@@ -683,27 +685,27 @@ describe('Job: message unread', function () {
                     userFromOrder = 1;
                   }
 
-                  jobs.length.should.equal(2);
-                  jobs[user3Order].data.subject.should.equal(
+                  expect(jobs.length).toBe(2);
+                  expect(jobs[user3Order].data.subject).toBe(
                     _user3.displayName + ' wrote you from Trustroots',
                   );
-                  jobs[userFromOrder].data.subject.should.equal(
+                  expect(jobs[userFromOrder].data.subject).toBe(
                     _userFrom.displayName + ' wrote you from Trustroots',
                   );
-                  jobs[user3Order].data.to.address.should.equal(_userTo.email);
-                  jobs[userFromOrder].data.to.address.should.equal(
+                  expect(jobs[user3Order].data.to.address).toBe(_userTo.email);
+                  expect(jobs[userFromOrder].data.to.address).toBe(
                     _userTo.email,
                   );
                   Message.find({})
                     .exec()
                     .then(function (messages) {
-                      messages.length.should.equal(2);
-                      required(
-                        required(messages[0]).notificationCount,
-                      ).should.equal(1);
-                      required(
-                        required(messages[1]).notificationCount,
-                      ).should.equal(1);
+                      expect(messages.length).toBe(2);
+                      expect(
+                        required(required(messages[0]).notificationCount),
+                      ).toBe(1);
+                      expect(
+                        required(required(messages[1]).notificationCount),
+                      ).toBe(1);
                       done();
                     })
                     .catch(function (err) {
@@ -736,13 +738,13 @@ describe('Job: message unread', function () {
             messageUnreadJobHandler({}, function (err?: Error | null) {
               if (err) return done(err);
 
-              jobs.length.should.equal(0);
+              expect(jobs.length).toBe(0);
               Message.find({})
                 .exec()
                 .then(function (messages) {
-                  required(
-                    required(messages[0]).notificationCount,
-                  ).should.equal(1);
+                  expect(
+                    required(required(messages[0]).notificationCount),
+                  ).toBe(1);
                   done();
                 })
                 .catch(function (err) {
@@ -769,20 +771,20 @@ describe('Job: message unread', function () {
       const restricted = member === 'sender' ? userFrom : userTo;
       restricted.roles = ['user', role];
       await restricted.save();
-      const sendReminder = sinon.spy(emailService, 'sendMessagesUnread');
+      const sendReminder = vi.spyOn(emailService, 'sendMessagesUnread');
       try {
         await new Promise<void>((resolve, reject) => {
           messageUnreadJobHandler({}, (err?: Error | null) =>
             err ? reject(err) : resolve(),
           );
         });
-        sendReminder.called.should.equal(false);
-        jobs.length.should.equal(0);
-        required(
-          (await Message.findById(message._id))?.notificationCount,
-        ).should.equal(1);
+        expect(sendReminder).not.toHaveBeenCalled();
+        expect(jobs.length).toBe(0);
+        expect(
+          required((await Message.findById(message._id))?.notificationCount),
+        ).toBe(1);
       } finally {
-        sendReminder.restore();
+        sendReminder.mockRestore();
       }
     });
   }
@@ -794,7 +796,7 @@ describe('Job: message unread', function () {
         'BNPRQG83KHuc4ZkSKlmSKQWC3PQm2YD-yOiPdjFbQyB8VM6ZZSLD2caRpXad6G_2qXqb_WUz7V2T7w1KqAXbslQ',
       auth: 'abcdefghijklmnopqrstuv',
     });
-    const sent = sinon.stub(webPush, 'sendNotification');
+    const sent = stubMethod(webPush, 'sendNotification');
     try {
       const { deliverMessagePush } =
         await import('../../../server/jobs/message-push.server.job.mts');
@@ -803,13 +805,13 @@ describe('Job: message unread', function () {
         { _id: userFromId },
         { roles: ['user', 'shadowban'] },
       );
-      const members = sinon.spy(User, 'find');
+      const members = vi.spyOn(User, 'find');
       await deliverMessagePush(data);
-      members.firstCall.args.should.deepEqual([
+      expect(members.mock.calls[0]).toEqual([
         { _id: { $in: [userFromId, userToId] } },
         'roles blocked',
       ]);
-      members.restore();
+      members.mockRestore();
       await User.updateOne({ _id: userFromId }, { roles: ['user'] });
       await User.updateOne({ _id: userToId }, { roles: ['user', 'suspended'] });
       await deliverMessagePush(data);
@@ -822,10 +824,10 @@ describe('Job: message unread', function () {
       await deliverMessagePush(data);
       await User.deleteOne({ _id: userFromId });
       await deliverMessagePush(data);
-      sent.called.should.equal(false);
-      jobs.length.should.equal(0);
+      expect(sent).not.toHaveBeenCalled();
+      expect(jobs.length).toBe(0);
     } finally {
-      sinon.restore();
+      restoreMocks();
     }
   });
 
@@ -845,20 +847,20 @@ describe('Job: message unread', function () {
             messageUnreadJobHandler({}, function (err?: Error | null) {
               if (err) return done(err);
 
-              jobs.length.should.equal(1);
-              jobs[0].data.subject.should.equal(
+              expect(jobs.length).toBe(1);
+              expect(jobs[0].data.subject).toBe(
                 _userFrom.displayName + ' wrote you from Trustroots',
               );
-              jobs[0].data.to.address.should.equal(_userTo.email);
+              expect(jobs[0].data.to.address).toBe(_userTo.email);
               Message.find({})
                 .exec()
                 .then(function (messages) {
-                  required(
-                    required(messages[0]).notificationCount,
-                  ).should.equal(1);
-                  required(
-                    required(messages[1]).notificationCount,
-                  ).should.equal(1);
+                  expect(
+                    required(required(messages[0]).notificationCount),
+                  ).toBe(1);
+                  expect(
+                    required(required(messages[1]).notificationCount),
+                  ).toBe(1);
                   done();
                 })
                 .catch(function (err) {
@@ -877,11 +879,11 @@ describe('Job: message unread', function () {
 
   context('messages straddling the reminder cutoff', function () {
     beforeEach(function () {
-      sinon.useFakeTimers({ now: 1800000000000, toFake: ['Date'] });
+      vi.useFakeTimers({ now: 1800000000000, toFake: ['Date'] });
     });
 
     afterEach(function () {
-      sinon.restore();
+      restoreMocks();
     });
 
     function runJob(): Promise<void> {
@@ -901,23 +903,23 @@ describe('Job: message unread', function () {
       }).save();
 
       await runJob();
-      jobs.length.should.equal(0);
-      required(
-        (await Message.findById(message._id))?.notificationCount,
-      ).should.equal(0);
+      expect(jobs.length).toBe(0);
+      expect(
+        required((await Message.findById(message._id))?.notificationCount),
+      ).toBe(0);
 
-      sinon.clock.tick(5 * 60 * 1000);
+      vi.advanceTimersByTime(5 * 60 * 1000);
       await runJob();
-      jobs.length.should.equal(1);
+      expect(jobs.length).toBe(1);
       for (const id of [message._id, newer._id]) {
-        required((await Message.findById(id))?.notificationCount).should.equal(
+        expect(required((await Message.findById(id))?.notificationCount)).toBe(
           1,
         );
       }
 
-      sinon.clock.tick(5 * 60 * 1000);
+      vi.advanceTimersByTime(5 * 60 * 1000);
       await runJob();
-      jobs.length.should.equal(1);
+      expect(jobs.length).toBe(1);
     });
 
     it('also groups staggered follow-up reminders', async function () {
@@ -931,17 +933,17 @@ describe('Job: message unread', function () {
       }).save();
 
       await runJob();
-      jobs.length.should.equal(0);
-      sinon.clock.tick(2 * 60 * 1000);
+      expect(jobs.length).toBe(0);
+      vi.advanceTimersByTime(2 * 60 * 1000);
       await runJob();
-      jobs.length.should.equal(1);
+      expect(jobs.length).toBe(1);
       for (const id of [message._id, newer._id]) {
-        required((await Message.findById(id))?.notificationCount).should.equal(
+        expect(required((await Message.findById(id))?.notificationCount)).toBe(
           2,
         );
       }
       await runJob();
-      jobs.length.should.equal(1);
+      expect(jobs.length).toBe(1);
     });
 
     it('does not let read or already notified messages delay the first reminder', async function () {
@@ -953,10 +955,10 @@ describe('Job: message unread', function () {
       ]);
 
       await runJob();
-      jobs.length.should.equal(1);
-      required(
-        (await Message.findById(message._id))?.notificationCount,
-      ).should.equal(1);
+      expect(jobs.length).toBe(1);
+      expect(
+        required((await Message.findById(message._id))?.notificationCount),
+      ).toBe(1);
     });
 
     it('does not let fresh messages in another conversation delay a reminder', async function () {
@@ -970,8 +972,8 @@ describe('Job: message unread', function () {
       }).save();
 
       await runJob();
-      jobs.length.should.equal(1);
-      jobs[0].data.to.address.should.equal(_userTo.email);
+      expect(jobs.length).toBe(1);
+      expect(jobs[0].data.to.address).toBe(_userTo.email);
     });
   });
 
@@ -979,7 +981,7 @@ describe('Job: message unread', function () {
     beforeEach(function () {
       // Keep the system clock fixed. Only Date is faked so the job's
       // asynchronous queue can still finish.
-      sinon.useFakeTimers({
+      vi.useFakeTimers({
         now: 1500000000000,
         toFake: ['Date'],
       });
@@ -987,7 +989,7 @@ describe('Job: message unread', function () {
 
     // restore the original state
     afterEach(function () {
-      sinon.restore();
+      restoreMocks();
     });
 
     it('Remind user again after a specified time.', function (done) {
@@ -997,22 +999,22 @@ describe('Job: message unread', function () {
         .save()
         .then(function () {
           // wait for 10 minutes
-          sinon.clock.tick(milliseconds({ minutes: 10 }) + 1);
+          vi.advanceTimersByTime(milliseconds({ minutes: 10 }) + 1);
 
           messageUnreadJobHandler({}, function (err?: Error | null) {
             if (err) return done(err);
 
             // check that the first reminder is sent
-            jobs.length.should.equal(1);
+            expect(jobs.length).toBe(1);
 
             // wait for 24 hours
-            sinon.clock.tick(milliseconds({ hours: 23, minutes: 50 }));
+            vi.advanceTimersByTime(milliseconds({ hours: 23, minutes: 50 }));
 
             messageUnreadJobHandler({}, function (err?: Error | null) {
               if (err) return done(err);
 
               // check that the second reminder is sent
-              jobs.length.should.equal(2);
+              expect(jobs.length).toBe(2);
 
               return done();
             });
@@ -1035,7 +1037,7 @@ describe('Job: message unread', function () {
         .save()
         .then(function () {
           // wait a minute
-          sinon.clock.tick(milliseconds({ minutes: 1 }));
+          vi.advanceTimersByTime(milliseconds({ minutes: 1 }));
 
           // update: message is created at the current time
           message.created = new Date();
@@ -1043,22 +1045,24 @@ describe('Job: message unread', function () {
             .save()
             .then(function () {
               // wait for 10 minutes
-              sinon.clock.tick(milliseconds({ minutes: 10 }) + 1);
+              vi.advanceTimersByTime(milliseconds({ minutes: 10 }) + 1);
 
               messageUnreadJobHandler({}, function (err?: Error | null) {
                 if (err) return done(err);
 
                 // check that the first reminder is sent
-                jobs.length.should.equal(1);
+                expect(jobs.length).toBe(1);
 
                 // wait for 24 hours
-                sinon.clock.tick(milliseconds({ hours: 23, minutes: 50 }));
+                vi.advanceTimersByTime(
+                  milliseconds({ hours: 23, minutes: 50 }),
+                );
 
                 messageUnreadJobHandler({}, function (err?: Error | null) {
                   if (err) return done(err);
 
                   // check that the second reminder _is not_ sent
-                  jobs.length.should.equal(1);
+                  expect(jobs.length).toBe(1);
 
                   return done();
                 });
@@ -1086,7 +1090,7 @@ describe('Job: message unread', function () {
         .save()
         .then(function () {
           // wait a minute
-          sinon.clock.tick(milliseconds({ minutes: 1 }));
+          vi.advanceTimersByTime(milliseconds({ minutes: 1 }));
 
           // update: message is created at the current time
           message.created = new Date();
@@ -1094,22 +1098,24 @@ describe('Job: message unread', function () {
             .save()
             .then(function () {
               // wait for 10 minutes
-              sinon.clock.tick(milliseconds({ minutes: 10 }) + 1);
+              vi.advanceTimersByTime(milliseconds({ minutes: 10 }) + 1);
 
               messageUnreadJobHandler({}, function (err?: Error | null) {
                 if (err) return done(err);
 
                 // check that the first reminder is sent
-                jobs.length.should.equal(1);
+                expect(jobs.length).toBe(1);
 
                 // wait for 24 hours
-                sinon.clock.tick(milliseconds({ hours: 23, minutes: 50 }));
+                vi.advanceTimersByTime(
+                  milliseconds({ hours: 23, minutes: 50 }),
+                );
 
                 messageUnreadJobHandler({}, function (err?: Error | null) {
                   if (err) return done(err);
 
                   // check that the second reminder _is_ sent
-                  jobs.length.should.equal(2);
+                  expect(jobs.length).toBe(2);
 
                   return done();
                 });
@@ -1130,33 +1136,33 @@ describe('Job: message unread', function () {
         .save()
         .then(function () {
           // wait for 10 minutes
-          sinon.clock.tick(milliseconds({ minutes: 10 }) + 1);
+          vi.advanceTimersByTime(milliseconds({ minutes: 10 }) + 1);
 
           messageUnreadJobHandler({}, function (err?: Error | null) {
             if (err) return done(err);
 
             // check that the first reminder is sent
-            jobs.length.should.equal(1);
+            expect(jobs.length).toBe(1);
             // check the correctness of the content of the first reminder
-            jobs[0].data.subject.should.equal(
+            expect(jobs[0].data.subject).toBe(
               _userFrom.displayName + ' wrote you from Trustroots',
             );
-            jobs[0].data.to.address.should.equal(_userTo.email);
+            expect(jobs[0].data.to.address).toBe(_userTo.email);
 
             // wait for 24 hours
-            sinon.clock.tick(milliseconds({ hours: 23, minutes: 50 }));
+            vi.advanceTimersByTime(milliseconds({ hours: 23, minutes: 50 }));
 
             messageUnreadJobHandler({}, function (err?: Error | null) {
               if (err) return done(err);
 
               // check that the second reminder is sent
-              jobs.length.should.equal(2);
+              expect(jobs.length).toBe(2);
               // check the correctness of the content of the second reminder
-              jobs[1].data.subject.should.equal(
+              expect(jobs[1].data.subject).toBe(
                 _userFrom.displayName +
                   ' is still waiting for a reply on Trustroots',
               );
-              jobs[1].data.to.address.should.equal(_userTo.email);
+              expect(jobs[1].data.to.address).toBe(_userTo.email);
 
               return done();
             });
@@ -1172,14 +1178,14 @@ describe('Job: message unread', function () {
         .save()
         .then(function () {
           // wait for 24 hours
-          sinon.clock.tick(milliseconds({ hours: 24 }) + 1);
+          vi.advanceTimersByTime(milliseconds({ hours: 24 }) + 1);
 
           messageUnreadJobHandler({}, function (err?: Error | null) {
             if (err) return done(err);
 
             // check that the first reminder is sent
-            jobs.length.should.equal(1);
-            jobs[0].data.subject.should.equal(
+            expect(jobs.length).toBe(1);
+            expect(jobs[0].data.subject).toBe(
               _userFrom.displayName + ' wrote you from Trustroots',
             );
 
@@ -1196,22 +1202,22 @@ describe('Job: message unread', function () {
         .save()
         .then(function () {
           // wait for 10 minutes
-          sinon.clock.tick(milliseconds({ minutes: 10 }) + 1);
+          vi.advanceTimersByTime(milliseconds({ minutes: 10 }) + 1);
 
           messageUnreadJobHandler({}, function (err?: Error | null) {
             if (err) return done(err);
 
             // check that the first reminder is sent
-            jobs.length.should.equal(1);
+            expect(jobs.length).toBe(1);
 
             // wait for 14 days
-            sinon.clock.tick(milliseconds({ days: 14 }));
+            vi.advanceTimersByTime(milliseconds({ days: 14 }));
 
             messageUnreadJobHandler({}, function (err?: Error | null) {
               if (err) return done(err);
 
               // check that the second reminder is not sent
-              jobs.length.should.equal(1);
+              expect(jobs.length).toBe(1);
 
               return done();
             });
@@ -1223,7 +1229,7 @@ describe('Job: message unread', function () {
 
   describe('error handling branches', function () {
     afterEach(function () {
-      sinon.restore();
+      restoreMocks();
     });
 
     it('limits delivery to five workers and waits for every delivery before updating counts', async function () {
@@ -1234,17 +1240,16 @@ describe('Job: message unread', function () {
         ],
         notificationCount: 0,
       }));
-      const aggregate = sinon.stub(Message, 'aggregate').resolves([]);
-      aggregate.onFirstCall().resolves(notifications);
-      sinon.stub(User, 'find').returns({
+      const aggregate = stubMethod(Message, 'aggregate').mockResolvedValue([]);
+      aggregate.mockResolvedValueOnce(notifications);
+      stubMethod(User, 'find').mockReturnValue({
         exec: async () => [userFrom, userTo],
       } as unknown as ReturnType<typeof User.find>);
       let active = 0;
       let maximum = 0;
       let completed = 0;
-      sinon
-        .stub(emailService, 'sendMessagesUnread')
-        .callsFake((_, __, ___, callback) => {
+      stubMethod(emailService, 'sendMessagesUnread').mockImplementation(
+        (_, __, ___, callback) => {
           active++;
           maximum = Math.max(maximum, active);
           setImmediate(() => {
@@ -1254,26 +1259,29 @@ describe('Job: message unread', function () {
               completed === 1 ? new Error('Delivery failed') : undefined,
             );
           });
-        });
-      const update = sinon.stub(Message, 'updateMany').callsFake(() => {
-        completed.should.equal(12);
-        active.should.equal(0);
-        return Promise.resolve() as unknown as ReturnType<
-          typeof Message.updateMany
-        >;
-      });
+        },
+      );
+      const update = stubMethod(Message, 'updateMany').mockImplementation(
+        () => {
+          expect(completed).toBe(12);
+          expect(active).toBe(0);
+          return Promise.resolve() as unknown as ReturnType<
+            typeof Message.updateMany
+          >;
+        },
+      );
       await new Promise<void>((resolve, reject) => {
         messageUnreadJobHandler({}, err => (err ? reject(err) : resolve()));
       });
-      maximum.should.equal(5);
-      update.callCount.should.equal(1);
+      expect(maximum).toBe(5);
+      expect(update.mock.calls.length).toBe(1);
     });
 
     it('logs the first queue error and completes after multiple task failures', function (done) {
-      const queueLog = sinon.stub(winston.Logger.prototype, 'log');
+      const queueLog = stubMethod(winston.Logger.prototype, 'log');
       const missingRecipientId = new mongoose.Types.ObjectId();
 
-      sinon.stub(Message, 'aggregate').resolves([
+      stubMethod(Message, 'aggregate').mockResolvedValue([
         {
           _id: { userTo: missingRecipientId, userFrom: userFromId },
           messages: [
@@ -1289,8 +1297,8 @@ describe('Job: message unread', function () {
           notificationCount: 0,
         },
       ]);
-      const findUsers = sinon.stub(User, 'find');
-      findUsers.returns({
+      const findUsers = stubMethod(User, 'find');
+      findUsers.mockReturnValue({
         exec: () =>
           Promise.resolve([
             {
@@ -1309,15 +1317,15 @@ describe('Job: message unread', function () {
       } as unknown as ReturnType<typeof findUsers>);
       const emailFailure = new Error('email failed');
       emailFailure.name = 'EmailDeliveryError';
-      sinon
-        .stub(emailService, 'sendMessagesUnread')
-        .callsArgWith(3, emailFailure);
-      sinon.stub(Message, 'updateMany').resolves();
+      stubMethod(emailService, 'sendMessagesUnread').mockImplementation(
+        (...args) => args[3](emailFailure),
+      );
+      stubMethod(Message, 'updateMany').mockResolvedValue(undefined);
 
       unreadJob({}, function (err?: Error | null) {
         if (err) return done(err);
-        const queueErrorLog = queueLog
-          .getCalls()
+        const queueErrorLog = queueLog.mock.calls
+          .map(args => ({ args }))
           .find(
             call =>
               call.args[1] ===
@@ -1331,23 +1339,25 @@ describe('Job: message unread', function () {
         const loggedArgs = queueErrorLog.args as unknown as unknown[];
         const loggedError = (loggedArgs[2] as { error: { name: string } })
           .error;
-        loggedError.name.should.equal('Error');
+        expect(loggedError.name).toBe('Error');
         done();
       });
     });
 
     it('continues when notifications have no message ids', function (done) {
-      sinon.stub(emailService, 'sendMessagesUnread').callsArg(3);
+      stubMethod(emailService, 'sendMessagesUnread').mockImplementation(
+        (...args) => args[3](),
+      );
 
-      sinon.stub(Message, 'aggregate').resolves([
+      stubMethod(Message, 'aggregate').mockResolvedValue([
         {
           _id: { userTo: userToId, userFrom: userFromId },
           messages: [],
           notificationCount: 0,
         },
       ]);
-      const findUsers = sinon.stub(User, 'find');
-      findUsers.returns({
+      const findUsers = stubMethod(User, 'find');
+      findUsers.mockReturnValue({
         exec: () =>
           Promise.resolve([
             {
@@ -1364,7 +1374,7 @@ describe('Job: message unread', function () {
             },
           ]),
       } as unknown as ReturnType<typeof findUsers>);
-      sinon.stub(Message, 'updateMany').resolves();
+      stubMethod(Message, 'updateMany').mockResolvedValue(undefined);
 
       unreadJob({}, function (err?: Error | null) {
         if (err) return done(err);
@@ -1377,12 +1387,14 @@ describe('Job: message unread', function () {
       message
         .save()
         .then(function () {
-          sinon.stub(Message, 'updateMany').rejects(new Error('update failed'));
+          stubMethod(Message, 'updateMany').mockRejectedValue(
+            new Error('update failed'),
+          );
 
           messageUnreadJobHandler({}, function (err?: Error | null) {
             if (!err) throw new Error('Expected update error');
-            err.should.be.an.Error();
-            err.message.should.equal('update failed');
+            expect(err).toBeInstanceOf(Error);
+            expect(err.message).toBe('update failed');
             done();
           });
         })
@@ -1405,12 +1417,14 @@ describe('Job: message unread', function () {
         );
       });
     }
-    function logCalls(log: import('sinon').SinonStub, text: string) {
-      return log.getCalls().filter(call => call.args[1] === text);
+    function logCalls(log: Mock, text: string) {
+      return log.mock.calls
+        .map(args => ({ args }))
+        .filter(call => call.args[1] === text);
     }
 
     afterEach(function () {
-      sinon.restore();
+      restoreMocks();
     });
 
     it('puts the unread message text into the reminder', async function () {
@@ -1418,45 +1432,44 @@ describe('Job: message unread', function () {
       await ageMessage();
       await runJob();
 
-      jobs.length.should.equal(1);
-      (jobs[0].data as unknown as { text: string }).text.should.containEql(
+      expect(jobs.length).toBe(1);
+      expect((jobs[0].data as unknown as { text: string }).text).toContain(
         'Distinct reminder content',
       );
     });
 
     it('looks up only the members involved, with the fields the email needs', async function () {
-      const find = sinon.spy(User, 'find');
-      const log = sinon.stub(winston.Logger.prototype, 'log');
+      const find = vi.spyOn(User, 'find');
+      const log = stubMethod(winston.Logger.prototype, 'log');
       await ageMessage();
       await runJob();
 
-      find.calledOnce.should.equal(true);
-      const [filter, projection] = find.firstCall.args as unknown as [
+      expect(find).toHaveBeenCalledTimes(1);
+      const [filter, projection] = find.mock.calls[0] as unknown as [
         { _id: { $in: unknown[] } },
         string,
       ];
-      Object.keys(filter).should.deepEqual(['_id']);
-      filter._id.$in
-        .map(String)
-        .sort()
-        .should.deepEqual([String(userFromId), String(userToId)].sort());
-      projection.should.equal(
+      expect(Object.keys(filter)).toEqual(['_id']);
+      expect(filter._id.$in.map(String).sort()).toEqual(
+        [String(userFromId), String(userToId)].sort(),
+      );
+      expect(projection).toBe(
         'email displayName username roles messageEmailFrequency',
       );
-      logCalls(log, queueErrorMessage).length.should.equal(0);
+      expect(logCalls(log, queueErrorMessage).length).toBe(0);
     });
 
     it('does no work when nothing is old enough to remind about', async function () {
-      const find = sinon.spy(User, 'find');
-      const update = sinon.spy(Message, 'updateMany');
-      const log = sinon.stub(winston.Logger.prototype, 'log');
+      const find = vi.spyOn(User, 'find');
+      const update = vi.spyOn(Message, 'updateMany');
+      const log = stubMethod(winston.Logger.prototype, 'log');
       await ageMessage(9);
       await runJob();
 
-      find.called.should.equal(false);
-      update.called.should.equal(false);
-      log.called.should.equal(false);
-      jobs.length.should.equal(0);
+      expect(find).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+      expect(log).not.toHaveBeenCalled();
+      expect(jobs.length).toBe(0);
     });
 
     it('marks only the reminded messages as notified', async function () {
@@ -1470,23 +1483,22 @@ describe('Job: message unread', function () {
       }).save();
       await runJob();
 
-      required(
-        (await Message.findById(message._id))!.notificationCount,
-      ).should.equal(1);
-      required(
-        (await Message.findById(reply._id))!.notificationCount,
-      ).should.equal(0);
+      expect(
+        required((await Message.findById(message._id))!.notificationCount),
+      ).toBe(1);
+      expect(
+        required((await Message.findById(reply._id))!.notificationCount),
+      ).toBe(0);
     });
 
     it('honours a digest preference set after reminder selection', async function () {
       await ageMessage();
       const find = User.find.bind(User);
-      const selectedRecipients = sinon
-        .stub(User, 'find')
-        .callsFake((...args) => {
+      const selectedRecipients = stubMethod(User, 'find').mockImplementation(
+        (...args) => {
           const query = find(...args);
           const exec = query.exec.bind(query);
-          sinon.stub(query, 'exec').callsFake(async () => {
+          stubMethod(query, 'exec').mockImplementation(async () => {
             await User.updateOne(
               { _id: userToId },
               { $set: { messageEmailFrequency: 'daily' } },
@@ -1494,18 +1506,19 @@ describe('Job: message unread', function () {
             return exec();
           });
           return query;
-        });
+        },
+      );
 
       await runJob();
 
-      sinon.assert.calledOnce(selectedRecipients);
-      jobs.length.should.equal(0);
+      expect(selectedRecipients).toHaveBeenCalledTimes(1);
+      expect(jobs.length).toBe(0);
       const saved = await Message.findById(message._id).orFail().exec();
-      required(saved.notificationCount).should.equal(0);
+      expect(required(saved.notificationCount)).toBe(0);
     });
 
     it('bounds the email preview and marks the full conversation notified', async function () {
-      const aggregate = sinon.spy(Message, 'aggregate');
+      const aggregate = vi.spyOn(Message, 'aggregate');
       await ageMessage(60);
       const created = sub(new Date(), { minutes: 30 });
       await Message.create(
@@ -1517,15 +1530,15 @@ describe('Job: message unread', function () {
       );
       await runJob();
 
-      const pipeline = required(aggregate.lastCall.args[0]);
-      pipeline.should.containEql({
+      const pipeline = required(aggregate.mock.calls.at(-1)![0]);
+      expect(pipeline).toContainEqual({
         $match: {
           'recipient.messageEmailFrequency': {
             $nin: ['off', 'daily', 'weekly'],
           },
         },
       });
-      required(pipeline.at(-1)).should.deepEqual({
+      expect(required(pipeline.at(-1))).toEqual({
         $lookup: {
           from: Message.collection.name,
           let: {
@@ -1555,91 +1568,98 @@ describe('Job: message unread', function () {
           as: 'messages',
         },
       });
-      jobs.length.should.equal(1);
-      jobs[0].data.text.should.containEql('21 unread messages');
-      jobs[0].data.text.should.containEql('Recent preview 0');
-      jobs[0].data.text.should.not.containEql(_message.content);
-      (
+      expect(jobs.length).toBe(1);
+      expect(jobs[0].data.text).toContain('21 unread messages');
+      expect(jobs[0].data.text).toContain('Recent preview 0');
+      expect(jobs[0].data.text).not.toContain(_message.content);
+      expect(
         await Message.countDocuments({
           userTo: userToId,
           userFrom: userFromId,
           notificationCount: 1,
-        })
-      ).should.equal(21);
+        }),
+      ).toBe(21);
     });
 
     it('logs why a reminder was skipped for a removed member', async function () {
-      const log = sinon.stub(winston.Logger.prototype, 'log');
+      const log = stubMethod(winston.Logger.prototype, 'log');
       await ageMessage();
       await userFrom.deleteOne();
       await runJob();
 
-      jobs.length.should.equal(0);
+      expect(jobs.length).toBe(0);
       const [entry] = logCalls(log, queueErrorMessage);
       required(entry);
       // Log redaction keeps only the error name, so a TypeError here would mean
       // the missing member was not caught by the explicit lookup check.
-      (
-        entry.args[2] as unknown as { error: { name: string } }
-      ).error.name.should.equal('Error');
+      expect(
+        (entry.args[2] as unknown as { error: { name: string } }).error.name,
+      ).toBe('Error');
     });
 
     it('warns when a notification carries no message ids and updates nothing', async function () {
-      const log = sinon.stub(winston.Logger.prototype, 'log');
-      sinon.stub(emailService, 'sendMessagesUnread').callsArg(3);
-      sinon.stub(Message, 'aggregate').resolves([
+      const log = stubMethod(winston.Logger.prototype, 'log');
+      stubMethod(emailService, 'sendMessagesUnread').mockImplementation(
+        (...args) => args[3](),
+      );
+      stubMethod(Message, 'aggregate').mockResolvedValue([
         {
           _id: { userTo: userToId, userFrom: userFromId },
           messages: [],
           notificationCount: 0,
         },
       ]);
-      const update = sinon.stub(Message, 'updateMany').resolves();
+      const update = stubMethod(Message, 'updateMany').mockResolvedValue(
+        undefined,
+      );
       await runJob();
 
-      update.called.should.equal(false);
-      logCalls(
-        log,
-        'No messages to set notified. This probably should not happen. #hg38vs',
-      )[0].args[0].should.equal('warn');
+      expect(update).not.toHaveBeenCalled();
+      expect(
+        logCalls(
+          log,
+          'No messages to set notified. This probably should not happen. #hg38vs',
+        )[0].args[0],
+      ).toBe('warn');
     });
 
     it('logs a failure to mark messages as notified', async function () {
-      const log = sinon.stub(winston.Logger.prototype, 'log');
+      const log = stubMethod(winston.Logger.prototype, 'log');
       const failure = new Error('update failed');
       await ageMessage();
-      sinon.stub(Message, 'updateMany').rejects(failure);
+      stubMethod(Message, 'updateMany').mockRejectedValue(failure);
 
       await runJob().then(
         () => {
           throw new Error('Expected the job to fail');
         },
-        error => error.should.equal(failure),
+        error => expect(error).toBe(failure),
       );
 
       const [entry] = logCalls(
         log,
         'Error while marking messages as notified. #9ehvbn',
       );
-      required(entry).args[0].should.equal('error');
-      (entry.args[2] as object).should.have.property('error');
+      expect(required(entry).args[0]).toBe('error');
+      expect(entry.args[2] as object).toHaveProperty('error');
     });
 
     it('sends the first reminder after the shortest configured delay whatever the config order', async function () {
-      sinon
-        .stub(config.limits, 'unreadMessageReminders')
-        .value([{ hours: 24 }, { minutes: 10 }]);
+      overrideProperty(config.limits, 'unreadMessageReminders', [
+        { hours: 24 },
+        { minutes: 10 },
+      ]);
       await ageMessage();
       await runJob();
 
-      jobs.length.should.equal(1);
-      required(
-        (await Message.findById(message._id))!.notificationCount,
-      ).should.equal(1);
+      expect(jobs.length).toBe(1);
+      expect(
+        required((await Message.findById(message._id))!.notificationCount),
+      ).toBe(1);
     });
 
     it('still sends a further reminder for a message exactly at the too-late limit', async function () {
-      sinon.useFakeTimers({ now: 1500000000000, toFake: ['Date'] });
+      vi.useFakeTimers({ now: 1500000000000, toFake: ['Date'] });
       const tooOld = sub(
         new Date(),
         config.limits.unreadMessageRemindersTooLate,
@@ -1649,8 +1669,8 @@ describe('Job: message unread', function () {
       await message.save();
       await runJob();
 
-      jobs.length.should.equal(1);
-      jobs[0].data.subject.should.containEql('is still waiting for a reply');
+      expect(jobs.length).toBe(1);
+      expect(jobs[0].data.subject).toContain('is still waiting for a reply');
     });
 
     it('still queues the first email reminder after push delivery fails', async function () {
@@ -1663,16 +1683,16 @@ describe('Job: message unread', function () {
           'BNPRQG83KHuc4ZkSKlmSKQWC3PQm2YD-yOiPdjFbQyB8VM6ZZSLD2caRpXad6G_2qXqb_WUz7V2T7w1KqAXbslQ',
         auth: 'abcdefghijklmnopqrstuv',
       });
-      const sent = sinon
-        .stub(webPush, 'sendNotification')
-        .rejects(new Error('push down'));
+      const sent = stubMethod(webPush, 'sendNotification').mockRejectedValue(
+        new Error('push down'),
+      );
       await deliverMessagePush({ messageId: String(message._id) });
-      sent.calledOnce.should.equal(true);
+      expect(sent).toHaveBeenCalledTimes(1);
       await ageMessage();
       await runJob();
-      jobs.length.should.equal(1);
-      jobs[0].type.should.equal('send email');
-      sent.calledOnce.should.equal(true);
+      expect(jobs.length).toBe(1);
+      expect(jobs[0].type).toBe('send email');
+      expect(sent).toHaveBeenCalledTimes(1);
     });
   });
 

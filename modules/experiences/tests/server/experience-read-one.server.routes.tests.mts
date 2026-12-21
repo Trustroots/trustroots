@@ -1,3 +1,5 @@
+import { expect, vi } from 'vitest';
+import { restoreMocks } from '../../../../testutils/server/mocks.mts';
 import type {
   TestAgent,
   TestExpressApp,
@@ -5,8 +7,6 @@ import type {
 } from '../../../../testutils/server/model-contracts.mts';
 import mongoose from 'mongoose';
 import request from 'supertest';
-import should from 'should';
-import sinon from 'sinon';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import userProfile from './../../../users/server/controllers/users.profile.server.controller.mts';
 import { pick } from '../../../users/server/lib/pick.server.mts';
@@ -34,14 +34,14 @@ describe('Read a single experience by experience id', () => {
   let users: UserDocument[];
   let experiences: Awaited<ReturnType<typeof utils.saveExperiences>>;
   beforeEach(() => {
-    sinon.useFakeTimers({
+    vi.useFakeTimers({
       // MongoDB uses real time to expire authentication sessions.
       now: Date.now(),
       toFake: ['Date'],
     });
   });
   afterEach(() => {
-    sinon.restore();
+    restoreMocks();
   });
   beforeEach(async () => {
     users = await utils.saveUsersWithCachedPasswords(_users);
@@ -119,7 +119,7 @@ describe('Read a single experience by experience id', () => {
         ...pick(users[2], userFields),
         _id: users[2]._id.toString(),
       };
-      should(body).eql({
+      expect(body).toEqual({
         public: true,
         userFrom: userFromExp,
         userTo: userToExp,
@@ -142,14 +142,14 @@ describe('Read a single experience by experience id', () => {
           },
         },
       });
-      should(body.userFrom).not.have.property('avatarVersion');
-      should(body.userTo).not.have.property('avatarVersion');
+      expect(body.userFrom).not.toHaveProperty('avatarVersion');
+      expect(body.userTo).not.toHaveProperty('avatarVersion');
     });
     it('[private experiences not from self] 404', async () => {
       const { body } = await agent
         .get(`/api/experiences/${experiences[5]._id}`)
         .expect(404);
-      should(body).eql({
+      expect(body).toEqual({
         message: 'Not found.',
         details: {
           experience: 'not found',
@@ -160,7 +160,7 @@ describe('Read a single experience by experience id', () => {
       const { body } = await agent
         .get(`/api/experiences/${'a'.repeat(24)}`)
         .expect(404);
-      should(body).eql({
+      expect(body).toEqual({
         message: 'Not found.',
         details: {
           experience: 'not found',
@@ -169,7 +169,7 @@ describe('Read a single experience by experience id', () => {
     });
     it('[invalid experienceId] 400', async () => {
       const { body } = await agent.get('/api/experiences/foo').expect(400);
-      should(body).eql({
+      expect(body).toEqual({
         message: 'Bad request.',
         details: {
           experienceId: 'invalid',

@@ -1,9 +1,9 @@
+import { expect, vi } from 'vitest';
 import { Agenda, Job as AgendaJob } from 'agenda';
 import { MongoBackend } from '@agendajs/mongo-backend';
 import express from 'express';
 import supertest from 'supertest';
 import { createExpressMiddleware } from 'agendash';
-import sinon from 'sinon';
 import {
   MongoClient,
   type Collection,
@@ -12,7 +12,6 @@ import {
 import config from './../../../../config/config.mts';
 import worker from './../../../../config/lib/worker.mts';
 import { shutdownDashboard } from './../../../../config/lib/dashboard.mts';
-import 'should';
 import assert from 'node:assert/strict';
 import { deploymentNotificationJob } from '../../../../config/lib/deployment-notifications.mts';
 import { agendaLockLifetime } from '../../../../config/lib/agenda-lock.mts';
@@ -128,17 +127,17 @@ describe('Agenda integration tests', function () {
 
     const jobs = await findJobs(recurringJobName);
 
-    jobs.length.should.equal(1);
-    jobs[0].type!.should.equal('single');
-    (jobs[0].repeatInterval ?? '').should.equal('5 minutes');
-    persistedDate(jobs[0].nextRunAt).should.be.instanceof(Date);
+    expect(jobs.length).toBe(1);
+    expect(jobs[0].type!).toBe('single');
+    expect(jobs[0].repeatInterval ?? '').toBe('5 minutes');
+    expect(persistedDate(jobs[0].nextRunAt)).toBeInstanceOf(Date);
     // Regression for #2420: must not land hours/days in the past.
-    persistedDate(jobs[0].nextRunAt)
-      .getTime()
-      .should.be.above(beforeSchedule - acceptablePastSkewMs);
-    persistedDate(jobs[0].nextRunAt)
-      .getTime()
-      .should.be.below(Date.now() + 1000);
+    expect(persistedDate(jobs[0].nextRunAt).getTime()).toBeGreaterThan(
+      beforeSchedule - acceptablePastSkewMs,
+    );
+    expect(persistedDate(jobs[0].nextRunAt).getTime()).toBeLessThan(
+      Date.now() + 1000,
+    );
   });
 
   it('preserves a future nextRunAt when every() is repeated', async function () {
@@ -161,14 +160,18 @@ describe('Agenda integration tests', function () {
 
     const jobs = await findJobs(preserveJobName);
 
-    jobs.length.should.equal(1);
-    persistedDate(jobs[0].nextRunAt).should.be.instanceof(Date);
+    expect(jobs.length).toBe(1);
+    expect(persistedDate(jobs[0].nextRunAt)).toBeInstanceOf(Date);
     // Worker restarts call every() again; Agenda must not rewrite a healthy
     // future schedule into the past (#2415 / #2420).
-    persistedDate(jobs[0].nextRunAt).getTime().should.be.above(Date.now());
-    Math.abs(
-      persistedDate(jobs[0].nextRunAt).getTime() - futureNextRunAt.getTime(),
-    ).should.be.below(1000);
+    expect(persistedDate(jobs[0].nextRunAt).getTime()).toBeGreaterThan(
+      Date.now(),
+    );
+    expect(
+      Math.abs(
+        persistedDate(jobs[0].nextRunAt).getTime() - futureNextRunAt.getTime(),
+      ),
+    ).toBeLessThan(1000);
   });
 
   it('preserves production-shaped recurring job schedules across every()', async function () {
@@ -201,32 +204,36 @@ describe('Agenda integration tests', function () {
 
     const jobs = await findJobs(productionShapedJobName);
 
-    jobs.length.should.equal(1);
-    (jobs[0].repeatInterval ?? '').should.equal('5 minutes');
-    persistedDate(jobs[0].nextRunAt).getTime().should.be.above(Date.now());
-    Math.abs(
-      persistedDate(jobs[0].nextRunAt).getTime() - nextRunAt.getTime(),
-    ).should.be.below(1000);
-    persistedDate(jobs[0].lastRunAt)
-      .getTime()
-      .should.equal(lastRunAt.getTime());
-    persistedDate(jobs[0].lastFinishedAt)
-      .getTime()
-      .should.equal(lastFinishedAt.getTime());
+    expect(jobs.length).toBe(1);
+    expect(jobs[0].repeatInterval ?? '').toBe('5 minutes');
+    expect(persistedDate(jobs[0].nextRunAt).getTime()).toBeGreaterThan(
+      Date.now(),
+    );
+    expect(
+      Math.abs(
+        persistedDate(jobs[0].nextRunAt).getTime() - nextRunAt.getTime(),
+      ),
+    ).toBeLessThan(1000);
+    expect(persistedDate(jobs[0].lastRunAt).getTime()).toBe(
+      lastRunAt.getTime(),
+    );
+    expect(persistedDate(jobs[0].lastFinishedAt).getTime()).toBe(
+      lastFinishedAt.getTime(),
+    );
     const {
       jobs: [persisted],
     } = await agenda.queryJobs({ name: productionShapedJobName });
     await new AgendaJob(agenda, persisted).save();
     const [savedAgain] = await findJobs(productionShapedJobName);
-    persistedDate(savedAgain.lastRunAt)
-      .getTime()
-      .should.equal(lastRunAt.getTime());
-    persistedDate(savedAgain.lastFinishedAt)
-      .getTime()
-      .should.equal(lastFinishedAt.getTime());
-    persistedDate(savedAgain.lockedAt)
-      .getTime()
-      .should.equal(lockedAt.getTime());
+    expect(persistedDate(savedAgain.lastRunAt).getTime()).toBe(
+      lastRunAt.getTime(),
+    );
+    expect(persistedDate(savedAgain.lastFinishedAt).getTime()).toBe(
+      lastFinishedAt.getTime(),
+    );
+    expect(persistedDate(savedAgain.lockedAt).getTime()).toBe(
+      lockedAt.getTime(),
+    );
   });
 
   it('preserves a recurring schedule when a new Agenda instance registers it', async function () {
@@ -254,10 +261,10 @@ describe('Agenda integration tests', function () {
       const jobs = await jobsCollection
         .find({ name: restartedJobName })
         .toArray();
-      jobs.length.should.equal(1);
-      persistedDate(jobs[0].nextRunAt)
-        .getTime()
-        .should.equal(nextRunAt.getTime());
+      expect(jobs.length).toBe(1);
+      expect(persistedDate(jobs[0].nextRunAt).getTime()).toBe(
+        nextRunAt.getTime(),
+      );
     } finally {
       await restartedAgenda.stop();
       await restartedBackend.disconnect();
@@ -284,10 +291,10 @@ describe('Agenda integration tests', function () {
 
     const persisted = await jobsCollection.findOne({ name: retryJobName });
     if (!persisted) throw new Error('Expected the failed retry job to persist');
-    persisted.failCount!.should.equal(1);
-    persistedDate(persisted.nextRunAt)
-      .getTime()
-      .should.be.above(Date.now() + retryDelaySeconds * 1000 - 1000);
+    expect(persisted.failCount!).toBe(1);
+    expect(persistedDate(persisted.nextRunAt).getTime()).toBeGreaterThan(
+      Date.now() + retryDelaySeconds * 1000 - 1000,
+    );
   });
 
   it('persists temporary SMTP retries and exposes exhausted delivery attempts', async function () {
@@ -399,7 +406,7 @@ describe('Agenda integration tests', function () {
     app.use('/', createExpressMiddleware(agenda));
 
     const response = await supertest(app).get('/api').expect(200);
-    Array.isArray(response.body.jobs).should.equal(true);
+    expect(Array.isArray(response.body.jobs)).toBe(true);
   });
 
   it('disconnects the standalone dashboard MongoDB connection when not started', async function () {
@@ -409,11 +416,11 @@ describe('Agenda integration tests', function () {
     });
     const dashboardAgenda = new Agenda({ backend });
     await dashboardAgenda.ready;
-    const disconnect = sinon.spy(backend, 'disconnect');
+    const disconnect = vi.spyOn(backend, 'disconnect');
 
     await shutdownDashboard(dashboardAgenda, backend);
 
-    disconnect.calledOnce.should.equal(true);
+    expect(disconnect).toHaveBeenCalledTimes(1);
   });
 
   it('persists and executes an immediate job', async function () {
@@ -432,7 +439,7 @@ describe('Agenda integration tests', function () {
     agenda.define(immediateJobName, function (job: import('agenda').Job) {
       if (!job.attrs.data)
         throw new Error('Expected the scheduled job payload');
-      job.attrs.data.should.deepEqual(payload);
+      expect(job.attrs.data).toEqual(payload);
     });
 
     await agenda.start();
@@ -444,8 +451,8 @@ describe('Agenda integration tests', function () {
       .find({ name: immediateJobName })
       .toArray();
 
-    jobs.length.should.equal(1);
-    persistedDate(jobs[0].lastFinishedAt).should.be.instanceof(Date);
+    expect(jobs.length).toBe(1);
+    expect(persistedDate(jobs[0].lastFinishedAt)).toBeInstanceOf(Date);
   });
 
   it('unlocks only unfinished jobs after a worker restart', async function () {
@@ -506,37 +513,37 @@ describe('Agenda integration tests', function () {
       if (!unfinished || !finished || !scheduled || !activeFirstRun) {
         throw new Error('Expected all persisted scheduling fixtures');
       }
-      unfinished.should.not.have.property('lockedAt');
-      unfinished.should.not.have.property('lastModifiedBy');
-      unfinished.should.not.have.property('lastRunAt');
-      persistedDate(persistedDate(unfinished.nextRunAt)).should.be.instanceof(
+      expect(unfinished).not.toHaveProperty('lockedAt');
+      expect(unfinished).not.toHaveProperty('lastModifiedBy');
+      expect(unfinished).not.toHaveProperty('lastRunAt');
+      expect(persistedDate(persistedDate(unfinished.nextRunAt))).toBeInstanceOf(
         Date,
       );
-      persistedDate(persistedDate(unfinished.nextRunAt))
-        .getTime()
-        .should.be.above(lockedAt.getTime());
+      expect(
+        persistedDate(persistedDate(unfinished.nextRunAt)).getTime(),
+      ).toBeGreaterThan(lockedAt.getTime());
 
-      persistedDate(finished.lockedAt)
-        .getTime()
-        .should.equal(lockedAt.getTime());
-      persistedDate(finished.nextRunAt)
-        .getTime()
-        .should.equal(futureRun.getTime());
-      scheduled.should.have.property('lockedAt', null);
-      persistedDate(scheduled.nextRunAt)
-        .getTime()
-        .should.equal(futureRun.getTime());
-      persistedDate(activeFirstRun.lockedAt)
-        .getTime()
-        .should.equal(activeLockedAt.getTime());
-      activeFirstRun.should.have.property('lastModifiedBy', 'another-worker');
-      persistedDate(activeFirstRun.lastRunAt)
-        .getTime()
-        .should.equal(activeLockedAt.getTime());
-      activeFirstRun.should.have.property('lastFinishedAt', null);
-      persistedDate(activeFirstRun.nextRunAt)
-        .getTime()
-        .should.equal(activeFutureRun.getTime());
+      expect(persistedDate(finished.lockedAt).getTime()).toBe(
+        lockedAt.getTime(),
+      );
+      expect(persistedDate(finished.nextRunAt).getTime()).toBe(
+        futureRun.getTime(),
+      );
+      expect(scheduled).toHaveProperty('lockedAt', null);
+      expect(persistedDate(scheduled.nextRunAt).getTime()).toBe(
+        futureRun.getTime(),
+      );
+      expect(persistedDate(activeFirstRun.lockedAt).getTime()).toBe(
+        activeLockedAt.getTime(),
+      );
+      expect(activeFirstRun).toHaveProperty('lastModifiedBy', 'another-worker');
+      expect(persistedDate(activeFirstRun.lastRunAt).getTime()).toBe(
+        activeLockedAt.getTime(),
+      );
+      expect(activeFirstRun).toHaveProperty('lastFinishedAt', null);
+      expect(persistedDate(activeFirstRun.nextRunAt).getTime()).toBe(
+        activeFutureRun.getTime(),
+      );
     } finally {
       await jobs.deleteMany({ name: { $regex: `^${marker}-` } });
     }

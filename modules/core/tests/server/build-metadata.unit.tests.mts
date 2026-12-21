@@ -1,6 +1,6 @@
+import { vi } from 'vitest';
 import assert from 'assert';
 import proxyquire from './../../../../testutils/server/mock-module.mts';
-import sinon from 'sinon';
 import buildMetadata from './../../../../config/lib/build-metadata.mts';
 
 type BuildMetadataValue =
@@ -95,7 +95,7 @@ describe('Build metadata helper', () => {
     process.env.TRUSTROOTS_BUILD_COMMIT =
       '7a1d63965692fdb3361d3fd9ad1a6a17fb391b92';
     process.env.TRUSTROOTS_BUILD_COMMITTED_AT = '2026-06-21T19:06:12+01:00';
-    const execFile = sinon.spy();
+    const execFile = vi.fn();
     const { default: environmentBuildMetadata } = await proxyquire<{
       default: BuildMetadataService;
     }>(
@@ -110,7 +110,7 @@ describe('Build metadata helper', () => {
         (metadata: BuildMetadataValue | false) => {
           assert.ok(metadata);
           assert.strictEqual(metadata.shortCommit, '7a1d639');
-          assert.strictEqual(execFile.called, false);
+          assert.strictEqual(execFile.mock.calls.length > 0, false);
           resolve();
         },
       ),

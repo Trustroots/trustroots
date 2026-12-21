@@ -1,20 +1,21 @@
+import { expect, vi } from 'vitest';
+import {
+  stubMethod,
+  restoreMocks,
+  overrideProperty,
+} from '../../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
-import should from 'should';
 import config from './../../../../../config/config.mts';
 import mongoose from 'mongoose';
 import winston from 'winston';
 import emailService from './../../../../core/server/services/email.server.service.mts';
 import job from './../../../server/jobs/user-finish-signup.server.job.mts';
-import sinon from 'sinon';
 
-function callArgument(
-  stub: ReturnType<typeof sinon.stub>,
-  index: number,
-): unknown {
-  const call = stub.firstCall;
-  if (!call || index >= call.args.length)
+function callArgument(stub: import('vitest').Mock, index: number): unknown {
+  const call = stub.mock.calls[0];
+  if (!call || index >= call.length)
     throw new Error('Expected a recorded call argument');
-  return (call.args as unknown[])[index];
+  return call[index];
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -35,29 +36,31 @@ function claimResult(matchedCount: number) {
 
 describe('Job: user finish signup direct unit tests', function () {
   afterEach(function () {
-    sinon.restore();
+    restoreMocks();
   });
 
   function loadJob(overrides: { limits: Record<string, number> }) {
     const query = {
-      select: sinon.stub(),
-      limit: sinon.stub(),
-      exec: sinon.stub(),
+      select: vi.fn(),
+      limit: vi.fn(),
+      exec: vi.fn(),
     };
-    query.select.returns(query);
-    query.limit.returns(query);
+    query.select.mockReturnValue(query);
+    query.limit.mockReturnValue(query);
 
     const User = mongoose.model('User');
-    const findUsers = sinon.stub(User, 'find');
-    const claimUser = sinon.stub(User, 'updateOne').resolves(claimResult(1));
+    const findUsers = stubMethod(User, 'find');
+    const claimUser = stubMethod(User, 'updateOne').mockResolvedValue(
+      claimResult(1),
+    );
     // The production query is replaced by this intentionally partial fake chain.
-    findUsers.returns(query as unknown as ReturnType<typeof User.find>);
-    const sendSignupEmailReminder = sinon.stub(
+    findUsers.mockReturnValue(query as unknown as ReturnType<typeof User.find>);
+    const sendSignupEmailReminder = stubMethod(
       emailService,
       'sendSignupEmailReminder',
     );
-    sinon.stub(config, 'limits').value(overrides.limits);
-    const log = sinon.stub(winston.Logger.prototype, 'log');
+    overrideProperty(config, 'limits', overrides.limits);
+    const log = stubMethod(winston.Logger.prototype, 'log');
 
     return {
       findUsers,
@@ -73,48 +76,45 @@ describe('Job: user finish signup direct unit tests', function () {
     const { findUsers, job, query, sendSignupEmailReminder } = loadJob({
       limits: {},
     });
-    query.exec.resolves([]);
+    query.exec.mockResolvedValue([]);
 
     job(
       { attrs: { _id: { toString: () => 'job-id' } } },
       function (err?: Error | null) {
         try {
-          should.not.exist(err);
-          sinon.assert.calledOnce(findUsers);
-          record(record(callArgument(findUsers, 0)).roles).should.eql({
+          expect(err).not.to.exist;
+          expect(findUsers).toHaveBeenCalledTimes(1);
+          expect(record(record(callArgument(findUsers, 0)).roles)).toEqual({
             $nin: ['suspended', 'shadowban'],
           });
-          sinon.assert.match(
-            record(callArgument(findUsers, 0)).$and,
-            sinon.match([
-              {
-                $or: [
-                  { publicReminderCount: { $lt: 3 } },
-                  { publicReminderCount: { $exists: false } },
-                ],
-              },
-              {
-                $or: [
-                  { publicReminderSent: { $lt: sinon.match.date } },
-                  { publicReminderSent: { $exists: false } },
-                ],
-              },
-              {
-                $or: [
-                  { publicReminderAttempts: { $lt: 3 } },
-                  { publicReminderAttempts: { $exists: false } },
-                ],
-              },
-              {
-                $or: [
-                  { publicReminderAttemptedAt: { $lt: sinon.match.date } },
-                  { publicReminderAttemptedAt: { $exists: false } },
-                ],
-              },
-            ]),
-          );
-          sinon.assert.calledOnceWithExactly(query.limit, 50);
-          sinon.assert.notCalled(sendSignupEmailReminder);
+          expect(record(callArgument(findUsers, 0)).$and).toEqual([
+            {
+              $or: [
+                { publicReminderCount: { $lt: 3 } },
+                { publicReminderCount: { $exists: false } },
+              ],
+            },
+            {
+              $or: [
+                { publicReminderSent: { $lt: expect.any(Date) } },
+                { publicReminderSent: { $exists: false } },
+              ],
+            },
+            {
+              $or: [
+                { publicReminderAttempts: { $lt: 3 } },
+                { publicReminderAttempts: { $exists: false } },
+              ],
+            },
+            {
+              $or: [
+                { publicReminderAttemptedAt: { $lt: expect.any(Date) } },
+                { publicReminderAttemptedAt: { $exists: false } },
+              ],
+            },
+          ]);
+          expect(query.limit).toHaveBeenCalledExactlyOnceWith(50);
+          expect(sendSignupEmailReminder).not.toHaveBeenCalled();
           done();
         } catch (error) {
           done(error);
@@ -126,13 +126,13 @@ describe('Job: user finish signup direct unit tests', function () {
   it('logs a failed run with its job id', function (done) {
     const { job, log, query } = loadJob({ limits: {} });
     const error = new Error('lookup failed');
-    query.exec.rejects(error);
+    query.exec.mockRejectedValue(error);
 
     job({ attrs: { _id: { toString: () => 'job-id' } } }, function (err) {
       try {
-        should(err).equal(error);
-        sinon.assert.calledOnce(log);
-        (log.firstCall.args as unknown[]).should.eql([
+        expect(err).toBe(error);
+        expect(log).toHaveBeenCalledTimes(1);
+        expect(log.mock.calls[0] as unknown[]).toEqual([
           'error',
           'Failure in finish signup reminder background job.',
           { error: { name: 'Error' }, jobId: 'job-id' },
@@ -148,17 +148,17 @@ describe('Job: user finish signup direct unit tests', function () {
     const { claimUser, job, query, sendSignupEmailReminder } = loadJob({
       limits: {},
     });
-    query.exec.resolves([
+    query.exec.mockResolvedValue([
       { _id: 'user-id', emailTemporary: 'pending@example.test' },
     ]);
-    claimUser.resolves(claimResult(0));
+    claimUser.mockResolvedValue(claimResult(0));
 
     await new Promise<void>((resolve, reject) =>
       job({ attrs: {} }, err => (err ? reject(err) : resolve())),
     );
 
-    sinon.assert.calledOnce(claimUser);
-    sinon.assert.notCalled(sendSignupEmailReminder);
+    expect(claimUser).toHaveBeenCalledTimes(1);
+    expect(sendSignupEmailReminder).not.toHaveBeenCalled();
   });
 
   it('queues a candidate token and leaves the current token on the member', async function () {
@@ -174,23 +174,23 @@ describe('Job: user finish signup direct unit tests', function () {
           maxSignupReminders: 1,
         },
       });
-    query.exec.resolves([user]);
-    sendSignupEmailReminder.callsArgWith(1, null);
+    query.exec.mockResolvedValue([user]);
+    sendSignupEmailReminder.mockImplementation((...args) => args[1](null));
 
     await new Promise<void>((resolve, reject) =>
       job({ attrs: {} }, err => (err ? reject(err) : resolve())),
     );
 
-    sinon.assert.calledOnceWithExactly(query.limit, 2);
-    sinon.assert.calledOnce(sendSignupEmailReminder);
+    expect(query.limit).toHaveBeenCalledExactlyOnceWith(2);
+    expect(sendSignupEmailReminder).toHaveBeenCalledTimes(1);
     const mailUser = record(callArgument(sendSignupEmailReminder, 0));
     const signupReminder = record(callArgument(sendSignupEmailReminder, 2));
-    should(mailUser.emailToken).match(/^sha256:[a-f0-9]{64}$/);
-    should(signupReminder.emailToken).equal(mailUser.emailToken);
-    should(signupReminder.previousToken).equal('previous-token');
-    should(signupReminder.userId).equal('user-id');
-    should(signupReminder.reminderNumber).equal(1);
-    sinon.assert.calledOnce(claimUser);
+    expect(mailUser.emailToken).toMatch(/^sha256:[a-f0-9]{64}$/);
+    expect(signupReminder.emailToken).toBe(mailUser.emailToken);
+    expect(signupReminder.previousToken).toBe('previous-token');
+    expect(signupReminder.userId).toBe('user-id');
+    expect(signupReminder.reminderNumber).toBe(1);
+    expect(claimUser).toHaveBeenCalledTimes(1);
     assert.deepEqual(callArgument(claimUser, 0), {
       ...record(callArgument(findUsers, 0)),
       _id: user._id,
@@ -200,7 +200,7 @@ describe('Job: user finish signup direct unit tests', function () {
       $inc: { publicReminderAttempts: 1 },
       $set: { publicReminderAttemptedAt: signupReminder.attemptedAt },
     });
-    user.emailToken.should.equal('previous-token');
-    sinon.assert.notCalled(log);
+    expect(user.emailToken).toBe('previous-token');
+    expect(log).not.toHaveBeenCalled();
   });
 });

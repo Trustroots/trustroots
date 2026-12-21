@@ -1,5 +1,5 @@
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
-import should from 'should';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import { findPairRecords } from '../../server/services/admin-pair-records.server.service.mts';
 type MessageRecord =
@@ -51,18 +51,16 @@ describe('Admin pair records service', () => {
       second._id,
     ).exec()) as unknown as PopulatedMessage[];
 
-    records
-      .map(record => record.content)
-      .should.deepEqual(['earlier', 'later']);
+    expect(records.map(record => record.content)).toEqual(['earlier', 'later']);
     const [earlier, later] = records;
-    should(earlier.userFrom.username).equal(first.username);
-    should(earlier.userFrom.displayName).equal(first.displayName);
-    should(earlier.userTo.username).equal(second.username);
-    should(earlier.userTo.displayName).equal(second.displayName);
-    should(later.userFrom.username).equal(second.username);
-    should(later.userTo.username).equal(first.username);
+    expect(earlier.userFrom.username).toBe(first.username);
+    expect(earlier.userFrom.displayName).toBe(first.displayName);
+    expect(earlier.userTo.username).toBe(second.username);
+    expect(earlier.userTo.displayName).toBe(second.displayName);
+    expect(later.userFrom.username).toBe(second.username);
+    expect(later.userTo.username).toBe(first.username);
     // Only the public name fields are loaded.
-    should(earlier.userFrom.email).be.undefined();
-    should(earlier.userTo.email).be.undefined();
+    expect(earlier.userFrom.email).toBeUndefined();
+    expect(earlier.userTo.email).toBeUndefined();
   });
 });

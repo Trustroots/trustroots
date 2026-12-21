@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose, { type HydratedDocument } from 'mongoose';
 import express from './../../../../config/lib/express.mts';
@@ -209,8 +209,8 @@ describe('User block - user', function () {
       .then(resp => {
         const response = requireResponse(resp).body as ApiProfile;
         log('info', `bob sees ${response.displayName}`);
-        should(response).have.property('displayName');
-        should(response.displayName).equal('Alice Doe');
+        expect(response).toHaveProperty('displayName');
+        expect(response.displayName).toBe('Alice Doe');
         return done();
       });
   });
@@ -238,7 +238,9 @@ describe('User block - user', function () {
               username: bob.credentials.username,
             };
             log('info', `alice blocked: ${JSON.stringify(bobUsername)}`);
-            should(blocked).matchAny(bobUsername);
+            expect(blocked).toContainEqual(
+              expect.objectContaining(bobUsername),
+            );
             return done();
           });
       });
@@ -277,7 +279,9 @@ describe('User block - user', function () {
       .then(() => searchUser('Alice'))
       .then(resultUsers => {
         /** not blocked yet. should appear in search */
-        should(resultUsers).matchAny(aliceUsername);
+        expect(resultUsers).toContainEqual(
+          expect.objectContaining(aliceUsername),
+        );
       })
       .then(() => login(alice.credentials))
       .catch(checkError('alice login', done))
@@ -289,7 +293,9 @@ describe('User block - user', function () {
       .catch(checkError('bob search Alice', done))
       .then(resultUsers => {
         /** blocked. should not appear in search */
-        should(resultUsers).not.matchAny(aliceUsername);
+        expect(resultUsers).not.toContainEqual(
+          expect.objectContaining(aliceUsername),
+        );
         done();
       })
       .catch(checkError('uncatched error', done));
@@ -302,7 +308,9 @@ describe('User block - user', function () {
       .catch(checkError('alice login', done))
       .then(() => searchUser('Bob'))
       .then(resultUsers => {
-        should(resultUsers).matchAny(bobUsername);
+        expect(resultUsers).toContainEqual(
+          expect.objectContaining(bobUsername),
+        );
       })
       .catch(checkError('alice can see bob', done))
       .then(() => block(bob.credentials.username))
@@ -310,7 +318,9 @@ describe('User block - user', function () {
       .then(() => searchUser('Bob'))
       .catch(checkError('search bob', done))
       .then(resultUsers => {
-        should(resultUsers).not.matchAny(bobUsername);
+        expect(resultUsers).not.toContainEqual(
+          expect.objectContaining(bobUsername),
+        );
         done();
       })
       .catch(checkError('uncatched error - improve the test', done));

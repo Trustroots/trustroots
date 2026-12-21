@@ -1,3 +1,4 @@
+import { expect } from 'vitest';
 import type {
   ExperienceModel,
   ExperienceRecord,
@@ -8,7 +9,6 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import express from '../../../../config/lib/express.mts';
-import 'should';
 const Experience = mongoose.model<ExperienceRecord, ExperienceModel>(
   'Experience',
 );
@@ -42,7 +42,7 @@ describe('Experience reply recipient access', () => {
   it('allows the blocked recipient to reply while the author profile stays hidden', async () => {
     await agent.get(`/api/users/${users[0].username}`).expect(404);
     const { body } = await agent.get(path()).expect(200);
-    body.should.deepEqual({
+    expect(body).toEqual({
       _id: users[0]._id.toString(),
       username: users[0].username,
       displayName: users[0].displayName,
@@ -71,10 +71,10 @@ describe('Experience reply recipient access', () => {
       .get('/api/my-experience')
       .query({ userWith: users[1]._id.toString() })
       .expect(200);
-    pair.body.response.feedbackPublic.should.equal(
+    expect(pair.body.response.feedbackPublic).toBe(
       'A different account of our meeting.',
     );
-    users[0].blocked!.map(String).should.containEql(users[1]._id.toString());
+    expect(users[0].blocked!.map(String)).toContain(users[1]._id.toString());
   });
 
   it('returns the viewer’s Experience without the reciprocal Experience', async () => {
@@ -87,14 +87,14 @@ describe('Experience reply recipient access', () => {
       feedbackPublic: 'My account.',
     });
     const { body } = await agent.get(path()).expect(200);
-    body.ownExperience.feedbackPublic.should.equal('My account.');
-    (body.ownExperience.response === null).should.equal(true);
+    expect(body.ownExperience.feedbackPublic).toBe('My account.');
+    expect(body.ownExperience.response === null).toBe(true);
     await Experience.updateMany(
       { userFrom: users[1]._id },
       { $set: { removedAt: new Date() } },
     );
     const afterRemoval = await agent.get(path()).expect(200);
-    (afterRemoval.body.ownExperience === undefined).should.equal(true);
+    expect(afterRemoval.body.ownExperience === undefined).toBe(true);
   });
 
   it('does not grant access to an unrelated member', async () => {
@@ -116,10 +116,10 @@ describe('Experience reply recipient access', () => {
       })
       .expect(201);
     const { body } = await agent.get(path()).expect(200);
-    body.ownExperience.feedbackPublic.should.equal(
+    expect(body.ownExperience.feedbackPublic).toBe(
       'My account of our meeting.',
     );
-    (body.ownExperience.response === null).should.equal(true);
+    expect(body.ownExperience.response === null).toBe(true);
     await agent
       .post('/api/experiences')
       .send({

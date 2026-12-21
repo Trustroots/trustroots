@@ -1,10 +1,10 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
 import config from './../../../../config/config.mts';
 import * as utils from './../../../../testutils/server/data.server.testutil.mts';
-import should from 'should';
-import sinon from 'sinon';
 import * as nip19 from 'nostr-tools/nip19';
 
 import { npubEncode } from 'nostr-tools/nip19';
@@ -52,7 +52,7 @@ describe('Core CRUD tests', function () {
     const response = await request(app)
       .get('/api/map-default-location')
       .expect(401);
-    response.headers['cache-control'].should.equal('private, no-store');
+    expect(response.headers['cache-control']).toBe('private, no-store');
   });
 
   it('sends the app with its head, also for unknown API paths in a browser', async function () {
@@ -62,16 +62,16 @@ describe('Core CRUD tests', function () {
       .set('Accept', 'text/html')
       .expect(404);
     for (const { text } of [index, notFound]) {
-      text.should.match(/<title>[^<]+<\/title>/);
-      text.should.match(/<script nonce="[^"]+">var title = /);
+      expect(text).toMatch(/<title>[^<]+<\/title>/);
+      expect(text).toMatch(/<script nonce="[^"]+">var title = /);
     }
   });
 
   it('serves the favicon with a one-year cache', async function () {
     const response = await request(app).get('/favicon.ico').expect(200);
-    response.headers['content-type'].should.match(/^image\//);
-    response.headers['cache-control'].should.equal('public, max-age=31536000');
-    response.body.length.should.be.greaterThan(0);
+    expect(response.headers['content-type']).toMatch(/^image\//);
+    expect(response.headers['cache-control']).toBe('public, max-age=31536000');
+    expect(response.body.length).toBeGreaterThan(0);
 
     await request(app)
       .get('/favicon.ico')
@@ -89,14 +89,14 @@ describe('Core CRUD tests', function () {
         .get('/')
         .expect('Content-Type', /html/)
         .expect(200);
-      response.text.should.containEql(
+      expect(response.text).toContain(
         'src="https://1p.trustroots.org/script.js"',
       );
-      response.text.should.containEql(
+      expect(response.text).toContain(
         `data-website-id="${config.umami.websiteId}"`,
       );
-      response.text.should.containEql('data-do-not-track="true"');
-      response.text.should.containEql('data-performance="true"');
+      expect(response.text).toContain('data-do-not-track="true"');
+      expect(response.text).toContain('data-performance="true"');
     });
   });
   describe('Member-only circle routes', function () {
@@ -138,9 +138,9 @@ describe('Core CRUD tests', function () {
         })
         .then(function () {
           agent.get('/admin').end(function (err, res) {
-            should.not.exist(err);
-            res.text.should.match(/<script nonce="[^"]+">\s*var title =/);
-            res.text.should.not.containEql('data-ui-view');
+            expect(err).not.to.exist;
+            expect(res.text).toMatch(/<script nonce="[^"]+">\s*var title =/);
+            expect(res.text).not.toContain('data-ui-view');
             utils
               .signOut(agent)
               .then(() => done())
@@ -164,9 +164,9 @@ describe('Core CRUD tests', function () {
         })
         .then(function () {
           agent.get('/profile/frontend-root-profile').end(function (err, res) {
-            should.not.exist(err);
-            res.text.should.match(/<script nonce="[^"]+">\s*var title =/);
-            res.text.should.not.containEql('data-ui-view');
+            expect(err).not.to.exist;
+            expect(res.text).toMatch(/<script nonce="[^"]+">\s*var title =/);
+            expect(res.text).not.toContain('data-ui-view');
             utils
               .signOut(agent)
               .then(() => done())
@@ -199,31 +199,31 @@ describe('Core CRUD tests', function () {
         description: 'A test circle',
         public: true,
       });
-      const lookup = sinon.spy(Tribe, 'findOne');
+      const lookup = vi.spyOn(Tribe, 'findOne');
       try {
         await request(app)
           .get('/tribes/' + slug)
           .expect(301)
           .expect('Location', '/circles/' + slug);
-        sinon.assert.calledOnce(lookup);
+        expect(lookup).toHaveBeenCalledTimes(1);
 
-        lookup.resetHistory();
+        lookup.mockClear();
         const page = await request(app)
           .get('/circles/' + slug)
           .expect(200);
-        page.text.should.containEql(
+        expect(page.text).toContain(
           `<title>${label} - Trustroots circle</title>`,
         );
-        sinon.assert.calledOnce(lookup);
+        expect(lookup).toHaveBeenCalledTimes(1);
 
-        lookup.resetHistory();
+        lookup.mockClear();
         const detail = await request(app)
           .get('/api/tribes/' + slug)
           .expect(200);
-        detail.body.slug.should.equal(slug);
-        sinon.assert.calledOnce(lookup);
+        expect(detail.body.slug).toBe(slug);
+        expect(lookup).toHaveBeenCalledTimes(1);
       } finally {
-        lookup.restore();
+        lookup.mockRestore();
       }
     });
     it('redirects unknown tribe slugs to /circles', function (done) {
@@ -272,23 +272,23 @@ describe('Core CRUD tests', function () {
           if (err) {
             return done(err);
           }
-          res.body.should.deepEqual({
+          expect(res.body).toEqual({
             names: {},
           });
           return done();
         });
     }
     it('should return 500 when the user lookup fails', function (done) {
-      sinon.stub(User, 'findOne').rejects(new Error('db down'));
+      stubMethod(User, 'findOne').mockRejectedValue(new Error('db down'));
       agent
         .get('/.well-known/nostr.json?name=nostruser')
         .expect(500)
         .end(function (err, res) {
-          sinon.restore();
+          vi.restoreAllMocks();
           if (err) {
             return done(err);
           }
-          res.body.error.should.equal('Internal server error');
+          expect(res.body.error).toBe('Internal server error');
           done();
         });
     });
@@ -300,7 +300,7 @@ describe('Core CRUD tests', function () {
           if (err) {
             return done(err);
           }
-          res.body.error.should.equal('Valid username required.');
+          expect(res.body.error).toBe('Valid username required.');
           return done();
         });
     });
@@ -312,7 +312,7 @@ describe('Core CRUD tests', function () {
           if (err) {
             return done(err);
           }
-          res.body.error.should.equal('Valid username required.');
+          expect(res.body.error).toBe('Valid username required.');
           return done();
         });
     });
@@ -324,7 +324,7 @@ describe('Core CRUD tests', function () {
           if (err) {
             return done(err);
           }
-          res.body.error.should.equal('Valid username required.');
+          expect(res.body.error).toBe('Valid username required.');
           return done();
         });
     });
@@ -336,7 +336,7 @@ describe('Core CRUD tests', function () {
           if (err) {
             return done(err);
           }
-          res.body.error.should.equal('Valid username required.');
+          expect(res.body.error).toBe('Valid username required.');
           return done();
         });
     });
@@ -352,9 +352,9 @@ describe('Core CRUD tests', function () {
             if (err) {
               return done(err);
             }
-            res.body.names.should.have.property('nostruser', validNpubHex);
-            res.body.names.should.not.have.property('NostrUser');
-            res.headers['access-control-allow-origin'].should.equal('*');
+            expect(res.body.names).toHaveProperty('nostruser', validNpubHex);
+            expect(res.body.names).not.toHaveProperty('NostrUser');
+            expect(res.headers['access-control-allow-origin']).toBe('*');
             return done();
           });
       });
@@ -419,7 +419,7 @@ describe('Core CRUD tests', function () {
               if (err) {
                 return done(err);
               }
-              res.body.names.should.have.property('nostruser', validNpubHex);
+              expect(res.body.names).toHaveProperty('nostruser', validNpubHex);
               return done();
             });
         },
@@ -509,7 +509,7 @@ describe('Core CRUD tests', function () {
       const res = await agent
         .get('/.well-known/nostr.json?name=nostruser')
         .expect(200);
-      res.body.should.deepEqual({ names: { nostruser: 'ab'.repeat(32) } });
+      expect(res.body).toEqual({ names: { nostruser: 'ab'.repeat(32) } });
     });
   });
   describe('Nostr author visibility API', function () {
@@ -553,7 +553,7 @@ describe('Core CRUD tests', function () {
           .expect(200)
           .end(function (err, res) {
             if (err) return done(err);
-            res.body.should.deepEqual({
+            expect(res.body).toEqual({
               linkedPubkeys: [validNpubHex],
               pubkeys: [validNpubHex],
             });
@@ -565,14 +565,14 @@ describe('Core CRUD tests', function () {
       const publicResponse = await agent
         .get('/api/nostr/author-visibility?pubkey=' + validNpubHex)
         .expect(200);
-      should(publicResponse.headers['cache-control']).be.undefined();
+      expect(publicResponse.headers['cache-control']).toBeUndefined();
       const response = await agent
         .get(
           '/api/nostr/author-visibility?pubkey=' + validNpubHex + '&profiles=1',
         )
         .expect('Cache-Control', 'private, no-store')
         .expect(200);
-      response.body.should.deepEqual({ linkedPubkeys: [], pubkeys: [] });
+      expect(response.body).toEqual({ linkedPubkeys: [], pubkeys: [] });
     });
     it('returns profile usernames only for eligible authors when a member opts in', async function () {
       const credentials = {
@@ -624,7 +624,7 @@ describe('Core CRUD tests', function () {
             .expect(200)
             .end(function (err, res) {
               if (err) return done(err);
-              res.body.should.deepEqual({
+              expect(res.body).toEqual({
                 linkedPubkeys: [validNpubHex],
                 pubkeys: [],
               });
@@ -645,7 +645,7 @@ describe('Core CRUD tests', function () {
             .expect(200)
             .end(function (err, res) {
               if (err) return done(err);
-              res.body.should.deepEqual({
+              expect(res.body).toEqual({
                 linkedPubkeys: [validNpubHex],
                 pubkeys: [],
               });
@@ -662,7 +662,7 @@ describe('Core CRUD tests', function () {
           .expect(200)
           .end(function (err, res) {
             if (err) return done(err);
-            res.body.should.deepEqual({
+            expect(res.body).toEqual({
               linkedPubkeys: [validNpubHex],
               pubkeys: [],
             });
@@ -684,7 +684,7 @@ describe('Core CRUD tests', function () {
       const res = await agent
         .get('/api/nostr/author-visibility?pubkey=' + 'AB'.repeat(32))
         .expect(200);
-      res.body.should.deepEqual({
+      expect(res.body).toEqual({
         linkedPubkeys: ['ab'.repeat(32)],
         pubkeys: ['ab'.repeat(32)],
       });
@@ -701,7 +701,7 @@ describe('Core CRUD tests', function () {
         const res = await agent
           .get('/api/nostr/author-visibility?' + query)
           .expect(400);
-        res.body.error.should.equal('One to 100 valid public keys required.');
+        expect(res.body.error).toBe('One to 100 valid public keys required.');
       }
     });
     it('rejects invalid author key batches', function (done) {
@@ -710,19 +710,19 @@ describe('Core CRUD tests', function () {
         .expect(400)
         .end(function (err, res) {
           if (err) return done(err);
-          res.body.error.should.equal('One to 100 valid public keys required.');
+          expect(res.body.error).toBe('One to 100 valid public keys required.');
           return done();
         });
     });
     it('returns an error when the author lookup fails', function (done) {
-      sinon.stub(User, 'find').rejects(new Error('db unavailable'));
+      stubMethod(User, 'find').mockRejectedValue(new Error('db unavailable'));
       agent
         .get('/api/nostr/author-visibility?pubkey=' + validNpubHex)
         .expect(500)
         .end(function (err, res) {
-          sinon.restore();
+          vi.restoreAllMocks();
           if (err) return done(err);
-          res.body.error.should.equal('Internal server error');
+          expect(res.body.error).toBe('Internal server error');
           return done();
         });
     });

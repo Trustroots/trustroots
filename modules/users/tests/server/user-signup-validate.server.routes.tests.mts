@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import express from './../../../../config/lib/express.mts';
@@ -43,9 +43,9 @@ function validationFailure(
       if (validateErr) {
         return done(validateErr);
       }
-      validateRes.body.valid.should.be.false();
-      should(validateRes.body.error).equal(error);
-      should(validateRes.body.message).equal(message);
+      expect(validateRes.body.valid).toBe(false);
+      expect(validateRes.body.error).toBe(error);
+      expect(validateRes.body.message).toBe(message);
       done();
     });
 }
@@ -59,9 +59,9 @@ function validationSuccess(object: ValidationInput, done: TestDone): void {
       if (validateErr) {
         return done(validateErr);
       }
-      validateRes.body.valid.should.be.true();
-      should.not.exist(validateRes.body.error);
-      should.not.exist(validateRes.body.message);
+      expect(validateRes.body.valid).toBe(true);
+      expect(validateRes.body.error).not.to.exist;
+      expect(validateRes.body.message).not.to.exist;
       done();
     });
 }

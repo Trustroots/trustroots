@@ -1,7 +1,7 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
 import assert from 'node:assert/strict';
-import 'should';
 import '../../../users/server/models/user.server.model.mts';
 import '../../../core/server/models/audit-log.server.model.mts';
 import networkConnections from '../../server/controllers/admin.network-connections.server.controller.mts';
@@ -76,39 +76,39 @@ function request(
 function stubAggregate(result: unknown[], reject = false): void {
   const query = {
     exec: reject
-      ? sinon.stub().rejects(new Error('aggregate failed'))
-      : sinon.stub().resolves(result),
+      ? vi.fn().mockRejectedValue(new Error('aggregate failed'))
+      : vi.fn().mockResolvedValue(result),
   };
-  sinon
-    .stub(User, 'aggregate')
-    .returns(query as unknown as ReturnType<typeof User.aggregate>);
+  stubMethod(User, 'aggregate').mockReturnValue(
+    query as unknown as ReturnType<typeof User.aggregate>,
+  );
 }
 
 function stubFind(result: Member[], reject = false) {
   const query = {
-    select: sinon.stub(),
-    sort: sinon.stub(),
-    skip: sinon.stub(),
-    limit: sinon.stub(),
-    lean: sinon.stub(),
+    select: vi.fn(),
+    sort: vi.fn(),
+    skip: vi.fn(),
+    limit: vi.fn(),
+    lean: vi.fn(),
   };
-  query.select.returns(query);
-  query.sort.returns(query);
-  query.skip.returns(query);
-  query.limit.returns(query);
-  query.lean.returns(
+  query.select.mockReturnValue(query);
+  query.sort.mockReturnValue(query);
+  query.skip.mockReturnValue(query);
+  query.limit.mockReturnValue(query);
+  query.lean.mockReturnValue(
     reject ? Promise.reject(new Error('find failed')) : Promise.resolve(result),
   );
-  const find = sinon
-    .stub(User, 'find')
-    .returns(query as unknown as ReturnType<typeof User.find>);
+  const find = stubMethod(User, 'find').mockReturnValue(
+    query as unknown as ReturnType<typeof User.find>,
+  );
   return { find, query };
 }
 
 function stubAuditSave(reject = false) {
-  const save = sinon.stub(AuditLog.prototype, 'save');
-  if (reject) save.rejects(new Error('audit failed'));
-  else save.resolves({} as never);
+  const save = stubMethod(AuditLog.prototype, 'save');
+  if (reject) save.mockRejectedValue(new Error('audit failed'));
+  else save.mockResolvedValue({} as never);
   return save;
 }
 
@@ -125,7 +125,7 @@ async function callSearch(req: StaffRequest): Promise<ControllerResponse> {
 }
 
 describe('Admin network connections controller unit tests', () => {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
 
   describe('history', () => {
     it('rejects invalid page and member identifiers before querying', async () => {
@@ -141,7 +141,7 @@ describe('Admin network connections controller unit tests', () => {
         request({}, undefined),
       ]) {
         const response = await callHistory(req);
-        response.statusCode.should.equal(400);
+        expect(response.statusCode).toBe(400);
         assert.deepEqual(response.body, {
           message: 'Invalid connection history request.',
         });
@@ -163,34 +163,34 @@ describe('Admin network connections controller unit tests', () => {
         additionalProvidersData: { github: { login: 'current-name' } },
         history,
       };
-      const aggregate = sinon.stub(User, 'aggregate').returns({
-        exec: sinon.stub().resolves([member]),
+      const aggregate = stubMethod(User, 'aggregate').mockReturnValue({
+        exec: vi.fn().mockResolvedValue([member]),
       } as unknown as ReturnType<typeof User.aggregate>);
       const save = stubAuditSave();
 
       const response = await callHistory(
         request({ page: 1 }, memberId.toString()),
       );
-      response.statusCode.should.equal(200);
+      expect(response.statusCode).toBe(200);
       const body = response.body as {
         current: Array<{ network: string; identifier: string }>;
         history: unknown[];
         page: number;
         hasNextPage: boolean;
       };
-      body.page.should.equal(1);
-      body.history.length.should.equal(50);
-      body.hasNextPage.should.equal(true);
-      body.current.should.containEql({
+      expect(body.page).toBe(1);
+      expect(body.history.length).toBe(50);
+      expect(body.hasNextPage).toBe(true);
+      expect(body.current).toContainEqual({
         network: 'couchers',
         identifier: 'couchers-id',
       });
-      body.current.should.containEql({
+      expect(body.current).toContainEqual({
         network: 'github',
         identifier: 'current-name',
       });
-      aggregate.calledOnce.should.equal(true);
-      save.calledOnce.should.equal(true);
+      expect(aggregate).toHaveBeenCalledTimes(1);
+      expect(save).toHaveBeenCalledTimes(1);
     });
 
     it('returns 404 when the member does not exist', async () => {
@@ -199,8 +199,8 @@ describe('Admin network connections controller unit tests', () => {
       const response = await callHistory(
         request({}, new mongoose.Types.ObjectId().toString()),
       );
-      response.statusCode.should.equal(404);
-      save.called.should.equal(false);
+      expect(response.statusCode).toBe(404);
+      expect(save).not.toHaveBeenCalled();
     });
 
     it('returns an empty final page and reports aggregate failures', async () => {
@@ -210,17 +210,17 @@ describe('Admin network connections controller unit tests', () => {
       const response = await callHistory(
         request({ page: '12' }, id.toString()),
       );
-      response.statusCode.should.equal(200);
-      (response.body as { page: number }).page.should.equal(12);
-      (response.body as { history: unknown[] }).history.length.should.equal(0);
-      (response.body as { hasNextPage: boolean }).hasNextPage.should.equal(
+      expect(response.statusCode).toBe(200);
+      expect((response.body as { page: number }).page).toBe(12);
+      expect((response.body as { history: unknown[] }).history.length).toBe(0);
+      expect((response.body as { hasNextPage: boolean }).hasNextPage).toBe(
         false,
       );
 
-      sinon.restore();
+      vi.restoreAllMocks();
       stubAggregate([], true);
       const failed = await callHistory(request({}, id.toString()));
-      failed.statusCode.should.equal(500);
+      expect(failed.statusCode).toBe(500);
       assert.deepEqual(failed.body, {
         message: 'Could not load connection history.',
       });
@@ -231,7 +231,7 @@ describe('Admin network connections controller unit tests', () => {
       stubAggregate([{ history: [] }]);
       stubAuditSave(true);
       const response = await callHistory(request({}, id.toString()));
-      response.statusCode.should.equal(500);
+      expect(response.statusCode).toBe(500);
     });
   });
 
@@ -253,7 +253,7 @@ describe('Admin network connections controller unit tests', () => {
         { network: 'github', identifier: 'x'.repeat(2049) },
       ]) {
         const response = await callSearch(request(query));
-        response.statusCode.should.equal(400);
+        expect(response.statusCode).toBe(400);
       }
     });
 
@@ -261,7 +261,7 @@ describe('Admin network connections controller unit tests', () => {
       const response = await callSearch(
         request({ network: 'github', identifier: '' }),
       );
-      response.statusCode.should.equal(400);
+      expect(response.statusCode).toBe(400);
       assert.deepEqual(response.body, {
         message: 'Enter a valid identifier or profile URL for this network.',
       });
@@ -273,8 +273,8 @@ describe('Admin network connections controller unit tests', () => {
       const response = await callSearch(
         request({ network: 'github', identifier: 'example'.padEnd(2048) }),
       );
-      response.statusCode.should.equal(200);
-      assert.deepEqual(find.firstCall.args[0], {
+      expect(response.statusCode).toBe(200);
+      assert.deepEqual(find.mock.calls[0][0], {
         connectionSearchKeys: 'github:example',
       });
     });
@@ -306,7 +306,7 @@ describe('Admin network connections controller unit tests', () => {
           identifier: 'https://github.com/Example?tab=repositories',
         }),
       );
-      response.statusCode.should.equal(200);
+      expect(response.statusCode).toBe(200);
       const body = response.body as {
         members: Array<{
           username: string;
@@ -315,28 +315,28 @@ describe('Admin network connections controller unit tests', () => {
         }>;
         hasNextPage: boolean;
       };
-      body.members.length.should.equal(2);
-      body.members[0]!.identifier.should.equal('example');
-      body.members[0]!.current.should.equal(true);
-      body.members[1]!.current.should.equal(false);
-      body.hasNextPage.should.equal(false);
-      find.calledOnce.should.equal(true);
-      assert.deepStrictEqual((find.firstCall.args as unknown[])[0], {
+      expect(body.members.length).toBe(2);
+      expect(body.members[0]!.identifier).toBe('example');
+      expect(body.members[0]!.current).toBe(true);
+      expect(body.members[1]!.current).toBe(false);
+      expect(body.hasNextPage).toBe(false);
+      expect(find).toHaveBeenCalledTimes(1);
+      assert.deepStrictEqual((find.mock.calls[0] as unknown[])[0], {
         connectionSearchKeys: 'github:example',
       });
-      assert.match(query.select.firstCall.args[0], /^username displayName /);
-      query.sort.calledOnceWithExactly({ _id: 1 }).should.equal(true);
-      query.skip.calledOnceWithExactly(0).should.equal(true);
-      query.limit.calledOnceWithExactly(51).should.equal(true);
-      save.calledOnce.should.equal(true);
-      const auditDocument = (save.thisValues as unknown[])[0] as {
+      assert.match(query.select.mock.calls[0][0], /^username displayName /);
+      expect(query.sort).toHaveBeenCalledExactlyOnceWith({ _id: 1 });
+      expect(query.skip).toHaveBeenCalledExactlyOnceWith(0);
+      expect(query.limit).toHaveBeenCalledExactlyOnceWith(51);
+      expect(save).toHaveBeenCalledTimes(1);
+      const auditDocument = (save.mock.contexts as unknown[])[0] as {
         query: Record<string, unknown>;
         params: Record<string, unknown>;
         body: Record<string, unknown>;
       };
-      auditDocument.query.should.have.property('network', 'github');
-      auditDocument.query.should.not.have.property('identifier');
-      auditDocument.body.should.be.empty();
+      expect(auditDocument.query).toHaveProperty('network', 'github');
+      expect(auditDocument.query).not.toHaveProperty('identifier');
+      expect(auditDocument.body).to.be.empty;
     });
 
     it('returns 51-result pagination and reports search failures', async () => {
@@ -350,22 +350,22 @@ describe('Admin network connections controller unit tests', () => {
       const response = await callSearch(
         request({ network: 'github', identifier: 'member', page: 2 }),
       );
-      response.statusCode.should.equal(200);
+      expect(response.statusCode).toBe(200);
       const body = response.body as {
         members: unknown[];
         page: number;
         hasNextPage: boolean;
       };
-      body.members.length.should.equal(50);
-      body.page.should.equal(2);
-      body.hasNextPage.should.equal(true);
+      expect(body.members.length).toBe(50);
+      expect(body.page).toBe(2);
+      expect(body.hasNextPage).toBe(true);
 
-      sinon.restore();
+      vi.restoreAllMocks();
       stubFind([], true);
       const failed = await callSearch(
         request({ network: 'github', identifier: 'member' }),
       );
-      failed.statusCode.should.equal(500);
+      expect(failed.statusCode).toBe(500);
       assert.deepEqual(failed.body, {
         message: 'Could not search connections.',
       });
@@ -377,7 +377,7 @@ describe('Admin network connections controller unit tests', () => {
       const response = await callSearch(
         request({ network: 'github', identifier: 'member' }),
       );
-      response.statusCode.should.equal(500);
+      expect(response.statusCode).toBe(500);
     });
   });
 });

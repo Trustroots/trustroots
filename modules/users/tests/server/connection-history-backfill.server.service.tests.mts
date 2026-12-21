@@ -1,6 +1,6 @@
+import { expect, vi } from 'vitest';
+import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
-import sinon from 'sinon';
-import should from 'should';
 import '../../server/models/user.server.model.mts';
 import * as service from '../../server/services/connection-history-backfill.server.service.mts';
 
@@ -27,29 +27,29 @@ function record(overrides: Record<string, unknown> = {}): UserRecord {
 
 function lookupQuery(result: UserRecord | null) {
   const query = {
-    select: sinon.stub(),
-    lean: sinon.stub(),
-    exec: sinon.stub().resolves(result),
+    select: vi.fn(),
+    lean: vi.fn(),
+    exec: vi.fn().mockResolvedValue(result),
   };
-  query.select.returns(query);
-  query.lean.returns(query);
+  query.select.mockReturnValue(query);
+  query.lean.mockReturnValue(query);
   return query;
 }
 
 function updates(...matched: number[]) {
-  const update = sinon.stub();
-  matched.forEach((count, index) => {
-    update.onCall(index).returns({
+  const update = vi.fn();
+  matched.forEach(count => {
+    update.mockReturnValueOnce({
       exec: async () => ({ matchedCount: count }),
     } as never);
   });
-  sinon.stub(User, 'updateOne').callsFake(update as never);
+  stubMethod(User, 'updateOne').mockImplementation(update as never);
   return update;
 }
 
 describe('connection history backfill service', function () {
   afterEach(function () {
-    sinon.restore();
+    vi.restoreAllMocks();
   });
 
   it('atomically initialises current identifiers and is idempotent', async function () {
@@ -60,63 +60,67 @@ describe('connection history backfill service', function () {
         github: { login: 'OldLogin' },
       },
     });
-    sinon.stub(User, 'findById').returns(lookupQuery(existing) as never);
+    stubMethod(User, 'findById').mockReturnValue(
+      lookupQuery(existing) as never,
+    );
     const update = updates(1);
 
-    (
-      await service.initialiseConnectionHistoryForUser(User, existing._id)
-    ).should.be.true();
+    expect(
+      await service.initialiseConnectionHistoryForUser(User, existing._id),
+    ).toBe(true);
 
-    update.calledOnce.should.be.true();
-    const filter = update.firstCall.args[0] as Record<string, unknown>;
-    should(filter.connectionHistoryInitialised).deepEqual({ $ne: true });
-    should(filter.extSitesBW).equal('FormerMember');
-    should(filter.extSitesServas).equal('household/Family');
-    should(filter.extSitesCS).deepEqual({ $exists: false });
-    should(filter.nostrNpub).deepEqual({ $exists: false });
-    should(filter.additionalProvidersData).deepEqual({
+    expect(update).toHaveBeenCalledTimes(1);
+    const filter = update.mock.calls[0][0] as Record<string, unknown>;
+    expect(filter.connectionHistoryInitialised).toEqual({ $ne: true });
+    expect(filter.extSitesBW).toBe('FormerMember');
+    expect(filter.extSitesServas).toBe('household/Family');
+    expect(filter.extSitesCS).toEqual({ $exists: false });
+    expect(filter.nostrNpub).toEqual({ $exists: false });
+    expect(filter.additionalProvidersData).toEqual({
       github: { login: 'OldLogin' },
     });
-    const write = update.firstCall.args[1] as {
+    const write = update.mock.calls[0][1] as {
       $set: Record<string, unknown>;
     };
-    should(write.$set.connectionHistoryInitialised).equal(true);
-    should(write.$set.connectionHistoryRevision).equal(1);
-    (write.$set.connectionHistory as Array<{ initial: boolean }>)
-      .map(entry => entry.initial)
-      .should.deepEqual([true, true, true]);
+    expect(write.$set.connectionHistoryInitialised).toBe(true);
+    expect(write.$set.connectionHistoryRevision).toBe(1);
+    expect(
+      (write.$set.connectionHistory as Array<{ initial: boolean }>).map(
+        entry => entry.initial,
+      ),
+    ).toEqual([true, true, true]);
   });
 
   it('skips accounts that are deleted or already initialised', async function () {
     const deleted = record();
     const initialized = record({ connectionHistoryInitialised: true });
-    const find = sinon.stub(User, 'findById');
-    find.onFirstCall().returns(lookupQuery(null) as never);
-    find.onSecondCall().returns(lookupQuery(initialized) as never);
-    const update = sinon.stub(User, 'updateOne');
+    const find = stubMethod(User, 'findById');
+    find.mockReturnValueOnce(lookupQuery(null) as never);
+    find.mockReturnValueOnce(lookupQuery(initialized) as never);
+    const update = stubMethod(User, 'updateOne');
 
-    (
-      await service.initialiseConnectionHistoryForUser(User, deleted._id)
-    ).should.be.false();
-    (
-      await service.initialiseConnectionHistoryForUser(User, initialized._id)
-    ).should.be.false();
+    expect(
+      await service.initialiseConnectionHistoryForUser(User, deleted._id),
+    ).toBe(false);
+    expect(
+      await service.initialiseConnectionHistoryForUser(User, initialized._id),
+    ).toBe(false);
 
-    update.called.should.be.false();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('re-reads after a CAS miss and observes concurrent completion', async function () {
     const pending = record();
     const initialized = record({ connectionHistoryInitialised: true });
-    const find = sinon.stub(User, 'findById');
-    find.onFirstCall().returns(lookupQuery(pending) as never);
-    find.onSecondCall().returns(lookupQuery(initialized) as never);
+    const find = stubMethod(User, 'findById');
+    find.mockReturnValueOnce(lookupQuery(pending) as never);
+    find.mockReturnValueOnce(lookupQuery(initialized) as never);
     updates(0);
 
-    (
-      await service.initialiseConnectionHistoryForUser(User, pending._id)
-    ).should.be.false();
-    find.calledTwice.should.be.true();
+    expect(
+      await service.initialiseConnectionHistoryForUser(User, pending._id),
+    ).toBe(false);
+    expect(find).toHaveBeenCalledTimes(2);
   });
 
   it('retries with fresh identifiers after a competing profile update', async function () {
@@ -126,69 +130,72 @@ describe('connection history backfill service', function () {
       extSitesBW: 'second-member',
       connectionHistoryRevision: 3,
     });
-    const find = sinon.stub(User, 'findById');
-    find.onFirstCall().returns(lookupQuery(first) as never);
-    find.onSecondCall().returns(lookupQuery(second) as never);
+    const find = stubMethod(User, 'findById');
+    find.mockReturnValueOnce(lookupQuery(first) as never);
+    find.mockReturnValueOnce(lookupQuery(second) as never);
     const update = updates(0, 1);
 
-    (
-      await service.initialiseConnectionHistoryForUser(User, first._id)
-    ).should.be.true();
+    expect(
+      await service.initialiseConnectionHistoryForUser(User, first._id),
+    ).toBe(true);
 
-    update.calledTwice.should.be.true();
-    should(
-      (update.secondCall.args[0] as Record<string, unknown>).extSitesBW,
-    ).equal('second-member');
-    should(update.secondCall.args[0].connectionHistoryRevision).equal(3);
-    const secondWrite = update.secondCall.args[1] as {
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(
+      (update.mock.calls[1][0] as Record<string, unknown>).extSitesBW,
+    ).toBe('second-member');
+    expect(update.mock.calls[1][0].connectionHistoryRevision).toBe(3);
+    const secondWrite = update.mock.calls[1][1] as {
       $set: Record<string, unknown>;
     };
-    should(secondWrite.$set.connectionHistoryRevision).equal(4);
-    should(
+    expect(secondWrite.$set.connectionHistoryRevision).toBe(4);
+    expect(
       (
         secondWrite.$set.connectionHistory as Array<{ newIdentifier: string }>
       )[0]?.newIdentifier,
-    ).equal('second-member');
+    ).toBe('second-member');
   });
 
   it('fails after repeated CAS conflicts', async function () {
     const pending = record();
-    sinon.stub(User, 'findById').callsFake(() => lookupQuery(pending) as never);
+    stubMethod(User, 'findById').mockImplementation(
+      () => lookupQuery(pending) as never,
+    );
     updates(0, 0, 0, 0, 0);
 
-    await service
-      .initialiseConnectionHistoryForUser(User, pending._id)
-      .should.be.rejectedWith(
-        'Could not initialise external connection history after retries.',
-      );
+    await expect(
+      service.initialiseConnectionHistoryForUser(User, pending._id),
+    ).rejects.toHaveProperty(
+      'message',
+      'Could not initialise external connection history after retries.',
+    );
   });
 
   it('closes its cursor even if a yielded account disappears', async function () {
     const yielded = record();
     const cursor = {
-      close: sinon.stub().resolves(),
+      close: vi.fn().mockResolvedValue(undefined),
       async *[Symbol.asyncIterator]() {
         yield yielded;
       },
     };
     const query = {
-      select: sinon.stub(),
-      lean: sinon.stub(),
-      cursor: sinon.stub().returns(cursor),
+      select: vi.fn(),
+      lean: vi.fn(),
+      cursor: vi.fn().mockReturnValue(cursor),
     };
-    query.select.returns(query);
-    query.lean.returns(query);
-    const find = sinon.stub(User, 'find').returns(query as never);
-    sinon.stub(User, 'findById').returns(lookupQuery(null) as never);
+    query.select.mockReturnValue(query);
+    query.lean.mockReturnValue(query);
+    const find = stubMethod(User, 'find').mockReturnValue(query as never);
+    stubMethod(User, 'findById').mockReturnValue(lookupQuery(null) as never);
 
-    (await service.backfillConnectionHistory(User)).should.equal(0);
+    expect(await service.backfillConnectionHistory(User)).toBe(0);
 
-    sinon.assert.calledOnce(find);
-    should(find.firstCall.args).deepEqual([
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(find.mock.calls[0]).toEqual([
       {
         connectionHistoryInitialised: { $ne: true },
       },
     ]);
-    cursor.close.calledOnce.should.be.true();
+    expect(cursor.close).toHaveBeenCalledTimes(1);
   });
 });

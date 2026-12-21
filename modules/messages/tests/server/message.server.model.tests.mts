@@ -1,4 +1,4 @@
-import should from 'should';
+import { expect } from 'vitest';
 import mongoose from 'mongoose';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
 import type {
@@ -74,7 +74,6 @@ describe('Message Model Unit Tests:', function () {
       message
         .save()
         .then(() => {
-          should.not.exist(null);
           return done();
         })
         .catch(done);
@@ -88,7 +87,7 @@ describe('Message Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             return done();
           },
         )
@@ -103,7 +102,7 @@ describe('Message Model Unit Tests:', function () {
             throw new Error('Expected the operation to reject');
           },
           err => {
-            should.exist(err);
+            expect(err).to.exist;
             return done();
           },
         )

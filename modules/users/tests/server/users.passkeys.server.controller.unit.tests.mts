@@ -1,5 +1,9 @@
+import { vi } from 'vitest';
+import {
+  matchesCalls,
+  stubMethod,
+} from '../../../../testutils/server/mocks.mts';
 import assert from 'node:assert/strict';
-import sinon from 'sinon';
 
 await import('../../server/models/user.server.model.mts');
 const { default: passkeys } =
@@ -18,13 +22,13 @@ type ControllerRequest = PasskeyRequest & {
 };
 
 describe('Passkey HTTP responses', function () {
-  afterEach(() => sinon.restore());
+  afterEach(() => vi.restoreAllMocks());
   function response() {
     return {
       statusCode: 200,
       body: undefined as unknown,
-      set: sinon.spy(),
-      vary: sinon.spy(),
+      set: vi.fn(),
+      vary: vi.fn(),
       status(code: number) {
         this.statusCode = code;
         return this;
@@ -64,15 +68,15 @@ describe('Passkey HTTP responses', function () {
       remove: { removed: true },
     };
     beforeEach(() => {
-      sinon.stub(passkeys, 'list').resolves(responses.list);
-      sinon
-        .stub(passkeys, 'registrationOptions')
-        .resolves(responses.registrationOptions);
-      sinon.stub(passkeys, 'register').resolves(responses.register);
-      sinon
-        .stub(passkeys, 'authenticationOptions')
-        .resolves(responses.authenticationOptions);
-      sinon.stub(passkeys, 'remove').resolves(responses.remove);
+      stubMethod(passkeys, 'list').mockResolvedValue(responses.list);
+      stubMethod(passkeys, 'registrationOptions').mockResolvedValue(
+        responses.registrationOptions,
+      );
+      stubMethod(passkeys, 'register').mockResolvedValue(responses.register);
+      stubMethod(passkeys, 'authenticationOptions').mockResolvedValue(
+        responses.authenticationOptions,
+      );
+      stubMethod(passkeys, 'remove').mockResolvedValue(responses.remove);
     });
     for (const operation of [
       'list',
@@ -86,8 +90,10 @@ describe('Passkey HTTP responses', function () {
         const res = response();
         await controller[operation](requestFixture(), res);
         assert.equal(res.body, result);
-        assert(res.set.calledWith('Cache-Control', 'no-store'));
-        assert(res.vary.calledWith('Cookie'));
+        assert(
+          matchesCalls(res.set, 'calledWith', ['Cache-Control', 'no-store']),
+        );
+        assert(matchesCalls(res.vary, 'calledWith', ['Cookie']));
       });
     }
   });
@@ -98,32 +104,34 @@ describe('Passkey HTTP responses', function () {
       mfaEnabled: true,
       $locals: { mfaVerified: true },
     };
-    sinon.stub(passkeys, 'authenticate').resolves(user);
-    sinon.stub(profile, 'sanitizeOwnProfile').returns({ _id: user._id });
+    stubMethod(passkeys, 'authenticate').mockResolvedValue(user);
+    stubMethod(profile, 'sanitizeOwnProfile').mockReturnValue({
+      _id: user._id,
+    });
     type Login = (
       member: typeof user,
       callback: (error: Error | null) => void,
     ) => void;
     const acceptLogin: Login = (_member, callback) => callback(null);
-    const login = sinon.spy(acceptLogin);
+    const login = vi.fn(acceptLogin);
     const req = requestFixture(login);
     const res = response();
     await controller.authenticate(req, res);
-    assert(login.calledWith(user));
+    assert(matchesCalls(login, 'calledWith', [user]));
     assert.deepEqual(res.body, { _id: user._id });
     req.login = (_member, callback) => callback(new Error('fictional failure'));
     await controller.authenticate(req, res);
     assert.equal(res.statusCode, 503);
   });
   it('returns actionable validation errors and hides verifier internals', async function () {
-    const stub = sinon
-      .stub(passkeys, 'register')
-      .rejects(Object.assign(new Error('Try again.'), { status: 403 }));
+    const stub = stubMethod(passkeys, 'register').mockRejectedValue(
+      Object.assign(new Error('Try again.'), { status: 403 }),
+    );
     const res = response();
     await controller.register(requestFixture(), res);
     assert.equal(res.statusCode, 403);
     assert.deepEqual(res.body, { message: 'Try again.' });
-    stub.rejects(new Error('private verifier details'));
+    stub.mockRejectedValue(new Error('private verifier details'));
     await controller.register(requestFixture(), res);
     assert.equal(res.statusCode, 400);
     assert.deepEqual(res.body, {

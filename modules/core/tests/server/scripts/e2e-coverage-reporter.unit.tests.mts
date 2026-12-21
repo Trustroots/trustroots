@@ -1,9 +1,9 @@
+import { expect } from 'vitest';
 import assert from 'assert';
 import { spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import should from 'should';
 import {
   AREA_BY_SPEC,
   DEFINED_AREAS,
@@ -33,8 +33,6 @@ import istanbulCoverage from 'istanbul-lib-coverage';
 import { summarizeMap } from './../../../../../scripts/e2e/merge-js-coverage.mts';
 
 const { createCoverageMap } = istanbulCoverage;
-
-void should;
 
 type TestAnnotation = { type: string; description?: string };
 type TestCase = {
@@ -127,24 +125,28 @@ describe('E2E coverage reporter unit tests', () => {
         (specPath: string) => !AREA_BY_SPEC[path.basename(specPath)],
       );
 
-      unmappedSpecs.should.deepEqual([]);
+      expect(unmappedSpecs).toEqual([]);
     });
 
     it('maps rendered search map specs to a defined area', () => {
-      areaForSpec(
-        '/repo/tests/e2e/features/search-offers-circles/search-map-rendered.spec.js',
-      ).should.equal('Member flows');
+      expect(
+        areaForSpec(
+          '/repo/tests/e2e/features/search-offers-circles/search-map-rendered.spec.js',
+        ),
+      ).toBe('Member flows');
     });
 
     it('maps signup and support limit specs to Authentication', () => {
-      areaForSpec(
-        '/repo/tests/e2e/features/auth-account/signup-and-support-limits.spec.js',
-      ).should.equal('Authentication');
+      expect(
+        areaForSpec(
+          '/repo/tests/e2e/features/auth-account/signup-and-support-limits.spec.js',
+        ),
+      ).toBe('Authentication');
     });
 
     it('maps missing or unknown specs to Other', () => {
-      areaForSpec(undefined).should.equal('Other');
-      areaForSpec('tests/e2e/features/custom/new-flow.spec.js').should.equal(
+      expect(areaForSpec(undefined)).toBe('Other');
+      expect(areaForSpec('tests/e2e/features/custom/new-flow.spec.js')).toBe(
         'Other',
       );
     });
@@ -158,13 +160,13 @@ describe('E2E coverage reporter unit tests', () => {
         Other: { total: 1, passed: 1, failed: 0, skipped: 0 },
       });
 
-      summary.defined.should.equal(DEFINED_AREAS.length);
-      summary.exercised.should.equal(2);
-      summary.green.should.equal(1);
-      summary.areaCoverage.should.equal(
+      expect(summary.defined).toBe(DEFINED_AREAS.length);
+      expect(summary.exercised).toBe(2);
+      expect(summary.green).toBe(1);
+      expect(summary.areaCoverage).toBe(
         Number(((2 / DEFINED_AREAS.length) * 100).toFixed(2)),
       );
-      summary.areaPassCoverage.should.equal(
+      expect(summary.areaPassCoverage).toBe(
         Number(((1 / DEFINED_AREAS.length) * 100).toFixed(2)),
       );
     });
@@ -185,12 +187,12 @@ describe('E2E coverage reporter unit tests', () => {
         ]),
       );
 
-      summary.total.should.equal(4);
-      summary.passed.should.equal(4);
-      summary.byArea.should.deepEqual({
+      expect(summary.total).toBe(4);
+      expect(summary.passed).toBe(4);
+      expect(summary.byArea).toEqual({
         Messages: { total: 1, passed: 1, failed: 0, skipped: 0 },
       });
-      summary.areas.should.deepEqual(['Messages']);
+      expect(summary.areas).toEqual(['Messages']);
     });
   });
 
@@ -198,11 +200,11 @@ describe('E2E coverage reporter unit tests', () => {
     it('creates and parses feature-only annotations', () => {
       const annotation = featureAnnotation('messages.inbox');
 
-      annotation.should.deepEqual({
+      expect(annotation).toEqual({
         type: 'feature',
         description: 'messages.inbox',
       });
-      parseFeatureAnnotation(annotation)!.should.deepEqual({
+      expect(parseFeatureAnnotation(annotation)!).toEqual({
         featureId: 'messages.inbox',
         scenario: null,
       });
@@ -214,7 +216,7 @@ describe('E2E coverage reporter unit tests', () => {
         'Inbox lists seeded conversation.',
       );
 
-      parseFeatureAnnotation(annotation)!.should.deepEqual({
+      expect(parseFeatureAnnotation(annotation)!).toEqual({
         featureId: 'messages.inbox',
         scenario: 'Inbox lists seeded conversation.',
       });
@@ -236,7 +238,7 @@ describe('E2E coverage reporter unit tests', () => {
         'Message sync endpoint returns deterministic updates.',
       ]);
 
-      testInfo.annotations.map(parseFeatureAnnotation).should.deepEqual([
+      expect(testInfo.annotations.map(parseFeatureAnnotation)).toEqual([
         {
           featureId: 'messages.read-count-sync',
           scenario:
@@ -252,18 +254,20 @@ describe('E2E coverage reporter unit tests', () => {
 
   describe('validateFeatureManifest', () => {
     it('accepts a minimal valid active feature', () => {
-      validateFeatureManifest(
-        manifest([
-          {
-            id: 'messages.inbox',
-            area: 'messages',
-            status: 'active',
-            roles: ['member'],
-            requiredScenarios: ['Inbox lists seeded conversation.'],
-            relatedSpecs: [],
-          },
-        ]),
-      ).should.deepEqual([]);
+      expect(
+        validateFeatureManifest(
+          manifest([
+            {
+              id: 'messages.inbox',
+              area: 'messages',
+              status: 'active',
+              roles: ['member'],
+              requiredScenarios: ['Inbox lists seeded conversation.'],
+              relatedSpecs: [],
+            },
+          ]),
+        ),
+      ).toEqual([]);
     });
 
     it('reports invalid active feature definitions', () => {
@@ -288,17 +292,17 @@ describe('E2E coverage reporter unit tests', () => {
         ]),
       );
 
-      errors.should.containEql('Feature id "messages.inbox" is duplicated.');
-      errors.should.containEql(
+      expect(errors).toContain('Feature id "messages.inbox" is duplicated.');
+      expect(errors).toContain(
         'Feature "messages.inbox" has invalid area "unknown-area".',
       );
-      errors.should.containEql(
+      expect(errors).toContain(
         'Feature "messages.inbox" has unknown role "missing-role".',
       );
-      errors.should.containEql(
+      expect(errors).toContain(
         'Active feature "messages.inbox" has no required scenarios.',
       );
-      errors.should.containEql(
+      expect(errors).toContain(
         'Feature "messages.inbox" has a relatedSpec without file/title.',
       );
     });
@@ -336,12 +340,12 @@ describe('E2E coverage reporter unit tests', () => {
 
       const summary = summarizeFeatureCoverage(report, featureManifest);
 
-      summary.coveredFeatureCount.should.equal(1);
-      summary.greenFeatureCount.should.equal(1);
-      summary.coveredScenarioCount.should.equal(2);
-      summary.missingScenarioCount.should.equal(0);
-      summary.featureCoverage.should.equal(100);
-      summary.scenarioCoverage.should.equal(100);
+      expect(summary.coveredFeatureCount).toBe(1);
+      expect(summary.greenFeatureCount).toBe(1);
+      expect(summary.coveredScenarioCount).toBe(2);
+      expect(summary.missingScenarioCount).toBe(0);
+      expect(summary.featureCoverage).toBe(100);
+      expect(summary.scenarioCoverage).toBe(100);
     });
 
     it('keeps related specs as touch evidence without covering scenarios', () => {
@@ -370,9 +374,9 @@ describe('E2E coverage reporter unit tests', () => {
 
       const summary = summarizeFeatureCoverage(report, featureManifest);
 
-      summary.touchedFeatureCount.should.equal(1);
-      summary.coveredFeatureCount.should.equal(0);
-      summary.missingByArea.messages[0].relatedPassingSpecs.should.deepEqual([
+      expect(summary.touchedFeatureCount).toBe(1);
+      expect(summary.coveredFeatureCount).toBe(0);
+      expect(summary.missingByArea.messages[0].relatedPassingSpecs).toEqual([
         {
           file: 'tests/e2e/features/messages/messages.spec.js',
           title: 'inbox lists the seeded conversation with Portland Host',
@@ -410,9 +414,9 @@ describe('E2E coverage reporter unit tests', () => {
 
       const summary = summarizeFeatureCoverage(report, featureManifest);
 
-      summary.coveredFeatureCount.should.equal(1);
-      summary.greenFeatureCount.should.equal(0);
-      summary.features[0].green.should.equal(false);
+      expect(summary.coveredFeatureCount).toBe(1);
+      expect(summary.greenFeatureCount).toBe(0);
+      expect(summary.features[0].green).toBe(false);
     });
   });
 
@@ -448,24 +452,28 @@ describe('E2E coverage reporter unit tests', () => {
         },
       );
 
-      result.status!.should.equal(0);
-      fs.existsSync(statusPath).should.equal(true);
+      expect(result.status!).toBe(0);
+      expect(fs.existsSync(statusPath)).toBe(true);
       const status = JSON.parse(fs.readFileSync(statusPath, 'utf8'));
-      status.status.should.equal('passed');
-      status.exitCode.should.equal(0);
+      expect(status.status).toBe('passed');
+      expect(status.exitCode).toBe(0);
 
       fs.unlinkSync(statusPath);
     });
 
     it('marks incomplete feature coverage as failed', () => {
-      featureCoverageIncomplete({
-        missingScenarioCount: 1,
-        featurePassCoverage: 98.98,
-      } as never).should.equal(true);
-      featureCoverageIncomplete({
-        missingScenarioCount: 0,
-        featurePassCoverage: 100,
-      } as never).should.equal(false);
+      expect(
+        featureCoverageIncomplete({
+          missingScenarioCount: 1,
+          featurePassCoverage: 98.98,
+        } as never),
+      ).toBe(true);
+      expect(
+        featureCoverageIncomplete({
+          missingScenarioCount: 0,
+          featurePassCoverage: 100,
+        } as never),
+      ).toBe(false);
     });
 
     it('fails status output when required feature scenarios are missing', () => {
@@ -507,12 +515,12 @@ describe('E2E coverage reporter unit tests', () => {
         },
       );
 
-      result.status!.should.equal(1);
+      expect(result.status!).toBe(1);
       const status = JSON.parse(fs.readFileSync(statusPath, 'utf8'));
-      status.status.should.equal('failed');
-      status.exitCode.should.equal(1);
-      status.message.should.match(/feature scenarios missing/);
-      status.metrics.missingScenarioCount.should.be.above(0);
+      expect(status.status).toBe('failed');
+      expect(status.exitCode).toBe(1);
+      expect(status.message).toMatch(/feature scenarios missing/);
+      expect(status.metrics.missingScenarioCount).toBeGreaterThan(0);
 
       fs.unlinkSync(statusPath);
       fs.unlinkSync(resultsPath);
@@ -566,13 +574,13 @@ describe('E2E coverage reporter unit tests', () => {
               encoding: 'utf8',
             },
           );
-          result.status!.should.equal(0);
+          expect(result.status!).toBe(0);
           const status = JSON.parse(fs.readFileSync(statusPath, 'utf8'));
-          status.status.should.equal(testStatus);
-          status.exitCode.should.equal(Number(testExitCode));
-          status.metrics.failed.should.equal(testStatus === 'failed' ? 1 : 0);
-          status.metrics.missingScenarioCount.should.be.above(0);
-          status.metrics.codeCoverage.should.deepEqual({
+          expect(status.status).toBe(testStatus);
+          expect(status.exitCode).toBe(Number(testExitCode));
+          expect(status.metrics.failed).toBe(testStatus === 'failed' ? 1 : 0);
+          expect(status.metrics.missingScenarioCount).toBeGreaterThan(0);
+          expect(status.metrics.codeCoverage).toEqual({
             statements: 25,
             branches: 50,
             functions: 75,
@@ -620,13 +628,11 @@ describe('E2E coverage reporter unit tests', () => {
         },
       );
 
-      metrics.passed.should.equal(false);
-      resolveE2eLaneStatus('passed', metrics).should.equal('failed');
-      resolveE2eLaneMessage(
-        'passed',
-        metrics,
-        'Playwright passed.',
-      ).should.match(/feature coverage is below 100%/);
+      expect(metrics.passed).toBe(false);
+      expect(resolveE2eLaneStatus('passed', metrics)).toBe('failed');
+      expect(
+        resolveE2eLaneMessage('passed', metrics, 'Playwright passed.'),
+      ).toMatch(/feature coverage is below 100%/);
     });
   });
 });
