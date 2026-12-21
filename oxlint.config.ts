@@ -106,7 +106,7 @@ export default defineConfig({
     'unicorn/no-process-exit': 'error',
     'no-throw-literal': 'error',
     'no-unneeded-ternary': 'error',
-    'no-use-before-define': ['warn', { functions: false }],
+    'no-use-before-define': ['error', { functions: false }],
     'object-shorthand': 'error',
     'one-var': ['error', 'never'],
     'no-var': 'error',
