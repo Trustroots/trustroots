@@ -2110,6 +2110,7 @@ const features = [
     },
     requiredScenarios: [
       'Search map loads for a signed-in member.',
+      'Members can select their profile languages and refine the selection.',
       'Location bounding-box query returns seeded offers.',
       'Map search can show only eligible connections with visible offers.',
       'Offer deep-link query resolves the selected offer.',
@@ -2139,6 +2140,10 @@ const features = [
         'place borders and account checkbox spacing survive Bootstrap 5',
       ),
       spec('member.spec.js', 'map offers API returns seeded hosts in Europe'),
+      spec(
+        'offers-and-circles.spec.js',
+        'map search filters by the languages on my profile',
+      ),
       spec(
         'search-map-rendered.spec.js',
         'grey pins awaiting a reply still open the offer',
@@ -2213,11 +2218,16 @@ const features = [
       'Search matches public home locations and shows their context.',
       'Search returns seeded hosts.',
       'Member search can find eligible connections without offers.',
+      'Member search returns anyone who shares a profile language.',
       'Search handles empty or no-result states.',
     ],
     relatedSpecs: [
       spec('authenticated.spec.js', 'search members page loads'),
       spec('authenticated.spec.js', 'search members page finds seeded hosts'),
+      spec(
+        'offers-and-circles.spec.js',
+        'member search matches any of my profile languages',
+      ),
     ],
   },
   {

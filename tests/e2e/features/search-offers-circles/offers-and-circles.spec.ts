@@ -22,6 +22,7 @@ import {
 import {
   findOffersByUser,
   updateUserByUsername,
+  removeUserByUsername,
   findUserByUsername,
   insertContact,
   objectId,
@@ -1658,6 +1659,99 @@ test.describe.serial('search offers and circles feature coverage', () => {
       await context.close();
     }
   });
+});
+
+test('map search filters by the languages on my profile', async ({
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'search.map', [
+    'Members can select their profile languages and refine the selection.',
+  ]);
+  const original = await findUserByUsername(berlin.username);
+  expectPresent(original);
+  await updateUserByUsername(berlin.username, {
+    $set: { languages: ['eng', 'ita'] },
+  });
+  try {
+    await signInViaApi(page, request, berlin);
+    await page.goto('/search');
+    await page.getByRole('tab', { name: 'Filters' }).click();
+    const group = page.getByRole('group', { name: 'Spoken languages' });
+    const toggle = group.getByRole('checkbox');
+    await toggle.check();
+    const english = group.getByRole('button', { name: 'Remove English' });
+    const italian = group.getByRole('button', { name: 'Remove Italian' });
+    await expect(english).toBeVisible();
+    await expect(italian).toBeVisible();
+    await captureSection(group, 'map-profile-languages');
+    await italian.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(english).toBeVisible();
+    await toggle.check();
+    await toggle.uncheck();
+    await expect(english).toHaveCount(0);
+    await expect(italian).toHaveCount(0);
+  } finally {
+    await updateUserByUsername(
+      berlin.username,
+      original.languages === undefined
+        ? { $unset: { languages: '' } }
+        : { $set: { languages: original.languages } },
+    );
+  }
+});
+
+test('member search matches any of my profile languages', async ({
+  page,
+  request,
+}, testInfo) => {
+  annotateFeature(testInfo, 'search.members', [
+    'Member search returns anyone who shares a profile language.',
+  ]);
+  const viewer = createUser();
+  const place = `Exampleville${viewer.username}`;
+  const english = createUser();
+  const italian = createUser();
+  const french = createUser();
+  const profiles = [
+    { member: viewer, languages: ['eng', 'ita'] },
+    { member: english, languages: ['eng'], locationLiving: place },
+    { member: italian, languages: ['ita'], locationLiving: place },
+    { member: french, languages: ['fra'], locationLiving: place },
+  ];
+
+  try {
+    for (const { member, ...profile } of profiles) {
+      await registerViaApi(request, member);
+      await updateUserByUsername(member.username, {
+        $set: { public: true, ...profile },
+      });
+    }
+    await signInViaApi(page, request, viewer);
+    await page.goto(`/search/members?search=${place}`);
+    const cards = page.locator('.member-search-card');
+    const card = (name: string) => cards.filter({ hasText: '@' + name });
+    await expect(cards).toHaveCount(3);
+
+    await page.getByText('Circles and languages').click();
+    const toggle = page.getByRole('checkbox', {
+      name: 'Show only members who speak one of my languages',
+    });
+    await toggle.check();
+    await expect(cards).toHaveCount(2);
+    await expect(card(english.username)).toBeVisible();
+    await expect(card(italian.username)).toBeVisible();
+    await expect(card(french.username)).toHaveCount(0);
+
+    await toggle.uncheck();
+    await expect(cards).toHaveCount(3);
+    await expect(card(french.username)).toBeVisible();
+  } finally {
+    await Promise.all(
+      profiles.map(({ member }) => removeUserByUsername(member.username)),
+    );
+  }
 });
 
 test('member search is reachable by keyboard and explains location matches', async ({
