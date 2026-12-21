@@ -18,7 +18,7 @@
     "extends @wordpress/browserslist-config"
   ],
   "scripts": {
-    "check:pages-artifact": "pnpm --dir tooling/pages-artifact install --frozen-lockfile --ignore-scripts && pnpm exec tsc --noEmit -p tooling/pages-artifact",
+    "check:pages-artifact": "pnpm --dir tooling/pages-artifact install --frozen-lockfile --ignore-scripts && pnpm exec tsc --noEmit -p tooling/pages-artifact && node --test tooling/pages-artifact/wait-for-pages-artifact.test.mts",
     "check:links": "node scripts/ci/check-internal-links.mts",
     "test:links": "node --test scripts/ci/check-internal-links.test.mts",
     "agenda-maintenance": "node ./bin/db-maintenance/archive-done-agenda-jobs.mts",
