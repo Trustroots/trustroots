@@ -759,6 +759,8 @@ jobs:
           pnpm run nostranslation:build
           mkdir -p site/nostranslation
           cp -r apps/nostranslation/build/. site/nostranslation/
+      - name: Install and type-check the Pages artifact helper
+        run: pnpm run check:pages-artifact
       - name: Upload site
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
@@ -771,7 +773,7 @@ jobs:
         with:
           script: |
             const { waitForPagesArtifact } = await import(
-              `${process.env.GITHUB_WORKSPACE}/scripts/ci/wait-for-pages-artifact.mts`
+              `${process.env.GITHUB_WORKSPACE}/tooling/pages-artifact/wait-for-pages-artifact.mts`
             );
             await waitForPagesArtifact(process.env.ARTIFACT_NAME);
       - name: Deploy site

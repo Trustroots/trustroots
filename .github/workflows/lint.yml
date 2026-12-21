@@ -25,27 +25,33 @@ jobs:
         run: bash scripts/ci/android-release-compatibility.test.sh
       - run: node scripts/ci/build-docs-scripts.mts
       - run: node --test scripts/ci/latest-apk.test.mts scripts/ci/zapstore-publisher.test.mts
-      - name: Check whether docs browser tests are needed
-        id: browser
+      - name: Check which docs and Pages tests are needed
+        id: checks
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          if ! git diff --quiet FETCH_HEAD HEAD -- tooling/pages-artifact .github/workflows/test.yml .github/workflows/lint.yml; then
+            echo 'pages=true' >> "$GITHUB_OUTPUT"
+          fi
           if git diff --quiet FETCH_HEAD HEAD -- docs scripts/android scripts/ci/latest-apk.test.mts scripts/ci/zapstore-publisher.test.mts scripts/ci/android-release-metadata.mts scripts/ci/docs-playwright.config.mts scripts/ci/build-docs-scripts.mts tooling/tsconfig/docs.json tooling/tsconfig/base.json tests/docs .github/workflows/lint.yml; then
-            echo 'run=false' >> "$GITHUB_OUTPUT"
+            echo 'browser=false' >> "$GITHUB_OUTPUT"
           else
-            echo 'run=true' >> "$GITHUB_OUTPUT"
+            echo 'browser=true' >> "$GITHUB_OUTPUT"
           fi
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.browser.outputs.run == 'true'
-      - name: Install docs browser test dependencies
-        if: steps.browser.outputs.run == 'true'
+        if: steps.checks.outputs.browser == 'true' || steps.checks.outputs.pages == 'true'
+      - name: Install docs test dependencies
+        if: steps.checks.outputs.browser == 'true' || steps.checks.outputs.pages == 'true'
         run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Install and type-check the Pages artifact helper
+        if: steps.checks.outputs.pages == 'true'
+        run: pnpm run check:pages-artifact
       - name: Install Chromium
-        if: steps.browser.outputs.run == 'true'
+        if: steps.checks.outputs.browser == 'true'
         run: pnpm exec playwright install chromium
       - name: Test browser publishing
-        if: steps.browser.outputs.run == 'true'
+        if: steps.checks.outputs.browser == 'true'
         run: pnpm exec playwright test --config scripts/ci/docs-playwright.config.mts
 
   changes:
