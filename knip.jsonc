@@ -67,6 +67,9 @@
     "scripts/mass-email": {
       "entry": ["*.cts"],
     },
+    "tooling/pages-artifact": {
+      "entry": ["wait-for-pages-artifact.mts"],
+    },
     "modules/*": {
       "entry": [
         // The server layer discovers these from module entries at startup.

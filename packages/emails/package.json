@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "dev": "email dev --dir src/templates --port 3030",
+    "dev": "storybook dev --port 3030",
     "storybook": "storybook dev --port 6007 --no-open",
     "build-storybook": "storybook build --output-dir storybook-static",
     "lint": "oxlint . && oxfmt --check .",
@@ -20,7 +20,6 @@
     "react-email": "6.11.20"
   },
   "devDependencies": {
-    "@react-email/ui": "6.11.20",
     "@storybook/react-vite": "11.0.5",
     "storybook": "11.0.5"
   }

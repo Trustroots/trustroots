@@ -13,7 +13,9 @@ updates:
           - patch
 
   - package-ecosystem: npm
-    directory: /
+    directories:
+      - /
+      - /tooling/pages-artifact
     schedule:
       interval: weekly
       day: monday
