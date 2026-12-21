@@ -1,9 +1,11 @@
 import { expect } from 'vitest';
+import createApp from 'express';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import config from './../../../../config/config.mts';
 import express from './../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
+import { overrideProperty } from '../../../../testutils/server/mocks.mts';
 import type { ServerUserFixture } from '../../../../testutils/common/data.common.testutil.mts';
 
 describe('User Avatar CRUD tests', () => {
@@ -162,6 +164,41 @@ describe('User Avatar CRUD tests', () => {
           `Found. Redirecting to https://gravatar.com/avatar/${gravatarHash}?s=1024&d=https%3A%2F%2Ftrustroots.org%2Fimg%2Favatar-1024.png`,
         );
       });
+      for (const [configured, expected] of [
+        ['photos.example.org', 'photos.example.org'],
+        ['user:password@photos.example.org', 'trustroots.org'],
+      ]) {
+        it(`shares the Gravatar fallback for ${configured}`, async () => {
+          const host = overrideProperty(
+            config,
+            'gravatarFallbackHost',
+            configured,
+          );
+          const settings = overrideProperty(config, 'app', { ...config.app });
+          try {
+            const shell = createApp();
+            express.initLocalVariables(shell);
+            expect(shell.locals.appSettings.gravatarFallbackHost).toBe(
+              expected,
+            );
+            const response = await agent
+              .get(`/api/users/${gravatarUser}/avatar?size=64`)
+              .expect(302);
+            const redirect = new URL(response.headers.location);
+            expect(redirect.origin).toBe('https://gravatar.com');
+            expect(redirect.searchParams.get('d')).toBe(
+              `https://${expected}/img/avatar-64.png`,
+            );
+            await agent
+              .get(`/api/users/${noneUser}/avatar?size=64`)
+              .expect('Location', `http://${config.domain}/img/avatar-64.png`)
+              .expect(302);
+          } finally {
+            settings.mockRestore();
+            host.mockRestore();
+          }
+        });
+      }
       it('Can get local image', async () => {
         const { res } = (await agent
           .get(`/api/users/${localUser}/avatar`)

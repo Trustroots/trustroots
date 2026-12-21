@@ -9,6 +9,7 @@ interface Window {
     [key: string]: unknown;
   } | null;
   settings?: {
+    gravatarFallbackHost?: string;
     mapbox?: { publicKey?: string };
     flashTimeout?: number;
     limits?: {

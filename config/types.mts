@@ -34,6 +34,7 @@ export interface Config {
   sessionCollection: string;
   adminElevation: { lifetimeMs: number };
   domain: string;
+  gravatarFallbackHost?: string;
   csrfAllowedOrigins: string[];
   supportEmail: string;
   supportVolunteerNames: string[];

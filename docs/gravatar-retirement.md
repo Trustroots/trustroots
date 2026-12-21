@@ -6,6 +6,21 @@ member switches to an upload or no photo, they cannot select Gravatar again.
 Signup continues to default to no photo. Existing avatar rendering, privacy
 notices and email hashes remain during this transition.
 
+## Public fallback image during the transition
+
+For retained Gravatars, the web client and avatar API use `trustroots.org`
+for the default image unless the deployment sets `gravatarFallbackHost` in
+`config/env/local.js`. For example, set `gravatarFallbackHost: 'photos.example.org'`
+only after verifying that the host serves `/img/avatar.png` and every
+`/img/avatar-<size>.png` from `public/img` over public HTTPS on port 443.
+Use a bare DNS name. The host is visible in the web settings and is sent to
+[Gravatar](https://docs.gravatar.com/sdk/images/#default-image).
+
+The application does not infer a public host from its own domain. Localhost,
+IP addresses and values containing credentials, ports or paths fall back to
+`trustroots.org`. Removing the setting restores that default. Uploaded photos,
+ordinary no-photo images and the missing-image check are unchanged.
+
 ## Aggregate account count
 
 Administrators can open `/admin/gravatar` for the current selected-source count

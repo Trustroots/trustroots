@@ -19,6 +19,7 @@ import session from 'express-session';
 import csrfProtection from './csrf-protection.mts';
 import validateApiInput from '../../modules/core/server/middleware/api-input.server.middleware.mts';
 import { getPublicCharts } from '../../modules/statistics/server/controllers/public-charts.server.controller.mts';
+import { publicGravatarHost } from '../../modules/users/shared/gravatar.ts';
 import mongoStore from 'connect-mongo';
 import compress from 'compression';
 import { securityHeaders } from './security-headers.mts';
@@ -81,6 +82,9 @@ function initLocalVariables(app: Express) {
       : 'development';
   app.locals.appSettings = config.app;
   app.locals.appSettings.mapbox = config.mapbox;
+  app.locals.appSettings.gravatarFallbackHost = publicGravatarHost(
+    config.gravatarFallbackHost,
+  );
   app.locals.appSettings.time = new Date().toISOString();
   app.locals.appSettings.https = config.https;
   app.locals.appSettings.maxUploadSize = config.maxAvatarUploadSize;

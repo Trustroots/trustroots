@@ -3,6 +3,7 @@ import type { IncomingMessage } from 'node:http';
 import mongoose from 'mongoose';
 import log from '@trustroots/logger';
 import config from './../../../../config/config.mts';
+import { gravatarUrl } from '../../shared/gravatar.ts';
 import { uploadFile } from './../../../core/server/services/file-upload.service.mts';
 import errorService from './../../../core/server/services/error.server.service.mts';
 import avatarProcessor from './../services/avatar-processing.server.service.mts';
@@ -194,32 +195,6 @@ function getLocalAvatarUrl(
 }
 
 /**
- * Generate avatar url from Gravatar
- * @link https://en.gravatar.com/site/implement/images/
- * @param {object} user - user object
- * @param {string} user.emailHash - gravatar identifies users by their email hashes
- * @param {number} size - size of the image
- * @returns {string} - the url
- *
- * @todo fallback image is provided from trustroots.org; it should rather come from config
- */
-function getGravatarUrl(
-  user: Pick<UserServerRecord, 'emailHash'>,
-  size: number,
-): string | false | undefined {
-  const isValid = user.emailHash;
-
-  // This fallback image has to be online one and not from localhost, since Gravatar needs to see it.
-  const fallbackImage = getDefaultAvatarUrl(size, false);
-  return (
-    isValid &&
-    `https://gravatar.com/avatar/${
-      user.emailHash
-    }?s=${size}&d=${encodeURIComponent(fallbackImage)}`
-  );
-}
-
-/**
  * Generate avatar url
  * @param {object} user - user object
  * @param {integer} size - size of the image. Supported values are 2048, 1024, 512, 256, 128, 64, 36, 32, 24, 16.
@@ -233,18 +208,22 @@ function getAvatarUrl(
 ): string {
   return (
     (source === 'local' && getLocalAvatarUrl(profile, size)) ||
-    (source === 'gravatar' && getGravatarUrl(profile, size)) ||
+    (source === 'gravatar' &&
+      gravatarUrl(
+        profile.emailHash,
+        size,
+        `/img/avatar-${size}.png`,
+        config.gravatarFallbackHost,
+      )) ||
     getDefaultAvatarUrl(size)
   );
 }
-function getDefaultAvatarUrl(size: number, local = true): string {
+function getDefaultAvatarUrl(size: number): string {
   // Callers always pass a size; guard defensively so a missing size can never
   // produce an `avatar-undefined.png` URL.
   /* istanbul ignore next */
   const resolvedSize = size || 1024;
-  const domain = local
-    ? `${config.https ? 'https' : 'http'}://${config.domain}`
-    : 'https://trustroots.org';
+  const domain = `${config.https ? 'https' : 'http'}://${config.domain}`;
   return `${domain}/img/avatar-${resolvedSize}.png`;
 }
 
