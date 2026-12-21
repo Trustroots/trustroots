@@ -70,7 +70,7 @@ Coverage is complete; keep it that way. Coverage only shows the code ran, so wri
 - Write function components with hooks. When you edit a class component, convert it, keeping its props and behaviour.
 - Import from the owning file. Keep a re-export only when a concrete consumer needs the old path, and say why.
 - Date/time range forms show and accept `yyyy-mm-dd hh:mm`, 24-hour, with the time zone stated; don't use native `datetime-local`. Clamp historical ranges to now, show the adjusted values, and validate before submitting.
-- New client tests: `*.tests.tsx` or `*.tests.ts`; don't rename existing `.tests.js` files just for the extension.
+- Use `*.tests.tsx` or `*.tests.ts` for client tests, `*.tests.mts` for server tests and `*.spec.ts` for Playwright.
 - New functionality gets at least one e2e test. Don't remove an e2e test without replacing its coverage.
 - British spelling in new text; leave code identifiers, CSS properties, URLs and third-party names as they are.
 - Keep fixtures, regression cases and example payloads anonymous: replace names, usernames, emails, locations, IDs and message content from real reports with fictional values.

@@ -32,22 +32,22 @@ shared cache. Temporary avatar redirects are not given a public cache policy.
 ## Regression coverage
 
 - Profile response allowlisting and the public place-label/private-coordinate
-  boundary: `modules/users/tests/server/services/profile-response.server.service.tests.js`,
-  `modules/users/tests/server/user-profile.server.controller.unit.tests.js`,
-  and `tests/e2e/features/profile-onboarding/authenticated.spec.js`.
+  boundary: `modules/users/tests/server/services/profile-response.server.service.tests.mts`,
+  `modules/users/tests/server/user-profile.server.controller.unit.tests.mts`,
+  and `tests/e2e/features/profile-onboarding/authenticated.spec.ts`.
 - Avatar privacy by visibility, block direction, moderation role, and upload
-  cache-busting: `modules/users/tests/server/users.avatar.server.controller.unit.tests.js`,
-  `modules/users/tests/server/user-avatar.server.routes.tests.js`, and
-  `tests/e2e/features/relationships-safety/contacts-and-blocks.spec.js`.
+  cache-busting: `modules/users/tests/server/users.avatar.server.controller.unit.tests.mts`,
+  `modules/users/tests/server/user-avatar.server.routes.tests.mts`, and
+  `tests/e2e/features/relationships-safety/contacts-and-blocks.spec.ts`.
 - Search visibility, location text, pagination and result caps:
-  `modules/users/tests/server/search-users.server.routes.tests.js` and
-  `tests/e2e/features/profile-onboarding/authenticated.spec.js`.
+  `modules/users/tests/server/search-users.server.routes.tests.mts` and
+  `tests/e2e/features/profile-onboarding/authenticated.spec.ts`.
 - Message authentication, pagination, shadow-hidden delivery and moderation
-  access: `modules/messages/tests/server/message.server.routes.tests.js`,
-  `modules/messages/tests/server/messages.server.controller.unit.tests.js`,
-  `tests/e2e/features/messages/messages-api.spec.js`, and
-  `tests/e2e/features/admin-moderation/admin-inspection.spec.js`.
+  access: `modules/messages/tests/server/message.server.routes.tests.mts`,
+  `modules/messages/tests/server/messages.server.controller.unit.tests.mts`,
+  `tests/e2e/features/messages/messages-api.spec.ts`, and
+  `tests/e2e/features/admin-moderation/admin-inspection.spec.ts`.
 - Export authentication and payload shape:
-  `modules/users/tests/server/users.server.policy.unit.tests.js`,
-  `modules/users/tests/server/controllers/users.export.server.controller.unit.tests.js`,
-  and `tests/e2e/features/profile-onboarding/authenticated.spec.js`.
+  `modules/users/tests/server/users.server.policy.unit.tests.mts`,
+  `modules/users/tests/server/controllers/users.export.server.controller.unit.tests.mts`,
+  and `tests/e2e/features/profile-onboarding/authenticated.spec.ts`.
