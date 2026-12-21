@@ -37,6 +37,14 @@ Pull requests targeting `main` run the workflows in `.github/workflows/`:
 
 Wait for the checks to be green before you mark a pull request ready for review, and before merging. If a check fails, fix it or say in the pull request why the failure is unrelated; do not merge on red.
 
+## Checking for unused code
+
+Open **Actions → Knip report → Run workflow**, select a branch and start the run.
+Open the **Report unused code and dependencies** step to read the findings.
+The workflow runs on demand. A successful run can still contain findings.
+Check runtime entry points and scripts before removing anything.
+Run `pnpm knip` locally to check a proposed cleanup.
+
 ## Keep pull requests small
 
 Small pull requests are reviewed faster and are easier to revert. CI reports on size rather than blocking it: the "Tests" workflow posts and updates a single summary comment on each pull request (`pnpm run coverage:pr-summary`) that includes

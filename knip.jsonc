@@ -1,5 +1,5 @@
-// Run with `pnpm knip`. It is a report, not a gate: it stays out of
-// `pnpm check` and CI.
+// Run `pnpm knip` locally or start the Knip report in GitHub Actions.
+// This advisory report stays out of `pnpm check` and pull request checks.
 //
 // The script sets BRAVE_EXECUTABLE_PATH because Knip loads
 // playwright.windows-wheel.config.cts (named in a workflow), which throws
