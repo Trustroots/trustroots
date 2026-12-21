@@ -31,5 +31,32 @@ jobs:
       - name: Verify the translation catalogues from PR 4136 on this checkout
         run: |
           pnpm run i18n:extract
-          git status --short -- public/locales/en
-          git diff -- public/locales/en/contacts.json public/locales/en/experiences.json public/locales/en/pages.json public/locales/en/users.json
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          const checks = {
+            "contacts": [
+              "Lives in <2>{{locationLiving}}</2>",
+              "From <2>{{locationFrom}}</2>"
+            ],
+            "experiences": [
+              "You also reported them to us. Please do <2>get in touch with us</2> if you have any further info to add."
+            ],
+            "pages": [
+              "More questions? <1>Ask us!</1> <br/><br/>See also our <6>blog</6> and <9>about</9> page.",
+              "Trustroots is over <2>{{memberCount}} members</2> strong and growing!",
+              "Trustroots is being built by a small team of activists who felt that the world of sharing is being taken over by corporations trying to monetize people's willingness to help each other. Same team brought you also <2>Hitchwiki</2>, <5>Trashwiki</5> and <8>Nomadwiki</8>."
+            ],
+            "users": [
+              "Lives in <2>{{locationLiving}}</2>",
+              "From <1>{{locationFrom}}</1>"
+            ]
+          };
+          for (const [ns, keys] of Object.entries(checks)) {
+            const catalogue = JSON.parse(readFileSync('public/locales/en/' + ns + '.json', 'utf8'));
+            for (const key of keys) {
+              const found = Object.hasOwn(catalogue, key);
+              console.log(ns, found ? 'OK' : 'MISSING', key);
+              if (!found) process.exitCode = 1;
+            }
+          }
+          JS
