@@ -480,11 +480,12 @@ service.signin = function (req, res, next) {
           statService.stat(statsObject, function () {});
           // Advertise passkeys only when this account has one. Do not reveal
           // administrator status for password-valid MFA challenges.
+          // Stryker disable ArrowFunction: Boolean() treats undefined and null alike
           const found = await mongoose
             .model('MemberPasskey')
             .exists({ user: user._id })
-            // Stryker disable next-line ArrowFunction: Boolean() treats undefined and null alike
             .catch(() => null);
+          // Stryker restore ArrowFunction
           return res.status(202).json({
             mfaRequired: true,
             passkeyAvailable: Boolean(found),
@@ -731,10 +732,11 @@ service.emailConfirmationDetails = async function (req, res) {
 /** Redirect an email link to the confirmation page. */
 service.validateEmailToken = async function (req, res) {
   const now = new Date();
+  // Stryker disable ArrowFunction: !user treats undefined and null alike
   const user = await User.findOne(
     emailConfirmationTokenQuery(String(req.params!.token), now),
-    // Stryker disable next-line ArrowFunction: !user treats undefined and null alike
   ).catch(() => null);
+  // Stryker restore ArrowFunction
   if (!user) {
     return res.redirect('/confirm-email-invalid');
   }
