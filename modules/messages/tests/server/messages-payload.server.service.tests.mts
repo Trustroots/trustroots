@@ -73,6 +73,10 @@ describe('Message API payload construction', () => {
         Object.hasOwn(projected, 'hostingDescriptionAcknowledged'),
         acknowledged,
       );
+      assert.equal(
+        projected.hostingDescriptionAcknowledged,
+        acknowledged || undefined,
+      );
     }
   });
 
