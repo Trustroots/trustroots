@@ -25,6 +25,8 @@ overrides:
   'typed-rest-client>qs': 'catalog:'
   'body-parser@1': '1.20.9'
   'body-parser@2': '2.4.0'
+  # Our Less styles don't use image-size(), image-width() or image-height().
+  'less@4>probe-image-size': '-'
 
 patchedDependencies:
   'i18next-cli@1.88.0': patches/i18next-cli@1.88.0.patch
