@@ -798,13 +798,11 @@ describe('Member data export controller', () => {
       refuse(404, { message: 'Profile unavailable' }),
       { message: 'Profile unavailable', status: 404 },
     ],
-    ...[{}, null, 'Forbidden'].map(
-      (body): [string, Middleware, object] => [
-        `profile refusing with ${JSON.stringify(body)}`,
-        refuse(403, body),
-        { message: '', status: 403 },
-      ],
-    ),
+    ...[{}, null, 'Forbidden'].map((body): [string, Middleware, object] => [
+      `profile refusing with ${JSON.stringify(body)}`,
+      refuse(403, body),
+      { message: '', status: 403 },
+    ]),
   ];
 
   for (const [reason, profile, expected] of rejections) {
