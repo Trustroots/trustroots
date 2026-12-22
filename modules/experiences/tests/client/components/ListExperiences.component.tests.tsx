@@ -63,6 +63,21 @@ afterEach(() => {
 });
 
 describe('<ListExperiences />', () => {
+  it('allows retrying a failed list without claiming it is empty', async () => {
+    readExperiencesMock
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce([]);
+    render(<ListExperiences profile={profile} authenticatedUser={profile} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load experiences.',
+    );
+    expect(screen.queryByText('No experiences received yet.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByText('No experiences received yet.'),
+    ).toBeVisible();
+  });
+
   it('shows a no-content message and a share link when there are no experiences', async () => {
     readExperiencesMock.mockResolvedValueOnce([]);
 

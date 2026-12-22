@@ -2,17 +2,14 @@
  * Bottom navigation for small screens
  */
 
-import { useLocation, useNavigate } from '@tanstack/react-router';
-import React, { useLayoutEffect, useState } from 'react';
+import React from 'react';
 import '@/config/client/i18n';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@trustroots/ui/cn';
 import { Badge } from '@trustroots/ui/Badge';
 
-import {
-  getProfileViewTab,
-  type ProfileViewTab,
-} from '../utils/profile-routes';
+import useProfileSections from '../hooks/use-profile-sections';
+import type { ProfileViewTab } from '../utils/profile-routes';
 
 interface BottomNavigationSmallProps {
   continuous?: boolean;
@@ -34,58 +31,10 @@ export default function BottomNavigationSmall({
   isSelf,
   contactCount,
 }: BottomNavigationSmallProps) {
-  const navigate = useNavigate();
-  const currentPath = useLocation({ select: location => location.pathname });
-  const pathTab = getProfileViewTab(currentPath, username);
-  const [active, setActive] = useState<ProfileViewTab>(pathTab);
+  const { active, select } = useProfileSections(username, 'mobile', continuous);
   const { t } = useTranslation('users') as {
     t: (key: string, options?: Record<string, unknown>) => string;
   };
-
-  function sectionTop() {
-    return (
-      (document
-        .querySelector('.navbar-fixed-top-below')
-        ?.getBoundingClientRect().bottom ?? 0) + 16
-    );
-  }
-
-  function scrollToSection(key: ProfileViewTab) {
-    if (key === 'overview') {
-      window.scrollTo({ top: 0, behavior: 'instant' });
-      return;
-    }
-    const target = document.getElementById(`profile-section-${key}`);
-    if (target) {
-      window.scrollBy({
-        top: target.getBoundingClientRect().top - sectionTop(),
-        behavior: 'instant',
-      });
-    }
-  }
-
-  useLayoutEffect(() => {
-    setActive(pathTab);
-    if (!continuous) return;
-    scrollToSection(pathTab);
-    const sections = Array.from(
-      document.querySelectorAll<HTMLElement>('[id^="profile-section-"]'),
-    ).reverse();
-    function updateActive() {
-      const top = sectionTop() + 2;
-      for (const section of sections) {
-        if (section.isConnected && section.getBoundingClientRect().top <= top) {
-          setActive(
-            section.id.slice('profile-section-'.length) as ProfileViewTab,
-          );
-          return;
-        }
-      }
-      setActive('overview');
-    }
-    window.addEventListener('scroll', updateActive, { passive: true });
-    return () => window.removeEventListener('scroll', updateActive);
-  }, [continuous, pathTab, username]);
 
   const tabs: NavigationTab[] = [
     {
@@ -131,25 +80,7 @@ export default function BottomNavigationSmall({
                 href={link}
                 role="tab"
                 aria-selected={active === key}
-                onClick={event => {
-                  if (
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  )
-                    return;
-                  setActive(key);
-                  if (!continuous) return;
-                  event.preventDefault();
-                  if (currentPath === link) scrollToSection(key);
-                  else
-                    void navigate({
-                      to: link,
-                      replace: true,
-                      resetScroll: false,
-                    });
-                }}
+                onClick={event => select(event, key)}
               >
                 {label}{' '}
                 {count !== undefined && (

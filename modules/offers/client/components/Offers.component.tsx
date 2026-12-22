@@ -1,4 +1,6 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
+import { Badge } from '@trustroots/ui/Badge';
 import {
   skipToken,
   useMutation,
@@ -9,6 +11,8 @@ import {
 import { getOffers, updateOffer } from '../api/offers.api';
 import type { OfferPayload } from '../../shared/offer';
 import { hasHostingLocation } from './offerEdit.helpers';
+import { hostStatusLabel } from './hostStatusLabel';
+import { hostStatusIntent } from './hostStatusIntent';
 import OffersPresentational from './OffersPresentational';
 
 interface ProfileSummary {
@@ -22,12 +26,11 @@ interface OffersProps {
   profile?: ProfileSummary | null;
 }
 
-export default function Offers({ profile, authUser }: OffersProps) {
+function useHostOffer({ profile, authUser }: OffersProps) {
   const profileId = profile?._id;
-  const queryClient = useQueryClient();
   // Only the owner receives precise coordinates.
   const queryKey = ['profile-host-offer', profileId, authUser?._id];
-  const { data: offer } = useQuery({
+  const { data: offer, isError } = useQuery({
     queryKey,
     queryFn: profileId
       ? async ({ signal }) =>
@@ -37,6 +40,33 @@ export default function Offers({ profile, authUser }: OffersProps) {
     refetchOnWindowFocus: false,
     retry: false,
   });
+  return { offer, queryKey, isError, isOwnOffer: authUser?._id === profileId };
+}
+
+export function ProfileHostingLink({
+  profile,
+  authUser,
+  onClick,
+}: OffersProps & { onClick: React.MouseEventHandler<HTMLAnchorElement> }) {
+  const { t } = useTranslation('offers');
+  const { offer, isError, isOwnOffer } = useHostOffer({ profile, authUser });
+  if (offer === undefined || isError || (!isOwnOffer && !authUser?.public)) {
+    return null;
+  }
+
+  const status = offer?.status ?? 'no';
+  return (
+    <a href={`/profile/${profile?.username}/accommodation`} onClick={onClick}>
+      <Badge intent={hostStatusIntent[status]} variant="outline">
+        {hostStatusLabel(status, key => String(t(key)))}
+      </Badge>
+    </a>
+  );
+}
+
+export default function Offers({ profile, authUser }: OffersProps) {
+  const queryClient = useQueryClient();
+  const { offer, queryKey, isOwnOffer } = useHostOffer({ profile, authUser });
   const save = useMutation({
     mutationKey: queryKey,
     mutationFn: ({ _id, location, meetingStatus }: OfferPayload) =>
@@ -49,7 +79,6 @@ export default function Offers({ profile, authUser }: OffersProps) {
   // Only a successful empty response means the member is not hosting.
   if (offer === undefined) return null;
 
-  const isOwnOffer = authUser?._id === profileId;
   return (
     <OffersPresentational
       isOwnOffer={isOwnOffer}

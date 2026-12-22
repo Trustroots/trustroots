@@ -225,22 +225,74 @@ test('switching profile tabs keeps the loaded profile visible', async ({
     }
   });
 
-  await page.getByRole('tab', { name: /contacts/i }).click();
+  const links = page.locator('.profile-tabs');
+  await links.getByRole('link', { name: /contacts/i }).click();
   await expect(page).toHaveURL(`/profile/${member.username}/contacts`);
   await expect(page.locator('.profile-tabs')).toBeVisible();
-  const hosting = page.getByRole('tab', { name: 'Hosting', exact: true });
+  const hosting = links.getByRole('link', { name: 'Hosting', exact: true });
   await hosting.click();
   await expect(page).toHaveURL(`/profile/${member.username}/accommodation`);
-  await expect(hosting).toHaveAttribute('aria-selected', 'true');
+  await expect(hosting).toHaveAttribute('aria-current', 'location');
+  await expect(page.locator('#profile-section-contacts')).toHaveCount(1);
+  await expect(page.locator('#profile-section-about')).toHaveCount(1);
   await captureSection(
     page.locator('.profile-tabs'),
     'desktop-profile-hosting-tabs',
   );
-  await page.getByRole('tab', { name: /about/i }).click();
+  await links.getByRole('link', { name: /about/i }).click();
   await expect(page).toHaveURL(`/profile/${member.username}`);
   await expect(page.locator('.profile-tabs')).toBeVisible();
   expect(profileRequests).toBe(0);
 });
+
+for (const width of [768, 1280]) {
+  test(`desktop section links follow scrolling at ${width}px`, async ({
+    page,
+    request,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'profile.view-about', [
+      'Switching profile tabs keeps the loaded profile visible.',
+    ]);
+    await page.setViewportSize({ width, height: 800 });
+    const member = SEEDED_MEMBERS[0];
+    await signInViaApi(page, request, member);
+    const prefix = `/profile/${member.username}`;
+    await page.goto(prefix);
+    const links = page.locator('.profile-tabs');
+    const about = links.getByRole('link', { name: 'About' });
+    const experiences = links.getByRole('link', { name: /experiences/i });
+    const last = page.locator('#profile-section-experiences');
+    const status = page.locator('.profile-view a[href$="/accommodation"]');
+    await status
+      .filter({ hasText: /can host|able to host|cannot host/i })
+      .click();
+    await expect(page).toHaveURL(`${prefix}/accommodation`);
+    await expect(page.locator('.offer-view')).toHaveCount(1);
+    await experiences.click();
+    await expect(page).toHaveURL(`${prefix}/experiences`);
+    await expect(experiences).toHaveAttribute('aria-current', 'location');
+    await expect(last).toBeInViewport();
+    await expect(links).toBeInViewport();
+    await expect(async () => {
+      const row = await links.boundingBox();
+      const section = await last.boundingBox();
+      const header = await page.locator('#tr-header').boundingBox();
+      expect(row!.y).toBeCloseTo(header!.y + header!.height, 0);
+      expect(section!.y).toBeGreaterThanOrEqual(row!.y + row!.height);
+    }).toPass();
+    await page.mouse.move(20, 200);
+    await page.mouse.wheel(0, -10000);
+    await expect(about).toHaveAttribute('aria-current', 'location');
+    await expect(page).toHaveURL(`${prefix}/experiences`);
+    await experiences.click();
+    await expect(last).toBeInViewport();
+    await page.reload();
+    await expect(last).toBeInViewport();
+    await page.setViewportSize({ width: 767, height: 800 });
+    await expect(last).toHaveCount(0);
+    await expect(page.locator('.profile-view-navbar-mobile')).toBeVisible();
+  });
+}
 
 test('mobile profile navigation stays compact and readable', async ({
   page,

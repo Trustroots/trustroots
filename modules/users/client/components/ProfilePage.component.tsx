@@ -12,6 +12,8 @@ import { Button } from '@trustroots/ui/Button';
 import { getAdminUserHref } from '@/modules/core/client/utils/admin-member-link';
 import { useTranslation } from 'react-i18next';
 
+import useProfileSections from '../hooks/use-profile-sections';
+import DesktopProfileSections from './DesktopProfileSections';
 import AboutMe from './AboutMe.component';
 import ProfileCompletionReminders from './ProfileCompletionReminders.component';
 import AvatarNameMobile from './AvatarNameMobile.component';
@@ -281,6 +283,7 @@ export interface ProfilePageProps {
 
 export default function ProfilePage<AuthoredExperience>({
   ProfileOffers,
+  HostingLink,
   circles,
   contactFeatures,
   embedded = false,
@@ -289,6 +292,11 @@ export default function ProfilePage<AuthoredExperience>({
   user: authUser,
 }: ProfilePageProps & {
   ProfileOffers: ProfileOffersComponent;
+  HostingLink?: React.ComponentType<{
+    authUser: UserProfile;
+    profile: UserProfile;
+    onClick: React.MouseEventHandler<HTMLAnchorElement>;
+  }>;
   circles: ProfileCircles;
   contactFeatures: ProfileContacts;
   experiences: ProfileExperiences<AuthoredExperience>;
@@ -325,6 +333,11 @@ export default function ProfilePage<AuthoredExperience>({
     mobile &&
     !embedded &&
     ['overview', 'about', 'accommodation', 'contacts'].includes(tab);
+  const desktop =
+    !mobile &&
+    !embedded &&
+    (['about', 'accommodation', 'contacts'].includes(tab) ||
+      (referencesEnabled && tab === 'experiences'));
   const activePathName = getProfileViewTabStateName(currentPath, username);
   const canLoadReply = referencesEnabled && !embedded;
   const isCreatingExperience = tab === 'experiences-new';
@@ -450,6 +463,12 @@ export default function ProfilePage<AuthoredExperience>({
   const isLoading =
     isPending || Boolean(profile?._id && !experienceOnly && !contact.$resolved);
 
+  const navigation = useProfileSections(
+    username,
+    'desktop',
+    desktop && !isLoading && !experienceOnly && Boolean(profile?.username),
+  );
+
   const removeContact = useCallback(
     (removedContact: ProfileContact) =>
       queryClient.setQueryData<typeof contactData>(
@@ -544,6 +563,8 @@ export default function ProfilePage<AuthoredExperience>({
       case 'contacts':
         return (
           <contactFeatures.List
+            key={profile._id}
+            previewLimit={desktop ? 12 : undefined}
             appUser={authUser}
             contacts={contacts}
             onContactRemoved={removeContact}
@@ -585,7 +606,7 @@ export default function ProfilePage<AuthoredExperience>({
         return (
           <ProfileAboutTab
             ContactsCommon={contactFeatures.Common}
-            ProfileOffers={continuous ? undefined : ProfileOffers}
+            ProfileOffers={continuous || desktop ? undefined : ProfileOffers}
             circles={circles}
             authUser={authUser}
             contacts={contacts}
@@ -777,12 +798,23 @@ export default function ProfilePage<AuthoredExperience>({
                       <div className="tw:grid-row tw:max-sm:hidden">
                         <div className="tw:grid-col-12">
                           <div className="tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
-                            <MemberIdentity
-                              user={profile}
-                              size={64}
-                              className="tw:text-xl"
-                              heading
-                            />
+                            <div className="tw:flex tw:min-w-0 tw:flex-wrap tw:items-center tw:gap-2">
+                              <MemberIdentity
+                                user={profile}
+                                size={64}
+                                className="tw:text-xl"
+                                heading
+                              />
+                              {desktop && HostingLink && (
+                                <HostingLink
+                                  authUser={authUser}
+                                  profile={profile}
+                                  onClick={event =>
+                                    navigation.select(event, 'accommodation')
+                                  }
+                                />
+                              )}
+                            </div>
                             {isSelf && (
                               <Button
                                 intent="primary"
@@ -821,6 +853,7 @@ export default function ProfilePage<AuthoredExperience>({
                       <div className="tw:grid-row">
                         <div className="tw:grid-col-12">
                           <ProfileTabs
+                            navigation={desktop ? navigation : undefined}
                             activePathName={activePathName}
                             contactsCount={contacts.length || 0}
                             initialPathName={activePathName}
@@ -830,7 +863,22 @@ export default function ProfilePage<AuthoredExperience>({
                             userId={profile._id}
                             username={profile.username}
                           />
-                          {renderTab(tab, profile)}
+                          {desktop ? (
+                            <DesktopProfileSections
+                              key={profile._id}
+                              about={renderTab('about', profile)}
+                              hosting={renderTab('accommodation', profile)}
+                              contacts={
+                                isSelf || contacts.length || tab === 'contacts'
+                                  ? renderTab('contacts', profile)
+                                  : null
+                              }
+                              experiences={renderTab('experiences', profile)}
+                              openExperiences={tab === 'experiences'}
+                            />
+                          ) : (
+                            renderTab(tab, profile)
+                          )}
                         </div>
                       </div>
                     </div>

@@ -1,7 +1,9 @@
 import React from 'react';
 import { profileContacts } from '@/modules/contacts/client/profile-contacts';
 import { profileExperiences } from '@/modules/experiences/client/profile-experiences';
-import Offers from '@/modules/offers/client/components/Offers.component';
+import Offers, {
+  ProfileHostingLink,
+} from '@/modules/offers/client/components/Offers.component';
 import { memberCircles } from '@/modules/tribes/client/member-circles';
 import { profileQuery } from '@/modules/users/client/api/profile-queries';
 import ProfilePage, {
@@ -20,6 +22,7 @@ export default function MemberProfile(props: ProfilePageProps) {
     <ProfilePage
       {...props}
       ProfileOffers={Offers}
+      HostingLink={ProfileHostingLink}
       circles={memberCircles}
       contactFeatures={profileContacts}
       experiences={profileExperiences}

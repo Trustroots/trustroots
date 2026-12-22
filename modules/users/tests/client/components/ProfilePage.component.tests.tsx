@@ -531,7 +531,7 @@ describe('ProfilePage', () => {
     renderPage(authUser, '/profile/bob/accommodation');
     expect(await screen.findByText('Offers panel')).toBeVisible();
     expect(window.location.pathname).toBe('/profile/bob/accommodation');
-    expect(screen.queryByText('About Bob Example')).not.toBeInTheDocument();
+    expect(screen.getByText('About Bob Example')).toBeVisible();
 
     window.history.pushState({}, '', '/profile/bob');
     fireEvent.popState(window);
@@ -550,6 +550,8 @@ describe('ProfilePage', () => {
     });
 
     expect(screen.getByText('Contact list')).toBeVisible();
+    expect(screen.getByText('About Bob Example')).toBeVisible();
+    expect(screen.getAllByText('Offers panel')).toHaveLength(1);
     expect(screen.queryByText('Wait a moment…')).not.toBeInTheDocument();
     expect(usersApi.fetch).toHaveBeenCalledTimes(1);
   });

@@ -8,12 +8,14 @@ import type { UserProfile } from '@/modules/users/client/types';
 
 export default function ContactList({
   appUser,
+  previewLimit,
   contacts,
   onContactRemoved,
   loadFailed,
   onRetry,
 }: {
   appUser: UserProfile;
+  previewLimit?: number;
   contacts?: ContactListData;
   onContactRemoved: (contact: ContactRecord) => void;
   loadFailed: boolean;
@@ -63,6 +65,7 @@ export default function ContactList({
 
   return (
     <ContactListPresentational
+      previewLimit={previewLimit}
       contacts={contacts}
       filter={filter}
       onContactRemoved={onContactRemoved}

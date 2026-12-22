@@ -1,3 +1,4 @@
+import { Button } from '@trustroots/ui/Button';
 import { Select } from '@trustroots/ui/Select';
 import { Input } from '@trustroots/ui/Input';
 import React, { useState } from 'react';
@@ -8,12 +9,14 @@ import type { ContactListEntry } from '../types';
 
 export default function ContactListPresentational({
   selfId,
+  previewLimit,
   contacts,
   filter,
   onContactRemoved,
   onFilterChange,
 }: {
   selfId: string;
+  previewLimit?: number;
   contacts: ContactListEntry[];
   filter: string;
   onContactRemoved: (contact: ContactListEntry) => void;
@@ -22,6 +25,7 @@ export default function ContactListPresentational({
   const { t } = useTranslation('contacts') as {
     t: (key: string, options?: Record<string, unknown>) => string;
   };
+  const [expanded, setExpanded] = useState(false);
   const [sortBy, setSortBy] = useState<'date' | 'name'>('date');
 
   const sortContacts = (items: ContactListEntry[]) =>
@@ -47,6 +51,12 @@ export default function ContactListPresentational({
    */
   const confirmedFiltered = filterContacts(confirmed, filter);
   const unconfirmedFiltered = filterContacts(unconfirmed, filter);
+  const total = confirmedFiltered.length + unconfirmedFiltered.length;
+  const limit = expanded ? total : (previewLimit ?? total);
+  const groups = [
+    unconfirmedFiltered.slice(0, limit),
+    confirmedFiltered.slice(0, Math.max(0, limit - unconfirmedFiltered.length)),
+  ];
 
   return (
     <div className="contacts-list">
@@ -87,7 +97,7 @@ export default function ContactListPresentational({
                 <option value="name">{t('Name (A–Z)') as string}</option>
               </Select>
             </div>
-            {contacts.length >= 6 && (
+            {(contacts.length >= 6 || filter) && (
               <div className="form-group">
                 <label htmlFor="contacts-search" className="sr-only">
                   {t('Search contacts') as string}
@@ -106,7 +116,7 @@ export default function ContactListPresentational({
 
       {
         // Produce two rows, one for unconfirmed contacts and another for confirmed contacts
-        [unconfirmedFiltered, confirmedFiltered].map(
+        groups.map(
           (filteredContacts, index) =>
             filteredContacts.length > 0 && (
               <div className="contacts-grid" key={index}>
@@ -125,6 +135,15 @@ export default function ContactListPresentational({
             ),
         )
       }
+      {total > limit && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setExpanded(true)}
+        >
+          {t('Show all {{count}} contacts', { count: total })}
+        </Button>
+      )}
       <p className="tw:mt-4 tw:text-sm tw:text-muted">
         {
           t(

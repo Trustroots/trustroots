@@ -136,7 +136,7 @@ test.describe('confirmed member flows', () => {
       'Charlie Example',
       'Alpha Example',
     ]);
-    await page.getByLabel('Sort by').selectOption('name');
+    await page.getByLabel('Sort by', { exact: true }).selectOption('name');
     await expect(contactNames).toHaveText([
       'Alpha Example',
       'Bravo Example',
@@ -265,10 +265,12 @@ test.describe('confirmed member flows', () => {
     await page.goto(`/profile/${portland.username}/accommodation`);
 
     await expect(
-      page.getByRole('tab', { name: 'Hosting', exact: true }),
-    ).toHaveAttribute('aria-selected', 'true');
+      page.getByRole('link', { name: 'Hosting', exact: true }),
+    ).toHaveAttribute('aria-current', 'location');
     await expect(page).toHaveURL(`/profile/${portland.username}/accommodation`);
-    await expect(page.getByText(SEEDED_OFFER.hostingStatus)).toBeVisible();
+    await expect(
+      page.locator('.offer-view').getByText(SEEDED_OFFER.hostingStatus),
+    ).toBeVisible();
     await expect(page.getByText(SEEDED_OFFER.description)).toBeVisible();
     await expect(page.getByText(SEEDED_OFFER.maxGuestsLabel)).toBeVisible();
     await expect(page.getByText('Approximate hosting location')).toBeVisible();
@@ -354,7 +356,10 @@ test.describe('confirmed member flows', () => {
     );
 
     await page.goto(`/profile/${portland.username}`);
-    await page.getByRole('tab', { name: /experiences/i }).click();
+    await page
+      .locator('.profile-tabs')
+      .getByRole('link', { name: /experiences/i })
+      .click();
     await experiencesResponse;
 
     await expect(page).toHaveURL(
