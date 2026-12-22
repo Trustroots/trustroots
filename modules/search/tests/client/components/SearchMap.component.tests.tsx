@@ -645,32 +645,35 @@ describe('Search', () => {
     flushMapViewport({ latitude: 0, longitude: 180, zoom: 8 });
 
     await waitFor(() =>
-      expect(onVisibleOffersChange).toHaveBeenLastCalledWith([
-        DATELINE_OFFER_FEATURES[0]!.properties,
-        DATELINE_OFFER_FEATURES[1]!.properties,
-      ]),
+      expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({
+        host: 1,
+        meet: 2,
+        volunteering: 1,
+      }),
     );
-    expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({
-      host: 1,
-      meet: 2,
-      volunteering: 1,
-    });
+    expect(onVisibleOffersChange).toHaveBeenLastCalledWith([
+      DATELINE_OFFER_FEATURES[0]!.properties,
+      DATELINE_OFFER_FEATURES[1]!.properties,
+    ]);
 
     mockBounds = WORLD_BOUNDS;
-    mockQueryOffers.mockResolvedValue({
-      features: DATELINE_OFFER_FEATURES,
-      type: 'FeatureCollection',
-    });
+    const refresh = deferred<OfferSearchResponse>();
+    mockQueryOffers.mockReturnValueOnce(refresh.promise);
     moveEnd();
+    expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({});
 
-    await waitFor(() =>
-      expect(onVisibleOffersChange).toHaveBeenLastCalledWith([
-        DATELINE_OFFER_FEATURES[0]!.properties,
-        DATELINE_OFFER_FEATURES[1]!.properties,
-        DATELINE_OFFER_FEATURES[2]!.properties,
-        DATELINE_OFFER_FEATURES[3]!.properties,
-      ]),
+    await act(async () =>
+      refresh.resolve({
+        features: DATELINE_OFFER_FEATURES,
+        type: 'FeatureCollection',
+      }),
     );
+    expect(onVisibleOffersChange).toHaveBeenLastCalledWith([
+      DATELINE_OFFER_FEATURES[0]!.properties,
+      DATELINE_OFFER_FEATURES[1]!.properties,
+      DATELINE_OFFER_FEATURES[2]!.properties,
+      DATELINE_OFFER_FEATURES[3]!.properties,
+    ]);
     expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({
       host: 2,
       meet: 3,
