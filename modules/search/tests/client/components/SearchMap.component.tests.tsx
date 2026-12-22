@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { fakeAnalytics } from '@/testutils/client/analytics.testutil';
+import { deferred } from '@/testutils/client/deferred.testutil';
 
 import '@/config/client/i18n';
 import type { MapDefaultLocation } from '@/modules/core/client/utils/use-map-default-location';
@@ -978,32 +979,26 @@ describe('Search', () => {
 
   it('ignores a late failure after a newer search succeeds', async () => {
     mockPersistentMapLocation.zoom = 6;
-    let reject!: (error: Error) => void;
-    mockQueryOffers.mockReturnValueOnce(
-      new Promise((_, fail) => {
-        reject = fail;
-      }),
-    );
+    const pending = deferred<OfferSearchResponse>();
+    mockQueryOffers.mockReturnValueOnce(pending.promise);
     renderSearchMap();
     await waitFor(() => expect(mockQueryOffers).toHaveBeenCalledTimes(1));
     flushMapViewport({ latitude: 0, longitude: 0, zoom: 8 });
     await waitFor(() => expect(analytics.track).toHaveBeenCalledTimes(1));
-    await act(async () => reject(new Error('late failure')));
+    await act(async () => pending.reject(new Error('late failure')));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('ignores an empty response while the next viewport is still moving', async () => {
     mockPersistentMapLocation.zoom = 6;
-    let resolve!: (response: OfferSearchResponse) => void;
-    mockQueryOffers.mockReturnValueOnce(
-      new Promise(done => {
-        resolve = done;
-      }),
-    );
+    const pending = deferred<OfferSearchResponse>();
+    mockQueryOffers.mockReturnValueOnce(pending.promise);
     renderSearchMap();
     await waitFor(() => expect(mockQueryOffers).toHaveBeenCalledTimes(1));
     act(() => moveMap({ latitude: 0, longitude: 0, zoom: 2 }));
-    await act(async () => resolve({ features: [], type: 'FeatureCollection' }));
+    await act(async () =>
+      pending.resolve({ features: [], type: 'FeatureCollection' }),
+    );
     expect(analytics.track).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

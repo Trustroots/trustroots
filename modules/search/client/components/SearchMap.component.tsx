@@ -236,11 +236,6 @@ export default function SearchMap({
    * Refresh persistent map state when viewport changes
    */
   const onViewPortChange = (viewport: MapViewport, userInitiated = true) => {
-    // Supersede requests immediately, including during the move-end debounce.
-    offersRequestRef.current += 1;
-    setOffersStatus(
-      isUserPublic && viewport.zoom > MIN_ZOOM ? 'loading' : 'ready',
-    );
     setViewport(viewport);
 
     const { latitude, longitude, zoom } = viewport;
@@ -508,6 +503,11 @@ export default function SearchMap({
           updateOffers();
         }}
         onMove={(view, mapBounds) => {
+          // Invalidate the old request before the move-end debounce fires.
+          offersRequestRef.current += 1;
+          setOffersStatus(
+            isUserPublic && view.zoom > MIN_ZOOM ? 'loading' : 'ready',
+          );
           boundsRef.current = mapBounds;
           onViewPortChange(view, interactionPending.current);
         }}
