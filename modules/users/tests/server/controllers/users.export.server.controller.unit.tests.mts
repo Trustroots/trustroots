@@ -210,18 +210,11 @@ describe('Member data export controller', () => {
         contacts: [exportedContact],
       });
       const response = mockResponse();
-      const next = vi.fn();
 
-      await controller.download(
-        services,
-        { user } as never,
-        response as never,
-        next,
-      );
+      await controller.download(services, { user } as never, response as never);
 
       assert.equal(responseBody(response).signature, null);
       assert.deepEqual(responseBody(response).contacts, [exportedContact]);
-      assert.equal(next.mock.calls.length > 0, false);
       expect(log).toHaveBeenCalledExactlyOnceWith(
         'warn',
         'Serving an unsigned export because no usable signing key is configured.',
@@ -246,12 +239,7 @@ describe('Member data export controller', () => {
       experiences: [{ _id: 'experience-1', recommend: 'yes' }],
     });
     const response = mockResponse();
-    await controller.download(
-      services,
-      { user } as never,
-      response as never,
-      vi.fn() as never,
-    );
+    await controller.download(services, { user } as never, response as never);
     const file = responseBody(response);
     assert.deepEqual(file.contacts, [exportedContact]);
     const keyHistory = [{ pubkey: publicKey, status: 'active' }];
@@ -315,22 +303,12 @@ describe('Member data export controller', () => {
       experiences,
     });
     const first = mockResponse();
-    await controller.download(
-      services,
-      { user } as never,
-      first as never,
-      vi.fn() as never,
-    );
+    await controller.download(services, { user } as never, first as never);
     clock.advanceTimersByTime(60000);
     for (const list of [offers, messages, experiences, contacts])
       list.reverse();
     const second = mockResponse();
-    await controller.download(
-      services,
-      { user } as never,
-      second as never,
-      vi.fn() as never,
-    );
+    await controller.download(services, { user } as never, second as never);
     assert.notEqual(
       responseBody(first).exportedAt,
       responseBody(second).exportedAt,
@@ -363,15 +341,11 @@ describe('Member data export controller', () => {
       },
     });
     const response = mockResponse();
-    const next = vi.fn();
-    await controller.download(
-      services,
-      { user } as never,
-      response as never,
-      next,
+    await assert.rejects(
+      controller.download(services, { user } as never, response as never),
+      TypeError,
     );
     assert.equal(response.body, null);
-    assert.ok(next.mock.calls[0][0] instanceof TypeError);
   });
 
   it('returns the current member’s sanitised profile, contacts, and offers', async () => {
@@ -410,7 +384,6 @@ describe('Member data export controller', () => {
       services,
       { user: { ...user } } as never,
       response as never,
-      vi.fn() as never,
     );
 
     expect(response.contentType!).toBe('application/json');
@@ -493,7 +466,6 @@ describe('Member data export controller', () => {
       services,
       { user: { ...user } } as never,
       response as never,
-      vi.fn() as never,
     );
 
     const body = responseBody(response);
@@ -754,82 +726,65 @@ describe('Member data export controller', () => {
     ]);
   });
 
-  it('passes unexpected export errors to the error handler', async () => {
-    const error = new Error('database unavailable');
-    const next = vi.fn();
-    const services = loadController({
-      profile: (req, res, callback) => callback(error),
-    });
-
-    await controller.download(
-      services,
-      { user: { ...user } } as never,
-      mockResponse() as never,
-      next,
-    );
-
-    expect(matchesCalls(next, 'calledWith', [error])).toBe(true);
-  });
-
-  it('passes unexpected hosting-offer errors to the error handler', async () => {
+  it('rejects the export when the hosting offer lookup fails', async () => {
     const error = new Error('offers unavailable');
-    const next = vi.fn();
     const services = loadController({
-      profile: (req, res, callback) => callback(),
+      profile: (_req, _res, next) => next(),
       offersError: error,
     });
 
-    await controller.download(
-      services,
-      { user: { ...user } } as never,
-      mockResponse() as never,
-      next,
-    );
-
-    expect(matchesCalls(next, 'calledWith', [error])).toBe(true);
-  });
-
-  it('passes profile middleware response errors to the error handler', async () => {
-    const next = vi.fn();
-    const services = loadController({
-      profile: (_req, response) => {
-        response.status(404).send({ message: 'Profile unavailable' });
-      },
-    });
-
-    await controller.download(
-      services,
-      { user: { ...user } } as never,
-      mockResponse() as never,
-      next,
-    );
-
-    const error = next.mock.calls[0][0] as Error & { statusCode: number };
-    assert.equal(error.message, 'Profile unavailable');
-    assert.equal(error.statusCode, 404);
-  });
-
-  it('passes profile middleware response errors without a message to the error handler', async () => {
-    for (const body of [{}, null, 'Forbidden']) {
-      restoreMocks();
-      const next = vi.fn();
-      const services = loadController({
-        profile: (_req, response) => {
-          response.status(403).send(body);
-        },
-      });
-
-      await controller.download(
+    await assert.rejects(
+      controller.download(
         services,
         { user: { ...user } } as never,
         mockResponse() as never,
-        next,
-      );
-
-      const error = next.mock.calls[0][0] as Error & { statusCode: number };
-      assert.deepEqual([error.message, error.statusCode], ['', 403]);
-    }
+      ),
+      error,
+    );
   });
+
+  const failure = new Error('unavailable');
+  const refuse =
+    (status: number, body: unknown): Middleware =>
+    (_req, res) => {
+      res.status(status).send(body);
+    };
+
+  const rejections: [string, Middleware, object][] = [
+    ['a profile error', (_req, _res, next) => next(failure), failure],
+    [
+      'a rejected profile middleware',
+      async () => {
+        throw failure;
+      },
+      failure,
+    ],
+    [
+      'a profile error response',
+      refuse(404, { message: 'Profile unavailable' }),
+      { message: 'Profile unavailable', statusCode: 404 },
+    ],
+    ...[{}, null, 'Forbidden'].map(
+      (body): [string, Middleware, object] => [
+        `profile refusing with ${JSON.stringify(body)}`,
+        refuse(403, body),
+        { message: '', statusCode: 403 },
+      ],
+    ),
+  ];
+
+  for (const [reason, profile, expected] of rejections) {
+    it(`rejects the export on ${reason}`, async () => {
+      await assert.rejects(
+        controller.download(
+          loadController({ profile }),
+          { user: { ...user } } as never,
+          mockResponse() as never,
+        ),
+        expected,
+      );
+    });
+  }
 });
 
 describe('Member data export file', () => {
@@ -926,16 +881,13 @@ describe('Member data export file', () => {
     });
     vi.useFakeTimers({ now: at(8), toFake: ['Date'] });
     const response = mockResponse();
-    const next = vi.fn();
 
     await controller.download(
       { readReplyStats: memberServices.readReplyStats, memberData },
       { user: await mongoose.model('User').findById(member) } as never,
       response as never,
-      next,
     );
 
-    expect(next).not.toHaveBeenCalled();
     await expect(
       JSON.stringify(responseBody(response), null, 2),
     ).toMatchFileSnapshot('./__snapshots__/member-data-export.json');

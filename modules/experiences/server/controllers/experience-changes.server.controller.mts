@@ -216,67 +216,58 @@ function validateEdit(body: unknown): ExperienceChangeProposal | null {
 const readAccess: Handler<ExperienceChangeAccess<Types.ObjectId>> = async (
   request,
   response,
-  next,
 ) => {
-  try {
-    const experience = await loadExperience(request, response);
-    if (!experience) return;
-    if (!(await loadValidLink(request, experience))) {
-      return response
-        .status(403)
-        .json({ message: 'This link is invalid or has expired.' });
-    }
-
-    const isAuthor = equals(experience.userFrom, request.user._id);
-    const result: ExperienceChangeAccess<Types.ObjectId> = {
-      _id: experience._id,
-      public: experience.public,
-      canEdit: isAuthor,
-      ...(isAuthor || experience.public
-        ? {
-            feedbackPublic: experience.feedbackPublic || '',
-            recommend: experience.recommend,
-            interactions: experience.interactions,
-          }
-        : {}),
-    };
-    return response.json(result);
-  } catch (error) {
-    return next(error);
+  const experience = await loadExperience(request, response);
+  if (!experience) return;
+  if (!(await loadValidLink(request, experience))) {
+    return response
+      .status(403)
+      .json({ message: 'This link is invalid or has expired.' });
   }
+
+  const isAuthor = equals(experience.userFrom, request.user._id);
+  const result: ExperienceChangeAccess<Types.ObjectId> = {
+    _id: experience._id,
+    public: experience.public,
+    canEdit: isAuthor,
+    ...(isAuthor || experience.public
+      ? {
+          feedbackPublic: experience.feedbackPublic || '',
+          recommend: experience.recommend,
+          interactions: experience.interactions,
+        }
+      : {}),
+  };
+  return response.json(result);
 };
 
 const readMine: Handler<
   ExperienceChangeRequestSummary<Types.ObjectId, Date> | null
-> = async (request, response, next) => {
-  try {
-    const experience = await loadExperience(request, response, {
-      allowRemoved: true,
-    });
-    if (!experience) return;
+> = async (request, response) => {
+  const experience = await loadExperience(request, response, {
+    allowRemoved: true,
+  });
+  if (!experience) return;
 
-    const changeRequest = await ExperienceChangeRequest.findOne({
-      experience: experience._id,
-      requester: request.user._id,
-    })
-      .sort({ createdAt: -1 })
-      .lean()
-      .exec();
+  const changeRequest = await ExperienceChangeRequest.findOne({
+    experience: experience._id,
+    requester: request.user._id,
+  })
+    .sort({ createdAt: -1 })
+    .lean()
+    .exec();
 
-    const result: ExperienceChangeRequestSummary<Types.ObjectId, Date> | null =
-      changeRequest
-        ? {
-            _id: changeRequest._id,
-            kind: changeRequest.kind,
-            status: changeRequest.status,
-            createdAt: changeRequest.createdAt,
-            reviewedAt: changeRequest.reviewedAt,
-          }
-        : null;
-    return response.json(result);
-  } catch (error) {
-    return next(error);
-  }
+  const result: ExperienceChangeRequestSummary<Types.ObjectId, Date> | null =
+    changeRequest
+      ? {
+          _id: changeRequest._id,
+          kind: changeRequest.kind,
+          status: changeRequest.status,
+          createdAt: changeRequest.createdAt,
+          reviewedAt: changeRequest.reviewedAt,
+        }
+      : null;
+  return response.json(result);
 };
 
 const submit: Handler<

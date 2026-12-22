@@ -61,19 +61,20 @@ const service = {} as BatchProcessor & {
  * @link https://developers.sparkpost.com/api/webhooks/
  * @link https://support.sparkpostelite.com/customer/en/portal/articles/2232381-sparkpost-event-and-metrics-definitions
  */
-service.receiveBatch = function (req, res) {
+service.receiveBatch = async function (req, res) {
   if (!Array.isArray(req.body) || !req.body.length) {
     return errorService.sendBadRequest(res);
   }
 
   const batchId = req.get('X-MessageSystems-Batch-ID')?.trim();
-  return processBatch(batchId, req.body, service).then(
-    () => res.status(200).end(),
-    () =>
-      res.status(503).send({
-        message: 'Could not process SparkPost unsubscribe events.',
-      }),
-  );
+  try {
+    await processBatch(batchId, req.body, service);
+  } catch {
+    return res.status(503).send({
+      message: 'Could not process SparkPost unsubscribe events.',
+    });
+  }
+  return res.status(200).end();
 };
 
 /** Persist newsletter opt-outs before acknowledging the provider's batch. */

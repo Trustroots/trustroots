@@ -10,11 +10,7 @@ import { publicMemberTribePopulateOptions } from '../../../core/server/services/
 import textService from './../../../core/server/services/text.server.service.mts';
 import log from '@trustroots/logger';
 import { sub } from 'date-fns';
-import mongoose, {
-  type CallbackError,
-  type PipelineStage,
-  type Types,
-} from 'mongoose';
+import mongoose, { type PipelineStage, type Types } from 'mongoose';
 import {
   isOfferSearchRelationship,
   type OfferType,
@@ -260,7 +256,7 @@ function isValidVolunteering(value: unknown, type: unknown): boolean {
 /**
  * Create offer
  */
-function create(
+async function create(
   req: OfferRequest<Record<string, unknown>>,
   res: OfferResponse,
 ) {
@@ -311,27 +307,23 @@ function create(
 
   // Update timestamp
   offer.updated = new Date();
-  offer.save().then(
-    function () {
-      const response = prepareOfferMutationResponse('Offer saved.');
-      res.json(
-        offer.type === 'host'
-          ? { ...response, _id: offer._id.toString() }
-          : response,
-      );
-    },
-    function () {
-      res.status(400).send({
-        message: 'Failed to save offer.',
-      });
-    },
+  try {
+    await offer.save();
+  } catch {
+    return res.status(400).send({ message: 'Failed to save offer.' });
+  }
+  const response = prepareOfferMutationResponse('Offer saved.');
+  return res.json(
+    offer.type === 'host'
+      ? { ...response, _id: offer._id.toString() }
+      : response,
   );
 }
 
 /**
  * Update an Offer
  */
-function update(
+async function update(
   req: OfferRequest<Record<string, unknown>>,
   res: OfferResponse,
 ) {
@@ -377,33 +369,30 @@ function update(
   const updatedOffer = Object.assign(offer, changes);
   updatedOffer.updated = new Date();
   updatedOffer.set('reactivateReminderSent', undefined);
-  updatedOffer.save().then(
-    () => res.json(prepareOfferMutationResponse('Offer updated.')),
-    err => errorService.sendBadRequest(res, err),
-  );
+  try {
+    await updatedOffer.save();
+  } catch (err) {
+    return errorService.sendBadRequest(res, err);
+  }
+  return res.json(prepareOfferMutationResponse('Offer updated.'));
 }
 
 /**
  * Delete an Offer
  */
-function deleteOffer(req: OfferRequest, res: OfferResponse) {
+async function deleteOffer(req: OfferRequest, res: OfferResponse) {
   const offer = req.offer! as OfferEndpointDocument;
   const owner = offer.user as PopulatedOfferUser;
   // User can remove only their own offers
   if (!req.user || !owner._id.equals(req.user._id)) {
     return errorService.sendForbidden(res);
   }
-  Offer.findOneAndDelete({
-    _id: offer._id,
-    user: req.user._id,
-  }).then(
-    function () {
-      res.json(prepareOfferMutationResponse('Offer removed.'));
-    },
-    function (err: CallbackError) {
-      errorService.sendBadRequest(res, err);
-    },
-  );
+  try {
+    await Offer.findOneAndDelete({ _id: offer._id, user: req.user._id });
+  } catch (err) {
+    return errorService.sendBadRequest(res, err);
+  }
+  return res.json(prepareOfferMutationResponse('Offer removed.'));
 }
 
 /**
@@ -882,7 +871,7 @@ function listOffersByUser(req: OfferRequest, res: OfferResponse) {
 /**
  * Return an offer
  */
-function getOffer(req: OfferRequest, res: OfferResponse) {
+async function getOffer(req: OfferRequest, res: OfferResponse) {
   const offer = req.offer as OfferReadDocument | null | undefined;
   if (!offer || !offer.user || !offer.location) {
     return errorService.sendNotFound(res);
@@ -892,21 +881,18 @@ function getOffer(req: OfferRequest, res: OfferResponse) {
   if (offer.showOnlyInMyCircles && !canReadCircleOffer(req.user, offerUser)) {
     return errorService.sendNotFound(res);
   }
-  async function populateOffer(): Promise<void> {
-    if (offerUser.member && offerUser.member.length > 0) {
-      offer!.user = await User.populate(
-        offer!.user,
+  if (offerUser.member && offerUser.member.length > 0) {
+    try {
+      offer.user = await User.populate(
+        offer.user,
         publicMemberTribePopulateOptions(),
       );
-    }
-  }
-  populateOffer().then(
-    () => res.json(sanitizeOffer(offer, req.user ?? undefined)),
-    err => {
+    } catch (err) {
       log('error', 'Failed to load offer. #g34gss', { error: err });
       return errorService.sendBadRequest(res, err);
-    },
-  );
+    }
+  }
+  return res.json(sanitizeOffer(offer, req.user ?? undefined));
 }
 
 // Offer reading middleware
@@ -964,30 +950,26 @@ async function offersByUserId(
     query.type = { $in: requestedTypes };
   }
 
-  try {
-    let offers = await Offer.find(query);
-    if (
-      offers.some(offer => offer.showOnlyInMyCircles) &&
-      !req.user._id.equals(userId)
-    ) {
-      // Keep the offer payload's user field as an ID. Only load memberships once.
-      const owner = await User.findById(userId).select('member.tribe');
-      if (!canReadCircleOffer(req.user, owner)) {
-        offers = offers.filter(offer => !offer.showOnlyInMyCircles);
-      }
+  let offers: OfferEndpointDocument[] = await Offer.find(query);
+  if (
+    offers.some(offer => offer.showOnlyInMyCircles) &&
+    !req.user._id.equals(userId)
+  ) {
+    // Keep the offer payload's user field as an ID. Only load memberships once.
+    const owner = await User.findById(userId).select('member.tribe');
+    if (!canReadCircleOffer(req.user, owner)) {
+      offers = offers.filter(offer => !offer.showOnlyInMyCircles);
     }
-
-    // An entirely hidden list is indistinguishable from an empty one.
-    if (!offers.length) return errorService.sendNotFound(res);
-    req.offers = offers.map(offer => sanitizeOffer(offer, req.user));
-  } catch (err) {
-    return next(err);
   }
+
+  // An entirely hidden list is indistinguishable from an empty one.
+  if (!offers.length) return errorService.sendNotFound(res);
+  req.offers = offers.map(offer => sanitizeOffer(offer, req.user));
   next();
 }
 
 // Offer reading middleware
-function offerById(
+async function offerById(
   req: OfferRequest,
   res: OfferResponse,
   next: OfferNext,
@@ -1002,24 +984,22 @@ function offerById(
   if (!mongoose.Types.ObjectId.isValid(offerId)) {
     return errorService.sendInvalidId(res);
   }
-  Offer.findById(offerId)
-    .populate('user', getUserProfile().userListingProfileFields)
-    .exec()
-    .then(
-      function (offer: OfferEndpointDocument | null) {
-        if (!offer) {
-          return errorService.sendNotFound(res);
-        }
-        req.offer = offer as OfferReadDocument;
-        return next();
-      },
-      function (err: CallbackError) {
-        log('error', 'Getting offer by id caused an error. #2kg3g3', {
-          error: err,
-        });
-        return errorService.sendNotFound(res);
-      },
-    );
+  let offer: OfferEndpointDocument | null;
+  try {
+    offer = await Offer.findById(offerId)
+      .populate('user', getUserProfile().userListingProfileFields)
+      .exec();
+  } catch (err) {
+    log('error', 'Getting offer by id caused an error. #2kg3g3', {
+      error: err,
+    });
+    return errorService.sendNotFound(res);
+  }
+  if (!offer) {
+    return errorService.sendNotFound(res);
+  }
+  req.offer = offer as OfferReadDocument;
+  return next();
 }
 
 const service = {

@@ -58,11 +58,11 @@ const User = mongoose.model<UserRecord>('User');
  * This middleware stores queries to audit log
  * @esmNamed
  */
-export const record = (
+export const record = async (
   req: AuditRecordRequest,
   _res: unknown,
   next: (error?: Error | null) => void,
-): void => {
+): Promise<void> => {
   const omittedAddressFields = ['ip', 'ipAddress', 'ipHash'];
   const omitAddressFields = (value: unknown) =>
     Object.fromEntries(
@@ -80,23 +80,22 @@ export const record = (
   });
 
   // Save support request to db
-  auditLogItem.save().then(
-    () => next(),
-    (error: Error) => {
-      log('error', 'Failed storing audit log item to the DB. #fi2fb2', {
-        error,
-      });
-      next();
-    },
-  );
+  try {
+    await auditLogItem.save();
+  } catch (error) {
+    log('error', 'Failed storing audit log item to the DB. #fi2fb2', {
+      error,
+    });
+  }
+  next();
 };
 
 /** Require a saved, allowlisted audit entry for Support thread inspection. */
-export const recordThreadInspection = (
+export const recordThreadInspection = async (
   req: AuditRecordRequest,
   res: AuditResponse,
   next: (error?: Error | null) => void,
-): void => {
+): Promise<void> => {
   if (req.user.roles?.includes('admin')) return record(req, res, next);
 
   const fields =
@@ -116,13 +115,14 @@ export const recordThreadInspection = (
     route: req.route.path,
     body,
   });
-  item.save().then(
-    () => next(),
-    (error: Error) => {
-      log('error', 'Failed storing thread inspection audit entry.', { error });
-      res.status(500).send({ message: 'Unable to record thread access.' });
-    },
-  );
+  try {
+    await item.save();
+  } catch (error) {
+    log('error', 'Failed storing thread inspection audit entry.', { error });
+    res.status(500).send({ message: 'Unable to record thread access.' });
+    return;
+  }
+  next();
 };
 
 /**

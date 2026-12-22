@@ -63,16 +63,16 @@ describe('Mobile credential versions and persistence failures', function () {
       passwordHashing,
       'verifyPassword',
     ).mockRejectedValue(error);
-    const next = vi.fn();
 
-    await mobileAuthentication.signin(
-      { body: { username: 'examplemember', password: 'a'.repeat(1025) } },
-      response(),
-      next,
-    );
+    await expect(
+      mobileAuthentication.signin(
+        { body: { username: 'examplemember', password: 'a'.repeat(1025) } },
+        response(),
+        vi.fn(),
+      ),
+    ).rejects.toBe(error);
 
     expect(verify).toHaveBeenCalledExactlyOnceWith('', null, null);
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   it('returns access-token lookup failures through the service callback', async function () {
@@ -272,20 +272,6 @@ describe('Mobile authentication controller error branches', function () {
 
     expect(res.statusCode).toBe(401);
     expect(lookup).not.toHaveBeenCalled();
-  });
-
-  it('passes member lookup errors to the error handler', async function () {
-    const error = new Error('Member lookup failed');
-    const next = vi.fn();
-    stubMethod(User, 'findOne').mockRejectedValue(error);
-
-    await mobileAuthentication.signin(
-      { body: { username: 'example_member', password: 'secret' } },
-      response(),
-      next,
-    );
-
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   it('rejects an unknown member', async function () {

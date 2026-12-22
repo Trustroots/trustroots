@@ -54,7 +54,6 @@ interface UserExportService {
     },
     req: ExportRequest,
     res: Response,
-    next: NextFunction,
   ): Promise<void>;
   buildExportFilename(username: unknown, exportedAt: Date): string;
   circlesFromProfile(profile: unknown): ExportRecord[];
@@ -137,18 +136,20 @@ function invokeMiddleware(
       send,
       json: send,
     };
-    middleware(
-      req,
-      response as unknown as ProfileResponse,
-      error => {
-        if (error) {
-          reject(error);
-        } else {
-          resolve();
-        }
-      },
-      value,
-    );
+    Promise.resolve(
+      middleware(
+        req,
+        response as unknown as ProfileResponse,
+        error => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve();
+          }
+        },
+        value,
+      ),
+    ).catch(reject);
   });
 }
 
@@ -156,48 +157,43 @@ service.download = async function (
   services,
   req: ExportRequest,
   res: Response,
-  next: NextFunction,
 ): Promise<void> {
-  try {
-    await invokeMiddleware(
-      profiles.userByUsername.bind(null, services.readReplyStats),
-      req,
-      req.user.username,
+  await invokeMiddleware(
+    profiles.userByUsername.bind(null, services.readReplyStats),
+    req,
+    req.user.username,
+  );
+  const profile = req.profile || {};
+  const sections = await Promise.all(
+    services.memberData.flatMap(({ export: section }) =>
+      section
+        ? [
+            section
+              .read(req.user._id)
+              .then(records => [section.section, records] as const),
+          ]
+        : [],
+    ),
+  );
+  const exportedAt = new Date();
+  const body = canonical.buildSignedPayload({
+    profile,
+    circles: circlesFromProfile(profile),
+    ...Object.fromEntries(sections),
+  });
+  const signature = signing.signPayload(body, {
+    username: req.user.username,
+  });
+  if (!signature) {
+    log(
+      'warn',
+      'Serving an unsigned export because no usable signing key is configured.',
     );
-    const profile = req.profile || {};
-    const sections = await Promise.all(
-      services.memberData.flatMap(({ export: section }) =>
-        section
-          ? [
-              section
-                .read(req.user._id)
-                .then(records => [section.section, records] as const),
-            ]
-          : [],
-      ),
-    );
-    const exportedAt = new Date();
-    const body = canonical.buildSignedPayload({
-      profile,
-      circles: circlesFromProfile(profile),
-      ...Object.fromEntries(sections),
-    });
-    const signature = signing.signPayload(body, {
-      username: req.user.username,
-    });
-    if (!signature) {
-      log(
-        'warn',
-        'Serving an unsigned export because no usable signing key is configured.',
-      );
-    }
-    res
-      .type('application/json')
-      .attachment(buildExportFilename(req.user.username, exportedAt))
-      .send({ ...body, exportedAt: exportedAt.toISOString(), signature });
-  } catch (error) {
-    next(error);
   }
+  res
+    .type('application/json')
+    .attachment(buildExportFilename(req.user.username, exportedAt))
+    .send({ ...body, exportedAt: exportedAt.toISOString(), signature });
 };
 service.buildExportFilename = buildExportFilename;
 service.circlesFromProfile = circlesFromProfile;

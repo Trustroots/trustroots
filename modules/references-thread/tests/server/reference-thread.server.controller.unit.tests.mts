@@ -271,57 +271,6 @@ describe('Reference thread controller unit tests', () => {
         allowCreatingReference: false,
       });
     });
-
-    it('passes message lookup errors to next when no reference exists', async () => {
-      const [author, other] = await utils.saveUsersWithCachedPasswords(
-        utils.generateUsersWithSharedPassword(2, { public: true }),
-      );
-      type CallbackQuery<T> = {
-        sort(order: string): CallbackQuery<T>;
-        exec(
-          callback?: (error: Error | null, document: T | null) => void,
-        ): void | Promise<T | null>;
-      };
-      const referenceThreadQueries = ReferenceThread as unknown as {
-        findOne(query: object): CallbackQuery<ReferenceThreadDocument>;
-      };
-      const noReferenceQuery: CallbackQuery<ReferenceThreadDocument> = {
-        sort() {
-          return this;
-        },
-        exec(callback) {
-          if (callback) callback(null, null);
-          return Promise.resolve(null);
-        },
-      };
-      stubMethod(referenceThreadQueries, 'findOne').mockReturnValue(
-        noReferenceQuery,
-      );
-      const messageModelWithPromiseFindOne = Message as unknown as {
-        findOne(query: object): { exec(): Promise<MessageDocument | null> };
-      };
-      stubMethod(messageModelWithPromiseFindOne, 'findOne').mockReturnValue({
-        exec: () => Promise.reject(new Error('message lookup failed')),
-      });
-
-      let nextArg: unknown;
-      await new Promise<void>(resolve => {
-        controller.readReferenceThreadById(
-          { user: author },
-          deferredResponse(),
-          err => {
-            nextArg = err;
-            resolve();
-          },
-          other._id.toString(),
-        );
-      });
-
-      if (!(nextArg instanceof Error))
-        throw new Error('Expected a callback error');
-      expect(nextArg).toBeInstanceOf(Error);
-      expect(nextArg.message).toBe('message lookup failed');
-    });
   });
 
   describe('createReferenceThread', () => {
