@@ -69,11 +69,9 @@ test('profile actions align and expose admin records only to administrators', as
     const memberPage = await context.newPage();
     await signInViaApi(memberPage, context.request, SEEDED_MEMBERS[1]);
     await memberPage.goto(`/profile/${member.username}`);
-    await expect(
-      memberPage.locator('.member-identity').getByText(`@${member.username}`, {
-        exact: true,
-      }),
-    ).toBeVisible();
+    const handle = memberPage.locator('.profile-username');
+    await expect(handle).toBeVisible();
+    await expect(handle).toHaveText(`@${member.username}`);
     await expect(
       memberPage.getByRole('link', { name: 'Admin', exact: true }),
     ).toHaveCount(0);

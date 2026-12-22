@@ -33,7 +33,8 @@ export default function DesktopProfileSections({
       },
       { rootMargin: '320px 0px' },
     );
-    if (end.current) observer.observe(end.current);
+    // The section is mounted whenever experiences are available.
+    observer.observe(end.current!);
     return () => observer.disconnect();
   }, [available, approached, openExperiences]);
 

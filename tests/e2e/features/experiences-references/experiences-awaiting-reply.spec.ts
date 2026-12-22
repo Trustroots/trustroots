@@ -136,7 +136,8 @@ test('only the profile owner sees received Experiences awaiting a reply together
   ).toBeVisible();
 
   await awaitingReply.getByRole('button', { name: 'Filter by Host' }).click();
-  await expect(page.getByRole('status')).toContainText(
+  const list = page.getByRole('region', { name: 'Experiences', exact: true });
+  await expect(list.getByRole('status')).toContainText(
     'Showing 1 of 3 public experiences.',
   );
   await expect(awaitingReply.getByText(/days left to respond/)).toBeVisible();

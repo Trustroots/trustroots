@@ -21,9 +21,9 @@ describe('<ProfileTabs getExperiencesCount={getCount} />', () => {
 
   it('marks the active desktop section and selects links', async () => {
     const select = vi.fn((event: React.MouseEvent) => event.preventDefault());
-    render(
+    const tabs = (active: 'contacts' | 'accommodation' | 'experiences') => (
       <ProfileTabs
-        navigation={{ active: 'contacts', select }}
+        navigation={{ active, select }}
         getExperiencesCount={getCount}
         contactsCount={3}
         initialPathName="profile.about"
@@ -31,8 +31,9 @@ describe('<ProfileTabs getExperiencesCount={getCount} />', () => {
         isOWnProfile={false}
         userId="user-1"
         username="alice"
-      />,
+      />
     );
+    const { rerender } = render(tabs('contacts'));
 
     const contacts = screen.getByRole('link', { name: '3 contacts' });
     expect(contacts).toHaveAttribute('aria-current', 'location');
@@ -40,6 +41,19 @@ describe('<ProfileTabs getExperiencesCount={getCount} />', () => {
     expect(link).not.toHaveAttribute('aria-current');
     fireEvent.click(link);
     expect(select).toHaveBeenCalledWith(expect.anything(), 'experiences');
+    fireEvent.click(contacts);
+    expect(select).toHaveBeenLastCalledWith(expect.anything(), 'contacts');
+    fireEvent.click(screen.getByRole('link', { name: 'Hosting' }));
+    expect(select).toHaveBeenLastCalledWith(expect.anything(), 'accommodation');
+    fireEvent.click(screen.getByRole('link', { name: 'About' }));
+    expect(select).toHaveBeenLastCalledWith(expect.anything(), 'about');
+    rerender(tabs('accommodation'));
+    expect(screen.getByRole('link', { name: 'Hosting' })).toHaveAttribute(
+      'aria-current',
+      'location',
+    );
+    rerender(tabs('experiences'));
+    expect(link).toHaveAttribute('aria-current', 'location');
   });
 
   it('renders profile tabs with contact and experience counts', async () => {

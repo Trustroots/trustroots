@@ -54,6 +54,24 @@ describe('<Offers />', () => {
     expect(getOffers).toHaveBeenCalledTimes(1);
   });
 
+  it('distinguishes an empty offer from a failed status lookup', async () => {
+    const client = new QueryClient();
+    getOffersMock.mockRejectedValueOnce(new Error('offline'));
+    const link = (profile: typeof owner) => (
+      <ProfileHostingLink
+        authUser={visitor}
+        profile={profile}
+        onClick={vi.fn()}
+      />
+    );
+    const { container, rerender } = render(link(owner), { client });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(container).toBeEmptyDOMElement();
+    getOffersMock.mockResolvedValueOnce([]);
+    rerender(link({ ...owner, _id: 'member-2', username: 'lake' }));
+    expect(await screen.findByText('Cannot host currently')).toBeVisible();
+  });
+
   it('lets the owner edit their offer even with a private profile', async () => {
     getOffersMock.mockResolvedValue([offer]);
 
