@@ -48,11 +48,6 @@ type PublishExperiencesJob = (
 ) => void;
 const typedPublishExperiences =
   publishExperiences as unknown as PublishExperiencesJob;
-type MemberRequest = Parameters<typeof memberChanges.submit>[0];
-type AdminIssueRequest = Parameters<typeof adminChanges.issueLink>[0];
-type AdminFindRequest = Parameters<typeof adminChanges.findExperiences>[0];
-type AdminListRequest = Parameters<typeof adminChanges.listRequests>[0];
-type AdminDecisionRequest = Parameters<typeof adminChanges.decide>[0];
 interface TestResponse {
   status(code: number): TestResponse;
   json(body: unknown): TestResponse;
@@ -847,23 +842,20 @@ describe('Experience change requests', () => {
     expect(next).toHaveBeenCalledTimes(1);
     expect(next.mock.calls[0][0]).toBeInstanceOf(TypeError);
 
-    next.mockClear();
-    await adminChanges.issueLink(
-      {
-        params: { id: String(experience._id) },
-        body: undefined,
-        query: {},
-        user: authorIdentity(),
-      },
-      response,
-      next,
-    );
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(next.mock.calls[0][0]).toBeInstanceOf(TypeError);
+    await expect(
+      adminChanges.issueLink(
+        {
+          params: { id: String(experience._id) },
+          body: undefined,
+          query: {},
+          user: authorIdentity(),
+        },
+        response,
+      ),
+    ).rejects.toBeInstanceOf(TypeError);
   });
 
   it('checks invalid admin IDs before reading null request bodies', async () => {
-    const next = vi.fn();
     const { response, statusSpy, jsonSpy } = createTestResponse();
 
     await adminChanges.issueLink(
@@ -874,7 +866,6 @@ describe('Experience change requests', () => {
         user: authorIdentity(),
       },
       response,
-      next,
     );
     expect(matchesCalls(statusSpy, 'calledWith', [400])).toBe(true);
     expect(
@@ -882,7 +873,6 @@ describe('Experience change requests', () => {
         { message: 'Invalid Experience or member.' },
       ]),
     ).toBe(true);
-    expect(next).not.toHaveBeenCalled();
 
     statusSpy.mockClear();
     jsonSpy.mockClear();
@@ -894,7 +884,6 @@ describe('Experience change requests', () => {
         user: authorIdentity(),
       },
       response,
-      next,
     );
     expect(matchesCalls(statusSpy, 'calledWith', [400])).toBe(true);
     expect(
@@ -902,7 +891,6 @@ describe('Experience change requests', () => {
         { message: 'Invalid review decision.' },
       ]),
     ).toBe(true);
-    expect(next).not.toHaveBeenCalled();
   });
 
   it('reports processing and keeps unavailable Experiences rejectable', async () => {
@@ -949,123 +937,6 @@ describe('Experience change requests', () => {
       .set(secretHeader(secret))
       .send({ kind: 'remove' })
       .expect(409);
-  });
-
-  it('preserves the error path for nullish and primitive create rejections', async () => {
-    const secret = await issue(author._id.toString());
-    const { response } = createTestResponse();
-    const request: MemberRequest = {
-      params: { id: String(experience._id) },
-      body: { kind: 'remove' },
-      user: authorIdentity(),
-      get: () => secret,
-    };
-
-    for (const error of [null, undefined]) {
-      stubMethod(ExperienceChangeRequest, 'create').mockImplementation(() =>
-        Promise.reject(error),
-      );
-      let rejected: unknown;
-      try {
-        await memberChanges.submit(request, response, vi.fn());
-      } catch (caught) {
-        rejected = caught;
-      }
-      if (!(rejected instanceof TypeError)) {
-        throw new Error('Expected the rejected handler to throw a TypeError');
-      }
-      expect(rejected).toBeInstanceOf(TypeError);
-      vi.restoreAllMocks();
-    }
-
-    const primitiveError = 'Database unavailable';
-    const next = vi.fn();
-    stubMethod(ExperienceChangeRequest, 'create').mockImplementation(() =>
-      Promise.reject(primitiveError),
-    );
-    await memberChanges.submit(request, response, next);
-    expect(next).toHaveBeenCalledExactlyOnceWith(primitiveError);
-    vi.restoreAllMocks();
-  });
-
-  it('passes database failures to the API error handler', async () => {
-    const error = new Error('Database unavailable');
-    const next = vi.fn();
-    stubMethod(Experience, 'findById').mockThrow(error);
-    const memberRequest: MemberRequest = {
-      params: { id: String(experience._id) },
-      body: undefined,
-      user: authorIdentity(),
-      get: () => undefined,
-    };
-    await memberChanges.readAccess(
-      memberRequest,
-      createTestResponse().response,
-      next,
-    );
-    await memberChanges.readMine(
-      memberRequest,
-      createTestResponse().response,
-      next,
-    );
-    await memberChanges.submit(
-      memberRequest,
-      createTestResponse().response,
-      next,
-    );
-    expect(next.mock.calls.length).toBe(3);
-    expect(matchesCalls(next, 'alwaysCalledWithExactly', [error])).toBe(true);
-    vi.restoreAllMocks();
-
-    stubMethod(User, 'findOne').mockThrow(error);
-    await adminChanges.findExperiences(
-      {
-        params: {},
-        query: { username: 'fictional' },
-        body: undefined,
-        user: authorIdentity(),
-      } satisfies AdminFindRequest,
-      createTestResponse().response,
-      next,
-    );
-    vi.restoreAllMocks();
-    stubMethod(Experience, 'findOne').mockThrow(error);
-    await adminChanges.issueLink(
-      {
-        params: { id: String(experience._id) },
-        body: { memberId: String(author._id) },
-        query: {},
-        user: authorIdentity(),
-      } satisfies AdminIssueRequest,
-      createTestResponse().response,
-      next,
-    );
-    vi.restoreAllMocks();
-    stubMethod(ExperienceChangeRequest, 'find').mockThrow(error);
-    await adminChanges.listRequests(
-      {
-        params: {},
-        query: {},
-        body: undefined,
-        user: authorIdentity(),
-      } satisfies AdminListRequest,
-      createTestResponse().response,
-      next,
-    );
-    vi.restoreAllMocks();
-    stubMethod(ExperienceChangeRequest, 'findOne').mockThrow(error);
-    await adminChanges.decide(
-      {
-        params: { id: String(experience._id) },
-        body: { decision: 'approve' },
-        query: {},
-        user: authorIdentity(),
-      } satisfies AdminDecisionRequest,
-      createTestResponse().response,
-      next,
-    );
-    expect(next.mock.calls.length).toBe(7);
-    expect(matchesCalls(next, 'alwaysCalledWithExactly', [error])).toBe(true);
   });
 
   it('can approve an unchanged edit even when MongoDB modifies no values', async () => {

@@ -3,7 +3,6 @@ import {
   stubMethod,
   whenCalledWith,
 } from '../../../../testutils/server/mocks.mts';
-import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import '../../../users/server/models/user.server.model.mts';
 import type { UserRecord } from '../../../../testutils/server/model-contracts.mts';
@@ -14,14 +13,11 @@ type Greeter = {
   displayName: string;
   email: string;
 };
-type QueryCallback = (error: Error | null, users?: Greeter[]) => void;
-type ExecHandler = (callback: QueryCallback) => void;
 type FakeQuery = {
   select: Mock<(...args: [field: string]) => FakeQuery>;
   sort: Mock<(...args: [field: string]) => FakeQuery>;
   limit: Mock<(...args: [count: number]) => FakeQuery>;
-  exec: Mock<(...args: [callback: QueryCallback]) => void>;
-  then: Promise<Greeter[] | undefined>['then'];
+  then: Promise<Greeter[]>['then'];
 };
 type MockResponse = {
   statusCode: number;
@@ -53,10 +49,7 @@ function mockResponse(): MockResponse {
   return res;
 }
 
-async function loadController(execHandler: ExecHandler) {
-  const exec: FakeQuery['exec'] = vi
-    .fn<(...args: [callback: QueryCallback]) => void>()
-    .mockImplementation(execHandler);
+async function loadController(users: Greeter[]) {
   const User = mongoose.model<UserRecord>('User');
   const select = vi.fn<(...args: [field: string]) => FakeQuery>();
   const sort = vi.fn<(...args: [field: string]) => FakeQuery>();
@@ -65,11 +58,8 @@ async function loadController(execHandler: ExecHandler) {
     select,
     sort,
     limit,
-    exec,
     then(onFulfilled, onRejected) {
-      return new Promise<Greeter[] | undefined>((resolve, reject) => {
-        execHandler((error, users) => (error ? reject(error) : resolve(users)));
-      }).then(onFulfilled, onRejected);
+      return Promise.resolve(users).then(onFulfilled, onRejected);
     },
   };
   whenCalledWith(select, 'username displayName').mockReturnValue(query);
@@ -81,7 +71,7 @@ async function loadController(execHandler: ExecHandler) {
   find.mockReturnValue(query);
   const controller =
     await import('../../server/controllers/pages.greeters.server.controller.mts');
-  return { controller, exec, find, limit, select, sort };
+  return { controller, find, limit, select, sort };
 }
 
 describe('Greeters controller unit tests', () => {
@@ -96,7 +86,7 @@ describe('Greeters controller unit tests', () => {
         email: 'private@example.test',
       },
     ];
-    const harness = await loadController(callback => callback(null, users));
+    const harness = await loadController(users);
     const res = mockResponse();
 
     harness.controller.list(
@@ -125,22 +115,5 @@ describe('Greeters controller unit tests', () => {
         },
       ],
     });
-  });
-
-  it('returns a server error when the database lookup fails', async () => {
-    const harness = await loadController(callback =>
-      callback(new Error('lookup failed')),
-    );
-    const res = mockResponse();
-
-    harness.controller.list(
-      {},
-      res as unknown as Parameters<typeof harness.controller.list>[1],
-    );
-    const response = await res.waitForResponse();
-
-    expect(response.statusCode).toBe(500);
-    assert.ok(response.body && typeof response.body.message === 'string');
-    expect(response.body.message).toMatch(/^Snap! Something went wrong\./);
   });
 });

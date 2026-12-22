@@ -130,11 +130,6 @@ async function isBlockedPair(first: Types.ObjectId, second: Types.ObjectId) {
   });
 }
 
-function sendBadRequest(res: ContactResponse, error: unknown) {
-  // The legacy error service accepts raw rejection values; keep them unchanged.
-  return errorService.sendBadRequest(res, error as Error);
-}
-
 /**
  * Add a contact
  */
@@ -219,7 +214,7 @@ async function createContact(req: AddContactRequest, res: ContactResponse) {
     });
   } catch (error: unknown) {
     if (contact) await contact.deleteOne().catch(() => undefined);
-    return sendBadRequest(res, error);
+    return errorService.sendBadRequest(res, error);
   }
 }
 
@@ -232,7 +227,7 @@ service.remove = async function (req, res) {
     await contact.deleteOne();
     return res.status(200).send({ message: 'Contact removed.' });
   } catch (error: unknown) {
-    return sendBadRequest(res, error);
+    return errorService.sendBadRequest(res, error);
   }
 };
 
@@ -263,7 +258,7 @@ service.confirm = async function (req, res) {
     await contact.save();
     return res.json(contact);
   } catch (error: unknown) {
-    return sendBadRequest(res, error);
+    return errorService.sendBadRequest(res, error);
   }
 };
 
@@ -295,27 +290,23 @@ service.contactByUserId = async function (req, res, next, userId) {
     return errorService.sendInvalidId(res);
   }
   if (req.user && req.user.public) {
-    try {
-      const contact = await Contact.findOne({
-        $or: [
-          { userTo: userId, userFrom: req.user._id },
-          { userTo: req.user._id, userFrom: userId },
-        ],
-      })
-        .populate<{ userTo: ContactPerson; userFrom: ContactPerson }>(
-          userMiniService.miniUserPopulate('userTo userFrom', {
-            excludeRestrictedRoles: true,
-          }),
-        )
-        .exec();
-      if (!contact || !contact.userFrom || !contact.userTo) {
-        return errorService.sendNotFound(res);
-      }
-      req.contact = contact;
-      return next();
-    } catch (error: unknown) {
-      return next(error);
+    const contact = await Contact.findOne({
+      $or: [
+        { userTo: userId, userFrom: req.user._id },
+        { userTo: req.user._id, userFrom: userId },
+      ],
+    })
+      .populate<{ userTo: ContactPerson; userFrom: ContactPerson }>(
+        userMiniService.miniUserPopulate('userTo userFrom', {
+          excludeRestrictedRoles: true,
+        }),
+      )
+      .exec();
+    if (!contact || !contact.userFrom || !contact.userTo) {
+      return errorService.sendNotFound(res);
     }
+    req.contact = contact;
+    return next();
   } else {
     next();
   }
@@ -329,30 +320,26 @@ service.contactById = async function (req, res, next, contactId) {
   if (!isValidObjectId(contactId)) return errorService.sendInvalidId(res);
 
   if (req.user && req.user.public) {
-    try {
-      const contact = await Contact.findById(contactId)
-        .populate<{ userTo: ContactPerson; userFrom: ContactPerson }>(
-          userMiniService.miniUserPopulate('userTo userFrom', {
-            excludeRestrictedRoles: true,
-          }),
-        )
-        .exec();
+    const contact = await Contact.findById(contactId)
+      .populate<{ userTo: ContactPerson; userFrom: ContactPerson }>(
+        userMiniService.miniUserPopulate('userTo userFrom', {
+          excludeRestrictedRoles: true,
+        }),
+      )
+      .exec();
 
-      // If nothing was found or neither of the user ID's match currently authenticated user's id, return 404
-      if (
-        !contact ||
-        !contact.userFrom ||
-        !contact.userTo ||
-        (!contactPartyId(contact.userFrom).equals(req.user._id) &&
-          !contactPartyId(contact.userTo).equals(req.user._id))
-      ) {
-        return errorService.sendNotFound(res);
-      }
-      req.contact = contact;
-      return next();
-    } catch (error: unknown) {
-      return next(error);
+    // If nothing was found or neither of the user ID's match currently authenticated user's id, return 404
+    if (
+      !contact ||
+      !contact.userFrom ||
+      !contact.userTo ||
+      (!contactPartyId(contact.userFrom).equals(req.user._id) &&
+        !contactPartyId(contact.userTo).equals(req.user._id))
+    ) {
+      return errorService.sendNotFound(res);
     }
+    req.contact = contact;
+    return next();
   } else {
     next();
   }
@@ -372,56 +359,52 @@ service.filterByCommon = async function (req, res, next) {
   const user = req.user!;
 
   // Get currently authenticated user's contact list
-  try {
-    const authUserContacts = await Contact.find(
-      {
-        $or: [
-          {
-            userFrom: user._id,
-          },
-          {
-            userTo: user._id,
-          },
-        ],
-        // Include only confirmed contacts
-        confirmed: true,
-      },
-      // Stryker disable next-line ObjectLiteral: the projection only narrows the loaded fields; the code reads nothing but userFrom and userTo
-      {
-        // By default, the `_id` field is included in the results.
-        // Leave it out.
-        _id: 0,
-        // Return only `userFrom` & `userTo` fields
-        userFrom: 1,
-        userTo: 1,
-      },
-    ).exec();
+  const authUserContacts = await Contact.find(
+    {
+      $or: [
+        {
+          userFrom: user._id,
+        },
+        {
+          userTo: user._id,
+        },
+      ],
+      // Include only confirmed contacts
+      confirmed: true,
+    },
+    // Stryker disable next-line ObjectLiteral: the projection only narrows the loaded fields; the code reads nothing but userFrom and userTo
+    {
+      // By default, the `_id` field is included in the results.
+      // Leave it out.
+      _id: 0,
+      // Return only `userFrom` & `userTo` fields
+      userFrom: 1,
+      userTo: 1,
+    },
+  ).exec();
 
-    // Remodel authenticated user's contact list to array of user ids.
-    // Pick user id which isn't authenticated user themself and ensure we have
-    // string id's instead of Mongo ObjectId's, otherwise checking against this
-    // list fails using `indexOf()`
-    const authUserContactUsers = authUserContacts.map(contact =>
-      (contact.userFrom.equals(user._id)
-        ? contact.userTo
-        : contact.userFrom
-      ).toString(),
-    );
+  // Remodel authenticated user's contact list to array of user ids.
+  // Pick user id which isn't authenticated user themself and ensure we have
+  // string id's instead of Mongo ObjectId's, otherwise checking against this
+  // list fails using `indexOf()`
+  const authUserContactUsers = authUserContacts.map(contact =>
+    (contact.userFrom.equals(user._id)
+      ? contact.userTo
+      : contact.userFrom
+    ).toString(),
+  );
 
-    // Ensure we have a list of string id's instead of Mongo ObjectId's
-    // Otherwise checking if we have certain id in this list using `indexOf`
-    // becomes difficult.
-    // We have both contact lists, do the matching
-    req.contacts = contacts.filter(function (contact) {
-      // Check if `contact.user._id` is also on list of authenticated user's
-      // contacts list. Returning truthy will let it trough to `req.contacts`,
-      // returning falsy will hold it back.
-      return authUserContactUsers.indexOf(contact.user._id.toString()) > -1;
-    });
-    return next();
-  } catch (error: unknown) {
-    return next(error);
-  }
+  // Ensure we have a list of string id's instead of Mongo ObjectId's
+  // Otherwise checking if we have certain id in this list using `indexOf`
+  // becomes difficult.
+  // We have both contact lists, do the matching
+  req.contacts = contacts.filter(function (contact) {
+    // Check if `contact.user._id` is also on list of authenticated user's
+    // contacts list. Returning truthy will let it trough to `req.contacts`,
+    // returning falsy will hold it back.
+    return authUserContactUsers.indexOf(contact.user._id.toString()) > -1;
+  });
+  return next();
 };
 
 function contactPartyId(party: ContactParty): Types.ObjectId {
@@ -442,36 +425,32 @@ service.contactListByUser = async function (
   if (!isValidObjectId(listUserId)) return errorService.sendInvalidId(res);
 
   const userObjectId = new mongoose.Types.ObjectId(listUserId);
-  try {
-    // Members also see their own unconfirmed contacts.
-    const contacts = await findContactList(
+  // Members also see their own unconfirmed contacts.
+  const contacts = await findContactList(
+    userObjectId,
+    Boolean(req.user && req.user._id.equals(userObjectId)),
+  );
+  if (!contacts) return next(new Error('Failed to load contacts.'));
+  if (req.user && metReader) {
+    const ids = contacts.map(contact => contact.user._id);
+    const visible = await visibleMeetingMemberIds(req.user, [
       userObjectId,
-      Boolean(req.user && req.user._id.equals(userObjectId)),
-    );
-    if (!contacts) return next(new Error('Failed to load contacts.'));
-    if (req.user && metReader) {
-      const ids = contacts.map(contact => contact.user._id);
-      const visible = await visibleMeetingMemberIds(req.user, [
-        userObjectId,
-        ...ids,
-      ]);
-      const metInRealLife = visible.has(String(userObjectId))
-        ? await metReader(
-            userObjectId,
-            ids.filter(id => visible.has(String(id))),
-          )
-        : new Set<string>();
-      req.contacts = contacts.map(contact => ({
-        ...contact,
-        metInRealLife: metInRealLife.has(contact.user._id.toString()),
-      }));
-    } else {
-      req.contacts = contacts;
-    }
-    return next();
-  } catch (error: unknown) {
-    return next(error);
+      ...ids,
+    ]);
+    const metInRealLife = visible.has(String(userObjectId))
+      ? await metReader(
+          userObjectId,
+          ids.filter(id => visible.has(String(id))),
+        )
+      : new Set<string>();
+    req.contacts = contacts.map(contact => ({
+      ...contact,
+      metInRealLife: metInRealLife.has(contact.user._id.toString()),
+    }));
+  } else {
+    req.contacts = contacts;
   }
+  return next();
 };
 const add = service.add;
 const confirm = service.confirm;

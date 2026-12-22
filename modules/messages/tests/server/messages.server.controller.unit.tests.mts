@@ -3028,6 +3028,54 @@ describe('Messages controller unit tests', () => {
         return { viewer, alice, bob, fromAlice, fromBob };
       }
 
+      async function readFirstMessage(
+        viewer: UserDocument,
+        other: UserDocument,
+      ) {
+        const req = {
+          user: viewer,
+          query: { page: 1, limit: 1, includeHostingReplyStatus: 'true' },
+        };
+        const res = deferredResponse();
+        res.locals = {
+          paginate: { href: ({ page }) => `/thread?page=${page}` },
+        };
+        messagesController.threadByUser(
+          req,
+          res,
+          () => messagesController.thread(req, res),
+          other._id.toString(),
+        );
+        return (await res.waitForResponse()).body;
+      }
+
+      it('orders messages created at the same moment newest first', async () => {
+        const [viewer, guest] = await saveMembers(2);
+        const created = new Date('2026-10-01');
+        await Message.create([
+          {
+            userFrom: guest._id,
+            userTo: viewer._id,
+            content: 'First',
+            created,
+          },
+          {
+            userFrom: guest._id,
+            userTo: viewer._id,
+            content: 'Second',
+            created,
+          },
+        ]);
+
+        const page = await readFirstMessage(viewer, guest);
+        expect(
+          bodyField<string>(
+            bodyField<object[]>(page, 'messages')[0],
+            'content',
+          ),
+        ).toContain('Second');
+      });
+
       it('reports an unanswered hosting message across pages and hides it after a reply', async () => {
         const [viewer, guest] = await saveMembers(2);
         const incoming = {

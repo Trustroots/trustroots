@@ -64,11 +64,6 @@ const User = mongoose.model<ReferenceUser>('User');
 const ReferenceThread =
   mongoose.model<ReferenceThreadRecord>('ReferenceThread');
 
-function sendBadRequest(res: ReferenceResponse, error: unknown) {
-  // The legacy error service accepts raw rejection values; keep them unchanged.
-  return errorService.sendBadRequest(res, error as Error);
-}
-
 /**
  * Create a new thread reference
  */
@@ -171,7 +166,7 @@ service.createReferenceThread = async function (req, res) {
       () => {},
     );
   } catch (error: unknown) {
-    return sendBadRequest(res, error);
+    return errorService.sendBadRequest(res, error);
   }
 };
 
@@ -193,29 +188,25 @@ service.readReferenceThreadById = async function (req, res, next, userToId) {
   if (!isValidObjectId(userToId)) {
     return errorService.sendInvalidId(res);
   }
-  try {
-    const referenceThread = await ReferenceThread.findOne({
-      userTo: userToId,
-      userFrom: req.user._id,
-    })
-      .sort('-created')
-      .exec();
-    if (referenceThread) {
-      req.referenceThread = referenceThread;
-      return next();
-    }
-
-    const message = await Message.findOne({
-      userFrom: userToId,
-      userTo: req.user._id,
-    }).exec();
-    return res.status(404).send({
-      message: errorService.getErrorMessageByKey('not-found'),
-      allowCreatingReference: Boolean(message),
-    });
-  } catch (error: unknown) {
-    return next(error);
+  const referenceThread = await ReferenceThread.findOne({
+    userTo: userToId,
+    userFrom: req.user._id,
+  })
+    .sort('-created')
+    .exec();
+  if (referenceThread) {
+    req.referenceThread = referenceThread;
+    return next();
   }
+
+  const message = await Message.findOne({
+    userFrom: userToId,
+    userTo: req.user._id,
+  }).exec();
+  return res.status(404).send({
+    message: errorService.getErrorMessageByKey('not-found'),
+    allowCreatingReference: Boolean(message),
+  });
 };
 const createReferenceThread = service.createReferenceThread;
 const readReferenceThread = service.readReferenceThread;

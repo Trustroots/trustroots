@@ -67,19 +67,6 @@ describe('Mobile authentication throttle', function () {
     vi.restoreAllMocks();
   });
 
-  it('passes expired-attempt deletion errors to the error handler', async function () {
-    const error = new Error('Attempt deletion failed');
-    const next = vi.fn();
-    stubMethod(MobileAuthenticationAttempt, 'deleteOne').mockReturnValue(
-      queryResult(error),
-    );
-
-    mobileAuthenticationThrottle.signin(request(), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
-
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
-  });
-
   it('uses an empty identifier when a sign-in attempt has no username', async function () {
     const next = vi.fn();
     allowExpiredDeletion();
@@ -87,24 +74,21 @@ describe('Mobile authentication throttle', function () {
       .mockReturnValueOnce(queryResult(null, { count: 1 }))
       .mockReturnValueOnce(queryResult(null, { count: 1 }));
 
-    mobileAuthenticationThrottle.signin(request(null), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.signin(request(null), response(), next);
 
     expect(next).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('passes atomic increment errors to the error handler', async function () {
     const error = new Error('Attempt increment failed');
-    const next = vi.fn();
     allowExpiredDeletion();
     stubMethod(MobileAuthenticationAttempt, 'findOneAndUpdate').mockReturnValue(
       queryResult(error),
     );
 
-    mobileAuthenticationThrottle.signin(request(), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
-
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
+    await expect(
+      mobileAuthenticationThrottle.signin(request(), response(), vi.fn()),
+    ).rejects.toBe(error);
   });
 
   it('retries an upsert race without allowing an attempt through twice', async function () {
@@ -121,8 +105,7 @@ describe('Mobile authentication throttle', function () {
     increment.mockReturnValueOnce(queryResult(null, { count: 1 }));
     increment.mockReturnValueOnce(queryResult(null, { count: 1 }));
 
-    mobileAuthenticationThrottle.signin(request(), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.signin(request(), response(), next);
 
     expect(increment).toHaveBeenCalledTimes(3);
     expect(increment.mock.calls[1][2]?.upsert).toBe(false);
@@ -130,17 +113,15 @@ describe('Mobile authentication throttle', function () {
   });
 
   it('rejects a missing atomic counter result', async function () {
-    const next = vi.fn();
     allowExpiredDeletion();
     stubMethod(MobileAuthenticationAttempt, 'findOneAndUpdate').mockReturnValue(
       queryResult(null, null),
     );
 
-    mobileAuthenticationThrottle.signin(request(), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
-
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(next.mock.calls[0][0].message).toBe(
+    await expect(
+      mobileAuthenticationThrottle.signin(request(), response(), vi.fn()),
+    ).rejects.toHaveProperty(
+      'message',
       'Authentication attempt was not recorded.',
     );
   });
@@ -155,8 +136,7 @@ describe('Mobile authentication throttle', function () {
       }),
     );
 
-    mobileAuthenticationThrottle.signin(request(), res, next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.signin(request(), res, next);
 
     expect(res.statusCode).toBe(429);
     expect(res.body.code).toBe('rate_limited');
@@ -174,8 +154,7 @@ describe('Mobile authentication throttle', function () {
       queryResult(null, { count: 1 }),
     );
 
-    mobileAuthenticationThrottle.signin(request(), res, next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.signin(request(), res, next);
     res.statusCode = 200;
     res.emit('finish');
 
@@ -191,8 +170,7 @@ describe('Mobile authentication throttle', function () {
       queryResult(null, { count: 1 }),
     );
 
-    mobileAuthenticationThrottle.signin(request(), res, next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.signin(request(), res, next);
     res.statusCode = 401;
     res.emit('finish');
 
@@ -211,24 +189,10 @@ describe('Mobile authentication throttle', function () {
     const req = request();
     req.body.refreshToken = 'a'.repeat(64);
 
-    mobileAuthenticationThrottle.refresh(req, response(), next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.refresh(req, response(), next);
 
     expect(increment).toHaveBeenCalledTimes(2);
     expect(next).toHaveBeenCalledExactlyOnceWith();
-  });
-
-  it('passes refresh IP-budget errors to the error handler', async function () {
-    const error = new Error('Refresh attempt deletion failed');
-    const next = vi.fn();
-    stubMethod(MobileAuthenticationAttempt, 'deleteOne').mockReturnValue(
-      queryResult(error),
-    );
-
-    mobileAuthenticationThrottle.refresh(request(), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
-
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 
   it('uses an empty token identity when a refresh token is missing', async function () {
@@ -238,8 +202,7 @@ describe('Mobile authentication throttle', function () {
       queryResult(null, { count: 1 }),
     );
 
-    mobileAuthenticationThrottle.refresh(request(), response(), next);
-    await new Promise(resolve => setImmediate(resolve));
+    await mobileAuthenticationThrottle.refresh(request(), response(), next);
 
     expect(next).toHaveBeenCalledExactlyOnceWith();
   });

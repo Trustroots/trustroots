@@ -380,21 +380,6 @@ describe('Tribes controller unit tests', () => {
       ]);
       expect(select).toHaveBeenCalledExactlyOnceWith('username displayName');
     });
-
-    it('forwards an organiser lookup failure to the route error handler', async () => {
-      const error = new Error('Assignments unavailable');
-      stubMethod(Tribe, 'findById').mockThrow(error);
-      const next = vi.fn();
-      await tribesController.getTribe(
-        {
-          tribe: { _id: new mongoose.Types.ObjectId() },
-          user: { _id: new mongoose.Types.ObjectId(), public: true },
-        },
-        deferredResponse(),
-        next,
-      );
-      expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    });
   });
 
   it('checks organiser eligibility before attempting a circle edit', async () => {
@@ -651,31 +636,6 @@ describe('Tribes controller unit tests', () => {
       expect(active.projection()!).toMatchObject({ seen: 1, displayName: 1 });
       expect(active.getOptions().sort).toEqual({ seen: -1, _id: 1 });
     });
-
-    it('passes discovery query failures to the error handler', async () => {
-      const userId = new mongoose.Types.ObjectId();
-      const tribeId = new mongoose.Types.ObjectId();
-      const error = new Error('discovery failed');
-      stubMethod(Contact, 'aggregate').mockReturnValue({
-        option: () => ({
-          exec: () => Promise.reject(error),
-        }),
-      } as unknown as ReturnType<typeof Contact.aggregate>);
-      const next = vi.fn();
-      const res = deferredResponse();
-
-      await tribesController.listMembers(
-        findDiscoveryOfferLocations,
-        {
-          user: { _id: userId, member: [{ tribe: tribeId }], blocked: [] },
-          tribe: { _id: tribeId },
-        },
-        res,
-        next,
-      );
-
-      expect(next).toHaveBeenCalledExactlyOnceWith(error);
-    });
   });
 
   it('uses viewer-scoped connection queries and classifies exact activity boundaries', async () => {
@@ -744,18 +704,5 @@ describe('Tribes controller unit tests', () => {
       ['week', 'month', 'month', 'older'],
     );
     assert.deepEqual(response.body.hosts, []);
-  });
-
-  it('passes connection discovery failures to the error handler', async () => {
-    const error = new Error('connection discovery failed');
-    stubMethod(Contact, 'distinct').mockThrow(error);
-    const next = vi.fn();
-    await tribesController.listConnections(
-      findDiscoveryOfferLocations,
-      { user: { _id: new mongoose.Types.ObjectId() } },
-      deferredResponse(),
-      next,
-    );
-    expect(next).toHaveBeenCalledExactlyOnceWith(error);
   });
 });

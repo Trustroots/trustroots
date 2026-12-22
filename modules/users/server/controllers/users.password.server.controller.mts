@@ -49,9 +49,12 @@ interface PasswordError extends Error {
 
 interface PasswordController {
   forgot(req: PasswordRequest, res: PasswordResponse): void;
-  validateResetToken(req: PasswordRequest, res: PasswordResponse): void;
+  validateResetToken(
+    req: PasswordRequest,
+    res: PasswordResponse,
+  ): Promise<unknown>;
   reset(req: PasswordRequest, res: PasswordResponse): Promise<unknown>;
-  changePassword(req: PasswordRequest, res: PasswordResponse): void;
+  changePassword(req: PasswordRequest, res: PasswordResponse): Promise<unknown>;
 }
 
 const appendUTMParams: typeof import('../../../core/server/controllers/analytics.server.controller.mts').appendUTMParams =
@@ -161,38 +164,36 @@ service.forgot = function (req, res) {
 /**
  * Reset password GET from email token
  */
-service.validateResetToken = function (req, res) {
-  User.findOne({
+service.validateResetToken = async function (req, res) {
+  // Stryker disable ArrowFunction: !user treats undefined and null alike
+  const user = await User.findOne({
     resetPasswordToken: matchToken(String(req.params.token)),
     resetPasswordExpires: {
       $gt: Date.now(),
     },
-  }).then(
-    (user: UserServerDocument | null) => {
-      if (!user) {
-        return res.redirect('/password/reset/invalid');
-      }
+  }).catch(() => null);
+  // Stryker restore ArrowFunction
+  if (!user) {
+    return res.redirect('/password/reset/invalid');
+  }
 
-      let passwordResetUrl = '/password/reset/' + req.params.token;
+  let passwordResetUrl = '/password/reset/' + req.params.token;
 
-      // Re-apply possible UTM variables to the redirect URL
-      if (
-        req.query &&
-        req.query.utm_source &&
-        req.query.utm_medium &&
-        req.query.utm_campaign
-      ) {
-        passwordResetUrl = appendUTMParams(passwordResetUrl, {
-          source: req.query.utm_source,
-          medium: req.query.utm_medium,
-          campaign: req.query.utm_campaign,
-        });
-      }
+  // Re-apply possible UTM variables to the redirect URL
+  if (
+    req.query &&
+    req.query.utm_source &&
+    req.query.utm_medium &&
+    req.query.utm_campaign
+  ) {
+    passwordResetUrl = appendUTMParams(passwordResetUrl, {
+      source: req.query.utm_source,
+      medium: req.query.utm_medium,
+      campaign: req.query.utm_campaign,
+    });
+  }
 
-      res.redirect(passwordResetUrl);
-    },
-    () => res.redirect('/password/reset/invalid'),
-  );
+  res.redirect(passwordResetUrl);
 };
 
 /**
@@ -298,7 +299,7 @@ service.reset = async function (req, res) {
 /**
  * Change Password
  */
-service.changePassword = function (req, res) {
+service.changePassword = async function (req, res) {
   const requestUser = req.user;
   if (!requestUser) {
     return errorService.sendForbidden(res);
@@ -362,25 +363,25 @@ service.changePassword = function (req, res) {
     }
     return updatedUser;
   }
-  change().then(
-    user => {
-      emailService.sendResetPasswordConfirm(user, err => {
-        if (err) {
-          log('error', 'Password change confirmation email delivery failed.');
-        }
-        res.send({
-          user: profileHandler.sanitizeOwnProfile(user),
-          message: 'Password changed successfully!',
-        });
-      });
-    },
-    (err: PasswordError) => {
-      res.status(err.status || 400).send({
-        // Stryker disable next-line StringLiteral: getErrorMessageByKey('') falls back to the same default message
-        message: err.message || errorService.getErrorMessageByKey('default'),
-      });
-    },
-  );
+  let user: UserServerDocument;
+  try {
+    user = await change();
+  } catch (error) {
+    const err = error as PasswordError;
+    return res.status(err.status || 400).send({
+      // Stryker disable next-line StringLiteral: getErrorMessageByKey('') falls back to the same default message
+      message: err.message || errorService.getErrorMessageByKey('default'),
+    });
+  }
+  emailService.sendResetPasswordConfirm(user, err => {
+    if (err) {
+      log('error', 'Password change confirmation email delivery failed.');
+    }
+    res.send({
+      user: profileHandler.sanitizeOwnProfile(user),
+      message: 'Password changed successfully!',
+    });
+  });
 };
 
 export default service;

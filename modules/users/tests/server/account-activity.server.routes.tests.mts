@@ -82,7 +82,6 @@ describe('Member account activity', function () {
     await listActivity(
       { query: {} as Request['query'] },
       anonymousResponse.res as Response,
-      vi.fn(),
     );
     expect(
       anonymousResponse.sendStatus.mock.calls.map(args => args.slice(0, 1)),
@@ -95,7 +94,6 @@ describe('Member account activity', function () {
         query: { limit: '51' } as Request['query'],
       },
       oversizedResponse.res as Response,
-      vi.fn(),
     );
     expect(
       oversizedResponse.status.mock.calls.map(args => args.slice(0, 1)),
@@ -108,7 +106,6 @@ describe('Member account activity', function () {
         query: { cursor: ['not-a-cursor'] } as Request['query'],
       },
       arrayCursorResponse.res as Response,
-      vi.fn(),
     );
     expect(
       arrayCursorResponse.status.mock.calls.map(args => args.slice(0, 1)),
@@ -129,7 +126,6 @@ describe('Member account activity', function () {
         query: { cursor: numericCursorByteStrings },
       },
       numericCursorResponse.res as Response,
-      vi.fn(),
     );
     expect(
       numericCursorResponse.status.mock.calls.map(args => args.slice(0, 1)),
@@ -415,16 +411,16 @@ describe('Member account activity', function () {
     vi.restoreAllMocks();
     stubMethod(AccountActivity, 'find').mockReturnValue(failingQuery as never);
     const response = responseStub();
-    const next = vi.fn();
-    await listActivity(
-      {
-        user: { _id: new mongoose.Types.ObjectId() },
-        query: {} as Request['query'],
-      },
-      response.res as Response,
-      next,
+    await assert.rejects(
+      listActivity(
+        {
+          user: { _id: new mongoose.Types.ObjectId() },
+          query: {} as Request['query'],
+        },
+        response.res as Response,
+      ),
+      controllerError,
     );
-    expect(next).toHaveBeenCalledExactlyOnceWith(controllerError);
   });
 
   it('retries storage once immediately with the same event identifier and creates retention indexes', async function () {
