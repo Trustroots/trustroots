@@ -7,6 +7,7 @@ import {
   useElementScreenshot,
 } from '../../support/fixtures.mts';
 import type { Page } from '@playwright/test';
+import sharp from 'sharp';
 
 import { SEEDED_MEMBERS, signInViaApi } from '../../support/helpers.mts';
 import {
@@ -147,18 +148,36 @@ async function expectCentreHostPinPreservesZoom(
 ): Promise<void> {
   await waitForSearchMap(page);
   const previousZoom = await readMapZoom(page);
-  if (beforeClick) {
-    await beforeClick();
-  } else {
-    await page.waitForTimeout(300);
-  }
+  await expect(
+    page.getByRole('checkbox', { name: 'Hosts', exact: true }),
+  ).toHaveAccessibleDescription('Map results 1');
+  await beforeClick?.();
 
-  const canvas = page.locator('.maplibregl-canvas');
+  const canvas = page.locator(mapCanvas);
   const originalCanvas = assertCanvasSurvives
     ? await canvas.elementHandle()
     : null;
-  // Let Playwright find the centre after the sidebar has finished resizing.
-  await page.locator(mapCanvas).click();
+  // MapLibre paints the points asynchronously after the count arrives.
+  // Both seeded pin colours have much more green than red. The offline
+  // background and grid differ by at most 12 between those channels.
+  await expect
+    .poll(async () => {
+      const box = await canvas.boundingBox();
+      if (!box) return 0;
+      const pixel = await page.screenshot({
+        clip: {
+          x: Math.floor(box.x + box.width / 2),
+          y: Math.floor(box.y + box.height / 2),
+          width: 1,
+          height: 1,
+        },
+        scale: 'css',
+      });
+      const rgb = await sharp(pixel).removeAlpha().raw().toBuffer();
+      return rgb.readUInt8(1) - rgb.readUInt8(0);
+    })
+    .toBeGreaterThan(50);
+  await canvas.click();
   await expect(page).toHaveURL(/offer=665100000000000000000001/);
   await expect(
     page.locator('.search-sidebar-container.is-offer-open'),
@@ -537,10 +556,6 @@ test.describe('rendered search map feature coverage', () => {
     await page.goto('/search');
     await expectCentreHostPinPreservesZoom(page, {
       beforeClick: async () => {
-        // The canvas can be visible before the seeded host has loaded.
-        await expect(
-          page.getByRole('checkbox', { name: 'Hosts', exact: true }),
-        ).toHaveAccessibleDescription('Map results 1');
         await page
           .locator(
             '.search-sidebar-toggle button[aria-label="Hide search filters"]',
