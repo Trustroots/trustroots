@@ -7,6 +7,7 @@ import {
   useElementScreenshot,
 } from '../../support/fixtures.mts';
 import type { Page } from '@playwright/test';
+import sharp from 'sharp';
 
 import { SEEDED_MEMBERS, signInViaApi } from '../../support/helpers.mts';
 import {
@@ -147,22 +148,36 @@ async function expectCentreHostPinPreservesZoom(
 ): Promise<void> {
   await waitForSearchMap(page);
   const previousZoom = await readMapZoom(page);
-  if (beforeClick) {
-    await beforeClick();
-  } else {
-    await page.waitForTimeout(300);
-  }
+  await expect(
+    page.getByRole('checkbox', { name: 'Hosts', exact: true }),
+  ).toHaveAccessibleDescription('Map results 1');
+  await beforeClick?.();
 
-  const canvas = page.locator('.maplibregl-canvas');
+  const canvas = page.locator(mapCanvas);
   const originalCanvas = assertCanvasSurvives
     ? await canvas.elementHandle()
     : null;
-  const surface = page.locator(mapCanvas);
-  const box = await surface.boundingBox();
-  expectPresent(box, 'map overlay should have a layout box');
-
-  // The fixture host is at the seeded map centre.
-  await surface.click({ position: { x: box.width / 2, y: box.height / 2 } });
+  // MapLibre paints the points asynchronously after the count arrives.
+  // Both seeded pin colours have much more green than red. The offline
+  // background and grid differ by at most 12 between those channels.
+  await expect
+    .poll(async () => {
+      const box = await canvas.boundingBox();
+      if (!box) return 0;
+      const pixel = await page.screenshot({
+        clip: {
+          x: Math.floor(box.x + box.width / 2),
+          y: Math.floor(box.y + box.height / 2),
+          width: 1,
+          height: 1,
+        },
+        scale: 'css',
+      });
+      const rgb = await sharp(pixel).removeAlpha().raw().toBuffer();
+      return rgb.readUInt8(1) - rgb.readUInt8(0);
+    })
+    .toBeGreaterThan(50);
+  await canvas.click();
   await expect(page).toHaveURL(/offer=665100000000000000000001/);
   await expect(
     page.locator('.search-sidebar-container.is-offer-open'),
@@ -836,6 +851,32 @@ test.describe('rendered search map feature coverage', () => {
     const response = await meetupOnlyResponse;
     expect(response.ok()).toBeTruthy();
     expect(response.headers()['ratelimit-policy']).toContain('q=60; w=60;');
+  });
+
+  test('map offers can be retried after a failed request', async ({
+    page,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'search.map', [
+      'A failed map request can be retried without showing empty results.',
+    ]);
+    await page.route('**/api/offers?**', route =>
+      route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
+    );
+    await page.goto('/search');
+    await waitForSearchMap(page);
+    const alert = page.locator('.search-map').getByRole('alert');
+    await expect(alert).toContainText('Could not load offers in this area.');
+    await captureSection(alert, 'map-offers-retry');
+
+    const sidebar = page.locator('.search-sidebar-container');
+    await sidebar.getByRole('tab', { name: 'Results' }).click();
+    await expect(sidebar.getByText(/no results are visible/i)).toHaveCount(0);
+    await page.unroute('**/api/offers?**');
+    await alert.getByRole('button', { name: 'Try again' }).click();
+    await expect(alert).toHaveCount(0);
+    await expect(
+      sidebar.getByRole('list', { name: 'Visible search results' }),
+    ).toBeVisible();
   });
 
   test('search map stays usable when offers fixture is empty', async ({

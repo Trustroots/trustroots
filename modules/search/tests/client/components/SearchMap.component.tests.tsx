@@ -7,6 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { fakeAnalytics } from '@/testutils/client/analytics.testutil';
+import { deferred } from '@/testutils/client/deferred.testutil';
 
 import '@/config/client/i18n';
 import type { MapDefaultLocation } from '@/modules/core/client/utils/use-map-default-location';
@@ -114,7 +115,7 @@ vi.mock('@/modules/core/client/hooks/use-debounced-callback', () => ({
   __esModule: true,
   default: <Callback extends (...args: never[]) => unknown>(
     callback: Callback,
-  ) => callback,
+  ) => Object.assign(callback, { cancel: vi.fn() }),
 }));
 
 // Partial coordinates are intentional regression inputs for fallback behaviour.
@@ -644,32 +645,35 @@ describe('Search', () => {
     flushMapViewport({ latitude: 0, longitude: 180, zoom: 8 });
 
     await waitFor(() =>
-      expect(onVisibleOffersChange).toHaveBeenLastCalledWith([
-        DATELINE_OFFER_FEATURES[0]!.properties,
-        DATELINE_OFFER_FEATURES[1]!.properties,
-      ]),
+      expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({
+        host: 1,
+        meet: 2,
+        volunteering: 1,
+      }),
     );
-    expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({
-      host: 1,
-      meet: 2,
-      volunteering: 1,
-    });
+    expect(onVisibleOffersChange).toHaveBeenLastCalledWith([
+      DATELINE_OFFER_FEATURES[0]!.properties,
+      DATELINE_OFFER_FEATURES[1]!.properties,
+    ]);
 
     mockBounds = WORLD_BOUNDS;
-    mockQueryOffers.mockResolvedValue({
-      features: DATELINE_OFFER_FEATURES,
-      type: 'FeatureCollection',
-    });
+    const refresh = deferred<OfferSearchResponse>();
+    mockQueryOffers.mockReturnValueOnce(refresh.promise);
     moveEnd();
+    expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({});
 
-    await waitFor(() =>
-      expect(onVisibleOffersChange).toHaveBeenLastCalledWith([
-        DATELINE_OFFER_FEATURES[0]!.properties,
-        DATELINE_OFFER_FEATURES[1]!.properties,
-        DATELINE_OFFER_FEATURES[2]!.properties,
-        DATELINE_OFFER_FEATURES[3]!.properties,
-      ]),
+    await act(async () =>
+      refresh.resolve({
+        features: DATELINE_OFFER_FEATURES,
+        type: 'FeatureCollection',
+      }),
     );
+    expect(onVisibleOffersChange).toHaveBeenLastCalledWith([
+      DATELINE_OFFER_FEATURES[0]!.properties,
+      DATELINE_OFFER_FEATURES[1]!.properties,
+      DATELINE_OFFER_FEATURES[2]!.properties,
+      DATELINE_OFFER_FEATURES[3]!.properties,
+    ]);
     expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({
       host: 2,
       meet: 3,
@@ -921,43 +925,84 @@ describe('Search', () => {
     renderSearchMap({ filters: JSON.stringify({ communityNotes: true }) });
     expect(mockMapProps.layers!.map(layer => layer.id)).toEqual(['offers']);
   });
-  it('logs offer query failures in development without replacing current offers', async () => {
-    const originalNodeEnv = process.env.NODE_ENV;
-    const consoleError = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => {});
-    process.env.NODE_ENV = 'development';
-    mockPersistentMapLocation = {
-      ...mockPersistentMapLocation,
-      zoom: 6,
-    };
-    mockQueryOffers.mockRejectedValueOnce(new Error('network failed'));
+  it('retries the current area, filters and sort without counting failures as empty', async () => {
+    mockPersistentMapLocation.zoom = 8;
+    mockBounds = DATELINE_BOUNDS;
+    const onVisibleMapCountsChange = vi.fn();
+    const filters = '{"types":["meet"]}';
+    mockQueryOffers.mockRejectedValueOnce(new Error('offline'));
+    renderSearchMap({ filters, sort: 'name', onVisibleMapCountsChange });
 
-    renderSearchMap();
-
-    await waitFor(() =>
-      expect(consoleError).toHaveBeenCalledWith('Could not load offers.'),
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load offers in this area.',
     );
-    expect(layer('offers').points).toEqual([]);
+    expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({});
+    expect(analytics.track).not.toHaveBeenCalled();
+    expect(mockQueryOffers).toHaveBeenCalledWith({
+      view: 'map',
+      filters,
+      sort: 'name',
+      northEastLat: 11.25,
+      northEastLng: -168.75,
+      southWestLat: -11.25,
+      southWestLng: 168.75,
+    });
 
-    process.env.NODE_ENV = originalNodeEnv;
-    consoleError.mockRestore();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(analytics.track).toHaveBeenCalledTimes(1));
+    expect(mockQueryOffers).toHaveBeenCalledTimes(2);
+    expect(mockQueryOffers.mock.calls[1]).toEqual(
+      mockQueryOffers.mock.calls[0],
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(onVisibleMapCountsChange).toHaveBeenLastCalledWith({
+      host: 0,
+      meet: 0,
+      volunteering: 0,
+    });
   });
 
-  it('does not log offer query failures outside development', async () => {
-    const consoleError = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => {});
-    mockPersistentMapLocation = {
-      ...mockPersistentMapLocation,
-      zoom: 6,
-    };
-    mockQueryOffers.mockRejectedValueOnce(new Error('network failed'));
-
+  it('keeps pins after a failed refresh and recovers after another move', async () => {
+    mockPersistentMapLocation.zoom = 6;
+    mockQueryOffers.mockResolvedValue({
+      features: DATELINE_OFFER_FEATURES,
+      type: 'FeatureCollection',
+    });
     renderSearchMap();
+    await waitFor(() => expect(layer('offers').points).toHaveLength(4));
+    mockQueryOffers.mockRejectedValueOnce(new Error('network failed'));
+    moveEnd();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(layer('offers').points).toHaveLength(4);
+    moveEnd();
+    await flushPromises();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(analytics.track).not.toHaveBeenCalled();
+  });
 
-    await waitFor(() => expect(mockQueryOffers).toHaveBeenCalled());
-    expect(consoleError).not.toHaveBeenCalled();
-    consoleError.mockRestore();
+  it('ignores a late failure after a newer search succeeds', async () => {
+    mockPersistentMapLocation.zoom = 6;
+    const pending = deferred<OfferSearchResponse>();
+    mockQueryOffers.mockReturnValueOnce(pending.promise);
+    renderSearchMap();
+    await waitFor(() => expect(mockQueryOffers).toHaveBeenCalledTimes(1));
+    flushMapViewport({ latitude: 0, longitude: 0, zoom: 8 });
+    await waitFor(() => expect(analytics.track).toHaveBeenCalledTimes(1));
+    await act(async () => pending.reject(new Error('late failure')));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('ignores an empty response while the next viewport is still moving', async () => {
+    mockPersistentMapLocation.zoom = 6;
+    const pending = deferred<OfferSearchResponse>();
+    mockQueryOffers.mockReturnValueOnce(pending.promise);
+    renderSearchMap();
+    await waitFor(() => expect(mockQueryOffers).toHaveBeenCalledTimes(1));
+    act(() => moveMap({ latitude: 0, longitude: 0, zoom: 2 }));
+    await act(async () =>
+      pending.resolve({ features: [], type: 'FeatureCollection' }),
+    );
+    expect(analytics.track).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

@@ -13,6 +13,7 @@ import { rememberOutreachSource } from '@trustroots/analytics/client';
 import { useLanguagesQuery } from '@/modules/core/client/api/languages.api';
 import MemberIdentity from '@/modules/users/client/components/MemberIdentity';
 import CityHostControls, { type CityResults } from './CityHostControls';
+import MapOffersError, { type MapOffersStatus } from './MapOffersError';
 import type {
   MeetingStatus,
   PlaceHostActivity,
@@ -67,6 +68,7 @@ function getAvailability(
 }
 
 interface SearchSidebarResultsProps {
+  mapOffersStatus?: MapOffersStatus;
   cityResults?: CityResults;
   isLoadingOffer?: boolean;
   offer?: SearchResultOffer | null;
@@ -228,6 +230,7 @@ function CityHostRow({
 }
 
 export default function SearchSidebarResults({
+  mapOffersStatus = 'ready',
   cityResults,
   isLoadingOffer,
   offer,
@@ -251,6 +254,7 @@ export default function SearchSidebarResults({
   const showList = !offer && !isLoadingOffer;
   const city = cityResults?.active ? cityResults.city : undefined;
   const cityList = city ? cityResults : undefined;
+  const showMapSummary = showList && !cityList && mapOffersStatus === 'ready';
   const cityQuery = cityList?.query;
   const cityOffers = cityQuery?.data?.pages.flatMap(page => page.offers) ?? [];
   const cityRows = Array.from(
@@ -261,7 +265,9 @@ export default function SearchSidebarResults({
     <section
       aria-label="Search results"
       aria-busy={Boolean(
-        (cityQuery ? cityQuery.isFetching : isLoadingOffers) || isLoadingOffer,
+        (cityQuery
+          ? cityQuery.isFetching
+          : isLoadingOffers || mapOffersStatus === 'loading') || isLoadingOffer,
       )}
       className="search-sidebar-results"
     >
@@ -272,7 +278,12 @@ export default function SearchSidebarResults({
           This offer could not be opened. Try again or choose another host.
         </p>
       )}
-      {showList && !cityList && (
+      {showList && !cityList && typeof mapOffersStatus === 'object' && (
+        <div className="tw:sm:hidden">
+          <MapOffersError retry={mapOffersStatus.retry} />
+        </div>
+      )}
+      {showMapSummary && (
         <p role="status" className="sr-only">
           Offers in this map area: {offers.length}.
         </p>
@@ -410,7 +421,7 @@ export default function SearchSidebarResults({
         </Button>
       )}
 
-      {showList && !cityList && offers.length === 0 && (
+      {showMapSummary && offers.length === 0 && (
         <section
           aria-label="Search results: no results are visible in this map area."
           aria-live="polite"

@@ -87,6 +87,30 @@ describe('<SearchSidebarResults />', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('avoids announcing zero offers while loading or showing a retry', () => {
+    const retry = vi.fn();
+    const { rerender } = render(
+      <SearchSidebarResults
+        mapOffersStatus="loading"
+        onCloseSidebar={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('region')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText(/no results are visible/i)).toBeNull();
+    expect(screen.queryByText(/offers in this map area/i)).toBeNull();
+
+    rerender(
+      <SearchSidebarResults
+        mapOffersStatus={{ retry }}
+        onCloseSidebar={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText(/no results are visible/i)).toBeNull();
+    expect(screen.queryByText(/offers in this map area/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
   it('shows the empty state when nothing is selected', () => {
     render(<SearchSidebarResults onCloseSidebar={vi.fn()} />);
 

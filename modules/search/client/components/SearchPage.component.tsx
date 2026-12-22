@@ -33,6 +33,7 @@ import {
 } from '@/modules/core/client/api/location.api';
 import lazyMap from '@/modules/core/client/components/lazyMap';
 import type { VisibleMapCounts } from './SearchMap.component';
+import type { MapOffersStatus } from './MapOffersError';
 import SearchPlaceInput from '@/modules/core/client/components/SearchPlaceInput.component';
 import SearchSidebar from './SearchSidebar.component';
 import {
@@ -136,6 +137,8 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
   const locallyPreviewedOfferIdRef = React.useRef<string | null>(null);
   const [visibleOfferIds, setVisibleOfferIds] = useState<string[]>([]);
   const [visibleMapCounts, setVisibleMapCounts] = useState<VisibleMapCounts>();
+  const [mapOffersStatus, setMapOffersStatus] =
+    useState<MapOffersStatus>('ready');
   const visibleOfferProperties = useRef<OfferSearchFeatureProperties[]>([]);
   const [visibleOffers, setVisibleOffers] = useState<SearchResultOffer[]>([]);
   const [isLoadingVisibleOffers, setIsLoadingVisibleOffers] = useState(false);
@@ -721,6 +724,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
             }}
             onBackToOffers={closeOffer}
             isLoadingOffers={isLoadingVisibleOffers}
+            mapOffersStatus={mapOffersStatus}
             onCloseSidebar={() => toggleSidebar()}
             onFiltersChange={updateFilters}
             onOnlineInPast6MonthsChange={toggleRecentActivity}
@@ -769,6 +773,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
           onOfferClose={closeOffer}
           onOfferOpen={previewOffer}
           onVisibleMapCountsChange={setVisibleMapCounts}
+          onOffersStatusChange={setMapOffersStatus}
           onVisibleOffersChange={updateVisibleOfferIds}
         />
       </div>
