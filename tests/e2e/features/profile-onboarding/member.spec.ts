@@ -184,6 +184,13 @@ test.describe('confirmed member flows', () => {
     await expand.click();
     await expect(cards).toHaveCount(13);
     await expect(expand).toHaveCount(0);
+    const links = page.locator('.profile-tabs');
+    await expect(links).toBeInViewport();
+    await links.getByRole('link', { name: /experiences/i }).click();
+    await expect(page.locator('#profile-section-experiences')).toBeInViewport();
+    await links.getByRole('link', { name: /contacts/i }).click();
+    await expect(page).toHaveURL(`/profile/${berlin.username}/contacts`);
+    await expect(cards).toHaveCount(13);
     await page.setViewportSize({ width: 767, height: 800 });
     await expect(cards).toHaveCount(13);
   });

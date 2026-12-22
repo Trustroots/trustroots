@@ -52,6 +52,7 @@ export default function ProfileTabs({
         'profile-tabs',
         navigation && 'tw:sticky tw:top-[var(--tr-header-height)] tw:z-[1010]',
       )}
+      data-sticky-nav={navigation && ''}
       role="navigation"
     >
       <ul

@@ -92,7 +92,9 @@ test('profile shows how long ago the member registered', async ({
   });
 
   await page.goto(`/profile/${member.username}`);
-  const membership = page.getByText(/^(?:Registered .+ ago|Member since .+)$/);
+  const membership = page.locator('time', {
+    hasText: /^(?:Registered .+ ago|Member since .+)$/,
+  });
   await captureSection(membership, 'profile-membership-age-desktop');
 
   await page.setViewportSize({ width: 390, height: 844 });
@@ -226,7 +228,9 @@ test('switching profile tabs keeps the loaded profile visible', async ({
   });
 
   const links = page.locator('.profile-tabs');
-  await links.getByRole('link', { name: /contacts/i }).click();
+  const contacts = links.getByRole('link', { name: /contacts/i });
+  await expect(contacts).toBeVisible();
+  await contacts.click();
   await expect(page).toHaveURL(`/profile/${member.username}/contacts`);
   await expect(page.locator('.profile-tabs')).toBeVisible();
   const hosting = links.getByRole('link', { name: 'Hosting', exact: true });
@@ -262,10 +266,13 @@ for (const width of [768, 1280]) {
     const about = links.getByRole('link', { name: 'About' });
     const experiences = links.getByRole('link', { name: /experiences/i });
     const last = page.locator('#profile-section-experiences');
-    const status = page.locator('.profile-view a[href$="/accommodation"]');
-    await status
-      .filter({ hasText: /can host|able to host|cannot host/i })
-      .click();
+    await captureSection(links, `desktop-sections-at-top-${width}`);
+    const status = page
+      .locator('.profile-view a[href$="/accommodation"]')
+      .filter({ hasText: /can host|able to host|cannot host/i });
+    await expect(status).toBeVisible();
+    const historyLength = await page.evaluate(() => window.history.length);
+    await status.click();
     await expect(page).toHaveURL(`${prefix}/accommodation`);
     await expect(page.locator('.offer-view')).toHaveCount(1);
     await experiences.click();
@@ -280,12 +287,15 @@ for (const width of [768, 1280]) {
       expect(row!.y).toBeCloseTo(header!.y + header!.height, 0);
       expect(section!.y).toBeGreaterThanOrEqual(row!.y + row!.height);
     }).toPass();
+    await captureSection(links, `desktop-sections-sticky-${width}`);
     await page.mouse.move(20, 200);
     await page.mouse.wheel(0, -10000);
     await expect(about).toHaveAttribute('aria-current', 'location');
     await expect(page).toHaveURL(`${prefix}/experiences`);
-    await experiences.click();
+    await experiences.press('Enter');
     await expect(last).toBeInViewport();
+    const currentLength = await page.evaluate(() => window.history.length);
+    expect(currentLength).toBe(historyLength);
     await page.reload();
     await expect(last).toBeInViewport();
     await page.setViewportSize({ width: 767, height: 800 });

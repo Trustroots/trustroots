@@ -54,6 +54,22 @@ describe('<Offers />', () => {
     expect(getOffers).toHaveBeenCalledTimes(1);
   });
 
+  it('waits for the private owner’s hosting status', async () => {
+    const load = deferred<OfferPayload[]>();
+    getOffersMock.mockReturnValue(load.promise);
+    const member = { ...owner, public: false };
+    const { container } = render(
+      <ProfileHostingLink
+        authUser={member}
+        profile={member}
+        onClick={vi.fn()}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    await act(async () => load.resolve([{ ...offer, status: 'maybe' }]));
+    expect(await screen.findByText('Might be able to host')).toBeVisible();
+  });
+
   it('distinguishes an empty offer from a failed status lookup', async () => {
     const client = new QueryClient();
     getOffersMock.mockRejectedValueOnce(new Error('offline'));

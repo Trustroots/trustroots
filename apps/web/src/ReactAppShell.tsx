@@ -58,7 +58,14 @@ export default function ReactAppShell() {
         {!route?.headerHidden && (
           <AppHeader currentPath={currentPath} user={user} />
         )}
-        <article className="content" id="tr-main" role="main" tabIndex={-1}>
+        {/* Keep clipping and contain margins without making this article
+            the scroll container for sticky navigation. */}
+        <article
+          className="content tw:has-[[data-sticky-nav]]:flow-root tw:has-[[data-sticky-nav]]:overflow-clip!"
+          id="tr-main"
+          role="main"
+          tabIndex={-1}
+        >
           <LegacyAndroidUpgradeNotice />
           {redirectToNotFound ? <NotFoundPage /> : <Outlet />}
         </article>

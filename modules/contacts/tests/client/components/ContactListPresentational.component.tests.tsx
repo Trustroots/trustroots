@@ -69,6 +69,34 @@ describe('<ContactListPresentational />', () => {
     expect(screen.queryByText(/Show all/)).toBeNull();
   });
 
+  it('sorts all sixty contacts before taking the preview', () => {
+    const contacts = Array.from({ length: 60 }, (_, i) =>
+      contact(`traveller-${60 - i}`),
+    );
+    render(
+      <ContactListPresentational
+        selfId="me"
+        filter="traveller"
+        previewLimit={12}
+        contacts={contacts}
+        onContactRemoved={vi.fn()}
+        onFilterChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('60 contacts')).toBeVisible();
+    expect(screen.queryByText('contact-traveller-1')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), {
+      target: { value: 'name' },
+    });
+    const cards = () => screen.getAllByText(/^contact-/);
+    expect(cards()).toHaveLength(12);
+    expect(cards()[0]).toHaveTextContent(/^contact-traveller-1$/);
+    fireEvent.click(screen.getByText('Show all 60 contacts'));
+    expect(cards()).toHaveLength(60);
+    expect(cards()[0]).toHaveTextContent(/^contact-traveller-1$/);
+  });
+
   it('shows confirmed counts and pending counts', () => {
     render(
       <ContactListPresentational
