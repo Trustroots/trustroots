@@ -157,12 +157,8 @@ async function expectCentreHostPinPreservesZoom(
   const originalCanvas = assertCanvasSurvives
     ? await canvas.elementHandle()
     : null;
-  const surface = page.locator(mapCanvas);
-  const box = await surface.boundingBox();
-  expectPresent(box, 'map overlay should have a layout box');
-
-  // The fixture host is at the seeded map centre.
-  await surface.click({ position: { x: box.width / 2, y: box.height / 2 } });
+  // Let Playwright find the centre after the sidebar has finished resizing.
+  await page.locator(mapCanvas).click();
   await expect(page).toHaveURL(/offer=665100000000000000000001/);
   await expect(
     page.locator('.search-sidebar-container.is-offer-open'),
@@ -541,6 +537,10 @@ test.describe('rendered search map feature coverage', () => {
     await page.goto('/search');
     await expectCentreHostPinPreservesZoom(page, {
       beforeClick: async () => {
+        // The canvas can be visible before the seeded host has loaded.
+        await expect(
+          page.getByRole('checkbox', { name: 'Hosts', exact: true }),
+        ).toHaveAccessibleDescription('Map results 1');
         await page
           .locator(
             '.search-sidebar-toggle button[aria-label="Hide search filters"]',
