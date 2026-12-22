@@ -114,7 +114,7 @@ function invokeMiddleware(
   value: string,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
-    let statusCode: number | undefined;
+    let status: number | undefined;
     function send(this: MiddlewareResponse, body: unknown) {
       const message =
         body && typeof body === 'object' && 'message' in body
@@ -123,14 +123,15 @@ function invokeMiddleware(
       reject(
         Object.assign(
           new Error(message === undefined ? undefined : String(message)),
-          { statusCode },
+          { status },
         ),
       );
       return this;
     }
     const response: MiddlewareResponse = {
       status(code) {
-        statusCode = code;
+        // Only deliberate client errors may expose the middleware's message.
+        status = code >= 400 && code < 500 ? code : undefined;
         return this;
       },
       send,

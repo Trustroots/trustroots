@@ -5,6 +5,9 @@ import {
   restoreMocks,
 } from '../../../../../testutils/server/mocks.mts';
 import { services as memberServices } from '../../../../../layers/server/member-services.mts';
+import express from 'express';
+import request from 'supertest';
+import errorService from '../../../../core/server/services/error.server.service.mts';
 import assert from 'node:assert/strict';
 import winston from 'winston';
 import { generateSecretKey, getPublicKey } from 'nostr-tools/pure';
@@ -750,6 +753,37 @@ describe('Member data export controller', () => {
       res.status(status).send(body);
     };
 
+  for (const [code, expectedStatus] of [
+    [399, 500],
+    [400, 400],
+    [404, 404],
+    [499, 499],
+    [500, 500],
+  ] as const) {
+    it(`handles a ${code} profile response through Express`, async () => {
+      const services = loadController({
+        profile: refuse(code, { message: 'Profile unavailable' }),
+      });
+      const app = express();
+      const req = { user: { ...user } } as never;
+      app.get('/api/users/export', (_req, res) =>
+        controller.download(services, req, res),
+      );
+      app.use(errorService.errorResponse);
+
+      const response = await request(app)
+        .get('/api/users/export')
+        .set('Accept', 'application/json');
+      assert.equal(response.status, expectedStatus);
+      assert.deepEqual(response.body, {
+        message:
+          expectedStatus === 500
+            ? errorService.getErrorMessageByKey('default')
+            : 'Profile unavailable',
+      });
+    });
+  }
+
   const rejections: [string, Middleware, object][] = [
     ['a profile error', (_req, _res, next) => next(failure), failure],
     [
@@ -762,13 +796,13 @@ describe('Member data export controller', () => {
     [
       'a profile error response',
       refuse(404, { message: 'Profile unavailable' }),
-      { message: 'Profile unavailable', statusCode: 404 },
+      { message: 'Profile unavailable', status: 404 },
     ],
     ...[{}, null, 'Forbidden'].map(
       (body): [string, Middleware, object] => [
         `profile refusing with ${JSON.stringify(body)}`,
         refuse(403, body),
-        { message: '', statusCode: 403 },
+        { message: '', status: 403 },
       ],
     ),
   ];
