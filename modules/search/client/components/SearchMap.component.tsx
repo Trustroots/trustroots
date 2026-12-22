@@ -37,12 +37,11 @@ import DeviceLocationButton from '@/modules/core/client/components/DeviceLocatio
 import type { DeviceLocation } from '@/modules/core/client/utils/use-device-location';
 import { useAnalytics } from '@trustroots/analytics/client';
 import SearchMapNoContent from './SearchMapNoContent';
+import MapOffersError, { type MapOffersStatus } from './MapOffersError';
 import { ensureValidLat, ensureValidLng } from '../utils';
 import { featureId } from '../utils/feature-id';
 import { getOffer, queryOffers } from '@/modules/offers/client/api/offers.api';
 import usePersistentMapLocation from '../hooks/use-persistent-map-location';
-
-declare const process: { env: { NODE_ENV?: string } };
 
 interface MapLocation {
   lat: number;
@@ -67,6 +66,7 @@ interface SearchMapProps {
   onOfferOpen: (offer: SearchResultOffer) => void;
   onVisibleOffersChange?: (offers: OfferSearchFeatureProperties[]) => void;
   onVisibleMapCountsChange?: (counts: VisibleMapCounts) => void;
+  onOffersStatusChange?: (status: MapOffersStatus) => void;
   onDeviceLocationRequest?: () => void;
   onDeviceLocation?: (location: DeviceLocation) => void;
   onApproximateLocation?: (location: MapDefaultLocation) => void;
@@ -125,6 +125,7 @@ export default function SearchMap({
   onOfferOpen,
   onVisibleOffersChange = ignoreVisibleCallback,
   onVisibleMapCountsChange = ignoreVisibleCallback,
+  onOffersStatusChange = ignoreVisibleCallback,
   onDeviceLocationRequest,
   onDeviceLocation,
   onApproximateLocation,
@@ -194,6 +195,10 @@ export default function SearchMap({
     type: 'FeatureCollection',
   });
   const offersRequestRef = useRef(0);
+  const [offersStatus, setOffersStatus] = useState<MapOffersStatus>('ready');
+  useEffect(() => {
+    onOffersStatusChange(offersStatus);
+  }, [offersStatus, onOffersStatusChange]);
   const lastAreaWasEmptyRef = useRef(false);
   const { track } = useAnalytics();
   const parsedFilters: Partial<SearchFilters> = filters
@@ -206,7 +211,8 @@ export default function SearchMap({
   const updateOffers = () => {
     // Don't fetch if viewing the whole world
     const zoom = viewport.zoom;
-    if (zoom <= MIN_ZOOM || !boundsRef.current) {
+    if (!isUserPublic || zoom <= MIN_ZOOM || !boundsRef.current) {
+      setOffersStatus('ready');
       return;
     }
 
@@ -230,6 +236,11 @@ export default function SearchMap({
    * Refresh persistent map state when viewport changes
    */
   const onViewPortChange = (viewport: MapViewport, userInitiated = true) => {
+    // Supersede requests immediately, including during the move-end debounce.
+    offersRequestRef.current += 1;
+    setOffersStatus(
+      isUserPublic && viewport.zoom > MIN_ZOOM ? 'loading' : 'ready',
+    );
     setViewport(viewport);
 
     const { latitude, longitude, zoom } = viewport;
@@ -312,39 +323,36 @@ export default function SearchMap({
     boundingBox: Record<string, number>,
     zoom: number,
   ) {
-    if (!isUserPublic) {
-      return;
-    }
-
     const requestId = ++offersRequestRef.current;
+    setOffersStatus('loading');
+    let data: OfferSearchFeatureCollection;
     try {
-      // @TODO: cancellation when need to re-fetch
-      const data = await queryOffers({
+      data = await queryOffers({
         view: 'map',
         ...(sort && { sort }),
         filters,
         ...boundingBox,
       });
-      if (requestId === offersRequestRef.current) {
-        setOffers(data);
-        // Count each move into an area without offers once, by zoom and
-        // number of narrowing filters only, never by place.
-        const isEmpty = data.features.length === 0;
-        if (isEmpty && !lastAreaWasEmptyRef.current) {
-          track('search_no_results', {
-            zoom: Math.round(zoom),
-            filters: countNarrowingFilters(parsedFilters),
-          });
-        }
-        lastAreaWasEmptyRef.current = isEmpty;
-      }
     } catch {
-      // @TODO Error handling
-      if (process.env.NODE_ENV === 'development') {
-        // eslint-disable-next-line no-console
-        console.error('Could not load offers.');
+      if (requestId === offersRequestRef.current) {
+        setOffersStatus({ retry: updateOffers });
       }
+      return;
     }
+    if (requestId !== offersRequestRef.current) return;
+
+    setOffers(data);
+    setOffersStatus('ready');
+    // Count each move into an area without offers once, by zoom and
+    // number of narrowing filters only, never by place.
+    const isEmpty = data.features.length === 0;
+    if (isEmpty && !lastAreaWasEmptyRef.current) {
+      track('search_no_results', {
+        zoom: Math.round(zoom),
+        filters: countNarrowingFilters(parsedFilters),
+      });
+    }
+    lastAreaWasEmptyRef.current = isEmpty;
   }
 
   // The search request has a small buffer so offers near the edge remain
@@ -378,10 +386,11 @@ export default function SearchMap({
       if (properties.volunteering) offerCounts.volunteering += 1;
     }
 
-    onVisibleMapCountsChange(offerCounts);
+    onVisibleMapCountsChange(offersStatus === 'ready' ? offerCounts : {});
   }, [
     loaded,
     offers,
+    offersStatus,
     onVisibleMapCountsChange,
     onVisibleOffersChange,
     viewport,
@@ -408,9 +417,12 @@ export default function SearchMap({
   }, [filters]);
 
   useEffect(() => {
-    offersRequestRef.current += 1;
     updateOffers();
-  }, [filters, sort]);
+    return () => {
+      offersRequestRef.current += 1;
+      debouncedUpdateOffers.cancel();
+    };
+  }, [filters, sort, isUserPublic]);
 
   // Apply externally changed location object
   // Changed by the search shell when loading an offer via the URL
@@ -506,6 +518,11 @@ export default function SearchMap({
       >
         {viewport.zoom <= MIN_ZOOM && <SearchMapNoContent />}
       </Map>
+      {typeof offersStatus === 'object' && (
+        <div className="tw:absolute tw:inset-x-3 tw:top-16 tw:z-10 tw:mx-auto tw:w-fit tw:max-w-[90%]">
+          <MapOffersError retry={offersStatus.retry} />
+        </div>
+      )}
       {approximateLocation && (
         <div
           style={{

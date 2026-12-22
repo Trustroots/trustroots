@@ -18,6 +18,7 @@ type SearchSidebarResultsPassthrough = Pick<
   | 'cityResults'
   | 'isLoadingOffer'
   | 'isLoadingOffers'
+  | 'mapOffersStatus'
   | 'offer'
   | 'offers'
   | 'onBackToOffers'

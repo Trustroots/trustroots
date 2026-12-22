@@ -838,6 +838,32 @@ test.describe('rendered search map feature coverage', () => {
     expect(response.headers()['ratelimit-policy']).toContain('q=60; w=60;');
   });
 
+  test('map offers can be retried after a failed request', async ({
+    page,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'search.map', [
+      'A failed map request can be retried without showing empty results.',
+    ]);
+    await page.route('**/api/offers?**', route =>
+      route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
+    );
+    await page.goto('/search');
+    await waitForSearchMap(page);
+    const alert = page.locator('.search-map').getByRole('alert');
+    await expect(alert).toContainText('Could not load offers in this area.');
+    await captureSection(alert, 'map-offers-retry');
+
+    const sidebar = page.locator('.search-sidebar-container');
+    await sidebar.getByRole('tab', { name: 'Results' }).click();
+    await expect(sidebar.getByText(/no results are visible/i)).toHaveCount(0);
+    await page.unroute('**/api/offers?**');
+    await alert.getByRole('button', { name: 'Try again' }).click();
+    await expect(alert).toHaveCount(0);
+    await expect(
+      sidebar.getByRole('list', { name: 'Visible search results' }),
+    ).toBeVisible();
+  });
+
   test('search map stays usable when offers fixture is empty', async ({
     context,
     page,
