@@ -792,6 +792,33 @@ describe('ProfilePage', () => {
     expect(await screen.findByText('Tribes tab content')).toBeVisible();
   });
 
+  it('loads experiences on approach and keeps them mounted', async () => {
+    let approach!: () => void;
+    const disconnect = vi.fn();
+    class Observer {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        approach = () => callback([{ isIntersecting: true }]);
+      }
+      observe = vi.fn();
+      disconnect = disconnect;
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      renderPage(authUser, '/profile/bob', { referencesEnabled: true });
+      expect(await screen.findByText('About Bob Example')).toBeVisible();
+      expect(screen.queryByText('Experiences list')).toBeNull();
+      act(() => approach());
+      const list = await screen.findByText('Experiences list');
+      expect(disconnect).toHaveBeenCalled();
+      window.history.pushState({}, '', '/profile/bob/accommodation');
+      fireEvent.popState(window);
+      expect(screen.getByText('Experiences list')).toBe(list);
+      expect(fetchProfile).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('renders experience tabs when references are enabled', async () => {
     window.history.pushState({}, '', '/profile/bob/experiences');
     renderWithProviders(

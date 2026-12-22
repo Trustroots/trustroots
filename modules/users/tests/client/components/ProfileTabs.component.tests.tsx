@@ -1,5 +1,5 @@
 import React from 'react';
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { renderWithQueries as render } from '@/testutils/client/query.testutil';
 
 import '@/config/client/i18n';
@@ -17,6 +17,29 @@ describe('<ProfileTabs getExperiencesCount={getCount} />', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('marks the active desktop section and selects links', async () => {
+    const select = vi.fn((event: React.MouseEvent) => event.preventDefault());
+    render(
+      <ProfileTabs
+        navigation={{ active: 'contacts', select }}
+        getExperiencesCount={getCount}
+        contactsCount={3}
+        initialPathName="profile.about"
+        isExperiencesEnabled
+        isOWnProfile={false}
+        userId="user-1"
+        username="alice"
+      />,
+    );
+
+    const contacts = screen.getByRole('link', { name: '3 contacts' });
+    expect(contacts).toHaveAttribute('aria-current', 'location');
+    const link = await screen.findByRole('link', { name: '2 experiences' });
+    expect(link).not.toHaveAttribute('aria-current');
+    fireEvent.click(link);
+    expect(select).toHaveBeenCalledWith(expect.anything(), 'experiences');
   });
 
   it('renders profile tabs with contact and experience counts', async () => {

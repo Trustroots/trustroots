@@ -144,6 +144,50 @@ test.describe('confirmed member flows', () => {
     ]);
   });
 
+  test('desktop previews twelve contacts and searches the whole list', async ({
+    page,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'contacts.lists-and-common', [
+      'Contact list shows confirmed contacts.',
+    ]);
+    const contacts = Array.from({ length: 13 }, (_, index) => {
+      const id = String(index + 1).padStart(24, '0');
+      return {
+        _id: String(index + 101).padStart(24, '0'),
+        confirmed: true,
+        created: '2026-01-01T00:00:00.000Z',
+        userFrom: berlin.id,
+        userTo: id,
+        user: {
+          _id: id,
+          username: `traveller-${index}`,
+          displayName: `Traveller ${index}`,
+          roles: ['user'],
+          public: true,
+        },
+      };
+    });
+    await page.route(`**/api/contacts/${berlin.id}`, route =>
+      route.fulfill({ json: contacts }),
+    );
+    await page.goto(`/profile/${berlin.username}/contacts`);
+    const cards = page.locator('.contacts-contact');
+    const search = page.getByPlaceholder('Search contacts');
+    const expand = page.getByRole('button', { name: 'Show all 13 contacts' });
+    await expect(cards).toHaveCount(12);
+    await expect(expand).toBeVisible();
+    await search.fill('Traveller 12');
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText('Traveller 12');
+    await expect(expand).toHaveCount(0);
+    await search.clear();
+    await expand.click();
+    await expect(cards).toHaveCount(13);
+    await expect(expand).toHaveCount(0);
+    await page.setViewportSize({ width: 767, height: 800 });
+    await expect(cards).toHaveCount(13);
+  });
+
   test('profile edit networks page is reachable', async ({
     page,
   }, testInfo) => {

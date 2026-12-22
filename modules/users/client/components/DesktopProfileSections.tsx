@@ -56,7 +56,10 @@ export default function DesktopProfileSections({
           aria-label={t('Experiences')}
           ref={end}
         >
-          {(approached || openExperiences) && experiences}
+          <div data-profile-experiences="">
+            <h3>{t('Experiences')}</h3>
+            {(approached || openExperiences) && experiences}
+          </div>
         </section>
       )}
     </div>

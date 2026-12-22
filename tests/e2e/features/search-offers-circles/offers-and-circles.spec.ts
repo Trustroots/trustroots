@@ -298,7 +298,7 @@ test.describe.serial('search offers and circles feature coverage', () => {
       await page.goto(`/profile/${berlin.username}/accommodation`);
       await expect(page.getByRole('radio', { name: /Yes/ })).toBeChecked();
       await expect(
-        page.getByText('Cannot host currently', { exact: true }),
+        page.locator('.offer-view').getByText('Cannot host currently'),
       ).toBeVisible();
       await expect(
         page.getByText('Approximate meeting location', { exact: true }),
@@ -361,7 +361,7 @@ test.describe.serial('search offers and circles feature coverage', () => {
         if (status !== 'no') expect(await discover(['meet'])).toBeDefined();
         else expect(await discover(['meet'])).toBeUndefined();
         await expect(
-          page.getByText('Cannot host currently', { exact: true }),
+          page.locator('.offer-view').getByText('Cannot host currently'),
         ).toBeVisible();
       }
       await page.goto('/offer/host');

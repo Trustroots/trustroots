@@ -24,6 +24,8 @@
   "Revoke Request": "Revoke Request",
   "Revoke contact request?": "Revoke contact request?",
   "Search contacts": "Search contacts",
+  "Show all {{count}} contacts_one": "Show {{count}} contact",
+  "Show all {{count}} contacts_other": "Show all {{count}} contacts",
   "Since {{created, LL}}": "Since {{created, LL}}",
   "Wait a moment…": "Wait a moment…",
   "You don't need to add someone as a contact to message them. Only add someone as a contact if you have met them or plan to meet them.": "You don't need to add someone as a contact to message them. Only add someone as a contact if you have met them or plan to meet them.",

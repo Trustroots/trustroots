@@ -90,8 +90,12 @@ export default function useProfileSections(
     }
     if (observer) {
       for (const section of sections) observer.observe(section);
-      const bars = document.querySelectorAll('#tr-header, .profile-tabs');
-      for (const bar of bars) observer.observe(bar);
+      // The final section has a minimum height, so a single late card can
+      // appear without resizing its section. Observe the content as well.
+      const elements = document.querySelectorAll(
+        '#tr-header, .profile-tabs, [data-profile-experiences]',
+      );
+      for (const element of elements) observer.observe(element);
       for (const name of inputs) {
         window.addEventListener(name, release, { passive: true });
       }
