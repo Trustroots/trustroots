@@ -55,6 +55,7 @@ test('after sharing, desktop and mobile profile actions open the author’s pend
   expect(href).toMatch(new RegExp(`^${profilePath}/experiences#[a-f0-9]{24}$`));
   await viewDesktop.click();
   await expect(page).toHaveURL(url => url.pathname + url.hash === href);
+  await expect(page.getByText(feedback)).toBeInViewport();
   await expect(page.getByText(feedback)).toBeVisible();
   await expect(
     page.getByText(/your experience will become public/i),

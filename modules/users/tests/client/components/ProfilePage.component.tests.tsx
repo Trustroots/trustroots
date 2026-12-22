@@ -403,6 +403,7 @@ describe('ProfilePage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
     fetchProfile.mockResolvedValue(profile);
     getContact.mockResolvedValue(null);
     listContacts.mockResolvedValue([]);
@@ -531,13 +532,39 @@ describe('ProfilePage', () => {
     renderPage(authUser, '/profile/bob/accommodation');
     expect(await screen.findByText('Offers panel')).toBeVisible();
     expect(window.location.pathname).toBe('/profile/bob/accommodation');
-    expect(screen.queryByText('About Bob Example')).not.toBeInTheDocument();
+    expect(screen.getByText('About Bob Example')).toBeVisible();
 
     window.history.pushState({}, '', '/profile/bob');
     fireEvent.popState(window);
     expect(screen.getByText('About Bob Example')).toBeVisible();
     expect(screen.getAllByText('Offers panel')).toHaveLength(1);
     expect(usersApi.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens Hosting from the name without adding history', async () => {
+    window.history.pushState({}, '', '/profile/bob');
+    const historyLength = window.history.length;
+    renderWithProviders(
+      <ProfilePage
+        circles={memberCircles}
+        user={authUser}
+        HostingLink={({ onClick }) => (
+          <a href="/profile/bob/accommodation" onClick={onClick}>
+            Can host
+          </a>
+        )}
+      />,
+      {
+        analyticsTracker: analytics.tracker,
+        bootstrapData: { settings: {}, user: authUser },
+      },
+    );
+    const link = await screen.findByRole('link', { name: 'Can host' });
+    fireEvent.click(link);
+    expect(window.location.pathname).toBe('/profile/bob/accommodation');
+    expect(window.history.length).toBe(historyLength);
+    expect(screen.getAllByText('Offers panel')).toHaveLength(1);
+    expect(fetchProfile).toHaveBeenCalledTimes(1);
   });
 
   it('changes tabs without reloading the profile', async () => {
@@ -550,6 +577,8 @@ describe('ProfilePage', () => {
     });
 
     expect(screen.getByText('Contact list')).toBeVisible();
+    expect(screen.getByText('About Bob Example')).toBeVisible();
+    expect(screen.getAllByText('Offers panel')).toHaveLength(1);
     expect(screen.queryByText('Wait a moment…')).not.toBeInTheDocument();
     expect(usersApi.fetch).toHaveBeenCalledTimes(1);
   });
@@ -788,6 +817,56 @@ describe('ProfilePage', () => {
     window.history.pushState({}, '', '/profile/bob/tribes');
     renderPage(authUser, '/profile/bob/tribes');
     expect(await screen.findByText('Tribes tab content')).toBeVisible();
+  });
+
+  it('loads experiences on approach and keeps them mounted', async () => {
+    let approach!: (visible: boolean) => void;
+    const disconnect = vi.fn();
+    class Observer {
+      constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+        approach = visible => callback([{ isIntersecting: visible }]);
+      }
+      observe = vi.fn();
+      disconnect = disconnect;
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      renderPage(authUser, '/profile/bob', { referencesEnabled: true });
+      expect(await screen.findByText('About Bob Example')).toBeVisible();
+      expect(screen.queryByText('Experiences list')).toBeNull();
+      act(() => approach(false));
+      expect(screen.queryByText('Experiences list')).toBeNull();
+      act(() => approach(true));
+      const list = await screen.findByText('Experiences list');
+      expect(disconnect).toHaveBeenCalled();
+      window.history.pushState({}, '', '/profile/bob/accommodation');
+      fireEvent.popState(window);
+      expect(screen.getByText('Experiences list')).toBe(list);
+      expect(fetchProfile).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('opens a direct Experiences link before scrolling', async () => {
+    class Observer {
+      observe = vi.fn();
+      disconnect = vi.fn();
+    }
+    vi.stubGlobal('IntersectionObserver', Observer);
+    try {
+      renderPage(authUser, '/profile/bob', { referencesEnabled: true });
+      await screen.findByText('About Bob Example');
+      expect(screen.queryByText('Experiences list')).toBeNull();
+      window.history.pushState({}, '', '/profile/bob/experiences');
+      fireEvent.popState(window);
+      expect(await screen.findByText('Experiences list')).toBeVisible();
+      window.history.pushState({}, '', '/profile/bob');
+      fireEvent.popState(window);
+      expect(screen.getByText('Experiences list')).toBeVisible();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('renders experience tabs when references are enabled', async () => {

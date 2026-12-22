@@ -37,6 +37,66 @@ function contactWithoutCreatedDate(username: string): ContactListEntry {
 }
 
 describe('<ContactListPresentational />', () => {
+  it('limits the combined groups after filtering and expands in place', () => {
+    const contacts = [
+      ...Array.from({ length: 12 }, (_, i) => contact(`member-${i}`)),
+      contact('request', false),
+    ];
+    const list = (filter: string) => (
+      <ContactListPresentational
+        selfId="me"
+        filter={filter}
+        previewLimit={12}
+        contacts={contacts}
+        onContactRemoved={vi.fn()}
+        onFilterChange={vi.fn()}
+      />
+    );
+    const { rerender } = render(list(''));
+    expect(screen.getAllByText(/^contact-/)).toHaveLength(12);
+    expect(screen.getByText('contact-request')).toBeVisible();
+    expect(screen.queryByText('contact-member-11')).toBeNull();
+
+    rerender(list('member-11'));
+    expect(screen.getByText('contact-member-11')).toBeVisible();
+    expect(screen.queryByText(/Show all/)).toBeNull();
+    rerender(list('member-'));
+    expect(screen.getAllByText(/^contact-/)).toHaveLength(12);
+    expect(screen.queryByText(/Show all/)).toBeNull();
+    rerender(list(''));
+    fireEvent.click(screen.getByText('Show all 13 contacts'));
+    expect(screen.getAllByText(/^contact-/)).toHaveLength(13);
+    expect(screen.queryByText(/Show all/)).toBeNull();
+  });
+
+  it('sorts all sixty contacts before taking the preview', () => {
+    const contacts = Array.from({ length: 60 }, (_, i) =>
+      contact(`traveller-${60 - i}`),
+    );
+    render(
+      <ContactListPresentational
+        selfId="me"
+        filter="traveller"
+        previewLimit={12}
+        contacts={contacts}
+        onContactRemoved={vi.fn()}
+        onFilterChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('60 contacts')).toBeVisible();
+    expect(screen.queryByText('contact-traveller-1')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), {
+      target: { value: 'name' },
+    });
+    const cards = () => screen.getAllByText(/^contact-/);
+    expect(cards()).toHaveLength(12);
+    expect(cards()[0]).toHaveTextContent(/^contact-traveller-1$/);
+    fireEvent.click(screen.getByText('Show all 60 contacts'));
+    expect(cards()).toHaveLength(60);
+    expect(cards()[0]).toHaveTextContent(/^contact-traveller-1$/);
+  });
+
   it('shows confirmed counts and pending counts', () => {
     render(
       <ContactListPresentational

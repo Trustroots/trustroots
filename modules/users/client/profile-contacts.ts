@@ -23,6 +23,7 @@ export interface ProfileContacts {
   getByUserId: (memberId: string) => Promise<ProfileContact | null>;
   Common: ComponentType<{ profileId: string }>;
   List: ComponentType<{
+    previewLimit?: number;
     appUser: UserProfile;
     contacts: ProfileContactList;
     onContactRemoved: (contact: ProfileContact) => void;

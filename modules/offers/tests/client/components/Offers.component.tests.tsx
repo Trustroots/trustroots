@@ -4,7 +4,9 @@ import { act, screen, waitFor } from '@testing-library/react';
 
 import { deferred } from '@/testutils/client/deferred.testutil';
 import { renderWithQueries as render } from '@/testutils/client/query.testutil';
-import Offers from '@/modules/offers/client/components/Offers.component';
+import Offers, {
+  ProfileHostingLink,
+} from '@/modules/offers/client/components/Offers.component';
 import { getOffers } from '@/modules/offers/client/api/offers.api';
 import type { OfferPayload } from '@/modules/offers/shared/offer';
 
@@ -27,6 +29,63 @@ const offer: OfferPayload = {
 describe('<Offers />', () => {
   beforeEach(() => {
     getOffersMock.mockReset();
+  });
+
+  it('shares the offer between the jump link and message action', async () => {
+    getOffersMock.mockResolvedValue([offer]);
+    render(
+      <>
+        <ProfileHostingLink
+          authUser={visitor}
+          profile={owner}
+          onClick={vi.fn()}
+        />
+        <Offers authUser={visitor} profile={owner} />
+      </>,
+    );
+
+    const links = await screen.findAllByRole('link', { name: 'Can host' });
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute(
+      'href',
+      '/profile/forest-host/accommodation',
+    );
+    expect(links[1]).toHaveAttribute('href', '/messages/forest-host');
+    expect(getOffers).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the private owner’s hosting status', async () => {
+    const load = deferred<OfferPayload[]>();
+    getOffersMock.mockReturnValue(load.promise);
+    const member = { ...owner, public: false };
+    const { container } = render(
+      <ProfileHostingLink
+        authUser={member}
+        profile={member}
+        onClick={vi.fn()}
+      />,
+    );
+    expect(container).toBeEmptyDOMElement();
+    await act(async () => load.resolve([{ ...offer, status: 'maybe' }]));
+    expect(await screen.findByText('Might be able to host')).toBeVisible();
+  });
+
+  it('distinguishes an empty offer from a failed status lookup', async () => {
+    const client = new QueryClient();
+    getOffersMock.mockRejectedValueOnce(new Error('offline'));
+    const link = (profile: typeof owner) => (
+      <ProfileHostingLink
+        authUser={visitor}
+        profile={profile}
+        onClick={vi.fn()}
+      />
+    );
+    const { container, rerender } = render(link(owner), { client });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(container).toBeEmptyDOMElement();
+    getOffersMock.mockResolvedValueOnce([]);
+    rerender(link({ ...owner, _id: 'member-2', username: 'lake' }));
+    expect(await screen.findByText('Cannot host currently')).toBeVisible();
   });
 
   it('lets the owner edit their offer even with a private profile', async () => {
@@ -104,7 +163,14 @@ describe('<Offers />', () => {
       const client = new QueryClient();
 
       const { container } = render(
-        <Offers authUser={authUser} profile={owner} />,
+        <>
+          <ProfileHostingLink
+            authUser={authUser}
+            profile={owner}
+            onClick={vi.fn()}
+          />
+          <Offers authUser={authUser} profile={owner} />
+        </>,
         { client },
       );
 

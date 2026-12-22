@@ -50,8 +50,13 @@ export default function ListExperiences({
   const { t } = useTranslation('experiences') as {
     t: (key: string, options?: Record<string, unknown>) => string;
   };
-  const { data, isPending: isLoading } = useQuery({
-    queryKey: ['experiences-received', profile._id],
+  const {
+    data,
+    isPending: isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ['experiences-received', profile._id, authenticatedUser._id],
     queryFn: () => readExperiences({ userTo: profile._id }),
     select: splitExperiences,
     retry: false,
@@ -60,6 +65,17 @@ export default function ListExperiences({
 
   if (isLoading) {
     return <LoadingIndicator />;
+  }
+
+  if (isError) {
+    return (
+      <p role="alert">
+        {t('Could not load experiences.')}{' '}
+        <Button size="sm" onClick={() => void refetch()}>
+          {t('Try again')}
+        </Button>
+      </p>
+    );
   }
 
   const hasPublicExperiences = publicExperiences.length > 0;

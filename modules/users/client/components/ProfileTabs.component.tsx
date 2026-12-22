@@ -6,9 +6,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Badge } from '@trustroots/ui/Badge';
 
 // Internal dependencies
+import type useProfileSections from '../hooks/use-profile-sections';
 import type { ProfileExperiences } from '../profile-experiences';
 
 interface ProfileTabsProps {
+  navigation?: ReturnType<typeof useProfileSections>;
   activePathName?: string;
   contactsCount: number;
   initialPathName: string;
@@ -20,6 +22,7 @@ interface ProfileTabsProps {
 }
 
 export default function ProfileTabs({
+  navigation,
   activePathName,
   contactsCount,
   initialPathName,
@@ -33,55 +36,65 @@ export default function ProfileTabs({
     t: (key: string, options?: Record<string, unknown>) => string;
   };
   const pathName = activePathName || initialPathName;
+  const about = navigation
+    ? navigation.active === 'about'
+    : pathName === 'profile.about';
+  const hosting = navigation
+    ? navigation.active === 'accommodation'
+    : pathName === 'profile.accommodation';
+  const contacts = navigation
+    ? navigation.active === 'contacts'
+    : pathName === 'profile.contacts';
 
   return (
-    <div className="profile-tabs" role="navigation">
+    <div
+      className={cn(
+        'profile-tabs',
+        navigation && 'tw:sticky tw:top-[var(--tr-header-height)] tw:z-[1010]',
+      )}
+      data-sticky-nav={navigation && ''}
+      role="navigation"
+    >
       <ul
         className="nav panel panel-default nav-pills nav-narrow nav-underline"
-        role="tablist"
+        role={navigation ? undefined : 'tablist'}
       >
-        <li
-          className={cn({
-            active: pathName === 'profile.about',
-          })}
-          role="presentation"
-        >
+        <li className={cn({ active: about })} role="presentation">
           <a
             href={`/profile/${username}`}
-            role="tab"
-            aria-selected={pathName === 'profile.about'}
+            role={navigation ? undefined : 'tab'}
+            aria-selected={navigation ? undefined : about}
+            aria-current={navigation && about ? 'location' : undefined}
+            onClick={event => navigation?.select(event, 'about')}
           >
             {t('About')}
           </a>
         </li>
         <li
-          className={cn('tw:max-sm:hidden', {
-            active: pathName === 'profile.accommodation',
-          })}
+          className={cn('tw:max-sm:hidden', { active: hosting })}
           role="presentation"
         >
           <a
             href={`/profile/${username}/accommodation`}
-            role="tab"
-            aria-selected={pathName === 'profile.accommodation'}
+            role={navigation ? undefined : 'tab'}
+            aria-selected={navigation ? undefined : hosting}
+            aria-current={navigation && hosting ? 'location' : undefined}
+            onClick={event => navigation?.select(event, 'accommodation')}
           >
             {t('Hosting')}
           </a>
         </li>
-        {(contactsCount || isOWnProfile) && (
-          <li
-            className={cn({
-              active: pathName === 'profile.contacts',
-            })}
-            role="presentation"
-          >
+        {(contactsCount > 0 || isOWnProfile) && (
+          <li className={cn({ active: contacts })} role="presentation">
             <a
-              aria-selected={pathName === 'profile.contacts'}
+              aria-selected={navigation ? undefined : contacts}
+              aria-current={navigation && contacts ? 'location' : undefined}
+              onClick={event => navigation?.select(event, 'contacts')}
               aria-label={t('{{count}} contacts', {
                 count: contactsCount,
               })}
               href={`/profile/${username}/contacts`}
-              role="tab"
+              role={navigation ? undefined : 'tab'}
             >
               {t('Contacts')}
               <Badge
@@ -97,7 +110,12 @@ export default function ProfileTabs({
         )}
         {isExperiencesEnabled && (
           <ProfileExperiencesLink
-            active={pathName === 'profile.experiences.list'}
+            navigation={navigation}
+            active={
+              navigation
+                ? navigation.active === 'experiences'
+                : pathName === 'profile.experiences.list'
+            }
             getExperiencesCount={getExperiencesCount}
             isSelf={isOWnProfile}
             userId={userId}
@@ -110,12 +128,16 @@ export default function ProfileTabs({
 }
 
 export function ProfileExperiencesLink({
+  navigation,
   active,
   getExperiencesCount,
   isSelf,
   userId,
   username,
-}: Pick<ProfileTabsProps, 'getExperiencesCount' | 'userId' | 'username'> & {
+}: Pick<
+  ProfileTabsProps,
+  'getExperiencesCount' | 'userId' | 'username' | 'navigation'
+> & {
   active?: boolean;
   isSelf: boolean;
 }) {
@@ -129,12 +151,14 @@ export function ProfileExperiencesLink({
   if (experiencesCount < 0 && !isSelf) return null;
   const link = (
     <a
-      aria-selected={active}
+      aria-selected={navigation ? undefined : active}
+      aria-current={navigation && active ? 'location' : undefined}
+      onClick={event => navigation?.select(event, 'experiences')}
       aria-label={t('{{count}} experiences', {
         count: experiencesCount,
       })}
       href={`/profile/${username}/experiences`}
-      role={active === undefined ? undefined : 'tab'}
+      role={active === undefined || navigation ? undefined : 'tab'}
       className={
         active === undefined
           ? 'tw:inline-flex tw:min-h-11 tw:items-center'
