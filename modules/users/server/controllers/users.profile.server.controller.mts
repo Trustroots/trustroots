@@ -1159,12 +1159,13 @@ async function changeTribeMembership(
     return sendInvalidJoinReason(res);
   }
   try {
-    // A missing circle and a failed update both get the bad-request response.
+    // Stryker disable ArrowFunction: hasTribeId rejects both null and undefined after a failed count update
     const tribe = await updateCircleCount(
       tribeId!,
       isJoining ? 1 : -1,
       true,
     ).catch(() => null);
+    // Stryker restore ArrowFunction
     if (!hasTribeId(tribe)) {
       errorService.sendBadRequest(res);
       return;
