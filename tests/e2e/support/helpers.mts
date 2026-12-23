@@ -242,7 +242,7 @@ export async function signUp(page: Page, user: NewUser): Promise<void> {
 /**
  * Authenticate a request context without opening a browser page.
  */
-export async function elevateAdminViaApi(
+async function elevateAdminViaApi(
   request: APIRequestContext,
   password: string,
 ): Promise<APIResponse> {
