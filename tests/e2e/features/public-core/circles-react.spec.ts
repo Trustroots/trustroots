@@ -408,20 +408,17 @@ test('circle membership retains account roles and legacy member links', async ({
     await expect(
       page.getByRole('link', { name: 'Find members', exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole('link', { name: 'Circle Wiki', exact: true }),
-    ).toBeVisible();
-    const wikiBounds = await page
-      .getByRole('link', { name: 'Circle Wiki', exact: true })
-      .boundingBox();
-    const memberBounds = await page
-      .locator('.circle-member-discovery')
-      .boundingBox();
-    expectPresent(wikiBounds);
-    expectPresent(memberBounds);
-    expect(wikiBounds.y).toBeGreaterThanOrEqual(
-      memberBounds.y + memberBounds.height,
-    );
+    const wiki = page.getByRole('link', { name: 'Circle Wiki', exact: true });
+    await expect(wiki).toBeVisible();
+    // A layout shift between separate measurements can look like an overlap.
+    const { wikiTop, membersBottom } = await wiki.evaluate(link => ({
+      wikiTop: link.getBoundingClientRect().top,
+      membersBottom: window.document
+        .querySelector('.circle-member-discovery')
+        ?.getBoundingClientRect().bottom,
+    }));
+    expectPresent(membersBottom);
+    expect(wikiTop).toBeGreaterThanOrEqual(membersBottom);
     await expect(
       page.getByRole('link', { name: 'Volunteering', exact: true }),
     ).toBeVisible();
@@ -436,9 +433,7 @@ test('circle membership retains account roles and legacy member links', async ({
     });
     expect(await page.evaluate(() => window.user.roles)).toEqual(roles);
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(
-      page.getByRole('link', { name: 'Circle Wiki', exact: true }),
-    ).toBeVisible();
+    await expect(wiki).toBeVisible();
     await expect(
       page.getByRole('link', { name: 'Volunteering', exact: true }),
     ).toBeVisible();
