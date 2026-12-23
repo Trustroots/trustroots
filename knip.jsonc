@@ -23,6 +23,10 @@
         "scripts/**/*.{js,cts,mts,cjs}",
         "tooling/guards/*.mts",
         "config/languages/generate.cts",
+        // i18next-cli discovers this config by name during pnpm i18n:extract.
+        "i18next.config.ts",
+        // Semgrep loads the JavaScript fixture alongside its rule in --test.
+        "tooling/semgrep/rules/database-filter.js",
         // build-docs-scripts.mts compiles these into docs/assets/js, which
         // the GitHub Pages docs load with <script> tags.
         "docs/src/*.mts",
@@ -73,8 +77,8 @@
     "modules/*": {
       "entry": [
         // The server layer discovers these from module entries at startup.
-        "server/models/**/*.{mjs,mts}",
-        "server/routes/**/*.{mjs,mts}",
+        "server/models/**/*.{cjs,cts,mts}",
+        "server/routes/**/*.{cjs,cts,mts}",
         "server/config/*.{mjs,mts}",
         // The root Vitest configs run these, but Knip attributes a
         // plugin's entries to the workspace that holds the config.

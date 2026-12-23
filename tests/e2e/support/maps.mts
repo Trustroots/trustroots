@@ -33,7 +33,7 @@ interface Routeable {
   ): Promise<unknown>;
 }
 
-export function fixturePath(...segments: string[]): string {
+function fixturePath(...segments: string[]): string {
   return path.join(fixturesDir, ...segments);
 }
 
