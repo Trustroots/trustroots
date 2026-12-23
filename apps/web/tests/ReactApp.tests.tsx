@@ -495,6 +495,21 @@ describe('<ReactApp />', () => {
     );
   });
 
+  it('keeps the unsupported app warning on pages without navigation', async () => {
+    window.trMobileApp = { os: 'android' };
+    window.ReactNativeWebView = { postMessage: vi.fn() };
+    try {
+      renderApp('/signin');
+      expect(
+        await screen.findByText('This app is no longer supported.'),
+      ).toBeVisible();
+      expect(screen.queryByText('Header guest')).toBeNull();
+    } finally {
+      delete window.trMobileApp;
+      delete window.ReactNativeWebView;
+    }
+  });
+
   it('honors headerHidden and noScrollingTop route metadata', async () => {
     const staticData = RulesRoute.options.staticData!;
     staticData.headerHidden = true;

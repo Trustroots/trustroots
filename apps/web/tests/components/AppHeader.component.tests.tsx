@@ -84,6 +84,26 @@ describe('<AppHeader />', () => {
     },
   );
 
+  it('replaces the Android download link when the old app identifies itself', () => {
+    Object.defineProperty(window.navigator, 'userAgentData', {
+      configurable: true,
+      value: { platform: 'Android' },
+    });
+    try {
+      const { rerender } = render(<AppHeader />);
+      const link = { name: 'Download Android preview (APK)' };
+      expect(screen.getByRole('link', link)).toBeInTheDocument();
+
+      rerender(<AppHeader legacyAndroid />);
+      expect(screen.queryByRole('link', link)).toBeNull();
+      expect(screen.getByRole('note')).toHaveTextContent(
+        'This app is no longer supported.',
+      );
+    } finally {
+      Reflect.deleteProperty(window.navigator, 'userAgentData');
+    }
+  });
+
   it.each([false, true])(
     'skips navigation without leaving the current page (main present: %s)',
     hasMain => {
