@@ -30,7 +30,7 @@ function load(
   environment: string,
   local?: string,
   skipLocal = false,
-  mailEnvironment: Record<string, string | undefined> = {},
+  overrides: Record<string, string | undefined> = {},
 ) {
   const directory = mkdtempSync(join(tmpdir(), 'trustroots-config-'));
   try {
@@ -58,7 +58,17 @@ function load(
       [
         '--input-type=module',
         '-e',
-        "import config from './config/config.mts'; console.log('CONFIG_RESULT=' + JSON.stringify({ environment: process.env.NODE_ENV, config, paths: config.utils.getGlobbedPaths(['https://example.org/file', 'https://example.org/file']) }));",
+        `import config, { validateSessionSecret } from './config/config.mts';
+        validateSessionSecret();
+        const { app, port, mailer, db } = config;
+        console.log('CONFIG_RESULT=' + JSON.stringify({
+          environment: process.env.NODE_ENV,
+          config: { app, port, mailer, db },
+          paths: config.utils.getGlobbedPaths([
+            'https://example.org/file',
+            'https://example.org/file',
+          ]),
+        }));`,
       ],
       {
         cwd: directory,
@@ -71,7 +81,8 @@ function load(
           TRUSTROOTS_MAIL_MODE: undefined,
           TRUSTROOTS_MAIL_RECIPIENT_ALLOWLIST: undefined,
           TRUSTROOTS_SUPPORT_TEST_MAILBOX: undefined,
-          ...mailEnvironment,
+          TRUSTROOTS_SESSION_SECRET: undefined,
+          ...overrides,
         },
         encoding: 'utf8',
       },
@@ -138,6 +149,30 @@ test('environment configuration replaces nested defaults before local merging', 
   assert.deepEqual(result.config.mailer.options, { jsonTransport: true });
 });
 
+test('production services require an explicit session setting', () => {
+  const message = /Set a production sessionSecret/;
+  assert.throws(() => load('production', undefined, true), message);
+  for (const sessionSecret of [null, 123, '', '  ', 'MEAN', ' MEAN ']) {
+    const local = `module.exports = ${JSON.stringify({ sessionSecret })};`;
+    assert.throws(
+      () =>
+        load('production', local, false, {
+          TRUSTROOTS_SESSION_SECRET: 'fictional-environment-value',
+        }),
+      message,
+    );
+  }
+});
+
+test('production services accept local and environment settings', () => {
+  const local = "module.exports = { sessionSecret: 'fictional-local-value' };";
+  assert.equal(load('production', local).environment, 'production');
+  const result = load('production', undefined, true, {
+    TRUSTROOTS_SESSION_SECRET: 'fictional-environment-value',
+  });
+  assert.equal(result.environment, 'production');
+});
+
 test('startup reports effective live mode after local SMTP overrides without logging credentials', () => {
   const local =
     "module.exports = { domain: 'www.trustroots.org', mailer: { options: { host: 'smtp.example.test', auth: { user: 'fictional-user', pass: 'fictional-secret' } } } };";
@@ -145,7 +180,10 @@ test('startup reports effective live mode after local SMTP overrides without log
     {},
     { TRUSTROOTS_DEPLOYMENT_TIER: 'production', TRUSTROOTS_MAIL_MODE: 'live' },
   ]) {
-    const result = load('production', local, false, mailEnvironment);
+    const result = load('production', local, false, {
+      TRUSTROOTS_SESSION_SECRET: 'fictional-environment-value',
+      ...mailEnvironment,
+    });
     assert.equal(result.mailStatus, '[Mail] mode=live');
   }
 });
@@ -158,6 +196,7 @@ test('startup makes intentional production capture visible and replaces inherite
     {
       TRUSTROOTS_DEPLOYMENT_TIER: 'production',
       TRUSTROOTS_MAIL_MODE: 'capture',
+      TRUSTROOTS_SESSION_SECRET: 'fictional-environment-value',
     },
   );
   assert.equal(

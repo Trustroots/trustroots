@@ -23,6 +23,8 @@ const environmentConfigByName: Record<Environment, EnvironmentConfig> = {
 };
 // Existing deployment-owned local.js is CommonJS under config/package.json.
 const requireLocalConfig = createRequire(import.meta.url);
+// Save this before the configuration merge mutates defaultConfig.
+const developmentSessionSecret = defaultConfig.sessionSecret;
 /**
  * Module dependencies.
  */
@@ -148,5 +150,19 @@ const initGlobalConfig = function () {
  * Set configuration object
  */
 const { service, mailMode } = initGlobalConfig();
+
+// Build tools also load production config. Only running services need sessions.
+export function validateSessionSecret() {
+  if (process.env.NODE_ENV !== 'production') return;
+  const secret = service.sessionSecret;
+  if (
+    typeof secret !== 'string' ||
+    !secret.trim() ||
+    secret.trim() === developmentSessionSecret
+  ) {
+    throw new Error('Set a production sessionSecret before startup.');
+  }
+}
+
 export { mailMode };
 export default service;

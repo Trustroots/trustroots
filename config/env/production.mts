@@ -10,6 +10,7 @@ import type { ConfigOverrides } from '../types.mts';
  */
 
 const service = {
+  sessionSecret: process.env.TRUSTROOTS_SESSION_SECRET || '',
   targetedRequestLimits: {
     signup: { windowMs: 60 * 60 * 1000, ipLimit: 20, identityLimit: 3 },
     support: { windowMs: 60 * 60 * 1000, ipLimit: 10, identityLimit: 10 },

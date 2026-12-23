@@ -3,9 +3,10 @@
 import mongooseService from './config/lib/mongoose.mts';
 import worker from './config/lib/worker.mts';
 import log from '@trustroots/logger';
-import config from './config/config.mts';
+import config, { validateSessionSecret } from './config/config.mts';
 import { startWorker } from './config/lib/start-worker.mts';
 
+validateSessionSecret();
 startWorker(mongooseService, worker)
   .then(async () => {
     if (!config.featureFlags.nostranslationAlerts) return;

@@ -17,6 +17,21 @@ spec.loader.exec_module(deploy)
 
 
 class DeploymentTests(unittest.TestCase):
+    def test_session_setting_can_be_local_or_shared_by_both_services(self):
+        config = {'services': {name: {'environment': {}} for name in deploy.SERVICES}}
+        deploy.validate_session_environment(config)
+        web = config['services']['webapp']['environment']
+        worker = config['services']['worker']['environment']
+        web['TRUSTROOTS_SESSION_SECRET'] = 'fictional-web-value'
+        for value in [None, '', 'fictional-worker-value']:
+            with self.subTest(value=value):
+                worker['TRUSTROOTS_SESSION_SECRET'] = value
+                with self.assertRaisesRegex(RuntimeError, 'same TRUSTROOTS_SESSION_SECRET') as error:
+                    deploy.validate_session_environment(config)
+                self.assertNotIn('fictional', str(error.exception))
+        worker.update(web)
+        deploy.validate_session_environment(config)
+
     def test_mfa_key_configuration_is_canonical_and_shared_without_disclosing_values(self):
         encoded = base64.b64encode(bytes(range(32))).decode('ascii')
         config = {'services': {name: {'environment': {'MFA_ENCRYPTION_KEY': encoded}}

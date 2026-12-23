@@ -29,6 +29,20 @@ so the rules must deny requests for unpublished staging thumbnails.
 
 Kasper, Robin and Callum have access, can deploy and are maintaining off-site encrypted backups.
 
+## Production session configuration
+
+Before starting the production web app or worker, supply the same session
+secret to both services. Keep the existing `sessionSecret` in the deployment’s
+`config/env/local.js` if it is already set. Otherwise set
+`TRUSTROOTS_SESSION_SECRET` in the deployment environment. A local setting
+takes precedence over the environment variable.
+
+For a new deployment, generate at least 32 random bytes, for example with
+`openssl rand -base64 32`, and store the result in the deployment secret
+store. Keep it separate from the MFA key and stable across restarts.
+Coordinate any rotation separately because it affects existing sessions,
+[request counters](operations/targeted-request-limits.md) and emailed links.
+
 ## Session cookies behind HTTPS
 
 Set `https: true` in local configuration for HTTPS deployments. Session cookies
@@ -48,8 +62,8 @@ cookie-backed mutations.
 
 Set `MFA_ENCRYPTION_KEY` on every application instance to the same dedicated
 base64-encoded 32-byte random key. Generate it with
-`openssl rand -base64 32`; do not reuse `SESSION_SECRET`, database credentials,
-or password-hashing material. The application uses this key for AES-256-GCM
+`openssl rand -base64 32`. Keep it separate from `TRUSTROOTS_SESSION_SECRET`,
+database credentials and password-hashing material. The application uses this key for AES-256-GCM
 encryption of authenticator secrets and for HMAC digests of recovery codes.
 Keep it in the deployment secret store and include it in the protected
 configuration backup needed to restore MFA after disaster recovery. Losing the

@@ -7,6 +7,7 @@ x-local-logging: &local-logging
 
 x-production-environment: &production-environment
   MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-}
+  TRUSTROOTS_SESSION_SECRET: ${TRUSTROOTS_SESSION_SECRET:-}
 
 # Shared configuration for the local production-like app and worker.
 x-production-app: &production-app
