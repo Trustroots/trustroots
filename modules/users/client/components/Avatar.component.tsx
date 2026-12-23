@@ -2,6 +2,7 @@ import React from 'react';
 import { Button } from '@trustroots/ui/Button';
 import '@/config/client/i18n';
 import { useTranslation } from 'react-i18next';
+import { gravatarUrl } from '../../shared/gravatar';
 
 type AvatarUser = {
   username?: string | null;
@@ -120,36 +121,6 @@ function localAvatarUrl(user: AvatarUser, size: number): string | undefined {
 }
 
 /**
- * Generate avatar url from Gravatar
- * @link https://en.gravatar.com/site/implement/images/
- * @param {object} user - user object
- * @param {string} user.emailHash - gravatar identifies users by their email hashes
- * @param {number} size - size of the image
- * @returns {string} - the url
- *
- * @todo fallback image is provided from trustroots.org; it should rather come from config
- */
-function gravatarUrl(
-  user: AvatarUser,
-  size: number,
-  defaultAvatar: string,
-): string | false {
-  const isValid = user.emailHash;
-
-  // This fallback image won't work via localhost since Gravatar fallback is required to be online.
-  // @TODO use config to set the location. (host, port & protocol should be provided from config)
-  const fallbackImage = `https://trustroots.org${defaultAvatar}`;
-
-  return (
-    (isValid &&
-      `https://gravatar.com/avatar/${
-        user.emailHash
-      }?s=${size}&d=${encodeURIComponent(fallbackImage)}`) ||
-    false
-  );
-}
-
-/**
  * Generate avatar url
  * @param {object} user - user object
  * @param {integer} size - size of the image. Supported values are 2048, 1024, 512, 256, 128, 64, 36, 32, 24, 16.
@@ -165,7 +136,13 @@ function avatarUrl(
 ): string {
   return (
     (source === 'local' && localAvatarUrl(user, size)) ||
-    (source === 'gravatar' && gravatarUrl(user, size, defaultAvatar)) ||
+    (source === 'gravatar' &&
+      gravatarUrl(
+        user.emailHash,
+        size,
+        defaultAvatar,
+        globalThis.window?.settings?.gravatarFallbackHost,
+      )) ||
     `${defaultAvatar}?none`
   );
 }

@@ -138,6 +138,47 @@ describe('<Avatar />', () => {
     );
   });
 
+  it('uses the public host only for a retained Gravatar', () => {
+    const settings = window.settings;
+    window.settings = { gravatarFallbackHost: 'photos.example.org' };
+    try {
+      const { rerender } = render(
+        <Avatar user={{ ...user, avatarSource: 'gravatar' }} link={false} />,
+      );
+      const image = screen.getByRole('presentation', { hidden: true });
+      expect(image).toHaveAttribute(
+        'src',
+        'https://gravatar.com/avatar/abc123?s=256&d=https%3A%2F%2Fphotos.example.org%2Fimg%2Favatar.png',
+      );
+
+      rerender(<Avatar user={user} link={false} />);
+      expect(image).toHaveAttribute('src', '/img/avatar.png?none');
+    } finally {
+      window.settings = settings;
+    }
+  });
+
+  it.each([
+    'localhost',
+    '127.0.0.1',
+    'photos.internal',
+    'photos.example.org:3000',
+    'photos.example.org/other?query',
+  ])('keeps the public default for an unsuitable host %s', host => {
+    const settings = window.settings;
+    window.settings = { gravatarFallbackHost: host };
+    try {
+      render(<Avatar user={user} source="gravatar" link={false} />);
+      const image = screen.getByRole('presentation', { hidden: true });
+      expect(image).toHaveAttribute(
+        'src',
+        'https://gravatar.com/avatar/abc123?s=256&d=https%3A%2F%2Ftrustroots.org%2Fimg%2Favatar.png',
+      );
+    } finally {
+      window.settings = settings;
+    }
+  });
+
   it('uses the default avatar for retired Facebook sources even with an id', () => {
     render(<Avatar user={user} source="facebook" size={64} link={false} />);
 
