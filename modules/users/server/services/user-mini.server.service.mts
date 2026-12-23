@@ -144,6 +144,34 @@ function visibleUserLookupStages({
   ];
 }
 
+// Check the stored relationship even for requests from a previously opened tab.
+export async function hasMessagingBlock(
+  first: Types.ObjectId,
+  second: Types.ObjectId | string,
+) {
+  return Boolean(
+    await mongoose.model<UserServerRecord>('User').exists({
+      $or: [
+        { _id: first, blocked: second },
+        { _id: second, blocked: first },
+      ],
+    }),
+  );
+}
+
+// Only used with participant IDs from the viewer's own messages.
+export async function membersBlockingViewer(
+  viewer: Types.ObjectId,
+  members: string[],
+) {
+  if (!members.length) return new Set<string>();
+  const ids = await mongoose.model<UserServerRecord>('User').distinct('_id', {
+    _id: { $in: members },
+    blocked: viewer,
+  });
+  return new Set(ids.map(String));
+}
+
 export async function visibleMeetingMemberIds(
   viewer: { _id: Types.ObjectId; blocked?: Types.ObjectId[]; roles?: string[] },
   candidateIds: Types.ObjectId[],

@@ -1,4 +1,4 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { services as memberServices } from '../../../../layers/server/member-services.mts';
 import type { RemovePendingContacts } from '../../server/controllers/users.block.server.controller.mts';
 import importedDependency0 from './../../../core/server/services/error.server.service.mts';
@@ -20,7 +20,10 @@ interface BlockRequest {
 }
 type Handler = (req: BlockRequest, res: MockResponse) => Promise<unknown>;
 interface BlockController {
-  getBlockedUsers: Handler;
+  getBlockedUsers: (
+    lookup: typeof memberServices.findConversationPeers,
+    ...args: Parameters<Handler>
+  ) => Promise<unknown>;
   blockUser: (
     removePending: RemovePendingContacts,
     ...args: Parameters<Handler>
@@ -81,6 +84,12 @@ async function call(
   };
   if (handler === 'blockUser')
     await controller.blockUser(removePending, req, res);
+  else if (handler === 'getBlockedUsers')
+    await controller.getBlockedUsers(
+      memberServices.findConversationPeers,
+      req,
+      res,
+    );
   else await controller[handler](req, res);
   return { response: [res.statusCode, res.body], logged };
 }
@@ -93,24 +102,46 @@ const errorLog = (logged: unknown[][]) => {
 
 describe('User block controller unit tests', () => {
   afterEach(utils.clearDatabase);
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   const missingId = new mongoose.Types.ObjectId();
   const other = { _id: new mongoose.Types.ObjectId(), username: 'someone' };
+
+  it('returns an empty list without querying messages for a legacy null block list', async () => {
+    const [viewer] = await utils.saveUsers(utils.generateUsers(1));
+    await User.updateOne({ _id: viewer._id }, { blocked: null });
+    const distinct = vi.spyOn(mongoose.model('Message'), 'distinct');
+    const { response, logged } = await call('getBlockedUsers', {
+      user: { _id: viewer._id },
+    });
+    expect(response).toEqual([200, []]);
+    expect(logged).toEqual([]);
+    expect(distinct).not.toHaveBeenCalled();
+  });
 
   it('sends the blocked list with only public name fields', async () => {
     const [user, blocked] = await utils.saveUsers(utils.generateUsers(2));
     await User.updateOne({ _id: user._id }, { blocked: [blocked._id] });
 
+    const lookup = vi.spyOn(User, 'findById');
     const { response, logged } = await call('getBlockedUsers', {
       user: { _id: user._id },
     });
 
+    const query = lookup.mock.results[0].value;
+    expect(query.projection()).toEqual({ blocked: 1 });
+    expect(query.mongooseOptions().populate.blocked.select).toBe(
+      'username displayName',
+    );
     expect(response[0]!).toBe(200);
     expect(JSON.parse(JSON.stringify(response[1]))).toEqual([
       {
         _id: blocked._id.toString(),
         username: blocked.username,
         displayName: blocked.displayName,
+        hasConversation: false,
       },
     ]);
     expect(logged).toEqual([]);

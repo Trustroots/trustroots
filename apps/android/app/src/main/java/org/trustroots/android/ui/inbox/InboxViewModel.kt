@@ -32,6 +32,7 @@ internal class MobileApiInboxRepository(
     session: MemberSession,
 ) : InboxRepository {
     private var api = api
+    private var blockRevision = api.blockRevision.value
     private var session = session
 
     override fun updateSession(session: MemberSession): Boolean {
@@ -42,7 +43,9 @@ internal class MobileApiInboxRepository(
     }
 
     override fun updateApi(api: MobileApiClient): Boolean {
-        val changed = this.api.backendURL != api.backendURL
+        val revision = api.blockRevision.value
+        val changed = this.api.backendURL != api.backendURL || blockRevision != revision
+        blockRevision = revision
         this.api = api
         return changed
     }

@@ -154,6 +154,7 @@ export interface MessageRecord {
   read?: boolean;
   spam?: boolean;
   shadowHidden?: boolean;
+  officialScamWarning?: boolean;
   notificationCount?: number;
   locationCorrectionKey?: string;
   locationCorrectionOffers?: Array<{

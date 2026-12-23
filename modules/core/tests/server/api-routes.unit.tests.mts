@@ -688,6 +688,7 @@ describe('API route registrations', () => {
   it('registers blocked-user routes', async () => {
     const policy = { isAllowed: handler('usersPolicy.isAllowed') };
     const blockUser = vi.fn();
+    const getBlockedUsers = vi.fn();
     const block = controller(
       ['blockUser', 'getBlockedUsers', 'unblockUser'],
       'userBlock',
@@ -696,15 +697,23 @@ describe('API route registrations', () => {
     const { routes } = await register(
       './../../../users/server/routes/users-block.server.routes.mts',
       {
-        '../controllers/users.block.server.controller': { ...block, blockUser },
+        '../controllers/users.block.server.controller': {
+          ...block,
+          blockUser,
+          getBlockedUsers,
+        },
         '../policies/users.server.policy': policy,
       },
       memberServices.removePendingContacts,
+      memberServices.findConversationPeers,
     );
 
-    assertHandlers(routeByPath(routes, '/api/blocked-users').get, [
-      block.getBlockedUsers,
-    ]);
+    routeByPath(routes, '/api/blocked-users').get[0]!({}, {});
+    expect(getBlockedUsers).toHaveBeenCalledExactlyOnceWith(
+      memberServices.findConversationPeers,
+      {},
+      {},
+    );
     const puts = routeByPath(routes, '/api/blocked-users/:username').put;
     assert.equal(puts.length, 1);
     const req = {};

@@ -31,6 +31,7 @@ export type HostingRequest = Pick<HostingDetails, 'departure'> | null;
 
 export interface MessageConversationPage<Message = MessagePayload> {
   messages: Message[];
+  readOnly?: boolean;
   hasUnansweredHostingMessage: boolean;
   hostingRequest: HostingRequest;
 }
@@ -78,6 +79,7 @@ export interface MessageThreadSummary<Id = string, Timestamp = string> {
   _id: Id;
   read: boolean;
   updated: Timestamp;
+  readOnly?: boolean;
   userFrom: MessageParticipant<Id>;
   userTo: MessageParticipant<Id>;
   message: { excerpt: string };

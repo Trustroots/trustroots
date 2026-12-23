@@ -2853,6 +2853,7 @@ const features = [
     requiredScenarios: [
       'Thread view opens from inbox.',
       'Thread view shows seeded replies.',
+      'Both participants can read and report after a block without resuming contact.',
       'Thread can be opened by username or userId route/query.',
       'The conversation summary shows the other member’s living location.',
       'The conversation summary displays the other member’s approximate offer map.',

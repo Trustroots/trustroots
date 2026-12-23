@@ -4,7 +4,10 @@ import {
 } from '../../modules/contacts/server/controllers/contacts.server.controller.mts';
 import type { CoreRouteDependencies } from '../../modules/core/server/routes/core.server.routes.mts';
 import { findSearchConnectionIds } from '../../modules/experiences/server/services/search-connections.server.service.mts';
-import { findAwaitingReplyIds } from '../../modules/messages/server/services/member-messages.server.service.mts';
+import {
+  findAwaitingReplyIds,
+  findConversationPeers,
+} from '../../modules/messages/server/services/member-messages.server.service.mts';
 import { effectiveMetInRealLifeForPairs } from '../../modules/messages/server/services/met-in-real-life.server.service.mts';
 import messageStats from '../../modules/messages/server/services/message-stat.server.service.mts';
 import { findDiscoveryOfferLocations } from '../../modules/offers/server/services/discovery-offers.server.service.mts';
@@ -27,6 +30,7 @@ export const services = {
   readReplyStats: messageStats.readFormattedMessageStatsOfUser,
   findSearchConnectionIds,
   findAwaitingReplyIds,
+  findConversationPeers,
   removePendingContacts: removePendingBetweenUsers,
   effectiveMetInRealLifeForPairs,
   readDiscoveryOfferLocations: findDiscoveryOfferLocations,
@@ -41,6 +45,7 @@ export const services = {
   readReplyStats: ReadReplyStats;
   findSearchConnectionIds: FindSearchConnectionIds;
   findAwaitingReplyIds: typeof findAwaitingReplyIds;
+  findConversationPeers: typeof findConversationPeers;
   removePendingContacts: RemovePendingContacts;
   effectiveMetInRealLifeForPairs: EffectiveMetInRealLifeForPairs;
   readDiscoveryOfferLocations: ReadDiscoveryOfferLocations;

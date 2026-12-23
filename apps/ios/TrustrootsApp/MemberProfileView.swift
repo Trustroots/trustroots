@@ -726,7 +726,7 @@ private struct ProfileSectionController: UIViewControllerRepresentable {
     }
 }
 
-private struct ReportMemberView: View {
+struct ReportMemberView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var session: MemberSessionStore
     let username: String
@@ -771,6 +771,7 @@ private struct ReportMemberView: View {
                             Text("What happened?")
                         } footer: {
                             Text("This message goes to Trustroots support, not to the member. Please include enough detail for the support team to understand and investigate.")
+                            Text("Reporting this member lets our support team read your entire conversation and all experiences between you, including unpublished feedback. They can also see identical messages the reported member sent to three or more different people in the 30 days before the report. This access continues after the report is resolved.")
                         }
 
                         Section {

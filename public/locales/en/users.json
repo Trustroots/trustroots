@@ -1,4 +1,10 @@
 {
+  "Blocked members": "Blocked members",
+  "Loading blocked members…": "Loading blocked members…",
+  "Could not load blocked members.": "Could not load blocked members.",
+  "Try again": "Try again",
+  "You have not blocked anyone.": "You have not blocked anyone.",
+  "View past messages": "View past messages",
   "Trustroots greeter": "Trustroots greeter",
   "About": "About",
   "Active sessions": "Active sessions",

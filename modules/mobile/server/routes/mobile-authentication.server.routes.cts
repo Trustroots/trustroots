@@ -4,7 +4,10 @@ import type {
   FindSearchConnectionIds,
   ReadReplyStats,
 } from '../../../users/server/controllers/users.profile.server.contracts.mts';
-import type { RemovePendingContacts } from '../../../users/server/controllers/users.block.server.controller.mts';
+import type {
+  RemovePendingContacts,
+  FindConversationPeers,
+} from '../../../users/server/controllers/users.block.server.controller.mts';
 const mobileAuthentication = require('../controllers/mobile-authentication.server.controller.cts');
 const browserHandoff = require('../controllers/mobile-browser-handoff.server.controller.cts');
 const mobileMfa: import('../controllers/mobile-mfa.server.controller.cts').MobileMfaController = require('../controllers/mobile-mfa.server.controller.cts');
@@ -64,6 +67,7 @@ export interface MobileRouteDependencies {
   findSearchConnectionIds: FindSearchConnectionIds;
   readDiscoveryOfferLocations: ReadDiscoveryOfferLocations;
   removePendingContacts: RemovePendingContacts;
+  findConversationPeers: FindConversationPeers;
 }
 export type RegisterMobileRoutes = (
   app: Express,
@@ -77,6 +81,7 @@ module.exports = function (
     readDiscoveryOfferLocations,
     findSearchConnectionIds,
     removePendingContacts,
+    findConversationPeers,
   }: MobileRouteDependencies,
 ) {
   app.post(
@@ -197,7 +202,7 @@ module.exports = function (
       mobileAuthentication.authenticate,
       mobileAuthentication.prepareResource,
       resourcePolicy(usersPolicy.isAllowed, '/api/blocked-users'),
-      userBlock.getBlockedUsers,
+      userBlock.getBlockedUsers.bind(null, findConversationPeers),
     );
   app
     .route('/api/mobile/v0/blocked-users/:profileUsername')

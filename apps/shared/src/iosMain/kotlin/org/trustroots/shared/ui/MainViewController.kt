@@ -362,8 +362,13 @@ fun MemberConversationViewController(
     onEditHosting: () -> Unit,
     onAcceptHosting: () -> Unit,
     onDeclineHosting: () -> Unit,
+    onReport: () -> Unit,
+    onLoadEarlier: () -> Unit,
 ) = ComposeUIViewController {
-    MemberConversation(state, onDraft, onSend, onRetry, onShareExperience, onEditHosting, onAcceptHosting, onDeclineHosting)
+    MemberConversation(
+        state, onDraft, onSend, onRetry, onShareExperience, onEditHosting,
+        onAcceptHosting, onDeclineHosting, onReport, onLoadEarlier,
+    )
 }
 
 @OptIn(ExperimentalForeignApi::class)

@@ -31,6 +31,8 @@ import org.trustroots.android.ui.common.LocalLeaveGuard
 import org.trustroots.android.ui.common.SharedNavigationLinks
 import org.trustroots.android.ui.contacts.ContactsScreen
 import org.trustroots.android.ui.account.AccountSettingsScreen
+import org.trustroots.android.ui.conversation.MessageConversationEntryScreen
+import org.trustroots.android.ui.inbox.MessageConversationVisit
 import org.trustroots.android.ui.editprofile.EditProfileScreen
 import org.trustroots.android.ui.hostoffer.HostOfferScreen
 import org.trustroots.android.ui.profile.MemberProfileScreen
@@ -186,8 +188,22 @@ internal fun MenuNavigationDisplay(
                             )
                         },
                         onSignedOut = onSignedOut,
+                        onViewHistory = { memberID ->
+                            menuBackStack.add(MessageConversationVisit(memberID, allocateVisitID(), historyOnly = true))
+                        },
                     )
                 }
+            }
+            entry<MessageConversationVisit> { route ->
+                MessageConversationEntryScreen(
+                    memberID = route.memberID,
+                    historyOnly = true,
+                    api = api,
+                    session = session,
+                    onSessionInvalidated = onSessionInvalidated,
+                    onBack = popRoute,
+                    contentPadding = contentPadding,
+                )
             }
             entry<MenuMemberProfileVisit> { route ->
                 MemberProfileScreen(

@@ -175,6 +175,31 @@ class MobileApiClientTest {
     }
 
     @Test
+    fun readsBlockedHistoryThroughBearerRoutesAndOnlyPaginatesOnNextLink() {
+        val session = MemberSession("", MobileMember("quiet-fox", "Quiet Fox"), "example-access")
+        val peer = """{"_id":"bird","username":"tiny-bird","displayName":"Tiny Bird","hasConversation":true}"""
+        val (list, listRequest) = withApiResponse(200, """[$peer,{"_id":"other"}]""") { baseURL ->
+            runBlocking { MobileApiClient(baseURL).blockedMembers(session) }
+        }
+        assertEquals("GET /api/mobile/v0/blocked-users HTTP/1.1", listRequest.line)
+        assertEquals(listOf(true, false), list.getOrThrow().map { it.hasConversation })
+
+        val outgoing = """{"_id":"welcome","content":"Hello","userFrom":{"username":"quiet-fox"},"userTo":$peer}"""
+        val page = """{"readOnly":true,"hasUnansweredHostingMessage":false,"messages":[$outgoing]}"""
+        val (result, request) = withApiResponse(200, page, listOf("""Link: </api/messages/bird?page=3>; rel="next" """)) { baseURL ->
+            runBlocking { MobileApiClient(baseURL).conversation(session, "bird", 2) }
+        }
+        assertEquals("GET /api/mobile/v0/messages/bird?limit=100&includeHostingReplyStatus=true&page=2 HTTP/1.1", request.line)
+        assertTrue(result.getOrThrow().readOnly)
+        assertEquals("tiny-bird", result.getOrThrow().messages.single().recipient?.username)
+        assertEquals(3, result.getOrThrow().nextPage)
+        val (normal, _) = withApiResponse(200, """{"hasUnansweredHostingMessage":false,"messages":[]}""") { baseURL ->
+            runBlocking { MobileApiClient(baseURL).conversation(session, "bird") }
+        }
+        assertEquals(ConversationPage(emptyList(), false), normal.getOrThrow())
+    }
+
+    @Test
     fun rejectsConversationResponseThatIsNeitherAnArrayNorAnObject() {
         val session = MemberSession("", MobileMember("quiet-fox", "Quiet Fox"), "example-access")
         val (result, _) = withApiResponse(200, "\"unexpected conversation response\"") { baseURL ->

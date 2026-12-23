@@ -77,6 +77,7 @@ internal fun AccountSettingsScreen(
     onBack: () -> Unit,
     onResetPassword: () -> Unit,
     onSignedOut: () -> Unit,
+    onViewHistory: (String) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues.Zero,
     enableMessageAlerts: (Activity, MemberSession, (MessageAlertStatusMetadata) -> Unit) -> Unit = MessageAlerts::enableWithStatus,
     disableMessageAlerts: suspend (Context, MemberSession) -> Unit = MessageAlerts::disable,
@@ -203,6 +204,7 @@ internal fun AccountSettingsScreen(
             UsageAnalyticsSettings()
             Text(signedInAs, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             key(api.backendURL, session.member.username, session.sessionId ?: session.cookieHeader) {
+                BlockedMembersEntry(api, session, onSessionInvalidated, onViewHistory)
                 NostrKeyEntry(api, session, enabled = !state.isSigningOut)
                 NostranslationEntry(api, session, browserNostrSession, enabled = !state.isSigningOut)
             }

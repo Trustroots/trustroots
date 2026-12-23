@@ -92,46 +92,74 @@ internal fun ProfileReportDialog(
     onDraftChanged: (String) -> Unit,
     onSubmit: () -> Unit,
 ) {
+    MemberReportDialog(
+        displayName = displayName,
+        draft = state.reportDraft,
+        submitting = state.isSubmittingReport,
+        submitted = state.reportSubmitted,
+        error = state.reportFailure?.let { safetyFailureMessage(it, R.string.profile_report_error) },
+        onDismiss = onDismiss,
+        onDraftChanged = onDraftChanged,
+        onSubmit = onSubmit,
+    )
+}
+
+@Composable
+internal fun MemberReportDialog(
+    displayName: String,
+    draft: String,
+    submitting: Boolean,
+    submitted: Boolean,
+    error: String?,
+    onDismiss: () -> Unit,
+    onDraftChanged: (String) -> Unit,
+    onSubmit: () -> Unit,
+) {
     AlertDialog(
-        onDismissRequest = { if (!state.isSubmittingReport) onDismiss() },
-        title = { Text(stringResource(if (state.reportSubmitted) R.string.profile_report_sent else R.string.profile_report_member)) },
+        onDismissRequest = { if (!submitting) onDismiss() },
+        title = { Text(stringResource(if (submitted) R.string.profile_report_sent else R.string.profile_report_member)) },
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
-                if (state.reportSubmitted) {
+                if (submitted) {
                     Text(stringResource(R.string.profile_report_thanks))
                 } else {
                     Text(stringResource(R.string.profile_report_target, displayName))
                     Text(stringResource(R.string.profile_report_help), modifier = Modifier.padding(vertical = 8.dp))
                     TextField(
-                        value = state.reportDraft,
+                        value = draft,
                         onValueChange = onDraftChanged,
-                        enabled = !state.isSubmittingReport,
+                        enabled = !submitting,
                         label = { Text(stringResource(R.string.profile_report_details)) },
                         minLines = 4,
                         modifier = Modifier.fillMaxWidth().testTag("profileReportDetails"),
                     )
-                    state.reportFailure?.let {
-                        Text(safetyFailureMessage(it, R.string.profile_report_error), color = MaterialTheme.colorScheme.error)
+                    error?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error)
                     }
+                    Text(
+                        stringResource(R.string.report_support_access),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
                 }
             }
         },
         confirmButton = {
-            if (state.reportSubmitted) {
+            if (submitted) {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.profile_safety_done)) }
             } else {
                 TextButton(
                     onClick = onSubmit,
-                    enabled = state.reportDraft.isNotBlank() && !state.isSubmittingReport,
+                    enabled = draft.isNotBlank() && !submitting,
                     modifier = Modifier.testTag("submitProfileReport"),
                 ) {
-                    Text(stringResource(if (state.isSubmittingReport) R.string.profile_report_sending else R.string.profile_report_send))
+                    Text(stringResource(if (submitting) R.string.profile_report_sending else R.string.profile_report_send))
                 }
             }
         },
         dismissButton = {
-            if (!state.reportSubmitted) {
-                TextButton(onClick = onDismiss, enabled = !state.isSubmittingReport) { Text(stringResource(R.string.profile_cancel)) }
+            if (!submitted) {
+                TextButton(onClick = onDismiss, enabled = !submitting) { Text(stringResource(R.string.profile_cancel)) }
             }
         },
     )

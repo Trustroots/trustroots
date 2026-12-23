@@ -96,7 +96,8 @@ class MessageConversationBranchContractsTest {
             return Result.success(recipient)
         }
 
-        override suspend fun messages(memberID: String): Result<ConversationPage> {
+        override suspend fun report(username: String, message: String): Result<Unit> = error("Unexpected report")
+        override suspend fun messages(memberID: String, page: Int): Result<ConversationPage> {
             messageLookups++
             return messageHandler().map { ConversationPage(it) }
         }

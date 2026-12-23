@@ -307,18 +307,21 @@ struct MiniMember: Decodable {
     let id: String?
     let username: String?
     let displayName: String?
+    let hasConversation: Bool
 
     enum CodingKeys: String, CodingKey {
         case id
         case mongoID = "_id"
         case username
         case displayName
+        case hasConversation
     }
 
     init(id: String?, username: String?, displayName: String?) {
         self.id = id
         self.username = username
         self.displayName = displayName
+        hasConversation = false
     }
 
     init(from decoder: Decoder) throws {
@@ -327,6 +330,7 @@ struct MiniMember: Decodable {
             ?? container.decodeIfPresent(String.self, forKey: .id)
         username = try container.decodeIfPresent(String.self, forKey: .username)
         displayName = try container.decodeIfPresent(String.self, forKey: .displayName)
+        hasConversation = try container.decodeIfPresent(Bool.self, forKey: .hasConversation) ?? false
     }
 }
 
@@ -669,6 +673,7 @@ struct MessageThread: Decodable, Identifiable {
     let id: String
     let message: MessageExcerpt
     let read: Bool
+    var readOnly: Bool?
     let updated: Date
     let userFrom: MiniMember
     let userTo: MiniMember
@@ -677,6 +682,7 @@ struct MessageThread: Decodable, Identifiable {
         case id = "_id"
         case message
         case read
+        case readOnly
         case updated
         case userFrom
         case userTo
@@ -693,6 +699,7 @@ struct DirectMessage: Decodable, Identifiable {
     let content: String
     let plainText: String?
     let userFrom: MiniMember
+    var userTo: MiniMember?
     let created: Date?
     let hostingDetails: HostingMessageDetails?
 
@@ -701,6 +708,7 @@ struct DirectMessage: Decodable, Identifiable {
         case content
         case plainText
         case userFrom
+        case userTo
         case created
         case hostingDetails
     }
@@ -792,18 +800,21 @@ enum HostingDetailsValidation {
 struct ConversationPage: Decodable {
     let messages: [DirectMessage]
     let hasUnansweredHostingMessage: Bool?
+    let readOnly: Bool?
 
     private enum CodingKeys: String, CodingKey {
-        case messages, hasUnansweredHostingMessage
+        case messages, hasUnansweredHostingMessage, readOnly
     }
 
     init(from decoder: Decoder) throws {
         if let page = try? decoder.container(keyedBy: CodingKeys.self) {
             messages = try page.decode([DirectMessage].self, forKey: .messages)
             hasUnansweredHostingMessage = try page.decode(Bool.self, forKey: .hasUnansweredHostingMessage)
+            readOnly = try page.decodeIfPresent(Bool.self, forKey: .readOnly)
         } else {
             messages = try decoder.singleValueContainer().decode([DirectMessage].self)
             hasUnansweredHostingMessage = nil
+            readOnly = nil
         }
     }
 }
@@ -826,6 +837,7 @@ enum TrustrootsAPIError: LocalizedError, Equatable {
     case invalidResponse
     case authenticationRequired
     case hostingDescriptionAcknowledgementRequired
+    case conversationReadOnly
     case requestFailed(String)
     case serverMessage(String)
     case webSignInRequired(String)
@@ -846,6 +858,8 @@ enum TrustrootsAPIError: LocalizedError, Equatable {
             return "Your session is no longer valid. Please sign in again."
         case .hostingDescriptionAcknowledgementRequired:
             return "Please review and acknowledge the host’s description before sending hosting details."
+        case .conversationReadOnly:
+            return "This conversation is read-only. You can still view past messages and report a concern."
         case .requestFailed(let description):
             return "Could not reach Trustroots: \(description)"
         case .serverMessage(let message), .webSignInRequired(let message):
@@ -1467,7 +1481,8 @@ final class TrustrootsAPI {
     func blockedMembers(serverURLString: String) async throws -> [MiniMember] {
         try await get(
             serverURLString: serverURLString,
-            path: "api/mobile/v0/blocked-users"
+            path: "api/mobile/v0/blocked-users",
+            useOfflineCache: false
         )
     }
 
@@ -1928,13 +1943,17 @@ final class TrustrootsAPI {
         )
     }
 
-    func conversationPage(serverURLString: String, memberID: String) async throws -> ConversationPage {
+    static let conversationPageSize = 30
+
+    func conversationPage(serverURLString: String, memberID: String, page: Int = 1) async throws -> ConversationPage {
         try await get(
             serverURLString: serverURLString,
             path: "api/mobile/v0/messages/\(memberID)",
             queryItems: [
-                URLQueryItem(name: "limit", value: "30"),
-                URLQueryItem(name: "markRead", value: "true"),
+                URLQueryItem(name: "page", value: String(page)),
+                URLQueryItem(name: "limit", value: String(Self.conversationPageSize)),
+                // Only acknowledge after the server confirms the conversation is writable.
+                URLQueryItem(name: "markRead", value: "false"),
                 URLQueryItem(name: "includeHostingReplyStatus", value: "true"),
             ]
         )
@@ -2106,6 +2125,9 @@ final class TrustrootsAPI {
         }
         if isSignIn && statusCode == 403 && error?.code == "web_sign_in_required" {
             return .webSignInRequired(error?.message ?? "Continue on the Trustroots website to sign in.")
+        }
+        if statusCode == 409, (error?.code ?? error?.error) == "conversation-read-only" {
+            return .conversationReadOnly
         }
         if (error?.code ?? error?.error) == "hosting-description-acknowledgement-required" {
             return .hostingDescriptionAcknowledgementRequired

@@ -711,6 +711,106 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
     }
 
     @MainActor
+    func testBlockedConversationKeepsWelcomeMessageAndReportingFromInboxAndAccount() async throws {
+        continueAfterFailure = false
+        let port = ProcessInfo.processInfo.environment["TRUSTROOTS_IOS_PILOT_PORT"] ?? "18765"
+        // Use a separate local origin so the undelivered draft cannot affect other journeys.
+        let fixture = try XCTUnwrap(URL(string: "http://localhost:\(port)"))
+        let app = XCUIApplication()
+        app.launchArguments = ["-trustroots.apiServerURL", fixture.absoluteString]
+        app.launch()
+        addTeardownBlock { [self] in
+            app.terminate()
+            app.launch()
+            signOutOfNativeAccountIfNeeded(app)
+        }
+        signOutOfNativeAccountIfNeeded(app)
+        signInToRegularApp(app)
+
+        func block(ownBlock: Bool) async throws {
+            var request = URLRequest(url: fixture.appendingPathComponent("fixture/prepare-read-only"))
+            request.httpMethod = "POST"
+            request.httpBody = try JSONEncoder().encode(["ownBlock": ownBlock])
+            let (_, response) = try await URLSession.shared.data(for: request)
+            XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 200)
+        }
+
+        app.buttons["Messages"].tap()
+        let row = app.descendants(matching: .any)["message-thread-thread-pilot-1"]
+        XCTAssertTrue(row.waitForExistence(timeout: 15), app.debugDescription)
+        row.tap()
+        let draft = app.descendants(matching: .any)["conversation-draft"]
+        let send = app.descendants(matching: .any)["conversation-send"]
+        let reply = "A draft started before the block"
+        XCTAssertTrue(draft.waitForExistence(timeout: 15))
+        if draft.value as? String != reply {
+            enterText(reply, into: draft, in: app)
+        }
+        try await block(ownBlock: false)
+        send.tap()
+        let notice = element(labelled: "This conversation is read-only. You can still view past messages and report a concern.", in: app)
+        XCTAssertTrue(notice.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertFalse(draft.exists)
+        XCTAssertFalse(send.exists)
+        XCTAssertFalse(app.buttons["View Robin Example's profile"].exists)
+
+        app.navigationBars.buttons["Back"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 15), app.debugDescription)
+        row.tap()
+        let greeting = app.staticTexts["Welcome to Trustroots!"]
+        XCTAssertTrue(greeting.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(notice.exists)
+        let report = app.buttons["Report"]
+        XCTAssertTrue(report.waitForExistence(timeout: 10), app.debugDescription)
+        report.tap()
+        XCTAssertTrue(element(labelled: "Robin Example (@pilot-partner)", in: app).waitForExistence(timeout: 10))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(greeting.waitForExistence(timeout: 10))
+        func assertNoBlockedActivity() async throws {
+            let (data, _) = try await URLSession.shared.data(from: fixture.appendingPathComponent("fixture/inbox-read-state"))
+            let state = try JSONDecoder().decode([String: Bool].self, from: data)
+            XCTAssertEqual(state["read"], false)
+            XCTAssertEqual(state["blockedActivity"], false)
+        }
+        try await assertNoBlockedActivity()
+
+        try await block(ownBlock: true)
+        app.navigationBars.buttons["Back"].tap()
+        XCTAssertTrue(app.staticTexts["No conversations yet."].waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertFalse(row.exists)
+        openNostrAccount(app)
+        tapAccountButton(app.buttons["account-blocked-members"], in: app)
+        let history = app.descendants(matching: .any)["view-past-messages-member-pilot-partner"]
+        XCTAssertTrue(history.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.descendants(matching: .any)["view-past-messages-member-no-history"].exists)
+        history.tap()
+        XCTAssertTrue(greeting.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(notice.exists)
+        XCTAssertTrue(report.exists)
+        XCTAssertFalse(send.exists)
+
+        report.tap()
+        let editor = app.textViews["report-member-details"]
+        enterText("A fictional report for the support team.", into: editor, in: app)
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10), app.debugDescription)
+        done.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        let submit = app.descendants(matching: .any)["report-member-send"]
+        reveal(submit, in: app)
+        submit.tap()
+        let failure = element(labelled: "Temporary fixture report delivery failure.", in: app)
+        XCTAssertTrue(failure.waitForExistence(timeout: 10), app.debugDescription)
+        reveal(submit, in: app)
+        submit.tap()
+        XCTAssertTrue(element(labelled: "Report sent", in: app).waitForExistence(timeout: 10), app.debugDescription)
+        done.tap()
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
+        XCTAssertFalse(send.exists)
+        try await assertNoBlockedActivity()
+    }
+
+    @MainActor
     func testRegularConversationRestoresDraftAndRetriesOnce() async throws {
         continueAfterFailure = false
         let port = ProcessInfo.processInfo.environment["TRUSTROOTS_IOS_PILOT_PORT"] ?? "18765"

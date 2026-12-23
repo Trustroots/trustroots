@@ -142,6 +142,35 @@ describe('Support CRUD tests', () => {
       expect(job.data.text).toContain('Authenticated: yes');
       expect(job.data.text).toContain('Signup confirmed: yes');
     });
+    it('sends a report to support without contacting or unblocking the reported member', async () => {
+      const [viewer, peer] = users;
+      const User = mongoose.model('User');
+      await User.updateOne({ _id: viewer._id }, { blocked: [peer._id] });
+      await mongoose.model('Message').create({
+        userFrom: viewer._id,
+        userTo: peer._id,
+        content: 'Welcome!',
+      });
+      const history = await agent
+        .get(`/api/messages/${peer._id}?includeHostingReplyStatus=true`)
+        .expect(200);
+      expect(history.body.readOnly).toBe(true);
+      const SupportRequest = mongoose.model('SupportRequest');
+      expect(await SupportRequest.countDocuments()).toBe(0);
+      await assertSendingSupportMessage({
+        reportMember: history.body.messages[0].userTo.username,
+      });
+      expect(
+        await SupportRequest.countDocuments({
+          user: viewer._id,
+          reportedUser: peer._id,
+        }),
+      ).toBe(1);
+      expect(
+        await User.exists({ _id: viewer._id, blocked: peer._id }),
+      ).toBeTruthy();
+      expect(await mongoose.model('Message').countDocuments()).toBe(1);
+    });
     it('should be able to report user in support message', async () => {
       const job = await assertSendingSupportMessage({
         reportMember: users[1].username,

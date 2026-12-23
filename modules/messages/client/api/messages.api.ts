@@ -58,6 +58,7 @@ export async function fetchMessages(
   params: RequestParams = {},
 ): Promise<{
   messages: Message[];
+  readOnly?: boolean;
   hasUnansweredHostingMessage?: boolean;
   hostingRequest?: MessageConversationPage['hostingRequest'];
   nextParams?: PageParams;

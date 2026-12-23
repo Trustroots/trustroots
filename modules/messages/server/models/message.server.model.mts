@@ -16,6 +16,7 @@ export interface MessageRecord {
   read?: boolean;
   spam?: boolean;
   shadowHidden?: boolean;
+  officialScamWarning?: boolean;
   notificationCount?: number;
   hostingDetails?: HostingDetails;
   hostingDescriptionAcknowledged?: true;
@@ -63,6 +64,8 @@ const MessageSchema = new Schema<MessageRecord>({
     ref: 'User',
     index: true,
   },
+  // Only stamped by the dedicated administrator warning action.
+  officialScamWarning: Boolean,
   // One welcome-team correction message per member and set of offer locations.
   locationCorrectionKey: {
     type: String,

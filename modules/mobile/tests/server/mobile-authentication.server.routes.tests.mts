@@ -722,6 +722,78 @@ describe('Mobile authentication API', function () {
     expect((await Message.findById(outgoing.id)).read).toBe(false);
   });
 
+  it('preserves both mobile history formats and the session after a blocked send', async () => {
+    const peer = await new User({
+      username: 'welcometraveller',
+      firstName: 'Welcome',
+      lastName: 'Traveller',
+      email: 'welcome.traveller@example.org',
+      password: 'strong-password',
+      provider: 'local',
+      public: true,
+      displayName: 'Welcome Traveller',
+      roles: ['user'],
+      blocked: [member.id],
+    }).save();
+    await new Message({
+      userFrom: member.id,
+      userTo: peer.id,
+      content: 'Welcome aboard!',
+    }).save();
+    const signin = await request(app)
+      .post('/api/mobile/v0/auth/signin')
+      .send(credentials)
+      .expect(200);
+    const authenticated = {
+      Authorization: `Bearer ${signin.body.accessToken}`,
+      'X-Trustroots-Request': '1',
+    };
+    const path = `/api/mobile/v0/messages/${peer.id}`;
+    const legacy = await request(app).get(path).set(authenticated).expect(200);
+    expect(legacy.body).toHaveLength(1);
+    expect(legacy.body[0].userTo).toEqual({
+      _id: peer.id,
+      username: peer.username,
+      displayName: peer.displayName,
+    });
+    const denied = await request(app)
+      .post('/api/mobile/v0/messages')
+      .set(authenticated)
+      .send({ userTo: peer.id, content: 'A stale reply' })
+      .expect(409);
+    expect(denied.body.error).toBe('conversation-read-only');
+    const page = await request(app)
+      .get(`${path}?includeHostingReplyStatus=true`)
+      .set(authenticated)
+      .expect(200);
+    expect(page.body).toMatchObject({
+      readOnly: true,
+      messages: legacy.body,
+      hasUnansweredHostingMessage: false,
+      hostingRequest: null,
+    });
+    const incoming = await new Message({
+      userFrom: peer.id,
+      userTo: member.id,
+      content: 'Earlier reply',
+    }).save();
+    await request(app).get(path).set(authenticated).expect(200);
+    await request(app)
+      .post('/api/mobile/v0/messages-read')
+      .set(authenticated)
+      .send({ messageIds: [incoming.id] })
+      .expect(200);
+    expect((await Message.findById(incoming.id)).read).toBe(false);
+    await User.updateOne({ _id: member.id }, { blocked: [peer.id] });
+    const blocked = await request(app)
+      .get('/api/mobile/v0/blocked-users')
+      .set(authenticated)
+      .expect(200);
+    expect(blocked.body).toMatchObject([
+      { username: peer.username, hasConversation: true },
+    ]);
+  });
+
   it('provides hosting context through the authenticated mobile API', async function () {
     const signin = await request(app)
       .post('/api/mobile/v0/auth/signin')

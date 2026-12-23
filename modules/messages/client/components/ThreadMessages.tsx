@@ -20,6 +20,7 @@ function MessagesContainer(
 
 type ThreadMessagesProps = {
   isExtraSmall: boolean;
+  readOnly?: boolean;
   user: MessageUser;
   otherUser: MessageUser;
   messages: Message[];
@@ -31,6 +32,7 @@ type ThreadMessagesProps = {
 
 export default function ThreadMessages({
   isExtraSmall,
+  readOnly,
   user,
   otherUser,
   messages,
@@ -54,7 +56,7 @@ export default function ThreadMessages({
           )}
         </Alert>
       </details>
-      {isExtraSmall && otherUser.username && (
+      {!readOnly && isExtraSmall && otherUser.username && (
         <div className="message">
           <div className="message-recipient panel panel-default">
             <div className="panel-body">
@@ -79,7 +81,12 @@ export default function ThreadMessages({
         </div>
       </div>
       {messages.map(message => (
-        <ThreadMessage key={message._id} message={message} user={user} />
+        <ThreadMessage
+          readOnly={readOnly}
+          key={message._id}
+          message={message}
+          user={user}
+        />
       ))}
       {footer}
     </InfiniteMessages>

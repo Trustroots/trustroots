@@ -249,7 +249,8 @@ class ConversationHistoryFailureWhileSendingJourneyTest {
         override suspend fun member(memberID: String): Result<ConversationRecipient> =
             Result.success(ConversationRecipient(memberID, "quiet-fox", "Quiet Fox"))
 
-        override suspend fun messages(memberID: String): Result<ConversationPage> {
+        override suspend fun report(username: String, message: String): Result<Unit> = error("Unexpected report")
+        override suspend fun messages(memberID: String, page: Int): Result<ConversationPage> {
             messageCalls.incrementAndGet()
             return history.await().map { ConversationPage(it) }
         }

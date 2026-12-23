@@ -789,6 +789,59 @@ describe('Job: message unread', function () {
     });
   }
 
+  it('keeps the preview of a blocked conversation out of reminder emails', async () => {
+    message.created = new Date(Date.now() - 601_000);
+    await message.save();
+    await User.updateOne({ _id: userToId }, { blocked: [userFromId] });
+    await new Promise<void>((resolve, reject) => {
+      messageUnreadJobHandler({}, (err?: Error | null) =>
+        err ? reject(err) : resolve(),
+      );
+    });
+    expect(jobs).toHaveLength(0);
+    expect((await Message.findById(message._id))?.notificationCount).toBe(1);
+  });
+
+  it('includes only the official warning when a blocked administrator also sent an earlier personal message', async () => {
+    await User.updateOne({ _id: userFromId }, { roles: ['user', 'admin'] });
+    await User.updateOne({ _id: userToId }, { blocked: [userFromId] });
+    // Simulate a delayed first run after both reminder windows have elapsed.
+    const due =
+      Date.now() -
+      Math.max(
+        ...config.limits.unreadMessageReminders.map(interval =>
+          milliseconds(interval),
+        ),
+      ) -
+      1000;
+    message.created = new Date(due - 1000);
+    message.content = 'Private welcome message';
+    await message.save();
+    await Message.create({
+      ..._message,
+      created: new Date(due - 500),
+      content: 'Previously notified warning',
+      officialScamWarning: true,
+      notificationCount: 1,
+    });
+    await Message.create({
+      ..._message,
+      created: new Date(due),
+      content: 'Official safety warning',
+      officialScamWarning: true,
+    });
+    await new Promise<void>((resolve, reject) => {
+      messageUnreadJobHandler({}, (err?: Error | null) =>
+        err ? reject(err) : resolve(),
+      );
+    });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].data.text).toContain('Official safety warning');
+    expect(jobs[0].data.text).not.toContain('Private welcome message');
+    expect(jobs[0].data.text).not.toContain('Previously notified warning');
+    expect(jobs[0].data.text).not.toContain('2 unread messages');
+  });
+
   it('rechecks member restrictions and recipient blocks at push delivery', async function () {
     await pushService.register(userToId, {
       endpoint: 'https://ntfy.sh/anonymous-restricted-test',
@@ -1427,6 +1480,14 @@ describe('Job: message unread', function () {
       restoreMocks();
     });
 
+    it('delivers an ordinary reminder for a legacy recipient with a null block list', async () => {
+      await User.updateOne({ _id: userToId }, { blocked: null });
+      await ageMessage();
+      await runJob();
+      expect(jobs).toHaveLength(1);
+      expect(jobs[0].data.to.address).toBe(_userTo.email);
+    });
+
     it('puts the unread message text into the reminder', async function () {
       message.content = 'Distinct reminder content';
       await ageMessage();
@@ -1438,7 +1499,7 @@ describe('Job: message unread', function () {
       );
     });
 
-    it('looks up only the members involved, with the fields the email needs', async function () {
+    it('looks up only the members involved and fields needed to check and send reminders', async function () {
       const find = vi.spyOn(User, 'find');
       const log = stubMethod(winston.Logger.prototype, 'log');
       await ageMessage();
@@ -1454,7 +1515,7 @@ describe('Job: message unread', function () {
         [String(userFromId), String(userToId)].sort(),
       );
       expect(projection).toBe(
-        'email displayName username roles messageEmailFrequency',
+        'email displayName username roles messageEmailFrequency blocked',
       );
       expect(logCalls(log, queueErrorMessage).length).toBe(0);
     });
@@ -1563,7 +1624,16 @@ describe('Job: message unread', function () {
             { $sort: { created: -1, _id: -1 } },
             { $limit: 20 },
             { $sort: { created: 1, _id: 1 } },
-            { $project: { _id: 0, content: 1, created: 1, id: '$_id' } },
+            {
+              $project: {
+                _id: 0,
+                content: 1,
+                created: 1,
+                officialScamWarning: 1,
+                notificationCount: 1,
+                id: '$_id',
+              },
+            },
           ],
           as: 'messages',
         },

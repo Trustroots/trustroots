@@ -346,7 +346,8 @@ private fun MemberShell(
     }
     val offlineSavedAt by api.offlineSavedAt.collectAsState()
     val alertDestination by MessageAlerts.destination.collectAsState()
-    val inboxCache = remember(api.backendURL, session.member.username, session.cookieHeader) {
+    val blockRevision by api.blockRevision.collectAsState()
+    val inboxCache = remember(api.backendURL, session.member.username, session.cookieHeader, blockRevision) {
         org.trustroots.android.ui.inbox.InboxCache()
     }
     val hostMapResultsCacheStore = remember { HostMapResultsCacheStore() }

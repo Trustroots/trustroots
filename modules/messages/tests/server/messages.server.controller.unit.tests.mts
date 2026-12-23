@@ -2,7 +2,10 @@ import { expect, vi, type Mock } from 'vitest';
 import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose, { type QueryFilter, type UpdateQuery } from 'mongoose';
 import messagesController from './../../server/controllers/messages.server.controller.mts';
-import { memberMessages } from '../../server/services/member-messages.server.service.mts';
+import {
+  findConversationPeers,
+  memberMessages,
+} from '../../server/services/member-messages.server.service.mts';
 import config from './../../../../config/config.mts';
 import messageStatService from './../../server/services/message-stat.server.service.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
@@ -871,13 +874,18 @@ describe('Messages controller unit tests', () => {
   });
 
   describe('threadByUser validation', () => {
-    it('rejects an invalid user id', async () => {
-      const [user] = await utils.saveUsers(utils.generateUsers(1));
-      const res = deferredResponse();
-      messagesController.threadByUser({ user }, res, () => {}, 'not-an-id');
-      await res.waitForResponse();
-      expect(res.statusCode).toBe(400);
-    });
+    for (const id of [undefined, '', 'not-an-id']) {
+      it(`rejects a missing or invalid user id (${String(id)})`, async () => {
+        const [user] = await utils.saveUsers(utils.generateUsers(1));
+        const res = deferredResponse();
+        const next = vi.fn();
+        messagesController.threadByUser({ user }, res, next, id);
+        await res.waitForResponse();
+        expect(res.statusCode).toBe(400);
+        expect(res.body).toEqual({ message: 'Cannot interpret id.' });
+        expect(next).not.toHaveBeenCalled();
+      });
+    }
   });
 
   describe('thread', () => {
@@ -2513,6 +2521,40 @@ describe('Messages controller unit tests', () => {
       });
     }
 
+    it('matches only visible history between the viewer and the requested peers', async () => {
+      const [viewer, sent, received, hidden, stranger, outside] =
+        await saveMembers(6);
+      await Message.create([
+        { userFrom: viewer._id, userTo: sent._id, content: 'Sent' },
+        { userFrom: received._id, userTo: viewer._id, content: 'Received' },
+        {
+          userFrom: hidden._id,
+          userTo: viewer._id,
+          content: 'Hidden',
+          shadowHidden: true,
+        },
+        {
+          userFrom: outside._id,
+          userTo: viewer._id,
+          content: 'Outside the list',
+        },
+        { userFrom: viewer._id, userTo: outside._id, content: 'Also outside' },
+        { userFrom: stranger._id, userTo: outside._id, content: 'Unrelated' },
+        {
+          userFrom: outside._id,
+          userTo: stranger._id,
+          content: 'Unrelated reply',
+        },
+      ]);
+      const peers = await findConversationPeers(viewer._id, [
+        sent._id,
+        received._id,
+        hidden._id,
+        stranger._id,
+      ]);
+      expect(peers).toEqual(new Set([String(sent._id), String(received._id)]));
+    });
+
     describe('inbox', () => {
       async function seedInbox() {
         const [viewer, alice, bob, carol] = await saveMembers(4);
@@ -2534,6 +2576,18 @@ describe('Messages controller unit tests', () => {
         message: { excerpt: string };
         userFrom: { username: string };
       };
+
+      it('withholds inbox identities if the block lookup fails', async () => {
+        const { viewer } = await seedInbox();
+        stubMethod(User, 'distinct').mockImplementationOnce(() => {
+          throw new Error('Cannot check inbox visibility');
+        });
+        const res = deferredResponse();
+        messagesController.inbox({ user: viewer, query: {} }, res);
+        await res.waitForResponse();
+        expect(res.statusCode).toBe(400);
+        expect(res.body).toEqual({ message: genericError });
+      });
 
       it('lists only the threads the viewer takes part in, newest first', async () => {
         const { viewer, alice } = await seedInbox();
@@ -2910,6 +2964,29 @@ describe('Messages controller unit tests', () => {
         });
       }
 
+      it('clears private badges but sends receipts only for unblocked conversations in a batch', async () => {
+        const [viewer, sender, hidden, other] = await saveMembers(4);
+        await User.updateOne({ _id: sender._id }, { blocked: [viewer._id] });
+        viewer.blocked = [hidden._id];
+        await viewer.save();
+        const threads = await Promise.all(
+          [sender, hidden, other].map(peer =>
+            seedThread(peer, viewer, 'Incoming message', false, new Date()),
+          ),
+        );
+        const messageIds = threads.map(thread => String(thread.message));
+        const res = deferredResponse();
+        await messagesController.markRead(
+          { user: viewer, body: { messageIds } },
+          res,
+        );
+        expect(res.statusCode).toBe(200);
+        expect(await Thread.countDocuments({ read: true })).toBe(3);
+        expect(await Message.distinct('userFrom', { read: true })).toEqual([
+          other._id,
+        ]);
+      });
+
       it('accepts an empty list without touching any message', async () => {
         const update = vi.spyOn(Message, 'updateMany');
         const res = deferredResponse();
@@ -3048,6 +3125,63 @@ describe('Messages controller unit tests', () => {
         );
         return (await res.waitForResponse()).body;
       }
+
+      it('rejects the username fallback for a normal conversation', async () => {
+        const { viewer, alice } = await seedConversations();
+        const lookup = vi.spyOn(User, 'findOne');
+        const res = deferredResponse();
+        const next = vi.fn();
+        await messagesController.threadByUser(
+          { user: viewer, query: {} },
+          res,
+          next,
+          '@' + alice.username,
+        );
+        expect(lookup.mock.results[0].value.projection()).toEqual({ _id: 1 });
+        expect(res.statusCode).toBe(404);
+        expect(res.body).toEqual({ message: 'Not found.' });
+        expect(next).not.toHaveBeenCalled();
+      });
+
+      it('never falls back to a visible profile when checking a block fails', async () => {
+        const { viewer, alice } = await seedConversations();
+        stubMethod(User, 'exists').mockImplementationOnce(() => {
+          throw new Error('Cannot check conversation permissions');
+        });
+        const res = deferredResponse();
+        const next = vi.fn();
+        await messagesController.threadByUser(
+          { user: viewer, query: {} },
+          res,
+          next,
+          String(alice._id),
+        );
+        expect(res.statusCode).toBe(400);
+        expect(res.body).toEqual({ message: genericError });
+        expect(next).not.toHaveBeenCalled();
+      });
+
+      it('retains the incoming message if the blocked sender’s profile has gone', async () => {
+        const { viewer, alice } = await seedConversations();
+        await User.updateOne({ _id: viewer._id }, { blocked: [alice._id] });
+        await User.deleteOne({ _id: alice._id });
+        expect(await readFirstMessage(viewer, alice)).toMatchObject({
+          readOnly: true,
+          messages: [{ userFrom: null, read: false }],
+        });
+      });
+
+      it('does not disclose a block through an empty conversation page', async () => {
+        const [viewer, peer] = await saveMembers(2);
+        const empty = {
+          messages: [],
+          hasUnansweredHostingMessage: false,
+          hostingRequest: null,
+        };
+        expect(await readFirstMessage(viewer, peer)).toEqual(empty);
+        await User.updateOne({ _id: peer._id }, { blocked: [viewer._id] });
+        expect(await readFirstMessage(viewer, peer)).toEqual(empty);
+      });
 
       it('orders messages created at the same moment newest first', async () => {
         const [viewer, guest] = await saveMembers(2);
@@ -3240,6 +3374,25 @@ describe('Messages controller unit tests', () => {
         expect(required(await Thread.findById(fromAlice._id)).read!).toBe(
           false,
         );
+        expect(await Message.countDocuments({ read: true })).toBe(0);
+      });
+
+      it('clears only the private badge when opening blocked history on mobile', async () => {
+        const { viewer, alice, fromAlice, fromBob } = await seedConversations();
+        await User.updateOne({ _id: alice._id }, { blocked: [viewer._id] });
+        const req = { user: viewer, query: {} };
+        const res = deferredResponse();
+        await messagesController.threadByUser(
+          req,
+          res,
+          () => messagesController.thread(req, res),
+          String(alice._id),
+          true,
+        );
+        await res.waitForResponse();
+        expect(res.statusCode).toBe(200);
+        expect(required(await Thread.findById(fromAlice._id)).read).toBe(true);
+        expect(required(await Thread.findById(fromBob._id)).read).toBe(false);
         expect(await Message.countDocuments({ read: true })).toBe(0);
       });
 

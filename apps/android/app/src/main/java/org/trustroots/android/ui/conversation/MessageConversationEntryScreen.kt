@@ -66,6 +66,7 @@ import org.trustroots.android.api.MessageMember
 import org.trustroots.android.api.MobileApiClient
 import org.trustroots.android.ui.common.PinnedTopAppBar
 import org.trustroots.android.ui.common.MemberIdentity
+import org.trustroots.android.ui.profile.MemberReportDialog
 import org.trustroots.android.ui.common.RemoteArtwork
 import org.trustroots.android.ui.common.horizontalInset
 import org.trustroots.android.ui.common.localizedLabel
@@ -81,11 +82,12 @@ internal fun MessageConversationEntryScreen(
     onBack: () -> Unit,
     onOpenProfile: ((String) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues.Zero,
+    historyOnly: Boolean = false,
 ) {
     val owner = requireNavigationViewModelStoreOwner("Conversation must be hosted by a Navigation 3 ViewModelStoreOwner.")
     val context = LocalContext.current.applicationContext
     val model = remember(owner, memberID, session.member.username) {
-        owner.messageConversationViewModel(memberID, api, session, context)
+        owner.messageConversationViewModel(memberID, api, session, context, historyOnly)
     }
     val state by model.state.collectAsState()
     LaunchedEffect(model, session) { model.onEvent(MessageConversationEvent.SessionChanged(session)) }
@@ -108,7 +110,7 @@ internal fun MessageConversationEntryScreen(
     val send: (String) -> Unit = { model.onEvent(MessageConversationEvent.Send(it)) }
     val quickReply: (String) -> Unit = { model.onEvent(MessageConversationEvent.QuickReply(it)) }
     val openProfile: (() -> Unit)? = member?.username?.let { username ->
-        if (onOpenProfile == null) null else ({ onOpenProfile(username) })
+        if (state.readOnly || onOpenProfile == null) null else ({ onOpenProfile(username) })
     }
 
     val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -122,7 +124,7 @@ internal fun MessageConversationEntryScreen(
                 scrollBehavior = scrollBehavior,
                 contentPadding = contentPadding,
                 onBack = onBack,
-                titleContent = member?.let { participant ->
+                titleContent = member?.takeUnless { state.readOnly }?.let { participant ->
                     {
                         MemberIdentity(
                             api = api,
@@ -206,7 +208,7 @@ internal fun MessageConversationEntryScreen(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = if (message.sender.username == state.currentUsername) Arrangement.End else Arrangement.Start,
                         ) {
-                            if (message.sender.username != state.currentUsername) {
+                            if (!state.readOnly && message.sender.username != state.currentUsername) {
                                 RemoteArtwork(
                                     url = api.avatarURL(member.id, 64, session),
                                     sessionCookie = session.cookieHeader,
@@ -242,7 +244,45 @@ internal fun MessageConversationEntryScreen(
                             }
                         }
                     }
+                    if (state.nextPage != null) {
+                        item(key = "older") {
+                            TextButton(
+                                onClick = { model.onEvent(MessageConversationEvent.LoadOlder) },
+                                enabled = !state.loadingOlder,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(if (state.olderFailed) R.string.retry else R.string.conversation_older))
+                            }
+                        }
+                    }
                 }
+            }
+            if (state.readOnly) {
+                if (member != null) {
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                    Text(
+                        stringResource(R.string.conversation_read_only),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    if (member.username != null && member.username != state.currentUsername) {
+                        TextButton(onClick = { model.onEvent(MessageConversationEvent.OpenReport) }) {
+                            Text(stringResource(R.string.conversation_report))
+                        }
+                        state.report?.let { report ->
+                            MemberReportDialog(
+                                displayName = member.username,
+                                draft = report.draft,
+                                submitting = report.sending,
+                                submitted = report.submitted,
+                                error = if (report.failed) stringResource(R.string.profile_report_error) else null,
+                                onDismiss = { model.onEvent(MessageConversationEvent.DismissReport) },
+                                onDraftChanged = { model.onEvent(MessageConversationEvent.ReportChanged(it)) },
+                                onSubmit = { model.onEvent(MessageConversationEvent.SubmitReport) },
+                            )
+                        }
+                    }
+                }
+                return@Column
             }
             if (member != null && state.hostingMode) {
                 Column(

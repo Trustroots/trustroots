@@ -141,6 +141,47 @@ final class TrustrootsTests: XCTestCase {
         let legacy = Data("[]".utf8)
         XCTAssertEqual(try decoder.decode(ConversationPage.self, from: current).hasUnansweredHostingMessage, true)
         XCTAssertNil(try decoder.decode(ConversationPage.self, from: legacy).hasUnansweredHostingMessage)
+        XCTAssertNil(try decoder.decode(ConversationPage.self, from: legacy).readOnly)
+        XCTAssertNil(try decoder.decode(ConversationPage.self, from: current).readOnly)
+    }
+
+    func testReadOnlyWelcomeConversationCanIdentifyTheRecipientWithoutMarkingRead() async throws {
+        let api = makeMobileAPI(store: InMemoryMobileCredentialStore())
+        MobileAPIURLProtocol.handler = { request in
+            let url = try XCTUnwrap(request.url)
+            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            XCTAssertEqual(url.path, "/api/mobile/v0/messages/recipient")
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            XCTAssertTrue(query.contains(URLQueryItem(name: "markRead", value: "false")))
+            XCTAssertTrue(query.contains(URLQueryItem(name: "page", value: "2")))
+            return (response, Data(#"{"readOnly":true,"hasUnansweredHostingMessage":false,"messages":[{"_id":"message","content":"Welcome","userFrom":{"_id":"me","username":"me"},"userTo":{"_id":"recipient","username":"traveller"}}]}"#.utf8))
+        }
+        defer { MobileAPIURLProtocol.handler = nil }
+        let page = try await api.conversationPage(serverURLString: "https://api.example.test", memberID: "recipient", page: 2)
+        XCTAssertEqual(page.readOnly, true)
+        XCTAssertEqual(page.messages.first?.userTo?.username, "traveller")
+        XCTAssertEqual(page.messages.first?.displayText, "Welcome")
+    }
+
+    func testOnlyBlockedMembersWithHistoryOfferPastMessages() throws {
+        let data = Data(#"[{"_id":"a","hasConversation":true},{"_id":"b","hasConversation":false},{"_id":"c"}]"#.utf8)
+        let members = try JSONDecoder().decode([MiniMember].self, from: data)
+        XCTAssertEqual(members.filter(\.hasConversation).compactMap(\.id), ["a"])
+    }
+
+    func testBlockedSendIsDistinctFromSignInFailure() async throws {
+        MobileAPIURLProtocol.handler = { request in
+            let response = HTTPURLResponse(url: request.url!, statusCode: 409, httpVersion: nil, headerFields: nil)!
+            return (response, Data(#"{"error":"conversation-read-only"}"#.utf8))
+        }
+        defer { MobileAPIURLProtocol.handler = nil }
+        let api = makeMobileAPI(store: InMemoryMobileCredentialStore())
+        do {
+            _ = try await api.sendMessage(serverURLString: "https://api.example.test", memberID: "recipient", content: "Hello")
+            XCTFail("Expected a read-only conversation")
+        } catch {
+            XCTAssertEqual(error as? TrustrootsAPIError, .conversationReadOnly)
+        }
     }
 
     func testHostingReplyOnlyShowsForUnansweredIncomingHostingMessage() {
