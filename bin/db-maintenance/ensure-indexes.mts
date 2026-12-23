@@ -39,6 +39,12 @@ mongooseService.connect(async (connection: Connection) => {
     process.exit(1);
   }
   const modelNamesToIndex = predefinedModel ? [predefinedModel] : modelNames;
-  await mongooseService.ensureIndexes(modelNamesToIndex).catch(console.error);
-  await mongooseService.disconnect();
+  try {
+    await mongooseService.ensureIndexes(modelNamesToIndex);
+  } catch {
+    // The service already logs the failure through the redacting logger.
+    process.exitCode = 1;
+  } finally {
+    mongooseService.disconnect();
+  }
 });
