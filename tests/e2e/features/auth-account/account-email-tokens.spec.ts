@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { Page } from '@playwright/test';
 import { annotateFeature, expect, test } from '../../support/fixtures.mts';
 
 import {
@@ -16,6 +17,22 @@ import {
   updateUserByUsername,
 } from '../../support/db.mts';
 
+const accountLinkHeaders = {
+  'cache-control': 'no-store',
+  'referrer-policy': 'no-referrer',
+};
+
+async function openAccountLink(page: Page, path: string) {
+  const response = await page.goto(path);
+  expect(response?.headers()).toMatchObject(accountLinkHeaders);
+
+  const asset = page.waitForRequest('**/favicon.ico?account-link');
+  await page.evaluate(async () => {
+    await fetch('/favicon.ico?account-link');
+  });
+  expect(await (await asset).headerValue('referer')).toBeNull();
+}
+
 test.describe.serial('auth email and token feature coverage', () => {
   test('email change shows both addresses before confirmation on a narrow screen', async ({
     page,
@@ -32,7 +49,7 @@ test.describe.serial('auth email and token feature coverage', () => {
       $set: { public: true, emailTemporary: newEmail },
     });
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(`/confirm-email/${token}`);
+    await openAccountLink(page, `/confirm-email/${token}`);
     await expect(
       page.getByRole('heading', { name: 'Confirm your email change' }),
     ).toBeVisible();
@@ -206,6 +223,7 @@ test.describe.serial('auth email and token feature coverage', () => {
       { maxRedirects: 0 },
     );
     expect(validation.status()).toBe(302);
+    expect(validation.headers()).toMatchObject(accountLinkHeaders);
     expect(validation.headers().location).toBe(`/confirm-email/${emailToken}`);
 
     const confirm = await request.post(
@@ -233,6 +251,7 @@ test.describe.serial('auth email and token feature coverage', () => {
       { maxRedirects: 0 },
     );
     expect(invalidGet.status()).toBe(302);
+    expect(invalidGet.headers()).toMatchObject(accountLinkHeaders);
     expect(invalidGet.headers().location).toBe('/confirm-email-invalid');
 
     const invalidPost = await request.post(
@@ -371,7 +390,9 @@ test.describe.serial('auth email and token feature coverage', () => {
         },
       );
       expect(validation.status()).toBe(302);
+      expect(validation.headers()).toMatchObject(accountLinkHeaders);
       expect(validation.headers().location).toBe(`/password/reset/${token}`);
+      await openAccountLink(firstPage, `/password/reset/${token}`);
 
       const newPassword = `${DEFAULT_PASSWORD}Reset`;
       const reset = await firstContext.request.post(

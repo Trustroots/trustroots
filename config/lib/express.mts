@@ -285,6 +285,22 @@ function initSecurityHeaders(app: Express) {
     res.set(securityHeaders(res.locals.nonce));
     next();
   });
+  // Cover both the redirects in emailed links and the pages they open.
+  app.use(
+    [
+      '/api/auth/confirm-email/:token',
+      '/api/auth/reset/:token',
+      '/confirm-email/:token',
+      '/password/reset/:token',
+    ],
+    (_req, res, next) => {
+      res.set({
+        'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
+      });
+      next();
+    },
+  );
 }
 
 /**
