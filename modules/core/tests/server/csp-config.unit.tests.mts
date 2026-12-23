@@ -63,6 +63,29 @@ describe('Production content security policy', function () {
     assert.equal(res.headers['x-download-options'], undefined);
     assert.equal(res.headers['x-powered-by'], undefined);
   });
+  it('scopes account link headers to the matching routes', async function () {
+    const app = express();
+    headers.initSecurityHeaders(app);
+    app.use((_req, res) => res.sendStatus(200));
+
+    for (const path of [
+      '/api/auth/confirm-email/example',
+      '/api/auth/confirm-email/example/details',
+      '/api/auth/reset/example',
+      '/confirm-email/example?signup=true',
+      '/password/reset/example/',
+    ]) {
+      await request(app)
+        .get(path)
+        .expect(200)
+        .expect('Cache-Control', 'no-store')
+        .expect('Referrer-Policy', 'no-referrer');
+    }
+    const asset = await request(app).get('/assets/example.js').expect(200);
+    assert.equal(asset.headers['cache-control'], undefined);
+    assert.equal(asset.headers['referrer-policy'], undefined);
+  });
+
   it('retains development eval source maps in report-only mode', async function () {
     const res = await response('development');
     assert.ok(
