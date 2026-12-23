@@ -29,7 +29,10 @@ function align(layout: Layout, key: ProfileViewTab, hash: string) {
     }
     return;
   }
-  const section = document.getElementById(`profile-section-${key}`);
+  // On phones both links target the same section at the end of the profile.
+  const sectionKey =
+    layout === 'mobile' && key === 'experiences' ? 'contacts' : key;
+  const section = document.getElementById(`profile-section-${sectionKey}`);
   if (!section) return;
   const entry = key === 'experiences' && hash && document.getElementById(hash);
   const target = entry && section.contains(entry) ? entry : section;
@@ -78,8 +81,9 @@ export default function useProfileSections(
     // A delayed offer or experience can shift a deep link. Stop correcting
     // as soon as the reader takes control, including via the keyboard.
     const observer =
-      layout === 'desktop' &&
-      requested !== 'about' &&
+      ((layout === 'desktop' && requested !== 'about') ||
+        requested === 'experiences' ||
+        requested === 'contacts') &&
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(position)
         : null;
@@ -93,7 +97,7 @@ export default function useProfileSections(
       // The final section has a minimum height, so a single late card can
       // appear without resizing its section. Observe the content as well.
       const elements = document.querySelectorAll(
-        '#tr-header, .profile-tabs, [data-profile-experiences]',
+        '#tr-header, .profile-tabs, .navbar-fixed-top-below, [data-profile-experiences]',
       );
       for (const element of elements) observer.observe(element);
       for (const name of inputs) {
@@ -120,9 +124,10 @@ export default function useProfileSections(
     if (!enabled) return;
     event.preventDefault();
     const to = event.currentTarget.pathname;
-    if (requested === key && !hash) align(layout, key, '');
-    if (pathname !== to || hash) {
-      void navigate({ to, replace: true, resetScroll: false });
+    const nextHash = event.currentTarget.hash.slice(1);
+    if (pathname === to && hash === nextHash) align(layout, key, nextHash);
+    if (pathname !== to || hash !== nextHash) {
+      void navigate({ to, hash: nextHash, replace: true, resetScroll: false });
     }
   }
 

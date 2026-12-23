@@ -8,14 +8,18 @@ import type { UserProfile } from '@/modules/users/client/types';
 
 export default function ContactList({
   appUser,
+  compact,
   previewLimit,
+  cardsByMember,
   contacts,
   onContactRemoved,
   loadFailed,
   onRetry,
 }: {
   appUser: UserProfile;
+  compact?: boolean;
   previewLimit?: number;
+  cardsByMember?: ReadonlyMap<string, () => React.ReactNode>;
   contacts?: ContactListData;
   onContactRemoved: (contact: ContactRecord) => void;
   loadFailed: boolean;
@@ -65,7 +69,9 @@ export default function ContactList({
 
   return (
     <ContactListPresentational
+      compact={compact}
       previewLimit={previewLimit}
+      cardsByMember={cardsByMember}
       contacts={contacts}
       filter={filter}
       onContactRemoved={onContactRemoved}

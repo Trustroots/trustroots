@@ -449,6 +449,24 @@ describe('ProfilePage', () => {
     expect(screen.queryByText('Contact list')).not.toBeInTheDocument();
   });
 
+  it('opens the mobile Experiences count in the same profile, even at zero', async () => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: 390,
+    });
+    vi.mocked(experiencesApi.getCount).mockResolvedValue({ count: 0 });
+    renderPage(authUser, '/profile/bob/overview', { referencesEnabled: true });
+    const overview = await screen.findByText('Mobile Bob Example');
+    const before = window.history.length;
+    fireEvent.click(screen.getByRole('link', { name: '0 experiences' }));
+    expect(window.location.pathname).toBe('/profile/bob/experiences');
+    expect(window.history.length).toBe(before);
+    expect(overview).toBeVisible();
+    expect(screen.getByText('Experiences list')).toBeVisible();
+    expect(screen.getByText('Offers panel')).toBeVisible();
+    expect(fetchProfile).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the photo open when switching to the mobile overview and allows closing it', async () => {
     vi.mocked(experiencesApi.getCount).mockResolvedValue({
       count: 2,

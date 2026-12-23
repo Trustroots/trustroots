@@ -3,12 +3,17 @@ import ContactPresentational from './ContactPresentational';
 import RemoveContact from './RemoveContactContainer';
 import type { ContactListEntry } from '../types';
 
+export function InlineContact(props: React.ComponentProps<typeof Contact>) {
+  return <Contact {...props} inline />;
+}
+
 export default function Contact({
   className,
   contact,
   avatarSize,
   selfId,
   hideMeta,
+  inline,
   onContactRemoved = () => {},
 }: {
   className?: string;
@@ -16,6 +21,7 @@ export default function Contact({
   avatarSize?: number;
   selfId: string;
   hideMeta?: boolean;
+  inline?: boolean;
   onContactRemoved?: () => void;
 }) {
   const [showRemoveModal, setShowRemoveModal] = useState(false);
@@ -41,6 +47,7 @@ export default function Contact({
         contact={contact}
         avatarSize={avatarSize}
         hideMeta={hideMeta}
+        inline={inline}
         situation={situation}
         onClickRemove={() => setShowRemoveModal(true)}
       />

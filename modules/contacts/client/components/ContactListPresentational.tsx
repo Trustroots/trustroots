@@ -9,14 +9,18 @@ import type { ContactListEntry } from '../types';
 
 export default function ContactListPresentational({
   selfId,
+  compact,
   previewLimit,
+  cardsByMember,
   contacts,
   filter,
   onContactRemoved,
   onFilterChange,
 }: {
   selfId: string;
+  compact?: boolean;
   previewLimit?: number;
+  cardsByMember?: ReadonlyMap<string, () => React.ReactNode>;
   contacts: ContactListEntry[];
   filter: string;
   onContactRemoved: (contact: ContactListEntry) => void;
@@ -60,59 +64,61 @@ export default function ContactListPresentational({
 
   return (
     <div className="contacts-list">
-      <div className="tw:grid-row tw:mt-5 tw:mb-3">
-        <div className="tw:grid-col-12 tw:sm:grid-col-5">
-          <h4 className="text-muted">
-            {/* Confirmed contacts */}
-            <span>
-              {t('{{count}} contacts', { count: confirmed.length }) as string}
-            </span>{' '}
-            {/* Pending contacts */}
-            {unconfirmed.length > 0 && (
-              <small>
-                {
-                  t('(additional {{count}} pending)', {
-                    count: unconfirmed.length,
-                  }) as string
-                }
-              </small>
-            )}
-          </h4>
-        </div>
+      {!compact && (
+        <div className="tw:grid-row tw:mt-5 tw:mb-3">
+          <div className="tw:grid-col-12 tw:sm:grid-col-5">
+            <h4 className="text-muted">
+              {/* Confirmed contacts */}
+              <span>
+                {t('{{count}} contacts', { count: confirmed.length }) as string}
+              </span>{' '}
+              {/* Pending contacts */}
+              {unconfirmed.length > 0 && (
+                <small>
+                  {
+                    t('(additional {{count}} pending)', {
+                      count: unconfirmed.length,
+                    }) as string
+                  }
+                </small>
+              )}
+            </h4>
+          </div>
 
-        <div className="tw:grid-col-12 tw:sm:grid-col-7">
-          <div className="contacts-list-controls">
-            <div className="form-group">
-              <label htmlFor="contacts-sort">{t('Sort by') as string}</label>
-              <Select
-                id="contacts-sort"
-                value={sortBy}
-                onChange={event =>
-                  setSortBy(event.target.value as 'date' | 'name')
-                }
-              >
-                <option value="date">
-                  {t('Date added (newest first)') as string}
-                </option>
-                <option value="name">{t('Name (A–Z)') as string}</option>
-              </Select>
-            </div>
-            {(contacts.length >= 6 || filter) && (
+          <div className="tw:grid-col-12 tw:sm:grid-col-7">
+            <div className="contacts-list-controls">
               <div className="form-group">
-                <label htmlFor="contacts-search" className="sr-only">
-                  {t('Search contacts') as string}
-                </label>
-                <Input
-                  id="contacts-search"
-                  type="text"
-                  onChange={event => onFilterChange(event.target.value)}
-                  placeholder={t('Search contacts') as string}
-                />
+                <label htmlFor="contacts-sort">{t('Sort by') as string}</label>
+                <Select
+                  id="contacts-sort"
+                  value={sortBy}
+                  onChange={event =>
+                    setSortBy(event.target.value as 'date' | 'name')
+                  }
+                >
+                  <option value="date">
+                    {t('Date added (newest first)') as string}
+                  </option>
+                  <option value="name">{t('Name (A–Z)') as string}</option>
+                </Select>
               </div>
-            )}
+              {(contacts.length >= 6 || filter) && (
+                <div className="form-group">
+                  <label htmlFor="contacts-search" className="sr-only">
+                    {t('Search contacts') as string}
+                  </label>
+                  <Input
+                    id="contacts-search"
+                    type="text"
+                    onChange={event => onFilterChange(event.target.value)}
+                    placeholder={t('Search contacts') as string}
+                  />
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {
         // Produce two rows, one for unconfirmed contacts and another for confirmed contacts
@@ -122,13 +128,15 @@ export default function ContactListPresentational({
               <div className="contacts-grid" key={index}>
                 {filteredContacts.map(contact => (
                   <div key={contact._id}>
-                    <Contact
-                      className="contacts-contact panel panel-default"
-                      contact={contact}
-                      avatarSize={64}
-                      selfId={selfId}
-                      onContactRemoved={() => onContactRemoved(contact)}
-                    />
+                    {cardsByMember?.get(contact.user._id)?.() ?? (
+                      <Contact
+                        className="contacts-contact panel panel-default"
+                        contact={contact}
+                        avatarSize={64}
+                        selfId={selfId}
+                        onContactRemoved={() => onContactRemoved(contact)}
+                      />
+                    )}
                   </div>
                 ))}
               </div>

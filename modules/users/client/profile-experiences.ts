@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { UserProfile } from './types';
 
 export type ExperienceAction = { href: string; label: string };
@@ -26,6 +26,13 @@ export interface ProfileExperiences<AuthoredExperience> {
     authenticatedUser: UserProfile;
     profile: UserProfile;
     experienceAction?: ExperienceAction;
+    compact?: boolean;
+    renderContact?: (memberId: string) => ReactNode;
+    children?: (
+      history: ReactNode,
+      cardsByMember: ReadonlyMap<string, () => ReactNode>,
+      loaded: boolean,
+    ) => ReactNode;
   }>;
   PendingAuthored: ComponentType<{ userId: string }>;
   Authored: ComponentType<{

@@ -62,6 +62,15 @@ test('after sharing, desktop and mobile profile actions open the author’s pend
   ).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
+  // Keep the experience out of the DOM until the profile has followed its link.
+  let release!: () => void;
+  const delayed = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  await page.route('**/api/experiences?*', async route => {
+    await delayed;
+    await route.continue();
+  });
   await page.goto(`${profilePath}/overview`);
   const mobileActions = page.locator('.navbar-fixed-top-below');
   const viewMobile = mobileActions.getByRole('link', {
@@ -70,5 +79,17 @@ test('after sharing, desktop and mobile profile actions open the author’s pend
   await expect(viewMobile).toHaveAttribute('href', href!);
   await captureSection(mobileActions, 'view-shared-experience-mobile');
   await viewMobile.click();
-  await expect(page.getByText(feedback)).toBeVisible();
+  await expect(page).toHaveURL(url => url.pathname + url.hash === href);
+  await expect(page.locator('#profile-section-contacts')).toBeInViewport();
+  await expect(page.getByText(feedback)).toHaveCount(0);
+  release();
+  await expect(page.getByText(feedback)).toBeInViewport();
+  await expect(page.locator('#profile-section-overview')).toHaveCount(1);
+  await expect(async () => {
+    const bar = await mobileActions.boundingBox();
+    const card = await page
+      .locator(`[id="${href!.split('#')[1]}"]`)
+      .boundingBox();
+    expect(card!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height);
+  }).toPass();
 });

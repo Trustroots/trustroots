@@ -13,6 +13,7 @@ import { getAdminUserHref } from '@/modules/core/client/utils/admin-member-link'
 import { useTranslation } from 'react-i18next';
 
 import useProfileSections from '../hooks/use-profile-sections';
+import MobileConnections from './MobileConnections';
 import DesktopProfileSections from './DesktopProfileSections';
 import AboutMe from './AboutMe.component';
 import ProfileCompletionReminders from './ProfileCompletionReminders.component';
@@ -332,7 +333,8 @@ export default function ProfilePage<AuthoredExperience>({
   const continuous =
     mobile &&
     !embedded &&
-    ['overview', 'about', 'accommodation', 'contacts'].includes(tab);
+    (['overview', 'about', 'accommodation', 'contacts'].includes(tab) ||
+      (referencesEnabled && tab === 'experiences'));
   const desktop =
     !mobile &&
     !embedded &&
@@ -465,8 +467,11 @@ export default function ProfilePage<AuthoredExperience>({
 
   const navigation = useProfileSections(
     username,
-    'desktop',
-    desktop && !isLoading && !experienceOnly && Boolean(profile?.username),
+    mobile ? 'mobile' : 'desktop',
+    (continuous || desktop) &&
+      !isLoading &&
+      !experienceOnly &&
+      Boolean(profile?.username),
   );
 
   const removeContact = useCallback(
@@ -537,6 +542,7 @@ export default function ProfilePage<AuthoredExperience>({
             />
             {continuous && referencesEnabled && (
               <ProfileExperiencesLink
+                navigation={navigation}
                 getExperiencesCount={experiences.getCount}
                 isSelf={isSelf}
                 userId={profile._id}
@@ -560,20 +566,35 @@ export default function ProfilePage<AuthoredExperience>({
         );
       case 'accommodation':
         return <ProfileOffers authUser={authUser} profile={profile} />;
-      case 'contacts':
-        return (
+      case 'contacts': {
+        const listProps = {
+          contacts,
+          onContactRemoved: removeContact,
+          loadFailed: contactsLoadFailed,
+          onRetry: () =>
+            void queryClient.resetQueries({ queryKey: contactsKey }),
+        };
+        return continuous && referencesEnabled ? (
+          <MobileConnections
+            key={profile._id}
+            navigation={navigation}
+            tab={tab}
+            profile={profile}
+            viewer={authUser}
+            experiences={experiences}
+            experienceAction={experienceAction}
+            contactFeatures={contactFeatures}
+            {...listProps}
+          />
+        ) : (
           <contactFeatures.List
             key={profile._id}
             previewLimit={desktop ? 12 : undefined}
             appUser={authUser}
-            contacts={contacts}
-            onContactRemoved={removeContact}
-            loadFailed={contactsLoadFailed}
-            onRetry={() =>
-              void queryClient.resetQueries({ queryKey: contactsKey })
-            }
+            {...listProps}
           />
         );
+      }
       case 'tribes':
         return (
           <ProfileTribesTab
@@ -665,7 +686,8 @@ export default function ProfilePage<AuthoredExperience>({
       )}
       {!embedded && (
         <BottomNavigationSmall
-          continuous={continuous && !isLoading && Boolean(profile?.username)}
+          navigation={navigation}
+          connections={continuous && referencesEnabled}
           contactCount={contacts.length || 0}
           isSelf={isSelf}
           username={profile?.username || username}
@@ -750,6 +772,7 @@ export default function ProfilePage<AuthoredExperience>({
                   ['overview', 'about', 'accommodation', 'contacts'] as const
                 ).map(section =>
                   section === 'contacts' &&
+                  !referencesEnabled &&
                   !isSelf &&
                   !contacts.length &&
                   tab !== 'contacts' ? null : (

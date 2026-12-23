@@ -2,13 +2,24 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import '@/config/client/i18n';
-import BottomNavigationSmall from '@/modules/users/client/components/BottomNavigationSmall.component';
+import useProfileSections from '@/modules/users/client/hooks/use-profile-sections';
+import BottomBar from '@/modules/users/client/components/BottomNavigationSmall.component';
 
 vi.mock('@tanstack/react-router', async () =>
   (
     await import('@/testutils/client/router-location.testutil')
   ).mockRouterModule(),
 );
+
+function BottomNavigationSmall({
+  continuous = false,
+  ...props
+}: Omit<React.ComponentProps<typeof BottomBar>, 'navigation'> & {
+  continuous?: boolean;
+}) {
+  const navigation = useProfileSections(props.username, 'mobile', continuous);
+  return <BottomBar {...props} navigation={navigation} />;
+}
 
 describe('<BottomNavigationSmall />', () => {
   beforeEach(() => {
