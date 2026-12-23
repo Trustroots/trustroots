@@ -239,10 +239,25 @@ class DeploymentTests(unittest.TestCase):
 
     def test_verification_checks_session_and_running_services(self):
         args = SimpleNamespace(url='https://example.test', compose=Path('/deployment/compose.yml'))
-        with patch.object(deploy, 'request', side_effect=[{'userId': None}, {}, {'userId': 'fictional-id'}, None]) as http, \
+        replies = [{'userId': None}, {}, {'userId': 'fictional-id'}, None, {'userId': None}]
+        with patch.object(deploy, 'request', side_effect=replies) as http, \
                 patch.object(deploy, 'run', side_effect=['app-id', 'true', 'worker-id', 'true']):
             deploy.verify(args, 'verification-member', 'fictional-password')
-            self.assertEqual(http.call_count, 4)
+            self.assertEqual(http.call_count, 5)
+            opener = http.call_args_list[1].args[0]
+            self.assertIs(http.call_args_list[3].args[0], opener)
+            self.assertEqual(http.call_args_list[3].args[1], args.url + '/api/auth/signout')
+            http.assert_called_with(opener, args.url + '/api/auth/session')
+
+    def test_verification_requires_explicit_anonymous_session_after_signout(self):
+        args = SimpleNamespace(url='https://example.test')
+        for reply in ({'userId': 'fictional-id'}, {'userId': ''}, {}, None):
+            replies = [{'userId': None}, {}, {'userId': 'fictional-id'}, None, reply]
+            with self.subTest(reply=reply), patch.object(deploy, 'request', side_effect=replies), \
+                    patch.object(deploy, 'run') as docker:
+                with self.assertRaisesRegex(RuntimeError, 'confirm sign-out'):
+                    deploy.verify(args, 'verification-member', 'fictional-password')
+                docker.assert_not_called()
 
 
     def test_failed_deployment_restores_previous_images(self):
@@ -292,7 +307,8 @@ class DeploymentTests(unittest.TestCase):
 
     def test_stopped_worker_fails_verification(self):
         args = SimpleNamespace(url='https://example.test', compose=Path('/deployment/compose.yml'))
-        with patch.object(deploy, 'request', side_effect=[{'userId': None}, {}, {'userId': 'fictional-id'}, None]), \
+        replies = [{'userId': None}, {}, {'userId': 'fictional-id'}, None, {'userId': None}]
+        with patch.object(deploy, 'request', side_effect=replies), \
                 patch.object(deploy, 'run', side_effect=['app-id', 'true', 'worker-id', 'false']):
             with self.assertRaisesRegex(RuntimeError, 'worker is not running'):
                 deploy.verify(args, 'member', 'fictional-password')

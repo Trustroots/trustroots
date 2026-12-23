@@ -180,6 +180,9 @@ def verify(args, username, password):
     if not request(opener, args.url + '/api/auth/session').get('userId'):
         raise RuntimeError('Login did not persist a session')
     request(opener, args.url + '/api/auth/signout', {}, expect_json=False)
+    signed_out = request(opener, args.url + '/api/auth/session')
+    if not isinstance(signed_out, dict) or 'userId' not in signed_out or signed_out['userId'] is not None:
+        raise RuntimeError('Could not confirm sign-out')
     for service in SERVICES:
         container = run(compose(args) + ['ps', '-q', service])
         if not container or run(['docker', 'inspect', '--format', '{{.State.Running}}', container]) != 'true':
