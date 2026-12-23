@@ -25,6 +25,7 @@ overrides:
   'typed-rest-client>qs': 'catalog:'
   'body-parser@1': '1.20.9'
   'body-parser@2': '2.4.0'
+  'domutils@<4.1.2': '4.1.2'
   # Our Less styles don't use image-size(), image-width() or image-height().
   'less@4>probe-image-size': '-'
 
