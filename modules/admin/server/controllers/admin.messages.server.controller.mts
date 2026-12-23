@@ -23,6 +23,7 @@ interface MessageRecord {
   userTo: Types.ObjectId | string;
   read?: boolean;
   shadowHidden?: boolean;
+  officialScamWarning?: boolean;
 }
 
 interface ThreadRecord {
@@ -173,6 +174,7 @@ export const sendScammerWarning = async (
               userTo: recipient._id,
               read: false,
               shadowHidden: false,
+              officialScamWarning: true,
             },
           },
           { upsert: true, new: true, setDefaultsOnInsert: true },

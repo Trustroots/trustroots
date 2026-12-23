@@ -158,6 +158,17 @@ action or the green search button. Clear removes member results and errors, or
 dismisses place suggestions while keeping the current map and filters. Results
 from an old query cannot repopulate a cleared member search or move the map.
 
+## Blocked conversations
+
+If another member blocks you, the conversation stays in Messages. When you
+block a member, their thread moves out of your inbox. To reopen it, choose
+**Menu → Account → Blocked members → View past messages**. This option only
+appears if the conversation contains at least one message.
+
+While a block is in effect, either member can read older messages and use
+**Report** to contact Trustroots support. The conversation shows a neutral
+notice and hides the profile link, composer, hosting controls and quick replies.
+
 ## Build and verify locally
 
 The app follows the device appearance setting and uses the matching Trustroots

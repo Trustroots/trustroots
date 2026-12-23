@@ -15,7 +15,7 @@ import * as usersAPI from '@/modules/users/client/api/users.api';
 import Monkeybox from '@/modules/users/client/components/Monkeybox';
 import ReportMember from '@/modules/core/client/components/ReportMember.component';
 import BlockMember from '@/modules/users/client/components/BlockMember.component';
-import BlockedMemberBanner from '@/modules/users/client/components/BlockedMemberBanner.component';
+import { Alert } from '@trustroots/ui/Alert';
 import ThreadReply from '@/modules/messages/client/components/ThreadReply';
 import ActivateProfileNotice from '@/modules/users/client/components/ActivateProfileNotice.component';
 import ThreadMessages from '@/modules/messages/client/components/ThreadMessages';
@@ -199,14 +199,17 @@ export default function Thread({
   const [hostingMode, setHostingMode] = useState(false);
   const hostingContextRequest = useRef(0);
   const cacheKey = `messages.thread.${user._id}-${username}`;
-  const isBlocked = user.blocked?.includes(otherUser?._id || '');
+  const [historyOnly, setHistoryOnly] = useState(false);
+  const isBlocked =
+    historyOnly || Boolean(user.blocked?.includes(otherUser?._id || ''));
 
   const hasEmptyProfile = useMemo(
     () => plainTextLength(user.description) < profileMinimumLength,
     [user],
   );
 
-  const showReply = (messages.length > 0 || !hasEmptyProfile) && !removed;
+  const showReply =
+    !isBlocked && (messages.length > 0 || !hasEmptyProfile) && !removed;
   const latestOutgoingTime = messages
     .filter(message => message.userFrom?._id === user._id)
     .map(message => message.created)
@@ -285,8 +288,12 @@ export default function Thread({
     if (isFetchingMore || !nextParams) return;
     setIsFetchingMore(true);
     try {
-      const { messages: moreMessages, nextParams: moreNextParams } =
-        await api.messages.fetchMessages(otherUser!._id, nextParams);
+      const {
+        messages: moreMessages,
+        nextParams: moreNextParams,
+        readOnly,
+      } = await api.messages.fetchMessages(otherUser!._id, nextParams);
+      if (readOnly) setHistoryOnly(true);
       setMessages(messages => [
         ...moreMessages.sort((a, b) => a.created.localeCompare(b.created)),
         ...messages,
@@ -326,6 +333,7 @@ export default function Thread({
   }
 
   async function fetchData() {
+    let lookupByName = false;
     try {
       setIsFetching(true);
       let otherUser: MessageUser;
@@ -342,23 +350,39 @@ export default function Thread({
             setFailedToLoad(true);
             return;
           }
-          // Old inbox URLs carried the member ID in the query string.
-          if (!userId) {
-            setDoesNotExist(true);
-            return;
-          }
-          otherUser = createFakeUserObject(userId);
+          // Old links include an ID. For newer links the history endpoint
+          // resolves the name only for a participant with visible history.
+          lookupByName = !userId;
+          otherUser = createFakeUserObject(
+            userId || `@${encodeURIComponent(username!)}`,
+          );
           userRemoved = true;
         }
       }
-      setRemoved(userRemoved);
-
       const {
         messages,
+        readOnly,
         nextParams,
         hasUnansweredHostingMessage,
         hostingRequest,
       } = await api.messages.fetchMessages(otherUser._id);
+      if (readOnly) {
+        const first = messages[0];
+        const peer =
+          first?.userFrom?._id === user._id ? first.userTo : first?.userFrom;
+        if (!peer?.username) {
+          setDoesNotExist(true);
+          return;
+        }
+        // Never trust a stale profile or URL to identify a report target.
+        otherUser = peer;
+        userRemoved = false;
+        setHistoryOnly(true);
+      } else if (lookupByName) {
+        setDoesNotExist(true);
+        return;
+      }
+      setRemoved(userRemoved);
       setRequest(hostingRequest);
       setHostingReplyStatus(hasUnansweredHostingMessage);
       setOtherUser(otherUser);
@@ -388,8 +412,15 @@ export default function Thread({
           ? 'yes'
           : 'no',
       });
-    } catch {
-      setFailedToLoad(true);
+    } catch (error) {
+      if (
+        lookupByName &&
+        (error as { response?: { status?: number } }).response?.status === 404
+      ) {
+        setDoesNotExist(true);
+      } else {
+        setFailedToLoad(true);
+      }
     } finally {
       setIsFetching(false);
     }
@@ -401,6 +432,7 @@ export default function Thread({
     hostingDetails?: HostingDetails,
     hostingDescriptionAcknowledged?: boolean,
   ) {
+    if (isBlocked) return false;
     const userToId = (otherUser as MessageUser)._id;
     const messageRequest = hostingDetails
       ? api.messages.sendMessage(
@@ -414,6 +446,10 @@ export default function Thread({
       track('message_send_failed', {
         reason: messageSendFailureReason(error),
       });
+      if (error?.response?.data?.error === 'conversation-read-only') {
+        setHistoryOnly(true);
+        return;
+      }
       if (
         hostingDetails &&
         error?.response?.data?.error ===
@@ -527,7 +563,7 @@ export default function Thread({
   }
 
   const safetyReminder = !userHasReplied && showReply && <SafetyReminder />;
-  const feedback = otherUser && messages.length > 0 && (
+  const feedback = !isBlocked && otherUser && messages.length > 0 && (
     <section
       aria-label={t('Message feedback')}
       className="panel panel-default tw:m-0 tw:p-3 tw:text-start tw:empty:hidden"
@@ -535,22 +571,25 @@ export default function Thread({
       <ReferencePanel userToId={otherUser._id} compact />
     </section>
   );
-  const meeting = otherUser && messages.length > 0 && !removed && (
-    <section
-      aria-label={t('Meeting status')}
-      className={
-        isExtraSmall
-          ? 'tw:mt-1 tw:empty:hidden'
-          : 'panel panel-default tw:m-0 tw:p-3 tw:text-start tw:empty:hidden'
-      }
-    >
-      <MeetingCheckbox
-        key={cacheKey}
-        memberId={otherUser._id}
-        compact={isExtraSmall}
-      />
-    </section>
-  );
+  const meeting = !isBlocked &&
+    otherUser &&
+    messages.length > 0 &&
+    !removed && (
+      <section
+        aria-label={t('Meeting status')}
+        className={
+          isExtraSmall
+            ? 'tw:mt-1 tw:empty:hidden'
+            : 'panel panel-default tw:m-0 tw:p-3 tw:text-start tw:empty:hidden'
+        }
+      >
+        <MeetingCheckbox
+          key={cacheKey}
+          memberId={otherUser._id}
+          compact={isExtraSmall}
+        />
+      </section>
+    );
 
   return (
     <section className="tw:page-container container-spacer">
@@ -577,6 +616,7 @@ export default function Thread({
                 </>
               ) : (
                 <ThreadMessages
+                  readOnly={isBlocked}
                   isExtraSmall={isExtraSmall}
                   user={
                     user as React.ComponentProps<typeof ThreadMessages>['user']
@@ -603,13 +643,13 @@ export default function Thread({
                 />
               )}
               {(!isExtraSmall || !messages.length) && safetyReminder}
-              {!isBlocked && showQuickReply && (
+              {showQuickReply && (
                 <QuickReply
                   onSend={content => sendMessage(content, 'quick_reply')}
                   onFocus={focus}
                 />
               )}
-              {!isBlocked && showReply && (
+              {showReply && (
                 <>
                   <ThreadReply
                     key={cacheKey}
@@ -639,12 +679,30 @@ export default function Thread({
                 </div>
               )}
               {isBlocked && (
-                <BlockedMemberBanner username={otherUser!.username as string} />
+                <Alert
+                  intent="info"
+                  role="status"
+                  className="tw:mx-3 tw:mb-3 tw:shrink-0 tw:sm:mx-0"
+                >
+                  <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
+                    <div className="tw:min-w-0 tw:flex-1 tw:basis-60">
+                      {otherUser?.username && (
+                        <strong className="tw:block tw:break-words">
+                          @{otherUser.username}
+                        </strong>
+                      )}
+                      {t(
+                        'This conversation is read-only. You can still view past messages and report a concern.',
+                      )}
+                    </div>
+                    <ReportMember username={otherUser?.username} />
+                  </div>
+                </Alert>
               )}
             </div>
           )}
         </div>
-        {otherUser && !isExtraSmall && !removed && (
+        {!isBlocked && otherUser && !isExtraSmall && !removed && (
           <div className="tw:sm:grid-col-3 tw:flex tw:flex-col tw:items-stretch tw:gap-3 text-center">
             <QueryClientProvider client={queryClient}>
               <Monkeybox
@@ -655,7 +713,7 @@ export default function Thread({
                   user as React.ComponentProps<typeof Monkeybox>['otherUser']
                 }
               >
-                {MemberMap && !isBlocked && otherUser._id !== user._id && (
+                {MemberMap && otherUser._id !== user._id && (
                   <MemberMap memberId={otherUser._id} />
                 )}
               </Monkeybox>
@@ -664,10 +722,7 @@ export default function Thread({
             {meeting}
             <div className="tw:flex tw:flex-col tw:gap-3">
               <ReportMember username={otherUser.username as string} />
-              <BlockMember
-                username={otherUser.username as string}
-                isBlocked={isBlocked}
-              />
+              <BlockMember username={otherUser.username as string} />
             </div>
           </div>
         )}

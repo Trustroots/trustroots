@@ -231,6 +231,7 @@ describe('Admin Message CRUD tests', () => {
       }).exec();
       if (!warning) throw new Error('Expected saved warning message');
       expect(warning.content).toBe('<p>Ignore this scam.</p>');
+      expect(warning.officialScamWarning).toBe(true);
       const thread = await Thread.findOne({
         message: warning._id,
       }).exec();
@@ -238,6 +239,49 @@ describe('Admin Message CRUD tests', () => {
       expect(String(thread.userFrom)).toBe(String(userAdmin._id));
       expect(String(thread.userTo)).toBe(String(userRegular2Id));
       expect(thread.read).toBe(false);
+    });
+    it('delivers an official warning once without reopening personal contact', async () => {
+      await User.updateOne(
+        { _id: userRegular2Id },
+        { blocked: [userAdmin._id] },
+      );
+      await utils.signIn(credentialsAdmin, agent);
+      const payload = {
+        username: userRegular1.username,
+        requestId: '44444444444444448444444444444444',
+        content: 'Please ignore this scam.',
+      };
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await agent
+          .post('/api/admin/messages/scammer-warning')
+          .send(payload)
+          .expect(200);
+      }
+      await agent
+        .post('/api/messages')
+        .send({
+          userTo: userRegular2Id,
+          content: 'Personal message',
+        })
+        .expect(409);
+      await utils.signIn(
+        { username: userRegular2.username, password: 'Password123!' },
+        agent,
+      );
+      expect((await agent.get('/api/messages').expect(200)).body).toEqual([]);
+      const page = await agent
+        .get(`/api/messages/${userAdmin._id}?includeHostingReplyStatus=true`)
+        .expect(200);
+      expect(page.body.readOnly).toBe(true);
+      expect(page.body.messages).toHaveLength(1);
+      expect(page.body.messages[0].content).toContain(payload.content);
+      await agent
+        .post('/api/messages')
+        .send({
+          userTo: userAdmin._id,
+          content: 'Personal reply',
+        })
+        .expect(409);
     });
     it('repairs a partial delivery without duplicating messages or resetting read state', async () => {
       await utils.signIn(credentialsAdmin, agent);

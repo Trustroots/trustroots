@@ -10,6 +10,7 @@ import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.currentCoroutineContext
@@ -105,7 +106,12 @@ data class ProfileUpdate(
     val languages: List<String>,
 )
 
-data class MessageMember(val id: String?, val username: String?, val displayName: String)
+data class MessageMember(
+    val id: String?,
+    val username: String?,
+    val displayName: String,
+    val hasConversation: Boolean = false,
+)
 
 data class MessageThread(
     val id: String,
@@ -113,6 +119,7 @@ data class MessageThread(
     val excerpt: String,
     val read: Boolean,
     val updatedAt: Long? = null,
+    val readOnly: Boolean = false,
 )
 
 data class HostingDetails(val guests: Int, val arrival: String? = null, val departure: String? = null)
@@ -120,6 +127,8 @@ data class HostingContext(val description: String, val acknowledgementRequired: 
 data class ConversationPage(
     val messages: List<DirectMessage>,
     val hasUnansweredHostingMessage: Boolean? = null,
+    val readOnly: Boolean = false,
+    val nextPage: Int? = null,
 )
 data class DirectMessage(
     val id: String,
@@ -128,6 +137,7 @@ data class DirectMessage(
     val createdAt: Long? = null,
     val plainText: String? = null,
     val hostingDetails: HostingDetails? = null,
+    val recipient: MessageMember? = null,
 )
 
 data class MapOffer(val id: String, val latitude: Double, val longitude: Double, val type: String = "host", val status: String = "yes")
@@ -241,6 +251,10 @@ class MobileApiClient(
     } else null
     private val mutableOfflineSavedAt = MutableStateFlow<Long?>(null)
     val offlineSavedAt = mutableOfflineSavedAt.asStateFlow()
+
+    // Cached inbox rows and open conversations must revalidate after a local block or unblock.
+    private val mutableBlockRevision = MutableStateFlow(0L)
+    internal val blockRevision = mutableBlockRevision.asStateFlow()
 
     fun clearCachedAccount() {
         responseCacheScope?.let { it.cache.clear(baseURL, it.account) }
@@ -697,7 +711,10 @@ class MobileApiClient(
                     allowResponseCache = false,
                 )
                 val values = JSONArray(response.body)
-                (0 until values.length()).map { parseMessageMember(values.getJSONObject(it)) }
+                (0 until values.length()).map { index ->
+                    val member = values.getJSONObject(index)
+                    parseMessageMember(member).copy(hasConversation = member.optBoolean("hasConversation"))
+                }
             }
         }
 
@@ -713,7 +730,7 @@ class MobileApiClient(
                 if (blocked) "PUT" else "DELETE",
                 session = session,
             )
-            Unit
+            mutableBlockRevision.update { it + 1 }
         }
     }
 
@@ -764,11 +781,12 @@ class MobileApiClient(
             }
         }
 
-    suspend fun conversation(session: MemberSession, memberID: String): Result<ConversationPage> =
+    suspend fun conversation(session: MemberSession, memberID: String, pageNumber: Int = 1): Result<ConversationPage> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val response = jsonRequest(
-                    "/api/messages/${encode(memberID)}?$THREAD_WITH_HOSTING_REPLY_QUERY", "GET",
+                    "/api/messages/${encode(memberID)}?$THREAD_WITH_HOSTING_REPLY_QUERY" +
+                        if (pageNumber == 1) "" else "&page=$pageNumber", "GET",
                     session = session,
                 )
                 when (val page = org.json.JSONTokener(response.body).nextValue()) {
@@ -776,6 +794,8 @@ class MobileApiClient(
                     is JSONObject -> ConversationPage(
                         parseMessages(page.getJSONArray("messages")),
                         page.getBoolean("hasUnansweredHostingMessage"),
+                        readOnly = page.optBoolean("readOnly"),
+                        nextPage = if (response.hasNext) pageNumber + 1 else null,
                     )
                     else -> throw org.json.JSONException("Invalid conversation page")
                 }
@@ -1022,6 +1042,7 @@ class MobileApiClient(
         val body: String,
         val sessionCookie: String?,
         val statusCode: Int,
+        val hasNext: Boolean = false,
     )
 
     private fun jsonRequest(
@@ -1128,7 +1149,7 @@ class MobileApiClient(
                             baseURL, mutationCacheScope.account, setOf("own-profile"),
                         )
                         path.startsWith("/api/blocked-users/") -> mutationCacheScope.cache.clearCategories(
-                            baseURL, mutationCacheScope.account, setOf("profile", "profile-detail"),
+                            baseURL, mutationCacheScope.account, setOf("profile", "profile-detail", "thread", "inbox"),
                         )
                     }
                 }
@@ -1138,6 +1159,7 @@ class MobileApiClient(
                 body = responseBody.ifBlank { "{}" },
                 sessionCookie = sessionCookieFrom(connection.headerFields),
                 statusCode = responseCode,
+                hasNext = connection.getHeaderField("Link").orEmpty().contains("rel=\"next\""),
             )
         } catch (error: IOException) {
             val cached = readCacheScope?.let { it.cache.load(baseURL, it.account, path) }
@@ -1354,6 +1376,7 @@ internal fun parseThreads(values: JSONArray, currentUsername: String): List<Mess
             otherMember = if (from.username == currentUsername) to else from,
             excerpt = value.optJSONObject("message")?.optionalText("excerpt").orEmpty(),
             read = value.optBoolean("read", true),
+            readOnly = value.optBoolean("readOnly"),
             updatedAt = value.optionalText("updated")?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() },
         )
     }
@@ -1362,6 +1385,7 @@ internal fun parseMessage(value: JSONObject): DirectMessage = DirectMessage(
     id = value.getString("_id"),
     content = value.getString("content"),
     sender = parseMessageMember(value.getJSONObject("userFrom")),
+    recipient = value.optJSONObject("userTo")?.let(::parseMessageMember),
     createdAt = value.optionalTimestamp("created"),
     plainText = value.optionalText("plainText"),
     hostingDetails = value.optJSONObject("hostingDetails")?.let { details ->

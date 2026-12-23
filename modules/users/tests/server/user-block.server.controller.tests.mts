@@ -20,7 +20,10 @@ interface BlockRequest {
 }
 type Handler = (req: BlockRequest, res: MockResponse) => Promise<unknown>;
 interface BlockController {
-  getBlockedUsers: Handler;
+  getBlockedUsers: (
+    lookup: typeof memberServices.findConversationPeers,
+    ...args: Parameters<Handler>
+  ) => Promise<unknown>;
   blockUser: (
     removePending: RemovePendingContacts,
     ...args: Parameters<Handler>
@@ -81,6 +84,12 @@ async function call(
   };
   if (handler === 'blockUser')
     await controller.blockUser(removePending, req, res);
+  else if (handler === 'getBlockedUsers')
+    await controller.getBlockedUsers(
+      memberServices.findConversationPeers,
+      req,
+      res,
+    );
   else await controller[handler](req, res);
   return { response: [res.statusCode, res.body], logged };
 }
@@ -111,6 +120,7 @@ describe('User block controller unit tests', () => {
         _id: blocked._id.toString(),
         username: blocked.username,
         displayName: blocked.displayName,
+        hasConversation: false,
       },
     ]);
     expect(logged).toEqual([]);

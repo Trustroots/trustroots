@@ -8,6 +8,7 @@ import { Button } from '@trustroots/ui/Button';
 import { useTranslation } from 'react-i18next';
 
 import ProfileEditPage from './ProfileEditPage.component';
+import BlockedMembers from './BlockedMembers';
 import MemberSessions from './MemberSessions.component';
 import {
   cancelProfileRemoval,
@@ -633,6 +634,7 @@ export default function ProfileEditAccount({ user }: ProfileEditAccountProps) {
           {removalText && <p className="help-block">{removalText}</p>}
         </div>
       </div>
+      <BlockedMembers viewerId={user._id} />
       <MemberSessions />
       <AccountActivity />
     </ProfileEditPage>

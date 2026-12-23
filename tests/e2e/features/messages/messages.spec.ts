@@ -185,6 +185,158 @@ test.describe('seeded message flows', () => {
     );
   });
 
+  test('both members can read and report a welcome message after a block', async ({
+    page,
+    browser,
+    baseURL,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'messages.thread-open', [
+      'Both participants can read and report after a block without resuming contact.',
+    ]);
+    const recipient = createUser();
+    const context = await createIsolatedContext(browser, baseURL);
+    const sender = SEEDED_MEMBERS[0];
+    const greeting = 'Welcome to the neighbourhood!';
+    const notice =
+      'This conversation is read-only. You can still view past messages and report a concern.';
+    try {
+      const { _id } = await registerViaApi(context.request, recipient);
+      await updateUserByUsername(recipient.username, {
+        $set: { public: true },
+        $unset: { emailTemporary: 1, emailToken: 1 },
+      });
+      const other = await context.newPage();
+      await signInViaApi(other, context.request, recipient);
+      expect(
+        (
+          await page.request.post('/api/messages', {
+            data: { userTo: _id, content: greeting },
+          })
+        ).ok(),
+      ).toBe(true);
+      await page.goto(`/messages/${recipient.username}`);
+      await expect(page.locator('#message-reply-content')).toBeVisible();
+      expect(
+        (
+          await other.request.put(`/api/blocked-users/${sender.username}`, {
+            headers: { 'X-Trustroots-Request': '1' },
+          })
+        ).ok(),
+      ).toBe(true);
+      await page
+        .locator('#message-reply-content')
+        .fill('This should not arrive');
+      await page.locator('#messageReplySubmit').click();
+      await expect(page.getByText(notice)).toBeVisible();
+      await page.goto('/messages');
+      await page
+        .locator('.threadlist-thread')
+        .filter({ hasText: recipient.username })
+        .getByRole('link')
+        .click();
+      await expect(page.getByText(notice)).toBeVisible();
+      await expect(page.getByText(greeting)).toBeVisible();
+      await expect(page.locator('#message-reply-content')).toHaveCount(0);
+      await expect(page.getByText('This should not arrive')).toHaveCount(0);
+      await expect(
+        page.locator('.thread-container a[href^="/profile/"]'),
+      ).toHaveCount(0);
+      await captureSection(
+        page.locator('.thread-container'),
+        'blocked-history-desktop',
+      );
+      await page.setViewportSize({ width: 390, height: 844 });
+      await captureSection(
+        page.locator('.thread-container'),
+        'blocked-history-mobile',
+      );
+      await page
+        .getByRole('link', {
+          name: `Report member ${recipient.username} to support`,
+        })
+        .click();
+      await expect(page).toHaveURL(`/support?report=${recipient.username}`);
+      await expect(
+        page.getByText(recipient.username, { exact: true }),
+      ).toBeVisible();
+
+      await expect(
+        page.getByText(/lets our support team read your entire conversation/),
+      ).toBeVisible();
+      await page.goBack();
+      await expect(page.getByText(notice)).toBeVisible();
+      expect(
+        await withE2eDb(db =>
+          db.collection('supportrequests').countDocuments({
+            reportMember: recipient.username,
+          }),
+        ),
+      ).toBe(0);
+
+      await other.goto('/messages');
+      await expect(other.locator('.threadlist-thread')).toHaveCount(0);
+      await other.goto('/profile/edit/account');
+      await other.getByText('Blocked members', { exact: true }).click();
+      const view = other.getByRole('link', { name: 'View past messages' });
+      await expect(view).toBeVisible();
+      await captureSection(
+        other.locator('details').filter({ has: view }),
+        'account-blocked-members',
+      );
+      await view.click();
+      await expect(other.getByText(notice)).toBeVisible();
+      await expect(other.getByText(greeting)).toBeVisible();
+      await expect(other.locator('#message-reply-content')).toHaveCount(0);
+      await other
+        .getByRole('link', {
+          name: `Report member ${sender.username} to support`,
+        })
+        .click();
+      await expect(
+        other.getByText(/lets our support team read your entire conversation/),
+      ).toBeVisible();
+      const report = `Fictional test report from ${recipient.username}`;
+      await other.getByLabel('Message', { exact: true }).fill(report);
+      await other.getByRole('button', { name: /^send$/i }).click();
+      await expect(
+        other.getByText('Thanks for getting in touch!'),
+      ).toBeVisible();
+      const peer = new ObjectId(_id);
+      await withE2eDb(async db => {
+        expect(
+          await db.collection('supportrequests').countDocuments({
+            user: peer,
+            reportMember: sender.username,
+            message: report,
+          }),
+        ).toBe(1);
+        expect(
+          await db.collection('messages').countDocuments({
+            $or: [{ userFrom: peer }, { userTo: peer }],
+          }),
+        ).toBe(1);
+      });
+      expect(
+        await (await other.request.get('/api/blocked-users')).json(),
+      ).toMatchObject([{ username: sender.username, hasConversation: true }]);
+      expect(await (await other.request.get('/api/messages')).json()).toEqual(
+        [],
+      );
+    } finally {
+      await context.close();
+      const peer = await findUserByUsername(recipient.username);
+      if (peer) {
+        const pair = { $or: [{ userFrom: peer._id }, { userTo: peer._id }] };
+        await withE2eDb(async db => {
+          await db.collection('threads').deleteMany(pair);
+          await db.collection('messages').deleteMany(pair);
+          await db.collection('supportrequests').deleteMany({ user: peer._id });
+        });
+        await removeUserByUsername(recipient.username);
+      }
+    }
+  });
+
   test('one published Experience does not confirm a meeting', async ({
     page,
     request,

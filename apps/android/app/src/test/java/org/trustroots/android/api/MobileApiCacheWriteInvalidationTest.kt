@@ -127,12 +127,15 @@ class MobileApiCacheWriteInvalidationTest {
                 "/api/users/member-one" to "profile",
                 "/api/contacts/member-one" to "profile-detail",
                 "/api/offers/offer-one" to "offer",
+                "/api/messages?page=1&limit=50" to "inbox",
+                "/api/messages/member-one?limit=100&includeHostingReplyStatus=true" to "thread",
             )
             val blockResult = api.setMemberBlocked(session, "member-one", blocked = true)
 
             assertTrue(blockResult.isSuccess)
-            assertTrue(blockSnapshots.filter { it.first in setOf("profile", "profile-detail") }.all { !it.second.exists() })
-            assertTrue(blockSnapshots.filterNot { it.first in setOf("profile", "profile-detail") }.all { it.second.exists() })
+            assertEquals(1L, api.blockRevision.value)
+            assertTrue(blockSnapshots.filter { it.first in setOf("profile", "profile-detail", "thread", "inbox") }.all { !it.second.exists() })
+            assertTrue(blockSnapshots.filterNot { it.first in setOf("profile", "profile-detail", "thread", "inbox") }.all { it.second.exists() })
             assertEquals("PUT", server.takeRequest()?.method)
             assertEquals("PUT", server.takeRequest()?.method)
         }

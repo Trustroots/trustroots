@@ -12,6 +12,24 @@ export function findAwaitingReplyIds(viewerId: Types.ObjectId) {
     .exec();
 }
 
+// A block does not make an otherwise hidden incoming message visible.
+export async function findConversationPeers(
+  viewer: Types.ObjectId,
+  peers: Types.ObjectId[],
+) {
+  if (!peers.length) return new Set<string>();
+  const messages = mongoose.model<MessageRecord>('Message');
+  const [sent, received] = await Promise.all([
+    messages.distinct('userTo', { userFrom: viewer, userTo: { $in: peers } }),
+    messages.distinct('userFrom', {
+      userTo: viewer,
+      userFrom: { $in: peers },
+      shadowHidden: { $ne: true },
+    }),
+  ]);
+  return new Set([...sent, ...received].map(String));
+}
+
 export const memberMessages = {
   export: {
     section: 'messages',

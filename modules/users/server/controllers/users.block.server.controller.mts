@@ -7,6 +7,12 @@ import type {
   UserServerRecord,
 } from '../models/user.server.types.mts';
 
+export type FindConversationPeers = (
+  viewer: Types.ObjectId,
+  peers: Types.ObjectId[],
+) => Promise<Set<string>>;
+type BlockedPeer = Pick<UserServerDocument, '_id' | 'displayName' | 'username'>;
+
 export type RemovePendingContacts = (
   first: Types.ObjectId,
   second: Types.ObjectId,
@@ -24,7 +30,11 @@ interface BlockResponse {
 }
 
 interface BlockController {
-  getBlockedUsers(req: BlockRequest, res: BlockResponse): Promise<unknown>;
+  getBlockedUsers(
+    findConversationPeers: FindConversationPeers,
+    req: BlockRequest,
+    res: BlockResponse,
+  ): Promise<unknown>;
   blockUser(
     removePendingContacts: RemovePendingContacts,
     req: BlockRequest,
@@ -48,21 +58,27 @@ function logCaughtError(error: unknown): void {
 /**
  * Get the list of blocked users by the logged in user
  */
-service.getBlockedUsers = async function (req, res) {
+service.getBlockedUsers = async function (findConversationPeers, req, res) {
   try {
     const user = await User.findById(req.user._id)
-      // Avoid pulling in sensitive fields from Mongoose
-      .select(
-        // Stryker disable next-line StringLiteral: only the populated `blocked` list is sent, whichever user fields are loaded
-        '-password -salt',
-      )
-      .populate({
+      .select('blocked')
+      .populate<{ blocked: BlockedPeer[] }>({
         path: 'blocked',
         select: 'username displayName',
-        // Stryker disable next-line StringLiteral: the schema's `blocked` ref is already 'User'
-        model: 'User',
       });
-    res.send(user!.blocked);
+    const peers = user!.blocked ?? [];
+    const visible = await findConversationPeers(
+      req.user._id,
+      peers.map(peer => peer._id),
+    );
+    res.send(
+      peers.map(({ _id, username, displayName }) => ({
+        _id,
+        username,
+        displayName,
+        hasConversation: visible.has(String(_id)),
+      })),
+    );
   } catch (err) {
     logCaughtError(err);
     return errorService.sendBadRequest(res, err);

@@ -19,7 +19,7 @@ struct MessageInboxView: View {
     @State private var isSearchingThreadContent = false
     @State private var isLoading = true
     @State private var errorMessage: String?
-    @State private var selectedMember: MiniMember?
+    @State private var selectedThread: MessageThread?
     @State private var reloadID = 0
 
     private let api = TrustrootsAPI()
@@ -37,14 +37,25 @@ struct MessageInboxView: View {
                 isSearching: isSearchingThreadContent,
                 error: errorMessage,
                 serverURLString: session.serverURLString,
+                // A previously hosted avatar can reappear before Compose replaces its row.
+                canLoadAvatar: { id in threads.contains { $0.id == id && $0.readOnly != true } },
                 onFilter: { filterText = $0 },
                 onOpen: openConversation,
                 onRetry: { reloadID += 1 },
                 onSearch: openSearch
             )
             .navigationDestination(isPresented: isConversationOpen) {
-                if let selectedMember {
-                    ConversationView(otherMember: selectedMember, session: session)
+                if let selectedThread {
+                    ConversationView(
+                        otherMember: selectedThread.otherMember(excluding: session.member?.username),
+                        session: session,
+                        readOnly: selectedThread.readOnly == true
+                    ) {
+                        // Hide the stale avatar before the inbox refreshes on return.
+                        if let index = threads.firstIndex(where: { $0.id == selectedThread.id }) {
+                            threads[index].readOnly = true
+                        }
+                    }
                 }
             }
             .task(id: loadID) { await loadInbox(loadID: loadID) }
@@ -54,19 +65,18 @@ struct MessageInboxView: View {
 
     private var isConversationOpen: Binding<Bool> {
         Binding(
-            get: { selectedMember != nil },
+            get: { selectedThread != nil },
             set: { isOpen in
-                guard !isOpen, selectedMember != nil else { return }
-                selectedMember = nil
+                guard !isOpen, selectedThread != nil else { return }
+                selectedThread = nil
                 reloadID += 1
             }
         )
     }
 
     private func openConversation(threadID: String) {
-        guard selectedMember == nil,
-              let thread = threads.first(where: { $0.id == threadID }) else { return }
-        selectedMember = thread.otherMember(excluding: session.member?.username)
+        guard selectedThread == nil else { return }
+        selectedThread = threads.first { $0.id == threadID }
     }
 
     private func presentationThread(_ thread: MessageThread) -> MemberInboxThread {
@@ -74,7 +84,7 @@ struct MessageInboxView: View {
         let identity = MemberIdentityText(member: member)
         return MemberInboxThread(
             id: thread.id,
-            memberId: member.id,
+            memberId: thread.readOnly == true ? nil : member.id,
             name: identity.primary,
             handle: identity.secondary,
             excerpt: thread.message.excerpt?.plainText ?? "…",
@@ -184,6 +194,7 @@ private struct ComposeMessageInbox: UIViewControllerRepresentable {
     let isSearching: Bool
     let error: String?
     let serverURLString: String
+    let canLoadAvatar: (String) -> Bool
     let onFilter: (String) -> Void
     let onOpen: (String) -> Void
     let onRetry: () -> Void
@@ -217,7 +228,8 @@ private struct ComposeMessageInbox: UIViewControllerRepresentable {
                     memberID: thread.memberId,
                     name: thread.name,
                     serverURLString: coordinator.serverURLString,
-                    size: 40
+                    size: 40,
+                    canLoad: { canLoadAvatar(thread.id) }
                 )
             }
         )
@@ -248,6 +260,10 @@ struct ConversationView: View {
     let otherMember: MiniMember
     @ObservedObject var session: MemberSessionStore
     @State private var messages: [DirectMessage] = []
+    let onReadOnly: () -> Void
+    @State private var readOnly: Bool
+    @State private var showingReport = false
+    @State private var nextPage: Int?
     @State private var isLoading = false
     @State private var hasLoaded = false
     @State private var loadError: String?
@@ -273,6 +289,25 @@ struct ConversationView: View {
     private let api = TrustrootsAPI()
     private let drafts = PilotMessageDraftStore()
 
+    init(
+        otherMember: MiniMember,
+        session: MemberSessionStore,
+        readOnly: Bool = false,
+        onReadOnly: @escaping () -> Void = {}
+    ) {
+        self.otherMember = otherMember
+        self.session = session
+        self.onReadOnly = onReadOnly
+        _readOnly = State(initialValue: readOnly)
+    }
+
+    private var reportTarget: MiniMember? {
+        guard readOnly, let id = otherMember.id else { return nil }
+        return messages.lazy.compactMap { message in
+            message.userFrom.id == id ? message.userFrom : message.userTo
+        }.first { $0.id == id && $0.username?.isEmpty == false }
+    }
+
     var body: some View {
         let key = draftKey
         ComposeConversation(
@@ -295,7 +330,16 @@ struct ConversationView: View {
             hostingReady: !hostingMode || hostingReady,
             showHostingReplies: hasUnansweredHostingMessage ??
                 HostingReplyPolicy.shouldShow(messages: messages, username: key?.username),
+            readOnly: readOnly,
+            canReport: reportTarget != nil,
+            canLoadEarlier: readOnly && nextPage != nil,
+            onReport: { showingReport = true },
+            onLoadEarlier: {
+                guard let key, let nextPage else { return }
+                Task { await loadConversation(for: key, pageNumber: nextPage) }
+            },
             onEditHosting: {
+                guard !readOnly else { return }
                 hostingMode = true
                 editingHosting = true
             },
@@ -325,7 +369,9 @@ struct ConversationView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                if let username = otherMember.username {
+                if readOnly || !hasLoaded || loadError != nil {
+                    Text(MemberIdentityText(member: otherMember).primary).lineLimit(1)
+                } else if let username = otherMember.username {
                     NavigationLink {
                         MemberProfileView(session: session, username: username)
                     } label: {
@@ -345,6 +391,14 @@ struct ConversationView: View {
             editingHosting = false
             draft = drafts.load(key)
             await loadConversation(for: key)
+        }
+        .onChange(of: readOnly) { _, isReadOnly in
+            if isReadOnly { onReadOnly() }
+        }
+        .sheet(isPresented: $showingReport) {
+            if let target = reportTarget, let username = target.username {
+                ReportMemberView(session: session, username: username, displayName: target.displayName ?? username)
+            }
         }
         .sheet(isPresented: $editingHosting) {
             NavigationStack {
@@ -429,8 +483,8 @@ struct ConversationView: View {
         .frame(maxWidth: 220)
     }
 
-    private func loadConversation(for key: PilotMessageDraftStore.Key) async {
-        guard !isLoading, draftKey == key else { return }
+    private func loadConversation(for key: PilotMessageDraftStore.Key, pageNumber: Int = 1) async {
+        guard !isLoading, draftKey == key, pageNumber == 1 || pageNumber == nextPage else { return }
         isLoading = true
         loadError = nil
         defer {
@@ -439,9 +493,17 @@ struct ConversationView: View {
         }
 
         do {
-            let page = try await api.conversationPage(serverURLString: key.server, memberID: key.recipientID)
+            let page = try await api.conversationPage(serverURLString: key.server, memberID: key.recipientID, page: pageNumber)
             guard !Task.isCancelled, draftKey == key else { return }
-            messages = page.messages
+            if pageNumber == 1 {
+                readOnly = page.readOnly ?? readOnly
+                messages = page.messages
+            } else {
+                let knownIDs = Set(messages.map(\.id))
+                messages.append(contentsOf: page.messages.filter { !knownIDs.contains($0.id) })
+            }
+            nextPage = page.messages.count == TrustrootsAPI.conversationPageSize ? pageNumber + 1 : nil
+            guard !readOnly else { return }
             hasUnansweredHostingMessage = page.hasUnansweredHostingMessage
             try? await api.markMessagesRead(
                 serverURLString: key.server,
@@ -505,7 +567,7 @@ struct ConversationView: View {
 
     private func sendMessage(for key: PilotMessageDraftStore.Key, quickReply: String? = nil) async {
         let withHosting = quickReply == nil && hostingMode
-        guard !withHosting || hostingReady else { return }
+        guard !readOnly, hasLoaded, loadError == nil, !withHosting || hostingReady else { return }
         let content = quickReply ?? draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard draftKey == key, !content.isEmpty, !isSending, !isLoading else { return }
         isSending = true
@@ -531,6 +593,13 @@ struct ConversationView: View {
             }
         } catch {
             guard draftKey == key else { return }
+            if error as? TrustrootsAPIError == .conversationReadOnly {
+                readOnly = true
+                editingHosting = false
+                showingExperienceForm = false
+                resetHosting()
+                return
+            }
             sendError = error.localizedDescription
             if withHosting, error as? TrustrootsAPIError == .hostingDescriptionAcknowledgementRequired {
                 acknowledged = false
@@ -554,6 +623,11 @@ private struct ComposeConversation: UIViewControllerRepresentable {
     let hostingLabel: String
     let hostingReady: Bool
     let showHostingReplies: Bool
+    let readOnly: Bool
+    let canReport: Bool
+    let canLoadEarlier: Bool
+    let onReport: () -> Void
+    let onLoadEarlier: () -> Void
     let onEditHosting: () -> Void
     let onQuickReply: (Bool) -> Void
     let onDraft: (String) -> Void
@@ -581,7 +655,9 @@ private struct ComposeConversation: UIViewControllerRepresentable {
             onShareExperience: { [weak coordinator] in coordinator?.view?.onShareExperience() },
             onEditHosting: { [weak coordinator] in coordinator?.view?.onEditHosting() },
             onAcceptHosting: { [weak coordinator] in coordinator?.view?.onQuickReply(true) },
-            onDeclineHosting: { [weak coordinator] in coordinator?.view?.onQuickReply(false) }
+            onDeclineHosting: { [weak coordinator] in coordinator?.view?.onQuickReply(false) },
+            onReport: { [weak coordinator] in coordinator?.view?.onReport() },
+            onLoadEarlier: { [weak coordinator] in coordinator?.view?.onLoadEarlier() }
         )
     }
 
@@ -602,7 +678,10 @@ private struct ComposeConversation: UIViewControllerRepresentable {
             canShareExperience: canShareExperience,
             hostingLabel: hostingLabel,
             hostingReady: hostingReady,
-            showHostingReplies: showHostingReplies
+            showHostingReplies: showHostingReplies,
+            readOnly: readOnly,
+            canReport: canReport,
+            canLoadEarlier: canLoadEarlier
         )
     }
 }

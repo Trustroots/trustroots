@@ -11,6 +11,13 @@ export async function unblock(username: string): Promise<unknown> {
 }
 
 // List authenticated user's blocked members
-export async function list(): Promise<unknown> {
-  return api.get(`/api/blocked-users`);
+export type BlockedMember = {
+  _id: string;
+  username: string;
+  displayName?: string;
+  hasConversation?: boolean;
+};
+
+export async function list(): Promise<BlockedMember[]> {
+  return api.get<BlockedMember[]>('/api/blocked-users');
 }

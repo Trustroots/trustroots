@@ -114,6 +114,19 @@ describe('Message CRUD tests', function () {
       vi.restoreAllMocks();
     });
 
+    it('queues no push and persists no message after a block', async () => {
+      const { messagePushJobName } =
+        await import('../../server/jobs/message-push.server.job.mts');
+      await User.updateOne({ _id: userToId }, { blocked: [userFromId] });
+      await agent.post('/api/messages').send(message).expect(409);
+      expect(await Message.countDocuments()).toBe(0);
+      expect(
+        await mongoose.connection
+          .collection('agendaJobs')
+          .countDocuments({ name: messagePushJobName }),
+      ).toBe(0);
+    });
+
     it('persists a due-now push job for a saved message and delivers it to the recipient', async function () {
       const { messagePushJobName } =
         await import('../../server/jobs/message-push.server.job.mts');
@@ -306,6 +319,16 @@ describe('Message CRUD tests', function () {
       .get('/api/messages/' + userToId)
       .expect(200);
     expect(unrelatedThread.body).to.be.empty;
+    await User.updateOne(
+      { _id: userToId },
+      { blocked: [userFromId, outsider._id] },
+    );
+    await agent
+      .get('/api/messages/@username2?includeHostingReplyStatus=true')
+      .expect(404);
+    expect(
+      (await agent.get('/api/messages/' + userToId).expect(200)).body,
+    ).toEqual([]);
 
     await agent.post('/api/auth/signin').send(credentials).expect(200);
     const participantThread = await agent
@@ -314,7 +337,7 @@ describe('Message CRUD tests', function () {
     expect(participantThread.body.length).toBe(1);
     expect(participantThread.body[0].content).toBe('Message content');
   });
-  it('should hide all messages from a blocked member', async function () {
+  it('keeps history and reporting available without restoring a blocked conversation to the inbox', async function () {
     await agent.post('/api/auth/signin').send(credentials).expect(200);
     await agent.post('/api/messages').send(message).expect(200);
     userTo.blocked = [userFromId];
@@ -335,10 +358,120 @@ describe('Message CRUD tests', function () {
       .get('/api/messages/' + userFromId + '/met-in-real-life')
       .expect(404)
       .expect({ message: 'Conversation not found.' });
-    expect(threadResponse.body).to.be.empty;
+    expect(threadResponse.body).toHaveLength(1);
+    expect(threadResponse.body[0].content).toContain(message.content);
+    expect(threadResponse.body[0].userFrom.username).toBe(credentials.username);
+    const blockedList = await agent.get('/api/blocked-users').expect(200);
+    expect(blockedList.body[0].hasConversation).toBe(true);
+    await agent
+      .post('/api/messages')
+      .send({ content: 'No reply', userTo: userFromId })
+      .expect(409);
+    const history = await agent
+      .get('/api/messages/' + userFromId + '?includeHostingReplyStatus=true')
+      .expect(200);
+    expect(history.body).toMatchObject({
+      readOnly: true,
+      hasUnansweredHostingMessage: false,
+      hostingRequest: null,
+    });
+    expect(history.body.messages).toHaveLength(1);
     expect(inboxResponse.body).to.be.empty;
     expect(unreadResponse.body.unread).toBe(0);
   });
+  it('preserves a single welcome message, restricts identity and rejects stale sends after a block', async () => {
+    await agent.post('/api/auth/signin').send(credentials).expect(200);
+    await agent.post('/api/messages').send(message).expect(200);
+    await User.updateOne({ _id: userToId }, { blocked: [userFromId] });
+    const read = () =>
+      agent
+        .get('/api/messages/@username2?includeHostingReplyStatus=true')
+        .expect(200);
+    const page = await read();
+    expect(page.body.readOnly).toBe(true);
+    expect(page.body.messages).toHaveLength(1);
+    const identity = {
+      _id: String(userToId),
+      username: userTo.username,
+      displayName: userTo.displayName,
+    };
+    expect(page.body.messages[0].userTo).toEqual(identity);
+    const inbox = await agent.get('/api/messages').expect(200);
+    expect(inbox.body[0].readOnly).toBe(true);
+    expect(inbox.body[0].userTo).toEqual(identity);
+    const sync = await agent.get('/api/messages-sync').expect(200);
+    expect(sync.body.users).toContainEqual(identity);
+    expect(sync.body.messages[String(userToId)][0].read).toBe(true);
+    const recipient = request.agent(app);
+    await recipient
+      .post('/api/auth/signin')
+      .send({
+        username: userTo.username,
+        password: 'password123',
+      })
+      .expect(200);
+    await recipient
+      .post('/api/messages-read')
+      .send({
+        messageIds: [page.body.messages[0]._id],
+      })
+      .expect(200);
+    expect((await read()).body.messages).toEqual(page.body.messages);
+    expect((await Message.findById(page.body.messages[0]._id))?.read).toBe(
+      false,
+    );
+    await agent
+      .post('/api/messages')
+      .send(message)
+      .expect(409)
+      .expect(({ body }) => {
+        expect(body.error).toBe('conversation-read-only');
+      });
+    expect(await Message.countDocuments({})).toBe(1);
+    await User.updateOne({ _id: userFromId }, { blocked: [userToId] });
+    expect((await agent.get('/api/messages').expect(200)).body).toEqual([]);
+    expect((await read()).body.readOnly).toBe(true);
+    await User.updateOne({ _id: userToId }, { blocked: [] });
+    await agent.post('/api/messages').send(message).expect(409);
+    await User.updateOne({ _id: userFromId }, { blocked: [] });
+    const reopened = await agent
+      .get(`/api/messages/${userToId}?includeHostingReplyStatus=true`)
+      .expect(200);
+    expect(reopened.body.readOnly).toBe(false);
+    await agent.post('/api/messages').send(message).expect(200);
+  });
+
+  it('does not disclose a profile or create a conversation from a block alone', async () => {
+    await User.updateOne({ _id: userFromId }, { blocked: [userToId] });
+    await agent.post('/api/auth/signin').send(credentials).expect(200);
+    expect(
+      (await agent.get('/api/blocked-users')).body[0].hasConversation,
+    ).toBe(false);
+    await agent
+      .get('/api/messages/@username2?includeHostingReplyStatus=true')
+      .expect(404);
+    await agent
+      .get('/api/messages/@unknown?includeHostingReplyStatus=true')
+      .expect(404);
+    await agent.post('/api/messages').send(message).expect(409);
+    expect(await Message.countDocuments({})).toBe(0);
+    await new Message({
+      userFrom: userToId,
+      userTo: userFromId,
+      content: 'Hidden',
+      shadowHidden: true,
+    }).save();
+    expect(
+      (await agent.get('/api/blocked-users')).body[0].hasConversation,
+    ).toBe(false);
+    await agent
+      .get('/api/messages/@username2?includeHostingReplyStatus=true')
+      .expect(404);
+    expect(
+      (await agent.get('/api/messages/' + userToId).expect(200)).body,
+    ).toEqual([]);
+  });
+
   it('should be able to send and read own messages when with role "shadowban"', function (done) {
     userFrom.roles = ['user', 'shadowban'];
     userFrom.save().then(

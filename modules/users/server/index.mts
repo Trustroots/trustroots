@@ -1,9 +1,15 @@
 import { defineServerModule } from '../../core/server/server-module.mts';
-import type { RemovePendingContacts } from './controllers/users.block.server.controller.mts';
+import type {
+  RemovePendingContacts,
+  FindConversationPeers,
+} from './controllers/users.block.server.controller.mts';
 import type { UsersRouteServices } from './routes/users.server.routes.mts';
 
 export default defineServerModule<
-  UsersRouteServices & { removePendingContacts: RemovePendingContacts }
+  UsersRouteServices & {
+    removePendingContacts: RemovePendingContacts;
+    findConversationPeers: FindConversationPeers;
+  }
 >({
   directory: import.meta.dirname,
   configure: async app => {
@@ -16,6 +22,7 @@ export default defineServerModule<
     (await import('./routes/users-block.server.routes.mts')).default(
       app,
       services.removePendingContacts,
+      services.findConversationPeers,
     );
     (await import('./routes/users.server.routes.mts')).default(app, services);
   },

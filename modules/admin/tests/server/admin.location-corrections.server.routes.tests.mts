@@ -237,6 +237,23 @@ describe('Welcome team location corrections', () => {
     ]);
   });
 
+  it('does not send a location correction after the recipient blocks the greeter', async () => {
+    await addOffer(member, exact);
+    const {
+      body: [candidate],
+    } = await teamAgent.get('/api/admin/location-corrections').expect(200);
+    await User.updateOne({ _id: member._id }, { blocked: [team._id] });
+    await teamAgent
+      .post('/api/admin/location-corrections/send')
+      .send({
+        userId: candidate.userId,
+        key: candidate.key,
+        content: 'Check the location.',
+      })
+      .expect(409);
+    expect(await Message.countDocuments({})).toBe(0);
+  });
+
   it('sends once from the team member and hides unchanged locations', async () => {
     const offer = await addOffer(member, exact);
     const {

@@ -1,5 +1,8 @@
 import type { Express } from 'express';
-import type { RemovePendingContacts } from '../controllers/users.block.server.controller.mts';
+import type {
+  RemovePendingContacts,
+  FindConversationPeers,
+} from '../controllers/users.block.server.controller.mts';
 import usersPolicy from './../policies/users.server.policy.mts';
 import userBlock from './../controllers/users.block.server.controller.mts';
 
@@ -21,13 +24,14 @@ interface RouteApplication {
 export default function (
   expressApp: Express,
   removePendingContacts: RemovePendingContacts,
+  findConversationPeers: FindConversationPeers,
 ) {
   const app = expressApp as unknown as RouteApplication;
   // Setting up the users profile api
   app
     .route('/api/blocked-users')
     .all(usersPolicy.isAllowed)
-    .get(userBlock.getBlockedUsers);
+    .get(userBlock.getBlockedUsers.bind(null, findConversationPeers));
   app
     .route('/api/blocked-users/:username')
     .all(usersPolicy.isAllowed)

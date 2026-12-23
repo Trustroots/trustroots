@@ -935,7 +935,77 @@ describe('<Thread>', () => {
     expect(
       await screen.findByText("This user isn't a member anymore."),
     ).toBeInTheDocument();
-    expect(api.messages.fetchMessages).not.toHaveBeenCalled();
+    expect(api.messages.fetchMessages).toHaveBeenCalledWith(
+      '@' + otherUser.username,
+    );
+  });
+
+  it.each([true, false])(
+    'opens an outgoing welcome without a profile and allows reporting (mobile %s)',
+    async small => {
+      mockIsExtraSmall = small;
+      api.users.fetch.mockRejectedValueOnce({ response: { status: 404 } });
+      api.messages.fetchMessages.mockResolvedValueOnce({
+        messages: [
+          createMessage(me, {
+            userTo: otherUser,
+            content: 'Welcome to our community',
+          }),
+        ],
+        readOnly: true,
+      });
+      render(<Thread user={me} profileMinimumLength={0} />);
+      expect(await screen.findByText('Welcome to our community')).toBeVisible();
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'This conversation is read-only.',
+      );
+      expect(
+        screen.getByRole('button', { name: 'Report ' + otherUser.username }),
+      ).toBeVisible();
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('monkeybox')).not.toBeInTheDocument();
+      expect(screen.queryByText(/References for/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/blocked/i)).not.toBeInTheDocument();
+      expect(api.messages.fetchMetInRealLife).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([404, 500])(
+    'handles unavailable history after a profile 404 (status %i)',
+    async status => {
+      showThread({ username: otherUser.username });
+      api.users.fetch.mockRejectedValueOnce({ response: { status: 404 } });
+      api.messages.fetchMessages.mockRejectedValueOnce({
+        response: { status },
+      });
+      render(<Thread user={me} profileMinimumLength={0} />);
+      expect(
+        await screen.findByText(
+          status === 404
+            ? "This user isn't a member anymore."
+            : 'Failed to load messages. Please try again.',
+        ),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole('button', { name: /Report/ }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it('switches an open composer to read-only when the server declines a stale send', async () => {
+    api.messages.sendMessage.mockRejectedValueOnce({
+      response: { status: 409, data: { error: 'conversation-read-only' } },
+    });
+    render(<Thread user={me} profileMinimumLength={0} />);
+    fireEvent.change(await screen.findByRole('textbox'), {
+      target: { value: 'Do not deliver' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Send/ }));
+    expect(
+      await screen.findByText(/This conversation is read-only/),
+    ).toBeVisible();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByText('Do not deliver')).not.toBeInTheDocument();
   });
 
   it('shows a load failure when member lookup fails unexpectedly', async () => {
@@ -963,6 +1033,49 @@ describe('<Thread>', () => {
       await screen.findByText('Failed to load messages. Please try again.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
+  });
+
+  it('uses the verified participant in a legacy link and keeps older pages read-only', async () => {
+    showThread({ username: 'old-name', userId: otherUser._id });
+    api.users.fetch.mockRejectedValueOnce({ response: { status: 404 } });
+    api.messages.fetchMessages
+      .mockResolvedValueOnce({
+        readOnly: true,
+        messages: [
+          createMessage(otherUser, {
+            _id: 'latest',
+            content: 'A recent request',
+            hostingDetails: { guests: 1 },
+          }),
+        ],
+        nextParams: { page: 2 },
+      })
+      .mockResolvedValueOnce({
+        readOnly: true,
+        messages: [
+          createMessage(me, {
+            _id: 'earlier',
+            userTo: otherUser,
+            content: 'An earlier message',
+          }),
+        ],
+      });
+    render(<Thread user={me} profileMinimumLength={0} />);
+    const latest = await screen.findByText('A recent request');
+    expect(api.messages.fetchMessages).toHaveBeenCalledWith(otherUser._id);
+    fireEvent.scroll(latest.closest('.thread-messages')!);
+    expect(await screen.findByText('An earlier message')).toBeVisible();
+    expect(api.messages.fetchMessages).toHaveBeenLastCalledWith(otherUser._id, {
+      page: 2,
+    });
+    expect(
+      screen.getByRole('button', { name: 'Report ' + otherUser.username }),
+    ).toBeVisible();
+    expect(screen.queryByTestId('quick-reply')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: new RegExp(otherUser.username) }),
+    ).not.toBeInTheDocument();
   });
 
   it('repairs missing message endpoints for removed users', async () => {
@@ -1035,7 +1148,7 @@ describe('<Thread>', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows blocked banner and disables replies for blocked users', async () => {
+  it('shows the neutral notice and disables replies for a member I blocked', async () => {
     const blockedMe = {
       ...me,
       blocked: [otherUser._id],
@@ -1052,9 +1165,12 @@ describe('<Thread>', () => {
 
     render(<Thread user={blockedMe} profileMinimumLength={0} />);
 
-    const blockedAlert = await screen.findByRole('alert');
+    const blockedAlert = await screen.findByRole('status');
 
-    expect(blockedAlert).toHaveTextContent('You have blocked this member.');
+    expect(blockedAlert).toHaveTextContent('This conversation is read-only.');
+    expect(
+      screen.getByRole('button', { name: 'Report ' + otherUser.username }),
+    ).toBeVisible();
     expect(
       screen.queryByRole('button', { name: 'Send' }),
     ).not.toBeInTheDocument();
@@ -1263,6 +1379,14 @@ describe('<Thread>', () => {
         <Thread user={viewer} profileMinimumLength={0} MemberMap={MemberMap} />,
       );
 
+      if (viewer.blocked?.includes(member._id)) {
+        await screen.findByRole('status');
+        expect(screen.queryByTestId('monkeybox')).not.toBeInTheDocument();
+        expect(
+          screen.queryByText(`Map for ${member._id}`),
+        ).not.toBeInTheDocument();
+        return;
+      }
       const summary = await screen.findByTestId('monkeybox');
       const map = within(summary).queryByText(`Map for ${member._id}`);
       expect(Boolean(map)).toBe(showMap);

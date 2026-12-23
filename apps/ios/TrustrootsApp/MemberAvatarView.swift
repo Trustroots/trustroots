@@ -6,13 +6,15 @@ func makeSharedMemberAvatarController(
     memberID: String?,
     name: String,
     serverURLString: String,
-    size: CGFloat = 44
+    size: CGFloat = 44,
+    canLoad: @escaping () -> Bool = { true }
 ) -> UIViewController {
     let controller = UIHostingController(rootView: MemberAvatarView(
         memberID: memberID,
         displayName: name,
         serverURLString: serverURLString,
-        size: size
+        size: size,
+        canLoad: canLoad
     ).accessibilityHidden(true))
     controller.view.backgroundColor = .clear
     controller.view.isUserInteractionEnabled = false
@@ -24,13 +26,15 @@ struct MemberAvatarView: View {
     let displayName: String
     let serverURLString: String
     var size: CGFloat = 48
+    var canLoad: () -> Bool = { true }
 
     var body: some View {
         MemberAvatarImageView(
             memberID: memberID,
             displayName: displayName,
             serverURLString: serverURLString,
-            fallbackFontSize: size * 0.34
+            fallbackFontSize: size * 0.34,
+            canLoad: canLoad
         )
         .frame(width: size, height: size)
         .background(TrustrootsPalette.paleGreen)
@@ -107,11 +111,12 @@ struct MemberAvatarImageView: View {
     let displayName: String
     let serverURLString: String
     var fallbackFontSize: CGFloat = 32
+    var canLoad: () -> Bool = { true }
     @State private var image: UIImage?
 
     var body: some View {
         Group {
-            if let image {
+            if let image, canLoad() {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFill()
@@ -149,7 +154,7 @@ struct MemberAvatarImageView: View {
     }
 
     private func loadAvatar() async -> UIImage? {
-        guard let memberID else { return nil }
+        guard let memberID, canLoad() else { return nil }
         do {
             let data = try await TrustrootsAPI(session: MemberAvatarSession.shared)
                 .avatar(serverURLString: serverURLString, memberID: memberID)

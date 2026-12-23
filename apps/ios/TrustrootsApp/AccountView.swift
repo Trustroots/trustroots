@@ -22,6 +22,7 @@ struct AccountView: View {
     @State private var confirmation: String?
     @State private var errorMessage: String?
     @State private var showNostranslationSigning = false
+    @State private var showBlockedMembers = false
     @FocusState private var focusedPassword: PasswordField?
 
     private enum PasswordField: Hashable {
@@ -34,6 +35,19 @@ struct AccountView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 ComposeAccountOverviewSection(section: .heading)
+                Button {
+                    showBlockedMembers = true
+                } label: {
+                    HStack {
+                        Label("Blocked members", systemImage: "person.crop.circle.badge.minus")
+                        Spacer()
+                        Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+                    }
+                    .padding(16)
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+                }
+                .tint(TrustrootsPalette.darkGreen)
+                .accessibilityIdentifier("account-blocked-members")
 
                 if isLoading && profile == nil {
                     ProgressView("Loading account…")
@@ -60,6 +74,9 @@ struct AccountView: View {
         }
         .accessibilityIdentifier("account-scroll-view")
         .task { await loadAccount() }
+        .sheet(isPresented: $showBlockedMembers) {
+            BlockedMembersView(session: session)
+        }
         .sheet(isPresented: $showNostranslationSigning) {
             NostranslationSigningSheet(serverURLString: session.serverURLString)
         }
@@ -229,6 +246,75 @@ struct AccountView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+}
+
+private struct BlockedMembersView: View {
+    @ObservedObject var session: MemberSessionStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var members: [MiniMember]?
+    @State private var error: String?
+    @State private var reloadID = 0
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let members {
+                    if members.isEmpty {
+                        Text("You have no blocked members.")
+                    } else {
+                        List(members, id: \.id) { member in
+                            let identity = MemberIdentityText(member: member)
+                            let label = VStack(alignment: .leading) {
+                                Text(identity.primary)
+                                if let handle = identity.secondary {
+                                    Text(handle).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            if member.hasConversation, let memberID = member.id {
+                                NavigationLink {
+                                    ConversationView(otherMember: member, session: session, readOnly: true)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 6) {
+                                        label
+                                        Text("View past messages").foregroundStyle(TrustrootsPalette.darkGreen)
+                                    }
+                                }
+                                .accessibilityIdentifier("view-past-messages-\(memberID)")
+                            } else {
+                                label
+                            }
+                        }
+                    }
+                } else if let error {
+                    VStack {
+                        Text(error)
+                        Button("Try again") { reloadID += 1 }
+                    }
+                } else {
+                    ProgressView("Loading blocked members…")
+                }
+            }
+            .navigationTitle("Blocked members")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+            .task(id: reloadID) {
+                error = nil
+                do {
+                    let result = try await TrustrootsAPI().blockedMembers(serverURLString: session.serverURLString)
+                    guard !Task.isCancelled else { return }
+                    members = result.filter { $0.id != nil }
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    self.error = error.localizedDescription
+                }
+            }
+        }
+        .tint(TrustrootsPalette.darkGreen)
     }
 }
 

@@ -125,6 +125,8 @@ class FixtureHandler(BaseHTTPRequestHandler):
     pending_email = None
     password_attempts = 0
     partner_blocked = False
+    read_only = False
+    blocked_activity = False
 
     def do_GET(self):  # noqa: N802 - BaseHTTPRequestHandler API
         request = urlsplit(self.path)
@@ -135,6 +137,12 @@ class FixtureHandler(BaseHTTPRequestHandler):
         if route.startswith("/api/mobile/v0/"):
             with type(self).session_lock:
                 drop_member_reads = type(self).drop_member_reads
+                if type(self).read_only and route in {
+                    f'/api/mobile/v0/members/{PARTNER["_id"]}/avatar',
+                    f'/api/mobile/v0/profiles/{PARTNER["username"]}',
+                    f'/api/mobile/v0/experiences/with/{PARTNER["_id"]}',
+                }:
+                    type(self).blocked_activity = True
             if drop_member_reads:
                 self.close_connection = True
                 return
@@ -142,7 +150,8 @@ class FixtureHandler(BaseHTTPRequestHandler):
             fixture = type(self)
             with fixture.session_lock:
                 thread_read = fixture.thread_read
-            self._json(200, {"read": thread_read})
+                blocked_activity = fixture.blocked_activity
+            self._json(200, {"read": thread_read, "blockedActivity": blocked_activity})
             return
         if route == "/fixture/reply-state":
             fixture = type(self)
@@ -225,7 +234,10 @@ class FixtureHandler(BaseHTTPRequestHandler):
             fixture = type(self)
             with fixture.session_lock:
                 blocked = fixture.partner_blocked
-            self._json(200, [PARTNER] if blocked else [])
+            self._json(200, [
+                {**PARTNER, "hasConversation": True},
+                {"_id": "member-no-history", "username": "no-history", "hasConversation": False},
+            ] if blocked else [])
         elif route == f'/api/mobile/v0/contacts/{MEMBER["_id"]}':
             contacts = [{
                 "_id": "contact-pilot-one",
@@ -309,7 +321,8 @@ class FixtureHandler(BaseHTTPRequestHandler):
         elif route == "/api/mobile/v0/messages":
             fixture = type(self)
             with fixture.session_lock:
-                empty_inbox = fixture.empty_next_inbox
+                empty_inbox = fixture.empty_next_inbox or fixture.partner_blocked
+                read_only = fixture.read_only
                 fixture.empty_next_inbox = False
                 excerpt = fixture.messages[0]["content"]
                 thread_read = fixture.thread_read
@@ -317,6 +330,7 @@ class FixtureHandler(BaseHTTPRequestHandler):
                 "_id": "thread-pilot-1",
                 "message": {"excerpt": excerpt},
                 "read": thread_read,
+                "readOnly": read_only,
                 "updated": "2026-11-15T10:00:00Z",
                 "userFrom": PARTNER,
                 "userTo": MEMBER,
@@ -333,7 +347,11 @@ class FixtureHandler(BaseHTTPRequestHandler):
                 if parse_qs(request.query).get("markRead") != ["false"]:
                     fixture.thread_read = True
                 messages = list(fixture.messages)
-            self._json(200, messages)
+                read_only = fixture.read_only or fixture.partner_blocked
+            if read_only and parse_qs(request.query).get("includeHostingReplyStatus") == ["true"]:
+                self._json(200, {"messages": messages, "readOnly": True, "hasUnansweredHostingMessage": False})
+            else:
+                self._json(200, messages)
         else:
             self._json(404, {"message": "Fixture route not found."})
 
@@ -365,6 +383,17 @@ class FixtureHandler(BaseHTTPRequestHandler):
         if self.path == "/fixture/empty-next-inbox":
             with fixture.session_lock:
                 fixture.empty_next_inbox = True
+            self._json(200, {"status": "ready"})
+            return
+        if self.path == "/fixture/prepare-read-only":
+            with fixture.session_lock:
+                fixture.read_only = True
+                fixture.partner_blocked = body.get("ownBlock", False)
+                fixture.thread_read = False
+                fixture.messages = [{
+                    "_id": "welcome", "content": "Welcome to Trustroots!",
+                    "userFrom": MEMBER, "userTo": PARTNER,
+                }]
             self._json(200, {"status": "ready"})
             return
         if self.path == "/fixture/prepare-experience":
@@ -405,6 +434,8 @@ class FixtureHandler(BaseHTTPRequestHandler):
                 fixture.pending_email = None
                 fixture.password_attempts = 0
                 fixture.partner_blocked = False
+                fixture.read_only = False
+                fixture.blocked_activity = False
                 session = fixture._rotate_credentials()
             self._json(200, session)
             return
@@ -489,6 +520,8 @@ class FixtureHandler(BaseHTTPRequestHandler):
                 self._json(400, {"message": "Expected fixture message identifiers."})
                 return
             with fixture.session_lock:
+                if fixture.read_only:
+                    fixture.blocked_activity = True
                 if INCOMING_MESSAGE["_id"] in message_ids:
                     fixture.thread_read = True
             self._json(200, {})
@@ -521,6 +554,9 @@ class FixtureHandler(BaseHTTPRequestHandler):
                     status = 201
             self._json(status, result)
         elif self.path == "/api/mobile/v0/messages":
+            if fixture.read_only or fixture.partner_blocked:
+                self._json(409, {"error": "conversation-read-only"})
+                return
             content = body.get("content")
             if body.get("userTo") != PARTNER["_id"] or not isinstance(content, str) or not content.strip():
                 self._json(422, {"message": "The fixture expects a reply to the configured partner."})

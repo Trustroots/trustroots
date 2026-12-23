@@ -13,6 +13,8 @@ interface Reminder {
 interface ReminderMessage {
   [key: string]: unknown;
   id: Types.ObjectId;
+  officialScamWarning?: boolean;
+  notificationCount?: number;
   content: string;
   created: Date;
 }
@@ -27,6 +29,7 @@ interface Notification {
 type MessageEmailFrequency =
   import('../../../core/shared/email-preferences.mts').MessageEmailFrequency;
 interface ReminderUser {
+  blocked?: Types.ObjectId[];
   messageEmailFrequency?: MessageEmailFrequency;
   _id: Types.ObjectId;
   email: string;
@@ -198,7 +201,16 @@ async function sendUnreadMessageReminders(reminder: Reminder): Promise<void> {
           { $sort: { created: -1, _id: -1 } },
           { $limit: 20 },
           { $sort: { created: 1, _id: 1 } },
-          { $project: { _id: 0, content: 1, created: 1, id: '$_id' } },
+          {
+            $project: {
+              _id: 0,
+              content: 1,
+              created: 1,
+              officialScamWarning: 1,
+              notificationCount: 1,
+              id: '$_id',
+            },
+          },
         ],
         as: 'messages',
       },
@@ -256,6 +268,7 @@ async function sendUnreadMessageReminders(reminder: Reminder): Promise<void> {
         'username',
         'roles',
         'messageEmailFrequency',
+        'blocked',
       ].join(' '),
     ).exec();
     users.forEach(function (user) {
@@ -286,7 +299,6 @@ async function sendUnreadMessageReminders(reminder: Reminder): Promise<void> {
       );
     }
 
-    // Suppress reminders related to suspended/shadowbanned profiles.
     // We still increment notificationCount later to avoid retrying forever.
     if (
       userRolesService.hasRestrictedMessagingRole(userFrom) ||
@@ -301,8 +313,22 @@ async function sendUnreadMessageReminders(reminder: Reminder): Promise<void> {
     if (notification.dontSend === true || !notification.messages.length) {
       return;
     }
+    // A warning can share a batch with older personal messages. Never
+    // include those previews or their count in an official safety email.
+    let delivery = notification;
+    if (userTo.blocked?.some(id => id.equals(userFrom._id))) {
+      const warnings = notification.messages.filter(
+        item => item.officialScamWarning && item.notificationCount === 0,
+      );
+      if (!warnings.length) return;
+      delivery = {
+        ...notification,
+        messages: warnings,
+        total: warnings.length,
+      };
+    }
     await new Promise<void>((resolve, reject) => {
-      emailService.sendMessagesUnread(userFrom, userTo, notification, err => {
+      emailService.sendMessagesUnread(userFrom, userTo, delivery, err => {
         // Stryker disable next-line ConditionalExpression: rejecting with an undefined error leaves queueError unset, exactly like resolving
         if (err) reject(err);
         else resolve();

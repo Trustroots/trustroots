@@ -110,8 +110,8 @@ internal fun MessageInboxScreen(
     var nextRouteID by rememberSaveable(initialVisitID) {
         mutableStateOf(initialVisitID + if (initialMemberID == null) 1L else 2L)
     }
-    val pushConversation: (String) -> Unit = { memberID ->
-        backStack.add(MessageConversationVisit(memberID, nextRouteID++))
+    val pushConversation: (String, Boolean) -> Unit = { memberID, readOnly ->
+        backStack.add(MessageConversationVisit(memberID, nextRouteID++, readOnly))
     }
     val pushProfile: (String) -> Unit = { username ->
         backStack.add(MessageProfileVisit(username, nextRouteID++))
@@ -162,6 +162,7 @@ internal fun MessageInboxScreen(
             entry<MessageConversationVisit> { route ->
                 MessageConversationEntryScreen(
                     memberID = route.memberID,
+                    historyOnly = route.historyOnly,
                     api = api,
                     session = session,
                     onSessionInvalidated = onSessionInvalidated,
@@ -204,7 +205,7 @@ private fun InboxContent(
     contentPadding: PaddingValues,
     listState: LazyListState,
     scrollBehavior: TopAppBarScrollBehavior,
-    onOpenConversation: (String) -> Unit,
+    onOpenConversation: (String, Boolean) -> Unit,
     onOpenProfile: (String) -> Unit,
     enableMessageAlerts: (Activity, MemberSession, (MessageAlertStatusMetadata) -> Unit) -> Unit,
     isMessageAlertsEnabled: (Context, String) -> Boolean,
@@ -327,7 +328,7 @@ private fun InboxContent(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clickable { thread.otherMember.id?.let(onOpenConversation) }
+                        .clickable { thread.otherMember.id?.let { onOpenConversation(it, thread.readOnly) } }
                         .testTag("message-thread-${thread.id}")
                         .padding(horizontal = 20.dp)
                         .padding(vertical = 8.dp)
@@ -342,7 +343,7 @@ private fun InboxContent(
                         MemberIdentity(
                             api = api,
                             session = session,
-                            member = thread.otherMember,
+                            member = if (thread.readOnly) thread.otherMember.copy(id = null) else thread.otherMember,
                             nameFontWeight = if (thread.read) FontWeight.Normal else FontWeight.Bold,
                         )
                         Column(Modifier.padding(start = 58.dp)) {
@@ -364,7 +365,7 @@ private fun InboxContent(
                             }
                         }
                     }
-                    thread.otherMember.username?.let { username ->
+                    thread.otherMember.username?.takeUnless { thread.readOnly }?.let { username ->
                         OutlinedButton(onClick = { onOpenProfile(username) }) {
                             Text(stringResource(R.string.screen_profile))
                         }

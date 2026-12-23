@@ -27,9 +27,17 @@ function getHostingData(content: string): { 'data-hosting'?: 'yes' | 'no' } {
   };
 }
 
-type ThreadMessageProps = { message: Message; user: MessageUser };
+type ThreadMessageProps = {
+  message: Message;
+  user: MessageUser;
+  readOnly?: boolean;
+};
 
-export default function ThreadMessage({ message, user }: ThreadMessageProps) {
+export default function ThreadMessage({
+  message,
+  user,
+  readOnly,
+}: ThreadMessageProps) {
   const { t } = useTranslation('messages');
 
   const sender = message.userFrom ?? { _id: '' };
@@ -48,7 +56,8 @@ export default function ThreadMessage({ message, user }: ThreadMessageProps) {
             <MemberIdentity
               user={sender.username ? sender : {}}
               size={32}
-              profileLink
+              profileLink={!readOnly}
+              renderAvatar={readOnly ? () => null : undefined}
             />
           )}
           <span aria-hidden="true">·</span>

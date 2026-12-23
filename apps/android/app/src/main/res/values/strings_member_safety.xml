@@ -21,4 +21,12 @@
     <string name="profile_report_sent">Report sent</string>
     <string name="profile_report_thanks">Thank you. The Trustroots support team will review your report.</string>
     <string name="profile_safety_done">Done</string>
+    <string name="report_support_access">This goes to Trustroots support. Reporting lets support read your entire conversation, all experiences between you, including unpublished feedback, and identical messages this member sent to three or more people in the last 30 days. This access continues after the report is resolved.</string>
+    <string name="conversation_read_only">This conversation is read-only. You can still view past messages and report a concern.</string>
+    <string name="conversation_report">Report</string>
+    <string name="conversation_older">Load older messages</string>
+    <string name="account_blocked_members">Blocked members</string>
+    <string name="account_blocked_members_empty">You haven’t blocked anyone.</string>
+    <string name="account_blocked_members_failed">Could not load blocked members.</string>
+    <string name="account_view_messages">View past messages</string>
 </resources>

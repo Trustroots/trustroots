@@ -23,6 +23,8 @@ import statService from '../../../stats/server/services/stats.server.service.mts
 import paginationService from '../../../core/server/services/pagination.server.service.mts';
 import userMiniService, {
   visibleMeetingMemberIds,
+  hasMessagingBlock,
+  membersBlockingViewer,
 } from '../../../users/server/services/user-mini.server.service.mts';
 import {
   setMetInRealLife,
@@ -169,7 +171,7 @@ interface ControllerRequest {
   messages?: object[];
   hostingStatus?: Pick<
     MessageConversationPage,
-    'hasUnansweredHostingMessage' | 'hostingRequest'
+    'hasUnansweredHostingMessage' | 'hostingRequest' | 'readOnly'
   >;
   method?: string;
   params?: Record<string, string | string[] | undefined>;
@@ -209,7 +211,7 @@ type MessageResponseBody =
       messages:
         | Partial<Record<string, Array<Pick<MessageEndpointRecord, 'content'>>>>
         | Array<Pick<MessageEndpointRecord, 'content'>>;
-      users: HydratedDocument<PopulatedMessageUser>[];
+      users: PopulatedMessageUser[];
     }
   | { unread: number }
   | { content: string }
@@ -279,6 +281,11 @@ const User = mongoose.model<MessageUser>(
   'User',
 ) as unknown as UserEndpointModel;
 const Offer = mongoose.model<OfferServerRecord>('Offer');
+function historyIdentity<Id>(member: MessageMember<Id>) {
+  const { _id, username, displayName } = member;
+  return { _id, username, displayName };
+}
+
 function blockedUserIds(user: MessageUser): string[] {
   return (user.blocked || []).map(blockedUser => blockedUser.toString());
 }
@@ -350,22 +357,11 @@ function sanitizeMessages<Message extends { content: string }>(
 }
 service.sanitizeMessages = sanitizeMessages;
 
-/**
- * Fill `userFrom` or `userTo` with deleted user's ID
- *
- * If user is deleted, the object from `User` collection is gone.
- * `Thread.paginate()` attempts to populate it but failing to do so,
- * leaves `userFrom` or `userTo` as `null` instead of just keeping
- * the original document `_id` which would still be useful at the frontend.
- * Until we refactor our code not to use `mongoose-paginate`, this helper
- * will backfill the IDs. Cumbersome and not optimal, but there are not that
- * many deleted profiles that this would be a significant issue.
- *
- * @param {Object} Thread
- * @return {Object} Thread with possibly mutated `thread.userFrom` / `thread.userTo`
- */
-function fillDeletedProfiles(
+// Backfill deleted IDs lost during population, then restrict each hidden
+// peer to the identity required for history and reporting.
+function prepareInboxParticipants(
   threads: ClientThreadSummary[],
+  viewerId: Types.ObjectId,
   callback: (error?: Error | null, result?: ClientThreadSummary[]) => void,
 ): void {
   async function fill(): Promise<ClientThreadSummary[]> {
@@ -378,6 +374,23 @@ function fillDeletedProfiles(
         if (stored) thread[field] = { _id: stored[field] as Types.ObjectId };
       } catch {
         // A failed lookup leaves this summary unchanged, as before.
+      }
+    }
+    const participants = threads.map(thread => {
+      const field =
+        String(thread.userFrom?._id) === String(viewerId)
+          ? ('userTo' as const)
+          : ('userFrom' as const);
+      return { thread, field, peer: thread[field] };
+    });
+    const blocked = await membersBlockingViewer(
+      viewerId,
+      participants.flatMap(({ peer }) => (peer ? [String(peer._id)] : [])),
+    );
+    for (const { thread, field, peer } of participants) {
+      if (peer && blocked.has(String(peer._id))) {
+        thread[field] = historyIdentity(peer);
+        thread.readOnly = true;
       }
     }
     return threads;
@@ -493,7 +506,8 @@ service.inbox = function (req, res) {
           // Until we refactor our code not to use `mongoose-paginate`, this helper
           // will backfill the IDs. Cumbersome and not optimal, but there are not that
           // many deleted profiles that this would be a significant issue.
-          fillDeletedProfiles(threads!, function (err, threads) {
+          prepareInboxParticipants(threads!, user._id, function (err, threads) {
+            if (err) return errorService.sendBadRequest(res, err);
             res.json(threads!);
           });
         });
@@ -591,7 +605,8 @@ service.hostingContext = async function (req, res) {
             roles: { $nin: ['suspended', 'shadowban'] },
           }),
     }).exec();
-    if (!receiver) return errorService.sendNotFound(res);
+    if (!receiver || (await hasMessagingBlock(user._id, userTo)))
+      return errorService.sendNotFound(res);
     return res.json(await hostingContextFor(user, userTo));
   } catch (error) {
     return errorService.sendBadRequest(res, error);
@@ -702,6 +717,13 @@ service.send = async function (req, res) {
       return res
         .status(404)
         .send({ message: 'Member you are writing to does not exist.' });
+    if (await hasMessagingBlock(user._id, String(body.userTo))) {
+      return res.status(409).send({
+        error: 'conversation-read-only',
+        message:
+          'This conversation is read-only. You can still view past messages and report a concern.',
+      });
+    }
     const existingThread = await Thread.findOne({
       $or: [
         { userTo: user._id, userFrom: String(body.userTo) },
@@ -858,23 +880,22 @@ service.thread = function (req, res) {
   );
 };
 
+// History remains available to both participants. Other relationship actions
+// keep the existing exclusion, including hosting and meeting controls.
+function historyQuery(user: MessageUser, otherUserId: string | Types.ObjectId) {
+  return {
+    $or: [
+      { userFrom: user._id, userTo: otherUserId },
+      { userFrom: otherUserId, userTo: user._id, shadowHidden: { $ne: true } },
+    ],
+  };
+}
+
 function conversationQuery(
   user: MessageUser,
   otherUserId: string | Types.ObjectId,
 ) {
-  return excludeBlockedUsers(
-    {
-      $or: [
-        { userFrom: user._id, userTo: otherUserId },
-        {
-          userFrom: otherUserId,
-          userTo: user._id,
-          shadowHidden: { $ne: true },
-        },
-      ],
-    },
-    user,
-  );
+  return excludeBlockedUsers(historyQuery(user, otherUserId), user);
 }
 
 // A decline clears the request. Acceptance and ordinary messages preserve its dates.
@@ -968,7 +989,7 @@ service.metInRealLife = async function (req, res) {
 /**
  * Thread middleware
  */
-service.threadByUser = function (
+service.threadByUser = async function (
   req,
   res,
   next,
@@ -980,23 +1001,45 @@ service.threadByUser = function (
     return errorService.sendForbidden(res);
   }
 
-  // Not user id or its not a valid ObjectId
-  if (!userId || !mongoose.Types.ObjectId.isValid(userId)) {
-    return errorService.sendInvalidId(res);
+  // Some web inbox links contain only a username. Resolve it solely for
+  // this participant's blocked history, never as a public profile lookup.
+  if (!userId) return errorService.sendInvalidId(res);
+  const byUsername = userId.startsWith('@');
+  let readOnly: boolean;
+  try {
+    if (byUsername) {
+      const peer = await User.findOne({
+        username: userId.slice(1).toLowerCase(),
+      })
+        .select('_id')
+        .exec();
+      if (!peer) return errorService.sendNotFound(res);
+      userId = String(peer._id);
+    }
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return errorService.sendInvalidId(res);
+    }
+    readOnly = await hasMessagingBlock(user._id, userId);
+    if (byUsername && !readOnly) return errorService.sendNotFound(res);
+  } catch (error) {
+    return errorService.sendBadRequest(res, error);
   }
-
-  // TODO do we want to allow to see the messages from suspended or banned users
-  // in order to make them "read"?
-
+  const peerId = userId;
   const query = req.query!;
   Message.paginate(
-    conversationQuery(user, userId),
+    historyQuery(user, peerId),
     {
       page: query.page || 1,
       limit: query.limit || 20,
       sort: { created: -1, _id: -1 },
       select: messageFields,
-      populate: userMiniService.miniUserPopulate('userFrom userTo'),
+      populate: readOnly
+        ? {
+            path: 'userFrom userTo',
+            model: 'User',
+            select: 'username displayName',
+          }
+        : userMiniService.miniUserPopulate('userFrom userTo'),
     },
     async function (err, data) {
       if (err) {
@@ -1010,6 +1053,15 @@ service.threadByUser = function (
         );
       }
 
+      if (byUsername && !data.docs.length)
+        return errorService.sendNotFound(res);
+      if (readOnly) {
+        // Only the recipient sees their unread state. Never expose a read
+        // receipt to the other participant as a side effect of this view.
+        for (const message of data.docs) {
+          if (message.userFrom?._id.equals(user._id)) message.read = true;
+        }
+      }
       const continueWithMessages = () => {
         if (data.docs!.length > 0) {
           paginationService.setLinkHeader(
@@ -1020,12 +1072,21 @@ service.threadByUser = function (
         }
         req.messages = data.docs!;
         if (query.includeHostingReplyStatus !== 'true') return next();
+        if (readOnly) {
+          req.hostingStatus = {
+            ...(data.docs!.length ? { readOnly: true } : {}),
+            hasUnansweredHostingMessage: false,
+            hostingRequest: null,
+          };
+          return next();
+        }
         return Promise.all([
-          hasUnansweredHostingMessage(user, userId),
-          latestHostingRequest(user, userId),
+          hasUnansweredHostingMessage(user, peerId),
+          latestHostingRequest(user, peerId),
         ]).then(
           ([unanswered, hostingRequest]) => {
             req.hostingStatus = {
+              ...(data.docs!.length ? { readOnly: false } : {}),
               hasUnansweredHostingMessage: unanswered,
               hostingRequest,
             };
@@ -1045,10 +1106,13 @@ service.threadByUser = function (
       }
       try {
         await Promise.all([
-          Message.updateMany(
-            { _id: { $in: receivedIds }, userTo: user._id },
-            { $set: { read: true } },
-          ),
+          // Only the inbox flag is private. A message receipt can also
+          // reach the sender through a data export or after unblocking.
+          !readOnly &&
+            Message.updateMany(
+              { _id: { $in: receivedIds }, userTo: user._id },
+              { $set: { read: true } },
+            ),
           Thread.updateMany(
             { userTo: user._id, message: { $in: receivedIds } },
             { $set: { read: true } },
@@ -1087,8 +1151,16 @@ service.markRead = async function (req, res) {
   for (const id of messageIds) validatedMessageIds.push(String(id));
   // Mark messages read
   try {
+    const addressed = prepareMarkReadSelector(validatedMessageIds, user.id);
+    // Older clients can acknowledge several conversations at once. Keep
+    // blocked receipts private while still clearing the viewer's own badge.
+    const senders = await Message.distinct('userFrom', addressed);
+    const hidden = await membersBlockingViewer(user._id, senders.map(String));
     await Message.updateMany(
-      prepareMarkReadSelector(validatedMessageIds, user.id),
+      {
+        ...addressed,
+        userFrom: { $nin: [...blockedUserIds(user), ...hidden] },
+      },
       { read: true },
     );
     await Thread.updateMany(
@@ -1189,7 +1261,7 @@ service.sync = async function (req, res) {
   // Root object to be sent out from this API endpoint
   async function collect(): Promise<{
     messages: Partial<Record<string, MessageEndpointDocument[]>>;
-    users: HydratedDocument<PopulatedMessageUser>[];
+    users: PopulatedMessageUser[];
   }> {
     let messages = await Message.find(messageQuery)
       .sort({ created: -1 })
@@ -1218,7 +1290,16 @@ service.sync = async function (req, res) {
     const users = await User.find({ _id: { $in: userIds } })
       .select(userMiniService.userMiniProfileFields)
       .exec();
-    return { messages: Object.fromEntries(groupedMessages), users };
+    const hidden = await membersBlockingViewer(user!._id, userIds);
+    for (const row of messages) {
+      if (hidden.has(String(row.userTo))) row.read = true;
+    }
+    return {
+      messages: Object.fromEntries(groupedMessages),
+      users: users.map(peer =>
+        hidden.has(String(peer._id)) ? historyIdentity(peer) : peer,
+      ),
+    };
   }
   try {
     return res.json(await collect());

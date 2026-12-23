@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { hasMessagingBlock } from '../../../users/server/services/user-mini.server.service.mts';
 import mongoose, { type QueryFilter, type Types } from 'mongoose';
 import config from '../../../../config/config.mts';
 import textService from '../../../core/server/services/text.server.service.mts';
@@ -383,6 +384,9 @@ export async function send(
   }
 
   try {
+    if (await hasMessagingBlock(sender._id, String(userId))) {
+      return res.status(409).send({ message: 'Messaging is unavailable.' });
+    }
     const candidates = await findCandidates(sender._id);
     const candidate = candidates.find(
       item => item.userId === userId && item.key === key,

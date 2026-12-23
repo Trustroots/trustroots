@@ -57,10 +57,13 @@ class MemberConversationState {
         hostingLabel: String,
         hostingReady: Boolean,
         showHostingReplies: Boolean,
+        readOnly: Boolean,
+        canReport: Boolean,
+        canLoadEarlier: Boolean,
     ) {
         content = MemberConversationContent(
             messages, draft, isLoading, isSending, loadError, sendError, experience, canShareExperience,
-            hostingLabel, hostingReady, showHostingReplies,
+            hostingLabel, hostingReady, showHostingReplies, readOnly, canReport, canLoadEarlier,
         )
     }
 
@@ -81,6 +84,9 @@ internal data class MemberConversationContent(
     val hostingLabel: String = "Add hosting details",
     val hostingReady: Boolean = true,
     val showHostingReplies: Boolean = false,
+    val readOnly: Boolean = false,
+    val canReport: Boolean = false,
+    val canLoadEarlier: Boolean = false,
 )
 
 @Composable
@@ -93,6 +99,8 @@ internal fun MemberConversation(
     onEditHosting: () -> Unit,
     onAcceptHosting: () -> Unit,
     onDeclineHosting: () -> Unit,
+    onReport: () -> Unit,
+    onLoadEarlier: () -> Unit,
 ) {
     val content = state.content
     val list = rememberLazyListState()
@@ -113,6 +121,16 @@ internal fun MemberConversation(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(content.messages, key = { it.id }) { ConversationBubble(it) }
+                    if (content.canLoadEarlier) {
+                        item {
+                            content.loadError?.let { PilotError(it) }
+                            PilotButton(
+                                if (content.isLoading) "Loading…" else "Load earlier messages",
+                                enabled = !content.isLoading,
+                                onClick = onLoadEarlier,
+                            )
+                        }
+                    }
                 }
             } else {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -131,7 +149,13 @@ internal fun MemberConversation(
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        ) controls@{
+            if (content.readOnly) {
+                PilotText("This conversation is read-only. You can still view past messages and report a concern.")
+                if (content.canReport) PilotButton("Report", onClick = onReport)
+                return@controls
+            }
+            if (content.isLoading || content.loadError != null) return@controls
             content.experience?.let {
                 if (content.canShareExperience) {
                     PilotButton(it, onClick = onShareExperience)
