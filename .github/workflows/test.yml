@@ -93,9 +93,10 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Docker Buildx
         uses: ./.github/actions/setup-buildx
       - name: Set image tags
@@ -140,6 +141,8 @@ jobs:
       image-ref: ${{ steps.image.outputs.image-ref }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Set up Docker Buildx
         uses: ./.github/actions/setup-buildx
       - name: Set image reference
