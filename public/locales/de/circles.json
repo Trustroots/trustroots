@@ -15,5 +15,18 @@
     "Leave circle": "Kreis verlassen",
     "Joining circles helps you find likeminded Trustroots members.": "Tritt Kreisen bei, um gleichgesinnte Trustroots-Mitglieder zu finden.",
     "Join Trustroots to find members behind circles.": "Tritt Trustroots bei, um Mitglieder in den Kreisen zu finden.",
-    "Discover circles": "Kreise entdecken"
+    "Discover circles": "Kreise entdecken",
+    "Description": "Beschreibung",
+    "Description preview": "Vorschau der Beschreibung",
+    "Circle name": "Kreisname",
+    "Edit circle": "Kreis bearbeiten",
+    "Save circle": "Kreis speichern",
+    "Circle organisers": "Organisatoren des Kreises",
+    "Filter circles": "Kreise filtern",
+    "Loading circles…": "Kreise werden geladen …",
+    "Join circle": "Kreis beitreten",
+    "Join {{label}}": "{{label}} beitreten",
+    "Save reason": "Grund speichern",
+    "More circles": "Weitere Kreise",
+    "New circles": "Neue Kreise"
 }
