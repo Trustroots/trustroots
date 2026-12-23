@@ -392,6 +392,8 @@ describe('Message CRUD tests', function () {
     await agent.get('/api/messages-hosting?userTo=' + userToId).expect(404);
     expect(page.body.readOnly).toBe(true);
     expect(page.body.messages).toHaveLength(1);
+    // Outgoing read status must stay constant even before the recipient opens it.
+    expect(page.body.messages[0].read).toBe(true);
     const identity = {
       _id: String(userToId),
       username: userTo.username,
