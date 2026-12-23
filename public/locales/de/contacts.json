@@ -1,5 +1,4 @@
 {
-    "(additional {{amount}} pending)": "",
     "Cancel": "Abbrechen",
     "Confirm Request": "Anfrage bestätigen",
     "Connected since {{created, LL}}": "Verbunden seit {{created, LL}}",
@@ -42,5 +41,7 @@
     "(additional {{count}} pending)_other": "(weitere {{count}} offen)",
     "Wait a moment…": "Warte einen Moment…",
     "Connected since {{date, LL}}": "Verbunden seit {{date, LL}}",
-    "Requested {{date, LL}}": "Angefragt {{date, LL}}"
+    "Requested {{date, LL}}": "Angefragt {{date, LL}}",
+    "Show all {{count}} contacts_one": "{{count}} Kontakt anzeigen",
+    "Show all {{count}} contacts_other": "Alle {{count}} Kontakte anzeigen"
 }
