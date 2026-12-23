@@ -195,16 +195,25 @@ test.describe('seeded message flows', () => {
     ]);
     const recipient = createUser();
     const context = await createIsolatedContext(browser, baseURL);
-    const sender = SEEDED_MEMBERS[0];
+    // The parallel API tests temporarily throttle the shared seeded sender.
+    const sender = createUser({ firstName: 'Robin', lastName: 'Traveller' });
     const greeting = 'Welcome to the neighbourhood!';
     const notice =
       'This conversation is read-only. You can still view past messages and report a concern.';
     try {
+      await registerViaApi(page.request, sender);
       const { _id } = await registerViaApi(context.request, recipient);
-      await updateUserByUsername(recipient.username, {
-        $set: { public: true },
-        $unset: { emailTemporary: 1, emailToken: 1 },
-      });
+      for (const member of [sender, recipient]) {
+        await updateUserByUsername(member.username, {
+          $set: {
+            public: true,
+            description:
+              'I enjoy travelling by train and meeting other members. When I am home I can show visitors around the neighbourhood and share my favourite walks.',
+          },
+          $unset: { emailTemporary: 1, emailToken: 1 },
+        });
+      }
+      await signInViaApi(page, page.request, sender);
       const other = await context.newPage();
       await signInViaApi(other, context.request, recipient);
       expect(
@@ -215,6 +224,7 @@ test.describe('seeded message flows', () => {
         ).ok(),
       ).toBe(true);
       await page.goto(`/messages/${recipient.username}`);
+      await expect(page.getByText(greeting)).toBeVisible();
       await expect(page.locator('#message-reply-content')).toBeVisible();
       expect(
         (
@@ -226,7 +236,13 @@ test.describe('seeded message flows', () => {
       await page
         .locator('#message-reply-content')
         .fill('This should not arrive');
+      const rejectedReply = page.waitForResponse(
+        response =>
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname === '/api/messages',
+      );
       await page.locator('#messageReplySubmit').click();
+      expect((await rejectedReply).status()).toBe(409);
       await expect(page.getByText(notice)).toBeVisible();
       await page.goto('/messages');
       await page
@@ -324,6 +340,7 @@ test.describe('seeded message flows', () => {
       );
     } finally {
       await context.close();
+      await removeUserByUsername(sender.username);
       const peer = await findUserByUsername(recipient.username);
       if (peer) {
         const pair = { $or: [{ userFrom: peer._id }, { userTo: peer._id }] };
