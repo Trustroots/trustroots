@@ -208,6 +208,8 @@ export default function Thread({
     [user],
   );
 
+  // Both send controls depend on this check. A new block in another tab
+  // is handled by the server's read-only response when submitting.
   const showReply =
     !isBlocked && (messages.length > 0 || !hasEmptyProfile) && !removed;
   const latestOutgoingTime = messages
@@ -432,7 +434,6 @@ export default function Thread({
     hostingDetails?: HostingDetails,
     hostingDescriptionAcknowledged?: boolean,
   ) {
-    if (isBlocked) return false;
     const userToId = (otherUser as MessageUser)._id;
     const messageRequest = hostingDetails
       ? api.messages.sendMessage(

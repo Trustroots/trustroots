@@ -970,6 +970,25 @@ describe('<Thread>', () => {
     },
   );
 
+  it('does not use a stale username for reporting when read-only history lacks a peer identity', async () => {
+    showThread({ username: 'old-name', userId: otherUser._id });
+    api.users.fetch.mockRejectedValueOnce({ response: { status: 404 } });
+    api.messages.fetchMessages.mockResolvedValueOnce({
+      readOnly: true,
+      messages: [createMessage(me, { userTo: { _id: otherUser._id } })],
+    });
+
+    render(<Thread user={me} profileMinimumLength={0} />);
+
+    expect(
+      await screen.findByText("This user isn't a member anymore."),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /Report/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
   it.each([404, 500])(
     'handles unavailable history after a profile 404 (status %i)',
     async status => {
@@ -1159,8 +1178,10 @@ describe('<Thread>', () => {
         {
           ...createMessage(otherUser),
           _id: 'blocked-msg',
+          hostingDetails: { guests: 1 },
         },
       ],
+      hasUnansweredHostingMessage: true,
     });
 
     render(<Thread user={blockedMe} profileMinimumLength={0} />);
@@ -1175,6 +1196,8 @@ describe('<Thread>', () => {
       screen.queryByRole('button', { name: 'Send' }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('quick-reply')).not.toBeInTheDocument();
+    expect(api.messages.sendMessage).not.toHaveBeenCalled();
   });
 
   it('shows a loading indicator while fetching the next page of older messages', async () => {
