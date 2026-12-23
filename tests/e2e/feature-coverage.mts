@@ -653,7 +653,7 @@ const features = [
     area: AREA.publicCore,
     status: STATUS.active,
     description:
-      'Android visitors can open the signed preview download from the shared header.',
+      'Android visitors can download the preview and old app users can find switching instructions.',
     roles: ['visitor', 'member'],
     references: {
       clientRoutes: [
@@ -667,6 +667,7 @@ const features = [
       'An Android guest can open the preview download in the same tab.',
       'An Android member sees the link below navigation and above the inbox controls.',
       'Other platforms do not see the preview link.',
+      'The old Android app keeps the warning visible and offers switching instructions.',
     ],
     relatedSpecs: [
       spec(
@@ -680,6 +681,10 @@ const features = [
       spec(
         'features/public-core/android-apk-header.spec.ts',
         'header omits the APK link',
+      ),
+      spec(
+        'features/public-core/legacy-android-upgrade.spec.ts',
+        'keeps the unsupported app warning visible after closing the instructions',
       ),
     ],
   },

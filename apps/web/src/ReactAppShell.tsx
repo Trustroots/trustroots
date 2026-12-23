@@ -12,6 +12,7 @@ import { useAuth } from '@trustroots/core/auth';
 import { useSettings } from '@trustroots/core/app-context';
 import ReactFooter from './ReactFooter';
 import LegacyAndroidUpgradeNotice from './components/LegacyAndroidUpgradeNotice';
+import { useLegacyAndroidApp } from './use-legacy-android-app';
 import { matchAppRoute } from './route-options';
 import { getClientNavigationTarget } from './shell-helpers';
 
@@ -19,6 +20,7 @@ export default function ReactAppShell() {
   const { build } = useSettings();
   const { user } = useAuth();
   const router = useRouter();
+  const legacyAndroid = useLegacyAndroidApp();
   const currentPath = useLocation({ select: location => location.pathname });
   const route = useMatches({
     select: matches => matches[matches.length - 1]?.staticData,
@@ -56,7 +58,11 @@ export default function ReactAppShell() {
     <>
       <div id="tr-wrap">
         {!route?.headerHidden && (
-          <AppHeader currentPath={currentPath} user={user} />
+          <AppHeader
+            currentPath={currentPath}
+            user={user}
+            legacyAndroid={legacyAndroid}
+          />
         )}
         {/* Keep clipping and contain margins without making this article
             the scroll container for sticky navigation. */}
@@ -66,7 +72,9 @@ export default function ReactAppShell() {
           role="main"
           tabIndex={-1}
         >
-          <LegacyAndroidUpgradeNotice />
+          {route?.headerHidden && legacyAndroid && (
+            <LegacyAndroidUpgradeNotice />
+          )}
           {redirectToNotFound ? <NotFoundPage /> : <Outlet />}
         </article>
       </div>

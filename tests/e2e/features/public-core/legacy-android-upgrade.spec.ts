@@ -1,17 +1,42 @@
 /* global window, document, MessageEvent */
-import { expect, test } from '../../support/fixtures.mts';
+import {
+  annotateFeature,
+  captureSection,
+  expect,
+  test,
+} from '../../support/fixtures.mts';
 
-test('offers the signed APK only inside the old Android app and remembers dismissal', async ({
+test('keeps the unsupported app warning visible after closing the instructions', async ({
   page,
-}) => {
-  await page.setViewportSize({ width: 390, height: 640 });
+}, testInfo) => {
+  annotateFeature(testInfo, 'public.android-preview', [
+    'The old Android app keeps the warning visible and offers switching instructions.',
+  ]);
+  await page.setViewportSize({ width: 360, height: 640 });
   const notice = page.getByRole('note').filter({
-    hasText: 'Switch to the new Trustroots app for Android',
+    hasText: 'This app is no longer supported.',
+  });
+  const dialog = page.getByRole('dialog', {
+    name: 'Switch to the new Trustroots app for Android',
+  });
+  const header = page.locator('#tr-header');
+  const download = header.getByRole('link', {
+    name: 'Download Android preview (APK)',
+  });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgentData', {
+      value: { platform: 'Android' },
+    });
   });
   await page.goto('/?app');
+  await expect(download).toBeVisible();
   await expect(notice).toHaveCount(0);
 
   await page.addInitScript(() => {
+    window.localStorage.setItem(
+      'trustroots:legacy-android-upgrade-dismissed',
+      'true',
+    );
     // The archived Expo APK sends this message on the Android WebView document.
     const messages: string[] = [];
     Object.assign(window, {
@@ -28,11 +53,20 @@ test('offers the signed APK only inside the old Android app and remembers dismis
     }, 1500);
   });
   await page.reload();
-  await expect(notice).toBeVisible();
-  await expect(notice).toContainText(
-    'sign in with your existing Trustroots account',
+  await expect(header.getByRole('note')).toBeInViewport({ ratio: 1 });
+  await expect(download).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  await captureSection(notice, 'legacy-android-warning');
+
+  const instructions = notice.getByRole('button', { name: 'How to switch' });
+  await instructions.click();
+  await expect(dialog).toContainText('Open the other Trustroots icon');
+  await expect(dialog).toContainText('Downloads. Tap Install, then Open.');
+  await expect(dialog).toContainText(
+    'Sign in to the new app with your existing Trustroots account. Then uninstall this old app.',
   );
-  await notice.getByRole('link', { name: 'Download for Android' }).click();
+  await captureSection(dialog, 'legacy-android-instructions');
+  await dialog.getByRole('link', { name: 'Download for Android' }).click();
   expect(
     await page.evaluate(() => Reflect.get(window, 'legacyAppMessages')),
   ).toEqual([
@@ -42,11 +76,20 @@ test('offers the signed APK only inside the old Android app and remembers dismis
     }),
   ]);
 
-  await notice.getByRole('button', { name: 'Dismiss' }).click();
-  await expect(notice).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(notice).toBeVisible();
   await page.reload();
   await expect(
     page.getByRole('navigation', { name: 'Page navigation' }),
   ).toBeVisible();
-  await expect(notice).toHaveCount(0);
+  await expect(notice).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(download).toHaveCount(0);
+
+  await page.goto('/signin');
+  await expect(header).toHaveCount(0);
+  await expect(notice).toBeVisible();
+  await instructions.click();
+  await expect(dialog).toBeVisible();
 });

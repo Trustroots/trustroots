@@ -5,11 +5,13 @@ import { useTranslation } from 'react-i18next';
 
 // Internal dependencies
 import type { AuthUser } from '@trustroots/core/auth';
+import LegacyAndroidUpgradeNotice from './LegacyAndroidUpgradeNotice';
 import NavigationLoggedIn from './NavigationLoggedIn';
 import NavigationLoggedOut from './NavigationLoggedOut';
 
 type Props = {
   currentPath?: string;
+  legacyAndroid?: boolean;
   user?: AuthUser | null;
 };
 
@@ -17,7 +19,11 @@ type BrowserNavigator = Navigator & {
   userAgentData?: { platform?: string };
 };
 
-export default function AppHeader({ currentPath: routedPath, user }: Props) {
+export default function AppHeader({
+  currentPath: routedPath,
+  legacyAndroid,
+  user,
+}: Props) {
   const { t } = useTranslation('core');
   const { pathname: browserPath, searchStr } = useLocation();
   const currentPath = routedPath || browserPath;
@@ -52,13 +58,13 @@ export default function AppHeader({ currentPath: routedPath, user }: Props) {
       observer.disconnect();
       document.documentElement.style.removeProperty('--tr-header-height');
     };
-  }, []);
+  }, [legacyAndroid]);
 
   return (
     <header
       id="tr-header"
       ref={headerRef}
-      className={`tw:fixed tw:inset-x-0 tw:top-0 tw:z-1030 tw:flex tw:min-h-[43px] tw:items-center tw:bg-brand-primary tw:text-white tw:print:hidden${isAndroid ? ' tw:flex-col' : ''}`}
+      className={`tw:fixed tw:inset-x-0 tw:top-0 tw:z-1030 tw:flex tw:min-h-[43px] tw:items-center tw:bg-brand-primary tw:text-white tw:print:hidden${isAndroid || legacyAndroid ? ' tw:flex-col' : ''}`}
     >
       <Button
         intent="primary"
@@ -82,7 +88,8 @@ export default function AppHeader({ currentPath: routedPath, user }: Props) {
       ) : (
         <NavigationLoggedOut currentPath={currentPath} />
       )}
-      {isAndroid && (
+      {legacyAndroid && <LegacyAndroidUpgradeNotice />}
+      {isAndroid && !legacyAndroid && (
         <div className="header-android-preview">
           <a href="https://team.trustroots.org/apps/latest-apk/">
             {t('Download Android preview (APK)')}
