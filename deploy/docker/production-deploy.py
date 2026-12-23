@@ -79,6 +79,16 @@ def require_media_directory(service, volumes, target, label, media):
         raise RuntimeError(label.capitalize() + ' directory must exist on the required media mount')
 
 
+def validate_session_environment(config):
+    # Both services may instead use the same mounted local.js.
+    values = [
+        (config['services'][service].get('environment') or {}).get('TRUSTROOTS_SESSION_SECRET') or ''
+        for service in SERVICES
+    ]
+    if values[0] != values[1]:
+        raise RuntimeError('webapp and worker must use the same TRUSTROOTS_SESSION_SECRET')
+
+
 def validate_mfa_environment(config):
     keys = []
     for service in SERVICES:
@@ -104,6 +114,7 @@ def preflight(args, runtime=True):
         validate_logging(service, logging.get('driver'), logging.get('options') or {})
     if runtime:
         validate_mfa_environment(config)
+        validate_session_environment(config)
     media = args.media_mount.resolve()
     for service in SERVICES:
         volumes = config['services'][service].get('volumes', [])

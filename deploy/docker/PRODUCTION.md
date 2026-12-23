@@ -68,6 +68,13 @@ Circle chat also needs a relay release that accepts the domain identity.
 
 ## Production resilience
 
+Before upgrading, confirm that both services share the same
+[session configuration](../../docs/Server.md#production-session-configuration).
+The repository Compose file passes `TRUSTROOTS_SESSION_SECRET` to both services.
+If using a separate Compose file, set it for both services or keep the existing
+`sessionSecret` in their shared `local.js`. Preflight compares the Compose
+values. Each service validates its effective setting at startup.
+
 Before deploying administrator MFA, provide the same dedicated
 `MFA_ENCRYPTION_KEY` to both `webapp` and `worker`. It must be the canonical
 base64 encoding of a random 32-byte key; the generation and backup procedure

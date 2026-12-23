@@ -48,13 +48,17 @@ done
 
 # Fixture values for the disposable deployment.
 mfa_key="$(printf '%032d' 0 | base64)"
+TRUSTROOTS_SESSION_SECRET="$(openssl rand -base64 32)"
+export TRUSTROOTS_SESSION_SECRET
 docker run -d --name "$web" --network "$network" \
   -e DB_1_PORT_27017_TCP_ADDR=mongodb -e TRUSTROOTS_SKIP_LOCAL_CONFIG=true \
+  -e TRUSTROOTS_SESSION_SECRET \
   -e MFA_ENCRYPTION_KEY="$mfa_key" -e TRUSTROOTS_PASSKEY_RP_ID=trustroots.test \
   -e TRUSTROOTS_PASSKEY_ORIGINS=https://trustroots.test,https://www.trustroots.test \
   "$image" >/dev/null
 docker run -d --name "$worker" --network "$network" \
   -e NODE_ENV=production -e DB_1_PORT_27017_TCP_ADDR=mongodb \
+  -e TRUSTROOTS_SESSION_SECRET \
   -e TRUSTROOTS_SKIP_LOCAL_CONFIG=true -e MFA_ENCRYPTION_KEY="$mfa_key" \
   "$image" node worker.mjs >/dev/null
 
@@ -118,7 +122,7 @@ for container in "$web" "$worker"; do
   docker exec --user "$process_user" "$container" node -e '
     const fs = require("fs");
     const cp = require("child_process");
-    const authVariables = ["MFA_ENCRYPTION_KEY"];
+    const authVariables = ["MFA_ENCRYPTION_KEY", "TRUSTROOTS_SESSION_SECRET"];
     if (process.argv[1] === "app") {
       authVariables.push("TRUSTROOTS_PASSKEY_RP_ID", "TRUSTROOTS_PASSKEY_ORIGINS");
     }
