@@ -18,11 +18,13 @@ const feedbackClassName =
 
 export default function Experience({
   experience,
+  children,
   onReceiverProfile,
   showPendingRecipient = false,
   tagFilters,
 }: {
   experience: ExperienceModel;
+  children?: React.ReactNode;
   onReceiverProfile: boolean;
   showPendingRecipient?: boolean;
   tagFilters?: ExperienceTagFilters;
@@ -86,6 +88,7 @@ export default function Experience({
             )}
           </div>
         </div>
+        {children}
         {!isPublicExperience && !isAuthorView && (
           <>
             <div className="tw:py-5 tw:italic">

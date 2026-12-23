@@ -155,8 +155,31 @@ with the existing access rules and working links to each section.
 
 #### Scenario: Member opens another profile layout
 
-- **WHEN** a member uses a mobile profile or an embedded preview
+- **WHEN** a member uses an embedded preview or a mobile profile with
+  Experiences disabled
 - **THEN** the existing layout and navigation remain available
+
+#### Scenario: Member opens a mobile profile
+
+- **WHEN** a member uses a full mobile profile with Experiences enabled
+- **THEN** Connections in the bottom bar jumps to All after Hosting
+- **AND** the Overview count opens Experiences in the same scroll
+- **AND** embedded previews and writing an experience retain their own views
+
+#### Scenario: A contact also shared an experience
+
+- **WHEN** a contact and experience author are the same member
+- **THEN** All shows them once with both sets of permitted details
+- **AND** experiences come first followed by the remaining contacts
+- **AND** each filter shows every matching person without a preview limit
+- **AND** removing a contact leaves the experience intact
+
+#### Scenario: Member follows an existing mobile section link
+
+- **WHEN** a member opens a link to Contacts, Experiences or an experience card
+- **THEN** the matching filter opens and the target is visible below the bars
+- **AND** changing filters does not add browser history entries
+- **AND** private feedback, pending actions and retries keep their access rules
 
 ### Requirement: Selectable profile languages
 

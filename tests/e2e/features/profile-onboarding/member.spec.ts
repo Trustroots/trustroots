@@ -1,5 +1,6 @@
 import {
   annotateFeature,
+  captureSection,
   test,
   expect,
   expectPresent,
@@ -193,6 +194,111 @@ test.describe('confirmed member flows', () => {
     await expect(cards).toHaveCount(13);
     await page.setViewportSize({ width: 767, height: 800 });
     await expect(cards).toHaveCount(13);
+  });
+
+  test('mobile Connections combines contacts and experiences on one profile', async ({
+    page,
+  }, testInfo) => {
+    annotateFeature(testInfo, 'contacts.lists-and-common', [
+      'Contact list shows confirmed contacts.',
+    ]);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const prefix = `/profile/${portland.username}`;
+    const contacts = Array.from({ length: 14 }, (_, i) => {
+      const id = i === 0 ? berlin.id : String(i).padStart(24, '0');
+      return {
+        _id: String(i + 100).padStart(24, '0'),
+        userFrom: id,
+        userTo: portland.id,
+        confirmed: true,
+        created: '2026-01-01T00:00:00Z',
+        user: {
+          _id: id,
+          username: i === 0 ? berlin.username : `visitor-${i}`,
+          displayName: i === 0 ? 'Berlin Host' : `Visitor ${i}`,
+          locationLiving: i === 0 ? 'Exampleville' : 'Hill Town',
+        },
+      };
+    });
+    await page.route(`**/api/contacts/${portland.id}`, route =>
+      route.fulfill({ json: contacts }),
+    );
+    await page.goto('/search/members');
+    const before = page.url();
+    await page.goto(`${prefix}/overview`);
+    const overview = page.locator('#profile-section-overview');
+    const connections = page.locator('#profile-section-contacts');
+    const filters = connections.getByRole('group', { name: 'Connections' });
+    const bottom = page.getByRole('tab', { name: 'Connections' });
+    const feedback = connections.getByText(SEEDED_EXPERIENCE.feedbackPublic);
+    const contact = connections.getByText('Exampleville');
+    await overview.getByRole('link', { name: /experiences/i }).click();
+    await expect(page).toHaveURL(`${prefix}/experiences`);
+    await expect(overview).toHaveCount(1);
+    await expect(filters).toBeInViewport();
+    await expect(
+      filters.getByRole('link', { name: 'Experiences 1' }),
+    ).toHaveAttribute('aria-current', 'true');
+    await expect(feedback).toBeVisible();
+    await expect(contact).toBeVisible();
+    await expect(connections.getByText('Visitor 13')).toHaveCount(0);
+
+    await bottom.click();
+    await expect(filters.getByRole('link', { name: 'All 14' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect(contact).toHaveCount(1);
+    await expect(
+      connections.getByText('Berlin Host', { exact: true }),
+    ).toHaveCount(1);
+    await expect(connections.locator('.contacts-contact')).toHaveCount(13);
+    await expect(connections.getByText('Visitor 13')).toBeVisible();
+    await expect(bottom).toHaveAttribute('aria-selected', 'true');
+    await captureSection(filters, 'mobile-connections-filters');
+    await captureSection(
+      connections
+        .locator('.panel')
+        .filter({ hasText: SEEDED_EXPERIENCE.feedbackPublic }),
+      'mobile-combined-card',
+    );
+    await captureSection(
+      page.locator('.profile-view-navbar-mobile'),
+      'mobile-connections-bar',
+    );
+
+    await filters.getByRole('link', { name: 'Contacts 14' }).click();
+    await expect(page).toHaveURL(`${prefix}/contacts`);
+    await connections.getByPlaceholder('Search contacts').fill('Berlin Host');
+    await expect(feedback).toBeVisible();
+    await expect(contact).toHaveCount(1);
+    await expect(connections.getByText('Visitor 13')).toHaveCount(0);
+    await bottom.click();
+    await expect(filters).toBeInViewport();
+    await expect(connections.getByText('Visitor 13')).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 640 });
+    await expect(bottom).toBeInViewport();
+    await expect(filters).toBeInViewport();
+    // Model a translation with a long label on the narrowest layout.
+    await filters
+      .getByRole('link', { name: 'Experiences 1' })
+      .locator('span')
+      .first()
+      .evaluate(element => {
+        element.textContent = 'Expériences partagées';
+      });
+    expect(
+      await filters
+        .getByRole('link')
+        .evaluateAll(links =>
+          links.every(link => link.scrollWidth <= link.clientWidth),
+        ),
+    ).toBe(true);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320);
+    await page.goBack();
+    await expect(page).toHaveURL(before);
   });
 
   test('profile edit networks page is reachable', async ({

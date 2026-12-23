@@ -6,10 +6,10 @@ import {
   test as base,
   useElementScreenshot,
 } from '../../support/fixtures.mts';
-import type { Page } from '@playwright/test';
+import type { Cookie, Page } from '@playwright/test';
 import sharp from 'sharp';
 
-import { SEEDED_MEMBERS, signInViaApi } from '../../support/helpers.mts';
+import { authenticateViaApi, SEEDED_MEMBERS } from '../../support/helpers.mts';
 import {
   blockUnexpectedMapNetwork,
   prepareRasterMap,
@@ -280,8 +280,19 @@ async function expectWheelZoomAfterNavigation(
 
 /** Click the rendered map at a coordinate, using MapLibre's 512px world. */
 test.describe('rendered search map feature coverage', () => {
+  // Earlier suites can invalidate the setup session. Sign in once for this
+  // suite and give each map test a fresh browser context with that session.
+  test.use({ storageState: { cookies: [], origins: [] } });
+  let memberCookies: Cookie[];
+  test.beforeAll(async ({ request }) => {
+    await authenticateViaApi(request, berlin);
+    memberCookies = (await request.storageState()).cookies;
+  });
+
   test.beforeEach(
-    async ({ context, page, request, mapZoom, browser }, testInfo) => {
+    'Prepare the map for the seeded member',
+    async ({ context, page, mapZoom, browser }, testInfo) => {
+      await context.addCookies(memberCookies);
       // The test API permits eval source maps; built assets must also work
       // with the production policy's eval restriction, including map workers.
       await page.route(/\/search(?:\?|$)/, async route => {
@@ -324,7 +335,6 @@ test.describe('rendered search map feature coverage', () => {
       await useMapProviderHar(context, 'search-map');
       await blockUnexpectedMapNetwork(context);
       await useMapRouteFixtures(context);
-      await signInViaApi(page, request, berlin);
     },
   );
 

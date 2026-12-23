@@ -12,10 +12,12 @@ export default function ExperiencesSection({
   experiences,
   onReceiverProfile,
   tagFilters,
+  renderContact,
 }: {
   experiences: ExperienceModel[];
   onReceiverProfile: boolean;
   tagFilters?: ExperienceTagFilters;
+  renderContact?: (memberId: string) => React.ReactNode;
 }) {
   return experiences.map(experience => (
     <div className="tw:grid-row" key={experience._id}>
@@ -24,7 +26,9 @@ export default function ExperiencesSection({
           experience={experience}
           onReceiverProfile={onReceiverProfile}
           tagFilters={experience.public ? tagFilters : undefined}
-        />
+        >
+          {renderContact?.(experience.userFrom._id)}
+        </Experience>
       </div>
     </div>
   ));
