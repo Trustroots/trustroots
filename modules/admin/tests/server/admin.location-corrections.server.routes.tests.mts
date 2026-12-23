@@ -250,7 +250,8 @@ describe('Welcome team location corrections', () => {
         key: candidate.key,
         content: 'Check the location.',
       })
-      .expect(409);
+      .expect(409)
+      .expect({ message: 'Messaging is unavailable.' });
     expect(await Message.countDocuments({})).toBe(0);
   });
 

@@ -1480,6 +1480,14 @@ describe('Job: message unread', function () {
       restoreMocks();
     });
 
+    it('delivers an ordinary reminder for a legacy recipient with a null block list', async () => {
+      await User.updateOne({ _id: userToId }, { blocked: null });
+      await ageMessage();
+      await runJob();
+      expect(jobs).toHaveLength(1);
+      expect(jobs[0].data.to.address).toBe(_userTo.email);
+    });
+
     it('puts the unread message text into the reminder', async function () {
       message.content = 'Distinct reminder content';
       await ageMessage();

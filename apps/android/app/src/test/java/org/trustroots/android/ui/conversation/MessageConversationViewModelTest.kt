@@ -432,6 +432,124 @@ class MessageConversationViewModelTest {
     }
 
     @Test
+    fun historyFailureCanRetryWithoutOpeningContactOrReportingAnUnverifiedMember() = withScope { scope ->
+        val repository = FakeConversationRepository(Result.success(member), Result.success(emptyList()), "")
+        repository.pageHandler = { Result.failure(IOException()) }
+        val model = MessageConversationViewModel(member.id, repository, session(), scope, historyOnly = true)
+        assertTrue(model.state.value.loadFailed)
+        model.onEvent(MessageConversationEvent.OpenReport)
+        model.onEvent(MessageConversationEvent.ReportChanged("unverified"))
+        model.onEvent(MessageConversationEvent.SubmitReport)
+        model.onEvent(MessageConversationEvent.DismissReport)
+        for (username in listOf(null, "steady-heron")) {
+            val unknown = incoming.copy(sender = incomingSender.copy(username = username))
+            repository.pageHandler = { Result.success(ConversationPage(listOf(unknown), false, true)) }
+            model.onEvent(MessageConversationEvent.Retry)
+            assertFalse(model.state.value.loadFailed)
+            assertEquals(listOf(unknown), model.state.value.messages)
+            model.onEvent(MessageConversationEvent.OpenReport)
+            model.onEvent(MessageConversationEvent.ReportChanged("unverified"))
+            model.onEvent(MessageConversationEvent.SubmitReport)
+            model.onEvent(MessageConversationEvent.DismissReport)
+        }
+        assertTrue(repository.reports.isEmpty())
+        assertTrue(repository.memberLookups.isEmpty())
+    }
+
+    @Test
+    fun pendingReportCannotBeDismissedOverwrittenOrDuplicated() = withScope { scope ->
+        val waiting = CompletableDeferred<Result<Unit>>()
+        val repository = FakeConversationRepository(Result.success(member), Result.success(emptyList()), "").apply {
+            pageHandler = { Result.success(ConversationPage(listOf(incoming), false, true, 2)) }
+            pendingReport = waiting
+        }
+        val model = MessageConversationViewModel(member.id, repository, session(), scope, historyOnly = true)
+        model.onEvent(MessageConversationEvent.ReportChanged("no dialog"))
+        model.onEvent(MessageConversationEvent.DismissReport)
+        model.onEvent(MessageConversationEvent.SubmitReport)
+        assertNull(model.state.value.report)
+        model.onEvent(MessageConversationEvent.OpenReport)
+        model.onEvent(MessageConversationEvent.ReportChanged("first"))
+        model.onEvent(MessageConversationEvent.SubmitReport)
+        model.onEvent(MessageConversationEvent.OpenReport)
+        model.onEvent(MessageConversationEvent.ReportChanged("second"))
+        model.onEvent(MessageConversationEvent.DismissReport)
+        model.onEvent(MessageConversationEvent.SubmitReport)
+        assertEquals(ConversationReport(draft = "first", sending = true), model.state.value.report)
+        waiting.complete(Result.failure(MobileApiException(401)))
+        model.onEvent(MessageConversationEvent.LoadOlder)
+        assertEquals(listOf("steady-owl" to "first"), repository.reports)
+        assertEquals(listOf(member.id), repository.messageLookups)
+        assertTrue(model.state.value.pendingSessionInvalidation != null)
+    }
+
+    @Test
+    fun reportNeedsAnActiveSessionAndReadOnlyConversation() = withScope { scope ->
+        val repository = FakeConversationRepository(Result.success(member), Result.success(emptyList()), "").apply {
+            pageHandler = { Result.success(ConversationPage(listOf(incoming), false, true, 2)) }
+        }
+        val model = MessageConversationViewModel(member.id, repository, session(), scope, historyOnly = true)
+        model.onEvent(MessageConversationEvent.OpenReport)
+        model.onEvent(MessageConversationEvent.ReportChanged("new report"))
+        repository.pageHandler = { Result.failure(MobileApiException(401)) }
+        model.onEvent(MessageConversationEvent.LoadOlder)
+        model.onEvent(MessageConversationEvent.SubmitReport)
+        assertTrue(repository.reports.isEmpty())
+        assertTrue(model.state.value.pendingSessionInvalidation != null)
+
+        repository.pageHandler = { Result.success(ConversationPage(listOf(incoming), false, true)) }
+        model.onEvent(MessageConversationEvent.SessionChanged(session("connect.sid=new")))
+        assertNull(model.state.value.report)
+        model.onEvent(MessageConversationEvent.OpenReport)
+        model.onEvent(MessageConversationEvent.ReportChanged("saved concern"))
+        repository.pageHandler = { Result.success(ConversationPage(listOf(incoming), false)) }
+        model.onEvent(MessageConversationEvent.Retry)
+        model.onEvent(MessageConversationEvent.SubmitReport)
+        model.onEvent(MessageConversationEvent.DismissReport)
+        model.onEvent(MessageConversationEvent.OpenReport)
+        assertFalse(model.state.value.readOnly)
+        assertNull(model.state.value.report)
+        assertTrue(repository.reports.isEmpty())
+    }
+
+    @Test
+    fun olderPageChecksForANewBlockAndIgnoresConcurrentLoads() = withScope { scope ->
+        for (newBlock in listOf(false, true)) {
+            val pending = CompletableDeferred<Result<ConversationPage>>()
+            val repository = FakeConversationRepository(Result.success(member), Result.success(emptyList()), "").apply {
+                pageHandler = { page ->
+                    if (page == 1) Result.success(ConversationPage(listOf(incoming), false, false, 2))
+                    else pending.await()
+                }
+            }
+            val model = MessageConversationViewModel(member.id, repository, session(), scope)
+            model.onEvent(MessageConversationEvent.LoadOlder)
+            model.onEvent(MessageConversationEvent.LoadOlder)
+            assertTrue(model.state.value.loadingOlder)
+            assertEquals(listOf(member.id, member.id), repository.messageLookups)
+            pending.complete(Result.success(ConversationPage(listOf(sent), false, newBlock)))
+            assertEquals(newBlock, model.state.value.readOnly)
+            assertFalse(model.state.value.loadingOlder)
+            assertEquals(listOf(incoming, sent), model.state.value.messages)
+        }
+    }
+
+    @Test
+    fun staleHistoryCannotReopenComposerAfterRejectedSend() = withScope { scope ->
+        val pending = CompletableDeferred<Result<ConversationPage>>()
+        val repository = FakeConversationRepository(
+            Result.success(member), Result.success(emptyList()), "saved",
+            sendResult = Result.failure(MobileApiException(409, code = "conversation-read-only")),
+        ).apply { pageHandler = { pending.await() } }
+        val model = MessageConversationViewModel(member.id, repository, session(), scope)
+        model.onEvent(MessageConversationEvent.Send("saved"))
+        pending.complete(Result.success(ConversationPage(listOf(incoming), true)))
+        assertTrue(model.state.value.readOnly)
+        assertFalse(model.state.value.showQuickReply)
+        assertEquals(listOf(incoming), model.state.value.messages)
+    }
+
+    @Test
     fun staleSendSwitchesToReadOnlyWithoutSigningOutOrLosingDraft() = withScope { scope ->
         val repository = FakeConversationRepository(
             memberResult = Result.success(member),
@@ -876,6 +994,8 @@ class MessageConversationViewModelTest {
         val model = MessageConversationViewModel("requested-id", repository, session(), scope)
 
         assertEquals("recipient-without-username", repository.loadedDraftKey)
+        model.onEvent(MessageConversationEvent.DraftChanged("A new note"))
+        assertEquals("recipient-without-username", repository.savedDraftKey)
         model.onEvent(MessageConversationEvent.Send("A new note"))
 
         assertEquals("A new note", repository.sentContent)
@@ -898,6 +1018,8 @@ class MessageConversationViewModelTest {
         assertEquals("Keep this fictional note", model.state.value.draft)
         model.onEvent(MessageConversationEvent.SessionInvalidationDelivered(pending.id + 1))
         assertEquals(pending, model.state.value.pendingSessionInvalidation)
+        model.onEvent(MessageConversationEvent.SessionInvalidationDelivered(pending.id))
+        assertNull(model.state.value.pendingSessionInvalidation)
         model.onEvent(MessageConversationEvent.SessionInvalidationDelivered(pending.id))
         assertNull(model.state.value.pendingSessionInvalidation)
         model.onEvent(MessageConversationEvent.Send("A second note after session expiry"))
@@ -1173,11 +1295,12 @@ class MessageConversationViewModelTest {
 
         val reports = mutableListOf<Pair<String, String>>()
         var reportResult: Result<Unit> = Result.success(Unit)
+        var pendingReport: CompletableDeferred<Result<Unit>>? = null
         var pageHandler: (suspend (Int) -> Result<ConversationPage>)? = null
 
         override suspend fun report(username: String, message: String): Result<Unit> {
             reports += username to message
-            return reportResult
+            return pendingReport?.await() ?: reportResult
         }
 
         override suspend fun messages(memberID: String, page: Int): Result<ConversationPage> {

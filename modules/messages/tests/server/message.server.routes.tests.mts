@@ -363,6 +363,7 @@ describe('Message CRUD tests', function () {
     expect(threadResponse.body[0].userFrom.username).toBe(credentials.username);
     const blockedList = await agent.get('/api/blocked-users').expect(200);
     expect(blockedList.body[0].hasConversation).toBe(true);
+    await agent.get('/api/messages-hosting?userTo=' + userFromId).expect(404);
     await agent
       .post('/api/messages')
       .send({ content: 'No reply', userTo: userFromId })
@@ -385,9 +386,10 @@ describe('Message CRUD tests', function () {
     await User.updateOne({ _id: userToId }, { blocked: [userFromId] });
     const read = () =>
       agent
-        .get('/api/messages/@username2?includeHostingReplyStatus=true')
+        .get('/api/messages/@Username2?includeHostingReplyStatus=true')
         .expect(200);
     const page = await read();
+    await agent.get('/api/messages-hosting?userTo=' + userToId).expect(404);
     expect(page.body.readOnly).toBe(true);
     expect(page.body.messages).toHaveLength(1);
     const identity = {
@@ -420,13 +422,11 @@ describe('Message CRUD tests', function () {
     expect((await Message.findById(page.body.messages[0]._id))?.read).toBe(
       false,
     );
-    await agent
-      .post('/api/messages')
-      .send(message)
-      .expect(409)
-      .expect(({ body }) => {
-        expect(body.error).toBe('conversation-read-only');
-      });
+    await agent.post('/api/messages').send(message).expect(409).expect({
+      error: 'conversation-read-only',
+      message:
+        'This conversation is read-only. You can still view past messages and report a concern.',
+    });
     expect(await Message.countDocuments({})).toBe(1);
     await User.updateOne({ _id: userFromId }, { blocked: [userToId] });
     expect((await agent.get('/api/messages').expect(200)).body).toEqual([]);
@@ -438,7 +438,41 @@ describe('Message CRUD tests', function () {
       .get(`/api/messages/${userToId}?includeHostingReplyStatus=true`)
       .expect(200);
     expect(reopened.body.readOnly).toBe(false);
+    expect(reopened.body.messages[0].read).toBe(false);
     await agent.post('/api/messages').send(message).expect(200);
+  });
+
+  it('keeps an incoming message private when its sender blocked the viewer', async () => {
+    const incoming = await new Message({
+      userFrom: userToId,
+      userTo: userFromId,
+      content: 'A prior message',
+      read: false,
+    }).save();
+    await new Thread({
+      userFrom: userToId,
+      userTo: userFromId,
+      message: incoming._id,
+    }).save();
+    await User.updateOne({ _id: userToId }, { blocked: [userFromId] });
+    await agent.post('/api/auth/signin').send(credentials).expect(200);
+    const identity = {
+      _id: String(userToId),
+      username: userTo.username,
+      displayName: userTo.displayName,
+    };
+    const inbox = await agent.get('/api/messages').expect(200);
+    expect(inbox.body[0].userFrom).toEqual(identity);
+    expect(inbox.body[0].readOnly).toBe(true);
+    const sync = await agent.get('/api/messages-sync').expect(200);
+    expect(sync.body.users).toContainEqual(identity);
+    expect(sync.body.messages[String(userFromId)][0]).toMatchObject({
+      userFrom: String(userToId),
+      read: false,
+    });
+    const thread = await agent.get('/api/messages/' + userToId).expect(200);
+    expect(thread.body[0].userFrom).toEqual(identity);
+    expect(thread.body[0].read).toBe(false);
   });
 
   it('does not disclose a profile or create a conversation from a block alone', async () => {

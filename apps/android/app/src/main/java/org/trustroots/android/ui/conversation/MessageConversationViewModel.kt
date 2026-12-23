@@ -377,8 +377,8 @@ internal class MessageConversationViewModel(
         val current = mutableState.value
         val report = current.report ?: return
         val username = current.member?.username ?: return
-        if (!current.readOnly || username == current.currentUsername || report.draft.isBlank() ||
-            report.sending || report.submitted || invalidationEmitted) return
+        if (!current.readOnly || username == current.currentUsername || invalidationEmitted) return
+        if (report.sending || report.submitted || report.draft.isBlank()) return
         reportRequest.launch {
             mutableState.update { it.copy(report = report.copy(sending = true, failed = false)) }
             val result = requestResult { repository.report(username, report.draft.trim()) }

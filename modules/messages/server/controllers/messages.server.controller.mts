@@ -1009,7 +1009,7 @@ service.threadByUser = async function (
   try {
     if (byUsername) {
       const peer = await User.findOne({
-        username: userId.slice(1).toLowerCase(),
+        username: userId.slice(1),
       })
         .select('_id')
         .exec();
@@ -1036,7 +1036,6 @@ service.threadByUser = async function (
       populate: readOnly
         ? {
             path: 'userFrom userTo',
-            model: 'User',
             select: 'username displayName',
           }
         : userMiniService.miniUserPopulate('userFrom userTo'),

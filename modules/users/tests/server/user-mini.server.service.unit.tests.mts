@@ -3,6 +3,7 @@ import { stubMethod } from '../../../../testutils/server/mocks.mts';
 import mongoose from 'mongoose';
 
 import userMiniService, {
+  membersBlockingViewer,
   visibleMeetingMemberIds,
 } from '../../server/services/user-mini.server.service.mts';
 import userRolesService from '../../../core/server/services/user-roles.server.service.mts';
@@ -121,6 +122,25 @@ describe('Service: user mini', function () {
           },
         },
       ]);
+    });
+  });
+
+  it('only checks for blocks among participants and skips the query for an empty list', async () => {
+    const viewer = new mongoose.Types.ObjectId();
+    const sender = new mongoose.Types.ObjectId();
+    const members = [String(sender), String(new mongoose.Types.ObjectId())];
+    const distinct = stubMethod(
+      mongoose.model('User'),
+      'distinct',
+    ).mockResolvedValue([sender]);
+    expect(await membersBlockingViewer(viewer, [])).toEqual(new Set());
+    expect(distinct).not.toHaveBeenCalled();
+    expect(await membersBlockingViewer(viewer, members)).toEqual(
+      new Set([String(sender)]),
+    );
+    expect(distinct).toHaveBeenCalledWith('_id', {
+      _id: { $in: members },
+      blocked: viewer,
     });
   });
 
