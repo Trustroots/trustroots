@@ -162,7 +162,8 @@ Deployment checks Compose configuration, required media storage, local logging,
 HTTPS session settings and MongoDB connectivity before pulling. Use a dedicated
 non-admin verification account with no personal data: the script prompts for
 its username and password, checks readiness and a real login/session round trip,
-and signs out. For automation supply `TRUSTROOTS_DEPLOY_USERNAME` and
+signs out and confirms the same client now sees an anonymous session.
+For automation supply `TRUSTROOTS_DEPLOY_USERNAME` and
 `TRUSTROOTS_DEPLOY_PASSWORD` through the runner's secret environment; never put
 the password in command-line arguments. Account rate limits still apply.
 
