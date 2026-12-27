@@ -29,6 +29,7 @@ internal enum class UiFailureFallback {
     SAVE_PROFILE,
     SEARCH_MEMBERS,
     HOST_SEARCH,
+    HOST_SEARCH_FORBIDDEN,
     PLACE_SEARCH,
     LOAD_HOST,
     HOST_OFFER_LOAD,
@@ -42,6 +43,12 @@ internal enum class UiFailureFallback {
 
 internal fun Throwable.toUiFailure(fallback: UiFailureFallback): UiFailure {
     val apiFailure = this as? MobileApiException
+    if (fallback == UiFailureFallback.HOST_SEARCH && apiFailure?.statusCode == 403 &&
+        apiFailure.serverMessage?.trim()?.removeSuffix(".").orEmpty() in setOf("", "Forbidden")
+    ) {
+        // Offer search returns a generic 403 while the member's email is unconfirmed.
+        return UiFailure(fallback = UiFailureFallback.HOST_SEARCH_FORBIDDEN)
+    }
     return UiFailure(
         serverMessage = apiFailure?.serverMessage,
         apiKind = apiFailure?.failureKind,
@@ -78,6 +85,7 @@ private val UiFailureFallback.resource: Int
         UiFailureFallback.SAVE_PROFILE -> R.string.screen_profile_save_error
         UiFailureFallback.SEARCH_MEMBERS -> R.string.screen_search_members_error
         UiFailureFallback.HOST_SEARCH -> R.string.screen_host_search_error
+        UiFailureFallback.HOST_SEARCH_FORBIDDEN -> R.string.map_confirm_email
         UiFailureFallback.PLACE_SEARCH -> R.string.screen_place_search_error
         UiFailureFallback.LOAD_HOST -> R.string.screen_load_host_error
         UiFailureFallback.HOST_OFFER_LOAD -> R.string.screen_host_offer_load_error

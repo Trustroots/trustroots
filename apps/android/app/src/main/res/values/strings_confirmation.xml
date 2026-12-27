@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_confirm_email">The map requires a confirmed email address. Open the link in your Trustroots email, then try again.</string>
+    <string name="review_email">Confirm your email</string>
+    <string name="confirm_signup_address">Confirm %1$s to make your profile visible to other members.</string>
+    <string name="confirm_change_address">Current email\n%1$s\n\nNew email\n%2$s\n\nConfirm to use the new address for sign-in and notifications.</string>
+    <string name="confirm_address">Confirm email</string>
+    <string name="cancel_address_change">Cancel email change</string>
+    <string name="address_change_cancelled">Your email change was cancelled. %1$s is still your active email address.</string>
+    <string name="address_confirmed">Your email is confirmed.</string>
+    <string name="address_confirmed_mfa">Your email is confirmed. Sign in with your password and authenticator code to continue.</string>
+    <string name="address_link_invalid">This link has expired or has already been used. Check your account settings or request a new email.</string>
+    <string name="address_link_unavailable">We couldn’t check the status of this link. Check your connection and try again.</string>
+</resources>

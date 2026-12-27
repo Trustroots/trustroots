@@ -1,5 +1,7 @@
 package org.trustroots.android.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -24,6 +26,9 @@ import org.trustroots.android.api.MobileApiClient
 import org.trustroots.android.api.MobileMember
 import org.trustroots.android.ui.hostmap.HostMapScreen
 import org.trustroots.android.ui.search.SearchHubScreen
+import org.trustroots.android.ui.signin.LocalConfirmedUsername
+import org.trustroots.android.ui.signin.SignUpOnboarding
+import java.util.concurrent.atomic.AtomicBoolean
 
 @RunWith(AndroidJUnit4::class)
 class HostMapJourneyTest {
@@ -32,6 +37,54 @@ class HostMapJourneyTest {
 
     private var initialFixture: LocalTransportFixture? = null
     @After fun closeServer() { initialFixture?.close(); server.close() }
+
+    @Test fun mapOffersConfirmationGuidanceAndRetriesAfterApproval() {
+        val confirmed = mutableStateOf<String?>(null)
+        val allowed = AtomicBoolean(false)
+        val local = LocalTransportFixture { request ->
+            when {
+                !request.path.startsWith("/api/offers?") -> LocalTransportFixture.Response("[]")
+                !allowed.get() -> LocalTransportFixture.Response("""{"message":"Forbidden."}""", status = 403)
+                else -> LocalTransportFixture.Response(
+                    """{"features":[{"properties":{"id":"offer-one"},"geometry":{"coordinates":[-9.1393,38.7223]}}]}""",
+                )
+            }
+        }
+        initialFixture = local
+        val api = MobileApiClient(local.baseURL)
+        val session = MemberSession("connect.sid=test", MobileMember("steady-heron", "Steady Heron"))
+        compose.setContent {
+            CompositionLocalProvider(LocalConfirmedUsername provides confirmed.value) {
+                HostMapScreen(api, session, onSessionInvalidated = { error("403 must keep the session") })
+            }
+        }
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithText("confirmed email address", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Forbidden.").assertDoesNotExist()
+        val beforeRetry = local.requests.count { it.path.startsWith("/api/offers?") }
+        compose.onNodeWithText("Retry").performClick()
+        compose.waitUntil(15_000) { local.requests.count { it.path.startsWith("/api/offers?") } > beforeRetry }
+        allowed.set(true)
+        compose.runOnIdle { confirmed.value = session.member.username }
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithText("1 offer · 0 Nostroots notes in this area").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("confirmed email address", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun onboardingOnlyMarksTheMatchingAccountConfirmed() {
+        val confirmed = mutableStateOf<String?>("quiet-fox")
+        val session = MemberSession("connect.sid=test", MobileMember("steady-heron", "Steady Heron"))
+        compose.setContent {
+            CompositionLocalProvider(LocalConfirmedUsername provides confirmed.value) {
+                SignUpOnboarding(MobileApiClient("http://127.0.0.1:${server.localPort}"), session, {}, {})
+            }
+        }
+        compose.onNodeWithText("Check your inbox", substring = true).assertIsDisplayed()
+        compose.runOnIdle { confirmed.value = session.member.username }
+        compose.onNodeWithText("Your email is confirmed.").assertIsDisplayed()
+    }
 
     @Test fun loadsHostsForVisibleMapArea() {
         val local = LocalTransportFixture { request ->

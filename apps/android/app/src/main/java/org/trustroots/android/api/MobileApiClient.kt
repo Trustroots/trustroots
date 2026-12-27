@@ -266,6 +266,19 @@ class MobileApiClient(
         URL("$baseURL/uploads-circle/${encode(slug).replace("+", "%20")}/742x496.jpg")
     fun avatarURL(memberID: String, size: Int = 128, session: MemberSession? = null): URL =
         URL("$baseURL${if (session?.accessToken != null) "/api/mobile/v0/members" else "/api/users"}/${encode(memberID)}/avatar?size=$size")
+    internal suspend fun emailConfirmation(link: EmailConfirmationLink, action: EmailAction): Result<EmailResult> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val response = jsonRequest(
+                    path = "/api/auth/confirm-email/${link.token}${action.suffix}",
+                    method = action.method,
+                    allowRedirects = false,
+                    allowResponseCache = false,
+                )
+                emailResult(action, JSONObject(response.body))
+            }
+        }
+
     internal suspend fun signUp(details: SignUpDetails): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {
