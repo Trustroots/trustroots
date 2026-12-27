@@ -14,7 +14,7 @@
     "test:server": "pnpm --dir ../.. run test:server:files modules/core/tests/server/services/email-templates.server.tests.mts"
   },
   "dependencies": {
-    "oxc-transform": "0.163.0",
+    "esbuild": "0.28.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-email": "6.11.21"

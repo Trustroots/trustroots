@@ -25,7 +25,7 @@ import {
 } from './../../../../../scripts/coverage/line-changes.cts';
 // @ts-expect-error CommonJS script exports are invisible to TypeScript
 import { buildMarkdown } from './../../../../../scripts/coverage/generate-pr-summary.cts';
-import * as yaml from 'js-yaml';
+import { parse as parseYaml } from 'yaml';
 import type {} from 'node:assert';
 
 interface DependencyChange {
@@ -279,7 +279,7 @@ describe('PR dependency summaries', () => {
   });
   it('connects the actual image inventory to the summary artifact download', () => {
     const root = path.resolve(import.meta.dirname, '../../../../..');
-    const workflow = yaml.load(
+    const workflow = parseYaml(
       fs.readFileSync(path.join(root, '.github/workflows/test.yml'), 'utf8'),
     ) as { jobs: Record<string, WorkflowJob> };
     const image = workflow.jobs['build-production-image'];

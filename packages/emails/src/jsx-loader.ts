@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { transformSync } from 'oxc-transform';
+import { transformSync } from 'esbuild';
 
 // Node strips TypeScript types but cannot run JSX, so compile this package's
 // .tsx files when they load. Other files keep Node's own loader.
@@ -14,11 +14,11 @@ registerHooks({
       return nextLoad(url, context);
     }
     const filename = fileURLToPath(url);
-    const { code, errors } = transformSync(
-      filename,
-      readFileSync(filename, 'utf8'),
-    );
-    if (errors.length) throw new Error(errors[0].message);
+    const { code } = transformSync(readFileSync(filename, 'utf8'), {
+      sourcefile: filename,
+      loader: 'tsx',
+      jsx: 'automatic',
+    });
     return { format: 'module', source: code, shortCircuit: true };
   },
 });
