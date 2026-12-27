@@ -4,7 +4,9 @@
 
 Build shared Kotlin and Compose UI in the existing Android and iOS
 applications and verify both platform integrations in continuous integration.
+
 ## Requirements
+
 ### Requirement: Native applications build the shared Compose module
 
 The Android Gradle build SHALL include a shared Kotlin Multiplatform library

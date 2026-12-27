@@ -52,10 +52,7 @@
       "project": ["**/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts,css,less}"],
       "vitest": {
         // The server and client test scripts pass these configs to Vitest.
-        "config": [
-          "vitest.server.config.mts",
-          "vitest.client.config.mts",
-        ],
+        "config": ["vitest.server.config.mts", "vitest.client.config.mts"],
       },
       "ignoreDependencies": [
         // The browserslist field in package.json extends this.
