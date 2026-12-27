@@ -3173,14 +3173,46 @@ describe('Messages controller unit tests', () => {
 
       it('does not disclose a block through an empty conversation page', async () => {
         const [viewer, peer] = await saveMembers(2);
+        viewer.description = '';
         const empty = {
           messages: [],
+          profileMinimumLength: config.profileMinimumLength,
           hasUnansweredHostingMessage: false,
           hostingRequest: null,
         };
         expect(await readFirstMessage(viewer, peer)).toEqual(empty);
         await User.updateOne({ _id: peer._id }, { blocked: [viewer._id] });
         expect(await readFirstMessage(viewer, peer)).toEqual(empty);
+      });
+
+      it('checks plain text at the exact minimum and exempts existing threads', async () => {
+        const [viewer, peer] = await saveMembers(2);
+        const limit = config.profileMinimumLength;
+        viewer.description = '<p>' + 'a'.repeat(limit - 1) + '</p>';
+        expect(await readFirstMessage(viewer, peer)).toMatchObject({
+          profileMinimumLength: limit,
+        });
+        viewer.description = 'a'.repeat(limit);
+        expect(await readFirstMessage(viewer, peer)).not.toHaveProperty(
+          'profileMinimumLength',
+        );
+        viewer.description = 'short';
+        const thread = await seedThread(peer, viewer, 'Hello', true, new Date());
+        await Message.deleteOne({ _id: thread.message });
+        expect(await readFirstMessage(viewer, peer)).not.toHaveProperty(
+          'profileMinimumLength',
+        );
+      });
+
+      it('handles a failed thread lookup for a short profile', async () => {
+        const [viewer, peer] = await saveMembers(2);
+        viewer.description = 'short';
+        stubMethod(Thread, 'findOne').mockImplementationOnce(() => {
+          throw new Error('Thread lookup failed');
+        });
+        expect(await readFirstMessage(viewer, peer)).toEqual({
+          message: genericError,
+        });
       });
 
       it('orders messages created at the same moment newest first', async () => {

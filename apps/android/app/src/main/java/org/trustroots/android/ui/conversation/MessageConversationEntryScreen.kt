@@ -46,6 +46,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import org.trustroots.android.ui.editprofile.EditProfileScreen
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
@@ -83,6 +90,7 @@ internal fun MessageConversationEntryScreen(
     onOpenProfile: ((String) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues.Zero,
     historyOnly: Boolean = false,
+    fromProfile: Boolean = false,
 ) {
     val owner = requireNavigationViewModelStoreOwner("Conversation must be hosted by a Navigation 3 ViewModelStoreOwner.")
     val context = LocalContext.current.applicationContext
@@ -96,6 +104,24 @@ internal fun MessageConversationEntryScreen(
         val pending = state.pendingSessionInvalidation ?: return@LaunchedEffect
         onSessionInvalidated()
         model.onEvent(MessageConversationEvent.SessionInvalidationDelivered(pending.id))
+    }
+    var editing by rememberSaveable(memberID, session.member.username) { mutableStateOf(false) }
+    if (editing) {
+        CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
+            EditProfileScreen(
+                api = api,
+                session = session,
+                username = session.member.username,
+                onSessionInvalidated = onSessionInvalidated,
+                onCancel = { editing = false },
+                onSaved = {
+                    editing = false
+                    model.onEvent(MessageConversationEvent.Retry)
+                },
+                contentPadding = contentPadding,
+            )
+        }
+        return
     }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val composerFocus = remember { FocusRequester() }
@@ -174,7 +200,7 @@ internal fun MessageConversationEntryScreen(
                     }
                 }
             }
-            if (state.isLoading && member == null) {
+            if (state.isLoading && (member == null || fromProfile)) {
                 Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                     CircularProgressIndicator()
                     Text(
@@ -184,6 +210,21 @@ internal fun MessageConversationEntryScreen(
                     )
                     Text(stringResource(R.string.screen_conversation_loading_description))
                 }
+            }
+            // A profile may open a brand new conversation. Wait for the server's
+            // eligibility check before offering a composer, even on a slow connection.
+            if (fromProfile && (state.isLoading || state.loadFailed)) return@Column
+            state.profileMinimumLength?.let { minimum ->
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Text(
+                        stringResource(R.string.conversation_profile_minimum, minimum),
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    TextButton(onClick = { editing = true }) {
+                        Text(stringResource(R.string.profile_edit_your_profile))
+                    }
+                }
+                return@Column
             }
             LazyColumn(Modifier.weight(1f).testTag("conversationMessages"), state = messageListState, reverseLayout = true) {
                 if (state.messagesLoaded && state.messages.isEmpty() && !state.loadFailed) {

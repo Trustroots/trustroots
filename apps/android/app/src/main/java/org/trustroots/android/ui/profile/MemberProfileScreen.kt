@@ -215,6 +215,7 @@ internal fun MemberProfileScreen(
             entry<ProfileConversationVisit> { route ->
                 MessageConversationEntryScreen(
                     memberID = route.memberID,
+                    fromProfile = true,
                     api = api,
                     session = session,
                     onSessionInvalidated = onSessionInvalidated,

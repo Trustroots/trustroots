@@ -171,7 +171,10 @@ interface ControllerRequest {
   messages?: object[];
   hostingStatus?: Pick<
     MessageConversationPage,
-    'hasUnansweredHostingMessage' | 'hostingRequest' | 'readOnly'
+    | 'hasUnansweredHostingMessage'
+    | 'hostingRequest'
+    | 'readOnly'
+    | 'profileMinimumLength'
   >;
   method?: string;
   params?: Record<string, string | string[] | undefined>;
@@ -724,12 +727,7 @@ service.send = async function (req, res) {
           'This conversation is read-only. You can still view past messages and report a concern.',
       });
     }
-    const existingThread = await Thread.findOne({
-      $or: [
-        { userTo: user._id, userFrom: String(body.userTo) },
-        { userTo: String(body.userTo), userFrom: user._id },
-      ],
-    });
+    const existingThread = await findThread(user, String(body.userTo));
     const hostingDescriptionAcknowledged =
       body.hostingDescriptionAcknowledged === true;
     if (hostingDetails && !hostingDescriptionAcknowledged) {
@@ -745,9 +743,7 @@ service.send = async function (req, res) {
     if (!existingThread) {
       // Stryker disable next-line StringLiteral: an empty projection returns the whole user, which still includes the description
       const sender = await User.findById(user._id, 'description').exec();
-      const descriptionLength = sender?.description
-        ? textService.plainText(sender.description).length
-        : 0;
+      const descriptionLength = profileLength(sender?.description);
       if (descriptionLength < config.profileMinimumLength)
         return res.status(400).send({
           error: 'empty-profile',
@@ -856,6 +852,19 @@ service.send = async function (req, res) {
     return errorService.sendBadRequest(res, err);
   }
 };
+
+function profileLength(description?: string) {
+  return description ? textService.plainText(description).length : 0;
+}
+
+function findThread(user: MessageUser, peerId: string) {
+  return Thread.findOne({
+    $or: [
+      { userTo: user._id, userFrom: peerId },
+      { userTo: peerId, userFrom: user._id },
+    ],
+  });
+}
 
 function prepareMessageResponse<Id, Timestamp, Member>(
   message: MessagePayload<Id, Timestamp, Member>,
@@ -1054,6 +1063,22 @@ service.threadByUser = async function (
 
       if (byUsername && !data.docs.length)
         return errorService.sendNotFound(res);
+      // Check the sender on empty pages only. Use the same rule for an empty
+      // blocked history so this hint cannot disclose a block.
+      const profileHint: { profileMinimumLength?: number } = {};
+      if (
+        query.includeHostingReplyStatus === 'true' &&
+        !data.docs.length &&
+        profileLength(user.description) < config.profileMinimumLength
+      ) {
+        try {
+          if (!(await findThread(user, peerId))) {
+            profileHint.profileMinimumLength = config.profileMinimumLength;
+          }
+        } catch (error) {
+          return errorService.sendBadRequest(res, error);
+        }
+      }
       if (readOnly) {
         // Only the recipient sees their unread state. Never expose a read
         // receipt to the other participant as a side effect of this view.
@@ -1073,6 +1098,7 @@ service.threadByUser = async function (
         if (query.includeHostingReplyStatus !== 'true') return next();
         if (readOnly) {
           req.hostingStatus = {
+            ...profileHint,
             ...(data.docs!.length ? { readOnly: true } : {}),
             hasUnansweredHostingMessage: false,
             hostingRequest: null,
@@ -1085,6 +1111,7 @@ service.threadByUser = async function (
         ]).then(
           ([unanswered, hostingRequest]) => {
             req.hostingStatus = {
+              ...profileHint,
               ...(data.docs!.length ? { readOnly: false } : {}),
               hasUnansweredHostingMessage: unanswered,
               hostingRequest,

@@ -16,6 +16,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.ByteArrayOutputStream
@@ -54,6 +56,7 @@ class MemberProfileActionRoutesJourneyTest {
     private val activeSocket = AtomicReference<Socket?>()
     private val responderFailure = AtomicReference<Throwable?>()
     private var responder: Thread? = null
+    @Volatile private var shortProfile = false
 
     @After fun closeFixture() {
         runCatching { server.close() }
@@ -61,6 +64,30 @@ class MemberProfileActionRoutesJourneyTest {
         responder?.join(2_000)
         assertTrue("The local profile fixture should stop after shutdown", responder?.isAlive != true)
         responderFailure.get()?.let { throw AssertionError("The local profile fixture failed", it) }
+    }
+
+    @Test fun shortProfileShowsTheServerMinimumBeforeWritingAndRechecksAfterEditing() {
+        shortProfile = true
+        startFixture()
+        compose.setContent { showProfile() }
+        waitForEnabledText("Send a message")
+        compose.onNodeWithText("Send a message").performClick()
+        val prompt = "Write at least 160 characters in your profile description before starting a new conversation."
+        waitForText(prompt)
+        compose.onNodeWithText(prompt).assertIsDisplayed()
+        compose.onNodeWithText("Message").assertDoesNotExist()
+        compose.onNodeWithText("Edit your profile").performClick()
+        waitForText("About me")
+        compose.onNodeWithContentDescription("Cancel").performClick()
+        waitForText(prompt)
+        compose.onNodeWithText("Edit your profile").performClick()
+        waitForText("About me")
+        compose.onNodeWithText("About me").performScrollTo().performTextReplacement("I enjoy walking and cycling. ".repeat(7))
+        compose.onNodeWithText("Save changes").performClick()
+        waitForText("Message")
+        compose.onNodeWithText("Message").assertIsDisplayed()
+        assertTrue(requests.any { it.line.startsWith("PUT /api/users ") })
+        assertTrue(requests.none { it.line.startsWith("POST /api/messages ") })
     }
 
     @Test fun sendMessageOpensConversationAndBackReturnsToProfile() {
@@ -225,7 +252,14 @@ class MemberProfileActionRoutesJourneyTest {
         path == "/api/contacts/member-two" -> FixtureReply(200, "OK", "[]")
         path == "/api/experiences?userTo=member-two" -> FixtureReply(200, "OK", "[]")
         path == "/api/contact-by/member-two" -> FixtureReply(404, "Not Found", "{}")
-        path == "/api/messages/member-two?limit=100&includeHostingReplyStatus=true" -> FixtureReply(200, "OK", "[]")
+        path == "/api/users/steady-heron" || path == "/api/users" -> {
+            if (path == "/api/users") shortProfile = false
+            FixtureReply(200, "OK", """{"_id":"me","username":"steady-heron","displayName":"Steady Heron"}""")
+        }
+        path == "/api/messages/member-two?limit=100&includeHostingReplyStatus=true" -> FixtureReply(
+            200, "OK",
+            if (shortProfile) """{"hasUnansweredHostingMessage":false,"messages":[],"profileMinimumLength":160}""" else "[]",
+        )
         path.contains("/avatar?") -> FixtureReply(404, "Not Found", "")
         else -> FixtureReply(404, "Not Found", "{}")
     }
