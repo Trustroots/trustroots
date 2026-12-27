@@ -3204,6 +3204,31 @@ describe('Messages controller unit tests', () => {
         );
       });
 
+      it('skips the profile check on legacy and nonempty pages', async () => {
+        const [viewer, peer] = await saveMembers(2);
+        viewer.description = 'short';
+        const lookup = vi.spyOn(Thread, 'findOne');
+        const req = { user: viewer, query: {} };
+        const res = deferredResponse();
+        messagesController.threadByUser(
+          req,
+          res,
+          () => messagesController.thread(req, res),
+          peer._id.toString(),
+        );
+        expect((await res.waitForResponse()).body).toEqual([]);
+        expect(lookup).not.toHaveBeenCalled();
+
+        await Message.create({
+          userFrom: peer._id,
+          userTo: viewer._id,
+          content: 'Hi',
+        });
+        const page = await readFirstMessage(viewer, peer);
+        expect(page).not.toHaveProperty('profileMinimumLength');
+        expect(lookup).not.toHaveBeenCalled();
+      });
+
       it('handles a failed thread lookup for a short profile', async () => {
         const [viewer, peer] = await saveMembers(2);
         viewer.description = 'short';
