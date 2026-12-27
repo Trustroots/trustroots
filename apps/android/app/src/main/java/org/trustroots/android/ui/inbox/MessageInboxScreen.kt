@@ -60,8 +60,6 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import org.trustroots.android.R
 import org.trustroots.android.api.MemberSession
 import org.trustroots.android.api.MobileApiClient
@@ -70,6 +68,7 @@ import org.trustroots.android.notifications.MessageAlerts
 import org.trustroots.android.ui.common.LiveFilterField
 import org.trustroots.android.ui.common.PinnedTopAppBar
 import org.trustroots.android.ui.common.MemberIdentity
+import org.trustroots.android.ui.common.MessageAlertSetupHelp
 import org.trustroots.android.ui.common.canPostNotifications
 import org.trustroots.android.ui.common.horizontalInset
 import org.trustroots.android.ui.common.messageTime
@@ -87,7 +86,7 @@ internal fun MessageInboxScreen(
     inboxCache: InboxCache? = null,
     contentPadding: PaddingValues = PaddingValues.Zero,
     enableMessageAlerts: (Activity, MemberSession, (MessageAlertStatusMetadata) -> Unit) -> Unit = MessageAlerts::enableWithStatus,
-    isMessageAlertsEnabled: (Context, String) -> Boolean = MessageAlerts::isEnabled,
+    isMessageAlertsEnabled: (Context, String) -> Boolean = MessageAlerts::isRegistered,
 ) {
     var conversationReturnGeneration by remember(initialVisitID) { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
@@ -231,7 +230,7 @@ private fun InboxContent(
     }
     LaunchedEffect(session.member.username, waitingForRegistration) {
         if (waitingForRegistration) {
-            enrolmentStatus = MessageAlerts.statusMetadata.filterNotNull().first()
+            enrolmentStatus = MessageAlerts.awaitRegistration()
         }
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -295,6 +294,7 @@ private fun InboxContent(
                                         } else MaterialTheme.colorScheme.error,
                                         modifier = Modifier.padding(top = 8.dp).testTag("inboxMessageAlertsStatus"),
                                     )
+                                    MessageAlertSetupHelp(status)
                                 }
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     val enabling = isEnrolling || waitingForRegistration

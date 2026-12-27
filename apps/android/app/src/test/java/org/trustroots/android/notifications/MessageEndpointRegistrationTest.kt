@@ -50,6 +50,21 @@ class MessageEndpointRegistrationTest {
         )
     }
 
+    @Test fun inFlightOptOutUndoesAnAcceptedRegistrationAndIgnoresALateFailure() = runBlocking {
+        val unregistered = mutableListOf<String>()
+        for (accepted in listOf(false, true)) {
+            var enabled = true
+            register(
+                registerEndpoint = { _, _, _, _ -> enabled = false; accepted },
+                saveEndpoint = { error("Opted out while registering") },
+                unregisterEndpoint = { _, endpoint -> unregistered += endpoint },
+                setStatus = { error("Late callback cannot replace the opt-out result") },
+                isCurrent = { enabled },
+            )
+        }
+        assertEquals(listOf("https://push.invalid/topic"), unregistered)
+    }
+
     @Test fun savesSuccessfulEndpointAndUnregistersOnlyAReplacedEndpoint() = runBlocking {
         val statuses = mutableListOf<String>()
         val unregistered = mutableListOf<String>()
@@ -105,6 +120,7 @@ class MessageEndpointRegistrationTest {
         saveEndpoint: (String) -> String? = { null },
         unregisterEndpoint: suspend (MemberSession, String) -> Unit = { _, _ -> },
         setStatus: (String) -> Unit = {},
+        isCurrent: () -> Boolean = { true },
     ) = handleMessageEndpointRegistration(
         account = account,
         endpointUrl = endpointUrl,
@@ -115,6 +131,7 @@ class MessageEndpointRegistrationTest {
         saveEndpoint = saveEndpoint,
         unregisterEndpoint = unregisterEndpoint,
         setStatus = setStatus,
+        isCurrent = isCurrent,
         registrationFailedMessage = "Could not register this distributor endpoint with Trustroots.",
         registrationSucceededMessage = "Message alerts are ready.",
     )

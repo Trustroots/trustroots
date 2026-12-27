@@ -12,6 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.trustroots.android.R
 import org.unifiedpush.android.connector.FailedReason
 import org.unifiedpush.android.connector.PushService
 import org.unifiedpush.android.connector.data.PushEndpoint
@@ -42,13 +43,15 @@ class MessagePushServiceCallbackJourneyTest {
         val binder = serviceRule.bindService(Intent(context, MessagePushService::class.java)) as PushService.PushBinder
         val service = binder.getService() as MessagePushService
         service.onNewEndpoint(PushEndpoint("https://push.invalid/topic", null, temporary = false), "fixture-instance")
-        assertEquals("Your notification app could not set up secure message alerts. Update it or choose another notification app, then turn alerts off and back on in Account → Message alerts.", MessageAlerts.status.value)
+        assertEquals(context.getString(R.string.message_alerts_missing_encryption_keys), MessageAlerts.status.value)
 
         service.onMessage(PushMessage("not JSON".toByteArray(), decrypted = false), "fixture-instance")
-        assertEquals("Your notification app could not set up secure message alerts. Update it or choose another notification app, then turn alerts off and back on in Account → Message alerts.", MessageAlerts.status.value)
+        assertEquals(context.getString(R.string.message_alerts_missing_encryption_keys), MessageAlerts.status.value)
         service.onRegistrationFailed(FailedReason.NETWORK, "fixture-instance")
-        assertEquals("Could not turn on message alerts. Try again in Account → Message alerts.", MessageAlerts.status.value)
+        assertEquals(context.getString(R.string.message_alerts_registration_error), MessageAlerts.status.value)
 
+        assertFalse(MessageAlerts.isEnabled(context, "quiet-fox"))
+        messagePreferences.edit().putString("account", "quiet-fox").putBoolean("enabled", true).commit()
         service.onUnregistered("fixture-instance")
         assertFalse(MessageAlerts.isEnabled(context, "quiet-fox"))
         assertEquals(

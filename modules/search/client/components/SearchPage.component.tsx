@@ -38,7 +38,6 @@ import SearchPlaceInput from '@/modules/core/client/components/SearchPlaceInput.
 import SearchSidebar from './SearchSidebar.component';
 import {
   getSearchFilters,
-  normalizeTypes,
   readSearchFiltersParam,
   setSearchFilters,
   type SearchFilters,
@@ -123,6 +122,12 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
     hasConnections === false && selectedFilters.relationship !== 'everyone'
       ? { ...selectedFilters, relationship: 'everyone' as const }
       : selectedFilters;
+  // Keep the previous layer selection so clearing Can host only restores it.
+  // The switches and the map request must agree while it is active.
+  const mapFilters =
+    filters.canHost && filters.types.includes('meet')
+      ? { ...filters, types: ['host'] }
+      : filters;
   const [bounds, setBounds] = useState<Partial<SearchMapBounds>>({});
   const [city, setCity] = useState<CitySearch>();
   const [showCityResults, setShowCityResults] = useState(false);
@@ -226,13 +231,8 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
 
   const updateFilters = useCallback(
     (partialFilters: Partial<SearchFilters>, { replace = false } = {}) => {
-      const nextFilters = { ...filters, ...partialFilters };
-      nextFilters.types = normalizeTypes(
-        nextFilters.types,
-        nextFilters.volunteering,
-      );
+      const nextFilters = setSearchFilters(user?._id, partialFilters, filters);
       visibleOfferProperties.current = [];
-      setSearchFilters(user?._id, nextFilters);
       clearSelection({ clearOfferParam: false });
       updateSearchParams(
         {
@@ -709,7 +709,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
               offerError: placeOfferError,
             }}
             showRelationshipFilter={hasConnections ?? connectionsError}
-            filters={filters}
+            filters={mapFilters}
             isLoadingOffer={isLoadingOffer}
             offer={offer}
             offers={visibleOffers}
@@ -762,7 +762,7 @@ export default function SearchPage({ user }: { user?: SearchUser | null }) {
         )}
 
         <SearchMap
-          filters={JSON.stringify(filters)}
+          filters={JSON.stringify(mapFilters)}
           sort={hostSort}
           isUserPublic={isUserPublic}
           location={location}
