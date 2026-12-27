@@ -14,7 +14,7 @@ registerHooks({
       return nextLoad(url, context);
     }
     const filename = fileURLToPath(url);
-    const { code } = transformSync(readFileSync(filename, 'utf8'), {
+    const { code } = transformSync(readFileSync(filename), {
       sourcefile: filename,
       loader: 'tsx',
       jsx: 'automatic',
