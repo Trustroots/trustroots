@@ -41,3 +41,9 @@ internal fun restoreSearchModeIfMissing(
     }
     return nextVisitID
 }
+
+/** Leave only the newest sheet above the map, including after restoring an older stack. */
+internal fun showOfferPreview(backStack: MutableList<NavKey>, preview: HostDetailVisit) {
+    while (backStack.lastOrNull() is HostDetailVisit) backStack.removeAt(backStack.lastIndex)
+    backStack.add(preview)
+}

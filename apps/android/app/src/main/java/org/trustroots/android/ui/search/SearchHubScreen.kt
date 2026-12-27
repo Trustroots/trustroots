@@ -139,7 +139,8 @@ internal fun SearchHubScreen(
         searchBackStack.add(SearchMemberProfileVisit(username, nextRouteID++))
     }
     val pushHostDetail: (MapOffer) -> Unit = { offer ->
-        searchBackStack.add(
+        showOfferPreview(
+            searchBackStack,
             HostDetailVisit(
                 offerID = offer.id,
                 offerType = if (offer.type == "meet") SearchOfferType.Meet else SearchOfferType.Host,
