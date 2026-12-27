@@ -13,6 +13,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.trustroots.android.R
@@ -94,7 +95,7 @@ internal class AndroidAccountPlatformSettings(
         this.session = session
     }
 
-    override fun messageAlertsEnabled(username: String) = MessageAlerts.isEnabled(appContext, username)
+    override fun messageAlertsEnabled(username: String) = MessageAlerts.isRegistered(appContext, username)
 
     override suspend fun disableMessageAlerts() = disableMessageAlerts(appContext, session)
 
@@ -168,6 +169,7 @@ internal data class AccountSettingsUiState(
     val isDirty: Boolean get() = details?.let { email != it.email || newsletter != it.newsletter } == true ||
         currentPassword.isNotEmpty() || newPassword.isNotEmpty() || verifyPassword.isNotEmpty()
     val isBusy: Boolean get() = isSavingAccount || isChangingPassword || isSigningOut
+    val isRegisteringAlerts: Boolean get() = messageAlertStatus?.resourceId == R.string.message_alerts_waiting_registration
 }
 
 internal sealed interface AccountEvent {
@@ -296,8 +298,11 @@ internal class AccountSettingsViewModel(
     }
 
     private fun observeMessageAlertStatus(): Job = requestScope.launch {
-        platform.messageAlertStatus.collect { status ->
-            mutableState.update { it.copy(messageAlertStatus = status) }
+        // An empty result clears a previous attempt in the provider. Keep
+        // the in-progress UI until the new attempt produces an outcome.
+        platform.messageAlertStatus.filterNotNull().collect { status ->
+            val registered = platform.messageAlertsEnabled(username)
+            mutableState.update { it.copy(messageAlertStatus = status, messageAlertsEnabled = registered) }
         }
     }
 
@@ -417,7 +422,7 @@ internal class AccountSettingsViewModel(
 
     private fun toggleMessageAlerts(notificationPermissionGranted: Boolean) {
         val current = mutableState.value
-        if (current.messageAlertsEnabled) {
+        if (current.messageAlertsEnabled || current.isRegisteringAlerts) {
             platformActionRequest.launch {
                 platform.disableMessageAlerts()
                 currentCoroutineContext().ensureActive()

@@ -354,6 +354,26 @@ class AccountSettingsViewModelTest {
         assertFalse(viewModel.state.value.messageAlertsEnabled)
     }
 
+    @Test fun registrationCanBeCancelledAndReconcilesLaterDistributorChanges() {
+        val platform = FakePlatform()
+        val viewModel = model(platform = platform)
+        val waiting = MessageAlertStatusMetadata(R.string.message_alerts_waiting_registration)
+        viewModel.onEvent(AccountEvent.MessageAlertsEnabled(waiting))
+        assertTrue(viewModel.state.value.isRegisteringAlerts)
+        assertFalse(viewModel.state.value.messageAlertsEnabled)
+        viewModel.onEvent(AccountEvent.ToggleMessageAlerts(notificationPermissionGranted = true))
+        assertFalse(viewModel.state.value.isRegisteringAlerts)
+        assertEquals(R.string.screen_message_alerts_off, viewModel.state.value.messageAlertStatus?.resourceId)
+        platform.enabled = true
+        platform.messageAlertStatus.value = MessageAlertStatusMetadata(R.string.message_alerts_ready)
+        assertTrue(viewModel.state.value.messageAlertsEnabled)
+        platform.enabled = false
+        platform.messageAlertStatus.value = MessageAlertStatusMetadata(R.string.message_alerts_distributor_stopped)
+        assertFalse(viewModel.state.value.messageAlertsEnabled)
+        viewModel.onEvent(AccountEvent.ToggleMessageAlerts(notificationPermissionGranted = true))
+        assertTrue(viewModel.state.value.pendingEffect is AccountEffect.EnableMessageAlerts)
+    }
+
     @Test fun messageAlertToggleDisablesExistingAlertsAndReportsDeniedPermission() {
         val platform = FakePlatform().apply { enabled = true }
         val viewModel = model(platform = platform)

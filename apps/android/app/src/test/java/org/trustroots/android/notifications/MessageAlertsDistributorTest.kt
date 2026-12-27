@@ -21,6 +21,28 @@ class MessageAlertsDistributorTest {
     private val preferences = context.getSharedPreferences("message-alerts", 0)
 
     @Test
+    fun failedInitialRegistrationIsRetryableButAWorkingEndpointSurvivesARefreshFailure() {
+        preferences.edit().clear().putString("account", "quiet-fox").putBoolean("enabled", true).apply()
+        assertFalse(MessageAlerts.isRegistered(context, "quiet-fox"))
+        MessageAlerts.registrationFailed(context, R.string.message_alerts_registration_failed)
+        assertFalse(MessageAlerts.isEnabled(context, "quiet-fox"))
+        preferences.edit().putString("account", "quiet-fox").putBoolean("enabled", true)
+            .putString("endpoint", "https://push.invalid/topic").apply()
+        MessageAlerts.registrationFailed(context, R.string.message_alerts_registration_error)
+        assertTrue(MessageAlerts.isRegistered(context, "quiet-fox"))
+        assertFalse(MessageAlerts.isRegistered(context, "calm-lynx"))
+    }
+
+    @Test
+    fun silentProviderTimesOutAndARetryCanComplete() = runBlocking {
+        MessageAlerts.statusMetadata.value = null
+        assertEquals(R.string.message_alerts_timeout, MessageAlerts.awaitRegistration(1).resourceId)
+        MessageAlerts.statusMetadata.value = MessageAlertStatusMetadata(R.string.message_alerts_ready)
+        assertEquals(R.string.message_alerts_ready, MessageAlerts.awaitRegistration().resourceId)
+        MessageAlerts.statusMetadata.value = null
+    }
+
+    @Test
     fun distributorRemovalClearsEnabledStateAndSkipsUnregisterForAnotherAccount() = runBlocking {
         preferences.edit()
             .putString("account", "quiet-fox")

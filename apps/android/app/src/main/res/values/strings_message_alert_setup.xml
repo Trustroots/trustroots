@@ -1,0 +1,5 @@
+<resources>
+    <string name="message_alerts_timeout">Setup is taking longer than expected. Check your connection and your notification app, then try again.</string>
+    <string name="message_alerts_open_settings">Open notification settings</string>
+    <string name="message_alerts_cancel_setup">Cancel setup</string>
+</resources>

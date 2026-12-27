@@ -139,7 +139,7 @@ class AccountAlertSettingsJourneyTest {
                                 .putString("account", activeSession.member.username)
                                 .putBoolean("enabled", true)
                                 .apply()
-                            onResult(MessageAlertStatusMetadata(org.trustroots.android.R.string.message_alerts_ready))
+                            onResult(MessageAlertStatusMetadata(org.trustroots.android.R.string.message_alerts_waiting_registration))
                         },
                         disableMessageAlerts = { _, _ ->
                             disableCalls.incrementAndGet()
@@ -165,6 +165,13 @@ class AccountAlertSettingsJourneyTest {
         )
 
         compose.onNodeWithText("Turn on message alerts").performScrollTo().performClick()
+        waitForText("Cancel setup")
+        compose.onNodeWithText("Turn off message alerts").assertDoesNotExist()
+        compose.onNodeWithText("Test on locked screen").assertDoesNotExist()
+        compose.runOnIdle {
+            registerAlertFixture()
+            MessageAlerts.statusMetadata.value = MessageAlertStatusMetadata(org.trustroots.android.R.string.message_alerts_ready)
+        }
         waitForText("Message alerts are ready.")
         compose.onNodeWithText("ntfy", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Turn off message alerts").performScrollTo().assertIsDisplayed()

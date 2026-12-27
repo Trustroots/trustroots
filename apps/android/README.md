@@ -67,8 +67,9 @@ use an existing or default external [UnifiedPush distributor](https://unifiedpus
 when available. Phones without Play Services and debug builds can use an
 external distributor such as ntfy. The app calls these “notification apps”.
 If one cannot set up secure message alerts, update it or select another
-UnifiedPush distributor that supports Web Push encryption keys, then turn
-alerts off and back on under Account → Message alerts. For registration
+UnifiedPush distributor that supports Web Push encryption keys, then retry
+under Account → Message alerts. You can cancel setup while a provider is
+registering. The inbox offers a retry after 30 seconds without a response. For registration
 errors, first check the internet connection and that the notification app is
 connected; ntfy users can also try its default server.
 
