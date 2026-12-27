@@ -15,19 +15,19 @@ class ShardCoverageCollectorTest(unittest.TestCase):
 
     @property
     def output_directory(self):
-        return self.android_root / "app/build/outputs/code_coverage/debugAndroidTest/connected/api36-1"
+        return self.android_root / "app/build/outputs/code_coverage/debugAndroidTest/connected/api36-3"
 
     def run_collector(self, **configuration):
         source = Path(__file__).with_name("collect-shard-coverage.sh").read_text()
         # Supply the shard argument via a wrapper, retaining the existing fake-adb harness.
-        self.script.write_text('set -- 1\n' + source)
+        self.script.write_text('set -- 3\n' + source)
         return legacy.LegacyCoverageCollectorTest.run_collector(
             self, FAKE_SDK="36", **configuration
         )
 
     def test_invalid_shard_arguments_fail_before_adb(self):
         script = Path(__file__).with_name("collect-shard-coverage.sh")
-        for arguments in ([], ["2"], ["-1"], ["0", "1"]):
+        for arguments in ([], ["4"], ["-1"], ["0", "1"]):
             with self.subTest(arguments=arguments):
                 result = subprocess.run(["bash", str(script), *arguments], capture_output=True, text=True)
                 self.assertEqual(2, result.returncode)
@@ -38,8 +38,8 @@ class ShardCoverageCollectorTest(unittest.TestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         calls = [call.split("\t") for call in self.adb_calls()]
         instrument = next(call for call in calls if "instrument" in call)
-        self.assertEqual("2", instrument[instrument.index("numShards") + 1])
-        self.assertEqual("1", instrument[instrument.index("shardIndex") + 1])
+        self.assertEqual("4", instrument[instrument.index("numShards") + 1])
+        self.assertEqual("3", instrument[instrument.index("shardIndex") + 1])
         self.assertNotIn("class", instrument)
         self.assertEqual(self.fake_coverage_source.read_bytes(), (self.output_directory / "coverage.ec").read_bytes())
 
@@ -72,7 +72,7 @@ class CoverageInputsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             build = Path(directory)
             paths = [
-                *(f"outputs/code_coverage/debugAndroidTest/connected/{target}/coverage.ec" for target in ("api36-0", "api36-1", "api32")),
+                *(f"outputs/code_coverage/debugAndroidTest/connected/{target}/coverage.ec" for target in ("api36-0", "api36-1", "api36-2", "api36-3", "api32")),
                 "outputs/unit_test_code_coverage/debugUnitTest/test.exec",
                 "intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes/Example.class",
                 "intermediates/javac/debug/compileDebugJavaWithJavac/classes/BuildConfig.class",
@@ -89,7 +89,7 @@ class CoverageInputsTest(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         coverage_inputs.check_inputs(build)
                     path.write_bytes(b"fixture")
-            for relative in paths[:4]:
+            for relative in paths[:-2]:
                 with self.subTest(empty=relative):
                     path = build / relative
                     path.write_bytes(b"")

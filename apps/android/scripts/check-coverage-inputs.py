@@ -5,7 +5,7 @@ import sys
 
 
 def check_inputs(build):
-    for target in ("api36-0", "api36-1", "api32"):
+    for target in ("api36-0", "api36-1", "api36-2", "api36-3", "api32"):
         path = build / "outputs/code_coverage/debugAndroidTest/connected" / target / "coverage.ec"
         if not path.is_file() or not path.stat().st_size:
             raise ValueError(f"Missing or empty device coverage: {target}")
