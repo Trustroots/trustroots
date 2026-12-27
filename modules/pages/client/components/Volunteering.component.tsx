@@ -1,4 +1,3 @@
-import type { PageTranslator } from '../types';
 import { Button } from '@trustroots/ui/Button';
 import React from 'react';
 import Board from './PageBoard';
@@ -6,8 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { VOLUNTEERING_DISCLAIMER } from '@/modules/support/shared/volunteering-copy.ts';
 
 export default function Volunteering({ children }: React.PropsWithChildren) {
-  const { t: rawT } = useTranslation(['pages', 'support']);
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation(['pages', 'support']);
 
   return (
     <>

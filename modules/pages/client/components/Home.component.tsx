@@ -8,7 +8,7 @@ import http from '@trustroots/core/http-client';
 import { cn } from '@trustroots/ui/cn';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { PageTranslator, PageUser } from '../types';
+import type { PageUser } from '../types';
 
 // Internal dependencies
 import { getCircleBackgroundStyle } from '@/modules/tribes/client/utils';
@@ -190,8 +190,7 @@ function HomeMemberFeed({ user }: { user: PageUser }) {
 }
 
 export default function Home({ user, photoCredits, build }: HomeProps) {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
   // `tribe` route supported for legacy reasons, deprecated Feb 2021
   const { circle: circleRouteParam, tribe: tribeRouteParam } = useSearch({
     strict: false,
@@ -320,7 +319,7 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
                 )}
                 <br />
                 <br />
-                <Trans t={rawT} values={{ memberCount }}>
+                <Trans t={t} values={{ memberCount }}>
                   Trustroots is over{' '}
                   <a href="/statistics">{'{{memberCount}} members'}</a> strong
                   and growing!
@@ -460,7 +459,7 @@ export default function Home({ user, photoCredits, build }: HomeProps) {
             <div className="tw:sm:grid-col-6 tw:md:grid-col-3">
               <h3 className="font-brand-light">{t('Team')}</h3>
               <p>
-                <Trans t={rawT}>
+                <Trans t={t}>
                   Trustroots is being built by a small team of activists who
                   felt that the world of sharing is being taken over by
                   corporations trying to monetize people&apos;s willingness to

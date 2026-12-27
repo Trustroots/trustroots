@@ -11,7 +11,7 @@ import statService from '../../../stats/server/services/stats.server.service.mts
 import log from '@trustroots/logger';
 import { ACCOUNT_IDENTIFIER_MAX_LENGTH } from '../lib/account-identifier.server.mts';
 import crypto from 'crypto';
-import mongoose, { type QueryFilter, type UpdateQuery } from 'mongoose';
+import mongoose, { type QueryFilter } from 'mongoose';
 import type {
   UserServerDocument,
   UserServerModel,
@@ -65,18 +65,6 @@ const service = {} as PasswordController;
  * Module dependencies.
  */
 const User = mongoose.model<UserServerRecord, UserServerModel>('User');
-
-function findOneAndUpdateWithCallback(
-  filter: QueryFilter<UserServerRecord>,
-  update: UpdateQuery<UserServerRecord>,
-  options: { new: boolean; runValidators?: boolean },
-  callback: (error: Error | null, user: UserServerDocument | null) => void,
-): void {
-  User.findOneAndUpdate(filter, update, options).then(
-    user => callback(null, user),
-    (error: Error) => callback(error, null),
-  );
-}
 
 /**
  * Forgot for reset password (forgot POST)
@@ -222,78 +210,66 @@ service.reset = async function (req, res) {
     });
   }
   const now = new Date();
-  findOneAndUpdateWithCallback(
-    {
-      resetPasswordToken: matchToken(String(req.params.token)),
-      resetPasswordExpires: { $gt: now },
-    },
-    {
-      $set: {
-        password,
-        passwordUpdated: now,
+  let user;
+  try {
+    user = await User.findOneAndUpdate(
+      {
+        resetPasswordToken: matchToken(String(req.params.token)),
+        resetPasswordExpires: { $gt: now },
       },
-      $unset: {
-        salt: 1,
-        resetPasswordToken: 1,
-        resetPasswordExpires: 1,
+      {
+        $set: {
+          password,
+          passwordUpdated: now,
+        },
+        $unset: {
+          salt: 1,
+          resetPasswordToken: 1,
+          resetPasswordExpires: 1,
+        },
+        $inc: { authVersion: 1 },
       },
-      $inc: { authVersion: 1 },
-    },
-    { new: true, runValidators: true },
-    async (err: Error | null, user: UserServerDocument | null) => {
-      if (err || !user) {
-        const passwordError = err as PasswordError | null;
-        return res.status(passwordError?.status || 400).send({
-          message: err
-            ? 'Password reset failed.'
-            : 'Password reset token is invalid or has expired.',
-        });
-      }
+      { new: true, runValidators: true },
+    );
+  } catch (error) {
+    const err = error as PasswordError;
+    return res.status(err.status || 400).send({
+      message: 'Password reset failed.',
+    });
+  }
+  if (!user) {
+    return res.status(400).send({
+      message: 'Password reset token is invalid or has expired.',
+    });
+  }
 
-      await recordActivity({ userId: user._id, eventType: 'password_reset' });
-      if (user.mfaEnabled === true) {
-        // Password recovery changes a credential, but it cannot satisfy the
-        // second factor. Force a fresh password + MFA sign-in.
-        return req.logout(logoutErr => {
-          if (logoutErr) {
-            return res.status(400).send({ message: 'Password reset failed.' });
-          }
-          emailService.sendResetPasswordConfirm(
-            { displayName: user.displayName, email: user.email },
-            (emailErr?: Error | null) => {
-              if (emailErr) {
-                log(
-                  'error',
-                  'Password reset confirmation email delivery failed.',
-                );
-              }
-              return res.json({ mfaRequired: true });
-            },
-          );
-        });
+  await recordActivity({ userId: user._id, eventType: 'password_reset' });
+  const mfaRequired = user.mfaEnabled === true;
+  const finishReset = (error?: Error | null) => {
+    if (error) {
+      if (!mfaRequired) {
+        log('error', 'Authenticating user after password reset failed.');
       }
-
-      req.login(user, loginErr => {
-        if (loginErr) {
-          log('error', 'Authenticating user after password reset failed.');
-          return res.status(400).send({ message: 'Password reset failed.' });
+      return res.status(400).send({ message: 'Password reset failed.' });
+    }
+    emailService.sendResetPasswordConfirm(
+      { displayName: user.displayName, email: user.email },
+      (emailErr?: Error | null) => {
+        if (emailErr) {
+          log('error', 'Password reset confirmation email delivery failed.');
         }
-
-        emailService.sendResetPasswordConfirm(
-          { displayName: user.displayName, email: user.email },
-          (emailErr?: Error | null) => {
-            if (emailErr) {
-              log(
-                'error',
-                'Password reset confirmation email delivery failed.',
-              );
-            }
-            return res.json(profileHandler.sanitizeOwnProfile(user));
-          },
+        return res.json(
+          mfaRequired
+            ? { mfaRequired: true }
+            : profileHandler.sanitizeOwnProfile(user),
         );
-      });
-    },
-  );
+      },
+    );
+  };
+
+  // Password recovery cannot satisfy the second factor.
+  if (mfaRequired) return req.logout(finishReset);
+  req.login(user, finishReset);
 };
 
 /**

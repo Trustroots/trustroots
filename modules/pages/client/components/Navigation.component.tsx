@@ -1,4 +1,4 @@
-import type { PageTranslator, PageUser } from '../types';
+import type { PageUser } from '../types';
 import React from 'react';
 import { cn } from '@trustroots/ui/cn';
 import Avatar from '@/modules/users/client/components/Avatar.component';
@@ -14,8 +14,7 @@ interface NavigationProps {
 }
 
 export default function Navigation({ user }: NavigationProps) {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
   const { signOut } = useAuth();
 
   const shortcuts = [

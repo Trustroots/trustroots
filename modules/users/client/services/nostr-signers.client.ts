@@ -167,6 +167,19 @@ async function finaliseBunkerSigner(
   };
 }
 
+function watchConnectionAbort(signal: AbortSignal) {
+  let onAbort: () => void;
+  const abortPromise = new Promise<never>((_, reject) => {
+    onAbort = () => reject(new Error('NIP-46 connection was cancelled.'));
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+  });
+  return {
+    abortPromise,
+    dispose: () => signal.removeEventListener('abort', onAbort),
+  };
+}
+
 export async function connectBunkerSigner(
   input: string,
   relays: string[],
@@ -203,17 +216,7 @@ export async function connectBunkerSigner(
     onauth: onAuth,
     skipSwitchRelays: true,
   });
-  const abortPromise = new Promise<never>((_, reject) => {
-    if (signal.aborted) {
-      reject(new Error('NIP-46 connection was cancelled.'));
-      return;
-    }
-    signal.addEventListener(
-      'abort',
-      () => reject(new Error('NIP-46 connection was cancelled.')),
-      { once: true },
-    );
-  });
+  const { abortPromise, dispose } = watchConnectionAbort(signal);
   try {
     return await Promise.race([
       finaliseBunkerSigner(signer, pool, true),
@@ -223,6 +226,8 @@ export async function connectBunkerSigner(
     await signer.close();
     pool.destroy();
     throw error;
+  } finally {
+    dispose();
   }
 }
 
@@ -239,17 +244,7 @@ export async function connectNostrConnectSigner(
   const relays = validateNostrRelays(parsed.searchParams.getAll('relay'));
   const pool = new ValidatingNostrPool(relays);
   let signer: BunkerSigner | undefined;
-  const abortPromise = new Promise<never>((_, reject) => {
-    if (signal.aborted) {
-      reject(new Error('NIP-46 connection was cancelled.'));
-      return;
-    }
-    signal.addEventListener(
-      'abort',
-      () => reject(new Error('NIP-46 connection was cancelled.')),
-      { once: true },
-    );
-  });
+  const { abortPromise, dispose } = watchConnectionAbort(signal);
   try {
     const pendingSigner = BunkerSigner.fromURI(
       secretKey,
@@ -266,6 +261,8 @@ export async function connectNostrConnectSigner(
     await signer?.close();
     pool.destroy();
     throw error;
+  } finally {
+    dispose();
   }
 }
 

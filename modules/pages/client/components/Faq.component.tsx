@@ -1,5 +1,4 @@
 import { Input } from '@trustroots/ui/Input';
-import type { PageTranslator } from '../types';
 import React, { useEffect, useRef, useState } from 'react';
 import Board from './PageBoard';
 import { Trans, useTranslation } from 'react-i18next';
@@ -37,15 +36,14 @@ interface FaqProps {
 }
 
 export default function Faq({ category, children }: FaqProps) {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
   const questionsRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState('');
   const [hasMatches, setHasMatches] = useState(true);
   const selectedCategory =
     category === 'tribes' ? 'circles' : category || 'general';
   const categoryLabels: Record<string, string> = {
-    'get-started': rawT('Get Started'),
+    'get-started': t('Get Started'),
     general: t('Site & community'),
     circles: t('Circles'),
     foundation: t('Foundation'),
@@ -87,7 +85,7 @@ export default function Faq({ category, children }: FaqProps) {
               <h2 className="tw:max-sm:hidden">
                 {t('Frequently Asked Questions')}
               </h2>
-              {category === 'get-started' && <h3>{rawT('Get Started')}</h3>}
+              {category === 'get-started' && <h3>{t('Get Started')}</h3>}
               {category === 'general' && (
                 <h3>{t('about the site & community')}</h3>
               )}
@@ -117,7 +115,7 @@ export default function Faq({ category, children }: FaqProps) {
                       href="/faq/get-started"
                       className="undecorated-link text-color"
                     >
-                      {rawT('Get Started')}
+                      {t('Get Started')}
                     </a>
                   </h3>
                 </div>
@@ -462,7 +460,7 @@ export default function Faq({ category, children }: FaqProps) {
             <br />
             <hr />
             <p className="lead text-center" id="more-questions">
-              <Trans t={rawT}>
+              <Trans t={t}>
                 More questions? <a href="/support">Ask us!</a> <br />
                 <br />
                 See also our <a href="https://ideas.trustroots.org/">

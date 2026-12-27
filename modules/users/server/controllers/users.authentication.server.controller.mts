@@ -11,7 +11,7 @@ import passport from 'passport';
 import crypto from 'crypto';
 import { connectionSearchKey } from '../../shared/network-connections.ts';
 import { signupExperienceLevels } from '../../shared/signup-experience.ts';
-import mongoose, { type QueryFilter, type UpdateQuery } from 'mongoose';
+import mongoose, { type QueryFilter } from 'mongoose';
 import type {
   UserServerDocument,
   UserServerModel,
@@ -121,18 +121,6 @@ const service = {} as AuthenticationController;
  * Module dependencies.
  */
 const User = mongoose.model<UserServerRecord, UserServerModel>('User');
-
-function findOneAndUpdateWithCallback(
-  filter: QueryFilter<UserServerRecord>,
-  update: UpdateQuery<UserServerRecord>,
-  options: { new: boolean },
-  callback: (error: Error | null, user: UserDocument | null) => void,
-): void {
-  User.findOneAndUpdate(filter, update, options).then(
-    user => callback(null, user),
-    (error: Error) => callback(error, null),
-  );
-}
 
 function isNameSpam(input: string): boolean {
   if (
@@ -782,72 +770,67 @@ service.confirmEmail = async function (req, res) {
             $or: [{ authVersion: { $exists: false } }, { authVersion: 0 }],
           }
         : { authVersion };
-    const modifiedUser = await new Promise<UserDocument | null>(
-      (resolve, reject) => {
-        findOneAndUpdateWithCallback(
-          {
-            _id: user._id,
-            emailTemporary: newEmail,
-            // The token query already contains an $or for legacy expiry
-            // handling, so combine both conditions without overwriting it.
-            $and: [tokenQuery, authVersionQuery],
-          },
-          {
-            ...(oldEmailKey && oldEmailKey !== newEmailKey
-              ? {
-                  $push: {
-                    connectionHistory: {
-                      network: 'email',
-                      oldIdentifier: oldEmail,
-                      newIdentifier: newEmail,
-                      changedAt: now,
-                      initial: false,
-                    },
-                  },
-                  $addToSet: {
-                    connectionSearchKeys: {
-                      $each: [oldEmailKey, newEmailKey],
-                    },
-                  },
-                  $inc: { connectionHistoryRevision: 1 },
-                }
-              : {}),
-            $unset: {
-              emailTemporary: 1,
-              emailToken: 1,
-              emailTokenIssuedAt: 1,
-              emailTokenExpires: 1,
-              // Note that `publicReminderCount` and `publicReminderSent` get reset now each
-              // time user confirms any email change, even if they didn't confirm their profile yet.
-              // That's fine: we'll just start sending 'finish signup' notifications from scratch
-              // to the new email. That old email before the change might've been wrong anyway...
-              publicReminderCount: 1,
-              publicReminderSent: 1,
-              publicReminderAttempts: 1,
-              publicReminderAttemptedAt: 1,
-            },
-            $set: {
-              public: true,
-              // Welcome sequence emails are sent in time intervals
-              welcomeSequenceSent: new Date(),
-              // Replace old email with new one
-              email: newEmail,
-              // @todo: this should be done at user.server.model.js
-              emailHash: crypto
-                .createHash('md5')
-                .update(
-                  // Stryker disable next-line MethodExpression: the emailTemporary filter is cast trimmed and lowercased, so the update only applies when the stored value already is
-                  newEmail.trim().toLowerCase(),
-                )
-                .digest('hex'),
-            },
-          },
-          {
-            // Return the document after updates if `new = true`
-            new: true,
-          },
-          (err, modifiedUser) => (err ? reject(err) : resolve(modifiedUser)),
-        );
+    const modifiedUser = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        emailTemporary: newEmail,
+        // The token query already contains an $or for legacy expiry
+        // handling, so combine both conditions without overwriting it.
+        $and: [tokenQuery, authVersionQuery],
+      },
+      {
+        ...(oldEmailKey && oldEmailKey !== newEmailKey
+          ? {
+              $push: {
+                connectionHistory: {
+                  network: 'email',
+                  oldIdentifier: oldEmail,
+                  newIdentifier: newEmail,
+                  changedAt: now,
+                  initial: false,
+                },
+              },
+              $addToSet: {
+                connectionSearchKeys: {
+                  $each: [oldEmailKey, newEmailKey],
+                },
+              },
+              $inc: { connectionHistoryRevision: 1 },
+            }
+          : {}),
+        $unset: {
+          emailTemporary: 1,
+          emailToken: 1,
+          emailTokenIssuedAt: 1,
+          emailTokenExpires: 1,
+          // Note that `publicReminderCount` and `publicReminderSent` get reset now each
+          // time user confirms any email change, even if they didn't confirm their profile yet.
+          // That's fine: we'll just start sending 'finish signup' notifications from scratch
+          // to the new email. That old email before the change might've been wrong anyway...
+          publicReminderCount: 1,
+          publicReminderSent: 1,
+          publicReminderAttempts: 1,
+          publicReminderAttemptedAt: 1,
+        },
+        $set: {
+          public: true,
+          // Welcome sequence emails are sent in time intervals
+          welcomeSequenceSent: new Date(),
+          // Replace old email with new one
+          email: newEmail,
+          // @todo: this should be done at user.server.model.js
+          emailHash: crypto
+            .createHash('md5')
+            .update(
+              // Stryker disable next-line MethodExpression: the emailTemporary filter is cast trimmed and lowercased, so the update only applies when the stored value already is
+              newEmail.trim().toLowerCase(),
+            )
+            .digest('hex'),
+        },
+      },
+      {
+        // Return the document after updates if `new = true`
+        new: true,
       },
     );
     if (!modifiedUser) {

@@ -3,12 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@trustroots/ui/Button';
 import { useTranslation } from 'react-i18next';
 import LoadingIndicator from '@/modules/core/client/components/LoadingIndicator';
-import type { PageTranslator, PageUser } from '../types';
+import type { PageUser } from '../types';
 import { getGreeters } from '../api/greeters.api';
 
 export default function Greeters({ user }: { user?: PageUser | null }) {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
   const {
     data: { greeters } = { greeters: [] },
     isPending: isLoading,

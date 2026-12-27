@@ -7,8 +7,3 @@ export interface PageUser extends ProfilePhoto {
   displayName?: string;
   username: string;
 }
-
-export type PageTranslator = (
-  key: string,
-  options?: Record<string, unknown>,
-) => string;

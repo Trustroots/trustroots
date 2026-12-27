@@ -1,16 +1,14 @@
-import type { PageTranslator } from '../types';
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 export default function FaqTechnologyQuestions() {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
 
   return (
     <>
       <div className="faq-question" id="opensource">
         <h3>{t('Is Trustroots open source?')}</h3>
-        <Trans t={rawT} ns="pages">
+        <Trans t={t} ns="pages">
           Yes! Our code is available on{' '}
           <a href="https://github.com/Trustroots/trustroots/">GitHub</a> and
           licensed under the{' '}
@@ -23,7 +21,7 @@ export default function FaqTechnologyQuestions() {
 
       <div className="faq-question" id="im-a-developer">
         <h3>{t("I'm a developer and I want to help!")}</h3>
-        <Trans t={rawT} ns="pages">
+        <Trans t={t} ns="pages">
           Visit the{' '}
           <a href="https://github.com/Trustroots/trustroots">
             Trustroots repository
@@ -34,7 +32,7 @@ export default function FaqTechnologyQuestions() {
 
       <div className="faq-question" id="are-you-planning-to-do-x-feature">
         <h3>{t('Are you planning to do X feature?')}</h3>
-        <Trans t={rawT} ns="pages">
+        <Trans t={t} ns="pages">
           You can suggest a feature in the{' '}
           <a href="https://github.com/Trustroots/trustroots/issues">
             issue tracker
@@ -45,7 +43,7 @@ export default function FaqTechnologyQuestions() {
 
       <div className="faq-question" id="statistics">
         <h3>{t('Do you have public statistics?')}</h3>
-        <Trans t={rawT} ns="pages">
+        <Trans t={t} ns="pages">
           Yep, see <a href="/statistics">statistics</a> page for some basic
           statistics. We are planning to publish more thorough statistics
           eventually. If you are interested in analysing our data deeper, please{' '}
@@ -54,7 +52,7 @@ export default function FaqTechnologyQuestions() {
       </div>
       <div className="faq-question" id="f-droid">
         <h3>{t('Could you offer mobile app at F-Droid store?')}</h3>
-        <Trans t={rawT} ns="pages">
+        <Trans t={t} ns="pages">
           You can follow F-Droid availability in the open{' '}
           <a href="https://github.com/Trustroots/Trustroots-React-Native/issues/17">
             React Native app issue

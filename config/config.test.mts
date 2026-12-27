@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import './lib/mail-safety.test.mts';
+import defaultConfig from './env/default.mts';
 import { securityHeaders } from './lib/security-headers.mts';
 import { RASTER_TILES } from '../modules/core/client/components/Map/constants.ts';
 
@@ -60,10 +61,10 @@ function load(
         '-e',
         `import config, { validateSessionSecret } from './config/config.mts';
         validateSessionSecret();
-        const { app, port, mailer, db } = config;
+        const { app, port, mailer, db, targetedRequestLimits } = config;
         console.log('CONFIG_RESULT=' + JSON.stringify({
           environment: process.env.NODE_ENV,
-          config: { app, port, mailer, db },
+          config: { app, port, mailer, db, targetedRequestLimits },
           paths: config.utils.getGlobbedPaths([
             'https://example.org/file',
             'https://example.org/file',
@@ -101,6 +102,7 @@ function load(
           options: { jsonTransport?: boolean; service?: string | false };
         };
         db: { uri: string };
+        targetedRequestLimits: typeof defaultConfig.targetedRequestLimits;
       };
       paths: string[];
     };
@@ -147,6 +149,23 @@ test('local configuration can be skipped and unknown environments use developmen
 test('environment configuration replaces nested defaults before local merging', () => {
   const result = load('development');
   assert.deepEqual(result.config.mailer.options, { jsonTransport: true });
+});
+
+test('production inherits all default request limits before local overrides', () => {
+  const environment = {
+    TRUSTROOTS_SESSION_SECRET: 'fictional-environment-value',
+  };
+  const expected = defaultConfig.targetedRequestLimits;
+  const production = load('production', undefined, true, environment);
+  assert.deepEqual(production.config.targetedRequestLimits, expected);
+
+  const local =
+    'module.exports = { targetedRequestLimits: { signup: { ipLimit: 7 } } };';
+  const overridden = load('production', local, false, environment);
+  assert.deepEqual(overridden.config.targetedRequestLimits, {
+    ...expected,
+    signup: { ...expected.signup, ipLimit: 7 },
+  });
 });
 
 test('production services require an explicit session setting', () => {

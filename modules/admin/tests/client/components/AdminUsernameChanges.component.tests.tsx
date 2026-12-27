@@ -63,7 +63,10 @@ describe('<AdminUsernameChanges />', () => {
     expect(
       screen.getByRole('link', { name: 'sample-member (Sample Member)' }),
     ).toHaveAttribute('href', '/admin/user/sample-member');
-    expect(table).toHaveTextContent('2025-03-04 05:06');
+    expect(within(table).getByText('2025-03-04 05:06')).toHaveAttribute(
+      'datetime',
+      '2025-03-04T05:06:07.000Z',
+    );
     expect(screen.getByText('Times in UTC.')).toBeVisible();
     expect(
       screen.queryByRole('navigation', { name: 'Username changes pages' }),

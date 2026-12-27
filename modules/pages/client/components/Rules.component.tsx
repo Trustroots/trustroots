@@ -1,12 +1,10 @@
-import type { PageTranslator } from '../types';
 import React from 'react';
 import Board from './PageBoard';
 import RulesText from '@/modules/pages/client/components/RulesText.component';
 import { Trans, useTranslation } from 'react-i18next';
 
 export default function Rules() {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
 
   return (
     <>
@@ -29,7 +27,7 @@ export default function Rules() {
               <RulesText />
             </div>
             <p>
-              <Trans t={rawT} ns="pages">
+              <Trans t={t} ns="pages">
                 See also our pages about <a href="/safety">safety</a> and{' '}
                 <a href="/privacy">privacy</a>.
               </Trans>

@@ -154,33 +154,39 @@ async function settings(req: MfaRequest, res: ControllerResponse) {
   }
 }
 
+async function verifyMfaChange(req: MfaRequest, res: ControllerResponse) {
+  const user = await validatePasswordConfirmation(req, res);
+  if (!user || !forbidUnlessAdmin(user, res)) return null;
+  if (!user.mfaEnabled) {
+    res.status(409).send({ message: 'Authenticator MFA is not enabled.' });
+    return null;
+  }
+  const verification = await mfaService.verifyAndConsume(
+    user._id,
+    req.body.code,
+  );
+  if (!verification) {
+    res
+      .status(400)
+      .send({ message: 'Authenticator or recovery code is invalid.' });
+    return null;
+  }
+  if (verification.recovery) {
+    await recordActivity({
+      userId: user._id as mongoose.Types.ObjectId,
+      eventType: 'recovery_code_used',
+    });
+  }
+  return { userId: user._id, secret: verification.secret };
+}
+
 async function regenerateRecoveryCodes(
   req: MfaRequest,
   res: ControllerResponse,
 ) {
   try {
-    const user = await validatePasswordConfirmation(req, res);
-    if (!user || !forbidUnlessAdmin(user, res)) return;
-    if (!user.mfaEnabled) {
-      return res
-        .status(409)
-        .send({ message: 'Authenticator MFA is not enabled.' });
-    }
-    const verification = await mfaService.verifyAndConsume(
-      user._id,
-      req.body.code,
-    );
-    if (!verification) {
-      return res
-        .status(400)
-        .send({ message: 'Authenticator or recovery code is invalid.' });
-    }
-    if (verification.recovery) {
-      await recordActivity({
-        userId: user._id as mongoose.Types.ObjectId,
-        eventType: 'recovery_code_used',
-      });
-    }
+    const verified = await verifyMfaChange(req, res);
+    if (!verified) return;
     const codes = mfaService.createRecoveryCodes();
     const hashes = codes.map(code =>
       // Stored hashes use the same one-way transformation as verification.
@@ -188,9 +194,9 @@ async function regenerateRecoveryCodes(
     );
     const updated = await User.findOneAndUpdate(
       {
-        _id: user._id,
+        _id: verified.userId,
         mfaEnabled: true,
-        mfaSecretEncrypted: String(verification.secret),
+        mfaSecretEncrypted: String(verified.secret),
       },
       { $set: { mfaRecoveryCodeHashes: hashes } },
       { new: true },
@@ -218,29 +224,12 @@ async function regenerateRecoveryCodes(
 
 async function disable(req: MfaRequest, res: ControllerResponse) {
   try {
-    const user = await validatePasswordConfirmation(req, res);
-    if (!user || !forbidUnlessAdmin(user, res)) return;
-    if (!user.mfaEnabled) {
-      return res
-        .status(409)
-        .send({ message: 'Authenticator MFA is not enabled.' });
-    }
-    const verification = await mfaService.verifyAndConsume(
-      user._id,
-      req.body.code,
+    const verified = await verifyMfaChange(req, res);
+    if (!verified) return;
+    const removed = await mfaService.removeMfa(
+      verified.userId,
+      verified.secret,
     );
-    if (!verification) {
-      return res
-        .status(400)
-        .send({ message: 'Authenticator or recovery code is invalid.' });
-    }
-    if (verification.recovery) {
-      await recordActivity({
-        userId: user._id as mongoose.Types.ObjectId,
-        eventType: 'recovery_code_used',
-      });
-    }
-    const removed = await mfaService.removeMfa(user._id, verification.secret);
     if (!removed) {
       return res
         .status(409)
