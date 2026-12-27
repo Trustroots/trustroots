@@ -68,7 +68,9 @@ describe('Mobile aliases for existing member features', function () {
     expect(response.headers['cache-control']).toContain('no-store');
 
     await mobileRequest('post', path).send(body).expect(409);
-    const confirmations = jobs.filter(job => job.data.subject === 'Confirm contact');
+    const confirmations = jobs.filter(
+      job => job.data.subject === 'Confirm contact',
+    );
     expect(confirmations).toHaveLength(1);
     expect(confirmations[0].data.to.address).toBe(users[1].email);
     expect(

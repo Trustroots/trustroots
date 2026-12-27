@@ -261,6 +261,7 @@ class ProfileMemberSafetyJourneyTest {
         compose.onNodeWithTag("profileMessageAction").assertDoesNotExist()
         openMenu()
         compose.onNodeWithText("Unblock member").assertIsEnabled()
+        compose.onNodeWithText("Add contact").assertDoesNotExist()
         compose.onNodeWithTag("profileReportAction").assertIsEnabled()
     }
 
