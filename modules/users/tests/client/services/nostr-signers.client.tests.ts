@@ -274,6 +274,28 @@ describe('Nostr signer adapters', () => {
     expect(signer.bp.relays).toEqual(['wss://relay.example']);
   });
 
+  it.each(['false', '[123]'])(
+    'declines an invalid relay list (%s) without switching relays',
+    async response => {
+      const signer = makeSigner();
+      signer.sendRequest.mockResolvedValue(response);
+      nip46Mock.BunkerSigner.fromBunker.mockReturnValueOnce(signer);
+
+      const connection = await connectBunkerSigner(
+        `bunker://${publicKey}?relay=wss%3A%2F%2Frelay.example`,
+        [],
+        vi.fn(),
+        new AbortController().signal,
+      );
+
+      await expect(signer.sendRequest('switch_relays', [])).resolves.toBe(
+        'false',
+      );
+      expect(signer.bp.relays).toEqual(['wss://relay.example']);
+      await connection.close();
+    },
+  );
+
   it('rejects malformed relay-switch responses and honours relay overrides', async () => {
     const signer = makeSigner();
     signer.sendRequest.mockResolvedValue('not json');
