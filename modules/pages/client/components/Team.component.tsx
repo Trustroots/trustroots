@@ -2,7 +2,7 @@
 import { Trans, useTranslation } from 'react-i18next';
 import { Button } from '@trustroots/ui/Button';
 import { ButtonGroup } from '@trustroots/ui/ButtonGroup';
-import type { PageTranslator, PageUser } from '../types';
+import type { PageUser } from '../types';
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 
@@ -12,8 +12,7 @@ import ManifestoBoard from './ManifestoBoard.component';
 import LoadingIndicator from '@/modules/core/client/components/LoadingIndicator';
 
 export default function Team({ user }: { user?: PageUser | null }) {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
   const {
     data: { volunteers, alumni } = { volunteers: [], alumni: [] },
     isFetching,
@@ -79,7 +78,7 @@ export default function Team({ user }: { user?: PageUser | null }) {
               </div>
             )}
             <p className="text-center">
-              <Trans t={rawT} ns="pages">
+              <Trans t={t} ns="pages">
                 <a href="/support">Contact us</a> if you have any questions.
               </Trans>
             </p>

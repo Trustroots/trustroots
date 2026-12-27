@@ -305,6 +305,19 @@ describe('Authenticator MFA controller', () => {
     });
   });
 
+  for (const action of ['regenerateRecoveryCodes', 'disable'] as const) {
+    it(`checks the current role before consuming a code for ${action}`, async () => {
+      const { user } = member({ mfaEnabled: true });
+      const stored = { ...user, roles: ['user'] };
+      stubMethod(User, 'findById').mockReturnValue(query(stored));
+      const verify = stubMethod(mfaService, 'verifyAndConsume');
+      const res = response();
+      await controller[action](request(user), res);
+      assert.equal(res.statusCode, 403);
+      assert.equal(verify.mock.calls.length, 0);
+    });
+  }
+
   describe('regenerateRecoveryCodes', () => {
     it('requires a signed-in member and password confirmation', async () => {
       const res = response();

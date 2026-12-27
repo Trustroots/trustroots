@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Button } from '@trustroots/ui/Button';
-import type { PageTranslator, PageUser } from '../types';
+import type { PageUser } from '../types';
 import React from 'react';
 
 import Board from './PageBoard';
@@ -19,8 +19,7 @@ export default function ManifestoBoard({
   signupUrl = '/signup',
   signupVariant = 'outline',
 }: ManifestoBoardProps) {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
 
   return (
     <Board

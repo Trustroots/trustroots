@@ -1,10 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import type { PageTranslator } from '../types';
 
 export default function PrivacyRevisionHistory() {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
 
   // Keep substantive policy changes here; omit formatting and framework migrations.
   const revisions = [

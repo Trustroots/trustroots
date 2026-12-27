@@ -8,16 +8,10 @@ import {
   type AdminUsernameChange,
   type AdminUsernameChangeRange,
 } from '../api/username-changes.api';
-import { formatAdminDateTime } from '../utils/admin-date';
+import AdminTimestamp from './AdminTimestamp.component';
 import AdminHeader from './AdminHeader.component';
 import UserLink from './UserLink.component';
 import { Button } from '@trustroots/ui/Button';
-
-function ChangeTimestamp({ value }: { value?: string }) {
-  if (!value || Number.isNaN(new Date(value).getTime())) return <>—</>;
-  const date = new Date(value).toISOString();
-  return <time dateTime={date}>{formatAdminDateTime(value)}</time>;
-}
 
 function PreviousUsername({ change }: { change: AdminUsernameChange }) {
   if (change.oldUsername) return <span>{change.oldUsername}</span>;
@@ -119,7 +113,7 @@ export default function AdminUsernameChanges() {
                       </td>
                       <td>{change.newUsername}</td>
                       <td>
-                        <ChangeTimestamp value={change.changedAt} />
+                        <AdminTimestamp value={change.changedAt} />
                       </td>
                     </tr>
                   ))}

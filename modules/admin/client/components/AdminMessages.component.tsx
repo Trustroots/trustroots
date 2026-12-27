@@ -7,10 +7,7 @@ import { useAuth } from '@trustroots/core/auth';
 import { getMessages } from '../api/messages.api';
 import { getUser, searchUsers } from '../api/users.api';
 import { getSupportMember } from '../api/support.api';
-import {
-  formatAdminDateTime,
-  getAdminDateTimeAttribute,
-} from '../utils/admin-date';
+import AdminTimestamp from './AdminTimestamp.component';
 import AdminHeader from './AdminHeader.component';
 import AdminReferenceVoteItem from './AdminReferenceVoteItem.component';
 import { isExactUserMatch, isMongoObjectId } from './userSearch.helpers';
@@ -95,16 +92,6 @@ async function resolveLegacyId(
     }
     throw error;
   }
-}
-
-function MessageTimestamp({
-  value,
-}: {
-  value?: string | number | Date | null;
-}) {
-  const dateTime = getAdminDateTimeAttribute(value);
-  if (!dateTime) return <span>—</span>;
-  return <time dateTime={dateTime}>{formatAdminDateTime(value)}</time>;
 }
 
 export default function AdminMessages() {
@@ -255,7 +242,10 @@ export default function AdminMessages() {
                         <span>{senderName}</span>
                       )}
                       <span aria-hidden="true">·</span>
-                      <MessageTimestamp value={message.created} />
+                      <AdminTimestamp
+                        value={message.created}
+                        fallback={<span>—</span>}
+                      />
                       <span aria-hidden="true">·</span>
                       <span>{message.read ? 'Seen' : 'Not seen'}</span>
                     </div>

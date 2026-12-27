@@ -1,12 +1,10 @@
-import type { PageTranslator } from '../types';
 import React from 'react';
 import Board from './PageBoard';
 import PrivacyRevisionHistory from './PrivacyRevisionHistory';
 import { Trans, useTranslation } from 'react-i18next';
 
 export default function Privacy() {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
 
   return (
     <>
@@ -57,7 +55,7 @@ export default function Privacy() {
                 )}
               </p>
               <p>
-                <Trans t={rawT} ns="pages">
+                <Trans t={t} ns="pages">
                   We record changes to this policy in the{' '}
                   <a href="#privacy-revision-history">revision history below</a>
                   . When changes materially affect how we use or share your
@@ -68,14 +66,14 @@ export default function Privacy() {
               </p>
               <p>{t('You must be 18 years old or older to use Trustroots.')}</p>
               <h3>{t('Your data is yours')}</h3>
-              <Trans t={rawT} ns="pages">
+              <Trans t={t} ns="pages">
                 Members on Trustroots can download their profile, contact and
                 hosting data through the{' '}
                 <a href="/profile/edit/account">Account settings</a>.
               </Trans>
               <br />
               <br />
-              <Trans t={rawT} ns="pages">
+              <Trans t={t} ns="pages">
                 You are able to remove your profile from the Trustroots by
                 asking us to delete your account through the{' '}
                 <a href="/profile/edit/account">Account settings</a>.
@@ -218,13 +216,13 @@ export default function Privacy() {
             <PrivacyRevisionHistory />
             <hr />
             <p className="lead">
-              <Trans t={rawT} ns="pages">
+              <Trans t={t} ns="pages">
                 Questions? <a href="/support">Drop us a line!</a>
               </Trans>
             </p>
             <p>
               <small className="text-muted">
-                <Trans t={rawT} ns="pages">
+                <Trans t={t} ns="pages">
                   Content available under a{' '}
                   <a
                     href="https://creativecommons.org/licenses/by-sa/4.0/"

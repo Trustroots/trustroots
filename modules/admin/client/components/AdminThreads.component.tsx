@@ -12,16 +12,7 @@ import { getAdminMessagesHref } from '../utils/member-url';
 import AdminHeader from './AdminHeader.component';
 import UserLink from './UserLink.component';
 import { isMongoObjectId } from './userSearch.helpers';
-import {
-  formatAdminDateTime,
-  getAdminDateTimeAttribute,
-} from '../utils/admin-date';
-
-function ThreadTime({ value }: { value?: string | null }) {
-  const dateTime = getAdminDateTimeAttribute(value);
-  if (!dateTime) return <>—</>;
-  return <time dateTime={dateTime}>{formatAdminDateTime(value)}</time>;
-}
+import AdminTimestamp from './AdminTimestamp.component';
 
 function participantName(profile?: AdminThread['userFromProfile'][number]) {
   return profile?.username || profile?.displayName || 'Unknown member';
@@ -318,7 +309,7 @@ export default function AdminThreads() {
                                         </span>
                                       </span>
                                       {' · '}
-                                      <ThreadTime value={vote.created} />
+                                      <AdminTimestamp value={vote.created} />
                                     </li>
                                   );
                                 })}
@@ -328,10 +319,10 @@ export default function AdminThreads() {
                             )}
                           </td>
                           <td>
-                            <ThreadTime value={thread.firstMessage} />
+                            <AdminTimestamp value={thread.firstMessage} />
                           </td>
                           <td>
-                            <ThreadTime value={thread.lastMessage} />
+                            <AdminTimestamp value={thread.lastMessage} />
                           </td>
                           <td>
                             {conversationHref ? (

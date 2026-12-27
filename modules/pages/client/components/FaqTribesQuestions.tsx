@@ -1,10 +1,8 @@
-import type { PageTranslator } from '../types';
 import React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 export default function FaqTribesQuestions() {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
 
   return (
     <>
@@ -15,7 +13,7 @@ export default function FaqTribesQuestions() {
         )}
         <br />
         <br />
-        <Trans t={rawT} ns="pages">
+        <Trans t={t} ns="pages">
           You can start now by joining <a href="/circles">circles</a> that you
           identify yourself with.
         </Trans>
@@ -34,7 +32,7 @@ export default function FaqTribesQuestions() {
         )}
         <br />
         <br />
-        <Trans t={rawT} ns="pages">
+        <Trans t={t} ns="pages">
           See also{' '}
           <a href="https://ideas.trustroots.org/2016/05/09/introducing-trustroots-tribes/">
             the blog post
@@ -45,7 +43,7 @@ export default function FaqTribesQuestions() {
 
       <div className="faq-question" id="no-suitable-circles">
         <h3>{t("I don't find a circle that suits me")}</h3>
-        <Trans t={rawT} ns="pages">
+        <Trans t={t} ns="pages">
           <a href="/support">Send us</a> new circle ideas! In the future you
           will be able to create new circles by yourself.
         </Trans>

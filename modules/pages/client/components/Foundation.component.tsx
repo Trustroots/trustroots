@@ -1,6 +1,6 @@
 // External dependencies
 import { useTranslation } from 'react-i18next';
-import type { PageTranslator, PageUser } from '../types';
+import type { PageUser } from '../types';
 import React from 'react';
 
 // Internal dependencies`
@@ -8,8 +8,7 @@ import Board from './PageBoard';
 import ManifestoBoard from './ManifestoBoard.component';
 
 export default function Foundation({ user }: { user?: PageUser | null }) {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
 
   return (
     <>

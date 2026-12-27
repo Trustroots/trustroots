@@ -182,13 +182,17 @@ describe('Nostr signer adapters', () => {
     );
     nip46Mock.BunkerSigner.fromBunker.mockReturnValue(signer);
 
+    const { signal } = new AbortController();
+    const add = vi.spyOn(signal, 'addEventListener');
+    const remove = vi.spyOn(signal, 'removeEventListener');
     const connection = await connectBunkerSigner(
       `bunker://${publicKey}?relay=wss%3A%2F%2Frelay.example&secret=temporary`,
       [],
       vi.fn(),
-      new AbortController().signal,
+      signal,
     );
 
+    expect(remove).toHaveBeenCalledWith('abort', add.mock.calls[0][1]);
     expect(signer.connect).toHaveBeenCalledTimes(1);
     expect(signer.bp.relays).toEqual(['wss://new-relay.example']);
     await expect(connection.getPublicKey()).resolves.toBe(publicKey);
@@ -301,6 +305,26 @@ describe('Nostr signer adapters', () => {
     await expect(connection.getPublicKey()).resolves.toBe(publicKey);
   });
 
+  it('removes its abort listener when Nostr Connect pairing fails', async () => {
+    const { signal } = new AbortController();
+    const add = vi.spyOn(signal, 'addEventListener');
+    const remove = vi.spyOn(signal, 'removeEventListener');
+    nip46Mock.BunkerSigner.fromURI.mockRejectedValueOnce(
+      new Error('pairing failed'),
+    );
+
+    await expect(
+      connectNostrConnectSigner(
+        'nostrconnect://client?relay=wss%3A%2F%2Frelay.example',
+        new Uint8Array(32),
+        vi.fn(),
+        signal,
+      ),
+    ).rejects.toThrow('pairing failed');
+
+    expect(remove).toHaveBeenCalledWith('abort', add.mock.calls[0][1]);
+  });
+
   it('rejects invalid generated connection URIs and aborts pending pairing', async () => {
     await expect(
       connectNostrConnectSigner(
@@ -328,6 +352,10 @@ describe('Nostr signer adapters', () => {
   it('rejects a bunker request that was already cancelled', async () => {
     const controller = new AbortController();
     controller.abort();
+    nip46Mock.BunkerSigner.fromBunker.mockReturnValueOnce(makeSigner());
+    nip46Mock.BunkerSigner.fromURI.mockReturnValueOnce(
+      new Promise(() => undefined),
+    );
     await expect(
       connectBunkerSigner(
         `bunker://${publicKey}?relay=wss%3A%2F%2Frelay.example`,

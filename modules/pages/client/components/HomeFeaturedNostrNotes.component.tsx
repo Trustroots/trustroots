@@ -4,15 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { listFeaturedNostrNotes } from '@/modules/core/client/api/featured-nostr-notes.api';
 import FeaturedNostrNoteContent from '@/modules/core/client/components/FeaturedNostrNote.component';
 import type { FeaturedNostrNote } from '@/modules/core/shared/featured-nostr-notes.mts';
-import type { PageTranslator } from '../types';
 
 export default function HomeFeaturedNostrNotes({
   initialNotes,
 }: {
   initialNotes?: FeaturedNostrNote[];
 }) {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
   const { data: fetchedNotes = [] } = useQuery({
     queryKey: ['featured-nostr-notes'],
     queryFn: ({ signal }) => listFeaturedNostrNotes(signal),

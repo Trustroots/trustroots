@@ -1,8 +1,8 @@
-import type { PageTranslator } from '../types';
+import type { TFunction } from 'i18next';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-export function getStartedQuestions(t: PageTranslator) {
+export function getStartedQuestions(t: TFunction<'pages'>) {
   return [
     {
       id: 'how-does-trustroots-work',
@@ -50,8 +50,7 @@ export function getStartedQuestions(t: PageTranslator) {
 }
 
 export default function FaqGetStartedQuestions() {
-  const { t: rawT } = useTranslation('pages');
-  const t = rawT as unknown as PageTranslator;
+  const { t } = useTranslation('pages');
 
   return (
     <>
