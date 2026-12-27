@@ -83,7 +83,7 @@ describe('@trustroots/emails', function () {
     const broken = new URL('broken.test.tsx', packageDir);
     writeFileSync(broken, 'export default () => <p>;\n');
     try {
-      await assert.rejects(import(broken.href), /Unexpected token|Expected/);
+      await assert.rejects(import(broken.href), /Unexpected end of file/);
     } finally {
       rmSync(broken);
     }

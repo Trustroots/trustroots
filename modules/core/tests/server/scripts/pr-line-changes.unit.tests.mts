@@ -3,7 +3,7 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import * as yaml from 'js-yaml';
+import { parse as parseYaml } from 'yaml';
 import {
   // @ts-expect-error CommonJS script exports are invisible to TypeScript
   categoryForPath,
@@ -466,7 +466,7 @@ describe('PR line-change summaries', () => {
 
   it('keeps privileged report workflows on trusted main-branch tooling', () => {
     const root = path.resolve(import.meta.dirname, '../../../../..');
-    const workflow = yaml.load(
+    const workflow = parseYaml(
       fs.readFileSync(
         path.join(root, '.github/workflows/pr-line-changes-backfill.yml'),
         'utf8',
@@ -498,7 +498,7 @@ describe('PR line-change summaries', () => {
       workflow.jobs['completed-tests'].if!,
       /workflow_run[\s\S]*test\.yml/,
     );
-    const tests = yaml.load(
+    const tests = parseYaml(
       fs.readFileSync(path.join(root, '.github/workflows/test.yml'), 'utf8'),
     ) as WorkflowFile;
     assert.doesNotMatch(tests.jobs['coverage-summary'].if!, /run-code/);

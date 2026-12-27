@@ -1,7 +1,7 @@
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
-import * as yaml from 'js-yaml';
+import { parse as parseYaml } from 'yaml';
 import {
   // @ts-expect-error CommonJS script exports are invisible to TypeScript
   isMutable,
@@ -362,7 +362,7 @@ describe('mutation scope', () => {
 
   it('is what the mutation workflow runs', () => {
     const root = path.resolve(import.meta.dirname, '../../../../..');
-    const workflow = yaml.load(
+    const workflow = parseYaml(
       fs.readFileSync(
         path.join(root, '.github/workflows/mutation.yml'),
         'utf8',
