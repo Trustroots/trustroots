@@ -45,7 +45,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -61,6 +60,7 @@ import org.trustroots.android.notifications.MessageAlerts
 import org.trustroots.android.updates.ApkUpdateAlerts
 import org.trustroots.android.updates.ApkUpdateCheckResult
 import org.trustroots.android.ui.common.LabelledCheckbox
+import org.trustroots.android.ui.common.MessageAlertSetupHelp
 import org.trustroots.android.ui.common.PinnedTopAppBar
 import org.trustroots.android.ui.common.rememberEntryViewModel
 import org.trustroots.android.ui.common.UsageAnalyticsSettings
@@ -91,7 +91,6 @@ internal fun AccountSettingsScreen(
 ) {
     val context = LocalContext.current
     val browserNostrSession = LocalBrowserNostrSession.current
-    val uriHandler = LocalUriHandler.current
     val owner = requireNavigationViewModelStoreOwner("Account must be hosted by its decorated Menu Navigation 3 entry.")
     val platform = remember(context.applicationContext, previewUpdateAlerts, isUpdateAlertsEnabled, setUpdateAlertsEnabled, checkPreviewUpdates, disableMessageAlerts) {
         AndroidAccountPlatformSettings(
@@ -287,20 +286,17 @@ internal fun AccountSettingsScreen(
                 HorizontalDivider(Modifier.padding(vertical = 20.dp))
                 Text(messageAlertsTitle, style = MaterialTheme.typography.titleMedium)
                 Text(messageAlertsDescription)
-                if (state.messageAlertStatus?.resourceId == R.string.message_alerts_install_distributor) {
-                    TextButton(
-                        onClick = { uriHandler.openUri("https://unifiedpush.org/users/distributors/ntfy/#ntfy-quickstart-guide") },
-                        contentPadding = PaddingValues(horizontal = 0.dp),
-                    ) {
-                        Text(stringResource(R.string.screen_ntfy_setup_guide))
-                    }
-                }
                 Button(onClick = { viewModel.onEvent(AccountEvent.ToggleMessageAlerts(context.canPostNotifications())) }) {
-                    Text(if (state.messageAlertsEnabled) turnOffMessageAlerts else turnOnMessageAlerts)
+                    Text(when {
+                        state.isRegisteringAlerts -> stringResource(R.string.message_alerts_cancel_setup)
+                        state.messageAlertsEnabled -> turnOffMessageAlerts
+                        else -> turnOnMessageAlerts
+                    })
                 }
                 messageStatus?.let { Text(it) }
+                state.messageAlertStatus?.let { MessageAlertSetupHelp(it) }
                 val endpoint = MessageAlerts.endpoint(context)
-                if (state.messageAlertsEnabled && endpoint != null && context.canPostNotifications()) {
+                if (MessageAlerts.isEnabled(context, session.member.username) && endpoint != null && context.canPostNotifications()) {
                     MessageAlertTestButton(session, endpoint, api::testMessagePush)
                 }
                 state.notice?.let { notice ->

@@ -12,13 +12,18 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.trustroots.android.R
 import org.trustroots.android.api.MemberSession
 import org.trustroots.android.api.MobileMember
 import org.trustroots.android.ui.LocalTransportFixture
+import org.unifiedpush.android.connector.data.PublicKeySet
+import org.unifiedpush.android.connector.data.PushEndpoint
 
 @RunWith(AndroidJUnit4::class)
 class MessageAlertsUnavailableJourneyTest {
@@ -28,11 +33,14 @@ class MessageAlertsUnavailableJourneyTest {
         get() = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     private var previousPreferences: Map<String, *> = emptyMap<String, Any>()
     private var previousStatus: String? = null
+    private var previousMetadata: MessageAlertStatusMetadata? = null
     private var fixture: LocalTransportFixture? = null
 
     @Before fun saveState() {
         previousPreferences = preferences.all
         previousStatus = MessageAlerts.status.value
+        previousMetadata = MessageAlerts.statusMetadata.value
+        MessageAlerts.statusMetadata.value = null
         preferences.edit().clear().commit()
         MessageAlerts.status.value = null
     }
@@ -55,7 +63,58 @@ class MessageAlertsUnavailableJourneyTest {
             }
             editor.commit()
             MessageAlerts.status.value = previousStatus
+            MessageAlerts.statusMetadata.value = previousMetadata
         }
+    }
+
+    @Test fun distributorFailureAndRejectedEndpointCanBeRetriedWithoutAnOffOnCycle() {
+        val api = LocalTransportFixture { request ->
+            when (request.method) {
+                "GET" -> LocalTransportFixture.Response("""{"enabled":true,"publicKey":"fictional-key"}""")
+                "POST" -> LocalTransportFixture.Response("{}", status = 400)
+                else -> error("Unexpected request")
+            }
+        }.also { fixture = it }
+        val session = MemberSession("connect.sid=fictional-session", MobileMember("quiet-fox", "Quiet Fox"))
+        val account = session.member.username
+        preferences.edit().putString("account", "other-member").putBoolean("enabled", true)
+            .putString("endpoint", "https://push.invalid/previous").commit()
+        ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
+            fun enable(register: (String) -> Unit): Int {
+                val response = AtomicReference<MessageAlertStatusMetadata>()
+                val completed = CountDownLatch(1)
+                scenario.onActivity { activity ->
+                    MessageAlerts.enableWithStatus(
+                        activity, session, { response.set(it); completed.countDown() }, api.baseURL,
+                        hasDistributors = { true },
+                        chooseDistributor = { selected -> selected(true) },
+                        registerDistributor = register,
+                    )
+                }
+                assertTrue(completed.await(10, TimeUnit.SECONDS))
+                return response.get().resourceId
+            }
+            assertEquals(R.string.message_alerts_registration_error, enable { error("Unavailable") })
+            assertNull(MessageAlerts.endpoint(context))
+            assertFalse(MessageAlerts.isEnabled(context, account))
+            assertEquals(R.string.message_alerts_missing_encryption_keys, enable {
+                MessageAlerts.onEndpoint(context, PushEndpoint("https://push.invalid/topic", null, temporary = false))
+            })
+            assertFalse(MessageAlerts.isEnabled(context, account))
+            assertEquals(R.string.message_alerts_waiting_registration, enable {})
+            assertFalse(MessageAlerts.isRegistered(context, account))
+            MessageAlerts.onEndpoint(
+                context,
+                PushEndpoint("https://push.invalid/topic", PublicKeySet("fixture-key", "fixture-auth"), temporary = false),
+                api.baseURL,
+            ) { session }
+            val result = runBlocking { MessageAlerts.awaitRegistration(10_000) }
+            assertEquals(R.string.message_alerts_registration_failed, result.resourceId)
+            assertFalse(MessageAlerts.isEnabled(context, account))
+            assertNull(MessageAlerts.endpoint(context))
+            assertEquals(R.string.message_alerts_waiting_registration, enable {})
+        }
+        assertEquals(listOf("GET", "GET", "GET", "POST", "GET"), api.requests.map { it.method })
     }
 
     @Test fun enableReportsUnavailableConfigurationWithoutChangingAccountOrChoosingDistributor() {

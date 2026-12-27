@@ -93,7 +93,7 @@ class MessageAlertPayloadLifecycleTest {
 
         assertNull(MessageAlerts.endpoint(context))
         assertEquals(
-            "Your notification app could not set up secure message alerts. Update it or choose another notification app, then turn alerts off and back on in Account → Message alerts.",
+            "Your notification app could not set up secure message alerts. Update it or choose another notification app, then try again.",
             MessageAlerts.status.value,
         )
     }
@@ -114,7 +114,7 @@ class MessageAlertPayloadLifecycleTest {
         val service = pushService()
         service.onRegistrationFailed(FailedReason.NETWORK, "anonymous-instance")
 
-        assertEquals("Could not turn on message alerts. Try again in Account → Message alerts.", MessageAlerts.status.value)
+        assertEquals("Could not turn on message alerts. Check your connection and try again. If your phone has no Google Play Services, install a notification app such as ntfy.", MessageAlerts.status.value)
         assertEquals(
             MessageAlertStatusMetadata(R.string.message_alerts_registration_error),
             MessageAlerts.statusMetadata.value,

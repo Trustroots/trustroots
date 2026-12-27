@@ -10,13 +10,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.trustroots.android.BuildConfig
 import org.trustroots.android.MainActivity
 import org.trustroots.android.R
@@ -49,20 +53,27 @@ internal suspend fun handleMessageEndpointRegistration(
     setStatusMetadata: (MessageAlertStatusMetadata) -> Unit = {},
     registrationFailedMetadata: MessageAlertStatusMetadata? = null,
     registrationSucceededMetadata: MessageAlertStatusMetadata? = null,
+    isCurrent: () -> Boolean = { true },
 ) {
     val session = loadSession() ?: return
     if (session.member.username != account) return
-    if (!registerEndpoint(session, endpointUrl, publicKey, authKey)) {
+    val registered = registerEndpoint(session, endpointUrl, publicKey, authKey)
+    // An opt-out can happen while the server is registering the endpoint.
+    if (!isCurrent()) {
+        if (registered) unregisterEndpoint(session, endpointUrl)
+        return
+    }
+    if (!registered) {
         setStatus(registrationFailedMessage)
         registrationFailedMetadata?.let(setStatusMetadata)
         return
     }
     val oldEndpoint = saveEndpoint(endpointUrl)
+    setStatus(registrationSucceededMessage)
+    registrationSucceededMetadata?.let(setStatusMetadata)
     if (oldEndpoint != null && oldEndpoint != endpointUrl) {
         unregisterEndpoint(session, oldEndpoint)
     }
-    setStatus(registrationSucceededMessage)
-    registrationSucceededMetadata?.let(setStatusMetadata)
 }
 
 object MessageAlerts {
@@ -82,6 +93,23 @@ object MessageAlerts {
             preferences(context).getBoolean("enabled", false)
 
     fun endpoint(context: Context): String? = preferences(context).getString("endpoint", null)
+
+    // The local opt-in lets UnifiedPush deliver its callback. Only a successful
+    // POST means that this member can actually receive alerts.
+    internal fun isRegistered(context: Context, account: String): Boolean =
+        isEnabled(context, account) && endpoint(context) != null
+
+    internal suspend fun awaitRegistration(timeoutMillis: Long = 30_000L): MessageAlertStatusMetadata =
+        withTimeoutOrNull(timeoutMillis) {
+            statusMetadata.filterNotNull().first()
+        } ?: MessageAlertStatusMetadata(R.string.message_alerts_timeout)
+
+    internal fun registrationFailed(context: Context, @StringRes reason: Int) {
+        // Keep a previously working endpoint when a background refresh fails.
+        if (endpoint(context) == null) preferences(context).edit().clear().apply()
+        status.value = context.getString(reason)
+        statusMetadata.value = MessageAlertStatusMetadata(reason)
+    }
 
     fun captureIntent(intent: Intent?) {
         val account = intent?.getStringExtra(ACCOUNT_EXTRA) ?: return
@@ -170,12 +198,24 @@ object MessageAlerts {
                     if (!selected) {
                         onResult(MessageAlertStatusMetadata(R.string.message_alerts_choose_distributor))
                     } else {
-                        preferences(activity).edit().putString("account", session.member.username)
-                            .putBoolean("enabled", true).apply()
-                        registerDistributor(key)
+                        val account = session.member.username
+                        preferences(activity).edit().apply {
+                            if (!isEnabled(activity, account)) clear()
+                            putString("account", account)
+                            putBoolean("enabled", true)
+                        }.apply()
+                        // A distributor can fail synchronously. Clear the previous
+                        // result before calling it so we never erase a new response.
                         status.value = null
                         statusMetadata.value = null
-                        onResult(MessageAlertStatusMetadata(R.string.message_alerts_waiting_registration))
+                        try {
+                            registerDistributor(key)
+                        } catch (_: IllegalStateException) {
+                            registrationFailed(activity, R.string.message_alerts_registration_error)
+                        }
+                        onResult(
+                            statusMetadata.value ?: MessageAlertStatusMetadata(R.string.message_alerts_waiting_registration),
+                        )
                     }
                 }
             }
@@ -253,8 +293,7 @@ object MessageAlerts {
         val account = preferences(context).getString("account", null) ?: return
         if (!isEnabled(context, account)) return
         val keys = newEndpoint.pubKeySet ?: run {
-            status.value = context.getString(R.string.message_alerts_missing_encryption_keys)
-            statusMetadata.value = MessageAlertStatusMetadata(R.string.message_alerts_missing_encryption_keys)
+            registrationFailed(context, R.string.message_alerts_missing_encryption_keys)
             return
         }
         scope.launch {
@@ -277,7 +316,12 @@ object MessageAlerts {
                 setStatus = { status.value = it },
                 registrationFailedMessage = context.getString(R.string.message_alerts_registration_failed),
                 registrationSucceededMessage = context.getString(R.string.message_alerts_ready),
-                setStatusMetadata = { statusMetadata.value = it },
+                isCurrent = { isEnabled(context, account) },
+                setStatusMetadata = {
+                    if (it.resourceId == R.string.message_alerts_registration_failed) {
+                        registrationFailed(context, R.string.message_alerts_registration_failed)
+                    } else statusMetadata.value = it
+                },
                 registrationFailedMetadata = MessageAlertStatusMetadata(R.string.message_alerts_registration_failed),
                 registrationSucceededMetadata = MessageAlertStatusMetadata(R.string.message_alerts_ready),
             )
@@ -368,10 +412,7 @@ class MessagePushService : PushService() {
             NostranslationAlerts.registrationFailed()
             return
         }
-        MessageAlerts.status.value = getString(R.string.message_alerts_registration_error)
-        MessageAlerts.statusMetadata.value = MessageAlertStatusMetadata(
-            R.string.message_alerts_registration_error,
-        )
+        MessageAlerts.registrationFailed(this, R.string.message_alerts_registration_error)
     }
     override fun onUnregistered(instance: String) {
         if (instance == NostranslationAlerts.instance) NostranslationAlerts.registrationFailed()

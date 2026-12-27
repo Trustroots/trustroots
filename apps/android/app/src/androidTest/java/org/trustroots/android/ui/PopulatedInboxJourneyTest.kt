@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import android.Manifest
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import androidx.compose.runtime.CompositionLocalProvider
@@ -329,9 +331,18 @@ class PopulatedInboxJourneyTest {
         compose.runOnIdle {
             MessageAlerts.statusMetadata.value = MessageAlertStatusMetadata(R.string.message_alerts_registration_failed)
         }
-        compose.onNodeWithText("Check your internet connection, then turn alerts off and back on in Account → Message alerts.", substring = true)
+        compose.onNodeWithText("If you use ntfy, make sure it is connected and try its default server.", substring = true)
             .performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("inboxMessageAlertsStatus").performScrollTo().assertIsDisplayed()
+        for (nextStatus in listOf(
+            R.string.message_alerts_registration_error,
+            R.string.message_alerts_missing_encryption_keys,
+            R.string.message_alerts_install_distributor,
+        )) {
+            compose.runOnIdle { nextEnrolmentResult.value = nextStatus }
+            compose.onNodeWithText("Turn on").performScrollTo().performClick()
+            compose.onNodeWithText("Install and set up ntfy").performScrollTo().assertIsDisplayed()
+        }
         compose.runOnIdle {
             nextEnrolmentResult.value = R.string.message_alerts_not_configured
         }
@@ -347,7 +358,11 @@ class PopulatedInboxJourneyTest {
             if (request.startsWith("GET /api/messages?")) "200 OK" to "[]" else "404 Not Found" to "{}"
         }
         val enableCalls = AtomicInteger()
+        val settings = AtomicReference<Intent>()
         val deniedContext = object : ContextWrapper(compose.activity) {
+            override fun startActivity(intent: Intent) {
+                settings.set(intent)
+            }
             override fun checkSelfPermission(permission: String): Int =
                 if (permission == Manifest.permission.POST_NOTIFICATIONS) PackageManager.PERMISSION_DENIED
                 else super.checkSelfPermission(permission)
@@ -372,6 +387,9 @@ class PopulatedInboxJourneyTest {
         compose.onNodeWithText("Turn on").performScrollTo().performClick()
         compose.onNodeWithText("Allow notifications in Android settings to receive message alerts.")
             .performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Open notification settings").performScrollTo().performClick()
+        assertTrue(settings.get().action == Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        assertTrue(settings.get().getStringExtra(Settings.EXTRA_APP_PACKAGE) == deniedContext.packageName)
         assertTrue("Denied permission must prevent push enrolment", enableCalls.get() == 0)
     }
 
