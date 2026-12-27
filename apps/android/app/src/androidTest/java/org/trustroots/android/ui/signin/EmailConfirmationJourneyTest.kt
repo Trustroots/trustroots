@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.lifecycle.ViewModelProvider
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -71,10 +72,16 @@ class EmailConfirmationJourneyTest {
             }
         }.use { fixture ->
             val signup = "$link?signup=true&utm_source=transactional-email&utm_medium=email&utm_campaign=confirm-email"
-            ActivityScenario.launch<BrowserSignInJourneyActivity>(activityIntent(fixture, signup)).use { scenario ->
+            // ActivityScenario matches every lifecycle event against the original URI.
+            // A cold launch deliberately clears that URI in onCreate after consuming the link.
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val activity = instrumentation.startActivitySync(
+                activityIntent(fixture, signup).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            ) as BrowserSignInJourneyActivity
+            try {
                 waitForText(context.getString(R.string.signup_working))
                 val api = MobileApiClient(fixture.baseURL)
-                scenario.onActivity { activity ->
+                compose.runOnIdle {
                     assertNull(activity.intent.data)
                     val model = ViewModelProvider(activity)[EmailConfirmationViewModel::class.java]
                     assertFalse(model.capture(Intent(Intent.ACTION_VIEW), api))
@@ -84,23 +91,29 @@ class EmailConfirmationJourneyTest {
                 release.countDown()
                 val message = context.getString(R.string.confirm_signup_address, "owl@example.test")
                 waitForText(message)
-                scenario.recreate()
-                waitForText(message)
                 captureUsabilityScreenshot(compose, "android_review_signup_email")
-                scenario.onActivity {
-                    ViewModelProvider(it)[EmailConfirmationViewModel::class.java].send(api, EmailAction.CANCEL_CHANGE)
+                compose.runOnIdle {
+                    ViewModelProvider(activity)[EmailConfirmationViewModel::class.java].send(api, EmailAction.CANCEL_CHANGE)
                 }
                 assertEquals(listOf("GET"), fixture.requests.filter { it.path.startsWith(endpoint) }.map { it.method })
                 click(R.string.confirm_address)
                 waitForText(context.getString(R.string.address_confirmed))
+                compose.runOnIdle {
+                    // A second tap after completion must not submit the token again.
+                    ViewModelProvider(activity)[EmailConfirmationViewModel::class.java].send(api, EmailAction.CONFIRM)
+                }
                 click(R.string.screen_close)
-                scenario.onActivity {
-                    ViewModelProvider(it)[EmailConfirmationViewModel::class.java].send(api, EmailAction.CONFIRM)
+                compose.runOnIdle {
+                    ViewModelProvider(activity)[EmailConfirmationViewModel::class.java].send(api, EmailAction.CONFIRM)
                 }
                 assertNull(store.load())
                 val requests = fixture.requests.filter { it.path.startsWith(endpoint) }
                 assertEquals(listOf("GET $endpoint/details", "POST $endpoint"), requests.map { "${it.method} ${it.path}" })
                 assertTrue(requests.all { it.cookie == null && it.authorization == null })
+            } finally {
+                release.countDown()
+                instrumentation.runOnMainSync { activity.finish() }
+                instrumentation.waitForIdleSync()
             }
         }
     }
@@ -115,6 +128,7 @@ class EmailConfirmationJourneyTest {
                     LocalTransportFixture.Response("""{"signup":false,"currentEmail":"owl@example.test","newEmail":"fox@example.test"}""")
                 }
                 "$endpoint/cancel" -> LocalTransportFixture.Response("""{"currentEmail":"owl@example.test"}""")
+                "${endpoint}bb/details" -> LocalTransportFixture.Response("{}")
                 "${endpoint}cc/details" -> LocalTransportFixture.Response("{}", status = 409)
                 "${endpoint}dd/details" -> LocalTransportFixture.Response("{}", status = 400)
                 "${endpoint}ee/details" -> LocalTransportFixture.Response("""{"signup":true,"newEmail":"fox@example.test"}""")
@@ -135,11 +149,18 @@ class EmailConfirmationJourneyTest {
                 follow(link)
                 waitForText(context.getString(R.string.address_link_unavailable))
                 click(R.string.retry)
-                waitForText(context.getString(R.string.confirm_change_address, "owl@example.test", "fox@example.test"))
+                val message = context.getString(R.string.confirm_change_address, "owl@example.test", "fox@example.test")
+                waitForText(message)
+                scenario.recreate()
+                waitForText(message)
+                assertEquals(2, attempts.get())
                 compose.onNodeWithText(context.getString(R.string.cancel_address_change)).performScrollTo().performClick()
                 waitForText(context.getString(R.string.address_change_cancelled, "owl@example.test"))
                 assertEquals(1, fixture.requests.count { it.path == "$endpoint/cancel" && it.method == "POST" })
                 assertFalse(fixture.requests.any { it.path == endpoint })
+                follow("${link}bb")
+                waitForText(context.getString(R.string.address_link_unavailable))
+                compose.onNodeWithText(context.getString(R.string.confirm_address)).assertDoesNotExist()
                 follow("${link}cc")
                 waitForText(context.getString(R.string.address_link_invalid))
                 click(R.string.screen_close)
