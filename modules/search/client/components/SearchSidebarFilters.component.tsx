@@ -54,6 +54,21 @@ export default function SearchSidebarFilters({
       </div>
       <div aria-label="Map content" role="group">
         <h4>Map content</h4>
+        {filters.canHost && (
+          <div className="tw:mb-3 tw:flex tw:items-center tw:justify-between">
+            <span>Can host only</span>
+            <Button
+              aria-label="Clear Can host only"
+              type="button"
+              size="sm"
+              variant="soft"
+              intent="primary"
+              onClick={() => onFiltersChange({ canHost: undefined })}
+            >
+              Clear
+            </Button>
+          </div>
+        )}
         <SearchTypesToggle
           counts={visibleMapCounts}
           onChange={types => changeFilters('types', { types })}

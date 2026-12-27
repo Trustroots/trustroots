@@ -69,11 +69,20 @@ function readRelationship(
   return filters.connectionsOnly === true ? 'connections' : 'everyone';
 }
 
-function readHostFilters(filters: Partial<SearchFilters>) {
+function meetingsWithoutHosts(types: SearchType[]) {
+  return types.includes('meet') && !types.includes('host');
+}
+
+function readHostFilters(filters: Partial<SearchFilters>, types: SearchType[]) {
   const gender = profileGenders.find(value => value === filters.gender);
+  // Older searches could select Meetings without Hosts and still require
+  // every result to be a host. Honour the explicit choice of map content.
   return {
     ...(gender && { gender }),
-    ...(filters.canHost === true && { canHost: true }),
+    ...(filters.canHost === true &&
+      !meetingsWithoutHosts(types) && {
+        canHost: true,
+      }),
   };
 }
 
@@ -96,26 +105,24 @@ function readCachedFilters(userId?: string | null): SearchFilters {
     const parsed = JSON.parse(cached) as Partial<SearchFilters>;
     delete parsed.communityNotes;
     const relationship = readRelationship(parsed);
-    const hostFilters = readHostFilters(parsed);
+    const types =
+      Array.isArray(parsed.types) &&
+      (parsed.types.length > 0 || parsed.volunteering)
+        ? normalizeTypes(parsed.types, parsed.volunteering)
+        : DEFAULT_FILTERS.types;
+    const hostFilters = readHostFilters(parsed, types);
     delete parsed.gender;
     delete parsed.canHost;
     delete parsed.connectionsOnly;
     delete parsed.contactsOfContactsOnly;
-    const filters = {
+    return {
       ...DEFAULT_FILTERS,
       ...parsed,
       ...hostFilters,
+      types,
       relationship,
       multipleGuests: parsed.multipleGuests === true,
     };
-    filters.types =
-      Array.isArray(filters.types) &&
-      filters.types.length === 0 &&
-      !filters.volunteering
-        ? [...DEFAULT_FILTERS.types]
-        : normalizeTypes(filters.types, filters.volunteering);
-
-    return filters;
   } catch {
     return { ...DEFAULT_FILTERS };
   }
@@ -171,7 +178,7 @@ export function readSearchFiltersParam(value?: string): SearchFilters | null {
     relationship: readRelationship(filters),
     volunteering,
     multipleGuests: filters.multipleGuests === true,
-    ...readHostFilters(filters),
+    ...readHostFilters(filters, types),
   };
 }
 
@@ -180,25 +187,22 @@ export function setSearchFilter(
   filter: string,
   content: unknown,
 ): SearchFilters {
-  const filters = readCachedFilters(userId);
-  /* istanbul ignore next -- type filters are normalised by the search form integration. */
-  filters[filter] =
-    filter === 'types'
-      ? normalizeTypes(content as SearchType[], filters.volunteering)
-      : content;
-  writeCachedFilters(userId, filters);
-  return filters;
+  return setSearchFilters(userId, { [filter]: content });
 }
 
 export function setSearchFilters(
   userId: string | null | undefined,
-  nextFilters: Partial<SearchFilters>,
+  changes: Partial<SearchFilters>,
+  current = readCachedFilters(userId),
 ): SearchFilters {
-  const filters = {
-    ...readCachedFilters(userId),
-    ...nextFilters,
-  };
+  const filters = { ...current, ...changes };
   filters.types = normalizeTypes(filters.types, filters.volunteering);
+  // The most recent explicit selection wins, including from the Results tab.
+  if (changes.types && filters.types.includes('meet')) {
+    delete filters.canHost;
+  } else if (changes.canHost && meetingsWithoutHosts(filters.types)) {
+    filters.types = ['host'];
+  }
   writeCachedFilters(userId, filters);
   return filters;
 }

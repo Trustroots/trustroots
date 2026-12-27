@@ -94,6 +94,16 @@ describe('search-filters utils', () => {
     expect(normalizeTypes(['meet'])).toEqual(['meet']);
   });
 
+  it('keeps a shared search independent of a previous host restriction', () => {
+    setSearchFilter('user-1', 'canHost', true);
+    const shared = readSearchFiltersParam('{"relationship":"extended"}')!;
+    setSearchFilters('user-1', { languages: ['fi'] }, shared);
+    expect(getSearchFilters('user-1')).toEqual({
+      ...shared,
+      languages: ['fi'],
+    });
+  });
+
   it('preserves host-only object filters', () => {
     expect(normalizeTypes([{ id: 'host' }])).toEqual(['host']);
   });
@@ -156,6 +166,26 @@ describe('search-filters utils', () => {
       expect(readSearchFiltersParam(serialised)).toEqual(expected);
     }
   });
+
+  it.each([false, true])(
+    'discards a stale host restriction for meetings without Hosts (volunteering %s)',
+    volunteering => {
+      const saved = {
+        types: ['meet'],
+        volunteering,
+        relationship: 'connections',
+      };
+      const data = JSON.stringify({ ...saved, canHost: true });
+      window.localStorage.setItem('search.filters.user-1', data);
+      for (const restored of [
+        getSearchFilters('user-1'),
+        readSearchFiltersParam(data),
+      ]) {
+        expect(restored).toMatchObject(saved);
+        expect(restored).not.toHaveProperty('canHost');
+      }
+    },
+  );
 
   it('restores the guest capacity filter only for an explicit true value', () => {
     expect(countNarrowingFilters({ multipleGuests: true })).toBe(1);

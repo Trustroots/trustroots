@@ -1218,9 +1218,25 @@ test.describe.serial('search offers and circles feature coverage', () => {
         name: 'Meetings',
         exact: true,
       });
+      const countId = await meetings.getAttribute('aria-describedby');
+      expectPresent(countId);
+      const count = await page.locator(`[id="${countId}"]`).innerText();
+      expect(count).toMatch(/^Map results [1-9]/);
+      await page.getByRole('tab', { name: 'Results' }).click();
+      await page.getByRole('checkbox', { name: 'Can host only' }).check();
+      await page.getByRole('tab', { name: 'Filters' }).click();
+      await expect(meetings).not.toBeChecked();
+      await expect(meetings).toHaveAccessibleDescription('');
+      await captureSection(
+        page.getByRole('group', { name: 'Map content' }),
+        'map-can-host-only',
+      );
+      await meetings.check();
+      await expect(meetings).toHaveAccessibleDescription(count);
       await hosts.uncheck();
       await expect(filter).toBeChecked();
       await expect(meetings).toBeChecked();
+      await expect(meetings).toHaveAccessibleDescription(count);
       const volunteeringOnly = page.waitForResponse(response => {
         const url = new URL(response.url());
         const filters = JSON.parse(url.searchParams.get('filters') || '{}');

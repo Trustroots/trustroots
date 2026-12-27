@@ -100,28 +100,6 @@ vi.mock('@/modules/core/client/hooks/use-debounced-callback', async () => {
 });
 
 vi.mock(
-  '@/modules/search/client/components/SearchTypesToggle.component',
-  () => ({
-    __esModule: true,
-    default: ({
-      onChange,
-      types,
-    }: {
-      onChange: (types: string[]) => void;
-      types: Array<string | { id: string }>;
-    }) => (
-      <button
-        data-types={types.join(',')}
-        onClick={() => onChange(['meet'])}
-        type="button"
-      >
-        Types toggle
-      </button>
-    ),
-  }),
-);
-
-vi.mock(
   '@/modules/search/client/components/SearchCirclesToggle.component',
   () => ({
     __esModule: true,
@@ -767,6 +745,64 @@ describe('<SearchPage />', () => {
     expect(JSON.parse(searchMapProps.filters)).not.toHaveProperty('canHost');
   });
 
+  it('shows the active host restriction in Filters and restores both layers when cleared', () => {
+    renderSearchPage();
+    fireEvent.click(screen.getByRole('tab', { name: /^results$/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Can host only' }));
+    expect(JSON.parse(searchMapProps.filters)).toMatchObject({
+      canHost: true,
+      types: ['host'],
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: /filters/i }));
+    const meetings = screen.getByRole('checkbox', { name: 'Meetings' });
+    expect(meetings).not.toBeChecked();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Clear Can host only' }),
+    );
+    expect(meetings).toBeChecked();
+    expect(JSON.parse(searchMapProps.filters).types).toEqual(['host', 'meet']);
+    expect(JSON.parse(searchMapProps.filters)).not.toHaveProperty('canHost');
+  });
+
+  it('clears a saved host restriction when choosing meetings without losing other filters', async () => {
+    const saved = {
+      canHost: true,
+      relationship: 'extended',
+      languages: ['fi'],
+    };
+    window.localStorage.setItem('search.filters.user-1', JSON.stringify(saved));
+    renderSearchPage();
+    expect(
+      await screen.findByRole('radio', { name: 'Connections +' }),
+    ).toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Meetings' }));
+    expect(JSON.parse(searchMapProps.filters).types).toEqual(['host', 'meet']);
+    expect(JSON.parse(searchMapProps.filters)).not.toHaveProperty('canHost');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hosts' }));
+    for (const data of [
+      searchMapProps.filters,
+      new URLSearchParams(window.location.search).get('filters')!,
+      window.localStorage.getItem('search.filters.user-1')!,
+    ]) {
+      expect(JSON.parse(data)).toMatchObject({
+        types: ['meet'],
+        relationship: 'extended',
+        languages: ['fi'],
+      });
+      expect(JSON.parse(data)).not.toHaveProperty('canHost');
+    }
+
+    fireEvent.click(screen.getByRole('tab', { name: /^results$/i }));
+    const canHost = screen.getByRole('checkbox', { name: 'Can host only' });
+    expect(canHost).not.toBeChecked();
+    fireEvent.click(canHost);
+    expect(JSON.parse(searchMapProps.filters)).toMatchObject({
+      types: ['host'],
+      canHost: true,
+    });
+  });
+
   it.each(['desktop', 'mobile'])(
     'keeps suggestions closed when reopening a selected city on %s',
     async screenSize => {
@@ -1219,7 +1255,7 @@ describe('<SearchPage />', () => {
     window.history.replaceState({}, '', '/search?other=1#existing');
     renderSearchPage();
 
-    fireEvent.click(screen.getByRole('button', { name: /types toggle/i }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hosts' }));
     expect(searchMapProps.filters).toContain('"types":["meet"]');
 
     fireEvent.click(
