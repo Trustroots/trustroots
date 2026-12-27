@@ -51,7 +51,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import org.trustroots.android.ui.editprofile.EditProfileScreen
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -107,7 +109,14 @@ internal fun MessageConversationEntryScreen(
     }
     var editing by rememberSaveable(memberID, session.member.username) { mutableStateOf(false) }
     if (editing) {
-        CompositionLocalProvider(LocalViewModelStoreOwner provides rememberViewModelStoreOwner()) {
+        // Discarding an edit must not bring the discarded text back on the next visit.
+        val editor = remember(model) {
+            object : ViewModelStoreOwner {
+                override val viewModelStore = ViewModelStore()
+            }
+        }
+        DisposableEffect(editor) { onDispose { editor.viewModelStore.clear() } }
+        CompositionLocalProvider(LocalViewModelStoreOwner provides editor) {
             EditProfileScreen(
                 api = api,
                 session = session,

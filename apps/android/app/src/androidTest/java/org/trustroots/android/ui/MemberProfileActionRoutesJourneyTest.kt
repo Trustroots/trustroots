@@ -57,6 +57,7 @@ class MemberProfileActionRoutesJourneyTest {
     private val responderFailure = AtomicReference<Throwable?>()
     private var responder: Thread? = null
     @Volatile private var shortProfile = false
+    @Volatile private var failHistory = false
 
     @After fun closeFixture() {
         runCatching { server.close() }
@@ -67,11 +68,16 @@ class MemberProfileActionRoutesJourneyTest {
     }
 
     @Test fun shortProfileShowsTheServerMinimumBeforeWritingAndRechecksAfterEditing() {
+        failHistory = true
         shortProfile = true
         startFixture()
         compose.setContent { showProfile() }
         waitForEnabledText("Send a message")
         compose.onNodeWithText("Send a message").performClick()
+        waitForText("Retry")
+        compose.onNodeWithText("Message").assertDoesNotExist()
+        failHistory = false
+        compose.onNodeWithText("Retry").performClick()
         val prompt = "Write at least 160 characters in your profile description before starting a new conversation."
         waitForText(prompt)
         compose.onNodeWithText(prompt).assertIsDisplayed()
@@ -256,6 +262,7 @@ class MemberProfileActionRoutesJourneyTest {
             if (path == "/api/users") shortProfile = false
             FixtureReply(200, "OK", """{"_id":"me","username":"steady-heron","displayName":"Steady Heron"}""")
         }
+        path.startsWith("/api/messages/") && failHistory -> FixtureReply(503, "Unavailable", "{}")
         path == "/api/messages/member-two?limit=100&includeHostingReplyStatus=true" -> FixtureReply(
             200, "OK",
             if (shortProfile) """{"hasUnansweredHostingMessage":false,"messages":[],"profileMinimumLength":160}""" else "[]",

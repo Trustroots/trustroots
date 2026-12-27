@@ -3197,7 +3197,7 @@ describe('Messages controller unit tests', () => {
           'profileMinimumLength',
         );
         viewer.description = 'short';
-        const thread = await seedThread(peer, viewer, 'Hello', true, new Date());
+        const thread = await seedThread(peer, viewer, 'Hi', true, new Date());
         await Message.deleteOne({ _id: thread.message });
         expect(await readFirstMessage(viewer, peer)).not.toHaveProperty(
           'profileMinimumLength',

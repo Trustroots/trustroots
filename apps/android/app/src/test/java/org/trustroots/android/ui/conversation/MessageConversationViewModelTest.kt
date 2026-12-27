@@ -189,6 +189,18 @@ class MessageConversationViewModelTest {
     }
 
     @Test
+    fun profileErrorWithoutALimitKeepsTheOriginalServerMessage() = withScope { scope ->
+        val repository = FakeConversationRepository(
+            Result.success(member), Result.success(emptyList()), "Saved draft",
+            sendResult = Result.failure(MobileApiException(400, "Extend your profile", code = "empty-profile")),
+        )
+        val model = MessageConversationViewModel("member-owl", repository, session(), scope)
+        model.onEvent(MessageConversationEvent.Send("Saved draft"))
+        assertNull(model.state.value.profileMinimumLength)
+        assertEquals("Extend your profile", model.state.value.failure?.serverMessage)
+    }
+
+    @Test
     fun profileChangedSinceLoadingPreservesDraftAndShowsTheReturnedMinimum() = withScope { scope ->
         val repository = FakeConversationRepository(
             Result.success(member), Result.success(emptyList()), "Saved draft",
