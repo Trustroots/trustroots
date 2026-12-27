@@ -270,7 +270,9 @@ class AndroidNostrProfileSessionTest {
                 .put("transport", "0".repeat(63) + "5").put("signer", localKey)
             val profile = pairing(1).put("profile", true)
             keys.savePairings(revision, JSONArray().put(pairing(2)).put(pairing(3).put("profile", false))
-                .put(pairing(4).put("profile", "true")).put(profile))
+                .put(pairing(4).put("profile", "true"))
+                .put(pairing(5).put("profile", true).put("signer", profile.getString("peer")))
+                .put(profile))
             val scope = CoroutineScope(Dispatchers.Unconfined + job)
             AndroidNostrProfileSession(account, keys, scope, { true }, relay) { 1_800_000_000L }.use { signer ->
                 signer.start()
