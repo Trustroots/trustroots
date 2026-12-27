@@ -78,6 +78,7 @@ import org.trustroots.android.api.MemberSession
 import org.trustroots.android.api.MobileApiClient
 import org.trustroots.android.api.CommunityNote
 import org.trustroots.android.ui.common.UiFailureFallback
+import org.trustroots.android.ui.signin.LocalConfirmedUsername
 import org.trustroots.android.ui.common.horizontalInset
 import org.trustroots.android.ui.common.resolveFailureMessage
 import org.trustroots.android.ui.common.languageName
@@ -115,6 +116,10 @@ internal fun HostMapScreen(
         notesClientFactory = notesClientFactory,
     )
     val mapState by mapViewModel.state.collectAsState()
+    val confirmedUsername = LocalConfirmedUsername.current
+    LaunchedEffect(confirmedUsername) {
+        if (confirmedUsername == session.member.username) mapViewModel.onEvent(HostMapEvent.RetrySearch)
+    }
     DisposableEffect(mapViewModel) {
         mapViewModel.onEvent(HostMapEvent.MapVisibilityChanged(true))
         onDispose { mapViewModel.onEvent(HostMapEvent.MapVisibilityChanged(false)) }
@@ -597,10 +602,16 @@ internal fun HostMapScreen(
             }
         }
         error?.takeUnless { showResults }?.let {
-            Text(
-                resolveFailureMessage(it), color = MaterialTheme.colorScheme.error,
+            Column(
                 modifier = Modifier.align(Alignment.Center).background(MaterialTheme.colorScheme.surface).padding(12.dp),
-            )
+            ) {
+                Text(resolveFailureMessage(it), color = MaterialTheme.colorScheme.error)
+                if (it.fallback == UiFailureFallback.HOST_SEARCH_FORBIDDEN) {
+                    TextButton(onClick = { mapViewModel.onEvent(HostMapEvent.RetrySearch) }) {
+                        Text(stringResource(R.string.retry))
+                    }
+                }
+            }
         }
     }
 }

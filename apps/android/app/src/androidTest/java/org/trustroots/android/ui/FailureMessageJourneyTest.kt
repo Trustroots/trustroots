@@ -75,6 +75,7 @@ class FailureMessageJourneyTest {
             UiFailureFallback.SAVE_PROFILE to R.string.screen_profile_save_error,
             UiFailureFallback.SEARCH_MEMBERS to R.string.screen_search_members_error,
             UiFailureFallback.HOST_SEARCH to R.string.screen_host_search_error,
+            UiFailureFallback.HOST_SEARCH_FORBIDDEN to R.string.map_confirm_email,
             UiFailureFallback.PLACE_SEARCH to R.string.screen_place_search_error,
             UiFailureFallback.LOAD_HOST to R.string.screen_load_host_error,
             UiFailureFallback.HOST_OFFER_LOAD to R.string.screen_host_offer_load_error,

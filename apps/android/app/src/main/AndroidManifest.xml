@@ -32,6 +32,7 @@
                     android:scheme="https"
                     android:host="www.trustroots.org"
                     android:path="/mobile-auth/complete" />
+                <data android:pathPrefix="/confirm-email/" />
             </intent-filter>
         </activity>
         <service

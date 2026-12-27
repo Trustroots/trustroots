@@ -521,6 +521,28 @@ class HostMapViewModelTest {
     }
 
     @Test
+    fun genericForbiddenSearchExplainsConfirmationAndCanBeRetried() = withViewModel { viewModel, repository, _ ->
+        repository.searchHandler = { _, _, _ -> Result.failure(MobileApiException(403, "Forbidden.")) }
+        viewModel.onEvent(HostMapEvent.ViewportChanged(MapViewport(), bounds()))
+        viewModel.onEvent(HostMapEvent.MapVisibilityChanged(true))
+        assertEquals(UiFailureFallback.HOST_SEARCH_FORBIDDEN, viewModel.state.value.failure?.fallback)
+        assertNull(viewModel.state.value.failure?.serverMessage)
+        assertNull(viewModel.state.value.pendingSessionInvalidation)
+
+        repository.searchHandler = { _, _, _ -> Result.failure(MobileApiException(403)) }
+        viewModel.onEvent(HostMapEvent.RetrySearch)
+        assertEquals(UiFailureFallback.HOST_SEARCH_FORBIDDEN, viewModel.state.value.failure?.fallback)
+
+        repository.searchHandler = { _, _, _ -> Result.failure(MobileApiException(403, "Restricted search")) }
+        viewModel.onEvent(HostMapEvent.RetrySearch)
+        assertEquals("Restricted search", viewModel.state.value.failure?.serverMessage)
+
+        repository.searchHandler = { _, _, _ -> Result.success(emptyList()) }
+        viewModel.onEvent(HostMapEvent.RetrySearch)
+        assertNull(viewModel.state.value.failure)
+    }
+
+    @Test
     fun successfulCircleLoadDoesNotClearAConcurrentHostSearchFailure() = withViewModel { viewModel, repository, _ ->
         val pendingCircles = CompletableDeferred<Result<List<TrustrootsCircle>>>()
         repository.circleHandler = { withContext(NonCancellable) { pendingCircles.await() } }

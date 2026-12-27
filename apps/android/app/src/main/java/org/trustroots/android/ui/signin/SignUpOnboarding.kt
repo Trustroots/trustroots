@@ -52,7 +52,8 @@ internal fun SignUpOnboarding(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text(stringResource(R.string.signup_welcome), style = MaterialTheme.typography.headlineMedium)
-                Text(stringResource(R.string.signup_confirm_email))
+                val confirmed = LocalConfirmedUsername.current == session.member.username
+                Text(stringResource(if (confirmed) R.string.address_confirmed else R.string.signup_confirm_email))
                 Button(onClick = { editingProfile = true }) {
                     Text(stringResource(R.string.screen_edit_profile))
                 }
