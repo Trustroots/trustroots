@@ -1,0 +1,10 @@
+<resources>
+    <string name="contact_request_title">Add %1$s as a contact</string>
+    <string name="contact_request_guidance">Only add people you’ve met or plan to meet. You can message someone without adding them.</string>
+    <string name="contact_request_message">Message (optional)</string>
+    <string name="contact_request_send">Send request</string>
+    <string name="contact_request_sending">Sending…</string>
+    <string name="contact_request_sent">Request sent. Your contact will get an email asking them to confirm.</string>
+    <string name="contact_request_exists">You’re already connected or a request is pending.</string>
+    <string name="contact_request_failed">Couldn’t send the request. Please try again.</string>
+</resources>

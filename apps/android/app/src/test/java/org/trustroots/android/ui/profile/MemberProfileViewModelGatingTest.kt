@@ -58,6 +58,7 @@ class MemberProfileViewModelGatingTest {
         override suspend fun contacts(memberID: String): Result<List<ProfileContact>> = Result.success(emptyList())
         override suspend fun references(memberID: String): Result<List<ProfileReference>> = Result.success(emptyList())
         override suspend fun relationship(memberID: String) = Result.success(ContactRelationship(null, false))
+        override suspend fun requestContact(memberID: String, message: String): Result<Boolean> = error("Unexpected contact request")
         override suspend fun removeContact(contactID: String): Result<Unit> = Result.success(Unit)
         override suspend fun blockedMembers(): Result<List<MessageMember>> {
             blockedMembersCalls++

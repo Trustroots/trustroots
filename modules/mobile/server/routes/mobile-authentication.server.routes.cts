@@ -137,6 +137,14 @@ module.exports = function (
     resourcePolicy(usersPolicy.isAllowed, '/api/users/mini/:userId'),
     userProfile.getMiniUser,
   );
+  app.post(
+    '/api/mobile/v0/contact',
+    mobileAuthentication.authenticate,
+    mobileAuthentication.prepareResource,
+    resourcePolicy(contactsPolicy.isAllowed, '/api/contact'),
+    targetedRequestLimit.contactRequest,
+    contacts.add,
+  );
   app.route('/api/mobile/v0/contact-by/:mobileContactUserId').get(
     mobileAuthentication.authenticate,
     mobileAuthentication.prepareResource,

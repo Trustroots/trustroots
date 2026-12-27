@@ -301,6 +301,9 @@ private fun MemberProfileContent(
         if (isActiveProfileRoute && profileState.profile != null) viewModel.onEvent(MemberProfileEvent.RetryBlockStatus)
     }
     if (profile != null && !profile.username.equals(session.member.username, ignoreCase = true)) {
+        profileState.contactRequest?.let { form ->
+            ContactRequestDialog(profile.displayName, form, viewModel::onEvent)
+        }
         blockTarget?.let { target ->
             ProfileBlockDialog(
                 displayName = profile.displayName,
@@ -462,8 +465,10 @@ private fun MemberProfileContent(
                             )
                             val contactAction = member.id?.takeIf { relationshipResolved }?.let { memberID ->
                                 when {
+                                    relationship?.id == null && profileState.isBlocked == true -> null
                                     relationship?.id == null -> ProfileContactAction(addContactLabel) {
-                                        onOpenContactBrowser(memberID)
+                                        if (session.accessToken == null) onOpenContactBrowser(memberID)
+                                        else viewModel.onEvent(MemberProfileEvent.OpenContactRequest)
                                     }
                                     relationship.confirmed -> ProfileContactAction(
                                         stringResource(R.string.profile_remove_contact),
