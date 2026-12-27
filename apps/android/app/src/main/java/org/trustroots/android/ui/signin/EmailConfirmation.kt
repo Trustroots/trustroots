@@ -100,7 +100,21 @@ internal fun EmailConfirmationDialog(model: EmailConfirmationViewModel, api: Mob
         title = { if (review != null) Text(stringResource(R.string.review_email)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(confirmationText(state))
+                val message = when {
+                    state == EmailConfirmationState.Invalid -> stringResource(R.string.address_link_invalid)
+                    state == EmailConfirmationState.Unavailable -> stringResource(R.string.address_link_unavailable)
+                    review != null -> if (review.currentEmail == null) {
+                        stringResource(R.string.confirm_signup_address, review.newEmail)
+                    } else {
+                        stringResource(R.string.confirm_change_address, review.currentEmail, review.newEmail)
+                    }
+                    result is EmailResult.Confirmed -> stringResource(
+                        if (result.mfaRequired) R.string.address_confirmed_mfa else R.string.address_confirmed,
+                    )
+                    result is EmailResult.Cancelled -> stringResource(R.string.address_change_cancelled, result.currentEmail)
+                    else -> stringResource(R.string.signup_working)
+                }
+                Text(message)
                 if (review?.currentEmail != null) {
                     TextButton(onClick = { model.send(api, EmailAction.CANCEL_CHANGE) }) {
                         Text(stringResource(R.string.cancel_address_change))
@@ -123,22 +137,4 @@ internal fun EmailConfirmationDialog(model: EmailConfirmationViewModel, api: Mob
             TextButton(onClick = model::dismiss) { Text(stringResource(R.string.screen_close)) }
         },
     )
-}
-
-@Composable
-private fun confirmationText(state: EmailConfirmationState): String = when (state) {
-    EmailConfirmationState.Working -> stringResource(R.string.signup_working)
-    EmailConfirmationState.Invalid -> stringResource(R.string.address_link_invalid)
-    EmailConfirmationState.Unavailable -> stringResource(R.string.address_link_unavailable)
-    is EmailConfirmationState.Ready -> when (val value = state.result) {
-        is EmailResult.Review -> if (value.currentEmail == null) {
-            stringResource(R.string.confirm_signup_address, value.newEmail)
-        } else {
-            stringResource(R.string.confirm_change_address, value.currentEmail, value.newEmail)
-        }
-        is EmailResult.Confirmed -> stringResource(
-            if (value.mfaRequired) R.string.address_confirmed_mfa else R.string.address_confirmed,
-        )
-        is EmailResult.Cancelled -> stringResource(R.string.address_change_cancelled, value.currentEmail)
-    }
 }
