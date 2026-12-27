@@ -503,6 +503,20 @@ class MobileApiClient(
             }
         }
 
+    /** A conflict means the pair already has a pending or confirmed contact. */
+    suspend fun requestContact(session: MemberSession, memberID: String, message: String): Result<Boolean> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val body = JSONObject()
+                    .put("friendUserId", memberID)
+                    .put("message", android.text.TextUtils.htmlEncode(message).replace("\n", "<br>"))
+                jsonRequest(
+                    "/api/contact", "POST", body.toString(), session,
+                    acceptedStatusCodes = setOf(HttpURLConnection.HTTP_CONFLICT),
+                ).statusCode != HttpURLConnection.HTTP_CONFLICT
+            }
+        }
+
     suspend fun removeContact(session: MemberSession, contactID: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             runCatching {

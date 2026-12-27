@@ -75,6 +75,7 @@ class MemberProfileViewModelTest {
             val model = newModel("quiet-fox", repository, scope)
             assertNull(model.state.value.profile)
 
+            model.onEvent(MemberProfileEvent.SendContactRequest)
             model.onEvent(MemberProfileEvent.RetryBlockStatus)
             model.onEvent(MemberProfileEvent.SetBlocked(true))
             model.onEvent(MemberProfileEvent.ReportDraftChanged("A fictional report before profile load."))
@@ -1105,6 +1106,89 @@ class MemberProfileViewModelTest {
     }
 
     @Test
+    fun contactRequestCanBeRetriedOnceAndRefreshesThePendingRelationship() {
+        val pending = CompletableDeferred<Result<Boolean>>()
+        val repository = FakeMemberProfileRepository().apply {
+            relationshipResult = Result.success(ContactRelationship(null, false))
+            requestHandler = { Result.failure(IOException("Offline")) }
+        }
+        val model = newModel("quiet-fox", repository)
+        model.onEvent(MemberProfileEvent.OpenContactRequest)
+        model.onEvent(MemberProfileEvent.ContactMessageChanged(" Hello "))
+        model.onEvent(MemberProfileEvent.OpenContactRequest)
+        model.onEvent(MemberProfileEvent.SendContactRequest)
+        assertEquals(MemberProfileFailureReason.ADD_CONTACT, model.state.value.contactRequest?.failure?.reason)
+        assertEquals(" Hello ", model.state.value.contactRequest?.message)
+        repository.requestHandler = { pending.await() }
+        model.onEvent(MemberProfileEvent.SendContactRequest)
+        model.onEvent(MemberProfileEvent.DismissContactRequest)
+        model.onEvent(MemberProfileEvent.SendContactRequest)
+        assertTrue(model.state.value.contactRequest?.sending == true)
+        assertNull(model.state.value.contactRequest?.failure)
+        val relationship = ContactRelationship("request-id", false)
+        repository.relationshipResult = Result.success(relationship)
+        pending.complete(Result.success(true))
+        assertEquals(ContactRequestForm(created = true), model.state.value.contactRequest)
+        assertEquals(relationship, model.state.value.relationship)
+        model.onEvent(MemberProfileEvent.SendContactRequest)
+        model.onEvent(MemberProfileEvent.DismissContactRequest)
+        model.onEvent(MemberProfileEvent.OpenContactRequest)
+        assertNull(model.state.value.contactRequest)
+        assertEquals(List(2) { "member-quiet-fox" to "Hello" }, repository.contactRequests)
+    }
+
+    @Test
+    fun contactRequestSkipsOwnOrBlockedProfilesAndHandlesSessionExpiry() {
+        val repository = FakeMemberProfileRepository().apply {
+            relationshipResult = Result.success(ContactRelationship(null, false))
+            profileResult = Result.success(profile("member-self", "My profile"))
+        }
+        val own = newModel("member-self", repository)
+        own.onEvent(MemberProfileEvent.OpenContactRequest)
+        assertNull(own.state.value.contactRequest)
+        repository.profileResult = Result.success(profile("quiet-fox", "Quiet Fox"))
+        repository.blockedMembersResult = Result.success(listOf(MessageMember(null, "quiet-fox", "Quiet Fox")))
+        val model = newModel("quiet-fox", repository)
+        model.onEvent(MemberProfileEvent.OpenContactRequest)
+        model.onEvent(MemberProfileEvent.ContactMessageChanged("Ignore"))
+        model.onEvent(MemberProfileEvent.DismissContactRequest)
+        model.onEvent(MemberProfileEvent.SendContactRequest)
+        assertNull(model.state.value.contactRequest)
+        repository.blockedMembersResult = Result.success(emptyList())
+        model.onEvent(MemberProfileEvent.RetryBlockStatus)
+        model.onEvent(MemberProfileEvent.OpenContactRequest)
+        model.onEvent(MemberProfileEvent.SetBlocked(true))
+        model.onEvent(MemberProfileEvent.SendContactRequest)
+        assertTrue(repository.contactRequests.isEmpty())
+        model.onEvent(MemberProfileEvent.SetBlocked(false))
+        repository.requestHandler = { Result.failure(MobileApiException(401)) }
+        model.onEvent(MemberProfileEvent.SendContactRequest)
+        model.onEvent(MemberProfileEvent.OpenContactRequest)
+        assertNull(model.state.value.contactRequest)
+        assertTrue(model.state.value.pendingSessionInvalidation != null)
+    }
+
+    @Test
+    fun failedRelationshipRefreshDoesNotInviteDuplicateRequests() {
+        for (error in listOf(IOException(), MobileApiException(401), null)) {
+            val repository = FakeMemberProfileRepository().apply {
+                relationshipResult = Result.failure(IOException())
+            }
+            val model = newModel("quiet-fox", repository)
+            model.onEvent(MemberProfileEvent.OpenContactRequest)
+            repository.relationshipResult = if (error == null) Result.success(ContactRelationship(null, false))
+                else Result.failure(error)
+            model.onEvent(MemberProfileEvent.SendContactRequest)
+            if (error is MobileApiException) {
+                assertTrue(model.state.value.pendingSessionInvalidation != null)
+            } else {
+                assertEquals(true, model.state.value.contactRequest?.created)
+                assertFalse(model.state.value.relationshipResolved)
+            }
+        }
+    }
+
+    @Test
     fun profileWithoutAnExistingRelationshipDoesNotAttemptContactRemoval() {
         val repository = FakeMemberProfileRepository().apply {
             relationshipResult = Result.success(ContactRelationship(id = null, confirmed = false))
@@ -1163,6 +1247,7 @@ class MemberProfileViewModelTest {
             profileResult = Result.success(profile("quiet-fox", "Quiet Fox").copy(id = null))
         }
         val model = newModel("quiet-fox", repository)
+        model.onEvent(MemberProfileEvent.SendContactRequest)
         model.onEvent(MemberProfileEvent.RefreshHosting)
         assertEquals(0, repository.hostingCalls)
     }
@@ -1183,6 +1268,8 @@ class MemberProfileViewModelTest {
     private class UnrelatedViewModel : ViewModel()
 
     private class FakeMemberProfileRepository : MemberProfileRepository {
+        val contactRequests = mutableListOf<Pair<String, String>>()
+        var requestHandler: suspend () -> Result<Boolean> = { Result.success(true) }
         val removedContactIDs = mutableListOf<String>()
         var profileResult: Result<MemberProfile> = Result.success(profile("quiet-fox", "Quiet Fox"))
         var profileHandler: (suspend (String) -> Result<MemberProfile>)? = null
@@ -1242,6 +1329,10 @@ class MemberProfileViewModelTest {
         override suspend fun relationship(memberID: String): Result<ContactRelationship> {
             relationshipCalls++
             return relationshipResult
+        }
+        override suspend fun requestContact(memberID: String, message: String): Result<Boolean> {
+            contactRequests += memberID to message
+            return requestHandler()
         }
         override suspend fun removeContact(contactID: String): Result<Unit> {
             removedContactIDs += contactID

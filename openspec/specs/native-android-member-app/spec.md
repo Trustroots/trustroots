@@ -815,9 +815,16 @@ Cancelling predictive Back SHALL NOT commit a pop or bypass the leave decision.
 - **AND** a later Back closes the browser route and restores its exact source
   entry
 
-#### Scenario: Profile contact request uses a safe browser route
+#### Scenario: Member sends a contact request from a profile
 
-- **WHEN** a member opens the contact-request page from a profile
+- **WHEN** a member signed in with a mobile session selects Add contact
+- **THEN** a native dialog lets them send an optional message with the request
+- **AND** the app uses the authenticated contacts API without a browser login
+- **AND** the member can retry a failed request or return to the same profile
+
+#### Scenario: Legacy cookie sessions use a safe browser route
+
+- **WHEN** a member using a legacy cookie session opens the contact-request page from a profile
 - **THEN** its browser route keeps the source profile beneath it and records
   only the purpose, public member ID and visit identity
 - **AND** its localised title, URL and current session cookie are supplied at
@@ -951,7 +958,7 @@ action area SHALL keep Back on the left and, for another member's profile, a
 primary Send a message action on the right. Experience-sharing and contact
 actions SHALL be reachable from an accessible overflow menu. A member's own
 profile SHALL retain its edit action. Existing contact relationship states,
-add-contact routing, and remove confirmation SHALL be preserved. The header
+add-contact access, and remove confirmation SHALL be preserved. The header
 and tabs SHALL remain outside the `HorizontalPager`, which contains only
 scrollable section content. Tab selection and pager swipes SHALL stay
 synchronised. The avatar SHALL retain a minimum 48 dp touch target. On compact
@@ -1006,8 +1013,8 @@ the tabs are clipped, and each section's scroll position SHALL be preserved.
 
 - **WHEN** the contact relationship is loading, absent, pending or confirmed
 - **THEN** the overflow menu reflects the existing applicable contact action
-- **AND** add-contact routing and removal confirmation retain their existing
-  behaviour
+- **AND** members can request a contact when absent or confirm removal of
+  an existing relationship
 
 #### Scenario: Member opens their own profile
 

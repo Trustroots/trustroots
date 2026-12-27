@@ -3,6 +3,7 @@ import request from 'supertest';
 import mongoose from 'mongoose';
 import express from '../../../../config/lib/express.mts';
 import * as utils from '../../../../testutils/server/data.server.testutil.mts';
+import { catchJobs } from '../../../../testutils/server/server.testutil.mts';
 
 const Contact = mongoose.model('Contact');
 const Offer = mongoose.model('Offer');
@@ -32,6 +33,7 @@ function mobileRequest(
 }
 
 describe('Mobile aliases for existing member features', function () {
+  const jobs = catchJobs<{ subject: string; to: { address: string } }>();
   before(async function () {
     app = await express.init(mongoose.connection);
   });
@@ -53,6 +55,31 @@ describe('Mobile aliases for existing member features', function () {
 
     expect(response.body._id).toBe(users[1]._id.toString());
     expect(response.headers['set-cookie']).not.to.exist;
+  });
+
+  it('requests a contact once through the signed-in mobile account', async function () {
+    const path = '/api/mobile/v0/contact';
+    const body = {
+      friendUserId: users[1]._id.toString(),
+      message: 'We met at the park.',
+    };
+    const response = await mobileRequest('post', path).send(body).expect(200);
+    expect(response.headers['set-cookie']).not.to.exist;
+    expect(response.headers['cache-control']).toContain('no-store');
+
+    await mobileRequest('post', path).send(body).expect(409);
+    const confirmations = jobs.filter(
+      job => job.data.subject === 'Confirm contact',
+    );
+    expect(confirmations).toHaveLength(1);
+    expect(confirmations[0].data.to.address).toBe(users[1].email);
+    expect(
+      await Contact.countDocuments({
+        userFrom: users[0]._id,
+        userTo: users[1]._id,
+        confirmed: false,
+      }),
+    ).toBe(1);
   });
 
   it('loads and removes a contact through bearer aliases', async function () {

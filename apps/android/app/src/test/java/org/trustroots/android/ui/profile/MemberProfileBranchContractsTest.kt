@@ -120,6 +120,7 @@ class MemberProfileBranchContractsTest {
         override suspend fun relationship(memberID: String): Result<ContactRelationship> =
             Result.success(ContactRelationship("fictional-relationship", true))
 
+        override suspend fun requestContact(memberID: String, message: String): Result<Boolean> = error("Unexpected contact request")
         override suspend fun removeContact(contactID: String): Result<Unit> {
             removalCalls++
             return removalHandler?.invoke() ?: Result.success(Unit)

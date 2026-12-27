@@ -37,6 +37,7 @@ internal interface MemberProfileRepository {
     suspend fun contacts(memberID: String): Result<List<ProfileContact>>
     suspend fun references(memberID: String): Result<List<ProfileReference>>
     suspend fun relationship(memberID: String): Result<ContactRelationship>
+    suspend fun requestContact(memberID: String, message: String): Result<Boolean>
     suspend fun removeContact(contactID: String): Result<Unit>
     suspend fun blockedMembers(): Result<List<MessageMember>>
     suspend fun setMemberBlocked(username: String, blocked: Boolean): Result<Unit>
@@ -68,6 +69,7 @@ internal class MobileApiMemberProfileRepository(
     override suspend fun contacts(memberID: String) = api.contacts(session, memberID)
     override suspend fun references(memberID: String) = api.references(session, memberID)
     override suspend fun relationship(memberID: String) = api.contactWith(session, memberID)
+    override suspend fun requestContact(memberID: String, message: String) = api.requestContact(session, memberID, message)
     override suspend fun removeContact(contactID: String) = api.removeContact(session, contactID)
     override suspend fun blockedMembers() = api.blockedMembers(session)
     override suspend fun setMemberBlocked(username: String, blocked: Boolean) =
@@ -77,7 +79,7 @@ internal class MobileApiMemberProfileRepository(
 }
 
 internal enum class MemberProfileFailureReason {
-    PROFILE, HOSTING, CONTACTS, REFERENCES, RELATIONSHIP, REMOVE_CONTACT,
+    PROFILE, HOSTING, CONTACTS, REFERENCES, RELATIONSHIP, ADD_CONTACT, REMOVE_CONTACT,
     BLOCK_STATUS, BLOCK_UPDATE, REPORT,
 }
 
@@ -89,6 +91,13 @@ internal data class MemberProfileFailure(
 
 internal data class MemberProfileSessionInvalidation(val id: Long)
 
+internal data class ContactRequestForm(
+    val message: String = "",
+    val sending: Boolean = false,
+    val created: Boolean? = null,
+    val failure: MemberProfileFailure? = null,
+)
+
 internal data class MemberProfileUiState(
     val profile: MemberProfile? = null,
     val hosting: AccommodationOffer? = null,
@@ -97,6 +106,7 @@ internal data class MemberProfileUiState(
     val references: List<ProfileReference> = emptyList(),
     val relationship: ContactRelationship? = null,
     val relationshipResolved: Boolean = false,
+    val contactRequest: ContactRequestForm? = null,
     val isLoading: Boolean = true,
     val isRemovingContact: Boolean = false,
     val contactRemovalSucceeded: Boolean = false,
@@ -114,6 +124,10 @@ internal data class MemberProfileUiState(
 )
 
 internal sealed interface MemberProfileEvent {
+    data object OpenContactRequest : MemberProfileEvent
+    data class ContactMessageChanged(val message: String) : MemberProfileEvent
+    data object SendContactRequest : MemberProfileEvent
+    data object DismissContactRequest : MemberProfileEvent
     data object ConfirmRemoveContact : MemberProfileEvent
     data object DismissRemoveContact : MemberProfileEvent
     data class ProfileSaved(val profile: MemberProfile) : MemberProfileEvent
@@ -140,6 +154,7 @@ internal class MemberProfileViewModel(
     private var nextInvalidationID = 0L
     private var invalidationEmitted = false
     private val loadRequest = LatestRequest(requestScope)
+    private val contactRequest = LatestRequest(requestScope)
     private val removalRequest = LatestRequest(requestScope)
     private val hostingRequest = LatestRequest(requestScope)
     private val referencesRequest = LatestRequest(requestScope)
@@ -151,6 +166,19 @@ internal class MemberProfileViewModel(
 
     fun onEvent(event: MemberProfileEvent) {
         when (event) {
+            MemberProfileEvent.OpenContactRequest -> {
+                val state = mutableState.value
+                if (!invalidationEmitted && state.relationshipResolved && state.relationship?.id == null &&
+                    state.isBlocked != true && state.contactRequest == null
+                ) mutableState.update { it.copy(contactRequest = ContactRequestForm()) }
+            }
+            is MemberProfileEvent.ContactMessageChanged -> mutableState.update {
+                it.copy(contactRequest = it.contactRequest?.copy(message = event.message, failure = null))
+            }
+            MemberProfileEvent.SendContactRequest -> sendContactRequest()
+            MemberProfileEvent.DismissContactRequest -> if (mutableState.value.contactRequest?.sending != true) {
+                mutableState.update { it.copy(contactRequest = null) }
+            }
             MemberProfileEvent.ConfirmRemoveContact -> removeContact()
             MemberProfileEvent.RefreshHosting -> refreshHosting()
             MemberProfileEvent.RefreshReferences -> refreshReferences()
@@ -300,6 +328,39 @@ internal class MemberProfileViewModel(
         }
     }
 
+    private fun sendContactRequest() {
+        val state = mutableState.value
+        val memberID = state.profile?.id ?: return
+        val form = state.contactRequest ?: return
+        if (form.sending || form.created != null || state.isBlocked == true) return
+        contactRequest.launch {
+            mutableState.update { it.copy(contactRequest = form.copy(sending = true, failure = null)) }
+            val result = requestResult { repository.requestContact(memberID, form.message.trim()) }
+            result.fold(
+                onSuccess = { created ->
+                    // The write only acknowledges the email. Read the contact ID for undo.
+                    val lookup = requestResult { repository.relationship(memberID) }
+                    lookup.onFailure { if (it.isAuthenticationFailure()) invalidateSession() }
+                    if (invalidationEmitted) return@launch
+                    val relationship = lookup.getOrNull()
+                    mutableState.update {
+                        it.copy(
+                            contactRequest = ContactRequestForm(created = created),
+                            relationship = relationship,
+                            relationshipResolved = relationship?.id != null,
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    if (error.isAuthenticationFailure()) invalidateSession()
+                    else mutableState.update {
+                        it.copy(contactRequest = form.copy(failure = failure(MemberProfileFailureReason.ADD_CONTACT, error)))
+                    }
+                },
+            )
+        }
+    }
+
     private fun removeContact() {
         if (invalidationEmitted) return
         val relationship = mutableState.value.relationship ?: return
@@ -345,7 +406,7 @@ internal class MemberProfileViewModel(
         currentCoroutineContext().ensureActive()
         if (invalidationEmitted) return
         invalidationEmitted = true
-        mutableState.update { it.copy(isLoading = false, isRemovingContact = false,
+        mutableState.update { it.copy(isLoading = false, isRemovingContact = false, contactRequest = null,
             isLoadingBlock = false, isUpdatingBlock = false, isSubmittingReport = false,
             reportDraft = "", reportSubmitted = false, reportFailure = null,
             pendingSessionInvalidation = MemberProfileSessionInvalidation(++nextInvalidationID)) }
@@ -366,6 +427,7 @@ internal class MemberProfileViewModel(
 
     private fun cancelRequests() {
         loadRequest.cancel()
+        contactRequest.cancel()
         removalRequest.cancel()
         hostingRequest.cancel()
         referencesRequest.cancel()
