@@ -3,7 +3,7 @@ import { ignorePatterns } from './oxfmt.config.ts';
 
 const isDevelopment = process.env.NODE_ENV === 'development';
 
-// Vitest runs the client and Nostranslation suites with `globals: true`.
+// Vitest runs the client suite with `globals: true`.
 const vitestGlobals = Object.fromEntries(
   [
     'afterAll',
@@ -197,7 +197,6 @@ export default defineConfig({
         'testutils/client/**',
         'packages/ui/**',
         'packages/analytics/client/**',
-        'apps/nostranslation/**',
       ],
       env: { browser: true },
       rules: {
@@ -227,12 +226,6 @@ export default defineConfig({
         'testutils/client/**',
       ],
       globals: { ...vitestGlobals, L: 'writable' },
-    },
-    {
-      files: ['apps/nostranslation/**/*.{ts,tsx,mts}'],
-      env: { node: true },
-      globals: vitestGlobals,
-      rules: { 'no-use-before-define': 'off', 'import/named': 'off' },
     },
     {
       // The strict E2E compiler checks named exports; Playwright re-exports

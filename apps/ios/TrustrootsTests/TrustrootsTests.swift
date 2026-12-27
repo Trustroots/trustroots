@@ -14,27 +14,70 @@ final class TrustrootsTests: XCTestCase {
         XCTAssertEqual(try decoder.decode(DirectMessage.self, from: legacy).displayText, "Legacy message")
     }
 
-    func testNostranslationConnectionLinkRequiresThePinnedClientAndRelay() {
+    func testProfileConnectionLinkRequiresTheCurrentOriginAndPinnedRelay() {
         let peer = String(repeating: "a", count: 64)
-        let valid = "nostrconnect://\(peer)?relay=wss%3A%2F%2Frelay.trustroots.org&url=https%3A%2F%2Fteam.trustroots.org%2Fnostranslation&perms=sign_event%3A27235&secret=fixture"
-        XCTAssertEqual(NostranslationLink(valid)?.peer, peer)
-        XCTAssertEqual(NostranslationLink(valid)?.secret, "fixture")
+        let origin = "https://example.test"
+        let valid = "nostrconnect://\(peer)?relay=wss%3A%2F%2Frelay.trustroots.org&url=https%3A%2F%2Fexample.test&perms=sign_event%3A27235&secret=fixture"
+        XCTAssertEqual(NostrProfileLink(valid, profileOrigin: origin)?.peer, peer)
+        XCTAssertEqual(NostrProfileLink(valid, profileOrigin: origin)?.secret, "fixture")
+        XCTAssertNil(NostrProfileLink(valid, profileOrigin: nil))
         for invalid in [
             valid + "&secret=duplicate",
             valid + "#fragment",
             valid.replacingOccurrences(of: "relay.trustroots.org", with: "relay.example.test"),
+            valid.replacingOccurrences(of: "example.test", with: "example.test%2Fother"),
             valid.replacingOccurrences(of: "27235", with: "1"),
             valid.replacingOccurrences(of: "nostrconnect", with: "https")
         ] {
-            XCTAssertNil(NostranslationLink(invalid))
+            XCTAssertNil(NostrProfileLink(invalid, profileOrigin: origin))
         }
+    }
+
+    @MainActor
+    func testProfilePairingMigrationKeepsOnlyExplicitAuthorisationsForThisKey() throws {
+        let storage = InMemoryNostrKeyStorage()
+        let account = "account"
+        let legacy = NostrIdentityManager.legacyPairingAccount(account)
+        let current = NostrIdentityManager.pairingAccount(account)
+        storage.values[legacy] = """
+        [
+            {"peer":"profile","transportSecret":"a","signingKey":"local","profile":true},
+            {"peer":"other","transportSecret":"b","signingKey":"local","profile":false},
+            {"peer":"unmarked","transportSecret":"c","signingKey":"local"},
+            {"peer":"old","transportSecret":"d","signingKey":"previous","profile":true}
+        ]
+        """
+        storage.failSave = true
+        XCTAssertThrowsError(try NostrProfileSigner.loadClients(from: storage, account: account, signingKey: "local"))
+        XCTAssertNotNil(storage.values[legacy])
+        XCTAssertNil(storage.values[current])
+
+        storage.failSave = false
+        let clients = try NostrProfileSigner.loadClients(from: storage, account: account, signingKey: "local")
+        XCTAssertEqual(clients.map(\.peer), ["profile"])
+        XCTAssertNil(storage.values[legacy])
+        let data = Data(try XCTUnwrap(storage.values[current]).utf8)
+        XCTAssertEqual(try JSONDecoder().decode([NostrProfileSigner.Client].self, from: data), clients)
+    }
+
+    @MainActor
+    func testProfilePairingMigrationCannotRestoreRevokedClients() throws {
+        let storage = InMemoryNostrKeyStorage()
+        let account = "account"
+        let legacy = NostrIdentityManager.legacyPairingAccount(account)
+        storage.values[legacy] = #"[{"peer":"old","transportSecret":"a","signingKey":"local","profile":true}]"#
+        storage.values[NostrIdentityManager.pairingAccount(account)] = "[]"
+
+        let clients = try NostrProfileSigner.loadClients(from: storage, account: account, signingKey: "local")
+        XCTAssertTrue(clients.isEmpty)
+        XCTAssertNil(storage.values[legacy])
     }
 
     func testProfilePairingRequiresTheCurrentServerAndSecureBunkerRelay() {
         let peer = String(repeating: "a", count: 64)
         let link = "nostrconnect://\(peer)?relay=wss://relay.trustroots.org&url=https://example.test&perms=sign_event:27235,sign_event:22242,sign_event:0&secret=fixture"
-        XCTAssertEqual(NostranslationLink(link, profileOrigin: "https://example.test")?.origin, "https://example.test")
-        XCTAssertNil(NostranslationLink(link, profileOrigin: "https://other.example"))
+        XCTAssertEqual(NostrProfileLink(link, profileOrigin: "https://example.test")?.origin, "https://example.test")
+        XCTAssertNil(NostrProfileLink(link, profileOrigin: "https://other.example"))
         let bunker = "bunker://\(peer)?relay=wss://relay.example.test&secret=a%2Bb"
         XCTAssertEqual(ProfileBunkerLink(bunker)?.secret, "a+b")
         XCTAssertNil(ProfileBunkerLink(bunker.replacingOccurrences(of: "wss:", with: "ws:")))
@@ -562,6 +605,9 @@ final class TrustrootsTests: XCTestCase {
         try identity.import(NostrTestKeys.second)
         identity.activate(serverURLString: "https://api.example.test", username: "mira")
         try identity.import(NostrTestKeys.first)
+        let account = try XCTUnwrap(identity.accountScope?.storageAccount)
+        storage.values[NostrIdentityManager.pairingAccount(account)] = "[]"
+        storage.values[NostrIdentityManager.legacyPairingAccount(account)] = "[]"
         let beforeRemoval = identity.revision
         let beforeClears = permissionClears
 

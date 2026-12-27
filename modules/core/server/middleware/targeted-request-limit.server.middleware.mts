@@ -14,8 +14,7 @@ export type Operation =
   | 'resendConfirmation'
   | 'manageSessions'
   | 'avatarUpload'
-  | 'dataExport'
-  | 'nostranslationAlertWrite';
+  | 'dataExport';
 interface LimitRequest {
   get?: (header: string) => string | undefined;
   ip?: string;
@@ -180,11 +179,6 @@ function createTargetedRequestLimits(deps?: LimitDependencies) {
     manageSessions: createLimiter('manageSessions', 'member', deps),
     avatarUpload: createLimiter('avatarUpload', 'member', deps),
     dataExport: createLimiter('dataExport', 'member', deps),
-    nostranslationAlertWrite: createLimiter(
-      'nostranslationAlertWrite',
-      'member',
-      deps,
-    ),
     getRequestIdentity,
   };
 }

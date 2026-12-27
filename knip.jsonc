@@ -51,12 +51,10 @@
       // tailwind.css importing tailwindcss.
       "project": ["**/*.{js,jsx,ts,tsx,mjs,mts,cjs,cts,css,less}"],
       "vitest": {
-        // scripts/test-server.cts and the client and Nostranslation test
-        // scripts pass these configs to Vitest.
+        // The server and client test scripts pass these configs to Vitest.
         "config": [
           "vitest.server.config.mts",
           "vitest.client.config.mts",
-          "apps/nostranslation/vitest.config.mts",
         ],
       },
       "ignoreDependencies": [

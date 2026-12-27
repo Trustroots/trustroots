@@ -12,6 +12,5 @@
 
 - [ ] Android key storage, Account screen and top-level NIP-07 bridge.
 - [ ] Explicit native profile linking/unlinking with ownership proof.
-- [ ] NIP-46 pairing and per-request review for Nostranslation.
 - [ ] Authenticated push registration, relay watcher, UnifiedPush and APNs.
 - [ ] Physical-device Radio and background translation acceptance on both platforms.

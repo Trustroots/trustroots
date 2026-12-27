@@ -19,7 +19,7 @@
 | `layers/server/`  | Server composition: registers the modules and passes one module's services into another          | Hold feature logic                              |
 | `apps/web/src/`   | The web app shell: TanStack routes, router, providers                                            | Hold feature components                         |
 | `packages/*`      | Shared code with no feature knowledge (`ui`, `logger`, `locales`, `emails`, …)                   | Import config, modules, layers, apps or tooling |
-| `apps/*`          | Native and side apps (`android`, `ios`, `shared` Kotlin, `nostranslation`)                       | Be imported by layers                           |
+| `apps/*`          | Native and side apps (`android`, `ios`, `shared` Kotlin)                                        | Be imported by layers                           |
 | `tooling/`        | Boundary guards, baselines, Stryker and tsconfig projects                                        |                                                 |
 | `openspec/`       | Living specs (`specs/`) and proposed changes (`changes/`)                                        |                                                 |
 

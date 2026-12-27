@@ -15,7 +15,7 @@
 const fs = require('fs') as typeof import('node:fs');
 const path = require('path') as typeof import('node:path');
 
-type Suite = 'client' | 'server' | 'nostranslation';
+type Suite = 'client' | 'server';
 type Status =
   | 'Killed'
   | 'Survived'
@@ -32,7 +32,7 @@ type Counts = Record<Status, number>;
 
 const root = path.resolve(__dirname, '../..');
 const baselinePath = path.join(root, 'tooling/baselines/mutation.json');
-const suites: Suite[] = ['server', 'client', 'nostranslation'];
+const suites: Suite[] = ['server', 'client'];
 
 const args = process.argv.slice(2);
 const option = (name: string): string | undefined =>

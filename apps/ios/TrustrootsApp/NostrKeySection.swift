@@ -161,7 +161,7 @@ struct NostrKeySection: View {
         remoteTask = Task { @MainActor in
             defer { remoteTask = nil }
             do {
-                let proof = try await NostranslationSigner.profileProof(uri: uri) { npub in
+                let proof = try await NostrProfileSigner.profileProof(uri: uri) { npub in
                     guard identity.isCurrent(revision) else { throw NostrIdentityError.inactiveSession }
                     return try await TrustrootsAPI().nostrProfileChallenge(serverURLString: server, npub: npub)
                 }

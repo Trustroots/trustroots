@@ -756,14 +756,7 @@ jobs:
       - name: Prepare site
         run: cp -r _site site
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - name: Build Nostranslation for the team site
-        env:
-          VITE_NOSTRANSLATION_API_URL: ${{ vars.NOSTRANSLATION_API_URL || 'https://nostranslation-api.trustroots.org' }}
-        run: |
-          pnpm install --frozen-lockfile --ignore-scripts
-          pnpm run nostranslation:build
-          mkdir -p site/nostranslation
-          cp -r apps/nostranslation/build/. site/nostranslation/
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Install and type-check the Pages artifact helper
         run: pnpm run check:pages-artifact
       - name: Upload site

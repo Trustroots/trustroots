@@ -21,7 +21,7 @@ internal fun NostrConnectedClient(
         PilotButton(
             label = "Revoke client",
             modifier = Modifier.fillMaxWidth()
-                .testTag("nostranslation-connected-client-revoke")
+                .testTag("nostr-profile-connected-client-revoke")
                 .semantics { contentDescription = "Revoke client $peerPrefix" },
             destructive = true,
             onClick = onRevoke,

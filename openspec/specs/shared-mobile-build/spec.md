@@ -4,9 +4,7 @@
 
 Build shared Kotlin and Compose UI in the existing Android and iOS
 applications and verify both platform integrations in continuous integration.
-
 ## Requirements
-
 ### Requirement: Native applications build the shared Compose module
 
 The Android Gradle build SHALL include a shared Kotlin Multiplatform library
@@ -423,60 +421,6 @@ use the existing iOS picker.
 - **THEN** the app submits the new text with the other loaded preferences through the existing iOS profile update
 - **AND** the app returns to the profile after a successful save
 
-### Requirement: Regular iOS Nostranslation review alert controls use Compose
-
-The regular iOS signing sheet SHALL use shared Compose for the review alert
-action and status when the active account has a connected Nostranslation
-client. The iOS host SHALL handle notification permission, registration and
-account scoping through the existing alert manager.
-
-#### Scenario: Open the signing sheet without connected clients
-
-- **GIVEN** an active account has a local Nostr key and no connected clients
-- **WHEN** the member opens the Nostranslation signing sheet
-- **THEN** the review alert controls are unavailable until a client is connected
-
-### Requirement: Shared iOS Nostranslation connected client rows
-
-The regular iOS Nostranslation signing sheet SHALL use shared Compose to render each connected client's label and revoke control. Swift SHALL supply only the displayed public-key prefix and handle each callback using the existing account-scoped signer.
-
-#### Scenario: Viewing connected clients
-
-- **WHEN** the member has paired Nostranslation clients for their active account and key
-- **THEN** iOS shows the connected-client section with each client's public-key prefix and a corresponding accessible revoke control
-
-#### Scenario: Revoking a connected client
-
-- **WHEN** a member revokes a displayed client
-- **THEN** the iOS signer applies its existing account-scoped revocation operation to that client
-- **AND** the connected-client section reflects the resulting native client list
-
-#### Scenario: Opening signing with no connected clients
-
-- **WHEN** the member opens the signing sheet without any connected clients for their active account and key
-- **THEN** the connected-client section and its revoke controls are hidden
-
-### Requirement: Shared iOS Nostranslation pending review presentation
-
-The regular iOS Nostranslation signing sheet SHALL present its pending translation review's destination, expiry feedback and decision controls with shared Compose. The iOS host SHALL bind the controls to the displayed native review and use the existing signer to resolve it.
-
-#### Scenario: Approving a displayed review
-
-- **WHEN** a pending review appears in the iOS signing sheet
-- **THEN** Compose displays the destination and explicit approval and denial controls
-- **AND** selecting approval passes the displayed review to the existing native signer for authorisation
-
-#### Scenario: Viewing an expired review
-
-- **WHEN** the iOS timeline marks the displayed review expired
-- **THEN** Compose shows the expiry warning, disables approval and offers dismissal
-- **AND** the native signer continues to check the current time when resolving an approval
-
-#### Scenario: Acting on a replaced review
-
-- **WHEN** the displayed review has been removed or replaced before the native decision is handled
-- **THEN** the stale action leaves the current review available for its own explicit decision
-
 ### Requirement: Regular iOS Account uses shared email and newsletter preferences
 
 The regular iOS Account screen SHALL show the email and newsletter controls,
@@ -528,7 +472,7 @@ confirmations.
 
 ### Requirement: Shared iOS Account overview presentation
 
-The regular iOS member Account screen SHALL render its heading, Nostranslation signing entry point and sign-out action with shared Compose. The iOS host SHALL own account loading, signing navigation and session sign-out.
+The regular iOS member Account screen SHALL render its heading, Nostr profile signing entry point and sign-out action with shared Compose. The iOS host SHALL own account loading, signing navigation and session sign-out.
 
 #### Scenario: Viewing Account while the profile loads
 
@@ -538,8 +482,8 @@ The regular iOS member Account screen SHALL render its heading, Nostranslation s
 
 #### Scenario: Opening signing from Account
 
-- **WHEN** a member selects Nostranslation signing
-- **THEN** iOS presents the existing Nostranslation signing sheet
+- **WHEN** a member selects Nostr profile signing
+- **THEN** iOS presents the existing Nostr profile signing sheet
 
 #### Scenario: Signing out from Account
 
@@ -699,3 +643,44 @@ saved timestamp and to clear the notice when live data becomes available.
 - **WHEN** they open the profile while its server connection is unavailable
 - **THEN** the app displays the saved profile and announces its saved timestamp
 - **AND** a successful live inbox request clears the notice
+
+### Requirement: Shared iOS profile signing connected client rows
+
+The regular iOS Nostr profile signing sheet SHALL use shared Compose to render each connected client's label and revoke control. Swift SHALL supply only the displayed public-key prefix and handle each callback using the existing account-scoped signer.
+
+#### Scenario: Viewing connected clients
+
+- **WHEN** the member has paired Nostr profile clients for their active account and key
+- **THEN** iOS shows the connected-client section with each client's public-key prefix and a corresponding accessible revoke control
+
+#### Scenario: Revoking a connected client
+
+- **WHEN** a member revokes a displayed client
+- **THEN** the iOS signer applies its existing account-scoped revocation operation to that client
+- **AND** the connected-client section reflects the resulting native client list
+
+#### Scenario: Opening signing with no connected clients
+
+- **WHEN** the member opens the signing sheet without any connected clients for their active account and key
+- **THEN** the connected-client section and its revoke controls are hidden
+
+### Requirement: Shared iOS Nostr profile pending review presentation
+
+The regular iOS Nostr profile signing sheet SHALL present its pending profile proof's destination, expiry feedback and decision controls with shared Compose. The iOS host SHALL bind the controls to the displayed native review and use the existing signer to resolve it.
+
+#### Scenario: Approving a displayed review
+
+- **WHEN** a pending review appears in the iOS signing sheet
+- **THEN** Compose displays the destination and explicit approval and denial controls
+- **AND** selecting approval passes the displayed review to the existing native signer for authorisation
+
+#### Scenario: Viewing an expired review
+
+- **WHEN** the iOS timeline marks the displayed review expired
+- **THEN** Compose shows the expiry warning, disables approval and offers dismissal
+- **AND** the native signer continues to check the current time when resolving an approval
+
+#### Scenario: Acting on a replaced review
+
+- **WHEN** the displayed review has been removed or replaced before the native decision is handled
+- **THEN** the stale action leaves the current review available for its own explicit decision

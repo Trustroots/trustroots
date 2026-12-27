@@ -7,7 +7,5 @@
 		<string>webcredentials:trustroots.org</string>
 		<string>webcredentials:www.trustroots.org</string>
 	</array>
-	<key>aps-environment</key>
-	<string>$(TRUSTROOTS_APNS_ENVIRONMENT)</string>
 </dict>
 </plist>

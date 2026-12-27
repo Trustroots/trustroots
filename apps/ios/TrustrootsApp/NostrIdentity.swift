@@ -120,6 +120,7 @@ final class NostrIdentityManager: ObservableObject {
 
     func remove() throws {
         let account = try activeAccount()
+        try keyStore.remove(account: Self.legacyPairingAccount(account))
         try keyStore.remove(account: Self.pairingAccount(account))
         try keyStore.remove(account: account)
         signingSession.invalidate()
@@ -127,7 +128,8 @@ final class NostrIdentityManager: ObservableObject {
         refresh()
     }
 
-    static func pairingAccount(_ account: String) -> String { "nostranslation:\(account)" }
+    static func pairingAccount(_ account: String) -> String { "nostr-profile:\(account)" }
+    static func legacyPairingAccount(_ account: String) -> String { "nostranslation:\(account)" }
 
     func claimLegacy() throws {
         let account = try activeAccount()
