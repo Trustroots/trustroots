@@ -30,25 +30,24 @@ internal fun ContactRequestDialog(
         title = { Text(stringResource(R.string.contact_request_title, displayName)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                when (form.created) {
-                    true -> Text(stringResource(R.string.contact_request_sent))
-                    false -> Text(stringResource(R.string.contact_request_exists))
-                    null -> {
-                        Text(stringResource(R.string.contact_request_guidance))
-                        TextField(
-                            value = form.message,
-                            onValueChange = { onEvent(MemberProfileEvent.ContactMessageChanged(it)) },
-                            enabled = !form.sending,
-                            label = { Text(stringResource(R.string.contact_request_message)) },
-                            minLines = 2,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("contactRequestMessage"),
+                if (form.created != null) {
+                    val result = if (form.created) R.string.contact_request_sent else R.string.contact_request_exists
+                    Text(stringResource(result))
+                } else {
+                    Text(stringResource(R.string.contact_request_guidance))
+                    TextField(
+                        value = form.message,
+                        onValueChange = { onEvent(MemberProfileEvent.ContactMessageChanged(it)) },
+                        enabled = !form.sending,
+                        label = { Text(stringResource(R.string.contact_request_message)) },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("contactRequestMessage"),
+                    )
+                    form.failure?.let {
+                        Text(
+                            it.serverMessage ?: stringResource(R.string.contact_request_failed),
+                            color = MaterialTheme.colorScheme.error,
                         )
-                        form.failure?.let {
-                            Text(
-                                it.serverMessage ?: stringResource(R.string.contact_request_failed),
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
                     }
                 }
             }
