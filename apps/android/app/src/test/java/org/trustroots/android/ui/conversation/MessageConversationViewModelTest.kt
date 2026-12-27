@@ -173,6 +173,48 @@ class MessageConversationViewModelTest {
     }
 
     @Test
+    fun profileMinimumBlocksSendingUntilTheEditorRefreshesTheThread() = withScope { scope ->
+        val repository = FakeConversationRepository(Result.success(member), Result.success(emptyList()), "Saved draft")
+        repository.pageHandler = { Result.success(ConversationPage(emptyList(), profileMinimumLength = 175)) }
+        val model = MessageConversationViewModel("member-owl", repository, session(), scope)
+        assertEquals(175, model.state.value.profileMinimumLength)
+        model.onEvent(MessageConversationEvent.Send("Saved draft"))
+        assertEquals(0, repository.sendCalls)
+        repository.pageHandler = null
+        model.onEvent(MessageConversationEvent.Retry)
+        assertNull(model.state.value.profileMinimumLength)
+        assertEquals("Saved draft", model.state.value.draft)
+        model.onEvent(MessageConversationEvent.Send("Saved draft"))
+        assertEquals(1, repository.sendCalls)
+    }
+
+    @Test
+    fun profileErrorWithoutALimitKeepsTheOriginalServerMessage() = withScope { scope ->
+        val repository = FakeConversationRepository(
+            Result.success(member), Result.success(emptyList()), "Saved draft",
+            sendResult = Result.failure(MobileApiException(400, "Extend your profile", code = "empty-profile")),
+        )
+        val model = MessageConversationViewModel("member-owl", repository, session(), scope)
+        model.onEvent(MessageConversationEvent.Send("Saved draft"))
+        assertNull(model.state.value.profileMinimumLength)
+        assertEquals("Extend your profile", model.state.value.failure?.serverMessage)
+    }
+
+    @Test
+    fun profileChangedSinceLoadingPreservesDraftAndShowsTheReturnedMinimum() = withScope { scope ->
+        val repository = FakeConversationRepository(
+            Result.success(member), Result.success(emptyList()), "Saved draft",
+            sendResult = Result.failure(MobileApiException(400, code = "empty-profile", limit = 180)),
+        )
+        val model = MessageConversationViewModel("member-owl", repository, session(), scope)
+        model.onEvent(MessageConversationEvent.Send("Saved draft"))
+        assertEquals(180, model.state.value.profileMinimumLength)
+        assertEquals("Saved draft", model.state.value.draft)
+        assertFalse(model.state.value.isSending)
+        assertNull(repository.clearedDraftKey)
+    }
+
+    @Test
     fun draftAndSendAreIgnoredUntilTheRecipientLoads() = withScope { scope ->
         val lookupStarted = CompletableDeferred<Unit>()
         val loadedMember = CompletableDeferred<Result<ConversationRecipient>>()

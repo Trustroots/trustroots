@@ -129,6 +129,7 @@ data class ConversationPage(
     val hasUnansweredHostingMessage: Boolean? = null,
     val readOnly: Boolean = false,
     val nextPage: Int? = null,
+    val profileMinimumLength: Int? = null,
 )
 data class DirectMessage(
     val id: String,
@@ -229,6 +230,7 @@ class MobileApiException(
     serverMessage: String? = null,
     val failureKind: ApiFailureKind? = null,
     val code: String? = null,
+    val limit: Int? = null,
 ) : Exception(serverMessage?.takeIf(String::isNotBlank)) {
     val serverMessage: String? get() = message
 
@@ -823,6 +825,7 @@ class MobileApiClient(
                         page.getBoolean("hasUnansweredHostingMessage"),
                         readOnly = page.optBoolean("readOnly"),
                         nextPage = if (response.hasNext) pageNumber + 1 else null,
+                        profileMinimumLength = page.optionalInt("profileMinimumLength"),
                     )
                     else -> throw org.json.JSONException("Invalid conversation page")
                 }
@@ -1153,6 +1156,7 @@ class MobileApiClient(
                     serverMessage = error?.optString("message"),
                     failureKind = failureKind,
                     code = error?.optionalText("code") ?: error?.optionalText("error"),
+                    limit = error?.optionalInt("limit"),
                 )
             }
             if (accessToken != null && path.startsWith("/api/users/") && !path.startsWith("/api/users/mini/")) {

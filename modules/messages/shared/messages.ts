@@ -31,6 +31,8 @@ export type HostingRequest = Pick<HostingDetails, 'departure'> | null;
 
 export interface MessageConversationPage<Message = MessagePayload> {
   messages: Message[];
+  /** Present when the sender must extend their profile to start this conversation. */
+  profileMinimumLength?: number;
   readOnly?: boolean;
   hasUnansweredHostingMessage: boolean;
   hostingRequest: HostingRequest;

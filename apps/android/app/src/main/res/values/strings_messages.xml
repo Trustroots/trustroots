@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="conversation_profile_minimum">Write at least %1$d characters in your profile description before starting a new conversation.</string>
     <string name="messages_title">Messages</string>
     <string name="view_profile">View profile</string>
     <string name="inbox_conversation_unread">Unread</string>

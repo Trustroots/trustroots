@@ -101,6 +101,7 @@ internal data class MessageConversationUiState(
     val draft: String = "",
     val isLoading: Boolean = true,
     val messagesLoaded: Boolean = false,
+    val profileMinimumLength: Int? = null,
     val loadFailed: Boolean = false,
     val isSending: Boolean = false,
     val lastSentMessageID: String? = null,
@@ -332,6 +333,7 @@ internal class MessageConversationViewModel(
                     readOnly = page.readOnly || it.readOnly,
                     nextPage = page.nextPage,
                     messages = messagesAddedWhileLoading + page.messages.filterNot { message -> message.id in addedIDs },
+                    profileMinimumLength = if (messagesAddedWhileLoading.isEmpty()) page.profileMinimumLength else null,
                     hasUnansweredHostingMessage = if (messagesAddedWhileLoading.isEmpty()) page.hasUnansweredHostingMessage else false,
                     isLoading = false,
                     messagesLoaded = true,
@@ -396,7 +398,7 @@ internal class MessageConversationViewModel(
         val current = mutableState.value
         val member = current.member ?: return
         val trimmed = content.trim()
-        if (current.readOnly || trimmed.isBlank() || current.isSending || invalidationEmitted) return
+        if (current.readOnly || current.profileMinimumLength != null || trimmed.isBlank() || current.isSending || invalidationEmitted) return
         val attachHostingDetails = fromComposer && current.hostingMode
         if (attachHostingDetails && !current.hostingComposerReady) return
         sendRequest.launch {
@@ -418,7 +420,10 @@ internal class MessageConversationViewModel(
             val error = result.exceptionOrNull()
             if (error != null) {
                 if (error.isAuthenticationFailure()) emitSessionInvalidation()
-                else if ((error as? MobileApiException)?.code == "conversation-read-only") {
+                else if (error is MobileApiException && error.code == "empty-profile" && error.limit != null) {
+                    // The sender's profile may have changed since the conversation was opened.
+                    mutableState.update { it.copy(isSending = false, profileMinimumLength = error.limit) }
+                } else if ((error as? MobileApiException)?.code == "conversation-read-only") {
                     hostingRequest.cancel()
                     mutableState.update {
                         it.copy(isSending = false, readOnly = true, hostingMode = false, hostingDescription = "",
