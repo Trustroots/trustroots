@@ -67,8 +67,9 @@ use an existing or default external [UnifiedPush distributor](https://unifiedpus
 when available. Phones without Play Services and debug builds can use an
 external distributor such as ntfy. The app calls these “notification apps”.
 If one cannot set up secure message alerts, update it or select another
-UnifiedPush distributor that supports Web Push encryption keys, then turn
-alerts off and back on under Account → Message alerts. For registration
+UnifiedPush distributor that supports Web Push encryption keys, then retry
+under Account → Message alerts. You can cancel setup while a provider is
+registering. The inbox offers a retry after 30 seconds without a response. For registration
 errors, first check the internet connection and that the notification app is
 connected; ntfy users can also try its default server.
 
@@ -125,10 +126,12 @@ APK. The **Android debug APK** workflow runs unit tests and lint before building
 then links the APK artifact in its job summary and a PR comment for branches in
 this repository. Download and extract the artifact
 to obtain `app-debug.apk` and its SHA-256 checksum. New commits to a labelled PR
-trigger a fresh build. Android changes also build automatically without the label.
+trigger a fresh build. Without the label, Android PRs still run tests, lint,
+the release size check and device coverage. Only the emulator jobs need a debug
+APK on those PRs. Pushes to main and manual runs still publish debug APKs.
 
 CI measures the shrunk release APK against a 5 MB (5,000,000 byte) download
-budget. The PR comment shows the debug APK size and the unsigned
+budget. For labelled PRs, the comment shows the debug APK size and the unsigned
 release APK size and change from `main`. CI builds both release APKs with the
 same update alert setting as the signed preview. The preview release workflow
 checks the final signed APK before publishing.
@@ -216,8 +219,8 @@ geocoder adapter is tested offline with Robolectric, also confined to JVM tests.
 Its runtime is pinned to API 35 so these tests continue to run with JDK 17.
 
 The Android debug APK workflow builds coverage APKs and runs JVM tests once,
-then runs the full API 36 suite in two shards on separate runners alongside the
-API 32 compatibility journeys. All three device jobs install the same APKs; the
+then runs the full API 36 suite in four shards on separate runners alongside the
+API 32 compatibility journeys. All five device jobs install the same APKs; the
 final report uses the original compiled classes and JVM probes without rebuilding.
 Missing or empty shard results fail the final coverage check. The workflow publishes
 combined line and branch coverage tables

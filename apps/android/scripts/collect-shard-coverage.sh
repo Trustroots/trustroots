@@ -3,8 +3,8 @@ set -euo pipefail
 
 # Run one API 36 shard from the shared coverage APKs with clean app data.
 # Rebuilding here would change the classes whose probes JaCoCo needs to merge.
-if [[ $# != 1 || ! "$1" =~ ^[01]$ ]]; then
-  echo 'Usage: collect-shard-coverage.sh <shard-index: 0 or 1>' >&2
+if [[ $# != 1 || ! "$1" =~ ^[0-3]$ ]]; then
+  echo 'Usage: collect-shard-coverage.sh <shard-index: 0 to 3>' >&2
   exit 2
 fi
 shard=$1
@@ -67,7 +67,7 @@ log_file="$output_dir/instrumentation.log"
 "$adb_command" -s "$serial" shell am instrument -w -r \
   -e coverage true \
   -e coverageFile "/data/user/0/$app_package/files/api36-coverage.ec" \
-  -e numShards 2 -e shardIndex "$shard" \
+  -e numShards 4 -e shardIndex "$shard" \
   "$test_package/androidx.test.runner.AndroidJUnitRunner" | tee "$log_file"
 
 # am instrument can return shell success even when tests fail or none were found.

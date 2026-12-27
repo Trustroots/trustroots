@@ -44,7 +44,9 @@ jobs:
             echo 'android=false' >> "$GITHUB_OUTPUT"
           fi
   debug-apk:
-    name: Build debug APK
+    name: Android tests, lint and release size
+    env:
+      PUBLISH_APK: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'build-apk') }}
     needs: changes
     outputs:
       artifact-url: ${{ steps.apk.outputs.artifact-url }}
@@ -72,11 +74,13 @@ jobs:
           path: ~/.m2/repository/org/robolectric/android-all-instrumented
           key: robolectric-runtimes-${{ runner.os }}-${{ hashFiles('apps/android/app/build.gradle.kts', 'apps/android/app/src/test/**/*.kt') }}
           restore-keys: robolectric-runtimes-${{ runner.os }}-
-      - name: Test, lint and build APKs
+      - name: Test, lint and build release and requested debug APKs
         working-directory: apps/android
         shell: bash
         env:
-          GRADLE_ARGS: :shared:testAndroidHostTest testDebugUnitTest lintDebug assembleDebug assembleRelease
+          GRADLE_ARGS: >-
+            :shared:testAndroidHostTest testDebugUnitTest lintDebug assembleRelease
+            ${{ env.PUBLISH_APK == 'true' && 'assembleDebug' || '' }}
         run: &gradle-with-robolectric-retry |
           read -r -a args <<< "$GRADLE_ARGS"
           log="$RUNNER_TEMP/android-gradle.log"
@@ -91,14 +95,14 @@ jobs:
             sleep "$((attempt * 15))"
           done
       - name: Check out main for the APK size comparison
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && env.PUBLISH_APK == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.base_ref == 'main' && github.event.pull_request.base.sha || 'main' }}
           path: apk-size-baseline
           persist-credentials: false
       - name: Build the release APK from main
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && env.PUBLISH_APK == 'true'
         working-directory: apk-size-baseline/apps/android
         run: ./gradlew --build-cache assembleRelease
       - name: Check release APK size
@@ -106,15 +110,19 @@ jobs:
         run: |
           apk_path=apps/android/app/build/outputs/apk
           release_apk="$apk_path/release/app-release-unsigned.apk"
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$PUBLISH_APK" == true ]]; then
             bash apps/android/scripts/check-apk-size.sh "$release_apk" "apk-size-baseline/$release_apk"
           else
             bash apps/android/scripts/check-apk-size.sh "$release_apk"
           fi
-          echo "debug-size=$(stat -c '%s' "$apk_path/debug/app-debug.apk")" >> "$GITHUB_OUTPUT"
+          if [[ "$PUBLISH_APK" == true ]]; then
+            echo "debug-size=$(stat -c '%s' "$apk_path/debug/app-debug.apk")" >> "$GITHUB_OUTPUT"
+          fi
       - name: Record APK checksum
+        if: env.PUBLISH_APK == 'true'
         run: sha256sum apps/android/app/build/outputs/apk/debug/app-debug.apk > apps/android/app/build/outputs/apk/debug/app-debug.apk.sha256
       - name: Upload debug APK
+        if: env.PUBLISH_APK == 'true'
         id: apk
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -126,6 +134,7 @@ jobs:
           retention-days: 30
           compression-level: 0
       - name: Link downloadable APK
+        if: env.PUBLISH_APK == 'true'
         env:
           ARTIFACT_URL: ${{ steps.apk.outputs.artifact-url }}
         run: |
@@ -189,6 +198,12 @@ jobs:
           - target: api36-1
             api: 36
             command: bash apps/android/scripts/collect-shard-coverage.sh 1
+          - target: api36-2
+            api: 36
+            command: bash apps/android/scripts/collect-shard-coverage.sh 2
+          - target: api36-3
+            api: 36
+            command: bash apps/android/scripts/collect-shard-coverage.sh 3
           - target: api32
             api: 32
             command: bash apps/android/scripts/collect-legacy-coverage.sh
@@ -374,6 +389,7 @@ jobs:
     needs: debug-apk
     if: >
       github.event_name == 'pull_request' &&
+      needs.debug-apk.outputs.artifact-url != '' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
