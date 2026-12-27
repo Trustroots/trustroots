@@ -77,6 +77,13 @@ def main():
     if args.reference:
         failures += ["Baseline lowered: " + failure for failure in regressions(baseline or current, read_baseline(args.reference))]
     if failures:
+        for package in ET.parse(args.report).iter("package"):
+            for source in package.findall("sourcefile"):
+                for line in source.findall("line"):
+                    missed = int(line.get("mb", "0"))
+                    if missed:
+                        location = f"{package.get('name')}/{source.get('name')}:{line.get('nr')}"
+                        print(f"{location}: {missed} missed branches", file=sys.stderr)
         raise ValueError("Android coverage ratchet failed:\n" + "\n".join(failures))
     if args.update:
         margin = args.branch_margin if args.branch_margin is not None else (baseline or {}).get("branchMargin", 0)
