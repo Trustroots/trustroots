@@ -92,6 +92,11 @@ class MessageConversationViewModelTest {
         owner.lifecycle.currentState = Lifecycle.State.DESTROYED
         clock.idle()
         assertTrue(polling.isCompleted)
+
+        // Navigation can dispose the entry before its launch effect starts.
+        runBlocking { model.refreshWhileResumed(owner.lifecycle) }
+        clock.idleFor(30, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(4, repository.messageLookups.size)
     }
 
     @Test
