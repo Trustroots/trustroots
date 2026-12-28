@@ -52,8 +52,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import kotlinx.coroutines.delay
 import org.trustroots.android.ui.editprofile.EditProfileScreen
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -81,6 +85,21 @@ import org.trustroots.android.ui.common.horizontalInset
 import org.trustroots.android.ui.common.localizedLabel
 import org.trustroots.android.ui.common.messageTime
 import org.trustroots.android.ui.common.resolveFailureMessage
+
+internal suspend fun MessageConversationViewModel.refreshWhileResumed(lifecycle: Lifecycle) {
+    // The entry already loads or restores its messages. Only later resumes need an immediate refresh.
+    var firstResume = true
+    lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+        if (firstResume) {
+            firstResume = false
+            delay(30_000)
+        }
+        while (true) {
+            refreshMessages()
+            delay(30_000)
+        }
+    }
+}
 
 @Composable
 internal fun MessageConversationEntryScreen(
@@ -132,6 +151,8 @@ internal fun MessageConversationEntryScreen(
         }
         return
     }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(model, lifecycle) { model.refreshWhileResumed(lifecycle) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val composerFocus = remember { FocusRequester() }
     val messageListState = rememberLazyListState()

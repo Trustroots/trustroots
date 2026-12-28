@@ -1,6 +1,10 @@
 package org.trustroots.android.ui.conversation
 
 import android.content.Context
+import android.os.Looper
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -11,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,6 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.trustroots.android.api.DirectMessage
@@ -38,6 +45,134 @@ import org.trustroots.android.ui.common.UiFailure
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE)
 class MessageConversationViewModelTest {
+    @Test
+    fun escapesComposerTextButPreservesQuickReplyMarkup() = withScope { scope ->
+        val repository = FakeConversationRepository(Result.success(member), Result.success(emptyList()), "")
+        val model = MessageConversationViewModel(member.id, repository, session(), scope)
+        model.onEvent(MessageConversationEvent.Send("Pack <gear> & &lt;"))
+        assertEquals("Pack &lt;gear&gt; &amp; &amp;lt;", repository.sentContent)
+        model.onEvent(MessageConversationEvent.QuickReply("<p>Yes</p>"))
+        assertEquals("<p>Yes</p>", repository.sentContent)
+    }
+
+    @Test
+    fun refreshMergesRepliesWithoutLosingDraftOrOlderMessages() = withScope { scope ->
+        val repository = FakeConversationRepository(Result.success(member), Result.success(listOf(sent, incoming)), "")
+        val model = MessageConversationViewModel(member.id, repository, session(), scope)
+        model.onEvent(MessageConversationEvent.DraftChanged("Still typing"))
+        val reply = incoming.copy(id = "another-reply")
+        repository.messagesHandler = { Result.success(listOf(reply, sent)) }
+        kotlinx.coroutines.runBlocking { model.refreshMessages() }
+        assertEquals(listOf(reply, sent, incoming), model.state.value.messages)
+        assertEquals("Still typing", model.state.value.draft)
+    }
+
+    @Test
+    fun pollsOnlyWhileResumedAndRefreshesImmediatelyOnReturn() = withScope { scope ->
+        val repository = FakeConversationRepository(Result.success(member), Result.success(listOf(incoming)), "")
+        val model = MessageConversationViewModel(member.id, repository, session(), scope)
+        val owner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry(this)
+        }
+        val clock = shadowOf(Looper.getMainLooper())
+        val polling = scope.launch(Dispatchers.Main.immediate) { model.refreshWhileResumed(owner.lifecycle) }
+        owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        clock.idleFor(29, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(1, repository.messageLookups.size)
+        clock.idleFor(1, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(2, repository.messageLookups.size)
+        clock.idleFor(30, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(3, repository.messageLookups.size)
+        owner.lifecycle.currentState = Lifecycle.State.STARTED
+        clock.idleFor(60, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(3, repository.messageLookups.size)
+        owner.lifecycle.currentState = Lifecycle.State.RESUMED
+        clock.idle()
+        assertEquals(4, repository.messageLookups.size)
+        owner.lifecycle.currentState = Lifecycle.State.DESTROYED
+        clock.idle()
+        assertTrue(polling.isCompleted)
+
+        // Navigation can dispose the entry before its launch effect starts.
+        runBlocking { model.refreshWhileResumed(owner.lifecycle) }
+        clock.idleFor(30, java.util.concurrent.TimeUnit.SECONDS)
+        assertEquals(4, repository.messageLookups.size)
+    }
+
+    @Test
+    fun refreshReplacesDisjointHistoryAndStopsWhenReadOnly() = withScope { scope ->
+        val repository = FakeConversationRepository(Result.success(member), Result.success(listOf(sent)), "")
+        val model = MessageConversationViewModel(member.id, repository, session(), scope)
+        repository.pageHandler = { Result.success(ConversationPage(listOf(incoming), false, true, 2)) }
+        runBlocking { model.refreshMessages() }
+        assertEquals(listOf(incoming), model.state.value.messages)
+        assertEquals(2, model.state.value.nextPage)
+        assertTrue(model.state.value.readOnly)
+        runBlocking { model.refreshMessages() }
+        assertEquals(2, repository.messageLookups.size)
+    }
+
+    @Test
+    fun refreshKeepsHistoryOnNetworkFailureAndStopsAfterAuthenticationFailure() = withScope { scope ->
+        val repository = FakeConversationRepository(Result.success(member), Result.success(listOf(incoming)), "")
+        val model = MessageConversationViewModel(member.id, repository, session(), scope)
+        repository.messagesHandler = { Result.failure(IOException("offline")) }
+        runBlocking { model.refreshMessages() }
+        assertEquals(listOf(incoming), model.state.value.messages)
+        assertNull(model.state.value.pendingSessionInvalidation)
+        repository.messagesHandler = { Result.failure(MobileApiException(401)) }
+        runBlocking { model.refreshMessages() }
+        assertTrue(model.state.value.pendingSessionInvalidation != null)
+        runBlocking { model.refreshMessages() }
+        assertEquals(3, repository.messageLookups.size)
+    }
+
+    @Test
+    fun refreshWaitsForSuccessfulInitialLoad() = withScope { scope ->
+        val pending = CompletableDeferred<Result<List<DirectMessage>>>()
+        val repository = FakeConversationRepository(Result.success(member), Result.success(emptyList()), "")
+        repository.messagesHandler = { pending.await() }
+        val model = MessageConversationViewModel(member.id, repository, session(), scope)
+        assertFalse(model.state.value.messagesLoaded)
+        runBlocking { model.refreshMessages() }
+        pending.complete(Result.failure(IOException("offline")))
+        assertTrue(model.state.value.loadFailed)
+        runBlocking { model.refreshMessages() }
+        assertEquals(1, repository.messageLookups.size)
+    }
+
+    @Test
+    fun staleRefreshCannotOverwriteASendOrAnotherSession() = withScope { scope ->
+        val repository = FakeConversationRepository(Result.success(member), Result.success(listOf(incoming)), "")
+        val model = MessageConversationViewModel(member.id, repository, session(), scope)
+        fun startRefresh(): CompletableDeferred<Result<List<DirectMessage>>> {
+            val response = CompletableDeferred<Result<List<DirectMessage>>>()
+            repository.messagesHandler = { response.await() }
+            scope.launch { model.refreshMessages() }
+            return response
+        }
+        val pendingSend = CompletableDeferred<Result<DirectMessage>>()
+        repository.sendHandler = { _, _ -> pendingSend.await() }
+        val duringSend = startRefresh()
+        model.onEvent(MessageConversationEvent.Send("A new note"))
+        assertTrue(model.state.value.isSending)
+        duringSend.complete(Result.success(emptyList()))
+        assertEquals(listOf(incoming), model.state.value.messages)
+        pendingSend.complete(Result.success(sent))
+        val beforeSend = startRefresh()
+        val another = sent.copy(id = "another-note")
+        repository.sendHandler = { _, _ -> Result.success(another) }
+        model.onEvent(MessageConversationEvent.Send("Another note"))
+        beforeSend.complete(Result.success(emptyList()))
+        assertEquals(another, model.state.value.messages.first())
+        val oldSession = startRefresh()
+        repository.messagesHandler = { Result.success(listOf(incoming)) }
+        model.onEvent(MessageConversationEvent.SessionChanged(session("connect.sid=another-session")))
+        oldSession.complete(Result.failure(MobileApiException(401)))
+        assertNull(model.state.value.pendingSessionInvalidation)
+        assertEquals(listOf(incoming), model.state.value.messages)
+    }
+
     @Test
     fun repositoryDefaultHostingContextFailsClosed() = withScope { _ ->
         val repository = object : MessageConversationRepository by FakeConversationRepository(

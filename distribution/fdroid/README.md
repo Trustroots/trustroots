@@ -5,7 +5,7 @@ F-Droid's [fdroiddata repository](https://gitlab.com/fdroid/fdroiddata). It was
 submitted on 2026-10-08 in [merge request !51684](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/51684)
 and is awaiting review and acceptance.
 
-The repository recipe includes [numbered build 100129](https://github.com/Trustroots/trustroots/releases/tag/v0.1.129)
+The repository recipe includes [numbered build 100142](https://github.com/Trustroots/trustroots/releases/tag/v0.1.142)
 and the [historical build 100066](https://github.com/Trustroots/trustroots/releases/tag/android-preview-100066-v0.1-20261110-1020)
 from the submitted recipe. Numbered builds fetch the signed APK from the version tag.
 Build 100066 overrides the binary URL to use its original release.
@@ -21,9 +21,9 @@ The pending F-Droid submission is pinned independently. Apply the version-tag
 update settings to fdroiddata after the first F-Droid publication. Track that
 follow-up in [Trustroots issue #2390](https://github.com/Trustroots/trustroots/issues/2390).
 
-GitHub releases use the app version as their tag. For `v0.1.129`, F-Droid reads
-`0.1.129` as the version name and `129` as the workflow run number. It adds
-100000 to the run number to obtain the Android version code `100129`. The recipe
+GitHub releases use the app version as their tag. For `v0.1.142`, F-Droid reads
+`0.1.142` as the version name and `142` as the workflow run number. It adds
+100000 to the run number to obtain the Android version code `100142`. The recipe
 sets both version fields in the Gradle app configuration.
 The release derives its build timestamp from the pinned commit. Preview APK
 update alerts are disabled by default, so F-Droid users receive updates through
@@ -69,7 +69,7 @@ cd /build
 fdroid readmeta
 fdroid lint org.trustroots.android
 fdroid checkupdates --allow-dirty org.trustroots.android
-fdroid build --test org.trustroots.android:100129
+fdroid build --test org.trustroots.android:100142
 fdroid build --test org.trustroots.android:100066
 ```
 

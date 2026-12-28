@@ -81,8 +81,10 @@ def main():
             for source in package.findall("sourcefile"):
                 for line in source.findall("line"):
                     missed = int(line.get("mb", "0"))
+                    location = f"{package.get('name')}/{source.get('name')}:{line.get('nr')}"
+                    if int(line.get("ci", "0")) == 0 and int(line.get("mi", "0")):
+                        print(f"{location}: uncovered line", file=sys.stderr)
                     if missed:
-                        location = f"{package.get('name')}/{source.get('name')}:{line.get('nr')}"
                         print(f"{location}: {missed} missed branches", file=sys.stderr)
         raise ValueError("Android coverage ratchet failed:\n" + "\n".join(failures))
     if args.update:

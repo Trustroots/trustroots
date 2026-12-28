@@ -65,6 +65,9 @@ internal data class EditProfileFailure(
 internal data class EditProfileInvalidation(val id: Long)
 internal data class EditProfileSaved(val id: Long, val profile: MemberProfile)
 
+private fun MemberProfile.editableDescription() =
+    Html.fromHtml(description.orEmpty(), Html.FROM_HTML_MODE_COMPACT).toString().trim()
+
 internal data class EditProfileUiState(
     val baseline: MemberProfile? = null,
     val name: String = "",
@@ -82,7 +85,7 @@ internal data class EditProfileUiState(
     val isDirty: Boolean
         get() {
             val initial = baseline ?: return false
-            val normalizedDescription = Html.fromHtml(initial.description.orEmpty(), Html.FROM_HTML_MODE_COMPACT).toString().trim()
+            val normalizedDescription = initial.editableDescription()
             return name != initial.displayName || tagline != initial.tagline.orEmpty() || description != normalizedDescription ||
                 living != initial.locationLiving.orEmpty() || from != initial.locationFrom.orEmpty() || languages != initial.languages.toSet()
         }
@@ -207,7 +210,7 @@ internal class EditProfileViewModel(
         val update = ProfileUpdate(
             displayName = current.name,
             tagline = current.tagline,
-            description = current.description,
+            description = current.description.takeUnless { it == baseline.editableDescription() },
             locationLiving = current.living,
             locationFrom = current.from,
             languages = current.languages.toList(),
@@ -275,7 +278,7 @@ private fun MemberProfile.toEditState(): EditProfileUiState = EditProfileUiState
     baseline = this,
     name = displayName,
     tagline = tagline.orEmpty(),
-    description = Html.fromHtml(description.orEmpty(), Html.FROM_HTML_MODE_COMPACT).toString().trim(),
+    description = editableDescription(),
     living = locationLiving.orEmpty(),
     from = locationFrom.orEmpty(),
     languages = languages.toSet(),

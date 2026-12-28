@@ -26,6 +26,19 @@ For an API running on the development Mac, use the Android emulator host alias:
 
 Release builds are fixed to `https://www.trustroots.org`.
 
+## Place search
+
+If the device geocoder fails or returns no matches, the app downloads a
+compressed [GeoNames](https://www.geonames.org/) city index from the configured
+Trustroots server. The first fallback needs a connection. The app verifies the
+file against the release checksum and saves it in private storage for offline
+searches. The download sends no search terms or session credentials. The APK
+contains no city list. Street addresses still require a device geocoder.
+
+Deploy `public/places/cities-20261228.tsv.gz` with the web server before
+releasing the app. Keep this version available for older clients. See the
+[data attribution](../../public/places/LICENSE.txt) for the source and licence.
+
 ## Usage analytics
 
 Usage analytics is off by default in every build, including F-Droid. Enable or

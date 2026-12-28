@@ -11,7 +11,6 @@ AutoName: Trustroots
 
 RepoType: git
 Repo: https://github.com/Trustroots/trustroots
-
 Binaries: https://github.com/Trustroots/trustroots/releases/download/v%v/trustroots-android-%v.apk
 
 Builds:
@@ -26,9 +25,9 @@ Builds:
       sed -i -e '/versionCode =/,+1c versionCode = $$VERCODE$$' -e '/versionName
       =/,+1c versionName = "$$VERSION$$"' build.gradle.kts
 
-  - versionName: 0.1.129
-    versionCode: 100129
-    commit: c2464b2338a6643bb11f5f4a0cff77de24149306
+  - versionName: 0.1.142
+    versionCode: 100142
+    commit: 802cff639b1b1c3a4b29c6f1bba35e43ebf41de2
     subdir: apps/android/app
     gradle:
       - yes
@@ -42,6 +41,6 @@ AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v0\.1\.[1-9][0-9]*$
 VercodeOperation:
   - 100000 + %c
-UpdateCheckData: '|^v0\.1\.([1-9][0-9]*)$||^v(0\.1\.[1-9][0-9]*)$'
-CurrentVersion: 0.1.129
-CurrentVersionCode: 100129
+UpdateCheckData: '|^v0\.1\.([0-9]+)$||^v(0\.1\.[0-9]+)$'
+CurrentVersion: 0.1.142
+CurrentVersionCode: 100142

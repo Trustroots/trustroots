@@ -146,7 +146,7 @@ internal fun ProfileOverviewSection(
                         if (reference.authorWasGuest) Text(stringResource(R.string.profile_reference_guest))
                         if (reference.authorWasHost) Text(stringResource(R.string.profile_reference_host))
                         reference.feedback?.let {
-                            Text(Html.fromHtml(it, Html.FROM_HTML_MODE_COMPACT).toString().trim())
+                            Text(it)
                         }
                     }
                 }
@@ -164,7 +164,7 @@ internal fun ProfileOverviewSection(
                                 else stringResource(R.string.profile_response_heading_fallback),
                                 fontWeight = FontWeight.Bold,
                             )
-                            Text(Html.fromHtml(it, Html.FROM_HTML_MODE_COMPACT).toString().trim())
+                            Text(it)
                         }
                     }
                 }

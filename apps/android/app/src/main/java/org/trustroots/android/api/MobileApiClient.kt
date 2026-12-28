@@ -97,10 +97,13 @@ data class MemberProfile(
     val replyTime: String? = null,
 )
 
+// These fields are parsed as HTML by the server, even for native plain-text editors.
+internal fun String.asHtmlText() = trim().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
 data class ProfileUpdate(
     val displayName: String,
     val tagline: String,
-    val description: String,
+    val description: String?,
     val locationLiving: String,
     val locationFrom: String,
     val languages: List<String>,
@@ -751,7 +754,7 @@ class MobileApiClient(
                 val body = JSONObject()
                     .put("displayName", update.displayName.trim())
                     .put("tagline", update.tagline.trim())
-                    .put("description", update.description.trim())
+                    .put("description", update.description?.asHtmlText())
                     .put("locationLiving", update.locationLiving.trim())
                     .put("locationFrom", update.locationFrom.trim())
                     .put("languages", JSONArray(update.languages.distinct().sorted()))
@@ -942,7 +945,8 @@ class MobileApiClient(
                             .put("host", experience.host),
                     )
                     .put("recommend", experience.recommend)
-                    .put("feedbackPublic", experience.feedbackPublic.trim())
+                    // The experience endpoint decodes entities before stripping tags, then decodes again.
+                    .put("feedbackPublic", experience.feedbackPublic.asHtmlText().asHtmlText())
                     .toString()
                 jsonRequest("/api/experiences", "POST", body, session)
                 Unit

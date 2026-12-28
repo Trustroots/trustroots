@@ -10,4 +10,6 @@ This native Android preview lets Trustroots members:
 
 The app uses OpenStreetMap tiles for its host map. Recent map results, messages and profiles have a limited offline cache.
 
+Optional message alerts use a UnifiedPush distributor. If none is installed and Google Play Services is available, the app uses Firebase Cloud Messaging (FCM).
+
 This is a preview under active development. Some features available on the Trustroots website are not yet available in the Android app. An internet connection is needed to sign in and refresh information.

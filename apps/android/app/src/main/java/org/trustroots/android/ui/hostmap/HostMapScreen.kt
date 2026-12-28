@@ -86,11 +86,29 @@ import org.trustroots.android.ui.common.searchFilterLanguages
 import org.trustroots.android.ui.common.mapStatisticsLabel
 import org.trustroots.android.ui.common.messageTime
 
+private val offlineCities = OfflineCities()
+
 internal fun lookupAndroidPlaces(
     context: Context,
     query: String,
     maxResults: Int,
-): List<Address>? = Geocoder(context, Locale.getDefault()).getFromLocationName(query, maxResults)
+): List<Address> = lookupAndroidPlaces(context, query, maxResults, offlineCities)
+
+internal fun lookupAndroidPlaces(
+    context: Context,
+    query: String,
+    maxResults: Int,
+    index: OfflineCities,
+): List<Address> {
+    val results = try {
+        Geocoder(context, Locale.getDefault()).getFromLocationName(query, maxResults)
+    } catch (_: java.io.IOException) {
+        null
+    } catch (_: UnsupportedOperationException) {
+        null
+    }
+    return results.orEmpty().ifEmpty { index.search(context, query, maxResults) }
+}
 
 @Composable
 internal fun HostMapScreen(

@@ -2294,3 +2294,17 @@ Signed GitHub APK prereleases SHALL use the APK version as the title and the sam
 - **THEN** the release has a version-only title and a single tag such as `v0.1.131`
 - **AND** F-Droid resolves the corresponding version code, such as 100131, and the signed APK
 - **AND** the team apps page provides an Obtainium import that accepts the numbered release title
+
+### Requirement: On-demand Android place search
+
+The app SHALL use the device geocoder first and download a verified city index only when needed. It SHALL keep the index outside the APK and search it locally without sending search terms or session credentials to the download server.
+
+#### Scenario: No device results
+
+- **WHEN** the device geocoder fails or returns no matches and the city index is unavailable locally
+- **THEN** the app downloads the index, validates it and uses it to answer the search
+
+#### Scenario: Offline reuse
+
+- **WHEN** a verified index is already available and the device geocoder cannot answer a search
+- **THEN** the app searches the saved index without downloading it again

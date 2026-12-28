@@ -20,6 +20,7 @@ import org.trustroots.android.api.MemberSession
 import org.trustroots.android.api.MessageDraftStore
 import org.trustroots.android.api.MobileApiClient
 import org.trustroots.android.api.MobileApiException
+import org.trustroots.android.api.asHtmlText
 import org.trustroots.android.api.hostingDetailsValidationMessage
 import org.trustroots.android.ui.common.requestResult
 import org.trustroots.android.ui.common.UiFailure
@@ -349,6 +350,33 @@ internal class MessageConversationViewModel(
         return ConversationRecipient(id, peer.username, peer.displayName)
     }
 
+    private fun canRefresh(state: MessageConversationUiState) =
+        state.messagesLoaded && !state.loadFailed && !state.readOnly && !state.isSending && !invalidationEmitted
+
+    /** Refresh the visible page without resetting drafts, pagination or the composer. */
+    suspend fun refreshMessages() {
+        val before = mutableState.value
+        if (!canRefresh(before)) return
+        val credentials = session.credentialKey
+        val result = requestResult { repository.messages(memberID) }
+        val current = mutableState.value
+        if (credentials != session.credentialKey || current.messages !== before.messages || !canRefresh(current)) return
+        val page = result.getOrElse {
+            if (it.isAuthenticationFailure()) emitSessionInvalidation()
+            return
+        }
+        val overlap = page.messages.any { new -> current.messages.any { it.id == new.id } }
+        mutableState.update {
+            it.copy(
+                messages = if (overlap) (page.messages + it.messages).distinctBy { message -> message.id } else page.messages,
+                nextPage = if (overlap) it.nextPage else page.nextPage,
+                readOnly = page.readOnly,
+                hasUnansweredHostingMessage = page.hasUnansweredHostingMessage,
+                profileMinimumLength = page.profileMinimumLength,
+            )
+        }
+    }
+
     private fun loadOlder() {
         val current = mutableState.value
         val page = current.nextPage ?: return
@@ -412,7 +440,8 @@ internal class MessageConversationViewModel(
             val result = requestResult {
                 repository.send(
                     member.id,
-                    trimmed,
+                    // Quick replies already contain the hosting response markup.
+                    if (fromComposer) trimmed.asHtmlText() else trimmed,
                     details,
                     attachHostingDetails && current.hostingDescriptionAcknowledged,
                 )
