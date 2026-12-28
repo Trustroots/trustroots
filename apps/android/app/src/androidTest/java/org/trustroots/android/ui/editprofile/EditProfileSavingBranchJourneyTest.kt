@@ -62,7 +62,7 @@ class EditProfileSavingBranchJourneyTest {
             username = session.member.username,
             displayName = "Steady Heron",
             tagline = "A calm fictional journey.",
-            description = "A welcoming fictional place.",
+            description = "<p>A <b>welcoming</b> fictional place.</p>",
             location = null,
             locationLiving = "Porto",
             locationFrom = "Lisbon",
@@ -104,7 +104,7 @@ class EditProfileSavingBranchJourneyTest {
         val payload = org.json.JSONObject(update.body)
         assertEquals("Updated Heron", payload.getString("displayName"))
         assertEquals("A brighter fictional journey.", payload.getString("tagline"))
-        assertEquals("A welcoming fictional place.", payload.getString("description"))
+        assertTrue(!payload.has("description"))
         assertEquals("Faro", payload.getString("locationLiving"))
         assertEquals("Braga", payload.getString("locationFrom"))
         assertEquals("[\"eng\",\"por\"]", payload.getJSONArray("languages").toString())

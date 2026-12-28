@@ -52,8 +52,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import kotlinx.coroutines.delay
 import org.trustroots.android.ui.editprofile.EditProfileScreen
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -131,6 +135,15 @@ internal fun MessageConversationEntryScreen(
             )
         }
         return
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(model, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                model.refreshMessages()
+                delay(30_000)
+            }
+        }
     }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val composerFocus = remember { FocusRequester() }

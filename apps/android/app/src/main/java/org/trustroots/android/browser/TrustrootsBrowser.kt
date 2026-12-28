@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -135,6 +136,14 @@ fun TrustrootsBrowser(
                         settings.userAgentString =
                             "${settings.userAgentString} TrustrootsAndroid/0.1 native"
                         webViewClient = object : WebViewClient() {
+                            // Embedded pages must not start a separate website analytics session.
+                            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                                if (request.url.host.equals("1p.trustroots.org", ignoreCase = true)) {
+                                    return WebResourceResponse("text/plain", "utf-8", null)
+                                }
+                                return null
+                            }
+
                             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                                 nip07?.pageChanged()
                             }

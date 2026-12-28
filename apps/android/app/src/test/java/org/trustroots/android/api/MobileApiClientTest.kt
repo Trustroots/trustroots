@@ -212,6 +212,21 @@ class MobileApiClientTest {
     }
 
     @Test
+    fun profileWritesDistinguishUnchangedAndClearedDescriptions() {
+        val session = MemberSession("", MobileMember("quiet-fox", "Quiet Fox"), "example-access")
+        fun body(description: String?): JSONObject {
+            val update = ProfileUpdate("Quiet Fox", "New tagline", description, "", "", emptyList())
+            val (_, request) = withApiResponse(200, """{"username":"quiet-fox","displayName":"Quiet Fox"}""") { url ->
+                runBlocking { MobileApiClient(url).updateProfile(session, update).getOrThrow() }
+            }
+            return JSONObject(request.body)
+        }
+        assertFalse(body(null).has("description"))
+        assertEquals("", body("").getString("description"))
+        assertEquals("A &amp; B &lt; C", body("A & B < C").getString("description"))
+    }
+
+    @Test
     fun sendsAndDecodesOptionalHostingDetails() {
         val session = MemberSession("", MobileMember("quiet-fox", "Quiet Fox"), "example-access")
         val details = HostingDetails(2, "2027-04-01", "2027-04-04")

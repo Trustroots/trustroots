@@ -286,7 +286,7 @@ class ShellMenuWiringJourneyTest {
                 .put("username", session.member.username)
                 .put("displayName", update.getString("displayName"))
                 .put("tagline", update.getString("tagline"))
-                .put("description", update.getString("description"))
+                .put("description", update.optString("description", "I enjoy quiet journeys."))
                 .put("locationLiving", update.getString("locationLiving"))
                 .put("locationFrom", update.getString("locationFrom"))
                 .put("languages", update.getJSONArray("languages"))

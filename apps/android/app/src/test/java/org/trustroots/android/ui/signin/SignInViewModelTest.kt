@@ -26,6 +26,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.trustroots.android.ui.common.UiFailure
+import org.trustroots.android.ui.common.toUiFailure
+import org.trustroots.android.api.ApiFailureKind
 import org.trustroots.android.ui.common.UiFailureFallback
 import org.trustroots.android.api.MemberSession
 import org.trustroots.android.api.BrowserSignInCallback
@@ -423,6 +425,15 @@ class SignInViewModelTest {
         } finally {
             scope.cancel()
         }
+    }
+
+    @Test
+    fun rejectedCredentialsUseTheLocalSignInHint() {
+        val error = MobileApiException(401, "Mobile authentication is required.", ApiFailureKind.SIGN_IN_REJECTED,
+            code = "authentication_required")
+        val failure = error.toUiFailure(UiFailureFallback.REACH_TRUSTROOTS)
+        assertNull(failure.serverMessage)
+        assertEquals(ApiFailureKind.SIGN_IN_REJECTED, failure.apiKind)
     }
 
     @Test

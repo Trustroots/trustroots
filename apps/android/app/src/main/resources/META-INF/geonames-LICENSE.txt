@@ -1,0 +1,6 @@
+City data from GeoNames (https://www.geonames.org/), licensed under CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+From https://download.geonames.org/export/dump/ (28 December 2026).
+cities-20261228.tsv.gz combines cities15000.txt with countryInfo.txt, selects city name,
+country, ASCII name and coordinates, and sorts by descending population.

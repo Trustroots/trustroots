@@ -124,7 +124,7 @@ class FormTransportFailureJourneysTest {
                         .put("username", "steady-heron")
                         .put("displayName", update.getString("displayName"))
                         .put("tagline", update.getString("tagline"))
-                        .put("description", update.getString("description"))
+                        .put("description", update.optString("description", "A fictional profile description."))
                         .put("locationLiving", update.getString("locationLiving"))
                         .put("locationFrom", update.getString("locationFrom"))
                         .put("languages", update.getJSONArray("languages"))

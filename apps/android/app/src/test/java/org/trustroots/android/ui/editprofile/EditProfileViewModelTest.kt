@@ -104,7 +104,7 @@ class EditProfileViewModelTest {
         model.onEvent(EditProfileEvent.Save)
 
         assertEquals(
-            ProfileUpdate("Updated Name", "A tagline", "Plain text", "Harbour Town", "Mountain Village", listOf("eng", "fra")),
+            ProfileUpdate("Updated Name", "A tagline", null, "Harbour Town", "Mountain Village", listOf("eng", "fra")),
             repository.saved,
         )
         assertEquals("Updated Name", model.state.value.pendingSave?.profile?.displayName)
@@ -201,7 +201,7 @@ class EditProfileViewModelTest {
 
         assertEquals(1, repository.saveCalls)
         assertEquals(
-            ProfileUpdate("Saved Name", "A tagline", "Plain text", "Harbour Town", "Mountain Village", listOf("eng")),
+            ProfileUpdate("Saved Name", "A tagline", null, "Harbour Town", "Mountain Village", listOf("eng")),
             repository.saved,
         )
         assertEquals(saved, model.state.value.pendingSave)

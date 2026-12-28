@@ -65,7 +65,7 @@ class MobileApiExperienceValidationTest {
                         guest = true,
                         host = false,
                         recommend = "unknown",
-                        feedbackPublic = "  A thoughtful guest  ",
+                        feedbackPublic = "  Kind & <helpful>  ",
                     ),
                 )
             }
@@ -83,7 +83,7 @@ class MobileApiExperienceValidationTest {
         assertTrue(interactions.getBoolean("guest"))
         assertFalse(interactions.getBoolean("host"))
         assertEquals("unknown", body.getString("recommend"))
-        assertEquals("A thoughtful guest", body.getString("feedbackPublic"))
+        assertEquals("Kind &amp;amp; &amp;lt;helpful&amp;gt;", body.getString("feedbackPublic"))
         assertNull("local API responder failed", fixture.failure.get())
     }
 

@@ -50,7 +50,9 @@ internal fun Throwable.toUiFailure(fallback: UiFailureFallback): UiFailure {
         return UiFailure(fallback = UiFailureFallback.HOST_SEARCH_FORBIDDEN)
     }
     return UiFailure(
-        serverMessage = apiFailure?.serverMessage,
+        serverMessage = apiFailure?.serverMessage?.takeUnless {
+            apiFailure.failureKind == ApiFailureKind.SIGN_IN_REJECTED && apiFailure.code == "authentication_required"
+        },
         apiKind = apiFailure?.failureKind,
         fallback = fallback,
     )

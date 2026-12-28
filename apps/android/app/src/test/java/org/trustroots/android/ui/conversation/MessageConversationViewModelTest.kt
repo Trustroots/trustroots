@@ -39,6 +39,28 @@ import org.trustroots.android.ui.common.UiFailure
 @Config(sdk = [35], manifest = Config.NONE)
 class MessageConversationViewModelTest {
     @Test
+    fun escapesComposerTextButPreservesQuickReplyMarkup() = withScope { scope ->
+        val repository = FakeConversationRepository(Result.success(member), Result.success(emptyList()), "")
+        val model = MessageConversationViewModel(member.id, repository, session(), scope)
+        model.onEvent(MessageConversationEvent.Send("Pack <gear> & &lt;"))
+        assertEquals("Pack &lt;gear&gt; &amp; &amp;lt;", repository.sentContent)
+        model.onEvent(MessageConversationEvent.QuickReply("<p>Yes</p>"))
+        assertEquals("<p>Yes</p>", repository.sentContent)
+    }
+
+    @Test
+    fun refreshMergesRepliesWithoutLosingDraftOrOlderMessages() = withScope { scope ->
+        val repository = FakeConversationRepository(Result.success(member), Result.success(listOf(sent, incoming)), "")
+        val model = MessageConversationViewModel(member.id, repository, session(), scope)
+        model.onEvent(MessageConversationEvent.DraftChanged("Still typing"))
+        val reply = incoming.copy(id = "another-reply")
+        repository.messagesHandler = { Result.success(listOf(reply, sent)) }
+        kotlinx.coroutines.runBlocking { model.refreshMessages() }
+        assertEquals(listOf(reply, sent, incoming), model.state.value.messages)
+        assertEquals("Still typing", model.state.value.draft)
+    }
+
+    @Test
     fun repositoryDefaultHostingContextFailsClosed() = withScope { _ ->
         val repository = object : MessageConversationRepository by FakeConversationRepository(
             memberResult = Result.success(member),
