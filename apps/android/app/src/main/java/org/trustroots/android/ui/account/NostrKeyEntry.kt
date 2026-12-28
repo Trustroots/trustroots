@@ -50,7 +50,6 @@ import org.trustroots.android.api.MobileApiException
 import kotlinx.coroutines.ensureActive
 import org.trustroots.android.nostr.AndroidNostrKeys
 import org.trustroots.android.nostr.nostrAccountScope
-import org.trustroots.android.notifications.NostranslationAlerts
 
 @Composable
 internal fun NostrKeyEntry(
@@ -151,7 +150,6 @@ private fun NostrKeyDialog(
                 onSuccess = {
                     publicKey = it
                     input = ""
-                    if (it == null) NostranslationAlerts.reconcile(context, api, session)
                 },
                 onFailure = {
                     error = if (it is IllegalArgumentException) R.string.nostr_invalid_key else R.string.nostr_storage_error

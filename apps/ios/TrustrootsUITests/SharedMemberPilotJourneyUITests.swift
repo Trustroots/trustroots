@@ -1280,12 +1280,10 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         let signing = app.navigationBars["Nostr signing"]
         XCTAssertTrue(signing.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(app.buttons["Review connection"].exists, app.debugDescription)
-        XCTAssertFalse(app.staticTexts["Authorise a translation review"].exists)
+        XCTAssertFalse(app.staticTexts["Approve linking your key to a Trustroots profile"].exists)
         XCTAssertFalse(app.buttons["Approve signature"].exists)
         XCTAssertFalse(app.staticTexts["Connected clients"].exists)
-        XCTAssertFalse(app.buttons.matching(identifier: "nostranslation-connected-client-revoke").firstMatch.exists)
-        XCTAssertFalse(app.descendants(matching: .any)["nostranslation-review-alerts"].exists)
-        XCTAssertFalse(app.buttons["Enable review alerts"].exists)
+        XCTAssertFalse(app.buttons.matching(identifier: "nostr-profile-connected-client-revoke").firstMatch.exists)
         app.buttons["Done"].tap()
 
         let link = app.buttons["Link local key to profile"]

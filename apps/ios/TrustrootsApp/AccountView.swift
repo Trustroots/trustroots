@@ -21,7 +21,7 @@ struct AccountView: View {
     @State private var accountError: String?
     @State private var confirmation: String?
     @State private var errorMessage: String?
-    @State private var showNostranslationSigning = false
+    @State private var showNostrSigning = false
     @State private var showBlockedMembers = false
     @FocusState private var focusedPassword: PasswordField?
 
@@ -60,7 +60,7 @@ struct AccountView: View {
                         updateProfileLink: updateNostrProfile
                     )
                     ComposeAccountOverviewSection(section: .signing) {
-                        showNostranslationSigning = true
+                        showNostrSigning = true
                     }
                     emailSection
                     passwordSection
@@ -77,8 +77,8 @@ struct AccountView: View {
         .sheet(isPresented: $showBlockedMembers) {
             BlockedMembersView(session: session)
         }
-        .sheet(isPresented: $showNostranslationSigning) {
-            NostranslationSigningSheet(serverURLString: session.serverURLString)
+        .sheet(isPresented: $showNostrSigning) {
+            NostrProfileSigningSheet()
         }
     }
 

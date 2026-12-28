@@ -16,7 +16,6 @@ const signinChallenge =
   require('../../../users/server/services/signin-challenge.server.service.mts').default;
 const targetedRequestLimit =
   require('../../../core/server/middleware/targeted-request-limit.server.middleware.mts').default;
-const translationAlerts = require('../controllers/mobile-nostranslation-alerts.server.controller.cts');
 const offers =
   require('../../../offers/server/controllers/offers.server.controller.mts').default;
 const {
@@ -84,28 +83,6 @@ module.exports = function (
     findConversationPeers,
   }: MobileRouteDependencies,
 ) {
-  app.post(
-    '/api/mobile/v0/nostranslation/alerts/challenge',
-    mobileAuthentication.authenticate,
-    mobileAuthentication.prepareResource,
-    translationAlerts.allowWrite,
-    translationAlerts.challenge,
-  );
-  app.post(
-    '/api/mobile/v0/nostranslation/alerts/pending',
-    mobileAuthentication.authenticate,
-    mobileAuthentication.prepareResource,
-    translationAlerts.pending,
-  );
-  app
-    .route('/api/mobile/v0/nostranslation/alerts')
-    .all(
-      mobileAuthentication.authenticate,
-      mobileAuthentication.prepareResource,
-    )
-    .get(translationAlerts.configuration)
-    .put(translationAlerts.allowWrite, translationAlerts.register)
-    .delete(translationAlerts.unregister);
   app
     .route('/api/mobile/v0/users/unified-push')
     .all(

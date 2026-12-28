@@ -38,7 +38,6 @@ export const ignorePatterns = [
   '.github/**/*.md',
   'docs/assets/js/',
   'docs/assets/downloads/',
-  'apps/nostranslation/build/',
   'apps/web/src/routeTree.gen.ts',
   // Written by the coverage, mutation and module graph scripts.
   'tooling/baselines/',

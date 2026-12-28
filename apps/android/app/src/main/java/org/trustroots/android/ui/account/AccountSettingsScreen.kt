@@ -205,7 +205,7 @@ internal fun AccountSettingsScreen(
             key(api.backendURL, session.member.username, session.sessionId ?: session.cookieHeader) {
                 BlockedMembersEntry(api, session, onSessionInvalidated, onViewHistory)
                 NostrKeyEntry(api, session, enabled = !state.isSigningOut)
-                NostranslationEntry(api, session, browserNostrSession, enabled = !state.isSigningOut)
+                NostrProfileSigningEntry(api, session, browserNostrSession, enabled = !state.isSigningOut)
             }
             if (previewUpdateAlerts) {
                 HorizontalDivider(Modifier.padding(vertical = 20.dp))

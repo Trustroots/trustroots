@@ -15,7 +15,6 @@ import org.trustroots.android.ui.signin.EmailConfirmationDialog
 import org.trustroots.android.ui.signin.EmailConfirmationViewModel
 import org.trustroots.android.ui.signin.LocalConfirmedUsername
 import org.trustroots.android.notifications.MessageAlerts
-import org.trustroots.android.notifications.NostranslationAlerts
 import org.trustroots.android.ui.TrustrootsApp
 import org.trustroots.android.ui.signin.BrowserSignInLinks
 import org.trustroots.android.ui.theme.TrustrootsTheme
@@ -34,7 +33,6 @@ open class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) emailConfirmation.capture(intent, confirmationApi)
         browserSignInLinks.capture(intent)
         MessageAlerts.captureIntent(intent)
-        NostranslationAlerts.captureIntent(intent)
         ApkUpdateAlerts.reconcile(this)
         applyAppearance()
         val backend = apiBaseUrl
@@ -73,6 +71,5 @@ open class MainActivity : ComponentActivity() {
         if (browserSignInLinks.capture(intent)) return
         setIntent(intent)
         MessageAlerts.captureIntent(intent)
-        NostranslationAlerts.captureIntent(intent)
     }
 }

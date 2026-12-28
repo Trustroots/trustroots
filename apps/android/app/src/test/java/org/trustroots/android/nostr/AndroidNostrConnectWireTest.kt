@@ -12,21 +12,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.trustroots.shared.nostr.NostrAccountScope
 import org.trustroots.shared.nostr.NostrSigningSession
-import org.trustroots.shared.nostr.NostranslationPairing
+import org.trustroots.shared.nostr.NostrProfilePairing
 
 class AndroidNostrConnectWireTest {
-    private val fixture = JSONObject(requireNotNull(javaClass.getResourceAsStream("/nostranslation-wire.json"))
+    private val fixture = JSONObject(requireNotNull(javaClass.getResourceAsStream("/nostr-profile-wire.json"))
         .bufferedReader().use { it.readText() })
     private val now = fixture.getLong("now")
     private val linkText = fixture.getString("link")
-    private val link = requireNotNull(NostranslationConnectionLink.parse(linkText))
+    private val profileOrigin = "https://example.test"
+    private val link = requireNotNull(NostrProfileConnectionLink.parse(linkText, profileOrigin))
     private val transportKey = key(2)
     private val clientKey = key(1)
     private val conversation = NostrConnectEncryption.conversationKey(clientKey, NostrKeyCodec.publicKey(transportKey))
 
     @Test fun acceptsTheBrowserLinkAndRejectsOtherRelaysSchemesAndPermissions() {
         assertEquals("wss://relay.trustroots.org", link.relay)
-        assertEquals("https://team.trustroots.org/nostranslation", link.clientURL)
+        assertEquals(profileOrigin, link.clientURL)
         assertEquals(NostrEventSigner.publicKey(clientKey), link.clientPublicKey)
         for (invalid in listOf(
             "",
@@ -40,7 +41,7 @@ class AndroidNostrConnectWireTest {
             linkText.replace("nostrconnect:", "bunker:"),
             linkText.replace("relay.trustroots.org", "other.example.test"),
             linkText.replace("sign_event%3A27235", "sign_event%3A1"),
-            linkText.replace("team.trustroots.org", "malicious.example.test"),
+            linkText.replace("example.test", "malicious.example.test"),
             linkText.replace("secret=example-4412", "secret="),
             linkText.replace("secret=example-4412", "secret=example%2B4412"),
             "$linkText&secret=another",
@@ -48,28 +49,27 @@ class AndroidNostrConnectWireTest {
             "$linkText#section",
             linkText.replace("?", "/?"),
         )) {
-            assertNull(NostranslationConnectionLink.parse(invalid))
+            assertNull(NostrProfileConnectionLink.parse(invalid, profileOrigin))
         }
     }
 
     @Test fun acceptsProfileLinksOnlyForTheConfiguredSecureOriginAndPermissions() {
-        val profileOrigin = "https://example.test"
         fun profileLink(origin: String, permissions: String) =
             "nostrconnect://${link.clientPublicKey}?relay=wss%3A%2F%2Frelay.trustroots.org" +
                 "&url=${java.net.URLEncoder.encode(origin, Charsets.UTF_8.name())}" +
                 "&perms=${java.net.URLEncoder.encode(permissions, Charsets.UTF_8.name())}&secret=profile-secret"
 
-        val basic = requireNotNull(NostranslationConnectionLink.parse(
+        val basic = requireNotNull(NostrProfileConnectionLink.parse(
             profileLink(profileOrigin, "sign_event:27235"), profileOrigin,
         ))
         assertEquals(profileOrigin, basic.clientURL)
-        val expanded = requireNotNull(NostranslationConnectionLink.parse(
+        val expanded = requireNotNull(NostrProfileConnectionLink.parse(
             profileLink(profileOrigin, "sign_event:27235,sign_event:22242,sign_event:0"), profileOrigin,
         ))
         assertEquals(profileOrigin, expanded.clientURL)
-        assertNull(NostranslationConnectionLink.parse(profileLink("http://example.test", "sign_event:27235"), "http://example.test"))
-        assertNull(NostranslationConnectionLink.parse(profileLink(profileOrigin, "sign_event:1"), profileOrigin))
-        assertNull(NostranslationConnectionLink.parse(profileLink("https://other.example.test", "sign_event:27235"), profileOrigin))
+        assertNull(NostrProfileConnectionLink.parse(profileLink("http://example.test", "sign_event:27235"), "http://example.test"))
+        assertNull(NostrProfileConnectionLink.parse(profileLink(profileOrigin, "sign_event:1"), profileOrigin))
+        assertNull(NostrProfileConnectionLink.parse(profileLink("https://other.example.test", "sign_event:27235"), profileOrigin))
     }
 
     @Test fun matchesBrowserNip44VectorsForUtf8AndPadding() {
@@ -161,7 +161,7 @@ class AndroidNostrConnectWireTest {
             assertEquals(memberPublicKey, decryptReply(reply).getString("result"))
             assertEquals(readKey.id, decryptReply(reply).getString("id"))
 
-            val request = requireNotNull(wire.decodeRequest(fixture.getJSONObject("signReview"), now))
+            val request = requireNotNull(wire.decodeRequest(fixture.getJSONObject("signProfile"), now))
             val event = (request.command as NostrConnectCommand.SignEvent).event
             val rawTags = event.getJSONArray("tags")
             val tags = List(rawTags.length()) { index ->
@@ -170,12 +170,12 @@ class AndroidNostrConnectWireTest {
             }
             val account = NostrAccountScope("https://example.test", "reviewer")
             val session = NostrSigningSession().apply { activate(account) }
-            val pairing = NostranslationPairing(account, link.clientPublicKey, memberPublicKey)
+            val pairing = NostrProfilePairing(account, link.clientPublicKey, memberPublicKey)
             val approval = requireNotNull(pairing.prepareReview(
                 session, link.clientPublicKey, memberPublicKey, event.getInt("kind"), event.getLong("created_at"),
                 event.getString("content"), tags, now,
             ))
-            assertEquals("https://nostranslation-api.trustroots.org/api/reviews", approval.destination)
+            assertEquals("https://example.test/api/users", approval.destination)
             assertEquals(tags, approval.approve(now, memberPublicKey)?.tags)
 
             val unsupported = requireNotNull(wire.decodeRequest(fixture.getJSONObject("unsupported"), now))

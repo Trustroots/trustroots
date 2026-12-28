@@ -71,11 +71,6 @@ function loadMiddleware(
       manageSessions: { windowMs: 60_000, ipLimit: 10, identityLimit: 2 },
       avatarUpload: { windowMs: 60_000, ipLimit: 10, identityLimit: 2 },
       dataExport: { windowMs: 3_600_000, ipLimit: 0, identityLimit: 5 },
-      nostranslationAlertWrite: {
-        windowMs: 3_600_000,
-        ipLimit: 0,
-        identityLimit: 24,
-      },
       mfaVerify: { windowMs: 60_000, ipLimit: 10, identityLimit: 2 },
       mfaManage: { windowMs: 60_000, ipLimit: 10, identityLimit: 2 },
     },
@@ -427,31 +422,27 @@ describe('Targeted request limit middleware', function () {
     });
   });
 
-  for (const [operation, limit] of [
-    ['dataExport', 5],
-    ['nostranslationAlertWrite', 24],
-  ] as const) {
-    it(`limits ${operation} per member when a client address is unavailable`, async function () {
-      let options: ConsumeOptions | undefined;
-      const middleware = loadMiddleware(
-        async value => {
-          options = value;
-          return { allowed: true };
-        },
-        () => undefined,
-      );
-      await middleware[operation](
-        { user: { id: 'fictional-member' } },
-        response(),
-        () => {},
-      );
-      assert.deepEqual(options, {
-        operation,
-        windowMs: 3_600_000,
-        dimensions: [{ name: 'member', value: 'fictional-member', limit }],
-      });
+  it('limits data exports per member when a client address is unavailable', async function () {
+    let options: ConsumeOptions | undefined;
+    const middleware = loadMiddleware(
+      async value => {
+        options = value;
+        return { allowed: true };
+      },
+      () => undefined,
+    );
+    await middleware.dataExport(
+      { user: { id: 'fictional-member' } },
+      response(),
+      () => {},
+    );
+    assert.deepEqual(options, {
+      operation: 'dataExport',
+      windowMs: 3_600_000,
+      dimensions: [{ name: 'member', value: 'fictional-member', limit: 5 }],
     });
-  }
+  });
+
   it('limits MFA attempts by account across different IP addresses', async function () {
     let options: ConsumeOptions | undefined;
     const middleware = loadMiddleware(

@@ -399,23 +399,20 @@ object MessageAlerts {
 }
 
 class MessagePushService : PushService() {
+    // A distributor may still deliver callbacks for the retired second subscription after an upgrade.
+    private val retiredInstance = "nostranslation"
+
     override fun onNewEndpoint(endpoint: PushEndpoint, instance: String) {
-        if (instance == NostranslationAlerts.instance) NostranslationAlerts.onEndpoint(this, endpoint)
-        else MessageAlerts.onEndpoint(this, endpoint)
+        if (instance != retiredInstance) MessageAlerts.onEndpoint(this, endpoint)
     }
     override fun onMessage(message: PushMessage, instance: String) {
-        if (instance == NostranslationAlerts.instance) NostranslationAlerts.show(this, message)
-        else MessageAlerts.show(this, message)
+        if (instance != retiredInstance) MessageAlerts.show(this, message)
     }
     override fun onRegistrationFailed(reason: FailedReason, instance: String) {
-        if (instance == NostranslationAlerts.instance) {
-            NostranslationAlerts.registrationFailed()
-            return
-        }
+        if (instance == retiredInstance) return
         MessageAlerts.registrationFailed(this, R.string.message_alerts_registration_error)
     }
     override fun onUnregistered(instance: String) {
-        if (instance == NostranslationAlerts.instance) NostranslationAlerts.registrationFailed()
-        else MessageAlerts.onDistributorUnregistered(this)
+        if (instance != retiredInstance) MessageAlerts.onDistributorUnregistered(this)
     }
 }

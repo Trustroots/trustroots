@@ -7,7 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Connection link metadata is supplied by the client. The member must still approve the pairing. */
-internal class NostranslationConnectionLink private constructor(
+internal class NostrProfileConnectionLink private constructor(
     val clientPublicKey: String,
     internal val secret: String,
     val clientURL: String,
@@ -16,9 +16,8 @@ internal class NostranslationConnectionLink private constructor(
 
     companion object {
         const val relayURL = "wss://relay.trustroots.org"
-        private const val nostranslationURL = "https://team.trustroots.org/nostranslation"
 
-        fun parse(raw: String, profileOrigin: String? = null): NostranslationConnectionLink? = runCatching {
+        fun parse(raw: String, profileOrigin: String): NostrProfileConnectionLink? = runCatching {
             val text = raw.trim()
             require(text.length in 1..2048)
             val uri = URI(text)
@@ -37,11 +36,10 @@ internal class NostranslationConnectionLink private constructor(
             require(params["relay"] == relayURL)
             val client = requireNotNull(params["url"])
             val perms = params["perms"]
-            require((client == nostranslationURL && perms == "sign_event:27235") ||
-                (client == profileOrigin && client.startsWith("https://") &&
-                    perms in setOf("sign_event:27235", "sign_event:27235,sign_event:22242,sign_event:0")))
+            require(client == profileOrigin && client.startsWith("https://"))
+            require(perms == "sign_event:27235" || perms == "sign_event:27235,sign_event:22242,sign_event:0")
             val secret = requireNotNull(params["secret"]).also { require(it.matches(Regex("[a-zA-Z0-9_-]{1,128}"))) }
-            NostranslationConnectionLink(peer, secret, client)
+            NostrProfileConnectionLink(peer, secret, client)
         }.getOrNull()
     }
 }
@@ -61,7 +59,7 @@ internal class AndroidNostrConnectWire(
     transportSecret: ByteArray,
     private var pairingSecret: String? = null,
 ) : AutoCloseable {
-    constructor(link: NostranslationConnectionLink, transportSecret: ByteArray) :
+    constructor(link: NostrProfileConnectionLink, transportSecret: ByteArray) :
         this(link.clientPublicKey, transportSecret, link.secret)
 
     private val secret = transportSecret.copyOf()

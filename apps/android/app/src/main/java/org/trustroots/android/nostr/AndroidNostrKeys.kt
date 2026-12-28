@@ -29,6 +29,7 @@ internal class AndroidNostrKeys(
 ) {
     private val preferences = context.applicationContext.getSharedPreferences("nostr-identities", Context.MODE_PRIVATE)
     private val account = scope.storageAccount
+    // Keep the original encrypted preference key so existing profile clients stay paired.
     private val pairingAccount = "nostranslation:$account"
 
     fun publicKey(): String? = withKey(use = NostrKeyCodec::npub)
