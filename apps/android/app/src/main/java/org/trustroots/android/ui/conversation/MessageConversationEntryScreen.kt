@@ -138,7 +138,13 @@ internal fun MessageConversationEntryScreen(
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(model, lifecycle) {
+        // The entry already loads or restores its messages. Only later resumes need an immediate refresh.
+        var firstResume = true
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (firstResume) {
+                firstResume = false
+                delay(30_000)
+            }
             while (true) {
                 model.refreshMessages()
                 delay(30_000)

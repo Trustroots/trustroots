@@ -6,8 +6,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,6 +39,7 @@ class InboxParticipantWithoutUsernameJourneyTest {
             "connect.sid=fictional-inbox-session",
             MobileMember("steady-heron", "Steady Heron"),
         )
+        val replyAvailable = AtomicBoolean(false)
         val local = LocalTransportFixture { request ->
             when {
                 request.method == "GET" && request.path == "/api/messages?page=1&limit=50" ->
@@ -47,10 +50,14 @@ class InboxParticipantWithoutUsernameJourneyTest {
                     LocalTransportFixture.Response(
                         """{"_id":"$participantID","username":"fictional-neighbour","displayName":"Fictional Neighbour"}""",
                     )
-                request.method == "GET" && request.path == "/api/messages/$participantID?limit=100&includeHostingReplyStatus=true" ->
+                request.method == "GET" && request.path == "/api/messages/$participantID?limit=100&includeHostingReplyStatus=true" -> {
+                    val reply = if (replyAvailable.get()) {
+                        """{"_id":"fictional-reply-id","content":"A new reply.","created":"2025-02-03T04:06:06Z","userFrom":{"_id":"$participantID","displayName":"Fictional Neighbour"}},"""
+                    } else ""
                     LocalTransportFixture.Response(
-                        """[{"_id":"fictional-message-id","content":"A fictional note from the neighbour.","created":"${Instant.parse("2025-02-03T04:05:06Z")}","userFrom":{"_id":"$participantID","displayName":"Fictional Neighbour"}}]""",
+                        """[${reply}{"_id":"fictional-message-id","content":"A fictional note from the neighbour.","created":"${Instant.parse("2025-02-03T04:05:06Z")}","userFrom":{"_id":"$participantID","displayName":"Fictional Neighbour"}}]""",
                     )
+                }
                 request.method == "GET" && request.path.contains("/avatar?") ->
                     LocalTransportFixture.Response("", status = 404)
                 else -> error("Unexpected API request: ${request.method} ${request.path}")
@@ -93,6 +100,15 @@ class InboxParticipantWithoutUsernameJourneyTest {
         assertEquals(session.cookieHeader, inboxRequest.cookie)
         assertEquals(session.cookieHeader, memberRequest.cookie)
         assertEquals(session.cookieHeader, threadRequest.cookie)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        replyAvailable.set(true)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("A new reply.").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("A new reply.").assertIsDisplayed()
+        compose.onNodeWithText("A fictional note from the neighbour.").assertIsDisplayed()
+        assertEquals(2, local.requests.count { it.path == threadRequest.path })
         assertTrue(local.requests.all { it.method == "GET" })
     }
 }
