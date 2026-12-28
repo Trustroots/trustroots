@@ -17,10 +17,10 @@
     "esbuild": "0.28.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-email": "6.11.21"
+    "react-email": "6.11.23"
   },
   "devDependencies": {
-    "@storybook/react-vite": "11.0.7",
-    "storybook": "11.0.7"
+    "@storybook/react-vite": "11.1.0",
+    "storybook": "11.1.0"
   }
 }
