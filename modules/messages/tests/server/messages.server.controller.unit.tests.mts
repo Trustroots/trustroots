@@ -2985,6 +2985,12 @@ describe('Messages controller unit tests', () => {
         expect(await Message.distinct('userFrom', { read: true })).toEqual([
           other._id,
         ]);
+        expect(await Message.countDocuments({ privatelyRead: true })).toBe(2);
+        expect(
+          await Message.countDocuments({ privatelyRead: true, read: true }),
+        ).toBe(0);
+        const privateMessage = await Message.findById(messageIds[0]).lean();
+        expect(privateMessage).not.toHaveProperty('privatelyRead');
       });
 
       it('accepts an empty list without touching any message', async () => {
@@ -3451,6 +3457,9 @@ describe('Messages controller unit tests', () => {
         expect(required(await Thread.findById(fromAlice._id)).read).toBe(true);
         expect(required(await Thread.findById(fromBob._id)).read).toBe(false);
         expect(await Message.countDocuments({ read: true })).toBe(0);
+        expect(await Message.distinct('_id', { privatelyRead: true })).toEqual([
+          fromAlice.message,
+        ]);
       });
 
       it('marks only the opened conversation read', async () => {

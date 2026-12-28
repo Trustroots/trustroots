@@ -28,6 +28,7 @@ export async function deliverMessagePush({
     _id: messageId,
     created: { $gte: new Date(Date.now() - 5 * 60_000) },
     read: false,
+    privatelyRead: { $ne: true },
     shadowHidden: { $ne: true },
   });
   if (!message?.userFrom || !message.userTo) return;

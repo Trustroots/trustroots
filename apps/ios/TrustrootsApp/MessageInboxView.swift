@@ -503,12 +503,16 @@ struct ConversationView: View {
                 messages.append(contentsOf: page.messages.filter { !knownIDs.contains($0.id) })
             }
             nextPage = page.messages.count == TrustrootsAPI.conversationPageSize ? pageNumber + 1 : nil
+            // The server clears the private inbox badge without sharing a receipt
+            // for blocked conversations. Older servers may omit readOnly.
+            if !readOnly || page.readOnly == true {
+                try? await api.markMessagesRead(
+                    serverURLString: key.server,
+                    messageIDs: page.messages.filter { !$0.isFrom(username: key.username) }.map(\.id)
+                )
+            }
             guard !readOnly else { return }
             hasUnansweredHostingMessage = page.hasUnansweredHostingMessage
-            try? await api.markMessagesRead(
-                serverURLString: key.server,
-                messageIDs: page.messages.filter { !$0.isFrom(username: key.username) }.map(\.id)
-            )
             let experience = try? await api.conversationExperience(
                 serverURLString: key.server,
                 memberID: key.recipientID

@@ -390,7 +390,7 @@ class FixtureHandler(BaseHTTPRequestHandler):
                 fixture.read_only = True
                 fixture.partner_blocked = body.get("ownBlock", False)
                 fixture.thread_read = False
-                fixture.messages = [{
+                fixture.messages = [INCOMING_MESSAGE, {
                     "_id": "welcome", "content": "Welcome to Trustroots!",
                     "userFrom": MEMBER, "userTo": PARTNER,
                 }]
@@ -520,7 +520,7 @@ class FixtureHandler(BaseHTTPRequestHandler):
                 self._json(400, {"message": "Expected fixture message identifiers."})
                 return
             with fixture.session_lock:
-                if fixture.read_only:
+                if fixture.read_only and message_ids != [INCOMING_MESSAGE["_id"]]:
                     fixture.blocked_activity = True
                 if INCOMING_MESSAGE["_id"] in message_ids:
                     fixture.thread_read = True

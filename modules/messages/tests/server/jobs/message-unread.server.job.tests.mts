@@ -576,7 +576,18 @@ describe('Job: message unread', function () {
       key.mockRestore();
 
       for (const state of [
-        { read: true, shadowHidden: false, created: new Date() },
+        {
+          read: false,
+          privatelyRead: true,
+          shadowHidden: false,
+          created: new Date(),
+        },
+        {
+          read: true,
+          privatelyRead: false,
+          shadowHidden: false,
+          created: new Date(),
+        },
         { read: false, shadowHidden: true, created: new Date() },
         {
           read: false,
@@ -788,6 +799,31 @@ describe('Job: message unread', function () {
       }
     });
   }
+
+  it('skips reminders and digests for a privately read message even after unblocking', async () => {
+    await Message.updateOne(
+      { _id: message._id },
+      {
+        $set: {
+          privatelyRead: true,
+          created: sub(new Date(), { minutes: 15 }),
+        },
+      },
+    );
+    await new Promise<void>((resolve, reject) => {
+      messageUnreadJobHandler({}, (err?: Error | null) =>
+        err ? reject(err) : resolve(),
+      );
+    });
+    expect(jobs).toHaveLength(0);
+    await User.updateOne({ _id: userToId }, { messageEmailFrequency: 'daily' });
+    await queueMessageDigests();
+    expect(jobs).toHaveLength(0);
+    expect(await Message.findById(message._id)).toMatchObject({
+      read: false,
+      notificationCount: 0,
+    });
+  });
 
   it('keeps the preview of a blocked conversation out of reminder emails', async () => {
     message.created = new Date(Date.now() - 601_000);
@@ -1611,6 +1647,7 @@ describe('Job: message unread', function () {
             {
               $match: {
                 read: false,
+                privatelyRead: { $ne: true },
                 notificationCount: { $lte: 0 },
                 $expr: {
                   $and: [

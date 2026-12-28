@@ -62,6 +62,7 @@ export async function queueMessageDigests(now = new Date()) {
           userTo: recipient._id,
           userFrom: { $nin: recipient.blocked ?? [] },
           read: false,
+          privatelyRead: { $ne: true },
           shadowHidden: { $ne: true },
           notificationCount: 0,
           created: { $gte: earliest, $lt: cutoff },

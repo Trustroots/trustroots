@@ -125,7 +125,11 @@ async function sendUnreadMessageReminders(reminder: Reminder): Promise<void> {
   // Wait until the newest pending message in each conversation has aged
   // past the delay so a burst of messages produces one reminder.
   const createdTimeAgo = sub(new Date(), timePassed);
-  const pending = { read: false, notificationCount: { $lte: reminderOrder } };
+  const pending = {
+    read: false,
+    privatelyRead: { $ne: true },
+    notificationCount: { $lte: reminderOrder },
+  };
 
   // Find all the unread messages which fit the reminder config requirements
   const notifications = await Message.aggregate<Notification>([

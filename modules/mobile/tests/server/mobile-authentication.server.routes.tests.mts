@@ -779,13 +779,30 @@ describe('Mobile authentication API', function () {
       userTo: member.id,
       content: 'Earlier reply',
     }).save();
-    await request(app).get(path).set(authenticated).expect(200);
+    const thread = await new Thread({
+      userFrom: peer.id,
+      userTo: member.id,
+      message: incoming.id,
+    }).save();
+    // iOS loads without acknowledging, then clears the badge for the opened page.
+    const history = await request(app)
+      .get(`${path}?markRead=false&includeHostingReplyStatus=true`)
+      .set(authenticated)
+      .expect(200);
+    expect(history.body.readOnly).toBe(true);
+    expect((await Thread.findById(thread.id)).read).toBe(false);
     await request(app)
       .post('/api/mobile/v0/messages-read')
       .set(authenticated)
       .send({ messageIds: [incoming.id] })
       .expect(200);
-    expect((await Message.findById(incoming.id)).read).toBe(false);
+    expect((await Thread.findById(thread.id)).read).toBe(true);
+    expect(
+      (await Message.findById(incoming.id).select('+privatelyRead')).toObject(),
+    ).toMatchObject({
+      read: false,
+      privatelyRead: true,
+    });
     await User.updateOne({ _id: member.id }, { blocked: [peer.id] });
     const blocked = await request(app)
       .get('/api/mobile/v0/blocked-users')
