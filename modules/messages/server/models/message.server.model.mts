@@ -14,6 +14,7 @@ export interface MessageRecord {
     location?: number[];
   }>;
   read?: boolean;
+  privatelyRead?: boolean;
   spam?: boolean;
   shadowHidden?: boolean;
   officialScamWarning?: boolean;
@@ -80,6 +81,8 @@ const MessageSchema = new Schema<MessageRecord>({
     type: Boolean,
     default: false,
   },
+  // Suppress notifications without exposing a read receipt to the sender.
+  privatelyRead: { type: Boolean, select: false },
   spam: {
     type: Boolean,
     // Historical classification only; new messages leave this unset.

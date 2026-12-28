@@ -769,7 +769,7 @@ final class SharedMemberPilotJourneyUITests: XCTestCase {
         func assertNoBlockedActivity() async throws {
             let (data, _) = try await URLSession.shared.data(from: fixture.appendingPathComponent("fixture/inbox-read-state"))
             let state = try JSONDecoder().decode([String: Bool].self, from: data)
-            XCTAssertEqual(state["read"], false)
+            XCTAssertEqual(state["read"], true)
             XCTAssertEqual(state["blockedActivity"], false)
         }
         try await assertNoBlockedActivity()

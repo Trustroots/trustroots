@@ -1132,13 +1132,10 @@ service.threadByUser = async function (
       }
       try {
         await Promise.all([
-          // Only the inbox flag is private. A message receipt can also
-          // reach the sender through a data export or after unblocking.
-          !readOnly &&
-            Message.updateMany(
-              { _id: { $in: receivedIds }, userTo: user._id },
-              { $set: { read: true } },
-            ),
+          Message.updateMany(
+            { _id: { $in: receivedIds }, userTo: user._id },
+            { $set: readOnly ? { privatelyRead: true } : { read: true } },
+          ),
           Thread.updateMany(
             { userTo: user._id, message: { $in: receivedIds } },
             { $set: { read: true } },
@@ -1182,12 +1179,16 @@ service.markRead = async function (req, res) {
     // blocked receipts private while still clearing the viewer's own badge.
     const senders = await Message.distinct('userFrom', addressed);
     const hidden = await membersBlockingViewer(user._id, senders.map(String));
+    const blocked = [...blockedUserIds(user), ...hidden];
+    if (blocked.length) {
+      await Message.updateMany(
+        { ...addressed, userFrom: { $in: blocked } },
+        { $set: { privatelyRead: true } },
+      );
+    }
     await Message.updateMany(
-      {
-        ...addressed,
-        userFrom: { $nin: [...blockedUserIds(user), ...hidden] },
-      },
-      { read: true },
+      { ...addressed, userFrom: { $nin: blocked } },
+      { $set: { read: true } },
     );
     await Thread.updateMany(
       { userTo: user._id, message: { $in: validatedMessageIds } },
