@@ -62,7 +62,8 @@ internal class OfflineCities(
                 file.failWrite(stream) // Still use the verified data in memory.
             }
         }
-        return GZIPInputStream(bytes.inputStream()).bufferedReader().use { it.readLines() }.also { loaded = it }
+        return GZIPInputStream(bytes.inputStream()).reader(Charsets.UTF_8).use { it.readLines() }
+            .also { loaded = it }
     }
 
     // Population order breaks ties between names.

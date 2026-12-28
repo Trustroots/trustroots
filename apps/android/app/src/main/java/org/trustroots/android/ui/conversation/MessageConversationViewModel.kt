@@ -350,16 +350,17 @@ internal class MessageConversationViewModel(
         return ConversationRecipient(id, peer.username, peer.displayName)
     }
 
+    private fun canRefresh(state: MessageConversationUiState) =
+        state.messagesLoaded && !state.loadFailed && !state.readOnly && !state.isSending && !invalidationEmitted
+
     /** Refresh the visible page without resetting drafts, pagination or the composer. */
     suspend fun refreshMessages() {
         val before = mutableState.value
-        if (!before.messagesLoaded || before.loadFailed || before.readOnly || before.isSending || invalidationEmitted) return
+        if (!canRefresh(before)) return
         val credentials = session.credentialKey
         val result = requestResult { repository.messages(memberID) }
         val current = mutableState.value
-        if (credentials != session.credentialKey || current.messages !== before.messages ||
-            current.isLoading || current.isSending || current.readOnly || invalidationEmitted
-        ) return
+        if (credentials != session.credentialKey || current.messages !== before.messages || !canRefresh(current)) return
         val page = result.getOrElse {
             if (it.isAuthenticationFailure()) emitSessionInvalidation()
             return

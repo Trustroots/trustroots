@@ -61,6 +61,63 @@ class AndroidGeocoderAdapterTest {
         }
     }
 
+    @Test fun ignoresInvalidQueriesAndRanksExactMatchesBeforeLimitedPrefixes() {
+        val context = RuntimeEnvironment.getApplication()
+        val file = File(context.noBackupFilesDir, "cities-20261228.tsv.gz")
+        val rows = listOf(
+            "Bayport, Example\tBayport\t10\t20",
+            "Bayview, Example\tBayview\t11\t21",
+            "Bayton, Example\tBayton\t12\t22",
+            "Bay, Example\tBay\t13\t23",
+        )
+        file.outputStream().use { output ->
+            java.util.zip.GZIPOutputStream(output).bufferedWriter().use { it.write(rows.joinToString("\n")) }
+        }
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        val index = OfflineCities("http://127.0.0.1:1", digest)
+        assertEquals(emptyList<Address>(), index.search(context, "  ", 2))
+        assertEquals(emptyList<Address>(), index.search(context, "Bay", 0))
+        assertEquals(listOf("Bay, Example", "Bayport, Example"),
+            index.search(context, " bay ", 2).map { it.getAddressLine(0) })
+        file.delete()
+        assertEquals("Bayview, Example", index.search(context, "Bayview", 1).single().getAddressLine(0))
+    }
+
+    @Test fun rejectsServerErrorsAndOversizedDownloadsAfterCorruptCache() {
+        val context = RuntimeEnvironment.getApplication()
+        val file = File(context.noBackupFilesDir, "cities-20261228.tsv.gz")
+        file.writeText("damaged")
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse(code = 503))
+            server.enqueue(MockResponse.Builder().body(Buffer().write(ByteArray(1_000_001))).build())
+            server.start()
+            repeat(2) {
+                val index = OfflineCities(server.url("/").toString())
+                assertEquals(emptyList<Address>(), index.search(context, "Bay", 2))
+                assertEquals("damaged", file.readText())
+            }
+            assertEquals(2, server.requestCount)
+        }
+    }
+
+    @Test fun unsupportedGeocoderStillReturnsVerifiedResultsWhenCacheCannotBeWritten() {
+        val app = RuntimeEnvironment.getApplication()
+        val blocked = File(app.cacheDir, "not-a-directory").apply { writeText("occupied") }
+        val context = object : android.content.ContextWrapper(app) {
+            override fun getNoBackupFilesDir(): File = blocked
+        }
+        SynchronousNameGeocoderShadow.unsupported = true
+        MockWebServer().use { server ->
+            val bytes = File("../../../public/places/cities-20261228.tsv.gz").readBytes()
+            server.enqueue(MockResponse.Builder().body(Buffer().write(bytes)).build())
+            server.start()
+            val index = OfflineCities(server.url("/").toString())
+            assertEquals("Lisbon, Portugal", lookupAndroidPlaces(context, "Lisbon", 1, index).single().getAddressLine(0))
+            assertEquals("occupied", blocked.readText())
+        }
+    }
+
     @Before fun resetShadow() = SynchronousNameGeocoderShadow.reset()
 
     @After fun clearShadow() = SynchronousNameGeocoderShadow.reset()
@@ -92,17 +149,20 @@ class SynchronousNameGeocoderShadow {
     fun getFromLocationName(locationName: String, maxResults: Int): MutableList<Address>? {
         lastQuery = locationName
         lastMaxResults = maxResults
+        if (unsupported) throw UnsupportedOperationException()
         if (unavailable) throw java.io.IOException("No provider")
         return results
     }
 
     companion object {
+        var unsupported = false
         var unavailable = false
         var results: MutableList<Address> = mutableListOf()
         var lastQuery: String? = null
         var lastMaxResults: Int? = null
 
         fun reset() {
+            unsupported = false
             unavailable = false
             results = mutableListOf()
             lastQuery = null

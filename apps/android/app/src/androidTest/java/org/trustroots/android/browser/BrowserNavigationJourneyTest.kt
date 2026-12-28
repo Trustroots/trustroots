@@ -53,6 +53,10 @@ class BrowserNavigationJourneyTest {
             assertFalse(web.settings.allowContentAccess)
             assertEquals(WebSettings.MIXED_CONTENT_NEVER_ALLOW, web.settings.mixedContentMode)
             assertTrue(web.settings.userAgentString.endsWith(" TrustrootsAndroid/0.1 native"))
+            val analytics = web.webViewClient.shouldInterceptRequest(web, request("https://1p.trustroots.org/script.js"))
+            assertEquals("text/plain", requireNotNull(analytics).mimeType)
+            assertTrue(analytics.data == null)
+            assertTrue(web.webViewClient.shouldInterceptRequest(web, request("https://www.trustroots.org/app.js")) == null)
             assertFalse(web.webViewClient.shouldOverrideUrlLoading(web, request("https://www.trustroots.org/faq")))
             assertTrue(web.webViewClient.shouldOverrideUrlLoading(web, request("javascript:alert(1)")))
         }
