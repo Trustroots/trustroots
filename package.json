@@ -161,7 +161,7 @@
     "maxmind": "5.1.1",
     "mongodb": "7.9.1",
     "mongoose": "9.13.6",
-    "nodemailer": "10.6.7",
+    "nodemailer": "11.1.0",
     "nostr-tools": "2.27.0",
     "parse5": "8.1.1",
     "passport": "0.7.0",
