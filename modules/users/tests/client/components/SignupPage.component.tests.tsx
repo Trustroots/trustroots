@@ -191,12 +191,125 @@ describe('SignupPage', () => {
     await waitFor(() => expect(checkbox).toBeDisabled());
     fireEvent.submit(container.querySelector('form')!);
     expect(signup).toHaveBeenCalledTimes(1);
-    await screen.findByRole('button', { name: 'Skip' });
+    const skip = await screen.findByRole('button', { name: 'Skip' });
+    fireEvent.focus(skip);
+    expect(skip).toBeEnabled();
     expect(signup).toHaveBeenCalledWith(
       expect.objectContaining({ ageConfirmed: true }),
     );
     fireEvent.submit(container.querySelector('form')!);
     expect(signup).toHaveBeenCalledTimes(1);
+  });
+
+  it('recognises fields filled without change events when the member confirms their age', async () => {
+    signup.mockResolvedValue({ _id: 'member', username: 'ada' });
+    renderPage();
+    // A password manager can populate several inputs without firing React changes.
+    for (const [label, value] of Object.entries({
+      'First Name': 'Ada',
+      Email: 'ada@example.test',
+      Username: 'ada',
+      Password: 'password-123',
+    })) {
+      screen.getByLabelText<HTMLInputElement>(label).value = value;
+    }
+    fireEvent.click(screen.getByLabelText('I am 18 years old or older.'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByRole('button', { name: 'Skip' });
+    expect(signup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ageConfirmed: true,
+        firstName: 'Ada',
+        username: 'ada',
+        email: 'ada@example.test',
+        password: 'password-123',
+      }),
+    );
+  });
+
+  it('rechecks the visible values if autofill changes them just before submission', async () => {
+    signup.mockResolvedValue({ _id: 'member', username: 'ada2' });
+    renderPage();
+    fillStepOne();
+    const username = screen.getByLabelText<HTMLInputElement>('Username');
+    username.value = 'invalid_name';
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(signup).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('link', { name: 'Check your username.' }),
+    ).toBeVisible();
+    username.value = 'ada2';
+    fireEvent.blur(username);
+    screen.getByLabelText<HTMLInputElement>('Password').value = 'new-password';
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await screen.findByRole('button', { name: 'Skip' });
+    expect(signup).toHaveBeenCalledWith(
+      expect.objectContaining({ username: 'ada2', password: 'new-password' }),
+    );
+  });
+
+  it('does not send a stale password if the password input is unavailable', () => {
+    renderPage();
+    fillStepOne();
+    screen.getByLabelText<HTMLInputElement>('Password').disabled = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(signup).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('link', {
+        name: 'Use at least 8 characters for your password.',
+      }),
+    ).toBeVisible();
+  });
+
+  it('refreshes a silently filled password on focus even if age was confirmed first', () => {
+    renderPage();
+    fillStepOne({ password: '' });
+    screen.getByLabelText<HTMLInputElement>('Password').value = 'password-123';
+    fireEvent.focus(screen.getByLabelText('How did you hear about us?'));
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+  });
+
+  it('points to the first field blocking signup as the form changes', () => {
+    renderPage();
+    const hint = () =>
+      screen.getByText(/^(Enter your|Check your|Use at least|Confirm that)/);
+    expect(hint()).toHaveAttribute('href', '#firstName');
+    fireEvent.change(screen.getByLabelText('First Name'), {
+      target: { value: 'Ada' },
+    });
+    expect(hint()).toHaveAttribute('href', '#email');
+    fireEvent.change(screen.getByLabelText('Email'), {
+      target: { value: 'ada@example.test' },
+    });
+    expect(hint()).toHaveAttribute('href', '#username');
+    fireEvent.change(screen.getByLabelText('Username'), {
+      target: { value: 'ada' },
+    });
+    expect(hint()).toHaveAttribute('href', '#password');
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'password-123' },
+    });
+    expect(hint()).toHaveAttribute('href', '#ageConfirmed');
+    fireEvent.click(hint());
+    expect(screen.getByLabelText('I am 18 years old or older.')).toHaveFocus();
+    fireEvent.click(screen.getByLabelText('I am 18 years old or older.'));
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+  });
+
+  it('ignores outer username spaces from a keyboard or paste when validating and submitting', async () => {
+    signup.mockResolvedValue({ _id: 'member', username: 'ada' });
+    renderPage();
+    fillStepOne({ username: ' ada ' });
+    fireEvent.blur(screen.getByLabelText('Username'));
+    await waitFor(
+      () => expect(validateSignup).toHaveBeenCalledWith({ username: 'ada' }),
+      { timeout: 2500 },
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Next' }));
+    await screen.findByRole('button', { name: 'Skip' });
+    expect(signup).toHaveBeenCalledWith(
+      expect.objectContaining({ username: 'ada' }),
+    );
   });
 
   it('renders the signup form with step indicators', () => {
@@ -629,6 +742,34 @@ describe('SignupPage', () => {
         vi.advanceTimersByTime(1000);
       });
       expect(await screen.findByText('This name is reserved.')).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops showing a cancelled username check when the input becomes invalid', async () => {
+    vi.useFakeTimers();
+    try {
+      validateSignup.mockReturnValueOnce(new Promise(() => {}));
+      renderPage();
+      fillStepOne();
+      const username = screen.getByLabelText('Username');
+      fireEvent.blur(username);
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(
+        screen.getByRole('button', { name: 'Checking username…' }),
+      ).toBeDisabled();
+      fireEvent.change(username, { target: { value: 'ab' } });
+      expect(
+        screen.getByRole('link', { name: 'Check your username.' }),
+      ).toHaveAttribute('href', '#username');
+      fireEvent.change(username, { target: { value: 'ada2' } });
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
     } finally {
       vi.useRealTimers();
     }
