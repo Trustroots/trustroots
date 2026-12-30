@@ -3,8 +3,18 @@
 Issue [#3521](https://github.com/Trustroots/trustroots/issues/3521) has two stages.
 The first prevents new profile selections and preserves existing images. Once a
 member switches to an upload or no photo, they cannot select Gravatar again.
-Signup continues to default to no photo. Existing avatar rendering, privacy
-notices and email hashes remain during this transition.
+Signup continues to default to no photo. Email hashes are still used during this transition.
+
+The shared page header no longer prefetches Gravatar DNS. Web and mobile
+clients request photos from Trustroots. On first authorised access the server
+requests a 1024-pixel image using the member’s email hash. Gravatar sees the
+server’s address and the hash. Trustroots generates the normal local photo
+sizes, then automatically changes the source to local if the selection, hash
+and upload version still match. Any authorised viewer, including an admin,
+can trigger this one-time import. The normal versioned upload URLs apply.
+The photo has no expiry and later Gravatar changes do not sync. Choosing no
+photo, replacing the import or deleting the account removes the imported
+files. A failed import shows the local default without changing the selection.
 
 ## Aggregate account count
 
@@ -37,23 +47,14 @@ An empty result means zero affected accounts. No production count has been
 measured as part of this change. The count is a prerequisite for choosing the
 retirement approach; test or development database counts are not a substitute.
 
-## Decision required before changing existing images
+## Before deployment
 
-| Approach                                 | Member communication and consent                                                                        | Inactive accounts and unavailable images                                                                    |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Ask members to upload or choose no photo | Explain the phase-out and agree a defined notice period and deadline                                    | Agree a default-avatar fallback after notice; do not leave inactive accounts unresolved                     |
-| One-time import into local storage       | Obtain explicit member consent before fetching and importing; explain there is no later synchronisation | No import without consent; agree default-avatar handling for missing or invalid images and inactive members |
-| Default avatar after notice              | Explain that the image will be replaced, how to upload instead and the agreed deadline                  | Apply the agreed fallback consistently after the notice period                                              |
-
-Recommended starting point: invite members to upload a photo or choose no photo,
-with a default-avatar fallback after an agreed notice period. This avoids
-importing an external image without consent. This is a recommendation, not an
-approved migration or a scheduled deadline.
-
-Before implementation, record the aggregate count, approved approach, owner,
-notice wording and delivery channel, transition dates, treatment of inactive
-accounts, unavailable-image fallback and rollback plan. Do not change existing
-members’ images until these are agreed.
+This implementation automatically imports existing photos without a separate
+member prompt. That differs from the explicit consent proposed in #3521.
+Review the change and agree on member communication, the privacy notice,
+inactive accounts, rollout and rollback before deploying. An import changes
+the selected source permanently. Reverting the code leaves those local photos
+in place.
 
 ## Completion criteria for the second stage
 
@@ -61,7 +62,7 @@ members’ images until these are agreed.
 - All avatar surfaces, including email and mobile clients, use local or default
   images, without Gravatar requests or redirects.
 - Remove obsolete selectors, URL generation and avatar API overrides, the
-  Gravatar image asset, DNS-prefetch entries and CSP allowances.
+  Gravatar image asset and CSP allowances.
 - Audit email-hash consumers before removing fields; do not assume the field is
   exclusively used by Gravatar.
 - Update the privacy policy, service table, revision history and translations

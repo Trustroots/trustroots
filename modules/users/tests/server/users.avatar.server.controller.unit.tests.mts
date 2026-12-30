@@ -56,7 +56,7 @@ type AvatarController = {
     res: MockResponse,
     next: () => void,
   ): void;
-  getAvatar(req: AvatarRequest, res: MockResponse): void;
+  getAvatar(req: AvatarRequest, res: MockResponse): Promise<unknown>;
   userForAvatarByUserId(
     req: AvatarRequest,
     res: MockResponse,
@@ -288,6 +288,11 @@ describe('Avatar controller unit tests', () => {
     const cases: Array<[string, AvatarRequest, unknown[] | string, boolean?]> =
       [
         [
+          'uses the next available thumbnail for 36 pixel avatars',
+          { user: viewer, profile: profile(), query: { size: '36' } },
+          `${domain()}/uploads-profile/${ownerId}/avatar/64.jpg?`,
+        ],
+        [
           'rejects an invalid size',
           { user: owner, profile: profile(), query: { size: '9999' } },
           invalid(
@@ -391,15 +396,13 @@ describe('Avatar controller unit tests', () => {
           local(),
         ],
         [
-          'keeps a retained Gravatar',
+          'falls back for a malformed Gravatar hash',
           {
             user: owner,
             profile: profile({ avatarSource: 'gravatar', emailHash: 'abc123' }),
             query: { source: 'gravatar' },
           },
-          `https://gravatar.com/avatar/abc123?s=128&d=${encodeURIComponent(
-            'https://trustroots.org/img/avatar-128.png',
-          )}`,
+          fallback(),
         ],
         [
           'falls back for a Gravatar without an email hash',
@@ -413,10 +416,9 @@ describe('Avatar controller unit tests', () => {
         config.https = https;
         const res = deferredResponse();
         try {
-          (await loadAvatarWithStubs()).getAvatar(
-            { ...req, query: { size: '128', ...req.query } },
-            res,
-          );
+          await (
+            await loadAvatarWithStubs()
+          ).getAvatar({ ...req, query: { size: '128', ...req.query } }, res);
         } finally {
           config.https = originalHttps;
         }
@@ -506,7 +508,9 @@ describe('Avatar controller unit tests', () => {
         User.findById = originalFindById;
       }
       if (lookups.length)
-        expect(lookups).toEqual([[user._id, 'avatarVersion']]);
+        expect(lookups).toEqual([
+          [user._id, 'avatarVersion avatarSource +gravatarImport'],
+        ]);
       return {
         response: [res.statusCode, res.body],
         logged,

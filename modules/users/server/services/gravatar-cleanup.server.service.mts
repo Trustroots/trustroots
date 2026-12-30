@@ -24,7 +24,7 @@ let profileQueue = Promise.resolve();
 const pendingProfiles = new Set<string>();
 const recentProfiles = new Map<string, number>();
 
-function isGravatarHash(hash: unknown): hash is string {
+export function isGravatarHash(hash: unknown): hash is string {
   return typeof hash === 'string' && hashPattern.test(hash);
 }
 

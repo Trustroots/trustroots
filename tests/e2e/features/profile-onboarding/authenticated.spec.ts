@@ -381,9 +381,21 @@ test.describe('authenticated member flows', () => {
       $set: { avatarSource: 'gravatar' },
     });
     await signInViaApi(page, request, member);
-    await page.route('https://gravatar.com/**', route => route.abort());
+    const directRequests: string[] = [];
+    await page.route('https://gravatar.com/**', route => {
+      directRequests.push(route.request().url());
+      return route.abort();
+    });
+    await page.route('**/api/users/*/avatar?*', route =>
+      route.fulfill({ path: 'public/img/avatar-32.png' }),
+    );
     await page.goto('/profile/edit/photo');
     await expect(page.getByLabel('Gravatar', { exact: true })).toBeChecked();
+    await expect(page.locator('img.avatar-gravatar').first()).toHaveAttribute(
+      'src',
+      /^\/api\/users\/[^/]+\/avatar\?size=\d+$/,
+    );
+    expect(directRequests).toEqual([]);
     await expect(page.getByLabel('Gravatar', { exact: true })).toBeDisabled();
     const updated = await page.request.put('/api/users', {
       data: {

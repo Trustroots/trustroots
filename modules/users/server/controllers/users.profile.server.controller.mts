@@ -5,6 +5,7 @@ import {
   matchToken,
 } from '../../../core/server/services/action-token.server.service.mts';
 import { setEmailConfirmationToken } from '../services/email-confirmation.server.service.mts';
+import { removeGravatarImport } from '../services/gravatar-image.server.service.mts';
 import { queueProfileGravatarCheck } from '../services/gravatar-cleanup.server.service.mts';
 import locales from '@trustroots/locales' with { type: 'json' };
 import { pick } from '../lib/pick.server.mts';
@@ -460,6 +461,13 @@ service.update = async function (req, res) {
         return;
       }
       throw error;
+    }
+    if (req.body.avatarSource === 'none') {
+      const removed = await removeGravatarImport(user._id);
+      if (removed) {
+        user.avatarVersion = removed.previousVersion;
+        user.avatarUploaded = !!removed.previousUploaded;
+      }
     }
     req.user = user;
     if (token) {

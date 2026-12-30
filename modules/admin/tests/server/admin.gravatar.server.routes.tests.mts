@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, vi } from 'vitest';
 import {
   matchesCalls,
@@ -273,11 +274,21 @@ describe('Admin Gravatar usage', () => {
       emailHash,
     });
     const url = `/api/users/${insertedId}/avatar?size=32`;
+    const upstream = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(new Uint8Array(readFileSync('public/img/avatar-32.png')), {
+        headers: { 'content-type': 'image/png' },
+      }),
+    );
     const response = await admin.get(url).expect(302);
-    const redirect = new URL(response.headers.location);
-    assert.equal(redirect.origin, 'https://gravatar.com');
-    assert.equal(redirect.pathname, `/avatar/${emailHash}`);
-    assert.equal(redirect.searchParams.get('s'), '32');
+    assert.ok(
+      response.headers.location.includes(
+        `/uploads-profile/${insertedId}/avatar/`,
+      ),
+    );
+    assert.equal(
+      upstream.mock.calls[0][0],
+      `https://gravatar.com/avatar/${emailHash}?s=1024&d=404`,
+    );
     await member.get(url).expect(404);
     await request(app).get(url).expect(403);
   });
