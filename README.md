@@ -8,9 +8,9 @@
 
 ## Android preview
 
-[![Download Android APK](https://img.shields.io/github/v/release/Trustroots/trustroots?include_prereleases&sort=date&filter=v0.1.%2A&display_name=release&label=Download%20Android%20APK&logo=android)](https://github.com/Trustroots/trustroots/releases)
+[![Download Android APK](https://img.shields.io/github/v/release/Trustroots/trustroots?include_prereleases&sort=date&filter=v0.1.%2A&display_name=tag&label=Download%20Android%20APK&logo=android)](https://team.trustroots.org/apps/latest-apk/)
 
-Download the latest signed Android APK from [GitHub Releases](https://github.com/Trustroots/trustroots/releases). The badge updates automatically when a new Android preview is published after a successful build on `main`.
+Select the badge to download the latest signed Android APK. If the download doesn’t start, choose the `.apk` file from the newest numbered preview on [GitHub Releases](https://github.com/Trustroots/trustroots/releases).
 
 To receive Android preview updates through Obtainium, [add Trustroots to Obtainium](obtainium://app/%7B%22id%22%3A%22org.trustroots.android%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FTrustroots%2Ftrustroots%22%2C%22author%22%3A%22Trustroots%22%2C%22name%22%3A%22Trustroots%20Android%20preview%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5E0%5B.%5D1%5B.%5D%5B1-9%5D%5B0-9%5D%2A%24%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Etrustroots-android-.%2A%5C%5C%5C%5C.apk%24%5C%22%7D%22%7D). Confirm the import in Obtainium; it follows the signed APKs from GitHub prereleases. If the link does not open, add `https://github.com/Trustroots/trustroots` in Obtainium and enable prereleases.
 
