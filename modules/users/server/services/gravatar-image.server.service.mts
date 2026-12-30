@@ -25,14 +25,14 @@ async function download(hash: string) {
     `https://gravatar.com/avatar/${hash}?s=1024&d=404`,
     { redirect: 'error', signal: AbortSignal.timeout(5000) },
   );
+  if (!response.body) return;
   if (
     response.status !== 200 ||
-    !response.body ||
     !/^image\/(jpeg|png|gif|webp)(;|$)/i.test(
-      response.headers.get('content-type') ?? '',
+      String(response.headers.get('content-type')),
     )
   ) {
-    await response.body?.cancel();
+    await response.body.cancel();
     return;
   }
   const chunks: Buffer[] = [];
@@ -109,7 +109,7 @@ async function saveFirstPhoto(profile: Profile, hash: string) {
         );
     }
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true });
   }
 }
 
@@ -117,13 +117,13 @@ async function saveFirstPhoto(profile: Profile, hash: string) {
 export async function importGravatar(profile: Profile) {
   const hash = profile.emailHash;
   if (!isGravatarHash(hash)) return;
-  const key = `${profile._id}:${hash}:${profile.avatarVersion ?? ''}`;
+  const key = `${profile._id}:${hash}:${profile.avatarVersion}`;
   const active = pending.get(key);
   if (active) return active;
   if (pending.size >= 12) return;
-  const request = saveFirstPhoto(profile, hash)
-    .catch(() => undefined)
-    .finally(() => pending.delete(key));
+  const request = saveFirstPhoto(profile, hash).finally(() =>
+    pending.delete(key),
+  );
   pending.set(key, request);
   return request;
 }
@@ -141,8 +141,8 @@ export async function removeGravatarImport(
       id,
       'avatarVersion avatarSource +gravatarImport',
     ).exec());
-  const imported = current?.gravatarImport;
-  if (!current || !imported) return;
+  if (!current?.gravatarImport) return;
+  const imported = current.gravatarImport;
   const restore = current.avatarVersion === imported.version;
   if (restore && current.avatarSource !== 'none') return;
   const result = await User.updateOne(
@@ -159,7 +159,7 @@ export async function removeGravatarImport(
       },
       ...(restore && {
         $set: {
-          avatarUploaded: !!imported.previousUploaded,
+          avatarUploaded: Boolean(imported.previousUploaded),
           avatarVersion: imported.previousVersion,
         },
       }),

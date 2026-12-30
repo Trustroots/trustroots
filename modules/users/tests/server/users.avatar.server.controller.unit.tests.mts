@@ -288,6 +288,11 @@ describe('Avatar controller unit tests', () => {
     const cases: Array<[string, AvatarRequest, unknown[] | string, boolean?]> =
       [
         [
+          'uses the next available thumbnail for 36 pixel avatars',
+          { user: viewer, profile: profile(), query: { size: '36' } },
+          `${domain()}/uploads-profile/${ownerId}/avatar/64.jpg?`,
+        ],
+        [
           'rejects an invalid size',
           { user: owner, profile: profile(), query: { size: '9999' } },
           invalid(

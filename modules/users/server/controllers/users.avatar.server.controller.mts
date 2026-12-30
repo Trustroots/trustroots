@@ -129,8 +129,7 @@ const avatarUpload = (req: AvatarUploadRequest, res: AvatarResponse): void => {
           'avatarVersion avatarSource +gravatarImport',
         ).exec();
         if (currentUser?.avatarVersion === processedAvatar.version) {
-          if (currentUser.gravatarImport)
-            await removeGravatarImport(req.user._id, currentUser);
+          await removeGravatarImport(req.user._id, currentUser);
           if (
             previousVersion !== currentUser.gravatarImport?.version &&
             // Stryker disable next-line ConditionalExpression: the pattern test already rejects undefined and '' ("undefined" is not 32 hex chars); this also ignores the whole-condition mutants starting here, which the "does not remove the unsafe or current previous version" tests would kill
@@ -294,7 +293,7 @@ const getAvatar = async (
     source = req.query.source;
   }
   if (source === 'gravatar') {
-    const version = await importGravatar(req.profile);
+    const version = await importGravatar(req.profile).catch(() => undefined);
     if (version) {
       return serveAvatarUrl(
         res,
@@ -306,7 +305,7 @@ const getAvatar = async (
             updated: req.profile.updated,
           },
           size,
-        ) || defaultAvatarUrl,
+        )!,
       );
     }
   }

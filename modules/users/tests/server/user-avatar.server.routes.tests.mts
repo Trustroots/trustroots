@@ -1,5 +1,6 @@
 import { expect, vi } from 'vitest';
 import path from 'node:path';
+import processor from '../../server/services/avatar-processing.server.service.mts';
 import { existsSync, readFileSync } from 'node:fs';
 import request from 'supertest';
 import mongoose from 'mongoose';
@@ -143,6 +144,25 @@ describe('User Avatar CRUD tests', () => {
           `Found. Redirecting to http://${config.domain}/uploads-profile/${localUser}/avatar/1024.jpg?`,
         );
       });
+      it('skips import cleanup on unrelated profile edits', async () => {
+        const lookup = vi.spyOn(mongoose.model('User'), 'findById');
+        await agent
+          .put('/api/users')
+          .send({ tagline: 'Updated profile' })
+          .expect(200);
+        expect(lookup).not.toHaveBeenCalledWith(
+          expect.anything(),
+          expect.stringContaining('+gravatarImport'),
+        );
+      });
+      it('lets a member select no photo before any import', async () => {
+        const updated = await agent
+          .put('/api/users')
+          .send({ avatarSource: 'none' })
+          .expect(200);
+        expect(updated.body.avatarSource).toBe('none');
+        expect(updated.body.avatarUploaded).toBe(true);
+      });
       it('rejects Gravatar overrides once the owner switches away', async () => {
         vi.spyOn(globalThis, 'fetch').mockResolvedValue(
           new Response(
@@ -161,10 +181,12 @@ describe('User Avatar CRUD tests', () => {
           before!.get('avatarVersion'),
         );
         expect(existsSync(dir)).toBe(true);
-        await agent
+        const updated = await agent
           .put('/api/users')
-          .send({ avatarSource: 'none' })
+          .send({ avatarSource: 'none', avatarUploaded: false })
           .expect(200);
+        expect(updated.body.avatarVersion).toBeUndefined();
+        expect(updated.body.avatarUploaded).toBe(true);
         await agent
           .get(`/api/users/${gravatarUser}/avatar?source=gravatar`)
           .expect(400);
@@ -226,11 +248,13 @@ describe('User Avatar CRUD tests', () => {
           'avatar',
         );
         expect(existsSync(path.join(dir, imported))).toBe(true);
+        const remove = vi.spyOn(processor, 'removeAvatarVersion');
         await agent
           .post('/api/users-avatar')
           .set('X-Trustroots-Request', '1')
           .attach('avatar', './modules/users/tests/server/img/avatar.png')
           .expect(200);
+        expect(remove).toHaveBeenCalledExactlyOnceWith(dir, imported);
         const replacement =
           await User.findById(gravatarUser).select('+gravatarImport');
         expect(replacement?.get('gravatarImport')).toBeUndefined();
@@ -251,6 +275,11 @@ describe('User Avatar CRUD tests', () => {
         expect(response.headers.location).toBe(
           `http://${config.domain}/img/avatar-64.png`,
         );
+        vi.mocked(globalThis.fetch).mockRejectedValueOnce(new Error('offline'));
+        await agent
+          .get(`/api/users/${gravatarUser}/avatar?size=64`)
+          .expect(302)
+          .expect('Location', response.headers.location);
       });
       it('Can get local image', async () => {
         const { res } = (await agent
