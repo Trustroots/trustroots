@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -225,16 +226,21 @@ class BrowserSignInJourneyTest {
                 compose.onNodeWithText("Start sign-in again").performScrollTo().performClick()
                 waitForText("Username or email")
                 submitPassword()
-                compose.onNodeWithText("Use a registered passkey").performScrollTo().performClick()
-                try {
-                    compose.onNode(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate))
-                        .performScrollTo().assertIsDisplayed()
-                    compose.onNodeWithTag("signin-mfa-verify").assertIsNotEnabled()
-                    compose.onNodeWithText("Start sign-in again").assertIsNotEnabled()
-                } finally {
-                    releasePasskeyOptions.countDown()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    compose.onNodeWithText("Use a registered passkey").performScrollTo().performClick()
+                    try {
+                        compose.onNode(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate))
+                            .performScrollTo().assertIsDisplayed()
+                        compose.onNodeWithTag("signin-mfa-verify").assertIsNotEnabled()
+                        compose.onNodeWithText("Start sign-in again").assertIsNotEnabled()
+                    } finally {
+                        releasePasskeyOptions.countDown()
+                    }
+                    waitForNativePasskeyProvider()
+                } else {
+                    compose.onNodeWithText("Use a registered passkey").assertDoesNotExist()
+                    compose.onNodeWithTag("signin-mfa-code").performScrollTo().assertIsDisplayed()
                 }
-                waitForNativePasskeyProvider()
             }
             ActivityScenario.launch<BrowserSignInJourneyActivity>(activityIntent(fixture.baseURL)).use {
                 waitForText("Username or email")

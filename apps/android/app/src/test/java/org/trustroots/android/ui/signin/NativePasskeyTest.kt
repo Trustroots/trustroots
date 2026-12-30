@@ -24,9 +24,9 @@ class NativePasskeyTest {
 
     @Test
     fun showsPasskeysOnlyOnSupportedDevicesForAnEnrolledAccount() {
-        assertFalse(canUseNativePasskey(false, Build.VERSION_CODES.P))
-        assertFalse(canUseNativePasskey(true, Build.VERSION_CODES.O))
-        assertTrue(canUseNativePasskey(true, Build.VERSION_CODES.P))
+        assertFalse(canUseNativePasskey(false, Build.VERSION_CODES.UPSIDE_DOWN_CAKE))
+        assertFalse(canUseNativePasskey(true, Build.VERSION_CODES.TIRAMISU))
+        assertTrue(canUseNativePasskey(true, Build.VERSION_CODES.UPSIDE_DOWN_CAKE))
     }
 
     @Test
