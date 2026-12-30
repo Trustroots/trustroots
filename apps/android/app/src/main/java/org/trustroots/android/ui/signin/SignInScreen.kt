@@ -236,7 +236,7 @@ internal fun SignInScreen(
 }
 
 internal fun canUseNativePasskey(available: Boolean, sdk: Int): Boolean =
-    available && sdk >= Build.VERSION_CODES.P
+    available && sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
 internal suspend fun requestNativePasskey(
     options: String,

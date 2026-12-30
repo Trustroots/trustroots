@@ -26,6 +26,13 @@ For an API running on the development Mac, use the Android emulator host alias:
 
 Release builds are fixed to `https://www.trustroots.org`.
 
+## Passkey sign-in
+
+The app uses the system Credential Manager on Android 14 and newer for
+registered passkeys. Earlier Android versions can use an authenticator or
+recovery code for two-factor sign-in. All builds use the same credentials
+library without the Google Play Services adapter.
+
 ## Place search
 
 If the device geocoder fails or returns no matches, the app downloads a
