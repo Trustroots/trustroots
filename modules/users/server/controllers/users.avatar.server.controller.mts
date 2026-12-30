@@ -1,4 +1,8 @@
 import fs from 'fs';
+import {
+  importGravatar,
+  removeGravatarImport,
+} from '../services/gravatar-image.server.service.mts';
 import type { IncomingMessage } from 'node:http';
 import mongoose from 'mongoose';
 import log from '@trustroots/logger';
@@ -15,7 +19,6 @@ import type {
   UsersAvatarController,
 } from './users.avatar.server.contracts.mts';
 import type {
-  UserServerDocument,
   UserServerModel,
   UserServerRecord,
 } from '../models/user.server.types.mts';
@@ -123,10 +126,13 @@ const avatarUpload = (req: AvatarUploadRequest, res: AvatarResponse): void => {
       try {
         const currentUser = await User.findById(
           req.user._id,
-          'avatarVersion',
+          'avatarVersion avatarSource +gravatarImport',
         ).exec();
         if (currentUser?.avatarVersion === processedAvatar.version) {
+          if (currentUser.gravatarImport)
+            await removeGravatarImport(req.user._id, currentUser);
           if (
+            previousVersion !== currentUser.gravatarImport?.version &&
             // Stryker disable next-line ConditionalExpression: the pattern test already rejects undefined and '' ("undefined" is not 32 hex chars); this also ignores the whole-condition mutants starting here, which the "does not remove the unsafe or current previous version" tests would kill
             previousVersion &&
             avatarVersionPattern.test(previousVersion) &&
@@ -174,7 +180,13 @@ const avatarUpload = (req: AvatarUploadRequest, res: AvatarResponse): void => {
  * @returns {string} - the url
  */
 function getLocalAvatarUrl(
-  user: UserServerRecord | UserServerDocument | null | undefined,
+  user:
+    | Pick<
+        UserServerRecord,
+        '_id' | 'avatarUploaded' | 'avatarVersion' | 'updated'
+      >
+    | null
+    | undefined,
   size: number,
 ): string | undefined {
   const isValid = user && user.avatarUploaded && user._id;
@@ -183,7 +195,7 @@ function getLocalAvatarUrl(
     const timestamp = user.updated ? new Date(user.updated).getTime() : '';
 
     // 32 is the smallest and 2048 biggest file size we're generating.
-    const fileSize = Math.min(Math.max(size, 32), 2048);
+    const fileSize = size === 36 ? 64 : Math.min(Math.max(size, 32), 2048);
     const domain = `${config.https ? 'https' : 'http'}://${config.domain}`;
     // Stryker disable next-line StringLiteral: any fallback without 32 hex chars fails the pattern, as undefined ("undefined") would
     const version = avatarVersionPattern.test(user.avatarVersion || '')
@@ -193,58 +205,12 @@ function getLocalAvatarUrl(
   }
 }
 
-/**
- * Generate avatar url from Gravatar
- * @link https://en.gravatar.com/site/implement/images/
- * @param {object} user - user object
- * @param {string} user.emailHash - gravatar identifies users by their email hashes
- * @param {number} size - size of the image
- * @returns {string} - the url
- *
- * @todo fallback image is provided from trustroots.org; it should rather come from config
- */
-function getGravatarUrl(
-  user: Pick<UserServerRecord, 'emailHash'>,
-  size: number,
-): string | false | undefined {
-  const isValid = user.emailHash;
-
-  // This fallback image has to be online one and not from localhost, since Gravatar needs to see it.
-  const fallbackImage = getDefaultAvatarUrl(size, false);
-  return (
-    isValid &&
-    `https://gravatar.com/avatar/${
-      user.emailHash
-    }?s=${size}&d=${encodeURIComponent(fallbackImage)}`
-  );
-}
-
-/**
- * Generate avatar url
- * @param {object} user - user object
- * @param {integer} size - size of the image. Supported values are 2048, 1024, 512, 256, 128, 64, 36, 32, 24, 16.
- * @param {string} source - avatar source. One of ['' (user's selected source), 'none', 'gravatar', 'local']
- * @returns {string} - the url
- */
-function getAvatarUrl(
-  profile: UserServerRecord | UserServerDocument,
-  size: number,
-  source: string | undefined,
-): string {
-  return (
-    (source === 'local' && getLocalAvatarUrl(profile, size)) ||
-    (source === 'gravatar' && getGravatarUrl(profile, size)) ||
-    getDefaultAvatarUrl(size)
-  );
-}
-function getDefaultAvatarUrl(size: number, local = true): string {
+function getDefaultAvatarUrl(size: number): string {
   // Callers always pass a size; guard defensively so a missing size can never
   // produce an `avatar-undefined.png` URL.
   /* istanbul ignore next */
   const resolvedSize = size || 1024;
-  const domain = local
-    ? `${config.https ? 'https' : 'http'}://${config.domain}`
-    : 'https://trustroots.org';
+  const domain = `${config.https ? 'https' : 'http'}://${config.domain}`;
   return `${domain}/img/avatar-${resolvedSize}.png`;
 }
 
@@ -266,10 +232,10 @@ function serveAvatarUrl(res: AvatarResponse, url: string): void {
 /**
  * Return avatar file URL
  */
-const getAvatar = (
+const getAvatar = async (
   req: AuthenticatedAvatarRequest,
   res: AvatarResponse,
-): unknown => {
+): Promise<unknown> => {
   const validSizes = [2048, 1024, 512, 256, 128, 64, 36, 32, 24, 16];
   const defaultSize = 1024;
   if (req.query.size && !validSizes.includes(parseInt(req.query.size, 10))) {
@@ -327,8 +293,28 @@ const getAvatar = (
     }
     source = req.query.source;
   }
-  const avatarUrl = getAvatarUrl(req.profile, size, source);
-  serveAvatarUrl(res, avatarUrl);
+  if (source === 'gravatar') {
+    const version = await importGravatar(req.profile);
+    if (version) {
+      return serveAvatarUrl(
+        res,
+        getLocalAvatarUrl(
+          {
+            _id: req.profile._id,
+            avatarUploaded: true,
+            avatarVersion: version,
+            updated: req.profile.updated,
+          },
+          size,
+        ) || defaultAvatarUrl,
+      );
+    }
+  }
+  serveAvatarUrl(
+    res,
+    (source === 'local' && getLocalAvatarUrl(req.profile, size)) ||
+      defaultAvatarUrl,
+  );
 };
 
 /**

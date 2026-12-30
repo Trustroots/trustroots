@@ -84,6 +84,11 @@ export interface UserServerRecord {
   updated?: Date;
   created?: Date;
   avatarSource?: 'none' | 'gravatar' | 'local' | 'facebook';
+  gravatarImport?: {
+    version: string;
+    previousVersion?: string;
+    previousUploaded?: boolean;
+  };
   avatarUploaded?: boolean;
   avatarVersion?: string;
   newsletter?: boolean;

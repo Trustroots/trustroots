@@ -33,7 +33,6 @@ export function securityHeaders(
       '*.twitter.com',
       '*.gstatic.com',
       '*.googleusercontent.com', // Google CDN. Android app related.
-      'gravatar.com',
       'i0.wp.com',
       'i1.wp.com',
       'i2.wp.com',

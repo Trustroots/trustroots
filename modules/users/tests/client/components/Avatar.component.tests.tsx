@@ -129,12 +129,23 @@ describe('<Avatar />', () => {
     );
   });
 
-  it('uses gravatar with an encoded fallback image', () => {
+  it('uses the authenticated avatar endpoint without exposing a hash', () => {
     render(<Avatar user={user} source="gravatar" size={128} link={false} />);
 
     expect(screen.getByRole('presentation', { hidden: true })).toHaveAttribute(
       'src',
-      'https://gravatar.com/avatar/abc123?s=128&d=https%3A%2F%2Ftrustroots.org%2Fimg%2Favatar.png',
+      '/api/users/user-1/avatar?size=128',
+    );
+  });
+
+  it.each([
+    [35, 36],
+    [4096, 2048],
+  ])('maps Gravatar size %i to supported size %i', (size, expected) => {
+    render(<Avatar user={user} source="gravatar" size={size} link={false} />);
+    expect(screen.getByRole('presentation', { hidden: true })).toHaveAttribute(
+      'src',
+      `/api/users/user-1/avatar?size=${expected}`,
     );
   });
 

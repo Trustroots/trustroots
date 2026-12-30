@@ -29,11 +29,9 @@ test('administrators can count and inspect Gravatar members', async ({
   await page.route(
     url => url.pathname === `/api/users/${ids[50]}/avatar`,
     async route => {
-      const redirect = await route.fetch({ maxRedirects: 0 });
-      expect(redirect.status()).toBe(302);
-      expect(redirect.headers().location).toContain(
-        `https://gravatar.com/avatar/${fixtureAvatarHash}?s=32`,
-      );
+      const url = new URL(route.request().url());
+      expect(url.origin).toBe(new URL(page.url()).origin);
+      expect(url.search).toBe('?size=32');
       await route.fulfill({ path: 'public/img/avatar-32.png' });
     },
   );

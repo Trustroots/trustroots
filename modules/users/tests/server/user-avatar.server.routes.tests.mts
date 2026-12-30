@@ -1,4 +1,6 @@
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
+import path from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import config from './../../../../config/config.mts';
@@ -86,6 +88,9 @@ describe('User Avatar CRUD tests', () => {
     shadowbannedUser = users[5]._id;
   });
   afterEach(utils.clearDatabase);
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
   describe('See user avatar', () => {
     it('non-authenticated users should not be allowed to see user avatars', async () =>
       await agent.get(`/api/users/${gravatarUser}/avatar`).expect(403));
@@ -139,9 +144,23 @@ describe('User Avatar CRUD tests', () => {
         );
       });
       it('rejects Gravatar overrides once the owner switches away', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+          new Response(
+            new Uint8Array(readFileSync('public/img/avatar-32.png')),
+            { headers: { 'content-type': 'image/png' } },
+          ),
+        );
         await agent
           .get(`/api/users/${gravatarUser}/avatar?source=gravatar`)
           .expect(302);
+        const before = await mongoose.model('User').findById(gravatarUser);
+        const dir = path.resolve(
+          config.uploadDir,
+          String(gravatarUser),
+          'avatar',
+          before!.get('avatarVersion'),
+        );
+        expect(existsSync(dir)).toBe(true);
         await agent
           .put('/api/users')
           .send({ avatarSource: 'none' })
@@ -149,17 +168,88 @@ describe('User Avatar CRUD tests', () => {
         await agent
           .get(`/api/users/${gravatarUser}/avatar?source=gravatar`)
           .expect(400);
+        const stored = await mongoose
+          .model('User')
+          .findById(gravatarUser)
+          .select('+gravatarImport');
+        expect(stored?.get('gravatarImport')).toBeUndefined();
+        expect(stored?.get('avatarUploaded')).toBe(true);
+        expect(stored?.get('avatarVersion')).toBeUndefined();
+        expect(existsSync(dir)).toBe(false);
         const response = await agent
           .get(`/api/users/${gravatarUser}/avatar`)
           .expect(302);
         expect(response.headers.location).toContain('/img/avatar-1024.png');
       });
-      it('Get Gravatar image', async () => {
-        const { res } = (await agent
-          .get(`/api/users/${gravatarUser}/avatar`)
-          .expect(302)) as ResponseWithRawText;
-        expect(res.text).toBe(
-          `Found. Redirecting to https://gravatar.com/avatar/${gravatarHash}?s=1024&d=https%3A%2F%2Ftrustroots.org%2Fimg%2Favatar-1024.png`,
+      it('automatically switches to a local photo and reuses it across sizes without forwarding credentials', async () => {
+        const upstream = vi
+          .spyOn(globalThis, 'fetch')
+          .mockResolvedValue(
+            new Response(
+              new Uint8Array(readFileSync('public/img/avatar-32.png')),
+              { headers: { 'content-type': 'image/png' } },
+            ),
+          );
+        const url = `/api/users/${gravatarUser}/avatar?size=128`;
+        const first = await agent.get(url).expect(302);
+        const stored = await mongoose.model('User').findById(gravatarUser);
+        expect(stored?.get('avatarSource')).toBe('local');
+        expect(stored?.get('avatarUploaded')).toBe(true);
+        const prefix = `http://${config.domain}/uploads-profile/${gravatarUser}/avatar/${stored?.get('avatarVersion')}/`;
+        expect(first.headers.location).toContain(prefix + '128.jpg');
+        const next = await agent
+          .get(`/api/users/${gravatarUser}/avatar?size=64`)
+          .expect(302);
+        expect(next.headers.location).toContain(prefix + '64.jpg');
+        expect(upstream).toHaveBeenCalledExactlyOnceWith(
+          `https://gravatar.com/avatar/${gravatarHash}?s=1024&d=404`,
+          { redirect: 'error', signal: expect.any(AbortSignal) },
+        );
+      });
+      it('removes the imported version when a member uploads a replacement', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+          new Response(
+            new Uint8Array(readFileSync('public/img/avatar-32.png')),
+            {
+              headers: { 'content-type': 'image/png' },
+            },
+          ),
+        );
+        await agent.get(`/api/users/${gravatarUser}/avatar`).expect(302);
+        const User = mongoose.model('User');
+        const imported = (await User.findById(gravatarUser))!.get(
+          'avatarVersion',
+        );
+        const dir = path.resolve(
+          config.uploadDir,
+          String(gravatarUser),
+          'avatar',
+        );
+        expect(existsSync(path.join(dir, imported))).toBe(true);
+        await agent
+          .post('/api/users-avatar')
+          .set('X-Trustroots-Request', '1')
+          .attach('avatar', './modules/users/tests/server/img/avatar.png')
+          .expect(200);
+        const replacement =
+          await User.findById(gravatarUser).select('+gravatarImport');
+        expect(replacement?.get('gravatarImport')).toBeUndefined();
+        expect(existsSync(path.join(dir, imported))).toBe(false);
+        expect(
+          existsSync(
+            path.join(dir, replacement!.get('avatarVersion'), '128.jpg'),
+          ),
+        ).toBe(true);
+      });
+      it('redirects only to the local default on provider failure', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+          new Response(null, { status: 404 }),
+        );
+        const response = await agent
+          .get(`/api/users/${gravatarUser}/avatar?size=64`)
+          .expect(302);
+        expect(response.headers.location).toBe(
+          `http://${config.domain}/img/avatar-64.png`,
         );
       });
       it('Can get local image', async () => {

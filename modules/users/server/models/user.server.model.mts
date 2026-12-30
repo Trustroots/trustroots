@@ -450,6 +450,13 @@ const UserSchema = new Schema<
     enum: ['none', 'gravatar', 'local'],
     default: 'none',
   },
+  gravatarImport: {
+    type: new Schema(
+      { version: String, previousVersion: String, previousUploaded: Boolean },
+      { _id: false },
+    ),
+    select: false,
+  },
   avatarUploaded: {
     type: Boolean,
     default: false,
