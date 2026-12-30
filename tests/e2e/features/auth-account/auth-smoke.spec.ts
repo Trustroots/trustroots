@@ -198,6 +198,7 @@ test.describe.serial('authentication smoke', () => {
       'New members can give different hosting and staying experience answers.',
     ]);
     const member = createUser();
+    await page.setViewportSize({ width: 375, height: 667 });
     await page.goto('/signup');
     const confirmation = page.getByRole('checkbox', {
       name: 'I am 18 years old or older.',
@@ -206,8 +207,15 @@ test.describe.serial('authentication smoke', () => {
     await page.locator('#firstName').fill(member.firstName);
     await page.locator('#lastName').fill(member.lastName);
     await page.locator('#email').fill(member.email);
-    await page.locator('#username').fill(member.username);
-    await page.locator('#password').fill(member.password);
+    await page.locator('#username').fill(` ${member.username} `);
+    await page.locator('#username').blur();
+    await expect(page.locator('#username')).toHaveValue(member.username);
+    // Simulate a password manager that fills the DOM without a change event.
+    await page
+      .locator('#password')
+      .evaluate((input: HTMLInputElement, password) => {
+        input.value = password;
+      }, member.password);
     const experience = page.getByRole('group', {
       name: 'Hospitality exchange experience',
     });
@@ -229,6 +237,16 @@ test.describe.serial('authentication smoke', () => {
       page.getByRole('button', { name: 'Please fill in the form' }),
     ).toBeDisabled();
     expect(await findUserByUsername(member.username)).toBeNull();
+    const reminder = page.getByRole('link', {
+      name: 'Confirm that you are 18 or older.',
+    });
+    await expect(reminder).toBeVisible();
+    await captureSection(
+      page.locator('.signup-next'),
+      'signup-mobile-reminder',
+    );
+    await reminder.click();
+    await expect(confirmation).toBeFocused();
     await confirmation.check();
     await expect(page.getByRole('button', { name: 'Next' })).toBeEnabled();
     await confirmation.uncheck();

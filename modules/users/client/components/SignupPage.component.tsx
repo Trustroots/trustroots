@@ -195,12 +195,14 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
 
   useEffect(() => {
     if (!usernameDirty || !credentials.username) {
+      setUsernamePending(false);
       return undefined;
     }
 
     const fieldErrors = getCurrentUsernameFieldErrors(credentials.username);
 
     if (Object.keys(fieldErrors).length > 0) {
+      setUsernamePending(false);
       setUsernameAvailable(false);
       return undefined;
     }
@@ -257,22 +259,55 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
     value: credentials.username,
   });
 
-  const isStepOneValid =
-    credentials.ageConfirmed &&
-    credentials.firstName &&
-    credentials.email &&
-    credentials.password.length >= 8 &&
-    Object.keys(usernameErrors).length === 0 &&
-    !usernamePending;
+  function getIncompleteField(values: typeof credentials) {
+    if (!values.firstName.trim()) {
+      return { id: 'firstName', message: t('Enter your first name.') };
+    }
+    if (!values.email) {
+      return { id: 'email', message: t('Enter your email address.') };
+    }
+    if (
+      Object.keys(
+        values.username === credentials.username
+          ? usernameErrors
+          : getCurrentUsernameFieldErrors(values.username),
+      ).length > 0
+    ) {
+      return { id: 'username', message: t('Check your username.') };
+    }
+    if (values.password.length < 8) {
+      return {
+        id: 'password',
+        message: t('Use at least 8 characters for your password.'),
+      };
+    }
+    if (!values.ageConfirmed) {
+      return {
+        id: 'ageConfirmed',
+        message: t('Confirm that you are 18 or older.'),
+      };
+    }
+    return null;
+  }
 
-  function updateCredential(
-    field: keyof typeof credentials,
-    value: string | boolean,
-  ) {
-    setCredentials(current => ({
-      ...current,
-      [field]: value,
-    }));
+  const incompleteField = getIncompleteField(credentials);
+  const isStepOneValid = !incompleteField && !usernamePending;
+
+  // Autofill can populate multiple inputs but only emit a change for one.
+  // Read the whole first step so validation and signup use what is visible.
+  function readCredentials(form: HTMLFormElement) {
+    const data = new FormData(form);
+    const text = (name: string) => String(data.get(name) ?? '');
+    return {
+      acquisitionStory: text('acquisitionStory'),
+      ageConfirmed: data.has('ageConfirmed'),
+      email: text('email'),
+      firstName: text('firstName'),
+      lastName: text('lastName'),
+      newsletter: data.has('newsletter'),
+      password: text('password'),
+      username: text('username').trim(),
+    };
   }
 
   function handleMembershipUpdated(data: CircleMembershipUpdate) {
@@ -288,10 +323,10 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
   }
 
   const signup = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (submitted: typeof credentials) => {
       const newUser = await authApi
         .signup({
-          ...credentials,
+          ...submitted,
           hostingExperience: signupExperienceLevels.find(
             level => level === hostingExperience,
           ),
@@ -327,9 +362,18 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
         'Something went wrong while signing you up. Try again!')
       : '';
 
-  function handleSubmitSignup() {
-    if (step !== 1) return;
-    if (!credentials.ageConfirmed) {
+  function syncCredentials(event: React.SyntheticEvent<HTMLFormElement>) {
+    if (step !== 1 || isLoading) return;
+    const current = readCredentials(event.currentTarget);
+    if (isEmailTaken && current.email !== credentials.email) signup.reset();
+    setCredentials(current);
+  }
+
+  function handleSubmitSignup(form: HTMLFormElement) {
+    if (step !== 1 || isLoading) return;
+    const submitted = readCredentials(form);
+    setCredentials(submitted);
+    if (!submitted.ageConfirmed) {
       track('signup_failed', { reason: 'age_not_confirmed' });
       signup.reset();
       setErrorMessage(
@@ -338,10 +382,10 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
       return;
     }
 
-    if (!isStepOneValid || isLoading) return;
+    if (getIncompleteField(submitted) || usernamePending) return;
 
     setErrorMessage('');
-    signup.mutate();
+    signup.mutate(submitted);
   }
 
   const visibleSuggestedTribes = suggestedTribes.slice(0, suggestedTribesLimit);
@@ -356,10 +400,12 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
       <form
         className="signin form-horizontal"
         noValidate
-        autoComplete="off"
+        onChange={syncCredentials}
+        onFocusCapture={syncCredentials}
+        onBlurCapture={syncCredentials}
         onSubmit={event => {
           event.preventDefault();
-          handleSubmitSignup();
+          handleSubmitSignup(event.currentTarget);
         }}
       >
         <div className="tw:grid-row">
@@ -422,12 +468,9 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
                       required
                       id="firstName"
                       name="firstName"
+                      autoComplete="given-name"
                       fieldSize="lg"
-                      value={credentials.firstName}
                       disabled={isLoading}
-                      onChange={event =>
-                        updateCredential('firstName', event.target.value)
-                      }
                     />
                   </div>
                 </div>
@@ -443,13 +486,10 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
                       type="text"
                       id="lastName"
                       name="lastName"
+                      autoComplete="family-name"
                       aria-describedby="lastNameHelp"
                       fieldSize="lg"
-                      value={credentials.lastName}
                       disabled={isLoading}
-                      onChange={event =>
-                        updateCredential('lastName', event.target.value)
-                      }
                     />
                     <p className="help-block" id="lastNameHelp">
                       {t(
@@ -471,13 +511,9 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
                       required
                       id="email"
                       name="email"
+                      autoComplete="email"
                       fieldSize="lg"
-                      value={credentials.email}
                       disabled={isLoading}
-                      onChange={event => {
-                        if (isEmailTaken) signup.reset();
-                        updateCredential('email', event.target.value);
-                      }}
                     />
                     {isEmailTaken && (
                       <Alert intent="danger" role="alert">
@@ -506,6 +542,9 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
                       required
                       id="username"
                       name="username"
+                      autoComplete="username"
+                      autoCorrect="off"
+                      spellCheck={false}
                       autoCapitalize="off"
                       fieldSize="lg"
                       aria-invalid={Boolean(usernameErrorMessage)}
@@ -515,12 +554,12 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
                           : undefined
                       }
                       className="tw:aria-invalid:border-[#dc3545] tw:aria-invalid:shadow-[0_0_3px_white] tw:aria-invalid:focus:border-[#dc3545] tw:aria-invalid:focus:shadow-[0_0_3px_white]"
-                      value={credentials.username}
                       disabled={isLoading}
-                      onBlur={() => setUsernameDirty(true)}
-                      onChange={event =>
-                        updateCredential('username', event.target.value)
-                      }
+                      onBlur={event => {
+                        event.currentTarget.value =
+                          event.currentTarget.value.trim();
+                        setUsernameDirty(true);
+                      }}
                     />
                     {usernameErrorMessage && (
                       <p className="help-block" id="signup-username-error">
@@ -545,13 +584,10 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
                       }
                       id="password"
                       name="password"
+                      autoComplete="new-password"
                       autoCapitalize="off"
                       minLength={8}
-                      value={credentials.password}
                       disabled={isLoading}
-                      onChange={event =>
-                        updateCredential('password', event.target.value)
-                      }
                     />
                     {credentials.password &&
                       credentials.password.length < 8 && (
@@ -568,12 +604,9 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
                         type="checkbox"
                         id="ageConfirmed"
                         name="ageConfirmed"
+                        autoComplete="off"
                         required
-                        checked={credentials.ageConfirmed}
                         disabled={isLoading}
-                        onChange={event =>
-                          updateCredential('ageConfirmed', event.target.checked)
-                        }
                       />{' '}
                       {t('I am 18 years old or older.')}
                     </label>
@@ -585,11 +618,7 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
                       <input
                         type="checkbox"
                         name="newsletter"
-                        checked={credentials.newsletter}
                         disabled={isLoading}
-                        onChange={event =>
-                          updateCredential('newsletter', event.target.checked)
-                        }
                       />
                       Subscribe to community news
                     </label>
@@ -635,10 +664,6 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
                       name="acquisitionStory"
                       fieldSize="lg"
                       maxLength={500}
-                      value={credentials.acquisitionStory}
-                      onChange={event =>
-                        updateCredential('acquisitionStory', event.target.value)
-                      }
                     />
                   </div>
                 </div>
@@ -691,6 +716,19 @@ export default function SignupPage({ circles }: { circles: SignupCircles }) {
                   ))}
                 </fieldset>
                 <div className="text-center signup-next">
+                  <div aria-live="polite">
+                    {incompleteField && !usernamePending && (
+                      <a
+                        href={`#${incompleteField.id}`}
+                        onClick={event => {
+                          event.preventDefault();
+                          document.getElementById(incompleteField.id)?.focus();
+                        }}
+                      >
+                        {incompleteField.message}
+                      </a>
+                    )}
+                  </div>
                   <br />
                   <Button
                     intent="primary"
