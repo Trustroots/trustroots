@@ -44,7 +44,7 @@ export default function Foundation({ user }: { user?: PageUser | null }) {
                   </a>
                 </li>
                 <li>
-                  <a href="https://ideas.trustroots.org/wordpress/wp-content/uploads/2015/03/Trustroots-Articles-2015.pdf">
+                  <a href="https://ideas.trustroots.org/wp-content/uploads/2015/03/Trustroots-Articles-2015.pdf">
                     {t('Foundation’s Articles')}
                   </a>{' '}
                   <small className="text-muted">(pdf)</small>
