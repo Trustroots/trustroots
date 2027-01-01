@@ -95,7 +95,7 @@ docker exec "$web" curl --fail --silent --max-time 3 \
 # available in the runtime image.
 docker run --rm --entrypoint node "$image" -e '
   const assert = require("assert");
-  for (const dependency of ["jest", "webpack", "nodemon"]) {
+  for (const dependency of ["vitest", "oxlint", "oxfmt"]) {
     assert.throws(
       () => require.resolve(dependency),
       error => error.code === "MODULE_NOT_FOUND",
