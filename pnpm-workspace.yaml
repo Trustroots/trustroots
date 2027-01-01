@@ -6,7 +6,7 @@ catalog:
   qs: '6.17.2'
 
 overrides:
-  'ws@>=8 <8.23.0': '8.23.0'
+  'ws@>=8 <8.23.4': '8.23.4'
   '@actions/http-client@2>undici': '6.29.1'
   'follow-redirects': '1.16.2'
   'glob@>=9 <15.0.14': '15.0.14'
@@ -15,7 +15,7 @@ overrides:
   'minimatch@>=9': '11.0.31'
   'browserslist': '4.28.7'
   'baseline-browser-mapping': '2.11.0'
-  'js-yaml@<5': '4.3.2'
+  'js-yaml@<5': '4.3.3'
   'brace-expansion@1': '1.1.21'
   'brace-expansion@2': '2.1.7'
   'brace-expansion@5': '5.1.6'
