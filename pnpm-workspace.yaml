@@ -27,6 +27,22 @@ overrides:
   'domutils@<4.1.2': '4.1.2'
   # Our Less styles don't use image-size(), image-width() or image-height().
   'less@4>probe-image-size': '-'
+  # Storybook previews our emails. Omit dependencies used only by the React
+  # Email CLI. Recheck the renderer imports before updating this version.
+  'react-email@6.11.23>@babel/parser': '-'
+  'react-email@6.11.23>@babel/traverse': '-'
+  'react-email@6.11.23>chokidar': '-'
+  'react-email@6.11.23>commander': '-'
+  'react-email@6.11.23>conf': '-'
+  'react-email@6.11.23>esbuild': '-'
+  'react-email@6.11.23>jiti': '-'
+  'react-email@6.11.23>log-symbols': '-'
+  'react-email@6.11.23>mime-types': '-'
+  'react-email@6.11.23>nypm': '-'
+  'react-email@6.11.23>picospinner': '-'
+  'react-email@6.11.23>prompts': '-'
+  'react-email@6.11.23>socket.io': '-'
+  'react-email@6.11.23>tsconfig-paths': '-'
 
 patchedDependencies:
   'i18next-cli@1.88.0': patches/i18next-cli@1.88.0.patch
