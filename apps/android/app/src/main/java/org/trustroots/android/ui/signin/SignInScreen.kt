@@ -52,6 +52,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.trustroots.android.R
+import org.trustroots.android.ServerUrls
 import org.trustroots.android.ui.common.resolveFailureMessage
 import org.trustroots.android.analytics.UsageAnalytics
 import org.trustroots.android.api.MemberSession
@@ -64,6 +65,9 @@ import org.trustroots.shared.ui.icons.TrustrootsLogo
 internal fun SignInScreen(
     analytics: UsageAnalytics,
     viewModel: SignInViewModel,
+    servers: ServerUrls,
+    defaultApi: String,
+    onSaveServers: (ServerUrls) -> Unit,
     browserSignInLinks: BrowserSignInLinks,
     onOpenBrowserSignIn: (String) -> Boolean,
     onSignedIn: (MemberSession) -> Unit,
@@ -156,6 +160,7 @@ internal fun SignInScreen(
                 ) { Text(stringResource(R.string.screen_sign_in_start_over)) }
                 if (state.isLoading) CircularProgressIndicator(modifier = Modifier.size(20.dp))
             } else {
+                ServerSettings(servers, defaultApi, state.canAuthenticate, onSaveServers)
                 TextField(
                     value = state.username,
                     onValueChange = { viewModel.onEvent(SignInEvent.UsernameChanged(it)) },

@@ -73,6 +73,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.trustroots.android.R
+import org.trustroots.android.ServerUrls
 import org.trustroots.android.api.MapOffer
 import org.trustroots.android.api.MemberSession
 import org.trustroots.android.api.MobileApiClient
@@ -163,7 +164,7 @@ internal fun HostMapScreen(
     val closeLabel = stringResource(R.string.screen_close)
     val notesUnavailable = stringResource(R.string.screen_nostroots_notes_unavailable)
     val searchingArea = stringResource(R.string.screen_searching_area)
-    val tiles = remember { hostMapTiles(org.trustroots.android.BuildConfig.MAPBOX_PUBLIC_TOKEN) }
+    val tiles = remember { hostMapTiles(org.trustroots.android.BuildConfig.MAPBOX_PUBLIC_TOKEN, ServerUrls.load(context).tiles) }
     val attribution = stringResource(tiles.attribution)
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current

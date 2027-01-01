@@ -24,6 +24,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import kotlinx.serialization.Serializable
 import org.trustroots.android.R
+import org.trustroots.android.ServerUrls
 import org.trustroots.android.analytics.UsageAnalytics
 import org.trustroots.android.analytics.UsageScreen
 import org.trustroots.android.api.MemberSession
@@ -54,6 +55,9 @@ internal fun SignInNavigation(
     apiBaseUrl: String,
     initialMessage: org.trustroots.android.ui.common.UiFailure?,
     sessionStore: SecureMobileSessionStore,
+    servers: ServerUrls,
+    defaultApi: String,
+    onSaveServers: (ServerUrls) -> Unit,
     browserSignInLinks: BrowserSignInLinks,
     onOpenBrowserSignIn: (String) -> Boolean,
     onSignedIn: (MemberSession) -> Unit,
@@ -90,6 +94,9 @@ internal fun SignInNavigation(
                     SignInScreen(
                         analytics = analytics,
                         viewModel = viewModel,
+                        servers = servers,
+                        defaultApi = defaultApi,
+                        onSaveServers = onSaveServers,
                         browserSignInLinks = browserSignInLinks,
                         onOpenBrowserSignIn = onOpenBrowserSignIn,
                         onSignedIn = onSignedIn,
@@ -112,12 +119,12 @@ internal fun SignInNavigation(
                     val route = when (visit.purpose) {
                         SignInBrowserPurpose.Rules -> BrowserRoute(
                             title = stringResource(R.string.screen_menu_link_rules),
-                            url = "https://www.trustroots.org/rules",
+                            url = "${servers.website}/rules",
                             backClosesRoute = true,
                         )
                         SignInBrowserPurpose.ForgotPassword -> BrowserRoute(
                             title = stringResource(R.string.screen_reset_password),
-                            url = "https://www.trustroots.org/password/forgot",
+                            url = "${servers.website}/password/forgot",
                         )
                     }
                     Box(Modifier.fillMaxSize().safeDrawingPadding()) {

@@ -1,6 +1,7 @@
 package org.trustroots.android.ui.menu
 
 import android.content.Context
+import org.trustroots.android.ServerUrls
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -255,7 +256,7 @@ internal fun browserRouteFor(
         )
         MenuBrowserDestination.ResetPassword -> BrowserRoute(
             title = context.getString(org.trustroots.android.R.string.screen_reset_password),
-            url = "https://www.trustroots.org/password/forgot",
+            url = "${ServerUrls.load(context).website}/password/forgot",
         )
         MenuBrowserDestination.SupportLink -> {
             val link = SharedNavigationLinks.INFO_AND_SUPPORT.firstOrNull { it.id == route.supportLinkID }

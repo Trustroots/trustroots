@@ -51,6 +51,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.serialization.Serializable
+import org.trustroots.android.ServerUrls
 import org.trustroots.android.BuildConfig
 import org.trustroots.android.R
 import org.trustroots.android.analytics.AndroidUsageAnalytics
@@ -101,6 +102,8 @@ internal fun TrustrootsApp(
     browserContent: @Composable (BrowserRoute, () -> Unit, PaddingValues) -> Unit = DefaultBrowserContent,
 ) {
     val context = LocalContext.current
+    var servers by remember(apiBaseUrl) { mutableStateOf(ServerUrls.load(context)) }
+    val backend = servers.apiOrigin(apiBaseUrl)
     val analytics = remember { AndroidUsageAnalytics.get(context) }
     val activity = remember(context) {
         context.requireActivity(ComponentActivity::class.java, "TrustrootsApp must run in a ComponentActivity.")
@@ -112,8 +115,8 @@ internal fun TrustrootsApp(
         ViewModelProvider(activity).get(SignInDestinationStoreHolder::class.java)
     }
     val signInGraphGeneration by signInStoreHolder.graphGeneration.collectAsState()
-    DisposableEffect(signInStoreHolder, apiBaseUrl) {
-        signInStoreHolder.activateBackend(apiBaseUrl)
+    DisposableEffect(signInStoreHolder, backend) {
+        signInStoreHolder.activateBackend(backend)
         onDispose { }
     }
     val shellGraphStore = remember(activity) {
@@ -127,25 +130,26 @@ internal fun TrustrootsApp(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val sessionStore = remember { SecureMobileSessionStore(context.applicationContext) }
+    val sessionStore = remember(servers.api) { SecureMobileSessionStore(context.applicationContext) }
     val responseCache = remember { SecureResponseCache(context.applicationContext) }
     val sessionViewModel = rememberEntryViewModel(
         activity,
         AppSessionViewModel::class.java,
         AppSessionViewModel.Factory(
-            AndroidAppSessionOperations(sessionStore, responseCache, signInStoreHolder, shellGraphStore, apiBaseUrl),
-            initialBackendURL = apiBaseUrl,
+            AndroidAppSessionOperations(sessionStore, responseCache, signInStoreHolder, shellGraphStore, backend),
+            initialBackendURL = backend,
         ),
+        key = servers.api.ifEmpty { null },
     )
-    DisposableEffect(sessionViewModel, apiBaseUrl) {
-        sessionViewModel.onEvent(AppSessionEvent.BackendChanged(apiBaseUrl))
+    DisposableEffect(sessionViewModel, backend) {
+        sessionViewModel.onEvent(AppSessionEvent.BackendChanged(backend))
         onDispose { }
     }
     val sessionState by sessionViewModel.state.collectAsState()
-    var onboardingUsername by rememberSaveable(apiBaseUrl) { mutableStateOf<String?>(null) }
+    var onboardingUsername by rememberSaveable(backend) { mutableStateOf<String?>(null) }
     val sharedHome = isSharedHomeRequested(activity)
     val defaultDestination = if (sharedHome) Destination.Home else Destination.Circles
-    var initialMemberDestination by rememberSaveable(apiBaseUrl, sharedHome) { mutableStateOf(defaultDestination) }
+    var initialMemberDestination by rememberSaveable(backend, sharedHome) { mutableStateOf(defaultDestination) }
     val session = sessionState.session
     val starting = sessionState.isStarting
     val shellGraphOwner = remember(shellGraphStore, starting, session?.let { it.member.username }) {
@@ -159,15 +163,26 @@ internal fun TrustrootsApp(
         shellGraphStore
     }
     StartupTransition(starting) {
-        if (showSharedMemberPilot(activity, apiBaseUrl, sessionStore, responseCache, sessionViewModel, sessionState)) {
+        if (showSharedMemberPilot(activity, backend, sessionStore, responseCache, sessionViewModel, sessionState)) {
             return@StartupTransition
         }
         if (session == null) {
-            key(signInGraphGeneration, apiBaseUrl.trim().trimEnd('/')) {
+            key(signInGraphGeneration, backend.trim().trimEnd('/')) {
                 SignInNavigation(
                     analytics = analytics,
                     storeHolder = signInStoreHolder,
-                    apiBaseUrl = apiBaseUrl,
+                    servers = servers,
+                    defaultApi = apiBaseUrl,
+                    onSaveServers = { updated ->
+                        if (updated.api != servers.api) {
+                            sessionStore.clear()
+                            MessageAlerts.clearDestination()
+                            signInStoreHolder.activateBackend(updated.apiOrigin(apiBaseUrl))
+                        }
+                        updated.save(context)
+                        servers = updated
+                    },
+                    apiBaseUrl = backend,
                     initialMessage = sessionState.signedOutMessage,
                     sessionStore = sessionStore,
                     browserSignInLinks = signInLinks,
@@ -176,20 +191,20 @@ internal fun TrustrootsApp(
                     onSignedUp = {
                         initialMemberDestination = defaultDestination
                         onboardingUsername = it.member.username
-                        sessionViewModel.onEvent(AppSessionEvent.SignedIn(it, apiBaseUrl))
+                        sessionViewModel.onEvent(AppSessionEvent.SignedIn(it, backend))
                     },
                     onSignedIn = {
                         initialMemberDestination = if (sharedHome) Destination.Home else Destination.Messages
                         onboardingUsername = null
-                        sessionViewModel.onEvent(AppSessionEvent.SignedIn(it, apiBaseUrl))
+                        sessionViewModel.onEvent(AppSessionEvent.SignedIn(it, backend))
                     },
                 )
             }
         } else {
-            val nostrSession = remember(session.member.username, session.sessionId, apiBaseUrl, sessionViewModel) {
-                val scope = nostrAccountScope(secureApiBaseURL(apiBaseUrl), session.member.username)
+            val nostrSession = remember(session.member.username, session.sessionId, backend, sessionViewModel) {
+                val scope = nostrAccountScope(secureApiBaseURL(backend), session.member.username)
                 BrowserNostrSession(AndroidNostrKeys(context.applicationContext, scope)) {
-                    sessionViewModel.canSignFor(session, apiBaseUrl)
+                    sessionViewModel.canSignFor(session, backend)
                 }
             }
             CompositionLocalProvider(
@@ -198,7 +213,7 @@ internal fun TrustrootsApp(
             ) {
               key(session.member.username) {
                 val activeSession = session
-                val activeSessionSource = AppSessionSource.from(activeSession, apiBaseUrl)
+                val activeSessionSource = AppSessionSource.from(activeSession, backend)
                 val rootBackStack = rememberNavBackStack(MemberShellVisit(activeSession.member.username))
                 val rootDecorators: List<NavEntryDecorator<NavKey>> = listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
@@ -210,8 +225,8 @@ internal fun TrustrootsApp(
                     entryProvider = entryProvider {
                         entry<MemberShellVisit> {
                             if (onboardingUsername == activeSession.member.username) {
-                                val api = remember(apiBaseUrl, activeSession.member.username) {
-                                    MobileApiClient(apiBaseUrl, responseCache, activeSession.member.username, sessionStore)
+                                val api = remember(backend, activeSession.member.username) {
+                                    MobileApiClient(backend, responseCache, activeSession.member.username, sessionStore)
                                 }
                                 SignUpOnboarding(
                                     api = api,
@@ -236,7 +251,7 @@ internal fun TrustrootsApp(
                                     session = activeSession,
                                     sessionStore = sessionStore,
                                     responseCache = responseCache,
-                                    apiBaseUrl = apiBaseUrl,
+                                    apiBaseUrl = backend,
                                     reconcileAlerts = reconcileAlerts,
                                     browserContent = browserContent,
                                     onMemberUpdated = { member ->

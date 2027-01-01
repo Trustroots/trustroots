@@ -12,11 +12,11 @@ import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.trustroots.android.BuildConfig
+import org.trustroots.android.ServerUrls
 
 /** A public, versioned download with no session headers or search terms. Called on Dispatchers.IO. */
 internal class OfflineCities(
-    private val baseUrl: String = BuildConfig.API_BASE_URL,
+    private val baseUrl: String? = null,
     private val checksum: String = "4aa9fab996b3da68cb8f442224f2d9eb2cfdec2731f762535bdc5561a32f6b33",
 ) {
     private val filename = "cities-20261228.tsv.gz"
@@ -29,8 +29,9 @@ internal class OfflineCities(
     private fun verified(bytes: ByteArray): Boolean =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) } == checksum
 
-    private fun download(): ByteArray {
-        val request = Request.Builder().url("${baseUrl.trimEnd('/')}/places/$filename").build()
+    private fun download(context: Context): ByteArray {
+        val origin = baseUrl ?: ServerUrls.load(context).apiOrigin()
+        val request = Request.Builder().url("${origin.trimEnd('/')}/places/$filename").build()
         return client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("City index unavailable")
             val source = response.body.source()
@@ -46,7 +47,7 @@ internal class OfflineCities(
         val file = AtomicFile(File(context.noBackupFilesDir, filename))
         val cached = try { file.readFully().takeIf(::verified) } catch (_: IOException) { null }
         val bytes = cached ?: try {
-            download()
+            download(context)
         } catch (_: IOException) {
             // Avoid retrying on every keystroke during an outage.
             retryAfter = SystemClock.elapsedRealtime() + 30_000

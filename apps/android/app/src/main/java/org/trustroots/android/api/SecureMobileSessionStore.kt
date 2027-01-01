@@ -17,12 +17,15 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
+import org.trustroots.android.ServerUrls
 
 internal fun MemberSession?.renewedAccessTokenFor(session: MemberSession): String? =
     this?.takeIf { it.sessionId == session.sessionId }?.accessToken
 
 class SecureMobileSessionStore(context: Context) {
-    private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val preferences = context.getSharedPreferences(
+        ServerUrls.load(context).preferenceName(PREFERENCES_NAME), Context.MODE_PRIVATE,
+    )
     internal val renewedSession = latestRenewal.asStateFlow()
 
     fun save(session: MemberSession) = synchronized(storageLock) {

@@ -6,6 +6,8 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -33,6 +35,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.trustroots.android.ServerUrls
 import org.trustroots.android.api.SecureMobileSessionStore
 import org.trustroots.android.notifications.MessageAlerts
 import org.trustroots.android.notifications.MessageDestination
@@ -84,6 +87,46 @@ class SignInSessionJourneyTest {
         restorePreferences(alertPreferences, previousAlertPreferences)
         MessageAlerts.destination.value = previousDestination
         MessageAlerts.status.value = previousStatus
+    }
+
+    @Test fun serverSettingsValidateSaveAndResetBeforeSignIn() {
+        val previous = ServerUrls.load(context)
+        try {
+            ServerUrls().save(context)
+            compose.setContent { TrustrootsTheme { TrustrootsApp() } }
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("Username or email").fetchSemanticsNodes().isNotEmpty()
+            }
+            fun openSettings() = compose.onNodeWithTag("server-settings").performScrollTo().performClick()
+            openSettings()
+            compose.onNodeWithText("Cancel").performClick()
+            assertEquals(ServerUrls(), ServerUrls.load(context))
+            compose.onNodeWithText("Username or email").performScrollTo().performTextInput("fictional-member")
+            openSettings()
+            compose.onNodeWithTag("server-api").performTextReplacement("http://insecure.example")
+            compose.onNodeWithText("Save servers").assertIsNotEnabled()
+            compose.onNodeWithTag("server-api").performTextReplacement("https://host.example/")
+            compose.onNodeWithTag("server-tiles").performTextReplacement("https://tiles.example/?token=bad")
+            compose.onNodeWithText("Save servers").assertIsNotEnabled()
+            compose.onNodeWithTag("server-tiles").performTextReplacement("https://tiles.example/base")
+            compose.onNodeWithText("Save servers").performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText("Server: https://host.example").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("fictional-member").assertDoesNotExist()
+            assertEquals(ServerUrls("https://host.example", "https://tiles.example/base/"), ServerUrls.load(context))
+            openSettings()
+            compose.onNodeWithTag("server-tiles").performTextReplacement("https://mirror.example")
+            compose.onNodeWithText("Save servers").performClick()
+            assertEquals("https://mirror.example/", ServerUrls.load(context).tiles)
+            openSettings()
+            compose.onNodeWithText("Restore defaults").performScrollTo().performClick()
+            compose.onNodeWithText("Save servers").performClick()
+            compose.waitForIdle()
+            assertEquals(ServerUrls(), ServerUrls.load(context))
+        } finally {
+            previous.save(context)
+        }
     }
 
     @Test fun rejectedCredentialsCanBeCorrectedAndCreateAnEncryptedSession() {

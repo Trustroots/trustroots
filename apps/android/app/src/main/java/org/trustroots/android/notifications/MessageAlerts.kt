@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import org.trustroots.android.BuildConfig
+import org.trustroots.android.ServerUrls
 import org.trustroots.android.MainActivity
 import org.trustroots.android.R
 import org.trustroots.android.api.MemberSession
@@ -86,7 +86,7 @@ object MessageAlerts {
     private const val PREFS = "message-alerts"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private fun preferences(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun preferences(context: Context) = context.getSharedPreferences(ServerUrls.load(context).preferenceName(PREFS), Context.MODE_PRIVATE)
 
     fun isEnabled(context: Context, account: String): Boolean =
         preferences(context).getString("account", null) == account &&
@@ -124,7 +124,7 @@ object MessageAlerts {
             activity = activity,
             session = session,
             onResult = { result -> onResult(activity.getString(result.resourceId, *result.formatArgs.toTypedArray())) },
-            apiBaseUrl = BuildConfig.API_BASE_URL,
+            apiBaseUrl = ServerUrls.load(activity).apiOrigin(),
             hasDistributors = { UnifiedPush.getDistributors(activity).isNotEmpty() },
             chooseDistributor = { onSelected -> UnifiedPush.tryUseCurrentOrDefaultDistributor(activity, onSelected) },
             registerDistributor = { key ->
@@ -142,7 +142,7 @@ object MessageAlerts {
             activity = activity,
             session = session,
             onResult = onResult,
-            apiBaseUrl = BuildConfig.API_BASE_URL,
+            apiBaseUrl = ServerUrls.load(activity).apiOrigin(),
             hasDistributors = { UnifiedPush.getDistributors(activity).isNotEmpty() },
             chooseDistributor = { onSelected -> UnifiedPush.tryUseCurrentOrDefaultDistributor(activity, onSelected) },
             registerDistributor = { key ->
@@ -226,7 +226,7 @@ object MessageAlerts {
         reconcile(
             context = context,
             session = session,
-            apiBaseUrl = BuildConfig.API_BASE_URL,
+            apiBaseUrl = ServerUrls.load(context).apiOrigin(),
             hasSavedDistributor = { UnifiedPush.getSavedDistributor(context) != null },
             registerDistributor = { key ->
                 UnifiedPush.register(
@@ -260,7 +260,7 @@ object MessageAlerts {
     }
 
     suspend fun disable(context: Context, session: MemberSession) {
-        disable(context, session, BuildConfig.API_BASE_URL) { UnifiedPush.unregister(context) }
+        disable(context, session, ServerUrls.load(context).apiOrigin()) { UnifiedPush.unregister(context) }
     }
 
     internal suspend fun disable(
@@ -281,7 +281,8 @@ object MessageAlerts {
     }
 
     fun onEndpoint(context: Context, newEndpoint: PushEndpoint) {
-        onEndpoint(context, newEndpoint, BuildConfig.API_BASE_URL) { SecureMobileSessionStore(context).load() }
+        val store = SecureMobileSessionStore(context)
+        onEndpoint(context, newEndpoint, ServerUrls.load(context).apiOrigin()) { store.load() }
     }
 
     internal fun onEndpoint(
@@ -329,10 +330,11 @@ object MessageAlerts {
     }
 
     fun onDistributorUnregistered(context: Context) {
+        val store = SecureMobileSessionStore(context)
         onDistributorUnregistered(
             context = context,
-            apiBaseUrl = BuildConfig.API_BASE_URL,
-            loadSession = { SecureMobileSessionStore(context).load() },
+            apiBaseUrl = ServerUrls.load(context).apiOrigin(),
+            loadSession = { store.load() },
         )
     }
 

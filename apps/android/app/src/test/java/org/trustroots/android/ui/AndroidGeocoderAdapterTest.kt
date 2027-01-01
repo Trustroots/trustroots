@@ -7,6 +7,7 @@ import java.io.File
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okio.Buffer
+import org.trustroots.android.ServerUrls
 import org.trustroots.android.ui.hostmap.OfflineCities
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -31,7 +32,8 @@ class AndroidGeocoderAdapterTest {
         MockWebServer().use { server ->
             server.enqueue(MockResponse.Builder().body(Buffer().write(bytes)).build())
             server.start()
-            val index = OfflineCities(server.url("/").toString())
+            ServerUrls(api = server.url("/").toString()).save(context)
+            val index = OfflineCities()
             val places = lookupAndroidPlaces(context, "lisbon", 1, index)
             assertEquals("Lisbon, Portugal", places.single().getAddressLine(0))
             assertEquals(38.72, places.single().latitude, 0.1)
