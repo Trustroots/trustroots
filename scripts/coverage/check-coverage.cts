@@ -2,6 +2,8 @@
 
 const fs = require('fs') as typeof import('node:fs');
 const path = require('path') as typeof import('node:path');
+const { readJson } =
+  require('./report-helpers.mts') as typeof import('./report-helpers.mts');
 
 type Suite = 'client' | 'server';
 type Metric = 'statements' | 'branches' | 'functions' | 'lines';
@@ -34,10 +36,6 @@ if (scope && !isSuite(scope)) {
 }
 const suiteNames: Suite[] =
   scope && isSuite(scope) ? [scope] : ['client', 'server'];
-
-function readJson<T>(filePath: string): T {
-  return JSON.parse(fs.readFileSync(filePath, 'utf8')) as T;
-}
 
 function readCoverageSummary(suite: Suite): CoverageValues | null {
   const summaryPath = suites[suite];

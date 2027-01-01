@@ -1,5 +1,9 @@
-const fs = require('fs') as typeof import('node:fs');
 const path = require('path') as typeof import('node:path');
+const {
+  readJson,
+  escapeHtml,
+  formatDuration: formatElapsed,
+} = require('./report-helpers.mts') as typeof import('./report-helpers.mts');
 
 interface WorkflowStep {
   number: number;
@@ -37,19 +41,10 @@ export interface CiTimings {
 function readTimings(root: string): CiTimings | null {
   const file = path.join(root, 'coverage/ci-timings.json');
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8')) as CiTimings;
+    return readJson<CiTimings>(file);
   } catch {
     return null;
   }
-}
-
-function escapeHtml(value: string | null | undefined): string {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
 
 function duration(
@@ -62,10 +57,7 @@ function duration(
 }
 
 function formatDuration(ms: number | null): string {
-  if (ms === null) return 'n/a';
-  const seconds = Math.round(ms / 1000);
-  if (seconds < 60) return `${seconds}s`;
-  return `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s`;
+  return ms === null ? 'n/a' : formatElapsed(ms);
 }
 
 function pace(
