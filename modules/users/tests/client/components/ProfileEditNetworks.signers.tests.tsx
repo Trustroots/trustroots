@@ -33,11 +33,6 @@ vi.mock('@/modules/users/client/services/nostr-signers.client', () => ({
     }
   }),
 }));
-vi.mock('qrcode', () => ({
-  default: {
-    toDataURL: vi.fn().mockResolvedValue('data:image/png;base64,fixture'),
-  },
-}));
 vi.mock('nostr-tools', async () => ({
   ...(await vi.importActual<typeof import('nostr-tools')>('nostr-tools')),
   nip19: {

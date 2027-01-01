@@ -21,6 +21,7 @@ import {
   withConnectedNostr,
   type NostrEventSigner,
 } from '../services/nostr-proof.client';
+import { renderPairingQr } from '../services/nostr-pairing-qr.client';
 import { publishNostrProfile } from '../services/nostr-profile.client';
 import {
   clearAndroidRequest,
@@ -197,9 +198,7 @@ export default function ProfileEditNetworks({ user }: { user: UserProfile }) {
             const { uri, secretKey } = buildNostrConnectUri([
               DEFAULT_NOSTR_RELAY,
             ]);
-            const qr = await (
-              await import('qrcode')
-            ).default.toDataURL(uri, { width: 240 });
+            const qr = await renderPairingQr(uri);
             pairingSignal.throwIfAborted();
             setPairing({ uri, qr });
             signer = await connectNostrConnectSigner(

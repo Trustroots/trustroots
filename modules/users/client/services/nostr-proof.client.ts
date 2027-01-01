@@ -5,6 +5,7 @@ import {
   SimplePool,
   type EventTemplate,
 } from 'nostr-tools';
+import { renderPairingQr } from './nostr-pairing-qr.client';
 
 export class NostrSigningError extends Error {}
 
@@ -221,8 +222,8 @@ export async function withConnectedNostr<T>(
           signEvent: event => extension.signEvent({ ...event }),
         };
       } else {
-        const [{ BunkerSigner, createNostrConnectURI }, { default: QRCode }] =
-          await Promise.all([import('nostr-tools/nip46'), import('qrcode')]);
+        const { BunkerSigner, createNostrConnectURI } =
+          await import('nostr-tools/nip46');
         checkActive();
         const key = generateSecretKey();
         const uri = createNostrConnectURI({
@@ -233,7 +234,7 @@ export async function withConnectedNostr<T>(
           name: 'Trustroots',
           url: window.location.origin,
         });
-        const qr = await QRCode.toDataURL(uri, { width: 240 });
+        const qr = await renderPairingQr(uri);
         checkActive();
         const pool = new SimplePool({ enableReconnect: false });
         setCleanup(async () => pool.destroy());

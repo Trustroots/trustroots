@@ -27,12 +27,6 @@ vi.mock('@/modules/users/client/services/nostr-signers.client', () => ({
   NOSTR_SIGNER_TIMEOUT_MS: 120_000,
   parseNip55Result: vi.fn(),
 }));
-vi.mock('qrcode', () => ({
-  __esModule: true,
-  default: {
-    toDataURL: vi.fn().mockResolvedValue('data:image/png;base64,fake'),
-  },
-}));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -177,9 +171,14 @@ describe('ProfileEditNetworks signer lifecycle', () => {
       screen.getByRole('button', { name: 'Show Nostr Connect QR' }),
     );
 
-    expect(
-      await screen.findByAltText('Remote signer connection QR code'),
-    ).toBeVisible();
+    const qr = await screen.findByAltText('Remote signer connection QR code');
+    expect(qr).toBeVisible();
+    expect(qr).toHaveAttribute('width', '240');
+    expect(qr).toHaveAttribute('height', '240');
+    expect(qr).toHaveAttribute(
+      'src',
+      expect.stringMatching(/^data:image\/svg\+xml;base64,/),
+    );
     expect(screen.getByLabelText('Nostr Connect URI')).toHaveValue(
       'nostrconnect://fixture?relay=wss://relay.example.com&secret=fixture',
     );
