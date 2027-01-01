@@ -17,6 +17,7 @@ import org.junit.runner.RunWith
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import org.trustroots.android.ServerUrls
 import org.trustroots.android.ui.LocalTransportFixture
 import org.trustroots.android.ui.MemberShellViewModelStoreOwner
 import org.trustroots.android.ui.session.AndroidAppSessionOperations
@@ -70,6 +71,26 @@ class SecureMobileSessionStoreTest {
             it.contains(session.cookieHeader) || it.contains(session.member.username) ||
                 it.contains(session.member.displayName)
         })
+    }
+
+    @Test
+    fun otherServersCannotRestoreTheOriginalSessionOrPendingBrowserLogin() {
+        val original = ServerUrls.load(context)
+        val session = MemberSession("", MobileMember("quiet-fox", "Quiet Fox"), "example-access", "example-refresh")
+        val attempt = BrowserSignInAttempt.create("https://host.example")
+        store.save(session)
+        store.saveBrowserSignIn(attempt)
+        try {
+            ServerUrls(api = "https://other.example").save(context)
+            val other = SecureMobileSessionStore(context)
+            assertNull(other.load())
+            assertNull(other.takeBrowserSignIn(attempt.backendURL, attempt.state))
+            other.clear()
+        } finally {
+            original.save(context)
+        }
+        assertEquals(session, SecureMobileSessionStore(context).load())
+        assertEquals(attempt.state, store.takeBrowserSignIn(attempt.backendURL, attempt.state)?.state)
     }
 
     @Test

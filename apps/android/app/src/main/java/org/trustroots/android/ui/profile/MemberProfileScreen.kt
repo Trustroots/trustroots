@@ -63,6 +63,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import org.trustroots.android.R
+import org.trustroots.android.ServerUrls
 import org.trustroots.android.api.MemberProfile
 import org.trustroots.android.api.MemberSession
 import org.trustroots.android.api.MobileApiClient
@@ -228,7 +229,7 @@ internal fun MemberProfileScreen(
                 val browserRoute = when (route.destination) {
                     ProfileBrowserDestination.ContactRequest -> BrowserRoute(
                         title = stringResource(R.string.profile_add_contact),
-                        url = "https://www.trustroots.org/contact-add/${route.memberID}",
+                        url = "${ServerUrls.load(LocalContext.current).website}/contact-add/${route.memberID}",
                         sessionCookie = session.cookieHeader,
                     )
                 }

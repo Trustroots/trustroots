@@ -36,7 +36,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import org.trustroots.android.BuildConfig
+import org.trustroots.android.ServerUrls
+import androidx.compose.ui.platform.LocalContext
 import org.trustroots.android.R
 import org.trustroots.android.api.MemberSession
 import org.trustroots.android.ui.common.PinnedTopAppBar
@@ -72,7 +73,7 @@ internal fun MenuScreen(
     val account = stringResource(R.string.screen_account)
     val brandName = stringResource(R.string.screen_brand_name)
     val communityTagline = stringResource(R.string.screen_travellers_community)
-    val apiLabel = stringResource(R.string.screen_api_url, BuildConfig.API_BASE_URL)
+    val apiLabel = stringResource(R.string.screen_api_url, ServerUrls.load(LocalContext.current).apiOrigin())
     val buildLabel = stringResource(R.string.screen_build_date, buildDate)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val menuLinkModifier = Modifier.padding(contentPadding.horizontalInset())

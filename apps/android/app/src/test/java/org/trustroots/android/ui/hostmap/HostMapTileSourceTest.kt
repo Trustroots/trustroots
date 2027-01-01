@@ -36,6 +36,17 @@ class HostMapTileSourceTest {
         )
     }
 
+    @Test fun customMirrorHasItsOwnCacheAndNeverReceivesTheMapboxToken() {
+        val tiles = hostMapTiles("pk.fictional-map-token", "https://tiles.example/base/")
+        assertEquals(R.string.screen_openstreetmap_attribution, tiles.attribution)
+        assertEquals(
+            "https://tiles.example/base/7/41/63.png",
+            tiles.source.getTileURLString(MapTileIndex.getTileIndex(7, 41, 63)),
+        )
+        org.junit.Assert.assertNotEquals(hostMapTiles("").source.name(), tiles.source.name())
+        org.junit.Assert.assertNotEquals(hostMapTiles("", "https://other.example/").source.name(), tiles.source.name())
+    }
+
     @Test fun whitespaceOnlyTokensUseOpenStreetMapImageryAndAttribution() {
         val tiles = hostMapTiles(" \t\n ")
 

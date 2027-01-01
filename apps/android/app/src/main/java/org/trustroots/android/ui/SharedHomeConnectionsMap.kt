@@ -29,6 +29,7 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.trustroots.android.BuildConfig
 import org.trustroots.android.R
+import org.trustroots.android.ServerUrls
 import org.trustroots.android.ui.hostmap.hostMapTiles
 import org.trustroots.shared.ui.PilotMapPin
 
@@ -36,7 +37,7 @@ import org.trustroots.shared.ui.PilotMapPin
 internal fun SharedHomeConnectionsMap(pins: List<PilotMapPin>) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val tiles = remember { hostMapTiles(BuildConfig.MAPBOX_PUBLIC_TOKEN) }
+    val tiles = remember { hostMapTiles(BuildConfig.MAPBOX_PUBLIC_TOKEN, ServerUrls.load(context).tiles) }
     val hostingLabel = stringResource(R.string.screen_hosting)
     val meetingLabel = stringResource(R.string.screen_meet)
     val map = remember(context, pins, hostingLabel, meetingLabel) {

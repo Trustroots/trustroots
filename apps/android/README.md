@@ -24,7 +24,25 @@ For an API running on the development Mac, use the Android emulator host alias:
 ./gradlew installDebug -PtrustrootsApiUrl=http://10.0.2.2:13001
 ```
 
-Release builds are fixed to `https://www.trustroots.org`.
+## Server settings
+
+Release builds default to `https://www.trustroots.org` and OpenStreetMap tiles
+at `https://tile.openstreetmap.org/`. Sign out and tap the server address above
+the username field. Read the warning and turn on **Use custom servers** to
+edit either address. Turn the switch off and choose **Save servers** to restore
+the defaults, even if a custom address has stopped working.
+
+Only use a trusted HTTPS origin running a compatible Trustroots installation.
+Accounts, members and messages belong to that installation. Changing servers
+does not transfer them. A custom installation must serve the matching city
+index for fallback searches. Verified email and browser callback links still
+belong to the official domain. Public Trustroots information links and optional
+analytics retain their existing destinations.
+
+Use an HTTPS OpenStreetMap raster tile mirror that permits this use and requires
+the same attribution. The app appends `z/x/y.png` to the base path. The provider
+receives requests for the areas you view. Neither URL accepts embedded
+credentials, queries or fragments.
 
 ## Passkey sign-in
 

@@ -1,10 +1,11 @@
 package org.trustroots.android.api
 
 import android.content.Context
+import org.trustroots.android.ServerUrls
 
 internal class MessageDraftStore(context: Context) {
     private val preferences = context.applicationContext
-        .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+        .getSharedPreferences(ServerUrls.load(context).preferenceName(PREFERENCES_NAME), Context.MODE_PRIVATE)
 
     fun load(selfUsername: String, otherKey: String): String =
         preferences.getString(cacheKey(selfUsername, otherKey), null).orEmpty()
