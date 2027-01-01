@@ -16,7 +16,7 @@ import MemberAdmin, {
   type MemberRecord as AdminUserRecord,
   InfoTable,
 } from '@/modules/admin/client/components/AdminUser.component';
-import AdminUserResultsTable from '@/modules/admin/client/components/AdminUserResultsTable.component';
+import { makeMemberList } from '../member-list.fixture';
 import * as usersApi from '@/modules/admin/client/api/users.api';
 
 vi.mock('@/modules/admin/client/api/support.api');
@@ -30,16 +30,6 @@ vi.mock('@trustroots/core/auth', async () =>
   (await import('@/testutils/client/auth.testutil')).mockAuthModule(),
 );
 
-type MemberList = {
-  users: AdminUserRecord[];
-  pagination: NonNullable<
-    React.ComponentProps<typeof AdminUserResultsTable>['pagination']
-  >;
-  sort: React.ComponentProps<typeof AdminUserResultsTable>['sort'];
-};
-type MemberListRow = React.ComponentProps<
-  typeof AdminUserResultsTable
->['userResults'][number] & { displayName?: string; public?: boolean };
 type ReportCardFixture = Omit<
   Partial<AdminUserRecord>,
   'profile' | 'contacts' | 'offers' | 'threadReferences'
@@ -188,24 +178,6 @@ const makeReportCard = (
   threadReferencesReceivedYes: 2,
   threadReferencesSentNo: 3,
   threadReferencesSentYes: 4,
-  ...overrides,
-});
-
-const makeMemberList = (
-  users: MemberListRow[],
-  overrides: Partial<MemberList> = {},
-) => ({
-  pagination: {
-    page: 1,
-    pageSize: 150,
-    total: users.length,
-    totalPages: users.length ? 1 : 0,
-  },
-  sort: {
-    column: 'username',
-    direction: 'ascending',
-  },
-  users,
   ...overrides,
 });
 

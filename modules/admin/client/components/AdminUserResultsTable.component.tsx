@@ -1,6 +1,11 @@
 import React from 'react';
 
 // Internal dependencies
+import {
+  DEFAULT_MEMBER_LIST_SORT,
+  type MemberList,
+  type MemberSort,
+} from '../api/member-list';
 import UserLink from './UserLink.component';
 import UserState from './UserState.component';
 import ZendeskInboxSearch from './ZendeskInboxSearch.component';
@@ -8,45 +13,22 @@ import { isSuspendedUser } from './userSearch.helpers';
 import { formatAdminDateTime } from '../utils/admin-date';
 import { Button } from '@trustroots/ui/Button';
 
-interface UserSort {
-  column: string;
-  direction: 'ascending' | 'descending';
-}
-
-interface UserResult {
-  _id: string;
-  created?: string | number | Date;
-  email?: string;
-  emailTemporary?: string;
-  lastIpHash?: string;
-  username?: string;
-  roles?: string[];
-  profile?: { roles?: string[] };
-}
-
-interface UserPagination {
-  page: number;
-  pageSize: number;
-  total: number;
-  totalPages: number;
-}
-
 interface SortableHeaderProps {
-  column: string;
+  column: MemberSort['column'];
   label: string;
-  onSortChange: (sort: UserSort) => void;
-  sort: UserSort;
+  onSortChange: (sort: MemberSort) => void;
+  sort: MemberSort;
 }
 
 interface AdminUserResultsTableProps {
   onPageChange?: (page: number) => void;
-  onSortChange?: (sort: UserSort) => void;
-  pagination?: UserPagination | null;
+  onSortChange?: (sort: MemberSort) => void;
+  pagination?: MemberList['pagination'] | null;
   showPublicProfileLink?: boolean;
   showUserState?: boolean;
   showZendeskActions?: boolean;
-  sort?: UserSort;
-  userResults: UserResult[];
+  sort?: MemberSort;
+  userResults: MemberList['users'];
 }
 
 function SortableHeader({
@@ -82,7 +64,7 @@ export default function AdminUserResultsTable({
   showPublicProfileLink = false,
   showUserState = false,
   showZendeskActions = false,
-  sort = { column: 'username', direction: 'ascending' },
+  sort = DEFAULT_MEMBER_LIST_SORT,
   userResults,
 }: AdminUserResultsTableProps) {
   const sortChange = onSortChange || (() => {});
