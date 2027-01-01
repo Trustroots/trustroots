@@ -185,7 +185,10 @@ class EmailConfirmationJourneyTest {
         }
 
     private fun waitForText(text: String) {
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) {
+            // A warm intent can briefly detach every Compose root before the next screen appears.
+            compose.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
     }
 
     private fun click(label: Int) {
