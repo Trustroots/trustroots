@@ -6,6 +6,12 @@ import type { LineChangesSummary } from './line-changes.cts';
 
 const fs = require('node:fs') as typeof import('node:fs');
 const path = require('node:path') as typeof import('node:path');
+const {
+  readJson,
+  escapeHtml: escapeHtmlValue,
+  formatDatetime,
+  formatDuration: formatElapsed,
+} = require('./report-helpers.mts') as typeof import('./report-helpers.mts');
 const lineChanges = require('./line-changes.cts') as {
   collectLineChanges: (
     baseSha: string,
@@ -74,10 +80,6 @@ const marker = '<!-- trustroots-coverage-report -->';
 const suiteOrder = ['client', 'server', 'e2e'];
 const coverageMetrics = ['statements', 'branches', 'functions', 'lines'];
 
-function readJson<T>(filePath: string): T {
-  return JSON.parse(fs.readFileSync(filePath, 'utf8')) as T;
-}
-
 function formatStatus(status: string | undefined): string {
   const labels: Record<string, string> = {
     blocked: '✗ Blocked',
@@ -94,31 +96,11 @@ function formatPercent(value: number | null | undefined): string {
 }
 
 function formatDate(isoString: string | null | undefined): string {
-  if (!isoString) {
-    return 'n/a';
-  }
-
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return String(isoString);
-  }
-
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(
-    date.getUTCDate(),
-  )} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} UTC`;
+  return formatDatetime(isoString, ' UTC');
 }
 
 function formatDuration(ms: number | null | undefined): string {
-  const seconds = Math.round((ms || 0) / 1000);
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-
-  if (minutes === 0) {
-    return `${remainder}s`;
-  }
-
-  return `${minutes}m ${String(remainder).padStart(2, '0')}s`;
+  return formatElapsed(ms || 0);
 }
 
 function escapeMarkdown(value: unknown): string {
@@ -128,12 +110,7 @@ function escapeMarkdown(value: unknown): string {
 }
 
 function escapeHtml(value: unknown): string {
-  return String(value == null ? '' : value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  return escapeHtmlValue(value ?? '');
 }
 
 function isPerfectValue(value: string): boolean {

@@ -305,6 +305,7 @@ describe('PR line-change summaries', () => {
       for (const name of [
         'generate-pr-summary.cts',
         'ci-timings.cts',
+        'report-helpers.mts',
         'line-changes.cts',
         'dependency-changes.cts',
       ]) {

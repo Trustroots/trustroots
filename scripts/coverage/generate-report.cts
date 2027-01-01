@@ -4,6 +4,8 @@ import type { CiTimings } from './ci-timings.cts';
 
 const fs = require('node:fs') as typeof import('node:fs');
 const path = require('node:path') as typeof import('node:path');
+const { readJson, escapeHtml, formatDatetime } =
+  require('./report-helpers.mts') as typeof import('./report-helpers.mts');
 const { readTimings, renderTimings } = require('./ci-timings.cts') as {
   readTimings: (root: string) => CiTimings | null;
   renderTimings: (timings: CiTimings | null | undefined) => string;
@@ -260,19 +262,6 @@ if (scopeValue && !isSuiteName(scopeValue)) {
 }
 const scope = scopeValue as SuiteName | null;
 
-function readJson<T>(filePath: string): T {
-  return JSON.parse(fs.readFileSync(filePath, 'utf8')) as T;
-}
-
-function escapeHtml(value: unknown): string {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
 function renderAnalyticsScript(): string {
   const analytics = readJson<AnalyticsConfig>(analyticsConfigPath);
 
@@ -348,22 +337,6 @@ function getRepositoryUrl(): string | null {
   }
 
   return `${serverUrl}/${repository}`;
-}
-
-function formatDatetime(isoString: string | null | undefined): string {
-  if (!isoString) {
-    return 'n/a';
-  }
-
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return String(isoString);
-  }
-
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(
-    date.getUTCDate(),
-  )} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
 }
 
 function fileGeneratedAt(filePath: string): string | null {
@@ -916,24 +889,6 @@ function renderSuiteTableHead(): string {
   `;
 }
 
-function formatMetadataTimestamp(isoString: string | null | undefined): string {
-  if (!isoString) {
-    return 'n/a';
-  }
-
-  const date = new Date(isoString);
-
-  if (Number.isNaN(date.getTime())) {
-    return String(isoString);
-  }
-
-  const pad = (value: number): string => String(value).padStart(2, '0');
-
-  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(
-    date.getUTCDate(),
-  )} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
-}
-
 function renderReportShell(
   metadata: ReportMetadata,
   initialLanes: Partial<Record<SuiteName, ReportLane>>,
@@ -960,7 +915,7 @@ function renderReportShell(
   const buildText =
     metadata.commit === 'local'
       ? 'local'
-      : `${formatMetadataTimestamp(metadata.generatedAtDisplay)} UTC (${shortSha})`;
+      : `${formatDatetime(metadata.generatedAtDisplay)} UTC (${shortSha})`;
   const buildHref = metadata.commitUrl || repositoryHref;
   const workflowHref = `${repositoryHref}/actions/workflows/test.yml`;
   const generatorEditHref = `${repositoryHref}/edit/main/scripts/coverage/generate-report.cts`;
