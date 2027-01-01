@@ -1,5 +1,5 @@
 import { nip19 } from 'nostr-tools';
-import QRCode from 'qrcode';
+import { renderPairingQr } from '../../../client/services/nostr-pairing-qr.client';
 import { BunkerSigner, createNostrConnectURI } from 'nostr-tools/nip46';
 import {
   signNostrProof,
@@ -17,7 +17,6 @@ vi.mock('nostr-tools/nip46', () => ({
   BunkerSigner: { fromBunker: vi.fn(), fromURI: vi.fn() },
   createNostrConnectURI: vi.fn(() => 'nostrconnect://fictional'),
 }));
-vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn() } }));
 const pubkey = '11'.repeat(32);
 const npub = nip19.npubEncode(pubkey);
 const event = { kind: 27235, created_at: 1, content: '', tags: [] };
@@ -42,9 +41,6 @@ describe('Nostr proof signing transports', () => {
       sig: 'signature',
     });
     signer.close.mockResolvedValue(undefined);
-    vi.mocked(QRCode.toDataURL).mockResolvedValue(
-      'data:image/png;base64,fictional' as never,
-    );
     vi.mocked(BunkerSigner.fromBunker).mockReturnValue(
       signer as unknown as BunkerSigner,
     );
@@ -239,7 +235,7 @@ describe('Nostr proof signing transports', () => {
     );
     expect(onPairing).toHaveBeenNthCalledWith(1, {
       uri: 'nostrconnect://fictional',
-      qr: 'data:image/png;base64,fictional',
+      qr: await renderPairingQr('nostrconnect://fictional'),
     });
     expect(onPairing).toHaveBeenNthCalledWith(2, undefined);
     expect(requestChallenge).toHaveBeenCalledWith(npub);
