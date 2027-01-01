@@ -1,18 +1,5 @@
-const htmlToText = require('html-to-text') as {
-  fromFile(
-    filename: string,
-    options: { wordwrap: number },
-    callback: (error: unknown, text: string) => void,
-  ): void;
-};
+const { readFileSync } = require('node:fs') as typeof import('node:fs');
+const { htmlToText } = require('html-to-text') as typeof import('html-to-text');
 
-htmlToText.fromFile(
-  './mass-email-content.html',
-  {
-    wordwrap: 70,
-  },
-  (err, text) => {
-    if (err) return console.error(err);
-    console.log(text);
-  },
-);
+const html = readFileSync('./mass-email-content.html', 'utf8');
+console.log(htmlToText(html, { wordwrap: 70 }));
