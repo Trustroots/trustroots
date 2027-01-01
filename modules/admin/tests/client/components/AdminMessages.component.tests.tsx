@@ -1,4 +1,6 @@
 import React from 'react';
+import { resolveMalformed } from '@/testutils/client/malformed-fixtures';
+import { makeMemberList } from '../member-list.fixture';
 import { AxiosError } from 'axios';
 import { screen, waitFor } from '@testing-library/react';
 import { renderWithQueries } from '@/testutils/client/query.testutil';
@@ -56,9 +58,8 @@ describe('<AdminMessages />', () => {
       '',
       '/admin/messages?username1=alice&username2=bob',
     );
-    mockedUsersApi.searchUsers
-      .mockResolvedValueOnce([alice])
-      .mockResolvedValueOnce([bob]);
+    resolveMalformed(mockedUsersApi.searchUsers, [alice]);
+    resolveMalformed(mockedUsersApi.searchUsers, [bob]);
     mockedMessagesApi.getMessages.mockResolvedValueOnce({
       messages: [
         {
@@ -134,8 +135,8 @@ describe('<AdminMessages />', () => {
       `/admin/messages?userId1=${user2}&userId2=${user1}&username1=alice&username2=bob`,
     );
     mockedUsersApi.searchUsers
-      .mockResolvedValueOnce([alice])
-      .mockResolvedValueOnce([bob]);
+      .mockResolvedValueOnce(makeMemberList([alice]))
+      .mockResolvedValueOnce(makeMemberList([bob]));
     mockedMessagesApi.getMessages.mockResolvedValueOnce([]);
 
     renderWithQueries(<AdminMessages />);
@@ -153,8 +154,8 @@ describe('<AdminMessages />', () => {
       '/admin/messages?username1=missing&username2=bob',
     );
     mockedUsersApi.searchUsers
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([bob]);
+      .mockResolvedValueOnce(makeMemberList([]))
+      .mockResolvedValueOnce(makeMemberList([bob]));
 
     renderWithQueries(<AdminMessages />);
 
@@ -185,8 +186,8 @@ describe('<AdminMessages />', () => {
       '/admin/messages?username1=alice&username2=bob',
     );
     mockedUsersApi.searchUsers
-      .mockResolvedValueOnce([alice])
-      .mockResolvedValueOnce([bob]);
+      .mockResolvedValueOnce(makeMemberList([alice]))
+      .mockResolvedValueOnce(makeMemberList([bob]));
     mockedMessagesApi.getMessages.mockRejectedValueOnce(new Error('failed'));
 
     renderWithQueries(<AdminMessages />);
@@ -204,8 +205,8 @@ describe('<AdminMessages />', () => {
       '/admin/messages?username1=alice&username2=bob',
     );
     mockedUsersApi.searchUsers
-      .mockResolvedValueOnce([alice])
-      .mockResolvedValueOnce([bob]);
+      .mockResolvedValueOnce(makeMemberList([alice]))
+      .mockResolvedValueOnce(makeMemberList([bob]));
     mockedMessagesApi.getMessages.mockResolvedValueOnce([
       {
         _id: 'message-deleted',
@@ -240,8 +241,8 @@ describe('<AdminMessages />', () => {
       `/admin/messages?username1=${hexUsername}&username2=bob`,
     );
     mockedUsersApi.searchUsers
-      .mockResolvedValueOnce([hexUser])
-      .mockResolvedValueOnce([bob]);
+      .mockResolvedValueOnce(makeMemberList([hexUser]))
+      .mockResolvedValueOnce(makeMemberList([bob]));
     mockedMessagesApi.getMessages.mockResolvedValueOnce([]);
 
     renderWithQueries(<AdminMessages />);
@@ -267,8 +268,8 @@ describe('<AdminMessages />', () => {
       `/admin/messages?username1=${encodeURIComponent(encodedUsername)}&username2=bob`,
     );
     mockedUsersApi.searchUsers
-      .mockResolvedValueOnce([specialUser])
-      .mockResolvedValueOnce([bob]);
+      .mockResolvedValueOnce(makeMemberList([specialUser]))
+      .mockResolvedValueOnce(makeMemberList([bob]));
     mockedMessagesApi.getMessages.mockResolvedValueOnce([]);
 
     renderWithQueries(<AdminMessages />);
@@ -338,7 +339,7 @@ test('resolves usernames from the paginated member search response', async () =>
     '',
     '/admin/messages?username1=alice&username2=bob',
   );
-  mockedUsersApi.searchUsers.mockResolvedValue({ users: [alice, bob] });
+  mockedUsersApi.searchUsers.mockResolvedValue(makeMemberList([alice, bob]));
   mockedMessagesApi.getMessages.mockResolvedValue([]);
   renderWithQueries(<AdminMessages />);
   await screen.findByText('Nothing found…');
@@ -351,7 +352,8 @@ test('handles member-search responses without results', async () => {
     '',
     '/admin/messages?username1=alice&username2=bob',
   );
-  mockedUsersApi.searchUsers.mockResolvedValue({});
+  resolveMalformed(mockedUsersApi.searchUsers, {});
+  resolveMalformed(mockedUsersApi.searchUsers, {});
   renderWithQueries(<AdminMessages />);
   expect(await screen.findByText('Nothing found…')).toBeInTheDocument();
   expect(mockedMessagesApi.getMessages).not.toHaveBeenCalled();
@@ -377,7 +379,7 @@ test('shows sender-name fallbacks and separates replies from the first participa
     '',
     '/admin/messages?username1=alice&username2=bob',
   );
-  mockedUsersApi.searchUsers.mockResolvedValue([alice, bob]);
+  mockedUsersApi.searchUsers.mockResolvedValue(makeMemberList([alice, bob]));
   mockedMessagesApi.getMessages.mockResolvedValue({
     messages: [
       {

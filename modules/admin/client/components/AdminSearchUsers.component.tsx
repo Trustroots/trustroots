@@ -4,6 +4,11 @@ import React, { useEffect, useId, useState, type FormEvent } from 'react';
 import { formatRoleLabel } from '../utils/role-label';
 
 // Internal dependencies
+import {
+  DEFAULT_MEMBER_LIST_SORT,
+  type MemberList,
+  type MemberSort,
+} from '../api/member-list';
 import { searchUsers, listUsersByRole } from '../api/users.api';
 import AdminHeader from './AdminHeader.component';
 import AdminUserResultsTable from './AdminUserResultsTable.component';
@@ -11,36 +16,6 @@ import { SEARCH_STRING_LIMIT, normalizeAdminQuery } from './userSearch.helpers';
 import { Button } from '@trustroots/ui/Button';
 import { Input } from '@trustroots/ui/Input';
 import { Select } from '@trustroots/ui/Select';
-
-interface MemberSort {
-  column: string;
-  direction: 'ascending' | 'descending';
-}
-
-interface MemberRecord {
-  _id: string;
-  profile?: {
-    _id: string;
-    username?: string;
-    displayName?: string;
-    email?: string;
-    created?: string | number;
-    location?: { city?: string; country?: string };
-    roles?: string[];
-    public?: boolean;
-  };
-}
-
-interface MemberList {
-  users: MemberRecord[];
-  pagination: {
-    page: number;
-    pageSize: number;
-    total: number;
-    totalPages: number;
-  } | null;
-  sort: MemberSort;
-}
 
 interface SearchUsersProps {
   showHeading?: boolean;
@@ -50,11 +25,6 @@ interface SearchUsersRouteProps extends SearchUsersProps {
   navigate: ReturnType<typeof useNavigate>;
   search: { role?: string; search?: string };
 }
-
-const DEFAULT_MEMBER_LIST_SORT: MemberSort = {
-  column: 'username',
-  direction: 'ascending',
-};
 
 const USER_LIST_ROLES = [
   'flagged',
@@ -131,7 +101,7 @@ export function SearchUsersContent({
       }),
       to: '.',
     });
-    const memberList: MemberList = await listUsersByRole(requestedRole, {
+    const memberList = await listUsersByRole(requestedRole, {
       page: options.page || 1,
       sort: options.sort || sort,
     });
@@ -158,7 +128,7 @@ export function SearchUsersContent({
       to: '.',
     });
     if (search.length >= SEARCH_STRING_LIMIT) {
-      const memberList: MemberList = await searchUsers(search, {
+      const memberList = await searchUsers(search, {
         page: options.page || 1,
         sort: options.sort || sort,
       });

@@ -1,9 +1,10 @@
 import { api } from '@trustroots/core/http-client';
+import type { MemberList, MemberSort } from './member-list';
 
 export interface UserSearchOptions {
   page?: number;
   role?: string;
-  sort?: { column: string; direction: string };
+  sort?: MemberSort;
   [key: string]: string | number | boolean | null | undefined | object;
 }
 
@@ -11,7 +12,7 @@ export async function searchUsers(
   search: string,
   options: UserSearchOptions = {},
 ) {
-  return api.post('/api/admin/users', {
+  return api.post<MemberList>('/api/admin/users', {
     search,
     ...options,
   });
@@ -21,7 +22,7 @@ export async function listUsersByRole(
   role: string,
   options: UserSearchOptions = {},
 ) {
-  return api.post('/api/admin/users/by-role', {
+  return api.post<MemberList>('/api/admin/users/by-role', {
     role,
     ...options,
   });
@@ -31,7 +32,7 @@ export async function listUsersByLastIpHash(
   ipHash: string | null,
   options: UserSearchOptions = {},
 ) {
-  return api.post('/api/admin/users/by-last-ip-hash', {
+  return api.post<MemberList>('/api/admin/users/by-last-ip-hash', {
     ipHash,
     ...options,
   });

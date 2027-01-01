@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import AdminSearchUsers from '@/modules/admin/client/components/AdminSearchUsers.component';
 import * as usersApi from '@/modules/admin/client/api/users.api';
-import AdminUserResultsTable from '@/modules/admin/client/components/AdminUserResultsTable.component';
+import type { MemberListRow } from '../../../client/api/member-list';
+import { makeMemberList } from '../member-list.fixture';
 
 vi.mock('@trustroots/core/auth', async () =>
   (await import('@/testutils/client/auth.testutil')).mockAuthModule(),
@@ -17,31 +18,12 @@ vi.mock('@tanstack/react-router', async () =>
 vi.mock('@/modules/admin/client/api/users.api');
 const mockedUsersApi = vi.mocked(usersApi);
 
-type SearchUserFixture = React.ComponentProps<
-  typeof AdminUserResultsTable
->['userResults'][number] & {
-  displayName?: string;
-  public?: boolean;
-  roles?: string[];
-  emailTemporary?: string;
-};
-
-type MemberListFixture = {
-  pagination: NonNullable<
-    React.ComponentProps<typeof AdminUserResultsTable>['pagination']
-  >;
-  sort: React.ComponentProps<typeof AdminUserResultsTable>['sort'];
-  users: SearchUserFixture[];
-};
-
 afterEach(() => {
   vi.clearAllMocks();
   window.history.pushState({}, '', '/');
 });
 
-const makeUser = (
-  overrides: Partial<SearchUserFixture> = {},
-): SearchUserFixture => ({
+const makeUser = (overrides: Partial<MemberListRow> = {}): MemberListRow => ({
   _id: '123456789012345678901234',
   created: '2024-01-15T12:00:00.000Z',
   displayName: 'Alice Example',
@@ -50,24 +32,6 @@ const makeUser = (
   public: true,
   roles: ['user'],
   username: 'alice',
-  ...overrides,
-});
-
-const makeMemberList = (
-  users: SearchUserFixture[],
-  overrides: Partial<MemberListFixture> = {},
-): MemberListFixture => ({
-  pagination: {
-    page: 1,
-    pageSize: 150,
-    total: users.length,
-    totalPages: users.length ? 1 : 0,
-  },
-  sort: {
-    column: 'username',
-    direction: 'ascending',
-  },
-  users,
   ...overrides,
 });
 

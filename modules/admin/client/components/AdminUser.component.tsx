@@ -23,6 +23,11 @@ import {
 
 // Internal dependencies
 import {
+  DEFAULT_MEMBER_LIST_SORT,
+  type MemberList,
+  type MemberSort,
+} from '../api/member-list';
+import {
   getUser,
   getUserByUsername as getUserRecordByUsername,
   listUsersByLastIpHash,
@@ -54,11 +59,6 @@ import {
 import { Button } from '@trustroots/ui/Button';
 import { Input } from '@trustroots/ui/Input';
 import { Textarea } from '@trustroots/ui/Textarea';
-
-interface MemberSort {
-  column: string;
-  direction: 'ascending' | 'descending';
-}
 
 interface MemberProfile {
   _id: string;
@@ -100,11 +100,6 @@ interface MemberContact {
   user?: string | MemberContactUser;
   created?: string | number;
 }
-
-const DEFAULT_MEMBER_LIST_SORT: MemberSort = {
-  column: 'username',
-  direction: 'ascending',
-};
 
 const ROLE_DESCRIPTIONS: Record<string, string> = {
   flagged:
@@ -186,27 +181,16 @@ export interface MemberRecord {
   messageToCount?: number;
 }
 
-interface MemberList {
-  users: MemberRecord[];
-  pagination: {
-    page: number;
-    pageSize: number;
-    total: number;
-    totalPages: number;
-  } | null;
-  sort: MemberSort;
-}
-
 interface AdminUserState {
   hasSearched: boolean;
   isSettingUserRole: boolean;
   isSearching: boolean;
   notesRevision: number;
   matchingUsersIpHash: string | null;
-  matchingUsersPagination: MemberList['pagination'];
+  matchingUsersPagination: MemberList['pagination'] | null;
   matchingUsersSort: MemberSort;
   matchingUsersSource: 'ip' | 'search' | null;
-  matchingUsers: MemberRecord[];
+  matchingUsers: MemberList['users'];
   query: string;
   user: MemberRecord | false;
   roleChangeError?: 'change' | 'refresh' | false;
@@ -585,7 +569,7 @@ export function useAdminUserReport({
       matchingUsers: [],
       user: false,
     });
-    const memberList: MemberList = await searchUsers(query, {
+    const memberList = await searchUsers(query, {
       page: options.page || 1,
       sort: options.sort || state.matchingUsersSort,
     });
@@ -645,7 +629,7 @@ export function useAdminUserReport({
       matchingUsers: [],
       user: false,
     });
-    const memberList: MemberList = await listUsersByLastIpHash(ipHash, {
+    const memberList = await listUsersByLastIpHash(ipHash, {
       page: options.page || 1,
       sort: options.sort || state.matchingUsersSort,
     });
