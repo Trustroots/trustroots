@@ -131,6 +131,15 @@ function getSupportVolunteerName() {
     Math.floor(Math.random() * config.supportVolunteerNames.length)
   ];
 }
+
+const urlOnlyOptions = {
+  urls: true,
+  email: false,
+  phone: false,
+  mention: false,
+  hashtag: false,
+} as const;
+
 function defangUrl(value: string) {
   return value.replace(/:/g, '[:]').replace(/\./g, '[.]');
 }
@@ -141,11 +150,7 @@ function messagePreview(content: string) {
     exclusiveFilter: undefined,
   });
   const linked = autolinker.link(sanitised, {
-    urls: true,
-    email: false,
-    phone: false,
-    mention: false,
-    hashtag: false,
+    ...urlOnlyOptions,
     replaceFn(match) {
       const destination = trustrootsLink(he.decode(match.getAnchorHref()), url);
       return destination
@@ -159,8 +164,7 @@ function messagePreview(content: string) {
     (_anchor, href: string | undefined, label: string) => {
       if (href === undefined) {
         return autolinker.link(label, {
-          email: false,
-          phone: false,
+          ...urlOnlyOptions,
           replaceFn: match =>
             he.escape(defangUrl(he.decode(match.getMatchedText()))),
         });
@@ -766,11 +770,7 @@ function renderEmail(
 
         // Wrap links with `<` and `>` from plain text emails
         result.text = autolinker.link(result.text, {
-          urls: true,
-          email: false,
-          phone: false,
-          mention: false,
-          hashtag: false,
+          ...urlOnlyOptions,
           // Stryker disable next-line BooleanLiteral: replaceFn writes the full href, so the anchor text this strips is never used
           stripPrefix: false,
           replaceFn(match) {
