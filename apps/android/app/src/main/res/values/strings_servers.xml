@@ -1,10 +1,12 @@
 <resources>
     <string name="server_current">Server: %1$s</string>
     <string name="server_settings">Server settings</string>
-    <string name="server_warning">Only sign in to a server you trust. It receives your credentials and messages. The tile server sees the areas you view.</string>
+    <string name="server_warning">Changing servers can stop sign-in, messages and maps from working.</string>
+    <string name="server_trust">Only use servers you trust. The Trustroots server receives your login details and messages. The tile server sees the areas you view.</string>
     <string name="server_api">Trustroots server</string>
     <string name="server_tiles">OpenStreetMap tile server</string>
     <string name="server_format">Use HTTPS without credentials, queries or fragments. The Trustroots URL cannot include a path. Tiles must support /z/x/y.png. Leave fields blank for defaults.</string>
-    <string name="server_reset">Restore defaults</string>
+    <string name="server_custom">Use custom servers</string>
+    <string name="server_defaults">Saving will use the default servers:\n%1$s\n%2$s</string>
     <string name="server_save">Save servers</string>
 </resources>

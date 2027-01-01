@@ -7,6 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.ComposeTimeoutException
@@ -99,10 +101,17 @@ class SignInSessionJourneyTest {
             }
             fun openSettings() = compose.onNodeWithTag("server-settings").performScrollTo().performClick()
             openSettings()
+            compose.onNodeWithText("Use custom servers").assertIsOff()
+            compose.onNodeWithTag("server-api").assertDoesNotExist()
+            compose.onNodeWithTag("server-tiles").assertDoesNotExist()
+            compose.onNodeWithText("Changing servers can stop", substring = true).assertIsDisplayed()
+            captureUsabilityScreenshot(compose, "android_server_defaults")
             compose.onNodeWithText("Cancel").performClick()
             assertEquals(ServerUrls(), ServerUrls.load(context))
-            compose.onNodeWithText("Username or email").performScrollTo().performTextInput("fictional-member")
+            compose.onNodeWithText("Username or email").performScrollTo().performTextReplacement("fictional-member")
             openSettings()
+            compose.onNodeWithText("Use custom servers").performScrollTo().performClick()
+            captureUsabilityScreenshot(compose, "android_custom_servers")
             compose.onNodeWithTag("server-api").performTextReplacement("http://insecure.example")
             compose.onNodeWithText("Save servers").assertIsNotEnabled()
             compose.onNodeWithTag("server-api").performTextReplacement("https://host.example/")
@@ -120,7 +129,9 @@ class SignInSessionJourneyTest {
             compose.onNodeWithText("Save servers").performClick()
             assertEquals("https://mirror.example/", ServerUrls.load(context).tiles)
             openSettings()
-            compose.onNodeWithText("Restore defaults").performScrollTo().performClick()
+            compose.onNodeWithTag("server-api").performTextReplacement("invalid")
+            compose.onNodeWithText("Use custom servers").assertIsOn().performScrollTo().performClick()
+            compose.onNodeWithTag("server-api").assertDoesNotExist()
             compose.onNodeWithText("Save servers").performClick()
             compose.waitForIdle()
             assertEquals(ServerUrls(), ServerUrls.load(context))

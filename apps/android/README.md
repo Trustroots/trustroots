@@ -28,8 +28,9 @@ For an API running on the development Mac, use the Android emulator host alias:
 
 Release builds default to `https://www.trustroots.org` and OpenStreetMap tiles
 at `https://tile.openstreetmap.org/`. Sign out and tap the server address above
-the username field to change either service. Choose **Restore defaults** and
-**Save servers** to undo the overrides.
+the username field. Read the warning and turn on **Use custom servers** to
+edit either address. Turn the switch off and choose **Save servers** to restore
+the defaults, even if a custom address has stopped working.
 
 Only use a trusted HTTPS origin running a compatible Trustroots installation.
 Accounts, members and messages belong to that installation. Changing servers
