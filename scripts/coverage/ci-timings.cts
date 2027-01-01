@@ -28,7 +28,7 @@ interface WorkflowTiming {
   jobs: WorkflowJob[];
 }
 
-interface CiTimings {
+export interface CiTimings {
   collectedAt: string;
   workflows: WorkflowTiming[];
   unavailable?: string[];

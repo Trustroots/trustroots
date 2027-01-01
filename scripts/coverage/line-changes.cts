@@ -1,3 +1,5 @@
+import type { DependencyGroup } from './dependency-changes.cts';
+
 const { execFileSync } =
   require('node:child_process') as typeof import('node:child_process');
 const {
@@ -15,10 +17,10 @@ interface ChangeCategory {
   net: number;
 }
 
-interface LineChangesSummary {
+export interface LineChangesSummary {
   groups: ChangeCategory[];
   binaryFiles: number;
-  dependencies?: ReturnType<typeof collectDependencyChanges>;
+  dependencies?: DependencyGroup[];
 }
 
 const categories = [

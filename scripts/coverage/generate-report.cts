@@ -1,23 +1,13 @@
 #!/usr/bin/env node
 
+import type { CiTimings } from './ci-timings.cts';
+
 const fs = require('node:fs') as typeof import('node:fs');
 const path = require('node:path') as typeof import('node:path');
 const { readTimings, renderTimings } = require('./ci-timings.cts') as {
   readTimings: (root: string) => CiTimings | null;
   renderTimings: (timings: CiTimings | null | undefined) => string;
 };
-
-interface CiTimings {
-  collectedAt: string;
-  workflows: Array<{
-    name: string;
-    url: string;
-    startedAt: string | null;
-    completedAt: string | null;
-    jobs: Array<unknown>;
-  }>;
-  unavailable?: string[];
-}
 
 type SuiteName = 'client' | 'server' | 'e2e';
 type CoverageSuiteName = Exclude<SuiteName, 'e2e'>;

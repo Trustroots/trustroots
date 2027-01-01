@@ -25,7 +25,7 @@ interface DependencyChange {
   after: string | undefined;
 }
 
-interface DependencyGroup {
+export interface DependencyGroup {
   label: string;
   added: number;
   removed: number;
@@ -40,7 +40,7 @@ interface InstalledPackage {
   path: string;
 }
 
-interface ProductionInventory {
+export interface ProductionInventory {
   packages: InstalledPackage[];
 }
 

@@ -1,3 +1,5 @@
+import type { LineChangesSummary } from './line-changes.cts';
+
 const { execFileSync } =
   require('node:child_process') as typeof import('node:child_process');
 const lineChanges = require('./line-changes.cts') as {
@@ -13,29 +15,6 @@ const lineChanges = require('./line-changes.cts') as {
 };
 const { collectLineChanges, updateLineChangesComment } = lineChanges;
 const { marker } = require('./generate-pr-summary.cts') as { marker: string };
-
-interface LineChangesSummary {
-  groups: Array<{
-    id: string;
-    label: string;
-    added: number;
-    removed: number;
-    net: number;
-  }>;
-  binaryFiles: number;
-  dependencies?: Array<{
-    label: string;
-    added: number;
-    removed: number;
-    changed: number;
-    net: number;
-    changes: Array<{
-      name: string;
-      before: string | undefined;
-      after: string | undefined;
-    }>;
-  }>;
-}
 
 interface PullRequest {
   number: number;
