@@ -1,13 +1,6 @@
 {
-    "<0>Your reference</0> for <3></3> is public now": {
-        "": ""
-    },
-    "Also, <1></1> was reported": {
-        "": ""
-    },
     "Choose your interaction": "Wähle eine Interaktion",
     "Choose your recommendation": "Wähle deine Empfehlung",
-    "Done!": "",
     "How do you know them": "Woher kennst du sie oder ihn",
     "How do you know them?": "Woher kennst du sie oder ihn?",
     "I don't know": "Ich weiß nicht",
@@ -19,13 +12,6 @@
         "": "Bitte schreib auf englisch, wenn möglich."
     },
     "Recommendation": "Empfehlung",
-    "Report this person to moderators": "",
-    "See the reference from {{name}} to you": {
-        "": ""
-    },
-    "Sorry, you can't give a reference to yourself": {
-        "": ""
-    },
     "They hosted me": "Sie oder er hat mich als Gast aufgenommen",
     "Wait a moment": {
         "": {
@@ -39,12 +25,6 @@
     "Would you recommend others to meet them?": "Würdest du anderen empfehlen, sie oder ihn zu treffen?",
     "Would you recommend others to stay with them?": "Würdest du anderen empfehlen, bei ihr oder ihm zu übernachten?",
     "Yes": "Ja",
-    "You've already given a reference to <1></1>": {
-        "": ""
-    },
-    "Your reference will become public when <1></1> gives you a reference back, or in {{daysToReply}} days": {
-        "": ""
-    },
     "Experiences pending publishing": "Auf Veröffentlichung wartende Erlebnisse",
     "Did you not enjoy their cooking? singing?": "Hat es dir nicht gefallen, wie dieses Mitglied gekocht hat? Und gesungen?",
     "Did you maybe enjoy their cooking? singing?": "Hat es dir vielleicht gefallen, wie dieses Mitglied gekocht hat? Und gesungen?",

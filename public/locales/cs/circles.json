@@ -1,20 +1,4 @@
 {
     "Cancel": "Zrušit",
-    "Discover Tribes": "",
-    "Do you want to leave \"{{label}}\"?": "",
-    "Join": "Připojit se",
-    "Join ({{label}})": "",
-    "Join Trustroots to find members behind Tribes.": "",
-    "Joined": "",
-    "Joining Tribes helps you find likeminded Trustroots members.": "",
-    "Leave Tribe": "",
-    "Leave this Tribe?": "",
-    "Missing your Tribe?": "",
-    "New tribe!": "",
-    "No members yet": "",
-    "Send us suggestions!": "",
-    "Sign up with Trustroots": "",
-    "{{count, number}} members_one": "",
-    "{{count, number}} members_few": "",
-    "{{count, number}} members_other": ""
+    "Join": "Připojit se"
 }
