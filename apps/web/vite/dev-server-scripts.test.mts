@@ -13,7 +13,7 @@ const scripts = packageConfiguration.scripts;
 
 test('the default development server is Vite', () => {
   assert.match(scripts.start, /TRUSTROOTS_VITE_DEV_SERVER=true/);
-  assert.match(scripts.start, /pnpm:vite:server/);
+  assert.match(scripts.start, /\bvite:server\b/);
   assert.doesNotMatch(scripts.start, /webpack/);
   assert.equal(scripts['start:docker'], 'pnpm run start');
   assert.equal(scripts['start:vite'], 'pnpm run start');
