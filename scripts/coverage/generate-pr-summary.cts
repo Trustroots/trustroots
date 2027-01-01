@@ -1,5 +1,9 @@
 #!/usr/bin/env node
 
+import type { CiTimings } from './ci-timings.cts';
+import type { ProductionInventory } from './dependency-changes.cts';
+import type { LineChangesSummary } from './line-changes.cts';
+
 const fs = require('node:fs') as typeof import('node:fs');
 const path = require('node:path') as typeof import('node:path');
 const lineChanges = require('./line-changes.cts') as {
@@ -7,8 +11,8 @@ const lineChanges = require('./line-changes.cts') as {
     baseSha: string,
     headSha: string,
     cwd: string,
-  ) => LineChanges;
-  renderLineChanges: (summary: LineChanges) => string;
+  ) => LineChangesSummary;
+  renderLineChanges: (summary: LineChangesSummary) => string;
 };
 const { collectLineChanges, renderLineChanges } = lineChanges;
 const { renderProductionInventory } = require('./dependency-changes.cts') as {
@@ -21,45 +25,6 @@ const { readTimings, renderTimings } = require('./ci-timings.cts') as {
     compact?: boolean,
   ) => string;
 };
-
-interface LineChanges {
-  groups: Array<{
-    id: string;
-    label: string;
-    added: number;
-    removed: number;
-    net: number;
-  }>;
-  binaryFiles: number;
-  dependencies?: Array<{
-    label: string;
-    added: number;
-    removed: number;
-    changed: number;
-    net: number;
-    changes: Array<{
-      name: string;
-      before: string | undefined;
-      after: string | undefined;
-    }>;
-  }>;
-}
-
-interface ProductionInventory {
-  packages: Array<{ name: string; version: string; path: string }>;
-}
-
-interface CiTimings {
-  collectedAt: string;
-  workflows: Array<{
-    name: string;
-    url: string;
-    startedAt: string | null;
-    completedAt: string | null;
-    jobs: Array<unknown>;
-  }>;
-  unavailable?: string[];
-}
 
 interface MetricValue {
   current?: number | null;
@@ -97,7 +62,7 @@ interface Lane {
 
 interface BuildOptions {
   includeCoverage?: boolean;
-  lineChanges?: LineChanges;
+  lineChanges?: LineChangesSummary;
   productionInventory?: ProductionInventory;
   timings?: CiTimings | null;
   runUrl?: string | null;
